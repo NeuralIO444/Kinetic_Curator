@@ -1112,10 +1112,32 @@
   flex: none;
 }
 .dish-life .dish-life-dial {
-  flex: 0 0 72px;
-  width: 72px;
+  flex: 0 0 104px;
+  width: 104px;
   min-width: 0;
   margin-left: 4px;
+}
+/* #2504 (B9): the footer dials read as ~20px white squares on dark — the
+   standard 14×18 thumb on a 3px, near-invisible rail — and 72px of travel
+   for a 0–100 range made drags coarse. The dial seat gets a longer track,
+   a rail you can see, and a bigger grab square. The panel RangeRows keep
+   the standard thumb and rail (controls.css) untouched. */
+.dish-life .dish-life-dial::-webkit-slider-runnable-track {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.28);
+}
+.dish-life .dish-life-dial::-moz-range-track {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.28);
+}
+.dish-life .dish-life-dial::-webkit-slider-thumb {
+  width: 20px;
+  height: 26px;
+  margin-top: -10.5px;
+}
+.dish-life .dish-life-dial::-moz-range-thumb {
+  width: 20px;
+  height: 26px;
 }
 /* #1923 Phase 4: the SEED trigger and the CYCLE detent — TE text buttons in the chip's group. */
 .dish-life .dish-life-seed,

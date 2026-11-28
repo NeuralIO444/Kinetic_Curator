@@ -49,10 +49,20 @@ test('duplicate makes a setlist copy and no new keep; delete removes the pill an
   const dup = await state(page);
   expect(dup.keeps).toBe(before.keeps); // two-ledger rule: copying is not finding
   expect(dup.seeds[0]).toBe(dup.seeds[1]);
+  // #2504 (B22): delete confirms first, and the confirm states the keep
+  // stays. Playwright auto-dismisses dialogs, so accept it explicitly and
+  // hold the message to the copy contract.
+  const dialogs = [];
+  page.on('dialog', async (d) => {
+    dialogs.push(d.message());
+    await d.accept();
+  });
   await pills(page)
     .nth(1)
     .getByRole('button', { name: /^Delete hit/ })
     .click();
+  expect(dialogs).toHaveLength(1);
+  expect(dialogs[0]).toMatch(/^Remove .+ from the setlist\? The keep stays\.$/);
   await expect(pills(page)).toHaveCount(1);
   expect((await state(page)).keeps).toBe(before.keeps);
 });

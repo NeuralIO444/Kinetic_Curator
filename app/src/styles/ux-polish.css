@@ -326,9 +326,11 @@
   background: var(--line-2);
   flex: 0 0 auto;
 }
+/* #2504 (B22): the two pill actions were 32px icon-only squares — 40px
+   targets now, glyphs a step larger. */
 .hit-pill-act {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -337,7 +339,7 @@
   border: none;
   border-radius: 50%;
   color: var(--dim);
-  font-size: 17px;
+  font-size: 19px;
   line-height: 1;
 }
 .hit-pill-act:hover:not(:disabled) {
