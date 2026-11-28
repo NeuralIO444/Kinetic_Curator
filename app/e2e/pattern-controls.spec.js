@@ -91,7 +91,8 @@ test('honest UI: grout and hero are disabled outside QUILT, with the reason, and
     await expect(s).toBeDisabled();
     await expect(s).toHaveAttribute('title', /Quilt only — only QUILT has/); // the reason rides the row itself
   }
-  await expect(ed.locator('.fx-param').filter({ hasText: 'grout' }).locator('.te-block-readout')).toHaveText('—');
+  // #2504 (B15): the block readout wears the visible ✎ edit cue, so its full text is the value + cue.
+  await expect(ed.locator('.fx-param').filter({ hasText: 'grout' }).locator('.te-block-readout')).toHaveText('— ✎');
   const g = (await patternOf(page)).grout;
   // Force a mode tap through the DOM: the disabled row's guard refuses it.
   await ed

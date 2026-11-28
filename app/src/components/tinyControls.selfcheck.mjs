@@ -107,10 +107,13 @@ ok('B22: the tray confirms before it emits the remove', () => {
     /window\.confirm\(confirmRemoveHitMessage\(nm\.short\)\)/,
     'the delete press asks, with the hit’s name',
   );
-  assert.ok(
-    tray.indexOf('confirmRemoveHitMessage') < tray.indexOf('DAVIS_FAVORITE_REMOVE'),
-    'the confirm stands before the remove emit',
-  );
+  // Ordered within the delete button itself (not the import line): the
+  // confirm call sits between the button's seat and the remove emit.
+  const delSeat = tray.indexOf('hit-pill-act del');
+  assert.ok(delSeat > -1, 'the delete button is seated in the tray');
+  const confirmAt = tray.indexOf('confirmRemoveHitMessage', delSeat);
+  const emitAt = tray.indexOf('DAVIS_FAVORITE_REMOVE', delSeat);
+  assert.ok(confirmAt > delSeat && emitAt > confirmAt, 'inside the delete handler, the confirm stands before the emit');
 });
 ok('B22: the pill actions are 40px targets', () => {
   assert.match(uxCss, /\.hit-pill-act \{[^}]*width: 40px;[^}]*height: 40px;/, 'duplicate and delete both grow');

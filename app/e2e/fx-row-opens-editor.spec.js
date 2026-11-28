@@ -87,7 +87,8 @@ test('FX block header tap opens the effect editor; controls stay independent', a
     setter.call(el, '0.5');
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  await expect(readout).toHaveText('50%');
+  // #2504 (B15): the readout wears the visible ✎ edit cue, so its full text is the value + cue.
+  await expect(readout).toHaveText('50% ✎');
   await expect(fx.locator('.fx-editor')).toBeVisible();
   // Dismiss the value dock (Esc) so the steps below tap the blocks
   // themselves — the dock overlays the panel's right edge while open.
