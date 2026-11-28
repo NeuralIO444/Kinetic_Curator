@@ -3,6 +3,8 @@
 // Values render amber (KC-1 DS #1121 r6); discrete states never do (r5).
 // Tap opens the dock editor; the readout is always the live value. A lock
 // pip marks life-drift-locked params — tap it to unlock without opening.
+// #2504 (B15): the readout wears a visible ✎ cue (te-edit-cue) — the
+// tap-to-edit gesture was carried by the tooltip alone.
 // #1607 (Strata Q Phase 1): BUILD shelf params render as ModeRows now;
 // this button remains the shelf form of the Phase 0 exemptions — the
 // SCALE / ROTATE / ALPHA dual ranges and DIVERGENCE in LayoutSliders, the
@@ -36,7 +38,12 @@ export function ValueButton({ label, display, title, onOpen, locked, onToggleLoc
         aria-label={disabled ? `${label}: ${disabledReason}` : `${label}, ${display}. Tap to edit.`}
       >
         <span className="te-value-label">{label}</span>
-        <span className="te-value-display">{display}</span>
+        <span className="te-value-display">
+          {display}
+          <span className="te-edit-cue" aria-hidden="true">
+            ✎
+          </span>
+        </span>
       </button>
       {onToggleLock && (
         <button

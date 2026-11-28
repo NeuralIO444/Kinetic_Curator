@@ -3427,6 +3427,15 @@ details.ds-dev > summary:hover {
   color: var(--kc-davis);
   font-variant-numeric: tabular-nums;
 }
+/* #2504 (B15): the visible tap-to-edit cue on the BUILD readouts — dim,
+   never amber (amber is the value's own color, DS r5), so the gesture
+   is no longer carried by the tooltip alone. */
+.te-edit-cue {
+  margin-left: 5px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--dim);
+}
 .te-value.is-disabled .te-value-btn {
   opacity: 0.45;
   cursor: not-allowed;
@@ -3434,13 +3443,16 @@ details.ds-dev > summary:hover {
 .te-value.is-disabled .te-value-btn:hover {
   border-color: var(--line-2);
 }
+/* #2504 (B15): the lock pip was a 26px glyph-only square — widened to a
+   32px target at the readout's own height, glyph a step larger. */
 .te-lock {
   flex: 0 0 auto;
-  width: 26px;
+  width: 32px;
+  min-height: 30px;
   background: transparent;
   border: 1px solid var(--line-2);
   color: var(--dim);
-  font-size: 10px;
+  font-size: 12px;
   cursor: pointer;
 }
 .te-lock:hover {

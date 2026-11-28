@@ -15,6 +15,9 @@
 // dock (the #1202 dock, the value editor's docked seat — not a third
 // popover); double-click reset lives inside that editor, not on the row.
 // A lock pip marks life-drift-locked params, exactly as on ValueButton.
+// #2504 (B15): the readout wears a visible ✎ cue (te-edit-cue) — the
+// tap-to-edit gesture was carried by the tooltip alone, and the row's
+// one visible square, the lock pip, read as the editor button.
 //
 // Bipolar rows (Phase 0 paper, stop-table law rule 6 — gain, tempTint,
 // hueRotate, grade hue): the stops are unsigned magnitudes and a sign
@@ -136,6 +139,9 @@ export function ModeRow({
           }
         >
           {display}
+          <span className="te-edit-cue" aria-hidden="true">
+            ✎
+          </span>
         </button>
         {reasonEl}
       </div>
@@ -158,7 +164,12 @@ export function ModeRow({
           }
         >
           <span className="te-value-label">{label}</span>
-          <span className="te-value-display">{display}</span>
+          <span className="te-value-display">
+            {display}
+            <span className="te-edit-cue" aria-hidden="true">
+              ✎
+            </span>
+          </span>
         </button>
         {onToggleLock && (
           <button

@@ -9,7 +9,7 @@ import { QUEUE_MAX_VISIBLE } from '../state/queueTransport.js';
 import { hitName, hitAge } from '../curator/hitName.js';
 import { bandsFor, hasFrozenBands } from '../curator/hitBands.js';
 import { parseFavoriteTimestamp } from '../curator/loisActivity.js';
-import { confirmClearHitsMessage } from './hitsCopy.mjs';
+import { confirmClearHitsMessage, confirmRemoveHitMessage } from './hitsCopy.mjs';
 
 const MAX_VISIBLE = QUEUE_MAX_VISIBLE; // #966 — the tray window IS the queue transport's setlist.
 
@@ -282,7 +282,13 @@ export function FavoritesTray() {
                 aria-label={`Delete hit ${i + 1}`}
                 title="Remove from the setlist (the keep stays)"
                 disabled={!f.id}
-                onClick={() => emit(Events.DAVIS_FAVORITE_REMOVE, { id: f.id })}
+                onClick={() => {
+                  // #2504 (B22): a delete answers before it acts — the confirm
+                  // names the hit and states that the keep stays, the same
+                  // guard the tray's CLEAR carries (components/hitsCopy.mjs).
+                  if (window.confirm(confirmRemoveHitMessage(nm.short)))
+                    emit(Events.DAVIS_FAVORITE_REMOVE, { id: f.id });
+                }}
               >
                 ×
               </button>
