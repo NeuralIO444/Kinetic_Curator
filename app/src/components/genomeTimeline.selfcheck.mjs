@@ -30,7 +30,15 @@ import { autoAttachPoints } from '../engine/autoAttach.js';
 import { sanitizeOverlay, OVERLAY_CAP } from '../assets/overlay.js';
 import { serializeProject } from '../state/projectDocument.js';
 import { useStore } from '../state/store.js';
-import { genomeStrip, geneActions, geneValueText, geneSourceText } from './genomeTimeline.model.mjs';
+import {
+  genomeStrip,
+  geneActions,
+  geneValueText,
+  geneSourceText,
+  replaceOptionKey,
+  pickReplaceOption,
+  filterReplaceOptions,
+} from './genomeTimeline.model.mjs';
 
 let n = 0;
 const ok = (name, fn) => {
@@ -215,6 +223,41 @@ ok('replace: the deck, the pool and the shape’s own points are legal sources',
   assert.deepEqual(skel.record.joints, [{ x: 85, y: 70 }], 'the plain points, derived as the assembler derives them');
   assert.equal(geneOf(skel.record, 'FORM', 'joints').source, `hand:asset:${rec.body}`);
 });
+
+ok(
+  'replace picker: the selection is held by key, a spent key falls back to the first option, the filter reads labels',
+  () => {
+    const actions = geneActions(rec, geneOf(rec, 'FORM', 'body'), { legalBodies: BODIES, donors: [] });
+    assert.ok(actions.replace.length > 10, 'the body gene offers the whole pool — the long list of the filing');
+    const second = actions.replace[1];
+    assert.equal(
+      pickReplaceOption(actions.replace, replaceOptionKey(second)),
+      second,
+      'a live key names its own option',
+    );
+    // the filed slide: the spent option leaves the list (it is the gene's value now) and every later
+    // option shifts up — a key-held selection must land on the first option, never the next one over
+    const spent = actions.replace.filter((o) => o !== second);
+    assert.equal(
+      pickReplaceOption(spent, replaceOptionKey(second)),
+      spent[0],
+      'a spent key falls back to the first option on offer',
+    );
+    assert.equal(pickReplaceOption([], replaceOptionKey(second)), null, 'no options, no pick');
+    const hits = filterReplaceOptions(actions.replace, second.value);
+    assert.ok(hits.includes(second), 'the filter keeps the option whose label carries the text');
+    assert.ok(
+      hits.every((o) => o.label.toLowerCase().includes(second.value.toLowerCase())),
+      'the filter leaves only matching labels standing',
+    );
+    assert.deepEqual(filterReplaceOptions(actions.replace, 'no-such-shape-zzz'), [], 'a dead filter reads empty');
+    assert.equal(
+      filterReplaceOptions(actions.replace, '  ').length,
+      actions.replace.length,
+      'a blank filter is no filter',
+    );
+  },
+);
 
 ok('replace: a donor record’s corresponding gene — the value travels, the source names the donor', () => {
   const donorFirst = handEditRecord(

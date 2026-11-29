@@ -177,6 +177,13 @@ const hlPts = marked(autoAttachPoints(blob.svg), ['H', 'L', null, 'L']); // a fu
       ['cost:user:heavy', 'skeleton:no-head', 'skeleton:no-limbs'],
     ),
   );
+  // #2505 — a skeleton warning names its next step while it stands; the cost warning has none
+  check(
+    'the skeleton warnings carry their next steps (HEAD for the head, LIMB for the limbs)',
+    both.find((w) => w.id === 'skeleton:no-head').next.includes('HEAD') &&
+      both.find((w) => w.id === 'skeleton:no-limbs').next.includes('LIMB'),
+  );
+  check('the cost warning carries no next step', costW[0].next === null);
 }
 
 // — keeping knowingly: the warnings ride the record through the door and persistence —

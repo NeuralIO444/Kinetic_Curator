@@ -157,12 +157,14 @@ export function strandCatalogue({ assets = [], assetAttach = {} } = {}) {
 }
 
 /**
- * The warnings one combination carries — inspectable data: what conflicts, why, and what it costs (the
- * registry's numbers where the registry defines a cost, else null). Derived from the picked body asset
+ * The warnings one combination carries — inspectable data: what conflicts, why, what it costs (the
+ * registry's numbers where the registry defines a cost, else null), and the next step where the
+ * surface can name one (#2505; null where there is none — the cost warning has no step). Derived from the picked body asset
  * and the picked role set's points only: gene picks cannot warn (the decks are independent by law).
  * Warning order is the catalogue's: cost first, then the skeleton.
  * @param {{ asset?: object|null, points?: Array }} picks
  * @returns {Array<{ id: string, kind: 'cost'|'skeleton', what: string, why: string,
+ *                   next: string|null,
  *                   cost: null | { score: number, threshold: number } }>}
  */
 export function assemblyWarnings({ asset = null, points = [] } = {}) {
@@ -175,6 +177,7 @@ export function assemblyWarnings({ asset = null, points = [] } = {}) {
         kind: 'cost',
         what: `${asset.id} is an expensive body`,
         why: 'its drawing scores over the cost warning line — it may cost frames',
+        next: null,
         cost: { score, threshold: COST_WARNING_THRESHOLD },
       });
   }
@@ -185,6 +188,9 @@ export function assemblyWarnings({ asset = null, points = [] } = {}) {
       kind: 'skeleton',
       what: 'no head — the role set marks no H point',
       why: 'the creature is born without a head: no head bone, and no part rides where a head would be',
+      // #2505 — a warning names its next step while it stands (the filed gap: H0 L0 and two warnings,
+      // and nothing on the surface said what to do about either)
+      next: 'press HEAD in the rail to mark the topmost plain point H, or tap a point on the shape until it reads H',
       cost: null,
     });
   if (!pts.some((p) => p.role === 'L'))
@@ -193,6 +199,7 @@ export function assemblyWarnings({ asset = null, points = [] } = {}) {
       kind: 'skeleton',
       what: 'no limbs — the role set marks no L point',
       why: 'the creature is born without limbs: no limb chains, so the gait has nothing to move',
+      next: 'press LIMB in the rail to mark a point L, or tap a point on the shape until it reads L',
       cost: null,
     });
   return warnings;

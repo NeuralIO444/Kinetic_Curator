@@ -158,6 +158,7 @@ export function WetLab({ assetId, onClose }) {
   // to assemble from, so it opens on the genome panel and the KIN strip is the way in
   const [mode, setMode] = useState(assetId ? 'assemble' : 'genome');
   const [tool, setTool] = useState('point'); // the rail's standing tool (point = the tap editor itself)
+  const [toolNote, setToolNote] = useState(''); // #2505 — why a rail tool press did nothing, when it didn't
   const [selectedId, setSelectedId] = useState(''); // the record on the creature stage ('' = the default pick)
   const [cultivateOpen, setCultivateOpen] = useState(false); // #1872 — the stage card swapped for the dry-run
   const [cultivateBeastId, setCultivateBeastId] = useState(''); // #1872 — the beast tile whose cultivate panel is open
@@ -168,6 +169,8 @@ export function WetLab({ assetId, onClose }) {
   const bankIds = new Set((allRecords || []).map((r) => r.id));
   const liveSlots = slots.map((sl) => (sl.kind === 'creature' && !bankIds.has(sl.id) ? EMPTY_SLOT : sl));
   const wrapRef = useRef(null);
+  const rowRef = useRef(null); // #2505 — the main row, whose height caps the right panel
+  const asideRef = useRef(null); // #2505 — the right panel itself
   // #1946 — the descriptors the lab reads: the shape card, the breed filters, the kit source, the part preview
   const kits = useStore((s) => s.kits);
   const assetTags = useStore((s) => s.assetTags);
@@ -218,6 +221,23 @@ export function WetLab({ assetId, onClose }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // #2505 — cap the right panel at the main row's height, measured: the sheet's height is
+  // content-sized, so a percentage cap never resolves and a tall panel (BREED with three dressed
+  // parents) grew past the sheet's bottom edge, its action button cut off at the viewport's edge.
+  // Capped at the row's height, the panel scrolls its own column and the button stays in the dialog.
+  useEffect(() => {
+    const row = rowRef.current;
+    const aside = asideRef.current;
+    if (!row || !aside || typeof ResizeObserver === 'undefined') return;
+    const cap = () => {
+      aside.style.maxHeight = `${row.clientHeight}px`;
+    };
+    cap();
+    const ro = new ResizeObserver(cap);
+    ro.observe(row);
+    return () => ro.disconnect();
+  }, []);
+
   // a creature that banks (assembled or bred) steps onto the stage — the feedback is the record itself, moving
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a freshly banked record takes the stage
@@ -255,6 +275,7 @@ export function WetLab({ assetId, onClose }) {
     const rect = wrapRef.current.getBoundingClientRect();
     if (!(rect.width > 0) || !(rect.height > 0)) return;
     setTool('point');
+    setToolNote('');
     clickAssetAttach(
       asset.id,
       {
@@ -273,30 +294,56 @@ export function WetLab({ assetId, onClose }) {
   // demoting any other H by the engine's law); LIMB taps a point until it stands at L (an H steps once, a plain
   // point twice — the same end state the tap cycle reaches).
   const tapAt = (pt, shown) => clickAssetAttach(asset.id, { x: pt.x, y: pt.y }, shown);
+  // #2505 — a tool press that cannot act says why on the surface (the filed gap: HEAD/LIMB presses
+  // landed silently whenever no point could step, and nothing said what was missing)
   const toolPoint = () => {
     setTool('point');
-    if (full) return;
+    if (full) {
+      setToolNote('all four points are placed — tap a point on the shape to step it, or CLEAR to start over');
+      return;
+    }
     const free = autoAttachPoints(asset.svg).find(
       (c) => !points.some((p) => Math.hypot(p.x - c.x, p.y - c.y) <= ATTACH_HIT),
     );
-    if (free) tapAt(free, points);
+    if (free) {
+      setToolNote('');
+      tapAt(free, points);
+    } else setToolNote('no free spot the shape offers — tap the shape where the point should go');
   };
   const toolHead = () => {
     setTool('head');
     const plain = points.filter((p) => !p.role).sort((a, b) => a.y - b.y || a.x - b.x);
-    if (plain.length) tapAt(plain[0], points);
+    if (plain.length) {
+      setToolNote('');
+      tapAt(plain[0], points);
+    } else
+      setToolNote(
+        'no plain point to step — every point already carries a role; tap a point on the shape until it is gone, then tap the shape to add a plain point',
+      );
   };
   const toolLimb = () => {
     setTool('limb');
     const target =
       points.find((p) => p.role === 'H') || points.filter((p) => !p.role).sort((a, b) => b.y - a.y || a.x - b.x)[0];
-    if (!target) return;
+    if (!target) {
+      setToolNote('no point can step to L — tap the shape to add a point, or tap a point to free one first');
+      return;
+    }
+    setToolNote('');
     let shown = points;
     const steps = target.role === 'H' ? 1 : 2;
     for (let i = 0; i < steps; i++) {
       tapAt(target, shown);
       shown = clickAttach(shown, { x: target.x, y: target.y });
     }
+  };
+  const toolClear = () => {
+    if (points.length === 0) {
+      setToolNote('there are no points to clear — tap the shape to add one');
+      return;
+    }
+    setToolNote('');
+    emit(Events.ATTACH_CLEAR, { assetId: asset.id });
   };
 
   // the stage's placed shapes, as the part preview reads them — the cultivate miniature (#1872) deals its
@@ -372,7 +419,7 @@ export function WetLab({ assetId, onClose }) {
             </button>
           </span>
         </header>
-        <div style={mainRow}>
+        <div style={mainRow} ref={rowRef}>
           <nav style={rail} data-testid="lab-rail" aria-label="Lab modes and attach tools">
             {MODES.map(([m, label]) => (
               <button
@@ -382,7 +429,10 @@ export function WetLab({ assetId, onClose }) {
                 aria-pressed={mode === m}
                 data-testid={`lab-mode-${m}`}
                 title={`${label} panel`}
-                onClick={() => setMode(m)}
+                onClick={() => {
+                  setToolNote('');
+                  setMode(m);
+                }}
               >
                 <RailIcon kind={m} />
                 <span style={railLbl}>{label}</span>
@@ -430,7 +480,10 @@ export function WetLab({ assetId, onClose }) {
                   aria-pressed={!isOwn}
                   data-testid="attach-auto"
                   title="Drop your edits and use the points worked out from the shape"
-                  onClick={() => autoAssetAttach(asset.id)}
+                  onClick={() => {
+                    setToolNote('');
+                    autoAssetAttach(asset.id);
+                  }}
                 >
                   <RailIcon kind="auto" />
                   <span style={railLbl}>auto</span>
@@ -439,8 +492,8 @@ export function WetLab({ assetId, onClose }) {
                   type="button"
                   style={{ ...railBtn, ...(points.length === 0 ? railBtnDim : null) }}
                   data-testid="attach-clear"
-                  title="No attach points on this asset"
-                  onClick={() => emit(Events.ATTACH_CLEAR, { assetId: asset.id })}
+                  title="Clear this asset’s attach points"
+                  onClick={toolClear}
                 >
                   <RailIcon kind="clear" />
                   <span style={railLbl}>clear</span>
@@ -511,6 +564,16 @@ export function WetLab({ assetId, onClose }) {
                       </svg>
                     </div>
                   </div>
+                  {toolNote && (
+                    <span
+                      style={{ fontSize: 10, color: 'var(--dim)', lineHeight: 1.5 }}
+                      role="status"
+                      aria-live="polite"
+                      data-testid="tool-note"
+                    >
+                      {toolNote}
+                    </span>
+                  )}
                   {card && (
                     <div style={{ fontSize: 10, color: 'var(--dim)', lineHeight: 1.6 }} data-testid="shape-tags">
                       {card.tags.map((t) => `${t.facet}: ${t.term}`).join(' · ') || 'no tags'}
@@ -685,7 +748,7 @@ export function WetLab({ assetId, onClose }) {
                 );
               })()}
           </div>
-          <aside style={rightPanel}>
+          <aside style={rightPanel} ref={asideRef}>
             {mode === 'assemble' && asset && (
               <div style={panelCol}>
                 {/* #1871 — the strand bank: the assembler rebuilt around named strands. The body is this shape
@@ -721,7 +784,10 @@ export function WetLab({ assetId, onClose }) {
                         aria-pressed={!isOwn}
                         data-testid="strand-points-auto"
                         title="Use the role set worked out from the shape"
-                        onClick={() => autoAssetAttach(asset.id)}
+                        onClick={() => {
+                          setToolNote('');
+                          autoAssetAttach(asset.id);
+                        }}
                       >
                         auto · h {roleSets.auto ? roleSets.auto.counts.heads : 0} · l{' '}
                         {roleSets.auto ? roleSets.auto.counts.limbs : 0}
@@ -795,6 +861,7 @@ export function WetLab({ assetId, onClose }) {
                       >
                         ⚠ {w.what} — {w.why}
                         {w.cost ? ` · cost ${w.cost.score}, over the line ${w.cost.threshold}` : ''}
+                        {w.next ? ` · next: ${w.next}` : ''}
                       </div>
                     ))}
                   </div>
@@ -1367,6 +1434,12 @@ const rightPanel = {
   borderLeft: '1px solid var(--line)',
   padding: 12,
   minHeight: 0,
+  // #2505 — the panel scrolls its own column: as a stretched item of the one scrolling row, a tall
+  // panel (BREED with three dressed parents) painted past the sheet's bottom edge and its action
+  // button sat cut off at the viewport's edge. The cap that bounds it is measured onto the element
+  // (see the ResizeObserver below) — the sheet's height is content-sized, so no percentage cap
+  // resolves against the row; this overflow is what the measured cap clips into a scroll box.
+  overflowY: 'auto',
 };
 const panelCol = { display: 'flex', flexDirection: 'column', gap: 8 };
 const cardHead = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 };
