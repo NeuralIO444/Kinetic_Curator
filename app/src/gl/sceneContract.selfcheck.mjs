@@ -354,37 +354,33 @@ ok('Spine B (#388): packInstanceData skips missing atlas cells without throwing'
   assert.equal(packInstanceData(instances, null).length, 0);
 });
 
-ok('#2568: the figure presentation shed predicates — ornament on the shallow rung, ground one deeper', () => {
-  // ornament mirrors contactShadowShed's shape: tier-1 extras gone AND quality at performance
+ok('#2568: the figure presentation shed predicates — ornament on the first rung, ground on the second', () => {
+  // Stage C step 0 re-ladder (these predicates were introduced on this branch in Stage B; their pins are
+  // corrected in the same breath): ornament mirrors dishCoalesceShed's shape — the tier-1 cut alone, at
+  // any quality. It is pure decoration and sheds first.
   assert.equal(figureOrnamentShed(null), false);
   assert.equal(figureOrnamentShed({}), false, 'an exports/stills doc carries no governor state → never sheds');
-  assert.equal(figureOrnamentShed({ perfTier1: true }), false, 'tier 1 alone keeps ornament');
+  assert.equal(figureOrnamentShed({ perfTier1: true }), true, 'tier 1 alone sheds ornament');
+  assert.equal(figureOrnamentShed({ perfTier1: true, quality: 'balanced' }), true, 'at any quality');
   assert.equal(figureOrnamentShed({ quality: 'performance' }), false, 'PERF alone keeps ornament');
-  assert.equal(figureOrnamentShed({ perfTier1: true, quality: 'balanced' }), false);
   assert.equal(figureOrnamentShed({ perfTier1: true, quality: 'performance' }), true, 'both: ornament sheds');
-  // ground mirrors regionCollapseShed's shape: the ornament rung PLUS a deeper cut — ornament always goes first
+  // ground mirrors contactShadowShed's shape: tier-1 extras gone AND quality at performance — one rung
+  // below ornament, one above the region-collapse rung (body alone). Under it the dressed figure stands.
   assert.equal(figureGroundShed(null), false);
   assert.equal(figureGroundShed({}), false);
+  assert.equal(figureGroundShed({ perfTier1: true }), false, 'the first rung keeps the ground');
+  assert.equal(figureGroundShed({ perfTier1: true, quality: 'balanced' }), false);
+  assert.equal(figureGroundShed({ quality: 'performance' }), false, 'PERF alone keeps the ground');
+  assert.equal(figureGroundShed({ assetThin: true }), false, 'a deeper cut alone sheds nothing');
   assert.equal(
     figureGroundShed({ perfTier1: true, quality: 'performance' }),
-    false,
-    'the shallow rung keeps the ground',
+    true,
+    'tier 2 sheds the ground — the figure still stands on ink + grading',
   );
-  assert.equal(figureGroundShed({ assetThin: true }), false, 'a deeper cut alone sheds nothing');
   assert.equal(
     figureGroundShed({ perfTier1: true, quality: 'performance', assetThin: true }),
     true,
-    'thinning sheds the ground',
-  );
-  assert.equal(
-    figureGroundShed({ perfTier1: true, quality: 'performance', perfClamp: true }),
-    true,
-    'the clamp sheds the ground',
-  );
-  assert.equal(
-    figureGroundShed({ perfTier1: true, quality: 'performance', slowRender: true }),
-    true,
-    'the freeze sheds the ground',
+    'still shed with thinning on top',
   );
 });
 

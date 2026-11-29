@@ -694,16 +694,33 @@ ok('ground: the deeper shed rung removes it and the figure stands; frozen keeps 
     c.instances.some((i) => i.key === 'a#ground'),
     'the seam lays the ground',
   );
-  // the shallower rung (perfTier1 + performance) freezes the figure but the ground stands…
-  const shallow = buildSceneContract({
+  // Stage C step 0 re-ladder — the seam wiring under the corrected ladder (this block pinned Stage B's
+  // ladder for these same on-branch predicates; corrected in the same breath, at full strength):
+  // rung 1 (perfTier1 alone) sheds the ornament only — the ground stands and every part stands…
+  const rung1 = buildSceneContract({
+    doc: { seed: 7, customAssets: [tile], perfTier1: true },
+    resolvedLayers: [{ id: 'L', isFx: false, items: items(), palette: pal }],
+  });
+  assert.ok(rung1.instances.some((i) => i.key === 'a#ground'), 'rung 1: the ground stands');
+  assert.ok(!rung1.instances.some((i) => /#\w+s\d+$/.test(i.key)), 'rung 1: the ornament is gone');
+  assert.equal(
+    rung1.instances.filter((i) => /#(?:h|l\d\.\d)$/.test(i.key)).length,
+    rig.bones.length,
+    'rung 1: every part stands',
+  );
+  // …rung 2 (perfTier1 + performance) sheds the ground too — slice 3's acceptance, now reachable live:
+  // the ground is gone and the dressed figure still stands (frozen at rest on this rung, parts emitted)
+  const rung2 = buildSceneContract({
     doc: { seed: 7, customAssets: [tile], perfTier1: true, quality: 'performance' },
     resolvedLayers: [{ id: 'L', isFx: false, items: items(), palette: pal }],
   });
-  assert.ok(
-    shallow.instances.some((i) => i.key === 'a#ground'),
-    'shallow rung: the ground stands',
+  assert.ok(!rung2.instances.some((i) => i.key === 'a#ground'), 'rung 2: the ground is gone');
+  assert.equal(
+    rung2.instances.filter((i) => /#(?:h|l\d\.\d)$/.test(i.key)).length,
+    rig.bones.length,
+    'rung 2: every part still stands — ink + grading carry it',
   );
-  // …the deeper rung is the collapse rung itself: the body alone, no ground, no parts
+  // …the deepest rung is the collapse rung itself: the body alone, no ground, no parts
   const deep = buildSceneContract({
     doc: { seed: 7, customAssets: [tile], perfTier1: true, quality: 'performance', assetThin: true },
     resolvedLayers: [{ id: 'L', isFx: false, items: items(), palette: pal }],

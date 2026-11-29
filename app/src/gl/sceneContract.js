@@ -440,22 +440,30 @@ export function regionCollapseShed(doc) {
 }
 
 /**
- * #2568 slice 4 — is figure ornament shed? The SHALLOWER of the two presentation rungs (the ruled order:
- * ornament sheds first, then the ground): the contact-shadow rung's shape — after the tier-1 extras are
- * gone (perfTier1) AND quality has stepped down to performance. Exports and stills never shed: their docs
- * carry no governor state, so the predicate is false there.
+ * #2568 slice 4 — is figure ornament shed? The FIRST presentation rung (the ruled order: ornament sheds
+ * first, then the ground, then the figure collapses): it goes the moment the governor's tier-1 shed is
+ * active, at any quality — the dishCoalesceShed shape, one rung BEFORE the shadow and the ground.
+ * Ornament is pure decoration; it is the first thing the figure gives up. Exports and stills never shed:
+ * their docs carry no governor state, so the predicate is false there.
+ *
+ * (Stage C step 0 re-ladder: Stage B had this predicate on the tier-2 shape and the ground on the
+ * region-collapse shape, so at the seam the ground could only shed once the figure had ALREADY
+ * collapsed to body-alone — slice 3's acceptance, a shed ground under a standing dressed figure,
+ * could never occur live. The ladder now reads: tier 1 → ornament off, ground + dressed figure stand;
+ * tier 2 → ground off too, the dressed graded figure stands on ink + grading; the deeper region-collapse
+ * rung → body alone.)
  */
 export function figureOrnamentShed(doc) {
-  return !!(doc && doc.perfTier1) && String(doc.quality || '') === 'performance';
+  return !!(doc && doc.perfTier1);
 }
 
 /**
- * #2568 slice 3 — is the figure ground shed? The DEEPER presentation rung, mirroring regionCollapseShed's
- * shape: the ornament rung PLUS any deeper governor cut (asset thinning, the count clamp, or the motion
- * freeze). Under it the figure still stands — ink + grading carry it. Exports and stills never shed.
+ * #2568 slice 3 — is the figure ground shed? The SECOND presentation rung: the contact-shadow rung's
+ * shape — after the tier-1 extras are gone (perfTier1) AND quality has stepped down to performance.
+ * Under it the figure still stands — ink + grading carry it. Exports and stills never shed.
  */
 export function figureGroundShed(doc) {
-  return figureOrnamentShed(doc) && !!(doc && (doc.assetThin || doc.perfClamp || doc.slowRender));
+  return !!(doc && doc.perfTier1) && String(doc.quality || '') === 'performance';
 }
 
 /**
