@@ -185,6 +185,8 @@ const SNAPSHOT = {
   );
   const deepSplit = (d) =>
     d === 0 ? { leaf: 0 } : { f: 0, op: '<', v: 1, y: deepSplit(d - 1), n: { leaf: 0 }, gain: 1 };
+  const fullSplit = (d) =>
+    d === 0 ? { leaf: 0 } : { f: 0, op: '<', v: 1, y: fullSplit(d - 1), n: fullSplit(d - 1), gain: 1 };
   const bad = {
     'wrong file kind': { ...artifactFile(earnedOutputs()), kind: 'kc-taste' },
     'a stale featuresVersion': { ...artifactFile(earnedOutputs()), featuresVersion: 99 },
@@ -200,6 +202,25 @@ const SNAPSHOT = {
       dieOff: entry('dieOff', treeHead(['num.boredom'], splitNum(0, 1))),
     }),
     'a tree deeper than the bound': artifactFile({ dieOff: entry('dieOff', treeHead(['num.citizens'], deepSplit(9))) }),
+    'a head with 513 trees': artifactFile({
+      dieOff: entry(
+        'dieOff',
+        treeHead(['num.citizens'], splitNum(0, 10), {
+          trees: Array.from({ length: 513 }, () => ({ leaf: 0 })),
+        }),
+      ),
+    }),
+    'a head with more than 20000 nodes': artifactFile({
+      dieOff: entry(
+        'dieOff',
+        treeHead(['num.citizens'], splitNum(0, 10), {
+          trees: Array.from({ length: 200 }, () => fullSplit(6)),
+        }),
+      ),
+    }),
+    'deadGround with a loosened calibration band (0.2)': artifactFile({
+      deadGround: entry('deadGround', deadGroundHead(), { calibrationBand: 0.2 }),
+    }),
     'deadGround without its calibration band': artifactFile({
       deadGround: (() => {
         const e = entry('deadGround', deadGroundHead());
@@ -221,8 +242,18 @@ const SNAPSHOT = {
     null,
     'the entry validator refuses a kind/key mismatch',
   );
+  assert.equal(
+    validateForecastEntry('deadGround', entry('deadGround', deadGroundHead(), { calibrationBand: 0.2 })),
+    null,
+    'a loosened calibration band (0.2) refuses — the band is pinned to the constant',
+  );
+  assert.ok(
+    validateForecastEntry('deadGround', entry('deadGround', deadGroundHead(), { calibrationBand: 0.05 })),
+    'the pinned calibration band (0.05) passes',
+  );
+  assert.equal(validateForecastEntry('deadGround', entry('deadGround', deadGroundHead())).calibrationBand, 0.05);
   ok(
-    'validation bounds: kind, versions, unknown outputs, objective, foreign features, depth, missing band — all refuse',
+    'validation bounds: kind, versions, unknown outputs, objective, foreign features, depth, 513 trees, >20000 nodes, missing/loosened band — all refuse',
   );
 }
 
@@ -299,18 +330,40 @@ const SNAPSHOT = {
   ok('gate-closed byte-identity: no artifact or only below-bar heads forecast exactly the null that stands today');
 }
 
-// ── 8. the boundary: no CULTURE-owned import ────────────────────────────────
+// ── 8. the boundary: import allowlist ───────────────────────────────────────
 {
-  for (const f of ['cultureForecastFeatures.mjs', 'cultureForecastHead.mjs']) {
+  // Extract every module specifier: static import-from, side-effect import,
+  // export-from, and dynamic import() — so a dynamic or read-side import
+  // cannot slip past a pattern that only looks at static `from '...'` lines.
+  const specifiersOf = (src) => {
+    const specs = [];
+    const patterns = [
+      /\bimport\s+[\s\S]*?\bfrom\s*['"]([^'"]+)['"]/g,
+      /\bimport\s*['"]([^'"]+)['"]/g,
+      /\bexport\s+[\s\S]*?\bfrom\s*['"]([^'"]+)['"]/g,
+      /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+    ];
+    for (const re of patterns) {
+      let m;
+      while ((m = re.exec(src)) !== null) specs.push(m[1]);
+    }
+    return specs.sort();
+  };
+  const allowlist = {
+    'cultureForecastFeatures.mjs': [],
+    'cultureForecastHead.mjs': ['./cultureForecastFeatures.mjs'],
+  };
+  for (const [f, allowed] of Object.entries(allowlist)) {
     const src = readFileSync(join(here, f), 'utf8');
-    assert.ok(!/from\s+['"][^'"]*engine\/culture/.test(src), `${f}: no engine/culture* import`);
-    assert.ok(!/from\s+['"][^'"]*engine\/dish/.test(src), `${f}: no engine/dish* import`);
+    assert.deepEqual(specifiersOf(src), [...allowed].sort(), `${f}: imports exactly its allowlist`);
     assert.ok(
       !/setCultureRoom|stepCultureWorld|dealCulture|retireCulture/.test(src),
       `${f}: no CULTURE door is called`,
     );
   }
-  ok('boundary: the new modules import no CULTURE-owned file and call no CULTURE door — reads are snapshot data only');
+  ok(
+    'boundary: cultureForecastFeatures.mjs imports nothing; cultureForecastHead.mjs imports only ./cultureForecastFeatures.mjs (all specifier forms checked); no CULTURE door called',
+  );
 }
 
 console.log(`cultureForecast.selfcheck: OK (${checks} checks)`);
