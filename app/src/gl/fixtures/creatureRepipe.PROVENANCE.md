@@ -132,3 +132,14 @@ parser still refuses v2 — there is no legacy path). Result: 17765 bytes, sha25
 9b3b0695…; all 16 checkpoint hashes byte-identical to the v2 fixture's, recorded inputs
 unchanged, and the gate verifies them against the current resolver. The recorder script
 needs its own repair slice before the next re-record.
+
+**#2178 channel-3 version migration (2026-11-29, coordinator ruling at publish under Matt's
+full-auto grant, on his 2026-11-15 clean-break precedent):** PERFORMANCE_VERSION 3 → 4 —
+the finer fluid grid changed the snapshot state rider's shape, so v3 takes retire and the
+parser refuses them. This take carries no fluid snapshot. The recorder script is still
+unrepaired, so the same one-off migration as the 2 → 3 break was applied: the committed v3
+file was unpacked with the pre-bump parser and re-packed with the v4 packer, product code
+untouched (the parser still refuses v3 — there is no legacy path). Result: 17763 bytes,
+sha256 0ad7ddd7…; the migrated file is deep-equal to the v3 fixture apart from the version
+field — all 16 checkpoint hashes byte-identical, recorded inputs unchanged — and the gate
+verifies them against the current resolver.

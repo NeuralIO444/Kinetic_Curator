@@ -2763,8 +2763,8 @@ function checkDishFluidSnapshot(d) {
   if (d.dial !== undefined && (!d.dial || typeof d.dial !== 'object' || Array.isArray(d.dial))) return false;
   // the grid field itself rides the snapshot (the state rider): both phases, KERNEL-grid sized
   // (#2178 channel 3 — the sim runs at 192×108, decoupled from the dish grid; a pre-slice
-  // snapshot's 96×54 state is refused by shape here, the recorded-shape consequence flagged
-  // in that slice's staging report for a PERFORMANCE_VERSION ruling at publish)
+  // snapshot's 96×54 state is refused by shape here, and the recorded-shape consequence was
+  // settled at publish by the PERFORMANCE_VERSION 3 → 4 clean break in performanceFile.mjs)
   if (
     !d.state ||
     typeof d.state !== 'object' ||

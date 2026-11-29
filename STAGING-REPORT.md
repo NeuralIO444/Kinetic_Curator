@@ -32,12 +32,22 @@ Consumers verified correct across the two resolutions, unchanged:
 - The recorded sparse field (`dishFluidCells.mjs`, `input.dishFluidCells`) stays at the dish grid.
 - CULTURE world (`engine/cultureWorld.mjs`, `gl/cultureFluidHost.mjs`): **not touched** (hard exclusion). Its fluid instance is created explicitly at the stage grid and its `fluidDensity` publication is identity there, exactly as before.
 
-## ⚠ BLOCKER for publish — recorded shape changed (flagged per the slice brief, not improvised)
+## Version ruling — RESOLVED at publish: clean break, PERFORMANCE_VERSION 3 → 4
 
-The stage snapshot's state rider now carries **20,736 numbers per phase instead of 5,184** (the kernel field itself rides, at the kernel grid). Resolver snapshots ride inside performance (take) files as `initialState.snapshot`, gated by `PERFORMANCE_VERSION` (currently 3):
+The stage snapshot's state rider now carries **20,736 numbers per phase instead of 5,184** (the kernel field itself rides, at the kernel grid). Resolver snapshots ride inside performance (take) files as `initialState.snapshot`, gated by `PERFORMANCE_VERSION`. The main build flagged this instead of improvising (recorded shape changed; a pre-slice take whose fluid snapshot carries a 96×54 state is **refused by shape** — `checkDishFluidSnapshot` + stage `restore` both fail closed on it; pinned in the suites; recorded *inputs* are unchanged in shape and the recorded-input replay pattern works as before).
 
-- A pre-slice take whose fluid snapshot carries a 96×54 state is now **refused by shape** (`checkDishFluidSnapshot` + stage `restore` both fail closed on it; pinned in the suites). Recorded *inputs* (stamps, magnets, dials, the sparse recorded field) are unchanged in shape and the recorded-input replay pattern works as before — the continuation-exactness suites pass.
-- I did **not** bump `PERFORMANCE_VERSION` and did not invent a legacy path: that is a coordinator/Matt ruling at publish. The precedent on this very subsystem is Matt's 2026-11-15 clean-break ruling (PERFORMANCE_VERSION 2 → 3 for #2178's channel work, old fluid takes retire, no legacy replay path). Recommendation: publish this slice with the same clean break, 3 → 4.
+**Ruling (coordinator, at publish): publish with a clean break — `PERFORMANCE_VERSION` 3 → 4, no legacy path.** Basis: Matt's direct precedent on this exact subsystem (2026-11-15: "Take handling RULED: clean break — PERFORMANCE_VERSION 2→3; old fluid takes retire, no legacy path"), exercised under his 2026-11-29 KC-1 full-auto grant. The ruling is recorded where the version lives (`performanceFile.mjs`, at the definition).
+
+What the fix build changed:
+
+- `app/src/gl/performanceFile.mjs` — `PERFORMANCE_VERSION` 3 → 4; the version comment now records both breaks. The gate itself is the standing one (`checkPerformance` refuses any version ≠ current, fail-closed), and `retroCapture.mjs` / the recorder write through the constant, so every take written from this build is v4 and every v3 file is refused by the version gate — not silently misread.
+- `app/src/gl/performanceFile.selfcheck.mjs` — one added pin: a v3 performance is refused with /unsupported version/ (the retired predecessor, mirroring the generic refusal pin the 2 → 3 break stood on).
+- `app/src/curator/megamindRecap.selfcheck.mjs` — the two synthetic-take fixtures re-pinned 3 → 4 (they are built at the current version by construction; the bump is the only thing that invalidated them).
+- `app/src/gl/liveResolve.mjs` — comment only: `checkDishFluidSnapshot`'s note now records that the flagged publish ruling landed as the 3 → 4 break.
+- **Recorded fixtures migrated, exactly as the 2 → 3 break migrated them** (both takes carry no fluid snapshot; neither is a legacy path — the parser still refuses v3):
+  - `replayGate.kcperf` — re-recorded with `scripts/recordReplayGateFixture.mjs` (deterministic, two runs identical): sha256 c958c9f9… → ece53b4d…, 144,315 → 144,394 bytes. Control: all 61 checkpoint hashes and the recorded inputs are byte-identical to the v3 fixture's (read with the pre-bump parser); the only content changes are the envelope version and the sim stamp the current recorder writes (`simLaw: 'js-exact'`, all-JS backends — the v3 fixture predated the stamp; absent was lawful). Provenance updated in `replayGate.PROVENANCE.md` (the recorder regenerates the header and drops the accumulated entries; they were restored verbatim and the migration entry appended).
+  - `creatureRepipe.kcperf` — its recorder script is still broken on main (recorded at the 2 → 3 break), so the same one-off re-envelope as that break: unpacked with the pre-bump parser, re-packed with the v4 packer, product code untouched. Result: 17,763 bytes, sha256 0ad7ddd7…; deep-equal to the v3 fixture apart from the version field — all 16 checkpoint hashes byte-identical, recorded inputs unchanged. Provenance entry appended in `creatureRepipe.PROVENANCE.md`.
+- Historical mentions of the 2 → 3 break (`dishFluidChannel.mjs` header, the fixtures' earlier provenance entries, `liveLoop.dishFluid.selfcheck.mjs`'s history) were left as written — they record that ruling, not the current version. Grep of `app/e2e/` for take-version pins: no hits.
 
 ## Verification (all in `app/`, sandbox; see counts)
 
@@ -48,8 +58,15 @@ The stage snapshot's state rider now carries **20,736 numbers per phase instead 
 - Environment notes: the fresh worktree needed `npm install` before GL/build suites could run (missing `@tauri-apps/api` + Playwright resolution failures on the bare tree — both suites pass after install, and `fieldBody`'s earlier GL link failure was the same bare-tree environment, not this change). Sandbox wall time for dishFluidStage.selfcheck rose ~4× with the grid (expected; it drives the real stage) — CI on the Mac runner is the authority for suite timing.
 - Not verified: the live GL channel draw at the fine texture (deliberately out of this slice, see above); on-device frame cost (sandbox CPU is throttled/shared — the on-hardware estimate is derived from the tree's own 0.11 ms/step figure, not measured on an iPad).
 
+## Verification — the version-bump fix build (on top of the main build's, above)
+
+- Selfchecks, single runs: performanceFile ✓ (incl. the new v3-refusal pin) · resolverSnapshot ✓ (13 scenarios) · replayGate ✓ (the re-recorded v4 fixture verifies) · creatureRepipe ✓ (13 groups; the re-enveloped v4 fixture verifies) · retroCapture ✓ · performanceCapture ✓ · saveTake ✓ · megamindRecap ✓ (12 checks).
+- Repeats: dishFluid 15/15 · liveResolve.dishFluid 15/15 · dishFluidStage 15/15.
+- `npm run lint` — 0 errors (11 pre-existing warnings, unchanged from the main build, none in touched files). Prettier `--check` on every touched file — clean.
+
 ## Files
 
 Production: `app/src/engine/dishFluid.mjs`, `app/src/engine/dishFluidStage.mjs`, `app/src/engine/dishFluidChannel.mjs`, `app/src/gl/gpuFluidHost.mjs`, `app/src/gl/liveResolve.mjs`.
 Selfchecks: `app/src/engine/dishFluid.selfcheck.mjs`, `app/src/engine/dishFluidStage.selfcheck.mjs`, `app/src/engine/dishFluidChannel.selfcheck.mjs`, `app/src/gl/gpuFluidHost.selfcheck.mjs`, `app/src/gl/liveResolve.dishFluid.selfcheck.mjs`.
+Fix build (version bump): `app/src/gl/performanceFile.mjs`, `app/src/gl/performanceFile.selfcheck.mjs`, `app/src/curator/megamindRecap.selfcheck.mjs`, `app/src/gl/liveResolve.mjs` (comment), `app/src/gl/fixtures/replayGate.kcperf` + `replayGate.PROVENANCE.md`, `app/src/gl/fixtures/creatureRepipe.kcperf` + `creatureRepipe.PROVENANCE.md`.
 No CULTURE-world files, no creature files, no new selfcheck suites (no manifest change needed).
