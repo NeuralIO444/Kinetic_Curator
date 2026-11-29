@@ -22,13 +22,17 @@ import {
   createFluid,
   stepFluid,
   fluidDensity,
+  fluidKernelDensity,
   sanitizeMagnets,
   FLUID_GRID_COLS,
   FLUID_GRID_ROWS,
+  FLUID_KERNEL_COLS,
+  FLUID_KERNEL_ROWS,
 } from './dishFluid.mjs';
 import {
   FIELD_BODY_SUB,
   FIELD_BODY_SEATS,
+  FIELD_BODY_SEATS_FINE,
   FIELD_BODY_VOCAB_MAX,
   FIELD_BODY_BUDGETS,
   FIELD_BODY_STREAMS,
@@ -41,6 +45,7 @@ import {
   fieldBodyScaleBase,
   packFieldDensity,
   fieldBodySeatModel,
+  fieldBodyReconDensity,
   sanitizeFieldBody,
 } from './dishFluidChannel.mjs';
 import { MATTER_DENSITY_FLOOR, FLUID_PRIMITIVE_ASSETS } from './dishFluidRender.mjs';
@@ -197,6 +202,80 @@ ok('the ladder thins the body monotonically; bedrock never seats; budget 0 seats
   assert.ok(seats.length < 7690);
   assert.equal(fieldBodySeatModel(packed, 1234567, 8192, 0).length, 0, 'no vocabulary, no body');
   assert.equal(fieldBodySeatModel(null, 1234567, 8192, 36).length, 0);
+});
+
+ok('fine-grid seating (#2178 channel 3): the law seats over the kernel grid', () => {
+  assert.equal(
+    FIELD_BODY_SEATS_FINE,
+    FLUID_KERNEL_COLS * FLUID_KERNEL_ROWS * 9,
+    'fine seats = kernel cells × the 3×3 lattice',
+  );
+  // the budget is pieces, not rounds: at 4× the cells the same budget spends fewer rounds
+  assert.equal(fieldBodyRounds(8192), 9, 'dish-grid rounds unchanged');
+  assert.equal(
+    fieldBodyRounds(8192, FLUID_KERNEL_COLS * FLUID_KERNEL_ROWS),
+    3,
+    'the full budget spends 3 rounds over the kernel grid',
+  );
+  assert.equal(
+    fieldBodyDrawCount(8192, FLUID_KERNEL_COLS, FLUID_KERNEL_ROWS),
+    3 * FLUID_KERNEL_COLS * FLUID_KERNEL_ROWS,
+  );
+  assert.equal(fieldBodyDrawCount(8192), FIELD_BODY_SEATS, 'the dish-grid draw count is unchanged');
+  // a uniform fine field at fill 1 seats every offered seat, at finer positions than the dish grid offers
+  const KN = FLUID_KERNEL_COLS * FLUID_KERNEL_ROWS;
+  const uniform = new Float32Array(KN).fill(0.5);
+  const packedFine = packFieldDensity(uniform, null, FLUID_KERNEL_COLS, FLUID_KERNEL_ROWS);
+  assert.equal(packedFine.length, KN * 2, 'the fine pack is kernel-sized');
+  assert.equal(packFieldDensity(uniform, null).length, N * 2, 'a kernel-sized density does not pack at the dish grid');
+  assert.ok(
+    packedFine.every((b, i) => i % 2 === 1 || b === 128),
+    'the fine pack quantizes density, no blocked channel',
+  );
+  const seats = fieldBodySeatModel(packedFine, 99, 8192, 12, { cols: FLUID_KERNEL_COLS, rows: FLUID_KERNEL_ROWS });
+  assert.equal(seats.length, 3 * KN, 'every offered fine seat stands at density 0.5');
+  assert.ok(
+    seats.every((s) => s.nx >= 0 && s.nx < 1 && s.ny >= 0 && s.ny < 1),
+    'fine seats stay on the dish',
+  );
+  const distinctNx = new Set(seats.map((s) => s.nx));
+  assert.ok(distinctNx.size > FLUID_GRID_COLS, 'fine seats take positions the dish grid cannot');
+  assert.deepEqual(
+    fieldBodySeatModel(packedFine, 99, 8192, 12, { cols: FLUID_KERNEL_COLS, rows: FLUID_KERNEL_ROWS }),
+    seats,
+    'fine seating is deterministic',
+  );
+  // the fine scale law: a kernel cell is half a dish cell, so the stamp base halves
+  assert.ok(
+    Math.abs(
+      fieldBodyScaleBase(1920, 1080, FLUID_KERNEL_COLS, FLUID_KERNEL_ROWS) - fieldBodyScaleBase(1920, 1080) / 2,
+    ) < 1e-12,
+  );
+  // recon reads the fine grid in fine cell units
+  const d = fieldBodyReconDensity(packedFine, 10.3, 20.7, 1, FLUID_KERNEL_COLS, FLUID_KERNEL_ROWS);
+  assert.ok(Math.abs(d - 128 / 255) < 1e-9, 'bilinear over a uniform fine field is the field');
+  // a grown kernel field seats in the budget's range, not at 4× the dish count
+  const grown = createFluid({
+    cols: FLUID_KERNEL_COLS,
+    rows: FLUID_KERNEL_ROWS,
+    seedKey: 1234567,
+    magnets: [{ x: 0.5, y: 0.5 }],
+  });
+  for (let i = 0; i < 200; i++) stepFluid(grown, { magnets: [{ x: 0.5, y: 0.5 }] });
+  const grownSeats = fieldBodySeatModel(
+    packFieldDensity(fluidKernelDensity(grown), null, FLUID_KERNEL_COLS, FLUID_KERNEL_ROWS),
+    1234567,
+    8192,
+    36,
+    {
+      cols: FLUID_KERNEL_COLS,
+      rows: FLUID_KERNEL_ROWS,
+    },
+  );
+  assert.ok(
+    grownSeats.length > 1000 && grownSeats.length < 40000,
+    `a grown kernel field seats ${grownSeats.length} pieces at full budget`,
+  );
 });
 
 ok('sanitizeFieldBody: the descriptor door, fail-closed', () => {

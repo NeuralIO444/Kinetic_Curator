@@ -9,6 +9,8 @@
 import {
   FLUID_GRID_COLS,
   FLUID_GRID_ROWS,
+  FLUID_KERNEL_COLS,
+  FLUID_KERNEL_ROWS,
   FLUID_GRID_STEP_DIVISOR,
   FLUID_SHED_RUNGS,
   clampFluidRung,
@@ -34,9 +36,33 @@ export function planFluidSteps(held, stamp, seed) {
 /**
  * Pure: the published density from a readback of the field as RGBA32F (the one format WebGL2 guarantees readPixels for):
  * u in R, v in G. The density is the v phase — what the JS kernel's fluidDensity returns at the dish grid.
+ * The sim runs at the KERNEL grid (#2178 channel 3, inherited by this host): the readback is
+ * kernel-sized (192×108 RGBA32F ≈ 330 KB — the K0 take-semantics budget) and the v phase is
+ * box-averaged down to the dish grid, exactly fluidDensity's sampling of the JS field, so an
+ * external field and the JS kernel publish the same shape at the same resolution.
  */
-export function densityFromRGBA(rgba, out = new Float32Array(FLUID_GRID_COLS * FLUID_GRID_ROWS)) {
-  for (let i = 0; i < out.length; i++) out[i] = rgba[i * 4 + 1];
+export function densityFromRGBA(
+  rgba,
+  out = new Float32Array(FLUID_GRID_COLS * FLUID_GRID_ROWS),
+  cols = FLUID_KERNEL_COLS,
+  rows = FLUID_KERNEL_ROWS,
+) {
+  for (let gy = 0; gy < FLUID_GRID_ROWS; gy++) {
+    const y0 = Math.floor((gy / FLUID_GRID_ROWS) * rows);
+    const y1 = Math.max(y0 + 1, Math.floor(((gy + 1) / FLUID_GRID_ROWS) * rows));
+    for (let gx = 0; gx < FLUID_GRID_COLS; gx++) {
+      const x0 = Math.floor((gx / FLUID_GRID_COLS) * cols);
+      const x1 = Math.max(x0 + 1, Math.floor(((gx + 1) / FLUID_GRID_COLS) * cols));
+      let t = 0;
+      let c = 0;
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          t += rgba[(y * cols + x) * 4 + 1];
+          c++;
+        }
+      out[gy * FLUID_GRID_COLS + gx] = c ? t / c : 0;
+    }
+  }
   return out;
 }
 
@@ -47,8 +73,8 @@ export function densityFromRGBA(rgba, out = new Float32Array(FLUID_GRID_COLS * F
  * the fence is polled, not waited on (K1 R3 — a late field is a late field, the resolver reads what it is handed).
  */
 export function createGpuFluidHost(gl) {
-  const cols = FLUID_GRID_COLS;
-  const rows = FLUID_GRID_ROWS;
+  const cols = FLUID_KERNEL_COLS;
+  const rows = FLUID_KERNEL_ROWS;
   const sim = createGpuFluid(gl, cols, rows);
   const BYTES = cols * rows * 4 * 4;
   let held = null; // { wakeMs, seed, step }

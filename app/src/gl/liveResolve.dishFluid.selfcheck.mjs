@@ -234,8 +234,22 @@ const N = 60;
     wakeMs: 0,
     gridStep: 3,
     magnets: [],
-    state: { u: Array(96 * 54).fill(1), v: Array(96 * 54).fill(0) },
+    // the state rider rides at the KERNEL grid since #2178 channel 3 (192×108)
+    state: { u: Array(192 * 108).fill(1), v: Array(192 * 108).fill(0) },
   };
+  assert.equal(
+    checkResolverSnapshot({ ...snap, dishFluid: fluidShape }),
+    true,
+    'a kernel-sized fluid snapshot is accepted',
+  );
+  assert.equal(
+    checkResolverSnapshot({
+      ...snap,
+      dishFluid: { ...fluidShape, state: { u: Array(96 * 54).fill(1), v: Array(96 * 54).fill(0) } },
+    }),
+    false,
+    'a pre-slice dish-grid-sized (96×54) fluid state is refused by shape',
+  );
   assert.equal(
     checkResolverSnapshot({ ...snap, dishFluid: { ...fluidShape, gridStep: -1 } }),
     false,

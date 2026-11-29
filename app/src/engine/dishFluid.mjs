@@ -3,8 +3,9 @@
 // A two-phase Gray-Scott reaction-diffusion field living in the dish, sibling of the DISH LIFE
 // culture: seeded, fixed-step on simulation time, governor-sheddable, and coupled to the culture
 // both ways through published state read one frame behind. This module is the MATH AUTHORITY —
-// the one instance of the kernel lives at the dish grid inside the resolver
-// (engine/dishFluidStage.mjs): it is the coupling authority the culture reads AND the field the
+// the one instance of the kernel lives at the KERNEL grid (FLUID_KERNEL_COLS × FLUID_KERNEL_ROWS,
+// #2178 channel 3) inside the resolver (engine/dishFluidStage.mjs), decoupled from the dish grid
+// it publishes at: it is the coupling authority the culture reads AND the field the
 // stage's attached matter seats on (engine/dishFluidRender.mjs). The system itself is never
 // drawn (Matt's ruling, 2026-11-08): like FLOW's curl field it is an underneath system, and
 // what appears on stage as the ferrofluid is a body of ordinary asset instances attached to
@@ -33,16 +34,49 @@
 
 import { hashU01 } from './kernel/rng.js';
 
-/** The dish grid — the coupling resolution, shared with the culture (STAGE_COLS × STAGE_ROWS). */
+/** The dish grid — the coupling resolution, shared with the culture (STAGE_COLS × STAGE_ROWS).
+ * This is the PUBLISHED grid: fluidDensity() box-averages the kernel field down to it, the
+ * culture coupling reads it, and every stage consumer (the field-body channel's texture, the
+ * pull / drift / duplicate seams, the bedrock mask) is seated on it. It does not move. */
 export const FLUID_GRID_COLS = 96;
 export const FLUID_GRID_ROWS = 54;
+
+/**
+ * The KERNEL grid (#2178 channel 3, kernel half): the Gray-Scott sim itself runs here,
+ * decoupled from the dish grid above — 192×108, exactly 2× the dish grid on each axis.
+ * Why this resolution (the build's costing, recorded for the #2186 "native resolution rise"
+ * lane, which inherits this decision):
+ *   - The issue's own channel-3 spec names 192×108 ("the fluid can run 192×108 while the
+ *     culture stays 96×54, coupling sampled across"), and the K0 take-semantics doc already
+ *     budgets a 192×108 field readback (~330 KB RGBA32F) — the tree anticipated this size.
+ *   - 2× per axis makes every cross-resolution sample exact: the published density is a
+ *     clean 2×2 box average, the culture's 96×54 level samples onto the kernel by exact
+ *     2× nearest, and no consumer's sampling ratio is fractional.
+ *   - Cost is 4× the cells per step (20,736 vs 5,184). The bare kernel measured ~0.59 ms/step
+ *     at 192×108 vs ~0.22 ms/step at 96×54 in the sandbox (best-of-5, throttled shared CPU;
+ *     the tree's own on-hardware figure for the 96×54 step is ≈0.11 ms, so ≈0.45 ms class
+ *     on device). The stage steps at most one grid step per frame (FLUID_GRID_STEP_DIVISOR),
+ *     so the added cost is bounded per frame, and the EXISTING governor ladder absorbs the
+ *     shed exactly as before: tempo rungs slow the stamp's catch-up, the hold rung stops
+ *     stepping entirely. No new rung was invented for this slice.
+ *   - 256×144 (7.1× cells, ~1.77 ms/step bare in the same sandbox probe) was rejected: the
+ *     grain gain past 2× is marginal against a further 1.8× step cost on iPad-class GPUs'
+ *     shared frame budget, and its 8/3 sampling ratio against the dish grid is fractional.
+ * The kernel's cell-space law is unchanged (same coefficients, same seed deal in cell
+ * units): the field that grows is the same field, at finer grain — patterns stand at half
+ * the dish-relative size, which is the channel's whole point ("raise the resolution so the
+ * effect becomes visible"). The culture world's own fluid instance (engine/cultureWorld.mjs)
+ * is NOT on this grid: it creates its field at the stage grid explicitly and is untouched.
+ */
+export const FLUID_KERNEL_COLS = 192;
+export const FLUID_KERNEL_ROWS = 108;
 
 /**
  * The governor's shed ladder for the fluid, cheapest sacrifice first. The axes, in the order
  * they are spent: TEMPO — the step rate falls 8 → 4 → 2 → 1 (a seamless sacrifice: the fluid
  * just moves slower); SEAT — the attachment body's seating grid coarsens 96 → 64 → 48 → 32
- * cells wide (the attached matter reads chunkier; the kernel itself always runs at the dish
- * grid); MATTER — the attached body's count falls to ½, then ¼ (the field keeps stepping,
+ * cells wide (the attached matter reads chunkier; the kernel itself always runs at the kernel
+ * grid, FLUID_KERNEL_COLS wide); MATTER — the attached body's count falls to ½, then ¼ (the field keeps stepping,
  * less of it shows); then the fluid HOLDS (0 steps — its body stands, frozen). Rung 0 is the
  * design point: 8 steps/frame, the body seated at the full dish grid, whole.
  * (`seat` is the seating grid's column count; its rows follow the dish grid's aspect.)
@@ -77,9 +111,11 @@ export const FLUID_STEPS_PER_SEC = 480;
 /** Steps per fluid cycle: 6 s at the design rate, the field culture's own cycle length class. */
 export const FLUID_CYCLE_STEPS = 2880;
 /**
- * The dish-grid instance steps at 1/FLUID_GRID_STEP_DIVISOR of the stamp rate (60 steps/s):
- * an RD step at 96×54 is culture-priced (≈0.11 ms), and the coupling reads a climate, not a
- * flicker — it does not need the stamp's tempo.
+ * The kernel instance steps at 1/FLUID_GRID_STEP_DIVISOR of the stamp rate (60 steps/s):
+ * an RD step at 96×54 is culture-priced (≈0.11 ms); the kernel grid's step (192×108, #2178
+ * channel 3) is 4× the cells at the same divisor — the stage still steps at most one grid
+ * step a frame, and the governor's tempo/hold rungs remain the shed for it. The coupling
+ * reads a climate, not a flicker — it does not need the stamp's tempo.
  */
 export const FLUID_GRID_STEP_DIVISOR = 8;
 
@@ -337,6 +373,37 @@ export function fluidMeanDensity(f) {
   let t = 0;
   for (let i = 0; i < f.v.length; i++) t += f.v[i];
   return f.v.length ? t / f.v.length : 0;
+}
+
+/**
+ * The density at the KERNEL grid (FLUID_KERNEL_COLS × FLUID_KERNEL_ROWS): the V field
+ * box-sampled to the kernel's own resolution (identity — a copy — when the fluid runs at
+ * the kernel grid, as the stage's instance now does). This is the fine field the stage
+ * publishes beside the dish-grid density for consumers that read finer than the dish grid
+ * (the field-body channel's seating law, engine/dishFluidChannel.mjs). A fresh
+ * Float32Array each call — read it the frame you get it.
+ */
+export function fluidKernelDensity(f) {
+  const { cols: w, rows: h, v } = f;
+  if (w === FLUID_KERNEL_COLS && h === FLUID_KERNEL_ROWS) return Float32Array.from(v);
+  const out = new Float32Array(FLUID_KERNEL_COLS * FLUID_KERNEL_ROWS);
+  for (let gy = 0; gy < FLUID_KERNEL_ROWS; gy++) {
+    const y0 = Math.floor((gy / FLUID_KERNEL_ROWS) * h);
+    const y1 = Math.max(y0 + 1, Math.floor(((gy + 1) / FLUID_KERNEL_ROWS) * h));
+    for (let gx = 0; gx < FLUID_KERNEL_COLS; gx++) {
+      const x0 = Math.floor((gx / FLUID_KERNEL_COLS) * w);
+      const x1 = Math.max(x0 + 1, Math.floor(((gx + 1) / FLUID_KERNEL_COLS) * w));
+      let t = 0;
+      let c = 0;
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          t += v[y * w + x];
+          c++;
+        }
+      out[gy * FLUID_KERNEL_COLS + gx] = c ? t / c : 0;
+    }
+  }
+  return out;
 }
 
 /**

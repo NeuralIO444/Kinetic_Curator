@@ -13,7 +13,9 @@
 //                the uncoupled run) and publishes density at the dish grid
 import assert from 'node:assert/strict';
 import { createDishFluidStage, fluidSeedState } from './dishFluidStage.mjs';
-import { fluidStamp } from './dishFluid.mjs';
+import { fluidStamp, FLUID_KERNEL_COLS, FLUID_KERNEL_ROWS } from './dishFluid.mjs';
+
+const KERNEL_N = FLUID_KERNEL_COLS * FLUID_KERNEL_ROWS;
 
 const W = 1000;
 const H = 700;
@@ -56,7 +58,11 @@ const driveFrom = (stage, from, until, over = {}) => {
   drive(st, 1000);
   assert.ok(st.publishedFluid.step > 20, `the grid sim advances (${st.publishedFluid.step})`);
   assert.equal(st.publishedFluid.density.length, 96 * 54, 'density publishes at the dish grid');
+  assert.equal(st.publishedFluid.densityFine.length, KERNEL_N, 'the fine field publishes at the kernel grid');
+  assert.deepEqual([st.publishedFluid.fineCols, st.publishedFluid.fineRows], [192, 108], 'the fine grid is 192×108');
   assert.equal(st.plan.density, st.publishedFluid.density, 'the plan carries the published density itself');
+  assert.equal(st.plan.densityFine, st.publishedFluid.densityFine, 'and the fine field beside it');
+  assert.deepEqual([st.plan.fineCols, st.plan.fineRows], [192, 108], 'the plan names the fine grid');
   assert.equal(st.plan.step, st.publishedFluid.step, 'and the grid step it was published at');
   assert.deepEqual([st.plan.seatCols, st.plan.seatRows], [96, 54], 'rung 0 seats the body at the full dish grid');
   assert.equal(st.plan.matterFrac, 1, 'rung 0 keeps the whole body');
@@ -107,7 +113,8 @@ const driveFrom = (stage, from, until, over = {}) => {
   drive(a, 3000, { coupleField: cfB });
   const snap = a.snapshot();
   assert.ok(snap.state && Array.isArray(snap.state.u) && Array.isArray(snap.state.v), 'the field itself rides');
-  assert.equal(snap.state.u.length, 96 * 54);
+  assert.equal(snap.state.u.length, KERNEL_N, 'the state rides at the kernel grid (#2178 channel 3)');
+  assert.equal(snap.state.v.length, KERNEL_N);
   const b = createDishFluidStage();
   b.restore(JSON.parse(JSON.stringify(snap)));
   assert.deepEqual([...b.publishedFluid.density], [...a.publishedFluid.density], 'restore lands on the same field');
@@ -130,6 +137,16 @@ const driveFrom = (stage, from, until, over = {}) => {
   junk.restore({ wakeMs: 'x' });
   junk.restore({ wakeMs: 0, gridStep: 4, magnets: [], state: { u: [1], v: [2] } });
   assert.equal(junk.publishedFluid.step, 0, 'a state of the wrong shape is not loaded');
+  // a pre-#2178-channel-3 snapshot (state at the old 96×54 sim grid) is the wrong shape now:
+  // refused by shape, never upsampled into the kernel grid (the recorded-shape flag)
+  const legacy = createDishFluidStage();
+  legacy.restore({
+    wakeMs: 0,
+    gridStep: 4,
+    magnets: [],
+    state: { u: Array(96 * 54).fill(1), v: Array(96 * 54).fill(0) },
+  });
+  assert.equal(legacy.publishedFluid.step, 0, 'a dish-grid-sized state is not loaded into the kernel sim');
 }
 
 // ---- E: the coupling read shapes the field
@@ -192,7 +209,7 @@ const driveFrom = (stage, from, until, over = {}) => {
   assert.ok(s.publishedFluid.step > 0 && s.snapshot().external === undefined);
   // the seed a GPU backend uploads: step-0, exact, and equal to a fresh JS stage's starting field
   const seed = fluidSeedState(0, 7, [{ x: 0.5, y: 0.5 }]);
-  assert.equal(seed.u.length, N);
+  assert.equal(seed.u.length, KERNEL_N, 'the seed state is dealt at the kernel grid');
   assert.deepEqual(
     seed,
     fluidSeedState(0, 7, [{ x: 0.5, y: 0.5 }]),

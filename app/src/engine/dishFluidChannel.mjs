@@ -8,8 +8,9 @@
 // retired here): at 480 items that path already cost 0.84–1.85 ms a frame, and its items sat
 // inside the resolver output every take's checkpoint chain hashes. The channel moves the
 // body's PLACEMENT to the GPU, under the program's presentation ruling (#2180): the field
-// stays the JS record (the kernel is untouched at 96×54 and remains hash-covered indirectly,
-// through the culture output that reads it); where the pieces sit is presentation — stable on
+// stays the JS record (the kernel runs at 192×108 since #2178 channel 3 and remains
+// hash-covered indirectly, through the culture output that reads its dish-grid publication);
+// where the pieces sit is presentation — stable on
 // a device, not bit-exact across devices, and no longer inside the hashed resolver output.
 // Matt's clean-break ruling (2026-11-15) covers the consequence: PERFORMANCE_VERSION 2 → 3,
 // old fluid takes retire, no legacy replay path.
@@ -36,7 +37,7 @@
 // re-seat, no re-pack, no re-upload. iPad-class devices start one rung down (4096).
 
 import { hashU32 } from './kernel/rng.js';
-import { FLUID_CHANNEL, FLUID_GRID_COLS, FLUID_GRID_ROWS } from './dishFluid.mjs';
+import { FLUID_CHANNEL, FLUID_GRID_COLS, FLUID_GRID_ROWS, FLUID_KERNEL_COLS, FLUID_KERNEL_ROWS } from './dishFluid.mjs';
 import {
   MATTER_DENSITY_FLOOR,
   MATTER_SCALE_MIN,
@@ -49,6 +50,15 @@ import { MARK_FRAC } from './dishLifeSeed.mjs';
 export const FIELD_BODY_SUB = 3;
 /** Total seats the channel offers at full budget: every cell × the 3×3 lattice (46,656). */
 export const FIELD_BODY_SEATS = FLUID_GRID_COLS * FLUID_GRID_ROWS * FIELD_BODY_SUB * FIELD_BODY_SUB;
+/**
+ * Total seats offered over the KERNEL grid (#2178 channel 3): every kernel cell × the 3×3
+ * lattice (186,624). The seating law below is grid-parameterized — every function takes the
+ * grid it seats over, defaulting to the dish grid so the live channel (whose FIELD_VS
+ * transcription and density texture are dish-grid) is bit-identical; a caller holding the
+ * stage plan's fine field (plan.densityFine at plan.fineCols × plan.fineRows) seats over
+ * the kernel grid by passing those dims, and samples the finer field correctly.
+ */
+export const FIELD_BODY_SEATS_FINE = FLUID_KERNEL_COLS * FLUID_KERNEL_ROWS * FIELD_BODY_SUB * FIELD_BODY_SUB;
 /** Most vocabulary entries the channel carries (the mockup used 36; the atlas cell table is small). */
 export const FIELD_BODY_VOCAB_MAX = 96;
 /**
@@ -78,16 +88,23 @@ export function fieldBodyBudgetFor(shedRung, ipadClass = false) {
  * How many sub-rounds of the lattice a budget spends: the draw offers this many sub-seats
  * per cell (instance order is sub-major — round r covers every cell's r-th sub-seat — so a
  * shed body thins evenly across the dish). 0 = the channel does not draw at all.
+ * `cells` is the seating grid's cell count (dish grid by default): the budget is denominated
+ * in PIECES, so a finer seating grid spends the same budget in fewer rounds per cell — the
+ * governor's ladder values are unchanged, only their round translation scales.
  */
-export function fieldBodyRounds(budget) {
+export function fieldBodyRounds(budget, cells = FLUID_GRID_COLS * FLUID_GRID_ROWS) {
   const b = Number(budget);
   if (!Number.isFinite(b) || b <= 0) return 0;
-  const rounds = Math.ceil((FIELD_BODY_SUB * FIELD_BODY_SUB * b) / FIELD_BODY_BUDGETS[0]);
+  const n = Number.isFinite(Number(cells)) && Number(cells) > 0 ? Number(cells) : FLUID_GRID_COLS * FLUID_GRID_ROWS;
+  const rounds = Math.ceil(
+    (((FIELD_BODY_SUB * FIELD_BODY_SUB * b) / FIELD_BODY_BUDGETS[0]) * (FLUID_GRID_COLS * FLUID_GRID_ROWS)) / n,
+  );
   return Math.min(FIELD_BODY_SUB * FIELD_BODY_SUB, Math.max(1, rounds));
 }
 
-/** The instanced draw count for a budget: whole sub-rounds over the whole grid. */
-export const fieldBodyDrawCount = (budget) => fieldBodyRounds(budget) * FLUID_GRID_COLS * FLUID_GRID_ROWS;
+/** The instanced draw count for a budget: whole sub-rounds over the whole grid it seats. */
+export const fieldBodyDrawCount = (budget, cols = FLUID_GRID_COLS, rows = FLUID_GRID_ROWS) =>
+  fieldBodyRounds(budget, cols * rows) * cols * rows;
 
 /**
  * The hash stream indices the seating law draws from (the kernel's FLUID_CHANNEL stream,
@@ -135,12 +152,12 @@ export function fieldBodyFill(d) {
  * CPU body's own law (MATTER_CELL_RADIUS at the dish grid, in MARK_FRAC stamp units), so
  * the channel's pieces are the size the old body's were at the full seat grid.
  */
-export function fieldBodyScaleBase(W, H) {
+export function fieldBodyScaleBase(W, H, cols = FLUID_GRID_COLS, rows = FLUID_GRID_ROWS) {
   const w = Number(W) || 0;
   const h = Number(H) || 0;
   if (!(w > 0) || !(h > 0)) return 0;
-  const cw = w / FLUID_GRID_COLS;
-  const ch = h / FLUID_GRID_ROWS;
+  const cw = w / cols;
+  const ch = h / rows;
   return (MATTER_CELL_RADIUS * Math.min(cw, ch)) / (MARK_FRAC * Math.min(w, h));
 }
 
@@ -151,11 +168,14 @@ export function fieldBodyScaleBase(W, H) {
  * and the JS model below reads the same bytes, so model and shader agree seat for seat.
  * A fresh Uint8Array each call — the renderer calls it on step change only.
  */
-export function packFieldDensity(density, blocked = null) {
-  const n = FLUID_GRID_COLS * FLUID_GRID_ROWS;
+export function packFieldDensity(density, blocked = null, cols = FLUID_GRID_COLS, rows = FLUID_GRID_ROWS) {
+  const n = cols * rows;
   const out = new Uint8Array(n * 2);
   if (!density || density.length !== n) return out;
-  const hasBlocked = blocked && blocked.length === n;
+  // The bedrock mask is a dish-grid record: it only ever packs against a dish-grid density.
+  // A fine-grid pack carries no blocked channel (its G byte stays 0) — bedrock exclusion at
+  // fine grain is the seat's own dish cell's flag, applied by the caller, never invented here.
+  const hasBlocked = blocked && blocked.length === n && cols === FLUID_GRID_COLS && rows === FLUID_GRID_ROWS;
   for (let i = 0; i < n; i++) {
     const d = density[i];
     out[i * 2] = Number.isFinite(d) ? Math.round(Math.min(1, Math.max(0, d)) * 255) : 0;
@@ -190,9 +210,9 @@ const cr = (t) => [
   -1.5 * t * t * t + 2 * t * t + 0.5 * t,
   0.5 * t * t * t - 0.5 * t * t,
 ];
-export function fieldBodyReconDensity(packed, ux, uy, mode) {
-  const C = FLUID_GRID_COLS;
-  const R = FLUID_GRID_ROWS;
+export function fieldBodyReconDensity(packed, ux, uy, mode, cols = FLUID_GRID_COLS, rows = FLUID_GRID_ROWS) {
+  const C = cols;
+  const R = rows;
   const at = (i, j) => packed[(Math.min(R - 1, Math.max(0, j)) * C + Math.min(C - 1, Math.max(0, i))) * 2] / 255;
   if (!(mode >= 1)) return at(Math.floor(ux), Math.floor(uy));
   const px = ux - 0.5;
@@ -217,30 +237,37 @@ export function fieldBodyReconDensity(packed, ux, uy, mode) {
   return Math.min(1, Math.max(0, v));
 }
 
-export function fieldBodySeatModel(packed, seedKey, budget, vocabCount, { rounds = null, recon = 0 } = {}) {
+export function fieldBodySeatModel(
+  packed,
+  seedKey,
+  budget,
+  vocabCount,
+  { rounds = null, recon = 0, cols = FLUID_GRID_COLS, rows = FLUID_GRID_ROWS } = {},
+) {
   const seats = [];
-  const n = FLUID_GRID_COLS * FLUID_GRID_ROWS;
+  const n = cols * rows;
   if (!packed || packed.length !== n * 2 || !(vocabCount > 0)) return seats;
-  const r = rounds == null ? fieldBodyRounds(budget) : Math.max(0, Math.min(9, rounds | 0));
+  const r = rounds == null ? fieldBodyRounds(budget, n) : Math.max(0, Math.min(9, rounds | 0));
   if (r === 0) return seats;
   const key = seedKey >>> 0;
   for (let sub = 0; sub < r; sub++) {
     for (let cell = 0; cell < n; cell++) {
       if (packed[cell * 2 + 1]) continue; // bedrock: no seat, ever
       const seat = cell * 9 + sub;
-      const cx = cell % FLUID_GRID_COLS;
-      const cy = (cell - cx) / FLUID_GRID_COLS;
+      const cx = cell % cols;
+      const cy = (cell - cx) / cols;
       const hx = fieldBodyHash01(key, FIELD_BODY_STREAMS.jitterX, seat);
       const hy = fieldBodyHash01(key, FIELD_BODY_STREAMS.jitterY, seat);
       // WS3: recon 0 is the cell's own texel — the exact pre-WS3 read; recon 1/2 read the field at the seat itself.
-      const d = recon >= 1 ? fieldBodyReconDensity(packed, cx + hx, cy + hy, recon) : packed[cell * 2] / 255;
+      const d =
+        recon >= 1 ? fieldBodyReconDensity(packed, cx + hx, cy + hy, recon, cols, rows) : packed[cell * 2] / 255;
       if (!(d >= MATTER_DENSITY_FLOOR)) continue; // gate 1 — the density floor
       if (!(fieldBodyHash01(key, FIELD_BODY_STREAMS.fill, seat) < fieldBodyFill(d))) continue; // gate 2 — fill
       seats.push({
         cell,
         sub,
-        nx: (cx + hx) / FLUID_GRID_COLS,
-        ny: (cy + hy) / FLUID_GRID_ROWS,
+        nx: (cx + hx) / cols,
+        ny: (cy + hy) / rows,
         scaleF: MATTER_SCALE_MIN + (1 - MATTER_SCALE_MIN) * d,
         rotation: fieldBodyHash01(key, FIELD_BODY_STREAMS.rotation, seat) * 360,
         vocab: Math.floor(fieldBodyHash01(key, FIELD_BODY_STREAMS.pick, seat) * vocabCount) % vocabCount,

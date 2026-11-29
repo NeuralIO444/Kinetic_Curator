@@ -1,74 +1,55 @@
-# STAGING REPORT — #2508: Stress UX state limbo + inconsistent disabled messaging
+# STAGING REPORT — #2178 channel 3, kernel half: the decoupled finer fluid grid
 
-Branch: `fix/2508-limbo-messaging`, branched from origin/main `577bdb36b39c135274cc96d80aa51db8bcf5f926` (verified by `git fetch` + `rev-parse` in the fresh worktree before branching). Issue read whole on GitHub (body; **no comments exist**).
+Branch: `feat/2178-finer-grid` · Base: `origin/main` @ `92b034db` ("UX #2508 … (#2581)"), fetched fresh for this build.
+Issue: "Ferrofluid as a force: bone pull, fragment body, finer grain (queued after P7 step 3.3)" — body + all comments read.
+Already shipped before this slice (not rebuilt): bone pull + GPU field-body channel (PR #2190); the one-force-seam re-cut (#2244/#2247/#2251/#2256).
+Explicitly NOT built: channel 1 fragment grain — SUPERSEDED (Matt ruled Option B, small whole assets, 2026-11-14; the 2026-11-16 one-system ruling retired the fluid's own body). The coordinator dispositions it separately.
 
-## ⚠ JUDGMENT CALL — flagged prominently (voice-mix behavior choice)
+## The grid decision (inherited by the #2186 "native resolution rise" lane)
 
-The issue's expected line offers three lawful outcomes for the voice mix: it "either commits, prompts, or clearly explains itself." I implemented **explain + resolve at the ends of the road**, and deliberately did **NOT** implement an auto-commit/auto-resume timeout for a hand-scrubbed mix:
+**The Gray-Scott kernel now runs at 192×108 (`FLUID_KERNEL_COLS × FLUID_KERNEL_ROWS` in `app/src/engine/dishFluid.mjs`), decoupled from the dish grid, which stays 96×54.**
 
-- A standing selfcheck (`layoutPress.selfcheck.mjs`, group 5) pins the **scrub-hold law**: "a mix scrubbed to 50% never lands on its own (the performer's hand holds it)" — the driver never touches a scrubbed mix across 200 frames. An idle timeout that lands or cancels a scrubbed mix would break that pinned law and override a deliberate performer's hold.
-- What was actually broken (verified on the current tree, below) is that the hold was **silent** and the road had **no exits at its ends**: scrubbing to 100% did not commit anything. So:
-  - the MixBar now carries a status line that explains a non-advancing mix and names its exits;
-  - scrubbing to **100% lands** the mix (the exact one-undo-step landing the driver performs at t=1);
-  - scrubbing back to **0% bails** to the committed state (the exact result of ✕).
-- If Matt/coordinator prefer an idle auto-resume instead, that is a one-function change in `setVoiceMixT`/the driver — but it contradicts the pinned scrub-hold law, so it needs a ruling, not a builder's default.
+Rationale:
 
-## Root causes verified on the CURRENT tree (577bdb36)
-
-### B19 — voice mix limbo
-- `voiceSlice.setVoiceMixT` only rewrote `{t, auto:false}`. **No code path committed a scrubbed mix at t=1**: `commitVoiceMix` is called only by `useVoiceMixDriver`, and the driver returns immediately for `!mix.auto`. A mix scrubbed to 100% — or left at 50% — sat forever until the user found the icon-only ⏵/✕ buttons. The MixBar's only text was the slider hint "Drag to scrub the crossfade"; nothing said the mix was held, why, or how it resolves. (The "disappeared on its own after many minutes" in the session report is consistent with a later voice/layout press replacing the mix, or the held-at-t≤0 cut — the bar itself never explained anything.)
-- An auto mix on a paused loop with t>0 also holds indefinitely (the #806 freeze-holds-dissolve law) — lawful, but equally silent in the bar.
-
-### B17 — batch disabled messaging
-- `canStartBatch` (useMediaExport.js) received only the shared boolean `isRendering`. That flag is raised by **three** different renders — RENDER STILL (`RenderFinalBlock`), RENDER MOVIE (`LoopCaptureBlock`), and BATCH itself (`BatchEditionBlock`) — and the gate labeled **all** of them "Batch already running". During a movie render no batch is running: the reason was untruthful, and it alternated with the paused-loop reason as states changed, which is the inconsistency Ember observed.
-- The three reasons also had three different shapes ("Batch already running" / "Batch needs ACCUM off — …" / "Batch needs the loop running — …").
+- The issue's channel-3 spec names this size ("the fluid can run 192×108 while the culture stays 96×54, coupling sampled across"), and `docs/K0_TAKE_SEMANTICS.md` already budgets a 192×108 RGBA32F readback (~330 KB) — the tree anticipated it.
+- Exactly 2× per axis: every cross-resolution sample is exact — the published density is a clean 2×2 box average, the culture's 96×54 level samples onto the kernel by exact 2× nearest (the kernel's standing nearest-sample law), no fractional ratios anywhere.
+- Cost: 4× the cells per step (20,736 vs 5,184). Sandbox probe (best-of-5, throttled shared CPU, full magnet+culture opts): 96×54 ≈ 0.58 ms/step, 144×81 ≈ 1.65 ms/step, **192×108 ≈ 3.9 ms/step**, 256×144 ≈ 6.3 ms/step; bare kernel 0.22 / 0.33 / 0.59 / 1.77 ms/step. The tree's on-hardware figure for a 96×54 step is ≈0.11 ms, so the kernel step is ≈0.45 ms-class on device. The stage still steps at most one grid step per frame (`FLUID_GRID_STEP_DIVISOR` unchanged), so the added cost is bounded per frame.
+- 256×144 rejected: 7.1× cells for marginal grain gain past 2×, a fractional 8/3 sampling ratio against the dish grid, and the worst cost on iPad-class frame budgets.
+- The kernel's cell-space law is unchanged (same coefficients, same seed deal in cell units): the same field grows, at finer grain — patterns stand at half the dish-relative size, which is the channel's point. The Governor shed ladder is **unchanged** — no new rung: tempo rungs slow the stamp catch-up and the hold rung stops stepping, exactly as before; the channel budget ladder (`FIELD_BODY_BUDGETS`) is likewise unchanged, only its rounds translation now scales by seating-grid cell count so a budget stays denominated in pieces.
 
 ## What changed
 
-**B19**
-- `app/src/state/slices/voiceSlice.js` — commit body extracted verbatim into exported pure helper `landMixPartial(state)`; `commitVoiceMix` now delegates to it (no behavior change). `setVoiceMixT`: t≥1 → `landMixPartial` (fallback: cancel if nothing landable, so a mix can never sit at 100%); t≤0 → cancel partial `{voiceMix:null, activeVoiceId:null}`; mid-road unchanged (scrub-hold law intact).
-- `app/src/hooks/useVoiceMixDriver.js` — new pure exported `voiceMixStatus(mix, running)`: scrubbed mix → "Mix held at N% — ▶ finishes it, ✕ keeps the current voice, or scrub to 100% to land it now"; auto mix while paused → "Mix held — the loop is paused; resume with Space and the crossfade finishes"; advancing/no mix → null.
-- `app/src/panels/layout/MixBar.jsx` — renders the status line (`<div className="mix-status" role="status">`) when non-null; subscribes to `running`; header comment updated; also removed a pre-existing duplicated `className="mix-slider"` prop on the RangeRow (same value twice, zero behavior change).
-- `app/src/styles/panels.css` — `.mix-bar` wraps; `.mix-status` is a full-width second row in dim 9px house style.
+- `app/src/engine/dishFluid.mjs` — new `FLUID_KERNEL_COLS/ROWS` (192×108) with the decision recorded in the header comment; new `fluidKernelDensity(f)` (the field at kernel resolution, box-sampled, identity for a kernel-grid field). `FLUID_GRID_COLS/ROWS` keep their meaning as the **published / coupling** grid. Kernel arithmetic untouched — no golden field changes at any grid a caller still runs (the culture world's instance is untouched, see below).
+- `app/src/engine/dishFluidStage.mjs` — the stage's sim and `fluidSeedState` are created at the kernel grid. `publishedFluid.density` still publishes at the dish grid (box-averaged), and the publication + plan now also carry `densityFine` at `fineCols × fineRows` (192×108) for finer readers; under an external (GPU-host) field `densityFine` is null (the host hands in dish-grid density only). Snapshot/restore ride at the kernel grid.
+- `app/src/engine/dishFluidChannel.mjs` — the seating law is grid-parameterized: `packFieldDensity`, `fieldBodyReconDensity`, `fieldBodySeatModel`, `fieldBodyScaleBase`, `fieldBodyRounds`, `fieldBodyDrawCount` all take the grid they operate on, **defaulting to the dish grid so every existing caller (renderer, FIELD_VS transcription, all standing pins) is bit-identical**. New `FIELD_BODY_SEATS_FINE` (186,624). The bedrock byte only packs at the dish grid (bedrock is a dish-grid record; a fine pack never invents one). The live GL draw (renderer texture + FIELD_VS constants) still seats on the published dish grid in this slice — the kernel half; seating the live draw from the fine texture is a renderer/FIELD_VS transcription step that must move together with the texture size, and the law + stage publication it needs are now in place.
+- `app/src/gl/gpuFluidHost.mjs` — the GPU backend of the same kernel inherits the grid decision: its sim runs at 192×108 (readback = the K0-budgeted ~330 KB), and `densityFromRGBA` box-averages the readback's V phase down to the dish grid, exactly `fluidDensity`'s sampling, so an external field and the JS kernel publish the same shape. (Before this, the host seeded from `fluidSeedState` at its own grid; the seed state and the sim must share a grid or the seed upload reads the wrong cells.)
+- `app/src/gl/liveResolve.mjs` — `checkDishFluidSnapshot` accepts the kernel-sized state rider (see the blocker below — this is the mechanical consequence, not a silent contract change).
 
-**B17**
-- `app/src/hooks/useMediaExport.js` — `canStartBatch` takes `renderKind` and returns **one** reason in **one** shape, fixed precedence render → ACCUM → paused:
-  - rendering: `Batch unavailable — a batch is already running` / `a still render is running` / `a movie render is running` / `a render is running` (unknown kind)
-  - ACCUM: `Batch unavailable — turn ACCUM off first (trails would bleed across seeds)`
-  - paused: `Batch unavailable — the loop is paused; resume with Space first (a paused loop never settles)`
-- `app/src/state/slices/exportSlice.js` — new `renderKind` state beside `isRendering`; `setIsRendering` accepts the legacy boolean, `(bool, kind)`, or `{rendering, kind}`; kind is whitelisted to `still|movie|batch`, cleared when the flag clears. (applyAction already passes the payload through; no change needed there.)
-- `app/src/panels/PipelinePanel.jsx` — `setRendering(v, kind)` emits `{rendering, kind}`.
-- `RenderFinalBlock` raises with `'still'`, `LoopCaptureBlock` with `'movie'`, `BatchEditionBlock` with `'batch'`; BatchEditionBlock reads `renderKind` from the store and passes it to the gate. All `setRendering(false)` paths (including the watchdog-trip effect) clear the kind with the flag.
+Consumers verified correct across the two resolutions, unchanged:
 
-## Pins added / updated
-- `src/hooks/batchGate.selfcheck.mjs` — matrix updated to the new reason strings; new sections: render-kind reasons (batch/still/movie/unknown/null), fixed precedence under simultaneous blockers (render > ACCUM > paused — exactly one reason), and store plumbing for `renderKind` (both payload shapes, bogus kind refused, clear-with-flag). Resume-edge section unchanged.
-- `src/state/voiceSlice.selfcheck.mjs` — new #2508 section: scrub to 100% lands the target with mix cleared and exactly one undo step; scrub to 0% bails (committed state untouched, active voice cleared, no undo entry); mid-road scrub still holds at 50%.
-- `src/hooks/useVoiceMixDriver.selfcheck.mjs` — new #2508 section pinning `voiceMixStatus` for all four states + source pins that MixBar renders the helper in a `.mix-status` element.
-- Grep sweep before building (per standing rules): e2e + selfchecks for pins naming every touched file (`MixBar`, `voiceSlice`, `useMediaExport`, `exportSlice`, pipeline blocks), for `setVoiceMixT` callers (driver selfcheck, layoutPress — both use mid-road values, unaffected), and for the literals whose meaning changed ("Batch already running", "Batch needs…" — only the gate + its selfcheck). `layoutPress.selfcheck` scrub-hold group passes unchanged, proving the hold law survives.
+- Culture coupling (`dishFluidCouple.mjs`): reads the published dish-grid density; its length guard (density == culture cells) holds exactly as before. `stepFluid` samples the culture's 96×54 level onto the 192×108 kernel by the standing nearest law.
+- Pull / drift / duplicates seams: read the plan's dish-grid density, lengths unchanged.
+- The recorded sparse field (`dishFluidCells.mjs`, `input.dishFluidCells`) stays at the dish grid.
+- CULTURE world (`engine/cultureWorld.mjs`, `gl/cultureFluidHost.mjs`): **not touched** (hard exclusion). Its fluid instance is created explicitly at the stage grid and its `fluidDensity` publication is identity there, exactly as before.
 
-## Verification (counts)
-- Targeted suites: `batchGate` ✔ (5 sections), `voiceSlice` ✔, `useVoiceMixDriver` ✔, `layoutPress` ✔ (13 groups).
-- Full manifest sweep: not completed by the original builder (placeholder left); recovery verification below covers the targeted suites plus every suite naming a touched file (16 suites, all green).
-- `npm run lint`: 0 errors (11 pre-existing warnings, none in touched files).
-- `npm run format:check`: clean (one selfcheck file prettier-formatted during the run).
-- `npm run build`: see recovery addendum (green).
-- Known environmental failures, base-identical on clean origin/main in this sandbox: `swarmWasm.selfcheck` and `rollSafety.selfcheck` (Playwright "Target page, context or browser has been closed" / WASM env) fail identically on an untouched detached main worktree — not this diff. `accumFeed.selfcheck` failed once during the first sweep under memory pressure and passes standalone (15 cases).
+## ⚠ BLOCKER for publish — recorded shape changed (flagged per the slice brief, not improvised)
 
-## Recovery addendum (recovery builder, 2026-11-29)
+The stage snapshot's state rider now carries **20,736 numbers per phase instead of 5,184** (the kernel field itself rides, at the kernel grid). Resolver snapshots ride inside performance (take) files as `initialState.snapshot`, gated by `PERFORMANCE_VERSION` (currently 3):
 
-The original builder ended without committing; the full change sat uncommitted in this worktree. Recovery audit: issue #2508 read on GitHub (body matches this report; **no comments exist**); `git diff --stat` = exactly the 13 files named above, no strays, **no creature files** (`creatureRig.js`, expansion seam, scene-contract creature fields untouched); the voiceSlice diff is a verbatim extraction of the commit body into `landMixPartial` plus the endpoint resolution in `setVoiceMixT`, as described.
+- A pre-slice take whose fluid snapshot carries a 96×54 state is now **refused by shape** (`checkDishFluidSnapshot` + stage `restore` both fail closed on it; pinned in the suites). Recorded *inputs* (stamps, magnets, dials, the sparse recorded field) are unchanged in shape and the recorded-input replay pattern works as before — the continuation-exactness suites pass.
+- I did **not** bump `PERFORMANCE_VERSION` and did not invent a legacy path: that is a coordinator/Matt ruling at publish. The precedent on this very subsystem is Matt's 2026-11-15 clean-break ruling (PERFORMANCE_VERSION 2 → 3 for #2178's channel work, old fluid takes retire, no legacy replay path). Recommendation: publish this slice with the same clean break, 3 → 4.
 
-Re-verified on THIS tree:
-- Targeted suites: `batchGate` ✔ (5 sections), `useVoiceMixDriver` ✔, `voiceSlice` ✔ (incl. the #2508 scrub-endpoint section), `layoutPress` ✔ (13 groups — scrub-hold law intact), `useMediaExport` ✔.
-- Every other suite naming a touched file (11): audioRoutes, taxonomy, clock.capture, clock.inventory, exportStill, lootRun, midi, loisLines, projectFolderLive, bundleParts, earnedVoices — all exit 0.
-- `npm run lint`: 0 errors, 11 warnings (pre-existing, in untouched files).
-- `npm run build`: green (built in ~24s; only pre-existing chunk-size/dynamic-import warnings).
-- Format: prettier `--check` on all 13 touched files is clean, and a full-repo `npm run format:check` completed clean on the third attempt (exit 0, "All matched files use Prettier code style!"; the first two attempts timed out at 240s+ under parallel-lane sandbox contention).
-- Not run by recovery: the full manifest sweep (the two known environmental failures, swarmWasm/rollSafety, were not re-checked).
+## Verification (all in `app/`, sandbox; see counts)
 
-QA fix (2026-11-29): `voiceMixStatus` scrubbed+paused variant now appends "— the loop is paused, so ▶ needs Space first" (▶ alone cannot finish a mix on a paused loop); pin updated to assert the paused variant names Space. Wording only, no behavior change; useVoiceMixDriver/voiceSlice/layoutPress suites, eslint, and prettier on the touched files all green.
+- Selfchecks, single runs: dishFluid ✓ · dishFluidStage ✓ · dishFluidChannel ✓ (9 groups, incl. the new fine-grid seating group) · dishFluidCouple ✓ · dishFluidPull ✓ · dishFluidDrift ✓ · dishFluidDuplicates ✓ · dishFluidRender ✓ · dishFluidCells ✓ · dishFluidPoem ✓ · dishFluidMagnets ✓ · dishFluidChip ✓ · governorDishFluid ✓ · gpuFluidHost ✓ · liveResolve.dishFluid ✓ · liveLoop.dishFluid ✓ (7 groups) · fieldBody ✓ (GL, 4 groups) · fieldRecon ✓ · cultureFluid ✓ · parity/fluidSim ✓ · parity/cultureFluidSim ✓ · performanceFile ✓ · resolverSnapshot ✓ · spawnState ✓.
+- Repeats (seeded/determinism suites): dishFluid 15/15 · dishFluidChannel 15/15 · liveResolve.dishFluid 15/15 · dishFluidStage 15/15.
+- `npm run lint` — 0 errors (11 pre-existing warnings, none in touched files). `npm run format:check` — clean (prettier applied to the 3 touched files that needed it). `npm run build` — green.
+- Re-pins: exactly the pins the change invalidates — stage snapshot state length (→ kernel size, via constants), `fluidSeedState` length, the liveResolve snapshot-shape fixture (→ kernel size, plus a new positive pin and a legacy-shape refusal pin), gpuFluidHost readback fixture (→ kernel-sized readback, dish-sized publication). All other 96×54 pins stand, because the published grid did not move. No e2e pins on the fluid grid exist (grepped `app/e2e/` — no hits).
+- Environment notes: the fresh worktree needed `npm install` before GL/build suites could run (missing `@tauri-apps/api` + Playwright resolution failures on the bare tree — both suites pass after install, and `fieldBody`'s earlier GL link failure was the same bare-tree environment, not this change). Sandbox wall time for dishFluidStage.selfcheck rose ~4× with the grid (expected; it drives the real stage) — CI on the Mac runner is the authority for suite timing.
+- Not verified: the live GL channel draw at the fine texture (deliberately out of this slice, see above); on-device frame cost (sandbox CPU is throttled/shared — the on-hardware estimate is derived from the tree's own 0.11 ms/step figure, not measured on an iPad).
 
-## NOT done
-- No PR opened (coordinator publishes). No e2e spec added — the behavior is pinned at the store/gate level in selfchecks, matching how #569/#1935 pinned these same mechanisms; a live-browser double-check of the MixBar status line + batch hint on the hosted build is recommended for the coordinator's QA pass (UX-eight standing rule).
-- Exclusion honored: no creature files touched (`creatureRig.js`, creature expansion seam, scene-contract creature fields untouched).
-- No change to the driver's advance/ceiling/held-cut logic, the #806 freeze-holds law, or the #1935 bounded crawl.
+## Files
+
+Production: `app/src/engine/dishFluid.mjs`, `app/src/engine/dishFluidStage.mjs`, `app/src/engine/dishFluidChannel.mjs`, `app/src/gl/gpuFluidHost.mjs`, `app/src/gl/liveResolve.mjs`.
+Selfchecks: `app/src/engine/dishFluid.selfcheck.mjs`, `app/src/engine/dishFluidStage.selfcheck.mjs`, `app/src/engine/dishFluidChannel.selfcheck.mjs`, `app/src/gl/gpuFluidHost.selfcheck.mjs`, `app/src/gl/liveResolve.dishFluid.selfcheck.mjs`.
+No CULTURE-world files, no creature files, no new selfcheck suites (no manifest change needed).

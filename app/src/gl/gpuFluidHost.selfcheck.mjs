@@ -7,11 +7,14 @@ import {
   fluidStamp,
   FLUID_GRID_COLS,
   FLUID_GRID_ROWS,
+  FLUID_KERNEL_COLS,
+  FLUID_KERNEL_ROWS,
   FLUID_GRID_STEP_DIVISOR,
   FLUID_SHED_RUNGS,
 } from '../engine/dishFluid.mjs';
 
 const N = FLUID_GRID_COLS * FLUID_GRID_ROWS;
+const KN = FLUID_KERNEL_COLS * FLUID_KERNEL_ROWS;
 let groups = 0;
 
 // A: first frame seeds and steps toward the stamp, bounded by the rung
@@ -60,17 +63,22 @@ let groups = 0;
   assert.ok(Number.isFinite(planFluidSteps(null, {}, 0).target));
   groups++;
 }
-// E: the readback unpack is the v channel, and reuses an output buffer when given one
+// E: the readback unpack is the v channel, box-averaged from the kernel grid down to the
+// dish grid (#2178 channel 3), and reuses an output buffer when given one. The fixture's v
+// is constant over each dish cell's 2×2 kernel block, so the average is the value itself.
 {
-  const rgba = new Float32Array(N * 4);
-  for (let i = 0; i < N; i++) {
-    rgba[i * 4] = 0.25;
-    rgba[i * 4 + 1] = i / N;
-    rgba[i * 4 + 2] = 9;
-    rgba[i * 4 + 3] = 1;
-  }
+  const rgba = new Float32Array(KN * 4);
+  for (let ky = 0; ky < FLUID_KERNEL_ROWS; ky++)
+    for (let kx = 0; kx < FLUID_KERNEL_COLS; kx++) {
+      const i = ky * FLUID_KERNEL_COLS + kx;
+      const dish = Math.floor(ky / 2) * FLUID_GRID_COLS + Math.floor(kx / 2);
+      rgba[i * 4] = 0.25;
+      rgba[i * 4 + 1] = dish / N;
+      rgba[i * 4 + 2] = 9;
+      rgba[i * 4 + 3] = 1;
+    }
   const d = densityFromRGBA(rgba);
-  assert.equal(d.length, N);
+  assert.equal(d.length, N, 'the published density is dish-grid sized');
   assert.equal(d[0], 0);
   assert.ok(Math.abs(d[N - 1] - (N - 1) / N) < 1e-6);
   const out = new Float32Array(N);
