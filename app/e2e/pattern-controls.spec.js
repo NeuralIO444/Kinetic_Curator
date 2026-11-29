@@ -194,11 +194,12 @@ test('DROP: the toggle writes through, an armed SHUFFLE shows it and lands later
   await expect(shuffle).toHaveAttribute('data-armed', 'true');
   expect((await patternOf(page)).seed).toBe(s1);
   // It lands on LOOP time, so a frozen loop holds it by design (the gate is proven in motion.selfcheck). On a slow
-  // CI runner the watchdog freezes the loop (PERF PAUSED): then there is no bar to land on, and that is not a bug.
+  // CI runner the governor freezes the loop (cut-6 freeze, or a #2536 restage standing on it): then there is no bar
+  // to land on, and that is not a bug. (PERF PAUSED itself is now fault-only — #2536 abolished the perf trip.)
   const outcome = async () =>
     (await patternOf(page)).seed !== s1
       ? 'landed'
-      : (await page.locator('.status-pill', { hasText: /PERF PAUSED/i }).count())
+      : (await page.locator('.status-pill', { hasText: /PERF PAUSED|RESTAGED|FREEZE FRAME/i }).count())
         ? 'frozen'
         : 'waiting';
   await expect.poll(outcome, { timeout: 6000, message: 'lands on the bar' }).not.toBe('waiting');

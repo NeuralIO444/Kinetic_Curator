@@ -1,86 +1,181 @@
-# STAGING REPORT — #2570 poem-fit head (gate-closed rails)
+# STAGING REPORT — #2536 Never pause — restage instead
 
-Branch: `feat/2570-poem-fit-head`, base `577bdb36` (origin/main at build start).
-Issue: "XGBoost: poem fit head for LOIS/DAVIS revision requests (expansion #3,
-gate-closed rails)" — no comments on the issue; the body is the spec, plus draft #3 in
-`files/design/xgboost-expansion-drafts-2026-11-27.md`. Pattern mirrored: the shipped
-K-deal ordering head (#2551 / PR #2560).
+Branch: `feat/2536-never-pause-restage`, branched from origin/main
+`2bcab939d5bc26f671f75ac62343ecb7b0e4d3de` (verified by `git fetch` +
+`rev-parse` at build start; the head named in the dispatch).
 
-## What shipped, per acceptance item
+Issue read whole before scoping: body + all 5 comments (Matt's five
+ladder rulings, 2026-11-25, and the SPEC COMPLETE declaration). The
+comments govern; this build implements exactly the ruled ladder.
 
-1. **Feature module** — `app/src/curator/poemFitFeatures.mjs` (new). The poem-fit
-   universe, declared and bound in the house pattern (`POEMFIT_FEATURES_VERSION = 1`,
-   `poemFitFeatureNames()`): the voice discipline's categoricals (poet = voice family,
-   register, layout, script, doctrine) extended with the draft's stage-context numerics
-   (lines/words/chars/density/stamps from the piece and form; stagePopulation,
-   populationRatio = poem length vs stage population, dwellMs, typeAreaShare, aspect).
-   `poemFitFeatures(pairing)` is the one extractor both sides compute identically (A2).
-2. **Scorer + bands** — additive `poemfit` section in `app/src/curator/tasteHead.js`:
-   `validatePoemFitSection` (head bound to the poem-fit universe via the shared
-   `validateTreeHeadFor`; artifact bounds ≤512 trees / depth ≤6 / ≤20000 nodes ride it),
-   `makePoemFitScorer` (fit score in [0,1] over the pairing's own features),
-   `poemFitBandRead` (below low = 'empty', above high = 'crowded', between incl. edges =
-   no request; bands are the artifact's, fixed at training time), and `poemFitRequest` —
-   the only door a future wiring may call. The head only scores; the request remains the
-   personas' act; nothing edits, swaps, or re-deals a poem.
-3. **Collection path** — `studio/poemFitRows.mjs` (new): banked records → `kc-poemfit-rows`
-   rows on the fit line (0 empty / 0.5 fits / 1 crowded). Seeds from the poem-deal review
-   history exactly as banked today: `fieldRevision` answered → revise labeled by its read;
-   silenced (user's hand overrode) → accept; `poemKeeps` KEEP → accept; `fieldReview`
-   coverage-gate jank → reject by pole. Non-rulings (no-stock, pending, clean, other-gate
-   jank, unknown piece) are counted, never encoded. Emits zero rows honestly until rulings
-   accrue. CLI: `--sessions <file-or-dir> [--out]`.
-4. **Offline trainer** — `studio/train_poem_fit_head.py` (new), train_persona_heads.py's
-   discipline: live-true rows only; deterministic by-pairing held-out split (~80/20,
-   floor 30); held-out Spearman vs the label weights; bands derived at training time as
-   label-group-mean midpoints on the train slice (a missing label group refuses to ship);
-   first head ships only at Spearman ≥ 0.3, incumbents fall only to a strict beat on the
-   same slice; watermark + versioned store (`poemfit-heads/`) + history; xgboost imported
-   only inside the fit step; conversion/calibration/walk/Spearman are curator.py's own
-   functions. Emits the bounded artifact into taste.json's `poemfit` section plus a
-   `kc-poemfit-train-report` (rows used, held-out Spearman, bands, verdict). CLI smoke
-   run on an empty corpus: verdict `no-corpus`, taste untouched — no fabricated model.
-5. **Loader + earn-in gate** — the taste-file trust boundary above: gate opens only at
-   ≥200 labeled rows AND held-out Spearman ≥ 0.3 (`POEMFIT_MIN_LABELED_ROWS`,
-   `poemFitHeadEarnedIn`). Gate closed (today: no trained head) the live path is
-   byte-identical: this slice does NOT touch `fieldRevision.mjs` / `fieldRevisionLive.js`
-   or any live wiring.
-6. **Selfchecks** — `app/src/curator/poemFit.selfcheck.mjs` (8 checks: universe binding,
-   extractor, validation, bounds incl. band law/depth/tree-count, gate at both edges —
-   199 rows and 0.29 shut, 200 at 0.30 open — scorer contract, band behavior, gate-closed
-   byte-identity of `judgeStandingPoem`/`classifyTempo` output across no-head /
-   below-gate / earned tastes + source proof the live path never names the head);
-   `studio/poemFitRows.selfcheck.mjs` (3 checks); `studio/train_poem_fit_head_selfcheck.py`
-   (6 checks, stdlib, injected fixture fits). Both node suites registered in
-   `app/selfcheck.manifest` beside their pattern suites (kDealOrder, voiceRows).
+## What changed and why
 
-## Verification (this sandbox)
+The perf watchdog's PERF PAUSED trip is abolished as a stop. All three
+perf-pressure paths in the governor hook (fps-critical, loop-time
+crawl, stalled frame stream) now escalate a RESTAGE ladder instead of
+calling `tripWatchdog`. `tripWatchdog` itself is unchanged and remains
+the hard stop for true faults only — its remaining callers are the
+correctness trips (`accum-nan` in liveLoop, `render-error` in
+ErrorBoundary) and the GPU context-loss fault state (`glContext`),
+none of which pass through the governor's perf paths.
 
-- New suites: poemFit 8/8, poemFitRows 3/3, train_poem_fit_head (py) 6/6 — all OK.
-- Neighbours, all OK: tasteHead, kDealOrder (9), voice (9), voiceRows (4),
-  fieldRevision (17 cases), fieldReview (18), fieldReviewLadder (21), fieldReviewVoice
-  (34), poemRegister (5 cases), poemRow (16), poemLife (12), personaAdapters (19),
-  callsignSweep (20), queenChannel (13), queenDeniability (15 — pins tasteHead.js source
-  shape; the additive section passes it).
-- `npm run lint`: exit 0 (0 errors; 11 warnings, all pre-existing, none in touched
-  files — touched app files lint clean individually).
-- `npm run format:check`: "All matched files use Prettier code style!"
-- Manifest sweep, run by me in chunks over lines 1–490 of 855: **486 pass**. Failures,
-  all environmental with signatures, none in this change's blast radius:
-  - `swarmWasm.selfcheck` — `build-wasm.sh --verify` cannot reproduce the checked-in
-    kernel wasm bit-for-bit in this sandbox (the AGENTS.md-noted usual suspect).
-  - `rollSafety.selfcheck` — pure sections pass; the GL section dies with
-    `page.evaluate: Target crashed` (headless Chromium under memory pressure).
-  - `gl/composite.selfcheck` — failed inside the contended chunk; **passes individually
-    at full count (15 cases)**.
-  - `gl/accum.selfcheck` — Node heap OOM inside the suite process after 69 ok checks.
-  - Lines 491–855 were NOT run by me: a second agent's sweep (`/tmp/sweep-chunk.sh`)
-    was concurrently running the same manifest in this VM — the contention behind the
-    OOMs above (the first full-sweep attempt was also OOM-killed at ~96 min and its
-    /tmp log lost in a VM restart). CI is authoritative for the remainder.
+Files:
 
-## Boundaries kept
+- `app/src/state/restageLadder.mjs` (new) — the pure ladder law, in
+  the watchdogLaw/governorCuts pattern: stage table, one-rung
+  escalation/recovery steps, skeleton count, freeze-lift rule, badge
+  labels. No React, no store.
+- `app/src/state/slices/globalSlice.js` — session-only `restageLevel`
+  / `restageReason` + `setRestageLevel` (clamped, junk → lower/safer).
+  Never serialized (same overlay class as the governor cuts);
+  `tripWatchdog`'s doc comment updated to fault-only.
+- `app/src/hooks/usePerformanceGovernor.js` — the three perf paths
+  call `escalateRestage` (one rung per 4 s dwell, shared across paths);
+  a new recovery effect climbs one rung per 4 s of sustained headroom
+  (≥ recoverFps); the ladder effect no longer re-lands the cut-6
+  freeze at rung 2+, and its restore no longer clears the count clamp
+  out from under a standing restage. The hook no longer subscribes to
+  `tripWatchdog` at all (pinned by source shape).
+- `app/src/components/TapeCounter.jsx` — the quiet restage badge,
+  rendered where PERF PAUSED stood (below the render-fault and fault
+  watchdog pills, above every shed readout) for the whole restage.
+- `app/src/state/restageLadder.selfcheck.mjs` (new) + one line in
+  `app/selfcheck.manifest` — the pins (below).
+- `app/e2e/pattern-controls.spec.js` — the one e2e surface whose
+  meaning changed: its "loop frozen by the watchdog" escape hatch now
+  also matches the RESTAGED badge / FREEZE FRAME pill, since a perf
+  collapse no longer produces PERF PAUSED. Comment updated to say so.
 
-Type exclusivity untouched (no glyph routing changes); authorship stays with the poets;
-the live revision-request path is not rewired; no model fabricated; `package-lock.json`
-install churn reverted (not part of this change).
+## The five rulings, implemented
+
+1. **Order — Governor sheds first, node counts thin, directors last.**
+   Restage level 1 is entered only once the existing governor ladder
+   (governorCuts cuts 0–6.5: tiers, resolution, finishes, population,
+   clamp, freeze, construct collapse) is exhausted — the #1919
+   ladder-first gate (`watchdogMayTrip`) is unchanged and now gates
+   the restage instead of the trip. Level 2 thins nodes (live clamp
+   48), levels 3–4 are the directors' rungs (24, then skeleton 12).
+2. **Authority — thin and simplify only; the Look NEVER changes.**
+   Every restage stage is a render-only overlay in the governor's own
+   class: the only operative writes are `perfClampOverride` counts and
+   lifting the cut-6 freeze. No stage names a look, palette,
+   composition, layout param, or quality ceiling — pinned by
+   construction (stage objects carry only
+   count/directors/id/label/level) and by slice test (layoutParams
+   reference, quality, and qualityCeiling identical after walking the
+   whole ladder). Nothing is serialized.
+3. **Recovery — rung by rung as sustained headroom allows.** The
+   recovery effect steps exactly one level per 4 s window of sustained
+   effFps ≥ recoverFps; a re-collapse inside a window resets it. The
+   pure law's step functions move exactly ±1 (pinned for every level).
+   Note: the governor's OWN cuts below the restage keep their
+   pre-existing #264 restore convention (whole, on healthy) — the
+   stepwise law governs the restage rungs, which are the visible
+   design changes the ruling was about.
+4. **Floor — the current scene thinned to its skeleton.** Level 4
+   clamps the live count to 12, same scene, same Look, no fallback.
+   At rung 2+ the cut-6 freeze is lifted and can never re-land, so the
+   skeleton keeps MOVING — a frozen skeleton would be the held still /
+   dead tab the ruling forbids.
+5. **Indication — a quiet badge where PERF PAUSED used to be, for the
+   whole restage.** TapeCounter renders `RESTAGED · GOVERNOR SHED /
+   THINNED / SIMPLIFIED / SKELETON` whenever restageLevel > 0 and no
+   true-fault stop stands; `restageBadgeLabel` answers for every
+   active level (pinned), so there is no silent restage at any rung.
+
+Performer pause untouched: a restage never writes `running` or
+`evolveMode`; `shouldSpaceResume` still keys on the fault stop only,
+so Space keeps its normal toggle meaning during a restage (pinned);
+the #2481 grace now governs the performer's pause and fault stops.
+
+## Judgment calls (flagged per the 2026-11-29 standing order)
+
+- **Stall and crawl escalate too.** #1919 treated the stalled frame
+  and the loop-time crawl as hang-class carve-outs that bypassed the
+  ladder. Under #2536's "hard stop ONLY for true faults," both are
+  perf pressure (frames completing at 3–5 fps is a collapse, not a
+  fault; a silent frame stream's store write still lands because the
+  poll runs on timers, so frames resume at the thinned rung). The
+  pure predicates (`frameStalled`, `measureLoopRate`) are unchanged;
+  only their payoff changed. True faults = accum-nan, render-error,
+  GPU context loss.
+- **Skeleton count = 12; thin/simplify counts = 48/24; dwell and
+  recovery windows = 4 s each.** The issue fixes the shape, not the
+  numbers. 12 keeps a composition's gesture readable at negligible
+  cost; the governor's own cut-5 floor (80) is a crowd, not a
+  skeleton. All numbers are named constants in restageLadder.mjs /
+  the hook header, one-line retunes.
+- **Directors' rungs act through the governor's overlays**, not
+  through the LOIS/DAVIS persona machinery: the personas' real-time
+  authority is exercised in the resolver, and the least-surprise
+  mechanism consistent with ruling 2 (thin/simplify only, Look never)
+  is the existing live-only clamp class. No persona, CULTURE, or
+  creature file was touched; no one-writer file (liveLoop.mjs,
+  liveResolve.mjs, particles.js) was touched.
+- **Governor-disarmed clears the restage outright** (with its clamp):
+  the performer turned the governor off, so its overlays go with it —
+  consistent with how the ladder's other overlays behave when
+  disarmed. This is the one non-stepwise exit, and it is
+  performer-initiated, not a recovery jump.
+- **Restage steps are not written to the governor event log**: the
+  log's CUT_KINDS registry predates several rungs and throws on
+  unknown kinds; steps are console-logged with reason + reading, and
+  the badge + store state are the durable surface. Extending the
+  log's registry is a follow-up, not smuggled in here.
+
+## Drift reconciled (issue specced 2026-11-25; tree moved since)
+
+- A8's tier-1 shed exists as described and is the ladder's first
+  movement, as the issue says. The governor ladder has since grown
+  rungs (dish/ferrofluid/weather/warp/feed/steer/construct-collapse);
+  their order is untouched.
+- `curator/restageHead` (#2569, XGBoost restage prediction, gate
+  closed) already uses the word "restage" for predicting rungs; it is
+  untouched and its suite still passes — the names coexist
+  (prediction head vs. the ladder law in state/restageLadder.mjs).
+- TapeCounter had already merged the old pills; PERF PAUSED lived in
+  its state-2 block. The badge takes that block's place in the order.
+
+## Pins added (restageLadder.selfcheck.mjs, 9 groups)
+
+Trip sheds instead of pausing (slice: running/evolve/slowRender
+untouched at every level) · shed order (stage ids + descending
+counts + directors last) · Look never mutated (construction + slice
+reference tests) · recovery one rung at a time, both directions,
+junk clamping · floor is skeleton count, freeze lifted · badge label
+for every active level · true faults still hard-stop (accum-nan,
+render-error, simulated context loss via setGlContext('lost')) ·
+performer Space pause exactly as before (Space not claimed during a
+restage; plain pause/resume arms no grace) · source shape (hook
+contains no tripWatchdog call or subscription; all three reasons
+escalate; badge position in TapeCounter).
+
+## Verification (this sandbox, exact tree)
+
+- restageLadder.selfcheck: PASS, 20/20 repeat runs.
+- governorCuts.selfcheck: PASS, 20/20 repeat runs. watchdog 5/5.
+- Also PASS (1× each): governorCreatureShed, governorDishLife,
+  governorDishFluid, governorHostileScene (16 cuts, 95 passes),
+  constructCollapse, watchdog, watchdogLaw, governorThresholds,
+  recallWhilePaused, governorEventLog, governorXray, restageHead,
+  tapeBudget, allEraGolden, bundle, firewall, allOffLoad,
+  budgetCeiling, enabledAssetsRoundTrip, casingInCss.
+- pausedRecallPresent.selfcheck (browser): PASS 18 groups on 2
+  completed runs; a 3rd run starved in this sandbox (>8 min, killed)
+  — environment, not a failure signature; this suite is the known
+  standing suspect and both completed runs were on the exact tree.
+- cultivatePress.selfcheck (browser): PASS (exit 0).
+- `npm run lint`: exit 0 (14 warnings, all pre-existing in files this
+  change does not touch; the touched files lint clean individually).
+- `npm run format:check`: PASS (all files Prettier-clean).
+- `npm run build`: PASS (built in 8.40 s; only the pre-existing
+  INEFFECTIVE_DYNAMIC_IMPORT warnings).
+
+## NOT done
+
+- No PR opened (coordinator publishes). No e2e run beyond the spec
+  edit above (CI's e2e is the authority for pattern-controls).
+- Governor event log not extended with a 'restage' kind (see
+  judgment calls). No GOV TUNE surface for the restage constants.
+- CULTURE-owned code, creature files, and the one-writer files were
+  not touched, per the dispatch exclusions.

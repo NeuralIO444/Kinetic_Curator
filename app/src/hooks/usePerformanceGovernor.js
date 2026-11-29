@@ -16,14 +16,16 @@
 //     cut 4: cost-aware asset thinning (drop highest-cost assets first)
 //     cut 5: render-only count clamp below the PERF floor
 //     cut 6: freeze motion via slowRender (a still instrument beats a dead one)
-//     cut 7: watchdog hard stop (existing tier 2, manual resume) —
-//       #1919 ladder-first (Matt's ruling): the critical effect below
-//       arms ONLY once the ladder is exhausted; while a rung remains,
-//       the pause waits for the sheds, at the ladder's own cadence.
-//       Two hang-class carve-outs bypass the gate by design (the poll
-//       below): a frozen frame ('fps-stalled') and a loop-time crawl
-//       ('fps-crawl', Option B) — neither is a perf problem the ladder
-//       sheds its way out of.
+//     cut 7: #2536 — the watchdog hard stop is ABOLISHED for perf
+//       pressure. Once the ladder above is exhausted (#1919 ladder-first:
+//       while a rung remains, the restage waits for the sheds, at the
+//       ladder's own cadence), sustained collapse escalates the RESTAGE
+//       ladder instead (state/restageLadder.mjs): node counts thin,
+//       LOIS/DAVIS simplify, and the floor is the same scene at skeleton
+//       count, in motion — never a pause. The stall and crawl carve-outs
+//       (the poll below) escalate the same ladder. tripWatchdog remains
+//       ONLY for true faults (accum-nan, render-error, context loss),
+//       whose callers never pass through this hook's perf paths.
 // - Every cut is a render-only overlay: it never writes layoutParams, never
 //   serializes into project JSON, and auto-clears on recovery — except the
 //   hard stop, which needs manual resume (panic-key precedent, #107).
@@ -35,7 +37,7 @@
 //   ever sheds, the UI says so: see TapeCounter in MasterBar.jsx (the
 //   merged readout — #295 built it, #177/#483 own the design).
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useStore } from '../state/store.js';
 import {
   nextGovernorCut,
@@ -54,6 +56,15 @@ import {
   crawlWatchdogReading,
   stalledWatchdogReading,
 } from '../state/watchdogLaw.mjs';
+import {
+  clampRestageLevel,
+  nextRestageEscalation,
+  nextRestageRecovery,
+  restageCountForLevel,
+  restageLiftsFreeze,
+  restageStage,
+  RESTAGE_MAX_LEVEL,
+} from '../state/restageLadder.mjs';
 import { recordGovernorEvent, CUT_KINDS } from '../gl/governorEventLog.mjs';
 import { feedbackWarpAmount } from '../gl/spectrumWarp.mjs';
 import { accumFeedSelection } from '../gl/renderer.mjs';
@@ -91,6 +102,8 @@ const CRITICAL_SUSTAIN_MS = 800; // react faster — this is the worse case
 const TIER1_SUSTAIN_MS = 2000; // #107 §4 spec: 2s sustained below TIER1_FPS
 const COOLDOWN_MS = 8000; // don't auto-step again for a while
 const STALL_POLL_MS = 250; // #1919 carve-outs: how often the frozen-frame + crawl checks wake
+const RESTAGE_STEP_MS = 4000; // #2536 — minimum dwell between restage escalations: one rung at a time, never a plunge
+const RESTAGE_RECOVER_MS = 4000; // #2536 — sustained headroom owed per recovery rung (ruling 3: rung by rung)
 
 export function usePerformanceGovernor() {
   const fps = useStore((s) => s.fps);
@@ -137,7 +150,8 @@ export function usePerformanceGovernor() {
   const setQuality = useStore((s) => s.setQuality);
   const setSlowRender = useStore((s) => s.setSlowRender);
   const setPerfTier1 = useStore((s) => s.setPerfTier1);
-  const tripWatchdog = useStore((s) => s.tripWatchdog);
+  const restageLevel = useStore((s) => s.restageLevel);
+  const setRestageLevel = useStore((s) => s.setRestageLevel);
   const setPerfClampOverride = useStore((s) => s.setPerfClampOverride);
   const setAssetThin = useStore((s) => s.setAssetThin);
   const setRenderScale = useStore((s) => s.setRenderScale);
@@ -335,6 +349,49 @@ export function usePerformanceGovernor() {
   );
   const watchdogMayTripNow = watchdogMayTrip(ladderQuery, { effFps, shedFps });
 
+  // #2536 — the restage escalation machinery. One step per
+  // RESTAGE_STEP_MS at most (lastRestageStepRef is shared by the
+  // critical effect and the stall/crawl poll, so the three perf paths
+  // can never stack steps inside one dwell). applyRestageOverlays
+  // writes a level's render-only overlays through the existing cut
+  // setters: the level's count clamp (levels 2–4) and, from level 2
+  // down, lifting the cut-6 freeze so the thinned scene keeps moving
+  // (ruling 4: no held still). It never writes running, the Look, or
+  // any authored field (ruling 2).
+  const lastRestageStepRef = useRef(0);
+  const restageRecoverSinceRef = useRef(null);
+  const applyRestageOverlays = useCallback(
+    (level, snap) => {
+      const count = restageCountForLevel(level);
+      if (count != null) setPerfClampOverride({ count, mirror: false });
+      if (restageLiftsFreeze(level) && snap.slowRender && snap.slowRenderSource === 'cut6') {
+        setSlowRender(false);
+      }
+    },
+    [setPerfClampOverride, setSlowRender],
+  );
+  const escalateRestage = useCallback(
+    (reason, detail) => {
+      const s = useStore.getState();
+      const level = clampRestageLevel(s.restageLevel);
+      if (level >= RESTAGE_MAX_LEVEL) return; // the floor stands — nothing beyond it pauses the show
+      const now = Date.now();
+      if (now - lastRestageStepRef.current < RESTAGE_STEP_MS) return;
+      lastRestageStepRef.current = now;
+      const next = nextRestageEscalation(level);
+      s.setRestageLevel(next, reason);
+      applyRestageOverlays(next, s);
+      restageRecoverSinceRef.current = null;
+      console.info(
+        '[Kinetic] Perf critical: restage',
+        restageStage(next).id,
+        `(level ${next}/${RESTAGE_MAX_LEVEL}) — the show keeps moving, thinner (${reason})`,
+      );
+      void detail;
+    },
+    [applyRestageOverlays],
+  );
+
   useEffect(() => {
     // #264 — clear a motion freeze, logging the restore under the cutKind
     // the flap detector can pair with the shed: 'watchdog' for the hard
@@ -391,14 +448,15 @@ export function usePerformanceGovernor() {
     }
     // #1919 — ladder-first (Matt's ruling): while the shed ladder still
     // has a rung it is eligible to apply, the critical window does not
-    // run — the watchdog waits for the ladder, whose own cadence (the
+    // run — the restage waits for the ladder, whose own cadence (the
     // sustain + cooldown in the ladder effect below) governs how fast
     // the rungs land. Holding the window at null means the 800 ms is
     // measured from exhaustion: once the ladder is exhausted and the
-    // rate remains below CRITICAL_FPS for the full window, the trip
-    // fires exactly as it did before this gate existed. (The
-    // 'accum-nan' and 'render-error' trip callers are correctness
-    // stops; they never pass through this effect and are untouched.)
+    // rate remains below CRITICAL_FPS for the full window, the restage
+    // escalates (#2536 — this gate's old payoff, the watchdog trip, is
+    // abolished for perf pressure). (The 'accum-nan' and 'render-error'
+    // trip callers are correctness stops; they never pass through this
+    // effect and are untouched.)
     if (!watchdogMayTripNow) {
       criticalSinceRef.current = null;
       return;
@@ -408,19 +466,16 @@ export function usePerformanceGovernor() {
       criticalSinceRef.current = now;
       return;
     }
-    if (!slowRender && now - criticalSinceRef.current >= CRITICAL_SUSTAIN_MS) {
-      tripWatchdog('fps-critical', fpsWatchdogReading(effFps, CRITICAL_FPS));
-      // Event-log only: step 7 of the shed ladder fired.
-      recordGovernorEvent({
-        type: 'shed',
-        cutKind: 'watchdog',
-        label: 'watchdog hard stop',
-        fps: { at: effFps, threshold: CRITICAL_FPS, sustainedMs: CRITICAL_SUSTAIN_MS },
-        detail: `FPS ${effFps} < ${CRITICAL_FPS} sustained ${CRITICAL_SUSTAIN_MS / 1000}s${gpuNote}`,
-      });
-      console.info(
-        '[Kinetic] Perf critical: watchdog tripped — running/evolve off (FPS below',
-        CRITICAL_FPS + ')' + gpuNote,
+    // #2536 — the sustained-critical window no longer trips anything.
+    // Past the exhausted ladder it escalates the RESTAGE ladder one
+    // rung per dwell (escalateRestage owns the dwell), whether or not
+    // the cut-6 freeze stands: a frozen scene under continuing collapse
+    // still restages, and from rung 2 the freeze lifts so the thinned
+    // scene moves again. running/evolve are never written here.
+    if (now - criticalSinceRef.current >= CRITICAL_SUSTAIN_MS) {
+      escalateRestage(
+        'fps-critical',
+        `FPS ${effFps} < ${CRITICAL_FPS} sustained ${CRITICAL_SUSTAIN_MS / 1000}s${gpuNote} — ${fpsWatchdogReading(effFps, CRITICAL_FPS)}`,
       );
     }
   }, [
@@ -429,19 +484,20 @@ export function usePerformanceGovernor() {
     governorArmed,
     slowRender,
     slowRenderSource,
-    tripWatchdog,
     setSlowRender,
     clearWatchdogReason,
     recoverFps,
     glContext,
     watchdogGraceUntil,
     watchdogMayTripNow,
+    restageLevel,
+    escalateRestage,
   ]);
 
-  // #1919 carve-out — the frozen frame, a third hard trip alongside
-  // 'accum-nan' and 'render-error', and like them NOT gated on ladder
-  // state: walking the ladder to exhaustion can take minutes, and a
-  // genuinely frozen frame is a hang, not a perf problem. The criterion
+  // #1919 carve-out — the frozen frame: NOT gated on ladder state
+  // (#2536: it escalates the restage instead of tripping — see the
+  // stall branch below): walking the ladder to exhaustion can take
+  // minutes, and a frozen frame outlasts it. The criterion
   // is frame COMPLETION, not a rate: the live loop times every frame it
   // completes into the patrol (reportStage 'gpuFrame'), and the meter's
   // 4 Hz drain reads 0 for a stage that produced no sample in the
@@ -530,22 +586,13 @@ export function usePerformanceGovernor() {
         return;
       }
       if (frameStalled(lastFrameAtRef.current, Date.now())) {
-        s.tripWatchdog('fps-stalled', stalledWatchdogReading(FRAME_STALL_MS));
-        // Event-log only: the carve-out fires under the watchdog kind.
-        // #2481 (ruling 3) — no fps record here: the stall acted on
-        // silence, not a rate, and the old { at, threshold: 0 } record
-        // rendered in X-RAY as the nonsense "2fps < 0". The detail IS
-        // the measurement, and the row now shows it.
-        recordGovernorEvent({
-          type: 'shed',
-          cutKind: 'watchdog',
-          label: 'watchdog hard stop — frame stalled',
-          detail: `no completed frame for ${FRAME_STALL_MS / 1000}s`,
-        });
-        console.info(
-          '[Kinetic] Perf critical: watchdog tripped — frame stalled (no completed frame for',
-          FRAME_STALL_MS / 1000 + 's)',
-        );
+        // #2536 — a stalled frame stream under perf pressure escalates
+        // the restage instead of tripping: the store write lands even
+        // while frames are silent (this poll runs on timers), so when
+        // frames resume they resume at the thinned rung. The reading
+        // is kept for the log line — the stall acted on silence, not
+        // a rate (#2481 ruling 3's honesty stands).
+        escalateRestage('fps-stalled', stalledWatchdogReading(FRAME_STALL_MS));
         return;
       }
       // #1919 Option B — the crawl. The stall check just passed, so
@@ -560,29 +607,17 @@ export function usePerformanceGovernor() {
       if (lastFrameAtRef.current == null) return;
       const rate = measureLoopRate(getFrameDeltas());
       if (!rate || rate.ratio >= CRAWL_MAX_LOOP_RATIO) return;
-      s.tripWatchdog('fps-crawl', crawlWatchdogReading(rate.ratio, rate.wallMs, rate.frames));
-      // Event-log only: the carve-out fires under the watchdog kind.
-      // #2481 (ruling 3) — no fps record here either: the crawl acted
-      // on the loop-rate ratio, not on the GPU-implied fps the old
-      // record put in the `at` slot (which is how the log came to read
-      // "2fps < 0" while the stage's own readout said 60). The detail
-      // IS the measurement, and the row now shows it.
-      recordGovernorEvent({
-        type: 'shed',
-        cutKind: 'watchdog',
-        label: 'watchdog hard stop — loop time crawling',
-        detail: `loop time advanced ${Math.round(rate.ratio * 100)}% of wall across ${(rate.wallMs / 1000).toFixed(1)}s (${rate.frames} frames)`,
-      });
-      console.info(
-        '[Kinetic] Perf critical: watchdog tripped — loop time crawling (loop clock at',
-        Math.round(rate.ratio * 100) + '% of wall)',
-      );
+      // #2536 — the crawl is perf pressure with frames still
+      // completing: it escalates the restage like every other perf
+      // path. The reading (the loop-rate ratio, in its own terms —
+      // #2481 ruling 3) rides along for the log.
+      escalateRestage('fps-crawl', crawlWatchdogReading(rate.ratio, rate.wallMs, rate.frames));
     }, STALL_POLL_MS);
     return () => {
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [governorArmed]);
+  }, [governorArmed, escalateRestage]);
 
   // Tier 1 (#107 §4): a milder, self-clearing shed. Independent sustain
   // window from the critical tier above — this one fires first, at a higher
@@ -674,6 +709,11 @@ export function usePerformanceGovernor() {
       constructCollapse,
     };
     for (const cut of [...GOVERNOR_RESTORE_CUTS].reverse()) {
+      // #2536 — while a restage stands at rung 2+, the count clamp is
+      // the restage's own overlay: the ladder's restore must not clear
+      // it out from under the stepwise recovery (ruling 3 — the climb
+      // is one rung at a time, owned by the recovery effect below).
+      if (cut.kind === 'countClamp' && restageLevel >= 2) continue;
       if (!cut.needsRestore(snap, { healthy })) continue;
       switch (cut.kind) {
         case 'fxaa':
@@ -763,7 +803,10 @@ export function usePerformanceGovernor() {
     if (!sustained || !cooled) return;
 
     const cut = nextGovernorCut(ladderQuery);
-    if (!cut) return; // ladder exhausted — hold; the watchdog is armed from here (#1919)
+    if (!cut) return; // ladder exhausted — hold; the restage is armed from here (#1919 gate, #2536 payoff)
+    // #2536 — at restage rung 2+ the cut-6 freeze never re-lands: the
+    // thinned scene keeps moving (ruling 4 — no held still at the floor).
+    if (cut.kind === 'slowRender' && restageLevel >= 2) return;
 
     switch (cut.kind) {
       case 'fxaa':
@@ -878,5 +921,47 @@ export function usePerformanceGovernor() {
     recoverFps,
     gpuSaturated,
     ladderQuery,
+    restageLevel,
   ]);
+
+  // #2536 recovery (ruling 3) — while a restage stands and sustained
+  // headroom returns (effFps at/above recoverFps for a full
+  // RESTAGE_RECOVER_MS window), climb back exactly ONE rung, then
+  // re-arm the window. Never a jump: a level is restored only as
+  // sustained headroom allows, and a re-collapse inside the window
+  // resets it — the rung that re-collapses is not climbed past.
+  // Stepping 2 → 1 releases the restage's count clamp (the governor's
+  // own ladder overlays then stand or restore as usual); stepping
+  // 1 → 0 ends the restage and the badge clears with it (ruling 5).
+  // Governor disarmed clears the restage outright — the performer
+  // turned the governor off, so its overlays go with it.
+  useEffect(() => {
+    if (restageLevel <= 0) {
+      restageRecoverSinceRef.current = null;
+      return;
+    }
+    if (!governorArmed) {
+      setRestageLevel(0);
+      setPerfClampOverride(null);
+      restageRecoverSinceRef.current = null;
+      return;
+    }
+    if (effFps < recoverFps) {
+      restageRecoverSinceRef.current = null;
+      return;
+    }
+    const now = Date.now();
+    if (restageRecoverSinceRef.current == null) {
+      restageRecoverSinceRef.current = now;
+      return;
+    }
+    if (now - restageRecoverSinceRef.current < RESTAGE_RECOVER_MS) return;
+    restageRecoverSinceRef.current = null;
+    const next = nextRestageRecovery(clampRestageLevel(restageLevel));
+    setRestageLevel(next);
+    const count = restageCountForLevel(next);
+    if (count != null) setPerfClampOverride({ count, mirror: false });
+    else if (next <= 1) setPerfClampOverride(null);
+    console.info('[Kinetic] Restage recovery: climbed to level', next, '— headroom sustained');
+  }, [effFps, recoverFps, governorArmed, restageLevel, setRestageLevel, setPerfClampOverride]);
 }
