@@ -90,3 +90,7 @@ GitHub: body only, no comments.)
   double-check on the hosted build remains the UX-eight standard step after merge.
 - `app/package-lock.json` noise from `npm install` (a single "license" line) was reverted — not part
   of this change.
+
+## Rebase rescue note (coordinator, 2026-11-29)
+
+Rebased onto current origin/main 2bcab939 (main had moved via merges #2575–#2580; the PR was CONFLICTING). One conflict only: this file, add/add — resolved by keeping this PR's own #2506 report (main's copy was the #2570 report, preserved in main's history). All five code files auto-merged and were verified byte-identical to the original PR head 57827042 — the fix's behavior and scope are provably unchanged. Publish ritual on the rebased tree: npm run lint exit 0 (0 errors, 11 pre-existing warnings); npm run format:check pass; backendIndicator.selfcheck 10 checks passed; all 18 neighbour suites naming the touched files green. Full sweep: 774/858 entries accounted for, failures only environmental (swarmWasm — cargo not on PATH in the sandbox; rollSafety, gl/accum, gl/pausedRecallPresent — headless crashes under memory pressure, same signatures recorded on main's own staging reports). CI is authoritative for those.
