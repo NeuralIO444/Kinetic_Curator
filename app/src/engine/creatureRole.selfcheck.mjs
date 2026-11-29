@@ -191,6 +191,7 @@ assert.ok(ROLE_DEAL_K >= 1 && ROLE_FIT_FLOOR > 0, 'k and the floor are named, pi
     { x: 88, y: 70, role: 'L' },
   ];
   const [rec] = sanitizeOverlay([creatureTile(assembleCreature({ assetId: body.id, points, seed: 1945 }), body)]);
+  delete rec.look; // #2568 step 0 — this suite pins the UNGATED expansion; the figure gate stays off its fixture
   assert.ok(rec && rec.rig && rec.rig.bones.length >= 5, 'fixture: a real, sanitized rig');
   const STAGE = ['geo_hex_01', 'org_petal_01', 'flora_flower_01', 'line_squiggle_03', 'geo_tri_02'];
   const inst = (asset, key, extra = {}) => ({
@@ -257,6 +258,7 @@ assert.ok(ROLE_DEAL_K >= 1 && ROLE_FIT_FLOOR > 0, 'k and the floor are named, pi
     { x: 88, y: 70, role: 'L' },
   ];
   const [rec] = sanitizeOverlay([creatureTile(assembleCreature({ assetId: body.id, points, seed: 1945 }), body)]);
+  delete rec.look; // #2568 step 0 — this suite pins the UNGATED expansion; the figure gate stays off its fixture
   const STAGE = [
     'geo_hex_01',
     'org_petal_01',

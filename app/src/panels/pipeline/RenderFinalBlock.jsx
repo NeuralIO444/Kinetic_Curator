@@ -22,7 +22,7 @@ export function RenderFinalBlock({
 
   const runRenderFinal = async () => {
     if (rendering) return;
-    setRendering(true);
+    setRendering(true, 'still');
 
     try {
       // One instrument: finals capture the live GL frame as-is — with ACCUM

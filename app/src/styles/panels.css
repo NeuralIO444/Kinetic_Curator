@@ -473,11 +473,19 @@
 /* MIX bar */
 .mix-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
   border: 1px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+/* #2508 — the held-mix status line: full-width second row of the bar. */
+.mix-status {
+  flex-basis: 100%;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--dim);
 }
 .mix-label {
   font-size: 9px;
@@ -771,6 +779,23 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
+  flex-wrap: wrap;
+}
+/* #2507 (stress B14): the depth's own scale, explained at the control —
+   the effective gain and the target's units, visible, not tooltip-only. */
+.stim-route-gain {
+  flex-basis: 100%;
+  font-size: 8px;
+  line-height: 1.3;
+  color: var(--dim);
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.stim-matrix-note {
+  padding: 4px 6px;
+  color: var(--dim);
+  line-height: 1.4;
+  border-bottom: 1px solid var(--line);
 }
 .stim-route-depth input[type="range"] {
   flex: 1;

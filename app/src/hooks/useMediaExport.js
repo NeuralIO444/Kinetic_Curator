@@ -36,16 +36,34 @@ export function estimateExportTextureBytes(width, height) {
  * ACCUM-off keep their existing gates. Stateless by design: refusal stores
  * no intent, so unpausing leaves nothing orphaned — the performer simply
  * re-issues and it fires.
+ *
+ * #2508 — ONE reason at a time, in one shape, and the reason must name
+ * the state that is actually blocking. Every refusal reads
+ * "Batch unavailable — <the blocker>", and the gates fire in a fixed
+ * precedence (a render in flight, then ACCUM, then the paused loop), so
+ * the same state always produces the same sentence. `rendering` alone
+ * used to report "Batch already running" for ANY render — including a
+ * RENDER MOVIE or RENDER STILL take, when no batch was running at all;
+ * the caller now passes `renderKind` ('batch' | 'still' | 'movie') so
+ * the render reason names the render that is really in flight.
  */
-export function canStartBatch({ running, rendering, accumOn } = {}) {
-  if (rendering) return { ok: false, reason: 'Batch already running' };
+const RENDER_BLOCKER = {
+  batch: 'a batch is already running',
+  still: 'a still render is running',
+  movie: 'a movie render is running',
+};
+
+export function canStartBatch({ running, rendering, renderKind, accumOn } = {}) {
+  if (rendering) {
+    return { ok: false, reason: `Batch unavailable — ${RENDER_BLOCKER[renderKind] || 'a render is running'}` };
+  }
   if (accumOn) {
-    return { ok: false, reason: 'Batch needs ACCUM off — trails would bleed across seeds' };
+    return { ok: false, reason: 'Batch unavailable — turn ACCUM off first (trails would bleed across seeds)' };
   }
   if (!running) {
     return {
       ok: false,
-      reason: 'Batch needs the loop running — resume with Space first (a paused loop never settles)',
+      reason: 'Batch unavailable — the loop is paused; resume with Space first (a paused loop never settles)',
     };
   }
   return { ok: true, reason: null };

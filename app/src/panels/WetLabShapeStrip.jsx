@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../state/store.js';
 import { ASSETS } from '../data/assets/index.js';
 import { dealLibrary } from './wetLabDeal.mjs';
+import { shelfConstructLine } from './constructDeal.mjs'; // #2568 Q6 — the shelf names the construct path while no style is in play
 import {
   shapeKinPress,
   shapeCurPress,
@@ -50,6 +51,7 @@ export function WetLabShapeStrip({ onKeep } = {}) {
 
   const kept = useMemo(() => new Set((shelf || []).map((s) => shapeKey(s))), [shelf]);
   const subject = shapeSubject(shelf, hand);
+  const constructLine = shelfConstructLine(shelf); // #2568 Q6 — null once a style is in play
 
   const landOnStage = (asset) => {
     if (!(enabledAssets || {})[asset]) toggleAsset(asset);
@@ -195,6 +197,11 @@ export function WetLabShapeStrip({ onKeep } = {}) {
           {note && note.status === 'shelf-full' && 'the shelf is full — take a shape off first'}
           {note && note.status === 'nobody' && 'that shape could not be kept'}
         </span>
+        {constructLine && (
+          <span style={status} data-testid="shape-construct-note">
+            {constructLine}
+          </span>
+        )}
       </span>
     </div>
   );

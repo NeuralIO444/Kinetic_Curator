@@ -153,7 +153,10 @@ export function linkageReads(measures) {
  * same record, pile, seed and t → the same instances. A body that cannot be drawn sketches nothing.
  * @returns {Array} contract instances (the tile's frame: centred on 0,0, the 100-unit box)
  */
-export function sketchInstancesAt({ record, bodyAsset, stageIds = [], overlay = [], seed = 0 } = {}, t = 0) {
+export function sketchInstancesAt(
+  { record, bodyAsset, stageIds = [], overlay = [], seed = 0, palette = null } = {},
+  t = 0,
+) {
   const [tile] = sanitizeOverlay([creatureTile(record, bodyAsset || null)]);
   if (!tile) return [];
   const inst = (asset, key) => ({
@@ -173,6 +176,11 @@ export function sketchInstancesAt({ record, bodyAsset, stageIds = [], overlay = 
     seed,
     t,
     fitOf: davisFitOf(overlayById),
+    // #2568 slice 1 — the miniature's stage palette (the room's standing palette, handed in by the
+    // component): the tile the model builds here carries the record's LOOK gene through the overlay
+    // door above, so with a palette the sketch wears the same outfit the stage would give it; with
+    // none, the sketch is exactly what it was.
+    figurePalette: palette,
   }).filter((i) => i.key === 'cultivate' || i.key.startsWith('cultivate#'));
 }
 

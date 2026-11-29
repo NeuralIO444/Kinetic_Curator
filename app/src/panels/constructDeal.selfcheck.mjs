@@ -10,6 +10,8 @@ import {
   assembleCandidate,
   constructKey,
   TOO_FEW_LINE,
+  SHELF_CONSTRUCT_LINE,
+  shelfConstructLine,
   CONSTRUCT_SCOPES,
 } from './constructDeal.mjs';
 import { CONSTRUCT_STYLE_IDS, constructVocabularyIds } from '../engine/constructRules.js';
@@ -30,6 +32,39 @@ const ctx = { shelf: v.slice(0, 3).map((asset) => ({ style: S, asset })), findAs
 
 ok('the too-few line names the floor', () => {
   assert.equal(TOO_FEW_LINE, 'KEEP 2 SHAPES OF ONE STYLE');
+});
+
+ok('#2568 Q6: the shelf line shows while no style is in play and is gone once one is', () => {
+  // the SHAPE strip renders shelfConstructLine(shelf) in its shelf/status area; the strip's render is
+  // not reachable from a node suite, so the derivation is pinned here at the model level
+  assert.equal(
+    SHELF_CONSTRUCT_LINE,
+    'constructs are built from this shelf — keep 2 shapes of one style and they can deal',
+  );
+  assert.equal(shelfConstructLine([]), SHELF_CONSTRUCT_LINE, 'an empty shelf: the line shows');
+  assert.equal(shelfConstructLine(null), SHELF_CONSTRUCT_LINE, 'no shelf yet: the line shows');
+  assert.equal(
+    shelfConstructLine([{ style: S, asset: v[0] }]),
+    SHELF_CONSTRUCT_LINE,
+    'one kept shape is below the floor: the line shows',
+  );
+  const other = CONSTRUCT_STYLE_IDS.find((s) => s !== S);
+  assert.equal(
+    shelfConstructLine([
+      { style: S, asset: v[0] },
+      { style: other, asset: constructVocabularyIds(other)[0] },
+    ]),
+    SHELF_CONSTRUCT_LINE,
+    'two shapes of different styles: still nothing in play, the line shows',
+  );
+  assert.equal(
+    shelfConstructLine([
+      { style: S, asset: v[0] },
+      { style: S, asset: v[1] },
+    ]),
+    null,
+    'two shapes of one style: a style is in play and the line is gone',
+  );
 });
 
 ok('KIN deals recipes that assemble; nothing with an empty shelf', () => {
