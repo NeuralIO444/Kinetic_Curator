@@ -1,47 +1,64 @@
 // engine/creature.js — #1355 / #1206 Phase 3 step 4: the first creature, the MOTH. Pure but for its own grow-in ages.
 //
-// A formed pin (curator/formation.js decided it) becomes a creature built from parts by hierarchy.js:
-//   body   the root, at the pin
-//   wing   the LIMB: two, each attached at one of the body's ATTACH points (the wet lab's points, so the artist's
-//          edits move where the wings join)
-//   fan    the HANDS: a feather fan grown along each wing's bone chain (Phase 2 S3, engine/featherFan.js) —
-//          parts rooted on the bones, root-short to tip-long, ornaments pinned to the joints, in wing-local
-//          space. (Before S3 these were scales scattered over the wing's surface by a Poisson sampler; the
-//          fan replaces that scatter entirely.)
-// The result is more marks in the same item shape the renderer already draws. The renderer never learns a hierarchy
-// exists. Everything is a function of the resolver's input and its own frame count: no clock, no chance, so a
+// #2168 (Matt, 2026-11-13): the moth is now a pure RIG, like the creatures and the beast. A formed pin
+// (curator/formation.js decided it) becomes an invisible rig (engine/mothRig.mjs converts the moth
+// skeleton into a mobile figure; Motion Core's poseFigure poses it) and every visible part is DEALT
+// FROM THE STAGE by Davis's role deal (engine/creatureRig.js dealPart / dealBodyPart) and rides its
+// bone rigidly — body included (ruling 2: nothing of its own remains but the rig). The mesh-bent wings
+// (wingWarp skinning) and the feather fan are retired from the moth: no item leaves with a mesh, and
+// no fan parts are grown. The moth's colour law is the STAGE-colour law (the #2568 figure law): the
+// parts wear a coherent swatch family picked from the stage palette by role (figureInkFamily) — the
+// old law that ranked swatches by vividness so the moth would NOT read as stage material is gone.
+// Ruling 6: this rewrites old takes too — there is no gate; a recorded take replays through the new
+// builder and draws the rig moth. The Governor's rungs stand on the rig like every other family's
+// (engine/mothRig.mjs mothRigShed: tips shed, then rest-pose freeze, then body alone).
+// Everything is a function of the resolver's input and its own frame count: no clock, no chance, so a
 // recorded take replays the same moth.
-//
-// The pilot parts are existing built-in assets (decision 4: parts first). Which assets, and the numbers below,
-// are the first look, not the last: they are named constants so Matt's review can move them.
-import { expandHierarchy } from './hierarchy.js';
 import { buildSkeleton, transformSkeleton, MOTH_SKELETON_PLAN } from './skeleton.js';
-import { buildWingWarp, WARP_FLEX_RATIO } from './wingWarp.mjs';
-import { FAN_PARTS, FAN_COUNTS, wingLocalChain, fanPlacements, mirrorPlacements } from './featherFan.js';
-import { engraveDataFor } from './engraveBody.mjs';
+import { mothRigFromSkeleton, poseMothRig, mothRigShed, MOTH_GROUND_ASSET } from './mothRig.mjs';
+import { dealPart, dealBodyPart, davisFitOf, figureInkFamily, partFillFor } from './creatureRig.js';
 import { creaturePose } from './creaturePose.js';
 import { glitchFrame, applyGlitch } from './glitch.js';
 import { attachPointsFor } from './autoAttach.js';
 import { emberField, emberSteerStep, emberRelaxStep, trailDriveField, trailSteerStep } from './emberDrive.mjs';
 import { kinemePhase } from '../data/kinemes.js';
-import { applyLean } from './kernel/color/index.js';
-import { snapPair, snaps } from './groundSnap.js';
-import { nudgeAxis } from './groundNudge.js';
+import { normalizeTraits } from './creatureTraits.mjs';
+export { TRAIT_DEFAULTS, TRAIT_RANGES, normalizeTraits } from './creatureTraits.mjs';
+import { groundTreatment } from './groundTreatment.mjs';
+export { groundTreatment } from './groundTreatment.mjs';
+
+/**
+ * The moth's PILOT assets — no longer a wardrobe. The pilot body still lends the rig its proportions
+ * (its attach points are where the skeleton's chains root, as they always were), and the pilot pair is
+ * the fallback pile of one when the stage places no shapes at all to deal from (the beast's bare-bar
+ * precedent: a moth alone on an empty stage still appears). On any real stage the parts are dealt.
+ */
+// #2168 — the moth's role-deal fit lookup, memoized module-wide: davisFitOf over the library traits
+// is a pure function of the asset id, and the deal runs per frame — an uncached fitOf per bone made
+// the builder's cost scale with the whole stage pile (creatureCost caught it: ~20x the declared tier).
+const mothFitBase = davisFitOf(new Map());
+const mothFitCache = new Map();
+const mothFitOf = (id) => {
+  let v = mothFitCache.get(id);
+  if (v === undefined) {
+    v = mothFitBase(id);
+    mothFitCache.set(id, v);
+  }
+  return v;
+};
 
 export const MOTH_PARTS = Object.freeze({ body: 'org_pod_02', wing: 'org_leaf_02' });
 
 /**
- * #2327 (the shared piece cap) — the most items one moth can append in a frame, from its recipe: the body, two fore
- * and two hind wings (the hind pair counted always: it grows in and out with the crowd) and their fans; a halo under
- * each of the five non-fan parts; and, while a glitch band rides the pin, two ghosts beside each non-halo part (the
- * hatch only re-sorts). The construct stage counts this against the shared budget BEFORE it deals pieces, because the
- * moths are appended after it (gl/liveResolve.mjs).
+ * #2327 (the shared piece cap), restated for #2168 — the most items one moth can append in a frame:
+ * the dealt body part, one part per rig bone (head + 4 chains x 3), and the ground disc under it; while
+ * a glitch band rides the pin, two ghosts beside each part (the ground is not ghosted). The construct
+ * stage counts this against the shared budget BEFORE it deals pieces, because the moths are appended
+ * after it (gl/liveResolve.mjs).
  */
-const fanSum = (c) => c.plate + c.feather + c.leaf + c.chevron;
-const MOTH_PARTS_MAX = 1 + 2 * (1 + fanSum(FAN_COUNTS.fore)) + 2 * (1 + fanSum(FAN_COUNTS.hind));
-const MOTH_HALOS_MAX = 5;
-export const MOTH_ITEMS_MAX = MOTH_PARTS_MAX + MOTH_HALOS_MAX;
-export const MOTH_ITEMS_MAX_GLITCHED = 3 * MOTH_PARTS_MAX + MOTH_HALOS_MAX;
+export const MOTH_PARTS_MAX = 14; // 1 dealt body part + 13 rig bones (mothRig.mjs MOTH_RIG_BONES_MAX) — a literal, not the import: creatureRig's graph cycles back to this module through beastBuilder, so an imported const here would evaluate before its module in some entry orders
+export const MOTH_ITEMS_MAX = MOTH_PARTS_MAX + 1;
+export const MOTH_ITEMS_MAX_GLITCHED = 3 * MOTH_PARTS_MAX + 1;
 
 /**
  * An upper bound on the items createCreatureBuilder().append will add for this input: a pure function of the input
@@ -62,13 +79,6 @@ export function mothItemBound(input) {
   return n;
 }
 
-/** Phase 2 S2 — hierarchy path segment → the skeleton chain that skins it (wingWarp.mjs). */
-const WARP_SEGMENTS = Object.freeze({
-  wingL: { chain: 'fore', side: 'L' },
-  wingR: { chain: 'fore', side: 'R' },
-  hindL: { chain: 'hind', side: 'L' },
-  hindR: { chain: 'hind', side: 'R' },
-});
 export const MOTH = Object.freeze({
   bodyScale: 1.7, // canvas px per asset unit (an asset box is 100 units)
   wingScale: 1.7,
@@ -76,9 +86,6 @@ export const MOTH = Object.freeze({
   flap: 9, // degrees of wing beat
   flapMs: 1700, // one beat, on the loop clock
   growFrames: 45, // resolver frames from spore to full size
-  /** The wing-local box the fan's surface children are declared against (S3): the fan runs from the wing's
-   *  root to past its tip, so this is the fan's whole footprint, not the leaf's outline. */
-  fanBounds: Object.freeze({ x0: -70, y0: -85, x1: 70, y1: 60 }),
   // The second pair (step 5): hind wings, smaller, set lower on the body and turned further down, beating against the
   // fore pair. They grow in and shrink out over pairFrames as the crowd (curator/limbs.js) gives and takes them.
   hindScale: 0.78, // of a fore wing
@@ -91,36 +98,6 @@ export const MOTH = Object.freeze({
 
 const CENTRE = 50;
 const TAU = Math.PI * 2;
-
-/**
- * A moth's TRAITS: the small recorded set a persona may shift (Phase 4, #1356; Matt 2026-10-13, option B: shape and
- * colour). The defaults ARE today's moth: a creature with no traits looks exactly as before. Every value is clamped to
- * its range, so a hostile or drifting source can never make a moth that is not a moth (the base type never leaves).
- *   spread  degrees added to the fore wings' spread (the attachment angle); the hind pair follows at half
- *   wing    multiplier on the wings' size
- *   body    multiplier on the body's size
- *   swatch  which of the palette's swatches the wings take, most vivid first (0) to the fourth (3): "material bias"
- */
-export const TRAIT_DEFAULTS = Object.freeze({ spread: 0, wing: 1, body: 1, swatch: 0 });
-export const TRAIT_RANGES = Object.freeze({
-  spread: Object.freeze({ min: -18, max: 18 }),
-  wing: Object.freeze({ min: 0.8, max: 1.25 }),
-  body: Object.freeze({ min: 0.85, max: 1.2 }),
-  swatch: Object.freeze({ min: 0, max: 3 }),
-});
-
-/** Clamp anything to a valid trait set. Missing or non-finite fields read as the default; swatch is a whole number. */
-export function normalizeTraits(raw) {
-  const out = { ...TRAIT_DEFAULTS };
-  if (!raw || typeof raw !== 'object') return out;
-  for (const key of Object.keys(TRAIT_DEFAULTS)) {
-    const v = raw[key];
-    if (!Number.isFinite(v)) continue;
-    const r = TRAIT_RANGES[key];
-    out[key] = Math.min(r.max, Math.max(r.min, key === 'swatch' ? Math.round(v) : v));
-  }
-  return out;
-}
 
 /**
  * HOVER (Matt, 2026-10-13, option A): the moth drifts near its pin the way every asset does. It reads the SAME dials
@@ -139,46 +116,6 @@ export const HOVER = Object.freeze({
 });
 
 const num01 = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
-
-/**
- * The dish's ground treatment for one moth (Matt, 2026-10-13, option A): the moth obeys the SAME dials the marks do
- * (GROUND lean, EDGE nudge, SNAP; SHADOW is the layer's and reaches it for free), through the same functions, so it
- * sits in the picture the way the marks do. `ground` is `{ dish, lean, nudge, snap, shadow }` where `dish` carries
- * { ground, groundRoles, groundCell } for this layer, or null when the layer rests on no ground (then, like a mark, the
- * moth gets nothing and is exactly as before).
- *
- * Returns { dx, dy, recolor(color, accent), halo } for a moth centred at (x, y): the EDGE nudge as an offset, the
- * recolouring (SNAP takes a tile colour exactly, else LEAN mixes toward the tile's colour), and the halo colour, which
- * becomes the tile's own colour so the outline stops reading as a sticker.
- */
-export function groundTreatment(ground, x, y, slot, seed, seedOffsets = null) {
-  const out = { dx: 0, dy: 0, recolor: (c, a) => [c, a], halo: null };
-  if (!ground || !ground.dish) return out;
-  const d = ground.dish;
-  const lean = num01(ground.lean);
-  const snap = num01(ground.snap);
-  const nudge = num01(ground.nudge);
-  if (nudge > 0 && typeof d.groundCell === 'function') {
-    const c = d.groundCell(x, y);
-    if (c && c.size > 0) {
-      out.dx = nudgeAxis(c.u, nudge) * c.size;
-      out.dy = nudgeAxis(c.v, nudge) * c.size;
-    }
-  }
-  const tile =
-    (lean > 0 || snap > 0 || num01(ground.shadow) > 0) && typeof d.ground === 'function' ? d.ground(x, y) : null;
-  const roles = snap > 0 && typeof d.groundRoles === 'function' ? d.groundRoles(x, y) : null;
-  // the whole moth snaps or does not, by its own slot in the same fixed per-seed set the marks use (an index past them)
-  const snapped = !!(roles && roles.length) && snaps(seed >>> 0, 0x40000 + slot, snap, seedOffsets);
-  if (snapped)
-    out.recolor = (c, a) => {
-      const s = snapPair(c, a, roles);
-      return [s.color, s.accent];
-    };
-  else if (lean > 0 && typeof tile === 'string') out.recolor = (c, a) => [applyLean(c, tile, lean), a];
-  if (typeof tile === 'string') out.halo = tile;
-  return out;
-}
 
 /**
  * One creature's hover pose from the living-motion context the resolver already builds for its layer
@@ -213,8 +150,6 @@ export function hoverPose(motion, seed, pinIndex) {
   if (breath > 0) rest.scale = 1 + breath * HOVER.breathDepth * wave(HOVER.breathHz, 'b');
   return rest;
 }
-const rad = (deg) => (deg * Math.PI) / 180;
-
 /** The point of `points` furthest toward a side, as an offset from the asset's centre. No points: the centre. */
 export function pointToward(points, side) {
   if (!Array.isArray(points) || points.length === 0) return { x: 0, y: 0 };
@@ -224,151 +159,13 @@ export function pointToward(points, side) {
   return { x: best.x - CENTRE, y: best.y - CENTRE };
 }
 
-/**
- * The parts recipe for one moth, from the body's and wing's attach points. `beat` is the wing angle in degrees
- * (positive opens the wings). Each wing's ROOT point lands on a body attach point: the wing's centre is found by
- * walking back from that point along the wing's own direction.
- */
-export function mothRecipe({ bodyPoints, wingPoints, beat = 0, hind = 0, traits = TRAIT_DEFAULTS }) {
-  const t = normalizeTraits(traits);
-  const root = pointToward(wingPoints, 'bottom'); // the wing's own attach point nearest its base, from its centre
-  // a wing's unit measured in body units: the wing trait sizes the wing, the body trait sizes the body, neither the other
-  const k = (MOTH.wingScale * t.wing) / (MOTH.bodyScale * t.body);
-  const anchorFor = (side, sign) => {
-    const p = pointToward(bodyPoints, side);
-    const theta = sign * (MOTH.spread + t.spread + beat);
-    const c = Math.cos(rad(theta));
-    const s = Math.sin(rad(theta));
-    // wing centre = root point on the body - R(theta) * (wing root offset), in body units
-    return {
-      dx: p.x - (root.x * c - root.y * s) * k,
-      dy: p.y - (root.x * s + root.y * c) * k,
-      dRot: theta,
-      dScaleX: k,
-      dScaleY: k,
-    };
-  };
-  // The hind pair: only in the recipe while it has any size, so one pair is exactly what step 4 drew.
-  const withHind = hind > 0.02;
-  const hindAnchor = (side, sign) => {
-    const a = pointToward(bodyPoints, side);
-    const b = pointToward(bodyPoints, 'bottom');
-    const p = { x: a.x + (b.x - a.x) * MOTH.hindAlong, y: a.y + (b.y - a.y) * MOTH.hindAlong };
-    const theta = sign * (MOTH.hindSpread + t.spread * 0.5 - beat * MOTH.hindFlap);
-    const c = Math.cos(rad(theta));
-    const s = Math.sin(rad(theta));
-    const k2 = k * MOTH.hindScale * hind;
-    return {
-      dx: p.x - (root.x * c - root.y * s) * k2,
-      dy: p.y - (root.x * s + root.y * c) * k2,
-      dRot: theta,
-      dScaleX: k2,
-      dScaleY: k2,
-    };
-  };
-  // The fan (S3): one surface child per part kind, counts from featherFan.js's FAN_COUNTS — the fan
-  // layout (createFanScatter below) grows exactly those counts, so the recipe and the layout agree.
-  const fanChildren = (counts) => [
-    { part: 'fanPlate', anchor: 'surface', count: counts.plate, key: 'fanplate' },
-    { part: 'fanFeather', anchor: 'surface', count: counts.feather, key: 'fanfeather' },
-    { part: 'fanLeaf', anchor: 'surface', count: counts.leaf, key: 'fanleaf' },
-    { part: 'fanChevron', anchor: 'surface', count: counts.chevron, key: 'fanchevron' },
-  ];
-  const parts = {
-    body: {
-      asset: MOTH_PARTS.body,
-      anchors: { wingR: anchorFor('right', 1), wingL: anchorFor('left', -1) },
-      children: [
-        { part: 'wing', anchor: 'wingR' },
-        { part: 'wing', anchor: 'wingL' },
-      ],
-    },
-    wing: {
-      asset: MOTH_PARTS.wing,
-      localBounds: MOTH.fanBounds,
-      children: fanChildren(FAN_COUNTS.fore),
-    },
-    fanPlate: { asset: FAN_PARTS.plate.asset },
-    fanFeather: { asset: FAN_PARTS.feather.asset },
-    fanLeaf: { asset: FAN_PARTS.leaf.asset },
-    fanChevron: { asset: FAN_PARTS.chevron.asset },
-  };
-  if (withHind) {
-    parts.body.anchors.hindR = hindAnchor('right', 1);
-    parts.body.anchors.hindL = hindAnchor('left', -1);
-    parts.body.children.push({ part: 'hind', anchor: 'hindR' }, { part: 'hind', anchor: 'hindL' });
-    parts.hind = {
-      asset: MOTH_PARTS.wing,
-      localBounds: MOTH.fanBounds,
-      children: fanChildren(FAN_COUNTS.hind),
-    };
-  }
-  return { parts };
-}
-
-/**
- * The surface scatter hierarchy.js asks for, S3: not a scatter at all any more — the FAN layout for this
- * creature (engine/featherFan.js), grown on the skeleton the builder just built. Each wing's layout is
- * computed once, on the RIGHT chain, and mirrored onto the left: the skeleton's own mirror is bit-exact
- * (skeleton.js's mirrorBone), so the left fan lies on the left bones exactly, and a moth stays symmetric
- * by construction. The hierarchy's `count` is a request the recipe already sized from the same
- * FAN_COUNTS the layout grows, so the placements returned are the layout itself.
- */
-function createFanScatter({ seed, seedOffsets, creatureId, skel, anchors, bodyTrait }) {
-  const layouts = new Map(); // wing anchor name -> { plate, feather, leaf, chevron } placements
-  const layoutFor = (anchorName) => {
-    if (layouts.has(anchorName)) return layouts.get(anchorName);
-    const hind = anchorName.startsWith('hind');
-    const chainId = hind ? 'hind' : 'fore';
-    const counts = hind ? FAN_COUNTS.hind : FAN_COUNTS.fore;
-    const rightName = anchorName.replace(/L$/, 'R');
-    // the right layout is computed once per wing pair and shared: the left wing mirrors it
-    let right = layouts.get(rightName);
-    if (!right) {
-      const chain = wingLocalChain(skel, chainId, 'R', anchors[rightName], bodyTrait);
-      right = fanPlacements({ chain, seed, creatureId, chainKey: chainId, counts, seedOffsets });
-      layouts.set(rightName, right);
-    }
-    const out = anchorName.endsWith('L')
-      ? Object.fromEntries(
-          Object.entries(right).map(([kind, list]) => [kind, mirrorPlacements(list, FAN_PARTS[kind].axisDeg)]),
-        )
-      : right;
-    layouts.set(anchorName, out);
-    return out;
-  };
-  const KIND_OF_KEY = { fanplate: 'plate', fanfeather: 'feather', fanleaf: 'leaf', fanchevron: 'chevron' };
-  return (key) => {
-    const seg = String(key).split('/');
-    const layout = layoutFor(seg[seg.length - 2]);
-    const kind = KIND_OF_KEY[seg[seg.length - 1]];
-    return (layout && kind && layout[kind]) || [];
-  };
-}
-
 const easeOut = (t) => 1 - (1 - t) * (1 - t) * (1 - t);
-
-/** How colourful a #rrggbb is: max channel minus min channel. Anything else reads 0. */
-function chroma(hex) {
-  const m = /^#([0-9a-f]{6})$/i.exec(String(hex));
-  if (!m) return 0;
-  const v = parseInt(m[1], 16);
-  const c = [(v >> 16) & 255, (v >> 8) & 255, v & 255];
-  return Math.max(...c) - Math.min(...c);
-}
 
 /**
  * The builder the resolver owns. `append(input, entries, pool)` adds the moths to the TOP content layer's items.
  * With no pin formed it does nothing at all (byte-identical, and the grow-in ages reset).
- * @param opts.skinning — Phase 2 S2: when true, the builder SKINS the wings — world skeletons are built
- *   every frame (a standing consumer, not just the debug flag's), the pose carries the beat's per-joint
- *   flex, and each wing item leaves with a skinned mesh (engine/wingWarp.mjs). The fan (S3) grows on the
- *   unflexed bind pose either way: its layout is pinned to those bones. The resolver enables skinning
- *   (liveResolve constructs the builder with it on): the bent wing is the moth's standing look, not a
- *   debug view. A direct caller leaving it off gets skeletons only under input.wantSkeletons and items
- *   never carrying a mesh; at flex 0 (rest) even a skinning builder emits the unbent items byte for byte.
  */
-export function createCreatureBuilder({ skinning = false } = {}) {
+export function createCreatureBuilder() {
   const ages = []; // frames each pin's creature has been formed
   const pair2 = []; // how far each pin's second pair has grown in: 0 (none) to 1 (full)
   // #1837 — the trail drive's borrowed offsets, per pin (scene px from the pin). Steering state,
@@ -380,7 +177,7 @@ export function createCreatureBuilder({ skinning = false } = {}) {
   let driveFor = null; // #1838 — the trail grid the cached combined drive field was derived from
   let driveKey = null; // the (ember, fresh) weights that field was built with — the field carries them
   let driveCached = null; // the cached combined trail-drive field (fresh pole declared only)
-  const assetCache = new Map(); // assetId -> its attach points (keyed also by the svg and the artist's edit)
+  const outfitCache = new Map(); // #2168 — dealt outfits by (seed, hand, pile signature); the deal is pure, a standing stage is dealt once
   let wingBeat = null; // #1469 — the last appended frame's wing beat as 0..1 openness; null when no moth was appended
   let frameSkeletons = []; // Phase 2 S1 — the last appended frame's skeletons (world space), per pin; null where unformed
   let framePoses = []; // Phase 2 S5 — the last appended frame's band poses (engine/creaturePose.js), per pin; null where unformed or bandless
@@ -416,23 +213,26 @@ export function createCreatureBuilder({ skinning = false } = {}) {
       }
       if (!top) return;
       const swatches = (top.palette && top.palette.swatches) || [];
-      const sw = (i) =>
-        swatches.length ? swatches[((i % swatches.length) + swatches.length) % swatches.length] : '#ffffff';
-      // Read against the dish: body and wings in the palette's ink, a bg-coloured halo under them, scales in a swatch.
+      // Read against the dish: the palette's ink and bg frame the outfit the stage-colour law picks.
       const pal = top.palette || {};
-      const ink = typeof pal.ink === 'string' ? pal.ink : sw(0);
+      const ink = typeof pal.ink === 'string' ? pal.ink : swatches[0] || '#ffffff';
       const bg = typeof pal.bg === 'string' ? pal.bg : '#000000';
-      // Wings take the most vivid swatch (the dish is full of leaves: the moth must not read as more of them).
-      // The palette ranked most vivid first (stable). The wings take rank `swatch` (0 = the most vivid: today's moth);
-      // the hind pair takes the next rank, so the two pairs read apart.
-      const ranked = swatches
-        .map((c, n) => ({ c, n }))
-        .sort((a, b) => chroma(b.c) - chroma(a.c) || a.n - b.n)
-        .map((e) => e.c);
-      const pick = (r) => ranked[Math.min(ranked.length - 1, Math.max(0, r))] || ink;
-      assetCache.clear();
+      // #2168 — DAVIS'S DEAL: the pile is the stage's own placed shapes on this layer (the marks the
+      // resolver just placed, distinct and sorted — the creature expansion's pile rule), dealt by role
+      // fit (davisFitOf over the library traits; the moth's pool entries are built-ins). With no shapes
+      // on the layer the pile is the pilot pair, so a moth alone on an empty stage still appears.
+      const stagePile = [
+        ...new Set(top.items.filter((it) => it && !it._creature && it.assetId).map((it) => String(it.assetId))),
+      ].sort();
+      // #2168 — the deal is a pure function of (seed, hand, pile): cache each moth's dealt outfit by
+      // pile signature so a standing stage is dealt once, not re-dealt every frame (the wardrobe it
+      // replaces cost nothing per frame; creatureCost holds the builder to its declared tier).
+      const pileSig = (pile) => pile.join(',');
+      const pile = stagePile.length ? stagePile : [MOTH_PARTS.body, MOTH_PARTS.wing];
+      const roleDeal = { fitOf: mothFitOf };
       const bodyPoints = pointsOf(pool, input.assetAttach, MOTH_PARTS.body);
-      const wingPoints = pointsOf(pool, input.assetAttach, MOTH_PARTS.wing);
+      // #2168 — the rig's Governor rungs for this frame (mothRigShed): tips shed / rest freeze / body alone.
+      const shed = mothRigShed(input);
       const t = Number.isFinite(input.loopTimeMs) ? input.loopTimeMs : 0;
       const beat = MOTH.flap * Math.sin((2 * Math.PI * t) / MOTH.flapMs);
       // the layer's living-motion context (null when nothing moves, when the instrument is held, or under reduced motion)
@@ -526,24 +326,17 @@ export function createCreatureBuilder({ skinning = false } = {}) {
         const hover = hoverPose(motion, top.morphSeed ?? input.seed, i);
         // this moth's traits (a persona's small shifts, recorded in the input); none given = today's moth
         const traits = normalizeTraits(input.dishTraits && input.dishTraits[i]);
-        const vivid = pick(traits.swatch);
-        const vivid2 = pick(traits.swatch + 1);
-        // the fan's kinds take the wing's colours (they are the wing's plumage), except the chevron
-        // ornaments, which take the old scales' pairing — ink with a vivid accent — so the joints read
-        const fanColours = (w, m) => ({
-          [FAN_PARTS.feather.asset]: w,
-          [FAN_PARTS.plate.asset]: w,
-          [FAN_PARTS.leaf.asset]: w,
-          [FAN_PARTS.chevron.asset]: m,
-        });
-        const colours = {
-          [MOTH_PARTS.body]: [ink, vivid],
-          [MOTH_PARTS.wing]: [vivid, ink],
-          ...fanColours([vivid, ink], [ink, vivid]),
+        // #2168 — the STAGE-COLOUR law (#2568's figure law, applied to the moth): the outfit is a
+        // coherent swatch family picked FROM this layer's palette by the moth's own seed (its pin and
+        // its swatch trait, which shifts the family pick as it always shifted the colour rank): body
+        // wears the family's darkest swatch, head its accent, limbs its mid tone. No palette swatches:
+        // every role wears the ink, as a paletteless mark does.
+        const outfit = figureInkFamily('moth', `m${i}:${traits.swatch}`, { swatches, bg }) || {
+          body: ink,
+          head: ink,
+          limb: ink,
         };
-        const hindColours = { [MOTH_PARTS.wing]: [vivid2, ink], ...fanColours([vivid2, ink], [ink, vivid2]) };
         const hindAmt = easeOut(pair2[i]);
-        const recipe = mothRecipe({ bodyPoints, wingPoints, beat: beat * g, hind: hindAmt, traits });
         // the ground beneath the PIN (its home), so a hovering moth does not change colour with every wobble
         const gt = groundTreatment(ground, pin.x, pin.y, i, input.seed, input.seedOffsets || null);
         // #1837 — this moth's trail-drive step: with the drive on, the borrowed offset climbs
@@ -590,27 +383,13 @@ export function createCreatureBuilder({ skinning = false } = {}) {
         }
         steerX[i] = sox;
         steerY[i] = soy;
-        // Phase 2 S1 — this moth's SKELETON, built from the same attach points and the same angles the recipe
-        // just used (so the frame provably describes the moth being drawn), placed by the root transform the
-        // hierarchy root gets below. Phase 2 S2 — the pose also carries per-joint FLEX derived from the
-        // same beat (the wing's tip lags its root by WARP_FLEX_RATIO of the beat per joint; the hind pair
-        // flexes by its own smaller beat). Phase 2 S3 — the fan IS a consumer of the UNFLEXED local bones:
-        // the plumage grows on the bind pose (its goldens are pinned to it), so the local skeleton is built
-        // whenever a moth is formed. The WORLD skeletons are built only when a consumer exists — the
-        // debug publication (input.wantSkeletons, S1), the wing skin (skinning, S2), OR the engraving
-        // finish (input.wantEngraving, S4 — it binds the body item to the world skeleton's spine,
-        // engraveBody.mjs) — so "no consumer" still means zero world-skeleton cost on top of the fan's
-        // own build. Publication answers to skinning and wantSkeletons only: an engraving-only frame
-        // builds its world skeleton without publishing it, exactly as S4 staged it.
-        // Phase 2 S5 — the band pose bends this frame's skeleton: the pose's scales multiply the traits,
-        // its direction deltas add to the same angles, and its curl rides chainCurlDeg. Pose null (no band
-        // on the input) leaves skelPose exactly the pre-S5 object — no chainCurlDeg key at all — so a
-        // bandless frame builds bit-for-bit the skeleton it always did. The pose is the room's, not the
-        // pin's: every moth this frame shares the one pose object, published per pin via lastPoses().
-        const wantEngraving = !!(input && input.wantEngraving);
-        const beatG = beat * g; // NOT `bg` — that name is the palette background above (the halo colour)
-        const foreFlexDeg = -beatG * WARP_FLEX_RATIO;
-        const hindFlexDeg = beatG * MOTH.hindFlap * WARP_FLEX_RATIO;
+        // #2168 — this moth's RIG for the frame. The skeleton is built exactly as it always was (the
+        // same attach points, the same angles: spread + traits + beat, the band pose's deltas on top) —
+        // but it is now only the rig's REST SHAPE: mothRig converts it to a mobile figure and poseFigure
+        // poses it; the parts below are dealt and ride the posed bones rigidly. No flex is built (the
+        // mesh bend is retired): the chains are rigid, bone to bone, like every other figure's.
+        // The 'frozen' shed rung holds the REST pose: the beat reads 0 for the skeleton's directions.
+        const beatG = (shed === 'frozen' ? 0 : beat) * g; // NOT `bg` — that name is the palette background above
         const rootT = {
           x: pin.x + hover.dx + gt.dx + sox, // #1837: + the ember drive's borrowed offset (0 = today's moth)
           y: pin.y + hover.dy + gt.dy + soy,
@@ -621,7 +400,7 @@ export function createCreatureBuilder({ skinning = false } = {}) {
           bodyScale: traits.body,
           wingScale: traits.wing,
           foreDirDeg: MOTH.spread + traits.spread + beatG,
-          hindDirDeg: MOTH.hindSpread + traits.spread * 0.5 - beat * MOTH.hindFlap * g,
+          hindDirDeg: MOTH.hindSpread + traits.spread * 0.5 - (shed === 'frozen' ? 0 : beat) * MOTH.hindFlap * g,
           hindAmount: hindAmt,
         };
         if (pose) {
@@ -632,121 +411,121 @@ export function createCreatureBuilder({ skinning = false } = {}) {
           skelPose.chainCurlDeg = pose.chainCurlDeg;
         }
         framePoses[i] = pose;
-        const buildLocal = (flex) =>
-          buildSkeleton({
-            seed: input.seed,
-            creatureId: `m${i}`,
-            plan: MOTH_SKELETON_PLAN,
-            attach: bodyPoints,
-            pose: {
-              ...skelPose,
-              foreFlexDeg: flex ? foreFlexDeg : 0,
-              hindFlexDeg: flex ? hindFlexDeg : 0,
-            },
-            seedOffsets: input.seedOffsets || null,
-          });
-        const skel = buildLocal(false);
-        const worldSkel =
-          skinning || input.wantSkeletons || wantEngraving ? transformSkeleton(buildLocal(true), rootT) : null;
-        frameSkeletons[i] = skinning || input.wantSkeletons ? worldSkel : null;
-        // The warp's bind pose: the same frame at flex 0, so the skin transforms are posed o bind^-1 and a
-        // zero-beat frame skins to the identity. It is the fan's own skeleton, transformed — no third build.
-        const flexActive = foreFlexDeg !== 0 || hindFlexDeg !== 0;
-        const refSkel = skinning && flexActive ? transformSkeleton(skel, rootT) : null;
-        const { items } = expandHierarchy(
-          {
-            x: pin.x + hover.dx + gt.dx + sox, // #1837: the same borrowed offset the root transform carries
-            y: pin.y + hover.dy + gt.dy + soy,
-            rot: hover.rot,
-            scaleX: MOTH.bodyScale * traits.body * g * hover.scale,
-            scaleY: MOTH.bodyScale * traits.body * g * hover.scale,
-            part: 'body',
-            key: `m${i}`,
-          },
-          recipe,
-          {
-            seed: input.seed,
-            scatter: createFanScatter({
-              seed: input.seed >>> 0,
-              seedOffsets: input.seedOffsets || null,
-              creatureId: `m${i}`,
-              skel,
-              anchors: recipe.parts.body.anchors,
-              bodyTrait: traits.body,
-            }),
-          },
-        );
-        const mark = (it, color, accent, scale, tag) => ({
-          x: it.x,
-          y: it.y,
-          scale: it.scaleX * scale,
-          scaleY: it.scaleY * scale,
-          rotation: it.rotation,
-          alpha: 100,
-          assetId: it.assetId,
-          color,
-          accent,
-          key: `creature:${i}:${tag}${it._hier.path}`,
-          zTier: 0,
-          seedOffset: 0,
-          glass: false,
-          _creature: true,
+        const skel = buildSkeleton({
+          seed: input.seed,
+          creatureId: `m${i}`,
+          plan: MOTH_SKELETON_PLAN,
+          attach: bodyPoints,
+          pose: skelPose,
+          seedOffsets: input.seedOffsets || null,
         });
-        // Phase 2 S2 — the wing-warp contexts for this moth: hierarchy segment → its chain's posed + bind
-        // bones (world space) and the wing's own hierarchy item. Empty unless the skin is on AND this
-        // frame is bent — at rest the wing items stay plain quads, byte for byte the unbent moth. The
-        // fan's parts are not displaced: they were laid out on the bind pose and ride the wing item's
-        // own transform, as the layout pinned them.
-        const warpChains = new Map();
-        if (refSkel && worldSkel) {
-          for (const it of items) {
-            const seg = it._hier.path.split('/')[1];
-            if (!WARP_SEGMENTS[seg] || it.assetId !== MOTH_PARTS.wing) continue;
-            const { chain, side } = WARP_SEGMENTS[seg];
-            warpChains.set(seg, {
-              bones: worldSkel.bones.filter((b) => b.chain === chain && b.side === side),
-              refBones: refSkel.bones.filter((b) => b.chain === chain && b.side === side),
-              wingItem: it,
-            });
-          }
+        // The world skeleton is published only for the debug overlay (input.wantSkeletons): with the
+        // skin gone there is no standing consumer left, so a plain frame builds no world copy.
+        frameSkeletons[i] = input.wantSkeletons ? transformSkeleton(skel, rootT) : null;
+        const rig = mothRigFromSkeleton(skel);
+        const posed = poseMothRig(rig);
+        const hand = `m${i}`;
+        // #2168 — this moth's dealt outfit (body + one part per rig bone), from the cache when the
+        // stage that deals it has not changed.
+        const dealKey = `${input.seed}|${hand}|${pileSig(pile)}`;
+        let dealt = outfitCache.get(dealKey);
+        if (!dealt) {
+          const partIds = new Map();
+          rig.bones.forEach((bn, bi) => partIds.set(bn.id, dealPart(pile, input.seed, hand, bn, null, bi, roleDeal)));
+          dealt = { bodyId: dealBodyPart(pile, input.seed, hand, roleDeal.fitOf), partIds };
+          if (outfitCache.size > 128) outfitCache.clear();
+          outfitCache.set(dealKey, dealt);
         }
-        const warpMeshFor = (it, mi) => {
-          const ctx = warpChains.get(it._hier.path.split('/')[1]);
-          return ctx ? buildWingWarp({ item: mi, bones: ctx.bones, refBones: ctx.refBones, wingPoints }) : null;
-        };
-        // halos first (under everything of this creature), then the parts in order. The halo belongs to
-        // the body and the wings, never to the plumage — the fan's parts are surface children, as the
-        // scales were, and the rule names the role, not an asset.
-        const haloColour = gt.halo || bg;
+        const rootScale = rootT.scale;
+        const cosR = Math.cos((hover.rot * Math.PI) / 180);
+        const sinR = Math.sin((hover.rot * Math.PI) / 180);
+        // A moth-local point (centred units) in scene space, through the root transform.
+        const toScene = (lx, ly) => ({
+          x: rootT.x + (lx * cosR - ly * sinR) * rootScale,
+          y: rootT.y + (lx * sinR + ly * cosR) * rootScale,
+        });
         const mine = [];
-        for (const it of items)
-          if (it._hier.anchorId !== 'surface') {
-            const mi = mark(it, haloColour, haloColour, MOTH.halo, 'halo:');
-            if (it.assetId === MOTH_PARTS.wing) {
-              const mesh = warpMeshFor(it, mi);
-              if (mesh) mi.mesh = mesh;
-            }
-            mine.push(mi);
-          }
-        for (const it of items) {
-          const [c0, a0] = (it._hier.path.includes('hind') ? hindColours[it.assetId] : null) || colours[it.assetId];
-          const [color, accent] = gt.recolor(c0, a0);
-          const mi = mark(it, color, accent, 1, '');
-          if (it.assetId === MOTH_PARTS.wing) {
-            const mesh = warpMeshFor(it, mi);
-            if (mesh) mi.mesh = mesh;
-          }
-          // Phase 2 S4 — the engraving rides ONLY on the true body stamp (not its halo
-          // underlay, which takes the halo loop above; not wings or plumage): the spine
-          // joints in this item's own quad frame, packed by engraveBody from the world
-          // skeleton. Absent (the flag off, or no world skeleton) the item is exactly
-          // the pre-S4 item. (Flex bends the wing chains, not the spine, so the flexed
-          // world skeleton's spine is the staged engraving's spine.)
-          else if (wantEngraving && worldSkel && it.assetId === MOTH_PARTS.body) {
-            const eng = engraveDataFor(worldSkel, it);
-            if (eng) mi.engrave = eng;
-          }
-          mine.push(mi);
+        if (shed !== 'collapsed') {
+          // The ground first (under everything of this creature): one bg disc at the figure's
+          // footprint — the #2568 figure ground's mechanism, at the moth's standing halo proportion.
+          let foot = 50;
+          for (const p of posed) foot = Math.max(foot, Math.hypot(p.x, p.y), Math.hypot(p.tx, p.ty));
+          const gc = toScene(0, 0);
+          const groundColor = gt.halo || bg;
+          mine.push({
+            x: gc.x,
+            y: gc.y,
+            scale: (2 * foot * MOTH.halo * rootScale) / 100,
+            scaleY: (2 * foot * MOTH.halo * rootScale) / 100,
+            rotation: hover.rot,
+            alpha: 100,
+            assetId: MOTH_GROUND_ASSET,
+            color: groundColor,
+            accent: groundColor,
+            key: `creature:${i}:halo:ground`, // the halo's successor: glitch.js's isHalo reads the ':halo:' in the key — the ground grows no ghosts
+            zTier: 0,
+            seedOffset: 0,
+            glass: false,
+            _creature: true,
+          });
+        }
+        // The dealt BODY part, over the spine at the creature's centre (the beast's beam pattern):
+        // dealt by BODY fit from the same pile, wearing the outfit's body swatch. It stands even on
+        // the collapsed rung — body alone is that rung's whole moth.
+        {
+          const [color, accent] = gt.recolor(outfit.body, outfit.head);
+          const bc = toScene(0, 0);
+          mine.push({
+            x: bc.x,
+            y: bc.y,
+            scale: rootScale,
+            scaleY: rootScale,
+            rotation: hover.rot,
+            alpha: 100,
+            assetId: dealt.bodyId,
+            color,
+            accent,
+            key: `creature:${i}:body`,
+            zTier: 0,
+            seedOffset: 0,
+            glass: false,
+            _creature: true,
+          });
+        }
+        // One dealt part per rig bone, rigid on its bone (placePart's law: centred on the bone, its
+        // box spanning a graded fill of the bone's length — #2568 slice 2's partFillFor, head heaviest,
+        // tapering down each chain — its "up" along the bone). Limb parts draw before the head part,
+        // as in the creature expansion. The 'trimmed' rung sheds each chain's tip bone.
+        if (shed !== 'collapsed') {
+          const rigBoneOf = new Map((rig ? rig.bones : []).map((bn) => [bn.id, bn]));
+          const placeBone = (p) => {
+            const bone = rigBoneOf.get(p.id);
+            if (!bone) return null;
+            const depth = p.role === 'head' ? 0 : Number(p.id.split('.')[1]) || 0;
+            if (shed === 'trimmed' && p.role === 'limb' && depth >= 2) return null;
+            const c = toScene((p.x + p.tx) / 2, (p.y + p.ty) / 2);
+            const sc = rootScale * ((p.len * partFillFor(p.role, depth)) / 100);
+            const [color, accent] = gt.recolor(p.role === 'head' ? outfit.head : outfit.limb, outfit.body);
+            return {
+              x: c.x,
+              y: c.y,
+              scale: sc,
+              scaleY: sc,
+              rotation: hover.rot + p.angle + 90,
+              alpha: 100,
+              assetId: dealt.partIds.get(p.id),
+              color,
+              accent,
+              key: `creature:${i}:rig:${p.id}`,
+              zTier: 0,
+              seedOffset: 0,
+              glass: false,
+              _creature: true,
+            };
+          };
+          const placed = posed.map((p) => ({ p, item: placeBone(p) })).filter((e) => e.item);
+          for (const e of placed) if (e.p.role === 'limb') mine.push(e.item);
+          for (const e of placed) if (e.p.role === 'head') mine.push(e.item);
         }
         // Phase 2 S8 — the GLITCH: a pin carrying a band (input.dishGlitch[i], the per-pin band the band
         // reader will feed — S5's hookup; nothing supplies it yet) has its material corrupted by
@@ -838,7 +617,6 @@ export function createCreatureBuilder({ skinning = false } = {}) {
       steerY.length = 0;
       fieldFor = null;
       fieldCached = null;
-      assetCache.clear();
       wingBeat = null;
       frameSkeletons = [];
       framePoses = [];

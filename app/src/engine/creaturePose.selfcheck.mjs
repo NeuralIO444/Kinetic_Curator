@@ -255,10 +255,10 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
     'no band on the input: the skeleton is S1’s, bit for bit',
   );
   assert.deepEqual(plain.b.lastPoses(), [null], 'and no pose is published');
-  // 58, not the 26 this check was staged against: S3's feather fan replaced the scatter moth (26 → 58
-  // items) before S5 published. S5 itself adds and removes no items — the count is S3's census; the
-  // identity this section guards is the bandless skeleton hash above, still S1's bit for bit.
-  assert.equal(plain.e[0].items.filter((it) => it._creature).length, 58, 'the drawn moth is unchanged');
+  // 9 since #2168: the moth is a pure rig now (ground + dealt body + head + 6 fore bone parts). S5
+  // itself adds and removes no items; the identity this section guards is the bandless skeleton
+  // hash above, still S1's bit for bit.
+  assert.equal(plain.e[0].items.filter((it) => it._creature).length, 9, 'the drawn moth is unchanged');
 
   const neutral = grow({ wantSkeletons: true, band: BAND_NORMAL, smoothed: 0.4 });
   assert.equal(

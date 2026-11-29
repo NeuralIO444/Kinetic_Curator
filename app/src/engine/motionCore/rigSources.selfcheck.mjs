@@ -260,10 +260,16 @@ ok('no behaviour change: beastRig and beastRoam are untouched, and nothing outsi
   // The seam hands poseFigure to the expansion as an opt; creatureRig.js itself still does not import
   // the adapter (it cannot — the adapter reads poseRig / LOIS_GAITS from it). Every other non-selfcheck
   // importer still fails here.
+  // #2168: the census gains exactly one more — engine/mothRig.mjs. The moth is a RESOLVER-lane figure:
+  // the moth builder appends it inside liveResolve, before any scene contract exists, so the seam
+  // cannot hand it the poser as an opt the way it does for the contract expansion. mothRig poses only
+  // (mobile figures, authored rest); no cycle opens — the adapter never imports mothRig.
   assert.deepEqual(
-    hits.filter((p) => !p.endsWith('rigSources.js') && !p.endsWith('gl/sceneContract.js')),
+    hits.filter(
+      (p) => !p.endsWith('rigSources.js') && !p.endsWith('gl/sceneContract.js') && !p.endsWith('engine/mothRig.mjs'),
+    ),
     [],
-    'only selfchecks and the scene-contract seam import the rig adapter',
+    'only selfchecks, the scene-contract seam and the moth rig import the rig adapter',
   );
 });
 

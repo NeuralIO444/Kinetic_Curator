@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { ASSETS } from '../data/assets/index.js';
 import { buildSkeleton, MOTH_SKELETON_PLAN } from './skeleton.js';
-import { createCreatureBuilder, MOTH, MOTH_PARTS, mothRecipe, pointToward } from './creature.js';
+import { createCreatureBuilder, MOTH, MOTH_PARTS, pointToward } from './creature.js';
 import { FAN, FAN_COUNTS, FAN_PARTS, fanHash, fanPlacements, mirrorPlacements, wingLocalChain } from './featherFan.js';
 import { autoAttachPoints } from './autoAttach.js';
 import { getCostTier } from './kernel/costRegistry.mjs';
@@ -16,7 +16,35 @@ import { getCostTier } from './kernel/costRegistry.mjs';
 const asset = (id) => ASSETS.find((a) => a.id === id);
 const bodyPts = autoAttachPoints(asset(MOTH_PARTS.body).svg);
 const wingPts = autoAttachPoints(asset(MOTH_PARTS.wing).svg);
-const recipe = mothRecipe({ bodyPoints: bodyPts, wingPoints: wingPts, beat: 0 });
+// #2168 — mothRecipe is retired with the fan's place in the moth; the fan layout tests still need a
+// wing anchor, so the fixture rebuilds the retired recipe's anchor math here (spread 58, equal
+// scales, traits at default): wing centre = body side point - R(theta) * (wing root offset).
+const anchorFor = (side, sign, spreadDeg) => {
+  const root = pointToward(wingPts, 'bottom');
+  const p = pointToward(bodyPts, side);
+  const theta = (sign * spreadDeg * Math.PI) / 180;
+  const c = Math.cos(theta);
+  const sn = Math.sin(theta);
+  return {
+    dx: p.x - (root.x * c - root.y * sn),
+    dy: p.y - (root.x * sn + root.y * c),
+    dRot: sign * spreadDeg,
+    dScaleX: 1,
+    dScaleY: 1,
+  };
+};
+const recipe = {
+  parts: {
+    body: {
+      anchors: {
+        wingR: anchorFor('right', 1, MOTH.spread),
+        hindR: anchorFor('right', 1, MOTH.hindSpread),
+        wingL: anchorFor('left', -1, MOTH.spread),
+        hindL: anchorFor('left', -1, MOTH.hindSpread),
+      },
+    },
+  },
+};
 const skel = buildSkeleton({ seed: 77, creatureId: 'm0', plan: MOTH_SKELETON_PLAN, attach: bodyPts });
 const foreR = wingLocalChain(skel, 'fore', 'R', recipe.parts.body.anchors.wingR, 1);
 const layout = (over = {}) =>
@@ -167,7 +195,9 @@ const distToSeg = (p, a, b) => {
   assert.deepEqual(flat(left), flat(mirrored), 'the left fan is the right fan mirrored');
 }
 
-// 6. Through the builder: the drawn moth wears fans now — counts, keys, determinism, no halos on plumage
+// 6. Through the builder — #2168: the drawn moth wears NO fan any more (the fan is retired from the
+//    moth; the layout above remains this module's own tested mechanism). The rig moth: no fan keys,
+//    one ground (the halo's successor), unique keys, deterministic.
 {
   const PAL = { bg: '#111111', ink: '#eeeeee', swatches: ['#aa0000', '#222222'] };
   const entry = () => [{ id: 'a', items: [{ x: 1, y: 1, assetId: 'x' }], palette: PAL }];
@@ -191,29 +221,12 @@ const distToSeg = (p, a, b) => {
   };
   const plumage = (items) => items.filter((it) => /\/fan/.test(it.key));
   const one = run({});
-  assert.equal(
-    plumage(one).length,
-    2 * (FAN_COUNTS.fore.plate + FAN_COUNTS.fore.feather + FAN_COUNTS.fore.leaf + FAN_COUNTS.fore.chevron),
-    'one pair: a full fan on each fore wing',
-  );
-  assert.equal(
-    one.filter((it) => it.key.includes(':halo:')).length,
-    3,
-    'halos under body + fore wings only — never on plumage',
-  );
+  assert.equal(plumage(one).length, 0, 'one pair: no fan plumage on the rig moth');
+  assert.equal(one.filter((it) => it.key.includes(':halo:')).length, 1, 'one ground disc — the halo’s successor');
   const two = run({ dishLimbs: [2] });
-  assert.equal(
-    plumage(two).length,
-    plumage(one).length +
-      2 * (FAN_COUNTS.hind.plate + FAN_COUNTS.hind.feather + FAN_COUNTS.hind.leaf + FAN_COUNTS.hind.chevron),
-    'two pairs: the hind wings wear their own fans',
-  );
-  assert.equal(new Set(two.map((it) => it.key)).size, two.length, 'every fan part has its own stable key');
-  assert.equal(JSON.stringify(run({})), JSON.stringify(one), 'the same input grows the same moth, fans and all');
-  assert.ok(
-    plumage(two).every((it) => Object.values(FAN_PARTS).some((p) => p.asset === it.assetId)),
-    'every plumage item is a pool part',
-  );
+  assert.equal(plumage(two).length, 0, 'two pairs: still no fan plumage');
+  assert.equal(new Set(two.map((it) => it.key)).size, two.length, 'every part has its own stable key');
+  assert.equal(JSON.stringify(run({})), JSON.stringify(one), 'the same input grows the same rig moth');
 }
 
 // 7. The cost declaration landed (kernel/costRegistry.mjs, the S3 append-only block): tier 0, structural

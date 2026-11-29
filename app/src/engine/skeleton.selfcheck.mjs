@@ -16,7 +16,7 @@ import {
   MOTH_SKELETON_PLAN,
 } from './skeleton.js';
 import { createCreatureBuilder, MOTH, pointToward } from './creature.js';
-import { FAN_COUNTS } from './featherFan.js';
+
 import { autoAttachPoints } from './autoAttach.js';
 
 // A symmetric fixture body in box units, in autoAttachPoints' order: top, right, bottom, left.
@@ -153,7 +153,6 @@ const byId = (skel, id) => skel.bones.find((b) => b.id === id);
 //    creature.selfcheck (50 creature items at full growth since S3 grew the feather fans on the
 //    wings' bones — S1 drew 26 — no hind pair without the crowd's word).
 {
-  const FAN_PER_WING = FAN_COUNTS.fore.plate + FAN_COUNTS.fore.feather + FAN_COUNTS.fore.leaf + FAN_COUNTS.fore.chevron;
   const PAL = { bg: '#111111', ink: '#eeeeee', swatches: ['#aa0000', '#222222'] };
   const entry = () => [{ id: 'a', items: [{ x: 1, y: 1, assetId: 'x' }], palette: PAL }];
   const input = (over = {}) => ({
@@ -173,8 +172,8 @@ const byId = (skel, id) => skel.bones.find((b) => b.id === id);
   }
   assert.equal(
     e[0].items.filter((it) => it._creature).length,
-    3 + 1 + 2 + 2 * FAN_PER_WING,
-    'the drawn moth: halos + body + wings + fans',
+    9,
+    'the drawn moth (#2168 rig): ground + dealt body + head + 6 fore bone parts',
   );
   const skels = b.lastSkeletons();
   assert.equal(skels.length, 1);
@@ -190,19 +189,15 @@ const byId = (skel, id) => skel.bones.find((b) => b.id === id);
   assert.deepEqual(b.lastSkeletons(), [], 'nothing formed, nothing published');
   // The gate (Matt's 2026-10-16 tech check on PR #1653): no consumer asking (no wantSkeletons) →
   // nothing PUBLISHED, and the drawn moth is the same moth the gate-on run drew. The gate still
-  // governs publication; since S3 the fan grows on the bones, so the builder builds them either
-  // way — the fan is the always-on consumer S1 anticipated (S3's staging report records the change).
+  // governs publication; since #2168 the rig is built from the bones either way — the skeleton is
+  // the always-on consumer S1 anticipated (the rig's rest shape).
   const b2 = createCreatureBuilder();
   let e2;
   for (let i = 0; i < MOTH.growFrames + 1; i++) {
     e2 = entry();
     b2.append(input(), e2, ASSETS);
   }
-  assert.equal(
-    e2[0].items.filter((it) => it._creature).length,
-    3 + 1 + 2 + 2 * FAN_PER_WING,
-    'gate off: the drawn moth is whole',
-  );
+  assert.equal(e2[0].items.filter((it) => it._creature).length, 9, 'gate off: the drawn moth is whole');
   assert.deepEqual(b2.lastSkeletons(), [null], 'gate off: no skeleton is published');
 }
 
