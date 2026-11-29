@@ -163,3 +163,237 @@ carry no `look` (their tile builders do not stamp one) and their expansion paths
 ### Not done in this stage
 
 - Slices 3–6 and the WetLab construct-shelf surfacing (later stages). No PR, no merge.
+
+---
+
+# STAGING REPORT — 2568 creature presentation (Stage B: step 0 + slices 3–4)
+
+Branch `ember/2568-creature-presentation`, on top of Stage A's verified head 264238a1.
+Scope of this stage: STEP 0 (the coordinator-approved fixture fix for Stage A's blocker),
+SLICE 3 (figure ground) and SLICE 4 (ornament density), one commit each. Slices 5–6
+(birth beat, hero scale) and the WetLab construct-shelf surfacing are NOT in this stage.
+No PR opened, nothing merged — the coordinator takes it from here.
+
+Commits: `4c19667f` (step 0), `1c7ff283` (slice 3), `604fa7f9` (slice 4).
+
+---
+
+## Step 0 — the approved fixture fix
+
+Exactly the coordinator's ruling on Stage A's blocker, nothing else:
+
+- `app/src/engine/creatureRole.selfcheck.mjs` — both fixture sites: `delete rec.look;` after the
+  door builds the tile, with a comment stating the suite pins the ungated expansion.
+- `app/src/gl/creatureRepipe.selfcheck.mjs` — the same one line on each creature fixture record
+  (`creatureTileRec`, `founderTileRec`); the beast fixture carries no gate and was untouched.
+
+Verification: creatureRole passes (`ok`), creatureRepipe passes (13 groups), creatureRig still
+passes 18, and `git diff` on `app/src/gl/fixtures/` is empty — the pinned goldens (`e58c8d21…`
+and the repipe JSON fixtures) are untouched, byte for byte.
+
+---
+
+## Slice 3 — Figure ground
+
+### What changed
+
+- `app/src/engine/creatureRig.js`
+  - `GROUND_HALO = 1.14` (the moth-halo proportion, creatures-spec §4) and
+    `figureFootprintRadius(rig)` — the farthest rest-pose joint/tip from the tile centre,
+    floored at the body's own radius (27.5 tile units), read off a zero-gait rest pose so a
+    gait that reaches wider for a frame never makes the field breathe.
+  - `placeGround` — the ground instance: asset `BEAST_TRACE_MARK` (`geo_circle_01`, the house's
+    plain ellipse, the trace-mark precedent), key `${it.key}#ground`, centred on the tile,
+    turned with the tile's own transform like a part.
+  - The expansion gains opts `figureStage` (default false) and `figureGroundShed` (default
+    false). In the tree-creature branch, a figure-gated tile with a palette bg emits its ground
+    BEFORE its limb parts — beneath the whole figure. Beasts and mobiles never reach the branch.
+- `app/src/gl/sceneContract.js`
+  - New exported Governor predicates in the house family: `figureOrnamentShed(doc)` (the
+    shallower rung, slice 4's) and `figureGroundShed(doc)` (the deeper rung, this slice's).
+  - The seam sets `figureStage: true` and hands both shed flags to the expansion.
+- Tests: creatureRig.selfcheck 18 → 20 checks; sceneContract.selfcheck 15 → 16 cases.
+
+### The caller opt (why the miniature does not change)
+
+Ground (and slice 4's ornament) ride the explicit `figureStage` opt, which ONLY the contract
+seam sets. The WetLab miniature path (`sketchInstancesAt`) never sets it, so the miniature keeps
+exactly its Stage A behaviour — per spec §3 device 3, the ground gives the stage figure what the
+miniature already gets from its dark frame; giving the miniature a second ground would double it.
+
+### Geometry and opacity choices
+
+- Geometry: a disc of diameter `2 × footprint × 1.14` centred on the tile (the figure's centre),
+  where footprint is the rest-pose reach above. It turns with the tile's transform exactly as a
+  part does (same rotation, same scale frame).
+- Opacity: the tile's FULL opacity (no shimmer, no fade). The mechanism is negative space — the
+  miniature reads because its frame is a solid dark field. A translucent disc would let the
+  stage's marks ghost through and carve nothing; solid is the only version of this device that
+  does its job. It is a field, not a part: the Queen's gait wear never moves it, and a frozen
+  frame keeps it (it is not motion).
+
+### How the ground composes with the contract's contact shadow
+
+They are different mechanisms and neither touches the other. `contractShadow` is a per-LAYER
+field on the contract: the renderer lays the layer's blurred silhouette, in the palette's darkest
+swatch at ≤ 0.8 × the layer's groundShadow knob, over the composite BELOW the layer. The figure
+ground is an ordinary INSTANCE inside the layer: it is painted in the palette bg at full opacity
+in instance draw order, and it participates in its layer's shadow pass exactly like any other
+mark of that layer — no more, no less. The shadow field itself is unchanged (same key, same
+amount, same colour derivation), and there is no double-darkening at the figure's base beyond
+what every mark on a shadowed layer already receives: the shadow darkens what is UNDER the
+layer; the ground recolours what is under the FIGURE.
+
+### The shed rungs (truth table pinned in sceneContract.selfcheck)
+
+- `figureOrnamentShed(doc)` = `doc.perfTier1 && doc.quality === 'performance'` — the
+  contactShadowShed shape (the SHALLOWER rung).
+- `figureGroundShed(doc)` = `figureOrnamentShed(doc) && (doc.assetThin || doc.perfClamp ||
+  doc.slowRender)` — the regionCollapseShed shape (the DEEPER rung). Ornament therefore always
+  sheds before the ground, per the ruled order.
+- Exports/stills docs carry no governor state, so both predicates are false there and the
+  devices stand. Under `frozen`, ground and ornament stand (they are not motion). Under
+  `collapsed` the expansion returns the body alone before any device is reached — body alone
+  means body alone.
+- Honest note: because the deeper rung mirrors regionCollapseShed exactly, at the contract seam
+  a shed ground coincides with the collapsed body-alone rung. The `figureGroundShed` flag still
+  independently governs the expansion for any caller that expands without collapsing, and the
+  selfcheck pins that path directly (ground gone, figure standing on ink + grading).
+
+### Test evidence (slice 3)
+
+- `node src/engine/creatureRig.selfcheck.mjs` — 20 checks: one ground per figure, bg tint,
+  halo scale read back off the instance, draw order beneath body + parts, no opt → no ground,
+  ungated + figure-stage → the pre-#2568 golden byte for byte, no palette bg → no ground, the
+  deeper shed removes the ground while every part stands dressed, frozen keeps it, and the seam
+  wiring (shallow rung: ground stands; deep rung: body alone).
+- `node src/gl/sceneContract.selfcheck.mjs` — 16 cases, including the two predicates' truth
+  table over the doc governor fields.
+- One Stage A check needed a one-line accommodation, at full strength: the figure-ink contract
+  check iterates the figure's `#`-prefixed instances and asserts role swatches; the ground now
+  rides that prefix, so the loop skips `a#ground` explicitly (it is not a part; its bg tint is
+  pinned in the ground checks). Every part is still asserted.
+
+---
+
+## Slice 4 — Ornament density
+
+### What changed
+
+- `app/src/engine/creatureRig.js`
+  - The count channel: `sanitizeFigureOrnament` (bounded non-negative integer, ≤
+    `ORNAMENT_PER_FIGURE_MAX = 12`, else null), `ornamentCountForGenome(genome)` and
+    `figureOrnamentCount(record)` — the derivation (below).
+  - `ORNAMENT_FILL = 0.55` — a satellite's size along its bone, well below the tip fill
+    (`PART_FILL_TIP_MIN` 1.4). Caps: `ORNAMENT_PER_FIGURE_MAX = 12`, `ORNAMENT_STAGE_MAX = 96`.
+  - The expansion gains opt `figureOrnamentShed` (default false) and a per-stage ornament
+    counter spent in instance order. Satellites are emitted with the limb parts (beneath the
+    body); head-bone satellites ride with the head part (in front of the body), like their part.
+- `app/src/engine/creatureAssembler.js` — `creatureTile` stamps `ornament` beside `look`, from
+  the record's genome, written only when the genome yields a count.
+- `app/src/assets/overlay.js` — `sanitizeOverlay` carries `ornament` for creature/wetlab tiles
+  only, re-validated via `sanitizeFigureOrnament`, written only when set — the `look` pattern.
+- Tests: creatureRig.selfcheck 20 → 25 checks.
+
+### The derivation (the count is hereditary, per ruling 4)
+
+A pure function of the record's GENOME — never the record id, never a seed alone: the canonical
+genome text (every gene's `family.id=value@source`, in record order) is hashed with the house
+`u01` and binned into the ruled band **[2, 10]** (`ORNAMENT_COUNT_MIN`–`ORNAMENT_COUNT_MAX`).
+Bred and mutated records carry different genomes from their founders, so they carry their own
+density; two records with the same genome always carry the same count. The channel belongs to
+the figure gate: the expansion reads the count only on a tile that also carries `look` — a
+half-stamped tile (channel without gate) is ungated for every device, pinned byte-identical to
+the pre-#2568 golden in the selfcheck.
+
+### Census evidence (pinned in the selfcheck)
+
+- 30 assembled founders (seeds 1–30, one body/points set): every count in [2, 10], **9 distinct
+  values** — the whole band occurs (observed sequence includes 2, 3, 4, 5, 6, 7, 8, 9, 10).
+- Deterministic: re-assembling the same seed reproduces the same count for all 30.
+- Bred: parents with counts 4, 3, 3 (seeds 101–103) breed a child (seed 7) with count **6** —
+  its own density, in band, deterministic across re-breeds of the same trio + seed.
+
+### Placement and deal
+
+The count is spread over the figure's bones in rig order (even split, remainder to the earlier
+bones). Each satellite sits at a seeded fraction along its bone (`fig-orn-f|<hand>|<bone>|<j>`,
+jittered ±0.3 of its slot) with a small seeded lateral offset (±0.22 × bone length,
+`fig-orn-l|…`), is dealt from the same stage pile through the same `dealPart` machinery under
+its own hand (`${hand}|orn` with a running index, so the deal is stable per creature + stage),
+wears the limb role's ink (tint = outfit limb, accent = outfit body; without an outfit it
+inherits exactly as a part does), and is keyed `${it.key}#<boneId>s<i>` — unique and stable.
+When the stage cap (96) is spent, later figures get fewer, then none — deterministic in
+instance order. Ornaments are placed from the figure's own pose; like the ground, they are not
+re-posed by the Queen's gait wear (the parts are; the field and its satellites are the figure's
+standing dress).
+
+### Shed order (pinned in the selfcheck, all four flag combinations)
+
+- Ornament shed only → no ornament, the ground stands.
+- Ground shed only → ornament stands at full count, no ground.
+- Both → neither. Frozen → ornament stands. No figure-stage opt → none. Channel absent →
+  ground but no ornament. Gate absent → the golden, byte for byte.
+
+### Test evidence (slice 4)
+
+- `node src/engine/creatureRig.selfcheck.mjs` — **25 checks passed**: channel stamping + door
+  validation (bounds, non-integer, ordinary-import exclusion), the census above, satellites in
+  the stamped count dealt from the pile wearing limb ink at ORNAMENT_FILL read back off the
+  instances, unique keys, draw order, the miniature unchanged (no ground, no ornament in the
+  sketch), all shed combinations, the per-stage cap reached exactly (60 figures → exactly 96,
+  first figure full count, last figure none), and a contract-level full hand of twelve
+  (ornaments within cap, ≥ the band floor per figure, exactly one ground per figure). All
+  Stage A gate-off goldens (tree `98ba7983…`, beast `b6bbde31…`, mobile `bde78f78…`) still
+  reproduce byte for byte.
+- Neighbouring sweep (all passing): cultivate 62, genomeTimeline 20, overlay OK,
+  overlayRoundtrip OK, creatureAssembler 11, creatureBreed 10, creatureRole ok (step 0),
+  creatureRepipe 13 groups (step 0), creatureKin 6, creatureMoods 5, creaturePaint 7,
+  creatureGait 10, creatureInjection 13, kineticBirths 21, dishFluidPull 9 groups,
+  constructAssembler 9, beastRig / beastRoam / beastTrace / beastTile ok, mobileFigure 10
+  groups, figurePartKineme OK (7), creatureGate ok, sceneContract OK (16), wetLab ok,
+  wetLabDeal 9, stageKineticDeal OK (10), rollPool ok, kineticSweep ok,
+  performanceCreatures PASS, liveResolve.gait PASS.
+- Two adjustments inside creatureRig.selfcheck itself, both at full strength and commented with
+  their cause: the suite's `partsOf` helper now matches the exact part-key grammar
+  (`<tile>#<boneId>` — it previously caught the ground/ornament keys on the same prefix), and
+  the soloed-creature count now includes the fixture's stamped ornament (the solo figure deals
+  its satellites from its own body shape, asserted as such).
+
+### Sibling-suite note (flagged for the coordinator)
+
+Four neighbouring suites extracted "parts" from a contract with the same loose
+`startsWith('<key>#')` prefix Stage A's suites used, so the two new gated devices (whose keys
+ride that prefix by design) polluted their part lists: creatureKin (kin resemblance compared
+ornament deals, which legitimately differ per genome), creatureMoods (BLOOM distinctness
+counted satellites), figurePartKineme ("one instance per bone" counted ground + satellites),
+wetLab (preview ≡ contract deal compared the contract's stage-only devices against the
+miniature, which by spec does not carry them). Each got the identical minimal fix applied
+inside creatureRig.selfcheck: the extraction now matches the exact part-key grammar, with a
+#2568 cause comment. No assertion was weakened and no golden was touched — each check still
+asserts exactly what it asserted about parts, and all four suites pass in full (creatureKin 6,
+creatureMoods 5, figurePartKineme 7, wetLab ok). If the coordinator prefers the step-0 pattern
+for these instead (strip the gate from their fixtures), the sharpening is a four-file,
+easily-reverted change — but note wetLab's check exists to compare the LIVE contract deal
+against the preview, which fixture-stripping would silently stop covering.
+
+### Environment note
+
+- `src/gl/contactShadow.selfcheck.mjs` and `src/gl/regionPlayback.selfcheck.mjs` fail in this
+  sandbox at their BROWSER sections: the headless Chromium dies linking the quad program
+  (`ProgramLinkError: Too many attributes (gl_InstanceID)`) — the documented sandbox WebGL
+  failure class. This stage's diff touches no renderer, shader, or parity file
+  (`git diff 264238a1 --stat` over `app/src/gl/renderer.mjs` + `app/src/gl/parity/` is empty);
+  their pure-logic sections pass. CI's browser job is authoritative for those two.
+- `npm run lint` — 0 errors, 11 warnings (the same pre-existing warnings Stage A reported;
+  eslint on every touched file is silent). `npm run format:check` cannot run in this worktree
+  (prettier binary missing from `node_modules/.bin`, as Stage A found); `npx prettier --check`
+  over every touched file passes after `--write` on the five files it flagged (formatting-only
+  re-wraps inside this stage's own hunks).
+
+### Not done in this stage
+
+- Slices 5–6 (birth beat, hero scale) and the WetLab construct-shelf surfacing (later stages).
+  The browser-observable acceptance for slices 3–4 (a dealt creature's visible negative-space
+  field on a busy LOOK stage; the forced-shed screenshot) is the coordinator's feel-gate pass —
+  no screenshot is claimed here. No PR, no merge.
