@@ -44,6 +44,7 @@ with no xgboost installed (studio/train_restage_head_selfcheck.py).
 """
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -125,6 +126,8 @@ def _valid_features(features) -> bool:
                 if f"num.{nk}" not in RESTAGE_FEATURE_NAMES:
                     return False
                 if not isinstance(nv, (int, float)) or isinstance(nv, bool):
+                    return False
+                if not math.isfinite(nv):
                     return False
         elif k in RESTAGE_CATEGORICALS:
             if not isinstance(v, str):

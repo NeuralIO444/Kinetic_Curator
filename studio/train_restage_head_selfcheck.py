@@ -50,6 +50,20 @@ assert len(rows) == 1 and rows[0]["rungIndex"] == 3, rows
 assert len(excluded) == 5, excluded
 assert any("live-true" in e["reason"] for e in excluded)
 
+# ── non-finite numerics are excluded (the JS mirror's finite() gate) ──────
+# json.loads accepts NaN/Infinity literals by default, so a parsed row can
+# carry them; validateRestageRow refuses them app-side via finite(), and the
+# trainer must refuse them too — while a finite control row still passes.
+rows, excluded = trh.filter_rows([
+    GOOD,                                                        # finite control
+    {**GOOD, "features": {"num": {"nodes": float("nan")}}},     # NaN
+    {**GOOD, "features": {"num": {"nodes": float("inf")}}},     # +Infinity
+    {**GOOD, "features": {"num": {"nodes": float("-inf")}}},    # -Infinity
+])
+assert len(rows) == 1 and rows[0]["rungIndex"] == 3, rows
+assert len(excluded) == 3, excluded
+assert all("features outside the declared universe" in e["reason"] for e in excluded), excluded
+
 # ── the design binds the declared universe ────────────────────────────────
 bags = [{"look": "dusk-flock", "num": {"nodes": 3}},
         {"look": "bone", "voice": "random", "num": {"nodes": 9}}]
