@@ -35,6 +35,7 @@ import {
   GROUND_HALO,
   figureFootprintRadius,
   sanitizeFigureOrnament,
+  HERO_CREATURE_SCALE,
   BEAT_SECONDS,
   BEAT_REACH,
   beatEnvelope,
@@ -215,14 +216,18 @@ ok('process: the contract expands a placed creature into body + parts along its 
     c.atlas.assets.some((a) => a.id === tile.id),
     'the body still bakes',
   );
-  // the part's centre is its bone's midpoint through the mark's transform (scale 3, no rotation, at 220, 270)
+  // the part's centre is its bone's midpoint through the mark's transform (no rotation, at 220, 270).
+  // #2568 slice 6 re-pin (cause: hero scale — at the seam a gated tile now places at HERO_CREATURE_SCALE
+  // × its mark scale, so the transform this geometry reads through is 3 × 1.6, not 3; the slice-6 checks
+  // below pin the factor itself, this check keeps pinning the placement through whatever it is)
+  const seamScale = 3 * HERO_CREATURE_SCALE;
   const pose = new Map(poseRig(rig, 0.4, gaitFor(null), 0).map((p) => [p.id, p]));
   const phaseFree = contract({ kinemeTime: 0.4 }, items([['a', 220, 0]]));
   const head = partsOf(phaseFree).find((p) => p.key === 'a#h');
   const hp = pose.get('h');
   // the head's own phase comes from the copy's identity, so check the geometry against its posed angle
-  const midY = 270 + ((hp.y + hp.ty) / 2 - 50) * 3;
-  assert.ok(Math.abs(head.y - midY) < 3 * HEAD_LEN, 'the head sits up on its bone');
+  const midY = 270 + ((hp.y + hp.ty) / 2 - 50) * seamScale;
+  assert.ok(Math.abs(head.y - midY) < seamScale * HEAD_LEN, 'the head sits up on its bone');
   assert.ok(head.y < 270, 'above the body');
   // time moves the parts; the body and the stage stay where the stage put them
   const later = contract({ kinemeTime: 1.1 });
@@ -649,7 +654,11 @@ ok('ground: one bg disc beneath the whole figure at the halo footprint, figure-s
   assert.equal(g.x, 220);
   assert.equal(g.y, 270, 'centred on the figure');
   const R = figureFootprintRadius(rig);
-  assert.ok(near(g.scaleX, 3 * ((2 * R * GROUND_HALO) / 100), 0.01), 'spans the footprint at the halo proportion');
+  // #2568 slice 6 re-pin (cause: hero scale — a figure-stage expansion now builds the figure on the
+  // heroed tile transform, so the ground's span reads off the figure's own body scale, not the raw 3;
+  // the halo proportion to the footprint is what this pins, at full strength)
+  const bodyScale = staged.find((i) => i.key === 'a').scaleX;
+  assert.ok(near(g.scaleX, bodyScale * ((2 * R * GROUND_HALO) / 100), 0.01), 'spans the footprint at the halo proportion');
   assert.ok(near(g.scaleY, g.scaleX, 0.001), 'a disc, not an ellipse');
   const order = staged.map((i) => i.key);
   assert.ok(
@@ -789,7 +798,10 @@ ok('ornament: satellites ride the bones in the ruled count, dealt from the pile,
     assert.equal(o.tint, outfit.limb, 'wears the limb role’s ink');
     assert.equal(o.accent, outfit.body);
     const bone = rig.bones.find((b) => o.key.startsWith(`a#${b.id}s`));
-    const fill = (Math.abs(o.scaleX) * 100) / (3 * bone.len);
+    // #2568 slice 6 re-pin (cause: hero scale — the satellite's size reads back against the figure's
+    // own tile scale, body scale ÷ the mark's 3, not the raw 3; the graded fill is what this pins)
+    const figScale = staged.find((i) => i.key === 'a').scaleX;
+    const fill = (Math.abs(o.scaleX) * 100) / (figScale * bone.len);
     assert.ok(near(fill, ORNAMENT_FILL, 0.01), `${o.key} graded small (${fill} ≈ ORNAMENT_FILL)`);
     assert.ok(ORNAMENT_FILL < PART_FILL_TIP_MIN, 'below the tip fill');
   }
@@ -925,11 +937,12 @@ ok('birth beat: parts converge onto the exact pose; body and ground never move; 
     ds.every((d, i) => i === 0 || d < ds[i - 1]),
     `offsets shrink monotonically to 0 (${ds.map((d) => d.toFixed(1)).join(' → ')})`,
   );
-  // bounded: no part starts farther than BEAT_REACH tile units (× the tile's scale 3) from its place
+  // bounded: no part starts farther than BEAT_REACH tile units (× the figure's own tile scale) away
+  const figScale = rest.find((i) => i.key === 'a').scaleX;
   const byKey = new Map(restParts.map((i) => [i.key, i]));
   for (const p of partsAt(1)) {
     const o = byKey.get(p.key);
-    assert.ok(Math.hypot(p.x - o.x, p.y - o.y) <= BEAT_REACH * 3 + 0.01, `${p.key}: within the bounded reach`);
+    assert.ok(Math.hypot(p.x - o.x, p.y - o.y) <= BEAT_REACH * figScale + 0.01, `${p.key}: within the bounded reach`);
   }
   // the satellites ride their bone's offset: displaced at birth, home at the window's end
   const restOrns = ornsOf(rest);
@@ -964,6 +977,71 @@ ok('birth beat: parts converge onto the exact pose; body and ground never move; 
     sha(expandDirect(tile)),
     'no figure-stage opt → no beat (the miniature keeps its Stage A behaviour)',
   );
+});
+
+// ── #2568 slice 6 — hero scale ─────────────────────────────────────────────────────────────────────────
+ok('hero scale: a gated creature grows ≈1.6× about its tile centre; the A/B switch and the gate hold', () => {
+  const pal = resolvePalette('praystation');
+  const hero = expandDirect(tile, { figureStage: true, figurePalette: pal });
+  const plain = expandDirect(tile, { figureStage: true, figurePalette: pal, figureHeroScale: 0 });
+  const bodyHero = hero.find((i) => i.key === 'a');
+  const bodyPlain = plain.find((i) => i.key === 'a');
+  assert.ok(near(bodyHero.scaleX / bodyPlain.scaleX, HERO_CREATURE_SCALE, 0.01), 'the body instance carries the factor');
+  assert.equal(bodyHero.x, bodyPlain.x, 'growth is about the tile centre (x holds)');
+  assert.equal(bodyHero.y, bodyPlain.y, 'growth is about the tile centre (y holds)');
+  // the whole figure derives from the scaled transform: parts' spread from the centre scales with it
+  const spread = (out) => {
+    const ps = out.filter((i) => /#(?:h|l\d\.\d)$/.test(i.key));
+    return Math.max(...ps.map((p) => Math.hypot(p.x - 220, p.y - 270)));
+  };
+  assert.ok(
+    near(spread(hero) / spread(plain), HERO_CREATURE_SCALE, 0.02),
+    `parts spread ×${(spread(hero) / spread(plain)).toFixed(3)}`,
+  );
+  const gHero = hero.find((i) => i.key === 'a#ground');
+  const gPlain = plain.find((i) => i.key === 'a#ground');
+  assert.ok(near(gHero.scaleX / gPlain.scaleX, HERO_CREATURE_SCALE, 0.01), 'the ground grows with the figure');
+  // an explicit factor overrides; false reads as off; a junk factor reads as off
+  const two = expandDirect(tile, { figureStage: true, figurePalette: pal, figureHeroScale: 2 });
+  assert.ok(near(two.find((i) => i.key === 'a').scaleX / bodyPlain.scaleX, 2, 0.01), 'a stamped factor wins');
+  assert.equal(
+    sha(expandDirect(tile, { figureStage: true, figurePalette: pal, figureHeroScale: false })),
+    sha(plain),
+    'false ⇒ off',
+  );
+  assert.equal(
+    sha(expandDirect(tile, { figureStage: true, figurePalette: pal, figureHeroScale: 'wide' })),
+    sha(plain),
+    'a junk factor ⇒ off, never a crash',
+  );
+  // gate-off stays the golden even with the factor live; figure-stage-off (the miniature) never grows
+  assert.equal(
+    sha(expandDirect(tileNoLook, { figureStage: true, figurePalette: pal })),
+    TREE_GOLDEN,
+    'ungated + figure-stage → the pre-#2568 golden, byte for byte',
+  );
+  assert.equal(
+    sha(expandDirect(tile, { figurePalette: pal, figureHeroScale: 2 })),
+    sha(expandDirect(tile, { figurePalette: pal })),
+    'no figure-stage opt → the factor is inert (the miniature keeps its frame)',
+  );
+  // the seam: unstamped doc = hero on; creatureHeroScale 0 = off; the window override = off
+  const cOn = contract({ kinemeTime: 0.4 });
+  const cOff = contract({ kinemeTime: 0.4, creatureHeroScale: 0 });
+  assert.ok(
+    near(
+      cOn.instances.find((i) => i.key === 'a').scaleX / cOff.instances.find((i) => i.key === 'a').scaleX,
+      HERO_CREATURE_SCALE,
+      0.01,
+    ),
+    'the seam defaults the factor on and the doc switch turns it off',
+  );
+  globalThis.__KC_CREATURE_HERO_OFF = true;
+  try {
+    assert.deepEqual(contract({ kinemeTime: 0.4 }).instances, cOff.instances, 'the window override turns it off');
+  } finally {
+    delete globalThis.__KC_CREATURE_HERO_OFF;
+  }
 });
 
 console.log(`creatureRig.selfcheck: ${n} checks passed`);

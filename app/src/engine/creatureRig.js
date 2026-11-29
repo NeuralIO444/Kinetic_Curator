@@ -449,6 +449,24 @@ export const beatEnvelope = (age) => {
   return 1 - u * u * (3 - 2 * u);
 };
 
+// ─── #2568 slice 6 — HERO SCALE ─────────────────────────────────────────────────────────────────────────
+// A dealt creature lands at ≈1.6× an ordinary mark (ruling Q3; the exact factor is tuned by eye at the
+// feel gate — this constant is the starting value). The scale applies at the expansion, stage only:
+// the tile instance is scaled about its own centre before the figure is built, so body, parts, ground
+// and ornament all derive from the scaled transform and the figure grows about its tile centre. The
+// WetLab miniature never scales (its frame is fixed): the factor resolves only under the figure-stage
+// opt. The seam stamps the factor from the doc (creatureHeroScale; 0 or false ⇒ 1, the A/B switch,
+// with the window override beside it — the beastRoam pattern); unstamped ⇒ this default for gated
+// tiles. Pre-change takes carry no `look` gate, so they stay byte-identical.
+/** The hero factor a dealt creature tile places at, relative to an ordinary mark. */
+export const HERO_CREATURE_SCALE = 1.6;
+/** The stamped hero factor through the door: a positive finite number, 0/false ⇒ 1 (off), unstamped ⇒ the default. */
+const heroFactorOf = (raw) => {
+  if (raw === undefined || raw === null) return HERO_CREATURE_SCALE;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+};
+
 /**
  * One satellite as an instance: seeded along its bone (a fraction between joint and tip, a small seeded
  * lateral offset), its box spanning ORNAMENT_FILL of the bone's length, its "up" along the bone — a small
@@ -973,6 +991,9 @@ function placeMark(it, m, i, glow, co, si, flip) {
  *   (sceneContract's figureGroundShed) — the ground is gone, the figure stands on ink + grading.
  *   figureOrnamentShed = #2568 slice 4: the Governor's shallower presentation rung (sceneContract's
  *   figureOrnamentShed) — ornament sheds BEFORE the ground, so under it the ground may still stand.
+ *   figureHeroScale = #2568 slice 6: the hero factor the seam stamps from the doc (creatureHeroScale;
+ *   0 or false ⇒ 1, a positive number overrides, unstamped ⇒ HERO_CREATURE_SCALE). Resolves only under
+ *   figureStage and only for figure-gated tiles; the miniature never grows.
  *   figureBirths = #2568 slice 5: the birth-beat channel ({ births: { tileKey → driverSec }, driverSec },
  *   engine/figureBirths.mjs's fold, handed in by the seam from the resolver's publication) — a
  *   figure-gated tile inside its BEAT_SECONDS window gathers: each part (and its bone's satellites) is
@@ -1054,11 +1075,13 @@ export function expandCreatureInstances(
     figureGroundShed = false,
     figureOrnamentShed = false,
     figureBirths = null,
+    figureHeroScale = undefined,
   } = {},
 ) {
   if (!overlayById) return instances;
   const wear = sanitizeGaitWorn(gaitWorn); // #2475 — null (no creature pick) = every tile poses exactly as before
   const birthsChan = sanitizeFigureBirths(figureBirths); // #2568 slice 5 — null (no channel) = no beat, exactly as before
+  const heroScale = figureStage ? heroFactorOf(figureHeroScale) : 1; // #2568 slice 6 — stage only; the miniature never grows
   const rigOf = (id) => {
     const rec = overlayById.get(id);
     return rec && rec.category === 'creature' && rec.source === 'wetlab' ? sanitizeRig(rec.rig) : null;
@@ -1134,10 +1157,19 @@ export function expandCreatureInstances(
     const family = familyOf(it.asset);
     const hand = `user:${family}`; // a founder's own tile id — so a founder's deal is exactly what it always was
     const glow = frozen ? 1 : kinShimmer(family, t);
+    // #2568 slice 6 — hero scale: a figure-gated tile on a figure stage is scaled about its own centre
+    // before the figure is built, so the pull sampler below and every placement (parts, ground,
+    // ornament — all derive their geometry from the tile instance's transform) grow with it. Ungated
+    // tiles, beasts and mobiles carry no gate, so heroIt is the very instance that came in for them.
+    const figLook = figLookOf(it.asset);
+    const heroIt =
+      figLook && heroScale !== 1
+        ? { ...it, scaleX: r3(it.scaleX * heroScale), scaleY: r3(it.scaleY * heroScale) }
+        : it;
     // #2178 — this tile's pull sampler: only through the poseFigure seam (the native calls have
     // no slot for it), never on a frozen frame (the exact rest pose), and null whenever the
     // field cannot pull this tile — the figure then poses exactly as it did before #2178.
-    const pullSampler = poseFigureFn && !frozen ? tilePullSampler(it, pullField) : null;
+    const pullSampler = poseFigureFn && !frozen ? tilePullSampler(heroIt, pullField) : null;
     if (rig.linkage) {
       out.push(
         ...expandBeast(it, rig, pile, {
@@ -1185,10 +1217,9 @@ export function expandCreatureInstances(
     // swatch with the head's as its accent; each part's tint is its role's swatch and its accent the body's, so
     // the whole figure reads as one outfit against the room. No gate or no palette → figIt is the very instance
     // that came in and every part inherits exactly as before.
-    const figLook = figLookOf(it.asset);
     const figPal = figLook ? figPaletteOf(it) : null;
     const outfit = figLook ? figureInkFamily(figLook, family, figPal) : null;
-    const figIt = outfit ? { ...it, tint: outfit.body, accent: outfit.head } : it;
+    const figIt = outfit ? { ...heroIt, tint: outfit.body, accent: outfit.head } : heroIt;
     // #2568 slice 5 — the birth beat: a figure-gated tile inside its window gathers. Each posed bone
     // (limb + head) is translated by a seeded per-part offset (the tile's hand + the bone id, bounded
     // by BEAT_REACH) × the age envelope, applied to the posed bone before placement, so the part and
@@ -1262,7 +1293,7 @@ export function expandCreatureInstances(
     // gait wear above never moves it, and a frozen frame keeps it (it is not motion).
     const ground =
       figureStage && !figureGroundShed && figPal && figPal.bg
-        ? placeGround(it, figureFootprintRadius(rig), figPal.bg, flip)
+        ? placeGround(heroIt, figureFootprintRadius(rig), figPal.bg, flip)
         : null;
     // #2568 slice 4 — the ornament: satellites along the bones, dealt from the same pile through the
     // same deal machinery under their own hand (`${hand}|orn`, a running index), wearing the limb role's
