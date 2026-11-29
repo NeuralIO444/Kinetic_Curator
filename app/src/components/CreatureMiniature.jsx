@@ -12,6 +12,8 @@
  */
 import { useEffect, useState } from 'react';
 import { sketchInstancesAt, linkageSketchAt } from './cultivate.model.mjs';
+import { useStore } from '../state/store.js';
+import { resolvePalette } from '../data/palettes.js';
 
 const r2 = (n) => Math.round(n * 100) / 100;
 
@@ -23,6 +25,13 @@ const r2 = (n) => Math.round(n * 100) / 100;
  *   svgOf resolves an asset id to its SVG drawing (the pool's, plus the creature tile's own id).
  */
 export function CreatureMiniature({ subject, stageIds = [], overlay = [], seed = 0, svgOf = () => null, size = 176 }) {
+  // #2568 slice 1 — the miniature's stage is the room: its palette is the standing palette, so the sketch
+  // wears the same figure ink the stage gives the creature (the model's expansion assigns it; below, the
+  // instance's tint/accent feed the asset drawing's own --ink/--accent slots).
+  const paletteId = useStore((s) => s.paletteId);
+  const paletteOverrides = useStore((s) => s.paletteOverrides);
+  const userPalettes = useStore((s) => s.userPalettes);
+  const palette = resolvePalette(paletteId, paletteOverrides, userPalettes);
   const [t, setT] = useState(0);
   useEffect(() => {
     let raf = 0;
@@ -61,7 +70,7 @@ export function CreatureMiniature({ subject, stageIds = [], overlay = [], seed =
     );
   }
   const instances = sketchInstancesAt(
-    { record: subject.record, bodyAsset: subject.bodyAsset, stageIds, overlay, seed },
+    { record: subject.record, bodyAsset: subject.bodyAsset, stageIds, overlay, seed, palette },
     t,
   );
   return (
@@ -82,6 +91,9 @@ export function CreatureMiniature({ subject, stageIds = [], overlay = [], seed =
             key={i.key}
             transform={`translate(${i.x} ${i.y}) rotate(${i.rotation}) scale(${i.scaleX} ${i.scaleY})`}
             opacity={i.opacity}
+            // #2568 slice 1 — an instance carrying figure ink colours its drawing through the assets'
+            // own colour slots; an instance without one renders exactly as before (no style at all)
+            {...(i.tint ? { style: { '--ink': i.tint, '--accent': i.accent } } : {})}
           >
             <svg
               x={-50}

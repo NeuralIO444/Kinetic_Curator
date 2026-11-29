@@ -34,6 +34,7 @@ import {
   getLastSpawnDecisions,
   getLastDishWet,
   getLastDishFluidPlan,
+  getLastFigureBirths,
   getLastDishCultureField,
   getLastDishHostSeed,
   getLastCouplingBackground,
@@ -1301,6 +1302,12 @@ export function createLiveLoop(
     // of band. No fluid this frame → no keys anywhere, and the frame is byte-identical.
     const fluidPlan = getLastDishFluidPlan();
 
+    // #2568 slice 5 — the birth-beat channel, published by the resolver with this frame
+    // (getLastFigureBirths, the getLastDishFluidPlan pattern): the births map rides the contract
+    // doc below, consumed by the creature expansion there — it never lands on the contract.
+    // No gated tile standing → no key, and the frame is byte-identical.
+    const figureBirths = getLastFigureBirths();
+
     // #790 (render.squash): the assignable squash route's output, in [0,1],
     // rides on top of the layout squash dial (the #594 squash-and-stretch
     // amount, u_smear.z). 0 on the default table (routes.squash undefined)
@@ -1342,6 +1349,8 @@ export function createLiveLoop(
         regionBudget: regionBudgetForDevice(isIpadClassDevice()),
         ...beastDocFields(s.beastSettings), // the beast's roam/trace and Davis's role deal; default settings add no key
         ...roomContractFields(lastResolvedInput()), // #1949 — the rigs' gait (Lois) and deal (Davis), from the frame's effective input
+        // #2568 slice 5 — the birth-beat channel, only while a figure-gated tile stands
+        ...(figureBirths ? { figureBirths } : {}),
         // #2178 — the field-body descriptor + the pull read, only while a fluid runs
         ...(fluidPlan && fluidPlan.fieldBody ? { fieldBody: fluidPlan.fieldBody } : {}),
         ...(fluidPlan && fluidPlan.active

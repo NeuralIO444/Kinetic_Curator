@@ -5,7 +5,9 @@
   /* one column that may shrink to the window: without minmax(0, 1fr) the column grows to its widest child's minimum, and a
      long HITS row (12 pills) pushed the whole page 700px wider than the window, hiding the top bar and clipping the panels */
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 38px 26px 1fr 38px auto 20px;
+  /* #2564: the master-bar row is auto, not a fixed 38px — when DISH LIFE and
+     FERROFLUID are both on, the bar wraps and grows instead of clipping. */
+  grid-template-rows: 38px 26px 1fr auto auto 20px;
   background: radial-gradient(circle at 20% 0%, rgba(255, 255, 255, 0.02), transparent 40%), var(--bg);
 }
 .grid {
@@ -103,14 +105,22 @@
 
 .master-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  row-gap: 4px;
   padding: 0 10px;
   background: var(--panel-2);
   border-top: 1px solid var(--line-2);
-  height: 38px;
-  /* #2501 B1: the bar is a fixed 38px row of the app grid — it may not grow
-     the column past the window (the .app minmax(0, 1fr) rule's lesson). */
+  min-height: 38px;
+  /* #2501 B1: the bar may not grow the app column past the window (the .app
+     minmax(0, 1fr) rule's lesson). #2564: it is no longer a FIXED 38px row —
+     with DISH LIFE and FERROFLUID both on, the #2504 dial seats (104px × 6,
+     plus SEED/CYCLE/MAGNETS) cannot fit one row at desktop widths (measured
+     on the pre-fix tree: the both-on left cluster needs ~1558px before the
+     transport's ~327px), so the bar wraps and grows taller instead of
+     clipping the Ferrofluid group's tail. One group on (or off), it sits
+     at its usual 38px. */
   min-width: 0;
 }
 .master-left,
@@ -121,13 +131,21 @@
 }
 /* #2501 B1 — the window's right edge is a wall (body overflow-x is hidden),
    so a crowded left cluster used to push REC/TAKE/RUN off-screen and cut
-   them silently. Now the left cluster takes only what the transport leaves
-   and compresses inside itself: the transport never shrinks, controls never
-   shrink, the LOIS pill's ticker slot and the status pills give first. */
+   them silently. Now the left cluster takes only what the transport leaves:
+   the transport never shrinks, controls never shrink, the LOIS pill's
+   ticker slot and the status pills give first.
+   #2564 — the cluster WRAPS instead of clipping (overflow: hidden is gone):
+   hidden overflow was the mechanism that silently cut FERROFLUID's COUPLE
+   dial and MAGNETS button when DISH LIFE was also on. Groups are flex-none
+   wholes (see .dish-life), so a group that does not fit the row moves to
+   the bar's next row entire — nothing inside a group is ever cut. */
 .master-left {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  padding: 4px 0;
 }
 .master-right {
   flex: 0 0 auto;

@@ -66,7 +66,9 @@ const contract = (doc = {}) =>
     doc: { seed: 7, customAssets: [tile], kinemeTime: 0.6, ...doc },
     resolvedLayers: [{ id: 'L', isFx: false, items }],
   });
-const parts = (c) => c.instances.filter((i) => i.key.startsWith('a#'));
+// #2568 slices 3–4 — a part's key is exactly `a#<boneId>`; the figure ground (`a#ground`) and the
+// ornament satellites (`a#<boneId>s<i>`) ride the same prefix but are not parts and are not Davis's deal
+const parts = (c) => c.instances.filter((i) => /^a#(?:h|l\d\.\d)$/.test(i.key));
 const limbParts = (c) => parts(c).filter((p) => !p.key.endsWith('#h'));
 
 ok('codes: only the personas’ own codes pass; a broken provider reads as none', () => {
