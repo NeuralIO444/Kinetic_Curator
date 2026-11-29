@@ -3341,6 +3341,31 @@ details.ds-dev > summary:hover {
   background: var(--kc-red);
   border-color: var(--kc-red);
 }
+/* #2493 slice 2 — the pending mark (Matt's ruling, option 1): the tile an
+   in-flight layout/MOTION dissolve is heading to. The pressed tile keeps
+   naming the committed value; the target wears a dashed ink outline and a
+   blinking corner mark (the te-dot's seat) until the commit moves pressed
+   to it — or the mix is cancelled/retargeted and the mark dies with it.
+   Ink only: amber never marks a discrete state (DS #1121 r6). */
+.te-cell.pending {
+  color: var(--ink);
+  border: 1px dashed var(--ink);
+}
+.te-cell.pending::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 4px;
+  height: 4px;
+  background: var(--ink);
+  animation: te-pending-blink 1s steps(2, start) infinite;
+}
+@keyframes te-pending-blink {
+  50% {
+    opacity: 0;
+  }
+}
 .te-glyph {
   font-size: 11px;
   line-height: 1;
@@ -3901,6 +3926,11 @@ details.ds-dev > summary:hover {
   }
   .te-cell {
     transition: none;
+  }
+  /* #2493 — under reduced motion the pending mark stands still: the
+     dashed outline and corner mark stay, the blink goes. */
+  .te-cell.pending::after {
+    animation: none;
   }
 }
 
