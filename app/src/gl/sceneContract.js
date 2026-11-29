@@ -440,6 +440,25 @@ export function regionCollapseShed(doc) {
 }
 
 /**
+ * #2568 slice 4 — is figure ornament shed? The SHALLOWER of the two presentation rungs (the ruled order:
+ * ornament sheds first, then the ground): the contact-shadow rung's shape — after the tier-1 extras are
+ * gone (perfTier1) AND quality has stepped down to performance. Exports and stills never shed: their docs
+ * carry no governor state, so the predicate is false there.
+ */
+export function figureOrnamentShed(doc) {
+  return !!(doc && doc.perfTier1) && String(doc.quality || '') === 'performance';
+}
+
+/**
+ * #2568 slice 3 — is the figure ground shed? The DEEPER presentation rung, mirroring regionCollapseShed's
+ * shape: the ornament rung PLUS any deeper governor cut (asset thinning, the count clamp, or the motion
+ * freeze). Under it the figure still stands — ink + grading carry it. Exports and stills never shed.
+ */
+export function figureGroundShed(doc) {
+  return figureOrnamentShed(doc) && !!(doc && (doc.assetThin || doc.perfClamp || doc.slowRender));
+}
+
+/**
  * #1433 (R2) — how many of a mark's tagged regions may animate
  * individually this frame. The caller's device-class budget
  * (doc.regionBudget — 12 desktop / 8 iPad-class; data/quality.js
@@ -792,6 +811,12 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         fitOf,
         poseFigure,
         figurePalettes: figurePalettesOf(resolvedLayers), // #2568 slice 1 — each layer's stage palette, for figure ink
+        // #2568 slices 3–4 — the contract seam IS the stage: it alone sets the figure-stage opt (the WetLab
+        // miniature path never does — the miniature already has its dark frame, so it keeps exactly its
+        // Stage A behaviour), and it computes the two presentation shed rungs from the doc's governor fields
+        figureStage: true,
+        figureGroundShed: figureGroundShed(doc),
+        figureOrnamentShed: figureOrnamentShed(doc),
         pullField: pullFieldOf(doc), // #2178 — the ferrofluid's pull, when the frame's fluid runs
         // #2475 — the QUEEN's gait picks the creature and beast tiles wear this frame (engine/creatureGait.mjs
         // gaitContractFields, from the frame's effective input); absent = every tile poses exactly as before

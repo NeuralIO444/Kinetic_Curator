@@ -8,6 +8,8 @@ import {
   buildSceneContract,
   assertSceneContract,
   serializeSceneContract,
+  figureGroundShed,
+  figureOrnamentShed,
 } from './sceneContract.js';
 import { resolveLayers } from '../../../studio/render.mjs';
 import { getRenderCaps } from '../data/quality.js';
@@ -350,6 +352,24 @@ ok('Spine B (#388): packInstanceData skips missing atlas cells without throwing'
   // Null instances/cells returns empty Float32Array, does not throw
   assert.equal(packInstanceData([], cells).length, 0);
   assert.equal(packInstanceData(instances, null).length, 0);
+});
+
+ok('#2568: the figure presentation shed predicates — ornament on the shallow rung, ground one deeper', () => {
+  // ornament mirrors contactShadowShed's shape: tier-1 extras gone AND quality at performance
+  assert.equal(figureOrnamentShed(null), false);
+  assert.equal(figureOrnamentShed({}), false, 'an exports/stills doc carries no governor state → never sheds');
+  assert.equal(figureOrnamentShed({ perfTier1: true }), false, 'tier 1 alone keeps ornament');
+  assert.equal(figureOrnamentShed({ quality: 'performance' }), false, 'PERF alone keeps ornament');
+  assert.equal(figureOrnamentShed({ perfTier1: true, quality: 'balanced' }), false);
+  assert.equal(figureOrnamentShed({ perfTier1: true, quality: 'performance' }), true, 'both: ornament sheds');
+  // ground mirrors regionCollapseShed's shape: the ornament rung PLUS a deeper cut — ornament always goes first
+  assert.equal(figureGroundShed(null), false);
+  assert.equal(figureGroundShed({}), false);
+  assert.equal(figureGroundShed({ perfTier1: true, quality: 'performance' }), false, 'the shallow rung keeps the ground');
+  assert.equal(figureGroundShed({ assetThin: true }), false, 'a deeper cut alone sheds nothing');
+  assert.equal(figureGroundShed({ perfTier1: true, quality: 'performance', assetThin: true }), true, 'thinning sheds the ground');
+  assert.equal(figureGroundShed({ perfTier1: true, quality: 'performance', perfClamp: true }), true, 'the clamp sheds the ground');
+  assert.equal(figureGroundShed({ perfTier1: true, quality: 'performance', slowRender: true }), true, 'the freeze sheds the ground');
 });
 
 console.log(`sceneContract.selfcheck: OK (${n} cases)`);

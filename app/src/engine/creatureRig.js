@@ -868,6 +868,11 @@ function placeMark(it, m, i, glow, co, si, flip) {
  *   figurePalette / figurePalettes = #2568 slice 1: the stage palette(s) a figure-gated tile's ink is
  *   picked from — one palette, or a Map<layerId, palette> (the contract seam hands the per-layer map;
  *   a tile wears its own layer's palette). Absent or unusable → no ink change, exactly as before.
+ *   figureStage = #2568 slice 3: the figure-stage opt — set by the contract seam only. It enables the
+ *   figure ground (and slice 4's ornament); the WetLab miniature path never sets it, so the miniature
+ *   keeps exactly its Stage A behaviour. Absent → no ground, exactly as before.
+ *   figureGroundShed = #2568 slice 3: the Governor's deeper presentation rung, computed by the seam
+ *   (sceneContract's figureGroundShed) — the ground is gone, the figure stands on ink + grading.
  *   pullField = #2178: the ferrofluid's published read for this frame ({ density, magnets, pull,
  *   aspectHW, W, H } — engine/dishFluidPull.mjs's field), handed in by the seam from the resolver's
  *   plan. Per placed tile it becomes a pullSampler for poseFigure (tilePullSampler above); absent,
@@ -877,6 +882,45 @@ function placeMark(it, m, i, glow, co, si, flip) {
  */
 /** The library solid a beast's trace marks are drawn with (a plain ellipse when stretched). */
 export const BEAST_TRACE_MARK = 'geo_circle_01';
+
+/**
+ * #2568 slice 3 — FIGURE GROUND. One ground instance per figure-gated creature, beneath its parts: a solid
+ * disc in the palette's background colour at the figure's footprint, at the dish moth's halo proportion
+ * (creatures-spec §4: the halo spans 1.14×, in the palette's bg). Negative space is the mechanism — the
+ * WetLab miniature reads because its dark frame carves the figure out of the field; the ground gives the
+ * stage figure the same carve. It therefore rides at the tile's FULL opacity (a translucent disc would let
+ * the field ghost through and carve nothing), and it is emitted only on the figure-stage opt: the contract
+ * seam sets it, the miniature path never does (the miniature already has its frame).
+ */
+export const GROUND_HALO = 1.14;
+const REST_GAIT = Object.freeze({ period: 1, swing: 0, knee: 0, head: 0, crouch: 1 });
+/**
+ * The figure's footprint radius, in tile units: the farthest rest-pose joint or tip from the tile's centre,
+ * floored at the body's own radius — so the ground spans the whole figure at rest, and a gait that reaches
+ * wider for a frame never makes the field breathe.
+ */
+export function figureFootprintRadius(rig) {
+  let r = (TILE_BODY_SCALE * 100) / 2;
+  for (const p of poseRig(rig, 0, REST_GAIT, 0)) {
+    r = Math.max(r, Math.hypot(p.x - 50, p.y - 50), Math.hypot(p.tx - 50, p.ty - 50));
+  }
+  return r;
+}
+/** The ground as an instance: the plain ellipse (the BEAST_TRACE_MARK precedent), centred on the tile, turned with the tile's own transform. */
+function placeGround(it, radius, bg, flip) {
+  const s = (2 * radius * GROUND_HALO) / 100;
+  return {
+    ...it,
+    asset: BEAST_TRACE_MARK,
+    tint: bg,
+    accent: bg,
+    opacity: r3(it.opacity),
+    key: `${it.key}#ground`,
+    scaleX: r3(Math.abs(it.scaleX) * s * flip),
+    scaleY: r3(it.scaleY * s),
+    rotation: r3(it.rotation),
+  };
+}
 /** The library stroke a beast wears when no other shape is on the stage. */
 export const BEAST_BARE_BAR = 'line_solid_01';
 
@@ -900,6 +944,8 @@ export function expandCreatureInstances(
     gaitWorn = null,
     figurePalette = null,
     figurePalettes = null,
+    figureStage = false,
+    figureGroundShed = false,
   } = {},
 ) {
   if (!overlayById) return instances;
@@ -1025,7 +1071,8 @@ export function expandCreatureInstances(
     // the whole figure reads as one outfit against the room. No gate or no palette → figIt is the very instance
     // that came in and every part inherits exactly as before.
     const figLook = figLookOf(it.asset);
-    const outfit = figLook ? figureInkFamily(figLook, family, figPaletteOf(it)) : null;
+    const figPal = figLook ? figPaletteOf(it) : null;
+    const outfit = figLook ? figureInkFamily(figLook, family, figPal) : null;
     const figIt = outfit ? { ...it, tint: outfit.body, accent: outfit.head } : it;
     const parts = pose.map((p, boneIndex) => {
       const bone = rig.bones.find((b) => b.id === p.id);
@@ -1070,6 +1117,14 @@ export function expandCreatureInstances(
         });
       }
     }
+    // #2568 slice 3 — the figure ground, beneath the whole figure: figure-gated, figure-stage only, a
+    // palette bg to paint, and the deeper shed rung not taken. It is a field, not a part — the Queen's
+    // gait wear above never moves it, and a frozen frame keeps it (it is not motion).
+    const ground =
+      figureStage && !figureGroundShed && figPal && figPal.bg
+        ? placeGround(it, figureFootprintRadius(rig), figPal.bg, flip)
+        : null;
+    if (ground) out.push(ground);
     for (const p of parts) if (p.role === 'limb') out.push(p.inst);
     out.push(body);
     for (const p of parts) if (p.role === 'head') out.push(p.inst);

@@ -31,6 +31,9 @@ import {
   sanitizeFigurePalette,
   figureInkFamily,
   partFillFor,
+  BEAST_TRACE_MARK,
+  GROUND_HALO,
+  figureFootprintRadius,
   PART_FILL_HEAD,
   PART_FILL_ROOT,
   PART_FILL_TAPER,
@@ -456,6 +459,9 @@ ok('figure ink: on the contract, the creature wears the outfit and the room keep
   assert.equal(bodyInst.tint, outfit.body, 'the body wears the family’s darkest');
   assert.equal(bodyInst.accent, outfit.head, 'the body’s accent is the head’s swatch');
   for (const p of partsOf(c)) {
+    // #2568 slice 3 — the ground rides the same key prefix but is not a part: it wears the palette bg
+    // (pinned in the ground checks below), never a role swatch
+    if (p.key === 'a#ground') continue;
     assert.equal(p.tint, p.key.endsWith('#h') ? outfit.head : outfit.limb, `${p.key} wears its role’s swatch`);
     assert.equal(p.accent, outfit.body, 'every part’s accent is the body’s swatch');
   }
@@ -605,6 +611,75 @@ ok('grading: frozen still poses the exact rest pose, and collapsed still drops t
     });
   })();
   assert.ok(!collapsedOut.some((i) => i.key.includes('#')), 'collapsed: no parts, the body alone');
+});
+
+// ── #2568 slice 3 — figure ground ────────────────────────────────────────────────────────────────
+ok('ground: one bg disc beneath the whole figure at the halo footprint, figure-stage only', () => {
+  const pal = resolvePalette('praystation');
+  const staged = expandDirect(tile, { figureStage: true, figurePalette: pal });
+  const grounds = staged.filter((i) => i.key === 'a#ground');
+  assert.equal(grounds.length, 1, 'exactly one ground per figure');
+  const g = grounds[0];
+  assert.equal(g.asset, BEAST_TRACE_MARK, 'the plain ellipse (the trace-mark precedent)');
+  assert.equal(g.tint, pal.bg, 'tinted the palette’s background colour');
+  assert.equal(g.accent, pal.bg);
+  assert.equal(g.opacity, 1, 'solid at the tile’s opacity — negative space only works opaque');
+  assert.equal(g.x, 220);
+  assert.equal(g.y, 270, 'centred on the figure');
+  const R = figureFootprintRadius(rig);
+  assert.ok(near(g.scaleX, 3 * ((2 * R * GROUND_HALO) / 100), 0.01), 'spans the footprint at the halo proportion');
+  assert.ok(near(g.scaleY, g.scaleX, 0.001), 'a disc, not an ellipse');
+  const order = staged.map((i) => i.key);
+  assert.ok(
+    order.indexOf('a#ground') < order.indexOf('a') &&
+      staged.every((i) => !i.key.includes('#') || i.key === 'a#ground' || order.indexOf('a#ground') < order.indexOf(i.key)),
+    'drawn before the body and every part — beneath the whole figure',
+  );
+  // without the figure-stage opt (every direct caller, the WetLab miniature) there is no ground at all
+  assert.ok(!expandDirect(tile, { figurePalette: pal }).some((i) => i.key.includes('#ground')), 'no opt, no ground');
+  // an ungated tile on a figure stage is the golden, ground and all other devices absent
+  const ungated = expandDirect(tileNoLook, { figureStage: true, figurePalette: pal });
+  assert.equal(sha(ungated), TREE_GOLDEN, 'ungated + figure-stage → the pre-#2568 golden, byte for byte');
+  // a palette with no bg offers nothing to paint the field with
+  assert.ok(
+    !expandDirect(tile, { figureStage: true, figurePalette: { swatches: ['#336699', '#eeeeee'] } }).some((i) =>
+      i.key.includes('#ground'),
+    ),
+    'no palette bg → no ground',
+  );
+});
+
+ok('ground: the deeper shed rung removes it and the figure stands; frozen keeps it; the seam wires it', () => {
+  const pal = resolvePalette('praystation');
+  const shed = expandDirect(tile, { figureStage: true, figurePalette: pal, figureGroundShed: true });
+  assert.ok(!shed.some((i) => i.key.includes('#ground')), 'shed: the ground is gone');
+  assert.equal(
+    shed.filter((i) => i.key.includes('#')).length,
+    rig.bones.length,
+    'shed: every part still stands (ink + grading carry it)',
+  );
+  const outfit = figureInkFamily(record.look, record.id, pal);
+  assert.equal(shed.find((i) => i.key === 'a').tint, outfit.body, 'shed: the figure still wears its ink');
+  const frozen = expandDirect(tile, { figureStage: true, figurePalette: pal, frozen: true });
+  assert.ok(frozen.some((i) => i.key === 'a#ground'), 'frozen: the ground stands (it is not motion)');
+  // the contract seam sets the figure-stage opt: a dealt creature on a LOOK stage carries its field
+  const c = buildSceneContract({
+    doc: { seed: 7, customAssets: [tile] },
+    resolvedLayers: [{ id: 'L', isFx: false, items: items(), palette: pal }],
+  });
+  assert.ok(c.instances.some((i) => i.key === 'a#ground'), 'the seam lays the ground');
+  // the shallower rung (perfTier1 + performance) freezes the figure but the ground stands…
+  const shallow = buildSceneContract({
+    doc: { seed: 7, customAssets: [tile], perfTier1: true, quality: 'performance' },
+    resolvedLayers: [{ id: 'L', isFx: false, items: items(), palette: pal }],
+  });
+  assert.ok(shallow.instances.some((i) => i.key === 'a#ground'), 'shallow rung: the ground stands');
+  // …the deeper rung is the collapse rung itself: the body alone, no ground, no parts
+  const deep = buildSceneContract({
+    doc: { seed: 7, customAssets: [tile], perfTier1: true, quality: 'performance', assetThin: true },
+    resolvedLayers: [{ id: 'L', isFx: false, items: items(), palette: pal }],
+  });
+  assert.ok(!deep.instances.some((i) => i.key.includes('#')), 'deep rung: body alone — no ground, no parts');
 });
 
 console.log(`creatureRig.selfcheck: ${n} checks passed`);
