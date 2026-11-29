@@ -152,7 +152,7 @@ export function validateForecastEntry(output, raw) {
     featuresVersion: CULTURE_FORECAST_FEATURES_VERSION,
   };
   if (output === 'deadGround') {
-    if (!finite(raw.calibrationBand) || raw.calibrationBand <= 0 || raw.calibrationBand > 0.5) return null;
+    if (raw.calibrationBand !== DEAD_GROUND_CALIBRATION_BAND) return null;
     entry.calibrationBand = raw.calibrationBand;
   }
   return entry;
