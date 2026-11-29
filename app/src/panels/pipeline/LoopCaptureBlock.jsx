@@ -21,7 +21,7 @@ export function LoopCaptureBlock({ glLoopRef, seed, rendering, setRendering }) {
     setError(null);
     setDoneMsg(null);
     cancelRef.current = false;
-    if (setRendering) setRendering(true);
+    if (setRendering) setRendering(true, 'movie');
     try {
       const { cancelled } = await captureLoop({
         loopRef: glLoopRef,

@@ -40,6 +40,28 @@ export function mixCeilingHit(mix, presentedMs) {
   return presentedMs - mix.presentedAt >= mix.durationMs * MIX_WALL_CEILING_FACTOR;
 }
 
+/**
+ * #2508 — the MIX bar's status line: a mix that is not advancing must say
+ * why, in words, instead of sitting in silent limbo. Pure, exported for
+ * the headless pin; MixBar renders whatever this returns (null = the mix
+ * is advancing on its own and needs no explanation).
+ *
+ * Two limbo states exist by design and both explain themselves here:
+ *  - a hand-scrubbed mix holds where the hand left it (the scrub-hold
+ *    law) — the line names the three exits: resume, cancel, scrub to 100%;
+ *  - an auto mix on a paused loop holds under the freeze-holds-dissolve
+ *    law (#806) — the line names the resume step.
+ */
+export function voiceMixStatus(mix, running) {
+  if (!mix) return null;
+  if (!mix.auto) {
+    const pct = Math.round((mix.t ?? 0) * 100);
+    return `Mix held at ${pct}% — ▶ finishes it, ✕ keeps the current voice, or scrub to 100% to land it now`;
+  }
+  if (!running) return 'Mix held — the loop is paused; resume with Space and the crossfade finishes';
+  return null;
+}
+
 export function useVoiceMixDriver() {
   useEffect(() => {
     let raf = 0;

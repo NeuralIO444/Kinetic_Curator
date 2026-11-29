@@ -157,6 +157,62 @@ export function findVoiceDef(id, userVoices) {
   return null;
 }
 
+/**
+ * #2508 — the landing, as a pure partial over state: the mix target becomes
+ * the committed state in one undo step. Shared by commitVoiceMix (the
+ * driver's t=1 landing) and setVoiceMixT (a hand scrub to the end of the
+ * road lands the same way — a scrubbed mix must never sit at 100% in limbo).
+ * Returns {} when there is nothing landable.
+ */
+export function landMixPartial(state) {
+  const mix = state.voiceMix;
+  if (!mix || !mix.to) return {};
+  const to = mix.to;
+  const next = { ...pushToUndo(state, true) };
+  next.layoutParams = { ...to.params };
+  // #1153 — an earned voice brings its tracks (PATTERN, FX, extra KC) back with it, as one whole-document undo
+  const ex = to.stack ? expandStack(to.stack) : null;
+  if (ex && ex.ok)
+    Object.assign(next, pushToUndo(state, true, UNDO_KIND_LAYERS), {
+      layers: ex.stack.layers,
+      activeLayerId: ex.stack.activeLayerId,
+      layerSnapshots: ex.stack.layerSnapshots,
+    });
+  // Voices are catalog-independent (freeform colors), so they always land
+  // as an override blob — unchanged from day one. A preset mix (#284-style
+  // "morph, don't cut") instead pairs a real catalog id: `to.paletteId` set
+  // means land clean (paletteId + no override, byte-identical colors to
+  // the blend's endpoint); left undefined, this is a no-op for voices.
+  if (to.paletteId) {
+    next.paletteId = to.paletteId;
+    next.paletteOverrides = null;
+    next.paletteLocks = {};
+  } else if (to.paletteId === undefined) {
+    next.paletteOverrides = {
+      bg: to.palette.bg,
+      ink: to.palette.ink,
+      swatches: [...to.palette.swatches],
+    };
+  }
+  // to.paletteId === null: the mix didn't touch color (a preset with no
+  // palette pairing) — leave paletteId/paletteOverrides exactly as they
+  // are, so a plain composition swap doesn't freeze the current colors
+  // into a stray override.
+  const toAssets = to.assets === 'all' || !Object.values(to.assets || {}).some(Boolean) ? 'all' : to.assets;
+  if (toAssets === 'all') {
+    // #2522 — 'all' over a null/empty live map stays null (the resolver's "everything"); {} would be an empty whitelist.
+    const keys = Object.keys(state.enabledAssets || {});
+    next.enabledAssets = keys.length ? Object.fromEntries(keys.map((k) => [k, true])) : null;
+  } else {
+    next.enabledAssets = { ...to.assets };
+  }
+  // A user voice captured while on the cellular engine restores its grid.
+  if (to.params.mode === 'ca' && !state.caGrid) next.caGrid = createGrid(40, 28, state.seed);
+  next.voiceMix = null;
+  next.activeVoiceId = mix.targetVoiceId || null;
+  return next;
+}
+
 export const createVoiceSlice = (set) => ({
   userVoices: readStored(),
   /** null | { from, to, t, durationMs, auto, startedAt, presentedAt, targetVoiceId, targetName } */
@@ -199,12 +255,27 @@ export const createVoiceSlice = (set) => ({
       };
     }),
 
-  /** Scrub the MIX position by hand — pauses the auto-advance. */
+  /**
+   * Scrub the MIX position by hand — pauses the auto-advance.
+   * #2508 — the ends of the road resolve the mix instead of leaving it in
+   * limbo: scrubbing to 1 lands the target (the same one-undo-step landing
+   * as the driver's commit), and scrubbing back to 0 bails out to the
+   * committed state (the same result as ✕). A mid-road scrub still holds
+   * exactly where the hand leaves it — the scrub-hold law stands; what
+   * changed is that the bar now says so (MixBar's status line) and the
+   * road's ends are exits, not shelves.
+   */
   setVoiceMixT: (t) =>
     set((state) => {
       const mix = state.voiceMix;
       if (!mix) return {};
       const nt = Math.min(1, Math.max(0, Number(t) || 0));
+      if (nt >= 1) {
+        const landed = landMixPartial(state);
+        // A mix with nothing landable must still not sit at 100%: bail.
+        return Object.keys(landed).length ? landed : { voiceMix: null, activeVoiceId: null };
+      }
+      if (nt <= 0) return { voiceMix: null, activeVoiceId: null };
       if (Math.abs(nt - mix.t) < 0.001) return {};
       return { voiceMix: { ...mix, t: nt, auto: false } };
     }),
@@ -253,55 +324,7 @@ export const createVoiceSlice = (set) => ({
    * Land the mix: the target becomes the committed state in one undo step.
    * Called by the driver at t=1.
    */
-  commitVoiceMix: () =>
-    set((state) => {
-      const mix = state.voiceMix;
-      if (!mix || !mix.to) return {};
-      const to = mix.to;
-      const next = { ...pushToUndo(state, true) };
-      next.layoutParams = { ...to.params };
-      // #1153 — an earned voice brings its tracks (PATTERN, FX, extra KC) back with it, as one whole-document undo
-      const ex = to.stack ? expandStack(to.stack) : null;
-      if (ex && ex.ok)
-        Object.assign(next, pushToUndo(state, true, UNDO_KIND_LAYERS), {
-          layers: ex.stack.layers,
-          activeLayerId: ex.stack.activeLayerId,
-          layerSnapshots: ex.stack.layerSnapshots,
-        });
-      // Voices are catalog-independent (freeform colors), so they always land
-      // as an override blob — unchanged from day one. A preset mix (#284-style
-      // "morph, don't cut") instead pairs a real catalog id: `to.paletteId` set
-      // means land clean (paletteId + no override, byte-identical colors to
-      // the blend's endpoint); left undefined, this is a no-op for voices.
-      if (to.paletteId) {
-        next.paletteId = to.paletteId;
-        next.paletteOverrides = null;
-        next.paletteLocks = {};
-      } else if (to.paletteId === undefined) {
-        next.paletteOverrides = {
-          bg: to.palette.bg,
-          ink: to.palette.ink,
-          swatches: [...to.palette.swatches],
-        };
-      }
-      // to.paletteId === null: the mix didn't touch color (a preset with no
-      // palette pairing) — leave paletteId/paletteOverrides exactly as they
-      // are, so a plain composition swap doesn't freeze the current colors
-      // into a stray override.
-      const toAssets = to.assets === 'all' || !Object.values(to.assets || {}).some(Boolean) ? 'all' : to.assets;
-      if (toAssets === 'all') {
-        // #2522 — 'all' over a null/empty live map stays null (the resolver's "everything"); {} would be an empty whitelist.
-        const keys = Object.keys(state.enabledAssets || {});
-        next.enabledAssets = keys.length ? Object.fromEntries(keys.map((k) => [k, true])) : null;
-      } else {
-        next.enabledAssets = { ...to.assets };
-      }
-      // A user voice captured while on the cellular engine restores its grid.
-      if (to.params.mode === 'ca' && !state.caGrid) next.caGrid = createGrid(40, 28, state.seed);
-      next.voiceMix = null;
-      next.activeVoiceId = mix.targetVoiceId || null;
-      return next;
-    }),
+  commitVoiceMix: () => set((state) => landMixPartial(state)),
 
   /**
    * The + chip: capture the current live state as a new user voice.

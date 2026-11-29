@@ -18,7 +18,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { useStore } from '../state/store.js';
 import { loopClock } from '../gl/loopClock.js';
-import { mixCeilingHit, MIX_WALL_CEILING_FACTOR } from './useVoiceMixDriver.js';
+import { mixCeilingHit, MIX_WALL_CEILING_FACTOR, voiceMixStatus } from './useVoiceMixDriver.js';
 
 const S = () => useStore.getState();
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -199,5 +199,29 @@ assert.match(liveLoop, /getPresentedMs: \(\) => presentedMs/, 'liveLoop exposes 
 
 const loopClockSrc = read('../gl/loopClock.js');
 assert.match(loopClockSrc, /presentedMs: 0/, 'loopClock mirrors presentedMs');
+
+// ── #2508: a mix that is not advancing explains itself ─────────────────
+// The B19 limbo: a mix standing at 50% for minutes with no prompt. The
+// scrub-hold and freeze-hold laws still hold the mix — but the bar now
+// carries a status line naming why it stands and how it resolves.
+{
+  assert.strictEqual(voiceMixStatus(null, true), null, 'no mix: no status');
+  assert.strictEqual(voiceMixStatus({ auto: true, t: 0.4 }, true), null, 'an advancing mix needs no explanation');
+  const held = voiceMixStatus({ auto: true, t: 0.4 }, false);
+  assert.ok(
+    held && held.includes('paused') && held.includes('Space'),
+    'a held auto mix names the pause and the resume step',
+  );
+  const scrubbed = voiceMixStatus({ auto: false, t: 0.5 }, true);
+  assert.ok(scrubbed && scrubbed.includes('50%'), 'a scrubbed mix names its position');
+  assert.ok(scrubbed.includes('100%'), 'a scrubbed mix names the scrub-to-land exit');
+  assert.ok(scrubbed.includes('✕'), 'a scrubbed mix names the cancel exit');
+  const scrubbedHeld = voiceMixStatus({ auto: false, t: 0.25 }, false);
+  assert.ok(scrubbedHeld && scrubbedHeld.includes('25%'), 'the scrub explanation wins while scrubbed, paused or not');
+  const mixBar = read('../panels/layout/MixBar.jsx');
+  assert.match(mixBar, /voiceMixStatus\(voiceMix, running\)/, 'MixBar renders the status helper');
+  assert.match(mixBar, /className="mix-status"/, 'MixBar carries the status line element');
+  console.log('useVoiceMixDriver.selfcheck: #2508 held/scrubbed mixes explain themselves');
+}
 
 console.log('useVoiceMixDriver.selfcheck: bounded crawl pinned (healthy / crawl / held)');

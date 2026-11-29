@@ -28,11 +28,13 @@ export function BatchEditionBlock({
   // #569 — batch settles on frame advance; a paused loop never advances,
   // so the run hangs ~12s then fails generic. Refuse with a reason instead.
   const running = useStore((s) => s.running);
-  const batchGate = canStartBatch({ running, rendering, accumOn });
+  // #2508 — the gate names the render actually in flight, not just "batch".
+  const renderKind = useStore((s) => s.renderKind);
+  const batchGate = canStartBatch({ running, rendering, renderKind, accumOn });
 
   const runBatch = async () => {
     if (rendering) return;
-    setRendering(true);
+    setRendering(true, 'batch');
     cancelBatchRef.current = false;
     setBatchProgress({ done: 0, total: batchCount, seed });
 
