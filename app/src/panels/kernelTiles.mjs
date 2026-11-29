@@ -6,7 +6,9 @@
 // edits; this seam (not the JSX) is what the node selfcheck covers, so the
 // claim is tested, not asserted.
 //
-// Tile descriptor: { id, family, face, tier, reads, writes, decl }.
+// Tile descriptor: { id, name, family, face, tier, reads, writes, decl }.
+// `name` is the module's full id (#2507, stress B4): the tile shows it on
+// the button itself, so the full name is never only in the probe line.
 // `face` is the ≤4-char deadpan face (KC-1 DS: deadpan copy on controls);
 // `decl` is the frozen registry entry — its `create` is how the probe
 // instantiates the module, so the panel never imports a constructor
@@ -32,6 +34,7 @@ export function tileRowsFor(registries) {
   for (const reg of registries) {
     const tiles = reg.all().map((d) => ({
       id: d.id,
+      name: d.id,
       family: d.family,
       face: tileFace(d.id),
       tier: d.costTier,

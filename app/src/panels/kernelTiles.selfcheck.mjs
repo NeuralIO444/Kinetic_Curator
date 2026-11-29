@@ -6,6 +6,7 @@
 // the direct constructors (the laws hold).
 
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { createRegistry } from '../engine/kernel/registry.js';
 import { FIELDS } from '../engine/kernel/field/registry.js';
 import { WEATHER } from '../engine/kernel/weather/registry.js';
@@ -42,6 +43,39 @@ import { tileFace, tileRowsFor, registryTileRows, registryCounts, probeField } f
   }
   const faces = row.tiles.map((t) => t.face);
   assert.strictEqual(new Set(faces).size, faces.length, `faces must be unique: ${faces}`);
+}
+
+// --- #2507 (stress B4): the full name is on the button itself ---
+{
+  const rows = registryTileRows();
+  const filed = {
+    constant: 'CONS',
+    ca: 'CA',
+    noise: 'NOIS',
+    scent: 'SCEN',
+    quadtree: 'QUAD',
+    attractor: 'ATTR',
+    nodes: 'NODE',
+  };
+  for (const row of rows) {
+    for (const t of row.tiles) {
+      assert.strictEqual(t.name, t.id, `${t.id}: tile carries its full name for the button itself`);
+      assert.ok(t.name.length > t.face.length || t.id === 'ca', `${t.id}: full name is longer than its face`);
+    }
+  }
+  const fieldRow = rows.find((r) => r.family === 'field');
+  for (const [id, face] of Object.entries(filed)) {
+    const t = fieldRow.tiles.find((x) => x.id === id);
+    assert.ok(t, `${id}: filed module is on the roster`);
+    assert.strictEqual(t.face, face, `${id}: face unchanged`);
+    assert.strictEqual(t.name, id, `${id}: button name is the full module name, not ${face}`);
+  }
+  // The panel renders the name inside the button (not only in the probe
+  // line below, and not only in a tooltip/aria attribute).
+  const panel = readFileSync(new URL('./KernelPanel.jsx', import.meta.url), 'utf8');
+  const button = panel.slice(panel.indexOf('<button'), panel.indexOf('</button>'));
+  assert.match(button, /kernel-tile-name[^>]*>\{t\.name\}/, 'the button itself renders the full name');
+  assert.match(button, /aria-label=\{`[^`]*\$\{t\.name\}/, 'the accessible name carries the full name too');
 }
 
 // --- empty registries render no row: no tile, no crash ---
