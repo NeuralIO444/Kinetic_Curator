@@ -19,7 +19,8 @@ import { createPerformanceRecorder } from './performanceFile.mjs';
 import { replayInputs } from '../engine/kernel/replay/inputLog.js';
 import { createFigureBirths, checkFigureBirthsSnapshot, FIGURE_BIRTHS_MAX } from '../engine/figureBirths.mjs';
 import { buildSceneContract } from './sceneContract.js';
-import { BEAT_SECONDS } from '../engine/creatureRig.js';
+import { BEAT_SECONDS, sanitizeRig } from '../engine/creatureRig.js';
+import { beastTile, dealBeastMeasures } from '../engine/beastTile.js';
 import { assembleCreature, creatureTile } from '../engine/creatureAssembler.js';
 import { sanitizeOverlay } from '../assets/overlay.js';
 import { ASSETS } from '../data/assets/index.js';
@@ -97,7 +98,7 @@ const input = (f, pool) => ({
   paletteOverrides: null,
   userPalettes: [],
   caGrid: null,
-  enabledAssets: pool.length ? { [tile.id]: true, org_blob_01: true, geo_tri_02: true } : null,
+  enabledAssets: pool.length ? { [pool[0].id]: true, org_blob_01: true, geo_tri_02: true } : null,
   assetWeightOverrides: {},
   customAssets: pool,
   lockedParams: {},
@@ -328,6 +329,60 @@ ok('frozen at a birth frame = the exact rest pose; an ungated tile never births'
     assert.equal(getLastFigureBirths(), null, `frame ${f}: no gate, no publication`);
   }
   r2.dispose();
+});
+
+ok('resolver: a stray look on a beast or a mobile never births — the fold gate is the tree-rig gate', () => {
+  // the overlay door keeps a valid look on ANY wet-lab creature record, beasts and mobiles included —
+  // the fold's standing gate must refuse them itself (the expansion's gate already does), or a stray
+  // look alone would publish births for a tile the figure devices will never dress.
+  const [strayBeast] = sanitizeOverlay([{ ...beastTile(dealBeastMeasures(7, 0)), look: tile.look }]);
+  assert.ok(
+    strayBeast && strayBeast.look && sanitizeRig(strayBeast.rig)?.linkage,
+    'fixture: a beast tile carrying a stray valid look',
+  );
+  const strayMobile = {
+    ...tile,
+    rig: {
+      figure: 'mobile',
+      body: 'geo_circle_01',
+      bones: [
+        {
+          id: 'l0.0',
+          role: 'limb',
+          chain: 0,
+          parent: null,
+          x: 34,
+          y: 58,
+          angle: 96,
+          len: 18,
+          motion: { source: 'kineme:rock' },
+        },
+        {
+          id: 'l0.1',
+          role: 'limb',
+          chain: 0,
+          parent: 'l0.0',
+          x: 0,
+          y: 0,
+          angle: -14,
+          len: 13,
+          motion: { source: 'kineme:bob' },
+        },
+      ],
+    },
+  };
+  assert.equal(sanitizeRig(strayMobile.rig)?.figure, 'mobile', 'fixture: a mobile tile carrying the valid look');
+  for (const [name, stray] of [
+    ['beast', strayBeast],
+    ['mobile', strayMobile],
+  ]) {
+    const r = createLiveResolver();
+    for (let f = 0; f < 40; f++) {
+      r.resolveLayers(input(f, [stray]));
+      assert.equal(getLastFigureBirths(), null, `${name} frame ${f}: no tree rig, no publication`);
+    }
+    r.dispose();
+  }
 });
 
 console.log(`figureBirths.selfcheck: ${n} checks passed`);

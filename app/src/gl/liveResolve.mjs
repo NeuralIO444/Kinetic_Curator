@@ -105,7 +105,7 @@ import { constructPieceItems } from '../engine/constructStage.js'; // #2327: a c
 import { gaitStageOptionsFor } from '../engine/gaitStage.js'; // #2329: a construct's assigned gait moves its pieces
 import { createGaitBlend, checkBlendSnapshot } from '../engine/gaitBlend.js'; // #2329 follow-up: a gait swap eases over one beat
 import { createFigureBirths, checkFigureBirthsSnapshot } from '../engine/figureBirths.mjs'; // #2568 slice 5: the birth-beat fold
-import { sanitizeFigureLook, sanitizeRig } from '../engine/creatureRig.js'; // #2568 slice 5: the figure gate, for the fold's standing read
+import { sanitizeFigureLook, sanitizeRig, isFigureTreeRig } from '../engine/creatureRig.js'; // #2568 slice 5: the figure gate, for the fold's standing read
 import { createGaitBreakup, checkBreakSnapshot } from '../engine/gaitBreakup.js'; // #2330: the field breaks a construct up; its gait says how
 
 // #1982 — the kana stamps are catalogue members for the census and the stage
@@ -541,7 +541,10 @@ export function createLiveResolver() {
               a.category === 'creature' &&
               a.source === 'wetlab' &&
               sanitizeFigureLook(a.look) &&
-              sanitizeRig(a.rig),
+              // #2568 QA fix 2 — the tree-rig half of the gate, shared with the expansion
+              // (creatureRig's isFigureTreeRig): a beast or a mobile carrying a stray valid
+              // look never enters the standing set, so it never publishes a birth.
+              isFigureTreeRig(sanitizeRig(a.rig)),
           )
           .map((a) => String(a.id)),
       );

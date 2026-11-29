@@ -293,6 +293,15 @@ const FIGURE_LOOK_IDS = new Set(COMPOSITION_PRESETS.map((p) => p.id));
 /** The figure gate's door: a LOOK gene value that names a real deck entry, or null (the gate stays shut). */
 export const sanitizeFigureLook = (raw) => (typeof raw === 'string' && FIGURE_LOOK_IDS.has(raw) ? raw : null);
 
+/**
+ * #2568 QA fix 2 — the figure gate's rig half, ONE definition for every consumer: the rig must be a
+ * TREE rig. A beast (its sanitized rig carries `linkage`) or a mobile (its carries `figure: 'mobile'`)
+ * is never figure-gated, however valid a stray look on its record is. Takes the SANITIZED rig
+ * (sanitizeRig's output). Consumers: the expansion's figTreeRigOf below and the resolver fold's
+ * standing gate (liveResolve's figureGateIdsOf) — the exclusion lives here and nowhere else.
+ */
+export const isFigureTreeRig = (rig) => !!(rig && !rig.linkage && rig.figure !== 'mobile');
+
 const normHex = (raw) => {
   if (typeof raw !== 'string') return null;
   const h = raw.trim().toLowerCase();
@@ -1108,10 +1117,11 @@ export function expandCreatureInstances(
   // expansion, and a stray valid look/ornament on such an entry (they survive the overlay door, which keeps
   // them on any wet-lab creature record) must not open the gate. Every figure device below — ink, grading,
   // ground, ornament, hero scale, the birth beat, and (through heroIt) the pull sampler's tile — is keyed on
-  // these two accessors, so the tree-rig check lives here, at the gate itself, and nowhere else needs one.
+  // these two accessors. The tree-rig test itself is the shared isFigureTreeRig (above), whose only other
+  // consumer is the resolver fold's standing gate (liveResolve's figureGateIdsOf) — one definition, both gates.
   const figTreeRigOf = (id) => {
     const rig = rigOf(id);
-    return rig && !rig.linkage && rig.figure !== 'mobile' ? rig : null;
+    return isFigureTreeRig(rig) ? rig : null;
   };
   const figLookOf = (id) => {
     const rec = overlayById.get(id);
