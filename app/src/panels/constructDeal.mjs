@@ -28,6 +28,16 @@ export {
 /** The line KIN shows when no style is in play (§13.2). */
 export const TOO_FEW_LINE = `KEEP ${CONSTRUCT_FLOOR} SHAPES OF ONE STYLE`;
 
+/**
+ * #2568 Q6 — the line the SHAPE strip's shelf area shows while no style is in play: constructs are
+ * built from the shelf the artist is standing at, so that is where the path is named. Plain UI
+ * chrome in the WetLab (not stage text); the floor law is untouched — the shelf still starts empty.
+ */
+export const SHELF_CONSTRUCT_LINE = `constructs are built from this shelf — keep ${CONSTRUCT_FLOOR} shapes of one style and they can deal`;
+
+/** The shelf's construct line for a shelf: the line while no style is in play, else null (the line is gone). */
+export const shelfConstructLine = (shelf) => (constructStylesInPlay(shelf).length ? null : SHELF_CONSTRUCT_LINE);
+
 /** One KIN press: recipes from one style's kept shapes. `ctx` = { shelf, findAsset, assetAttach }. */
 export function constructKinPress({ scope, seed, press, ctx }) {
   return kineticPress(constructAdapter, {
