@@ -11,8 +11,14 @@ import { TeaMatrix } from '../build/te/TeaMatrix.jsx';
 import { emit, Events } from '../../composition/eventBus.js';
 import { useLongPress } from '../../hooks/useLongPress.js';
 import { HeroesRow } from './ShiftRows.jsx';
+import { useStore } from '../../state/store.js';
+import { pendingMotionId } from '../../state/pendingTiles.mjs';
 
 export function MotionShelf({ layoutParams }) {
+  // #2493 slice 2 — same pending mark as the layout tiles: while a MOTION
+  // dissolve is in flight the target chip wears it, and the lit chip keeps
+  // naming the committed motion until the commit lands.
+  const pendingId = useStore((s) => pendingMotionId(s));
   const [shiftOpen, setShiftOpen] = useState(false);
   const press = useLongPress(() => setShiftOpen((o) => !o));
   return (
@@ -24,6 +30,7 @@ export function MotionShelf({ layoutParams }) {
         <TeaMatrix
           ariaLabel="Motion"
           value={MOTION_MODES.find((m) => isMotionActive(layoutParams, m))?.id}
+          pendingId={pendingId}
           onChange={(id) => emit(Events.MOTION_LOAD, { id })}
           options={MOTION_MODES.map((m) => ({
             id: m.id,
