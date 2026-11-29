@@ -79,7 +79,9 @@ const soloContract = (tile, doc = {}) =>
       },
     ],
   });
-const partsOf = (c, key = 'C') => c.instances.filter((i) => i.key.startsWith(`${key}#`));
+// #2568 slices 3–4 — a part's key is exactly `<tile>#<boneId>`; the figure ground (`#ground`) and the
+// ornament satellites (`#<boneId>s<i>`) ride the same prefix but are not parts and carry no bone kineme
+const partsOf = (c, key = 'C') => c.instances.filter((i) => new RegExp(`^${key}#(?:h|l\\d\\.\\d)$`).test(i.key));
 
 // line_squiggle_03: baked regions with a family-default assignment (rm-000000-4-4 -> bend)
 const SQUIGGLE = 'line_squiggle_03';

@@ -365,11 +365,27 @@ ok('#2568: the figure presentation shed predicates — ornament on the shallow r
   // ground mirrors regionCollapseShed's shape: the ornament rung PLUS a deeper cut — ornament always goes first
   assert.equal(figureGroundShed(null), false);
   assert.equal(figureGroundShed({}), false);
-  assert.equal(figureGroundShed({ perfTier1: true, quality: 'performance' }), false, 'the shallow rung keeps the ground');
+  assert.equal(
+    figureGroundShed({ perfTier1: true, quality: 'performance' }),
+    false,
+    'the shallow rung keeps the ground',
+  );
   assert.equal(figureGroundShed({ assetThin: true }), false, 'a deeper cut alone sheds nothing');
-  assert.equal(figureGroundShed({ perfTier1: true, quality: 'performance', assetThin: true }), true, 'thinning sheds the ground');
-  assert.equal(figureGroundShed({ perfTier1: true, quality: 'performance', perfClamp: true }), true, 'the clamp sheds the ground');
-  assert.equal(figureGroundShed({ perfTier1: true, quality: 'performance', slowRender: true }), true, 'the freeze sheds the ground');
+  assert.equal(
+    figureGroundShed({ perfTier1: true, quality: 'performance', assetThin: true }),
+    true,
+    'thinning sheds the ground',
+  );
+  assert.equal(
+    figureGroundShed({ perfTier1: true, quality: 'performance', perfClamp: true }),
+    true,
+    'the clamp sheds the ground',
+  );
+  assert.equal(
+    figureGroundShed({ perfTier1: true, quality: 'performance', slowRender: true }),
+    true,
+    'the freeze sheds the ground',
+  );
 });
 
 console.log(`sceneContract.selfcheck: OK (${n} cases)`);

@@ -376,6 +376,67 @@ export function figureInkFamily(look, family, palette) {
   }
   return { body: body.hex, head: head.hex, limb: limb.hex };
 }
+// ─── #2568 slice 4 — ORNAMENT DENSITY ───────────────────────────────────────────────────────────────────
+// Bounded satellite marks along the bones, dealt from the same pile, wearing the figure's ink. The count
+// is hereditary (ruling 4): it is a pure function of the creature's own GENOME — the canonical genome
+// (every gene's family, id, value and source, in record order) is hashed and binned into the band below,
+// so bred and mutated records, whose genomes differ from their founders', carry their own density, and
+// two records with the same genome always carry the same count. The count rides the tile as a second
+// gated field (`ornament`, stamped by creatureTile, re-validated at the overlay door exactly like
+// `look`); the expansion reads it only on a figure-gated tile — the count channel belongs to the figure
+// gate, so a tile without `look` is ungated for every device, and a tile without either field (every
+// pre-#2568 take) expands byte-identically.
+/** A satellite's size along its bone: graded small — well below the tip fill (PART_FILL_TIP_MIN 1.4). */
+export const ORNAMENT_FILL = 0.55;
+/** The ruled band the genome derivation lands in: spare genomes stay spare, dense ones stay bounded. */
+export const ORNAMENT_COUNT_MIN = 2;
+export const ORNAMENT_COUNT_MAX = 10;
+/** At most this many satellites on one figure, however the count was stamped (the door's bound too). */
+export const ORNAMENT_PER_FIGURE_MAX = 12;
+/** At most this many satellites across one whole expansion — the stage's item budget stays honest. */
+export const ORNAMENT_STAGE_MAX = 96;
+/** The ornament count's door: a bounded non-negative integer, or null (the channel stays shut). */
+export const sanitizeFigureOrnament = (raw) =>
+  Number.isInteger(raw) && raw >= 0 && raw <= ORNAMENT_PER_FIGURE_MAX ? raw : null;
+/** The derivation: a pure function of the canonical genome, binned into [ORNAMENT_COUNT_MIN, ORNAMENT_COUNT_MAX]. */
+export function ornamentCountForGenome(genome) {
+  if (!Array.isArray(genome) || !genome.length) return null;
+  const text = genome
+    .map((g) =>
+      g && typeof g === 'object' ? `${g.family}.${g.id}=${JSON.stringify(g.value ?? null)}@${g.source}` : '',
+    )
+    .join('|');
+  if (!text) return null;
+  return ORNAMENT_COUNT_MIN + Math.floor(u01(`fig-orn-count|${text}`) * (ORNAMENT_COUNT_MAX - ORNAMENT_COUNT_MIN + 1));
+}
+/** A record's ornament count, read off its genome (null when the record carries no genome). */
+export const figureOrnamentCount = (record) => (record ? ornamentCountForGenome(record.genome) : null);
+
+/**
+ * One satellite as an instance: seeded along its bone (a fraction between joint and tip, a small seeded
+ * lateral offset), its box spanning ORNAMENT_FILL of the bone's length, its "up" along the bone — a small
+ * sibling of placePart, riding the same tile transform.
+ */
+function placeOrnament(it, p, asset, glow, co, si, flip, j, frac, lat) {
+  const th = rad(p.angle);
+  const px = p.x + Math.cos(th) * p.len * frac - Math.sin(th) * lat;
+  const py = p.y + Math.sin(th) * p.len * frac + Math.cos(th) * lat;
+  const lx = (px - 50) * it.scaleX;
+  const ly = (py - 50) * it.scaleY;
+  const s = (p.len * ORNAMENT_FILL) / 100;
+  return {
+    ...it,
+    asset,
+    opacity: r3(it.opacity * glow),
+    key: `${it.key}#${p.id}s${j}`,
+    x: r3(it.x + lx * co - ly * si),
+    y: r3(it.y + lx * si + ly * co),
+    scaleX: r3(Math.abs(it.scaleX) * s * flip),
+    scaleY: r3(it.scaleY * s),
+    rotation: r3(it.rotation + flip * (p.angle + 90)),
+  };
+}
+
 /** The shimmer's depth: at most this much opacity dips at the trough (subtle — ruling 4). */
 export const SHIMMER_DEPTH = 0.12;
 /**
@@ -873,6 +934,8 @@ function placeMark(it, m, i, glow, co, si, flip) {
  *   keeps exactly its Stage A behaviour. Absent → no ground, exactly as before.
  *   figureGroundShed = #2568 slice 3: the Governor's deeper presentation rung, computed by the seam
  *   (sceneContract's figureGroundShed) — the ground is gone, the figure stands on ink + grading.
+ *   figureOrnamentShed = #2568 slice 4: the Governor's shallower presentation rung (sceneContract's
+ *   figureOrnamentShed) — ornament sheds BEFORE the ground, so under it the ground may still stand.
  *   pullField = #2178: the ferrofluid's published read for this frame ({ density, magnets, pull,
  *   aspectHW, W, H } — engine/dishFluidPull.mjs's field), handed in by the seam from the resolver's
  *   plan. Per placed tile it becomes a pullSampler for poseFigure (tilePullSampler above); absent,
@@ -946,6 +1009,7 @@ export function expandCreatureInstances(
     figurePalettes = null,
     figureStage = false,
     figureGroundShed = false,
+    figureOrnamentShed = false,
   } = {},
 ) {
   if (!overlayById) return instances;
@@ -976,6 +1040,11 @@ export function expandCreatureInstances(
     const rec = overlayById.get(id);
     return rec && rec.category === 'creature' && rec.source === 'wetlab' ? sanitizeFigureLook(rec.look) : null;
   };
+  // #2568 slice 4 — the ornament count channel, read off the tile entry exactly like the gate beside it
+  const figOrnamentOf = (id) => {
+    const rec = overlayById.get(id);
+    return rec && rec.category === 'creature' && rec.source === 'wetlab' ? sanitizeFigureOrnament(rec.ornament) : null;
+  };
   const figPaletteOf = (it) => {
     if (figurePalettes && typeof figurePalettes.get === 'function') {
       const pal = sanitizeFigurePalette(figurePalettes.get(it.layer));
@@ -996,6 +1065,7 @@ export function expandCreatureInstances(
   const gait = gaitFor(face);
   const variety = varietyFor(davis);
   const out = [];
+  let stageOrnamentUsed = 0; // #2568 slice 4 — the per-stage ornament cap, spent in instance order
   for (const it of instances) {
     const rig = rigOf(it.asset);
     if (!rig) {
@@ -1124,10 +1194,53 @@ export function expandCreatureInstances(
       figureStage && !figureGroundShed && figPal && figPal.bg
         ? placeGround(it, figureFootprintRadius(rig), figPal.bg, flip)
         : null;
+    // #2568 slice 4 — the ornament: satellites along the bones, dealt from the same pile through the
+    // same deal machinery under their own hand (`${hand}|orn`, a running index), wearing the limb role's
+    // ink. The count is the tile's genome channel, capped per figure and per stage (spent in instance
+    // order — when the stage cap is hit, later figures simply get fewer, then none). Figure-gated (the
+    // count channel belongs to the `look` gate), figure-stage only, and shed on the SHALLOWER rung —
+    // before the ground. The count is spread over the bones in rig order, the remainder to the earlier
+    // bones; each satellite sits at a seeded fraction along its bone with a small seeded lateral offset.
+    const ornaments = [];
+    const ornCount = figLook ? figOrnamentOf(it.asset) : null;
+    if (figureStage && !figureOrnamentShed && ornCount) {
+      const budget = Math.min(ornCount, ORNAMENT_PER_FIGURE_MAX, ORNAMENT_STAGE_MAX - stageOrnamentUsed);
+      const nb = pose.length;
+      let ornIndex = 0;
+      for (let bi = 0; bi < nb && ornaments.length < budget; bi++) {
+        const k = Math.floor(budget / nb) + (bi < budget % nb ? 1 : 0);
+        const p = pose[bi];
+        const bone = rig.bones.find((b) => b.id === p.id);
+        for (let j = 0; j < k; j++) {
+          const frac = (j + 0.5 + (u01(`fig-orn-f|${hand}|${p.id}|${j}`) - 0.5) * 0.6) / k;
+          const lat = (u01(`fig-orn-l|${hand}|${p.id}|${j}`) - 0.5) * 0.44 * p.len;
+          const placed = placeOrnament(
+            figIt,
+            p,
+            dealPart(pile, seed, `${hand}|orn`, bone, variety, ornIndex, roleDeal),
+            glow,
+            co,
+            si,
+            flip,
+            j,
+            frac,
+            lat,
+          );
+          ornaments.push({
+            role: p.role,
+            inst: outfit ? { ...placed, tint: outfit.limb, accent: outfit.body } : placed,
+          });
+          ornIndex++;
+        }
+      }
+      stageOrnamentUsed += ornaments.length;
+    }
     if (ground) out.push(ground);
     for (const p of parts) if (p.role === 'limb') out.push(p.inst);
+    for (const o of ornaments) if (o.role === 'limb') out.push(o.inst);
     out.push(body);
     for (const p of parts) if (p.role === 'head') out.push(p.inst);
+    for (const o of ornaments) if (o.role === 'head') out.push(o.inst);
   }
   return out;
 }

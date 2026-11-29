@@ -34,6 +34,14 @@ import {
   BEAST_TRACE_MARK,
   GROUND_HALO,
   figureFootprintRadius,
+  sanitizeFigureOrnament,
+  ornamentCountForGenome,
+  figureOrnamentCount,
+  ORNAMENT_FILL,
+  ORNAMENT_COUNT_MIN,
+  ORNAMENT_COUNT_MAX,
+  ORNAMENT_PER_FIGURE_MAX,
+  ORNAMENT_STAGE_MAX,
   PART_FILL_HEAD,
   PART_FILL_ROOT,
   PART_FILL_TAPER,
@@ -43,6 +51,7 @@ import {
   HEAD_LEN,
 } from './creatureRig.js';
 import { assembleCreature, creatureTile, creatureTileId } from './creatureAssembler.js';
+import { breedCreature } from './creatureBreed.js';
 import { beastTile, dealBeastMeasures } from './beastTile.js';
 import { resolvePalette } from '../data/palettes.js';
 import { sketchInstancesAt } from '../components/cultivate.model.mjs';
@@ -178,7 +187,10 @@ const contract = (doc = {}, its = items()) =>
     doc: { seed: 7, customAssets: [tile], ...doc },
     resolvedLayers: [{ id: 'L', isFx: false, items: its }],
   });
-const partsOf = (c, key = 'a') => c.instances.filter((i) => i.key.startsWith(`${key}#`));
+// #2568 slices 3–4 — a PART's key is exactly `<tile>#<boneId>`; the ground (`#ground`) and the ornament
+// satellites (`#<boneId>s<i>`) ride the same prefix but are not parts, and the part checks below pin parts
+const partsOf = (c, key = 'a') => c.instances.filter((i) => new RegExp(`^${key}#(?:h|l\\d\\.\\d)$`).test(i.key));
+const ornsOf = (out, key = 'a') => out.filter((i) => new RegExp(`^${key}#(?:h|l\\d\\.\\d)s\\d+$`).test(i.key));
 
 ok('process: the contract expands a placed creature into body + parts along its bones, and they move', () => {
   const c = contract({ kinemeTime: 0.4 });
@@ -297,10 +309,16 @@ ok('untouched: no creature tile → the identical contract; soloed → parts of 
   // the creature soloed — nothing else on stage: Davis deals from the shape the creature is made of
   const solo = items([['a', 220, 0]]).filter((i) => i.key === 'a');
   const alone = contract({ kinemeTime: 0.4 }, solo);
-  assert.equal(alone.instances.length, 1 + rig.bones.length, 'soloed: body + parts');
+  // #2568 slice 4 re-pin (cause: the seam's figure-stage opt is on and the fixture tile carries its
+  // ornament channel, so the soloed figure also deals its satellites — from its own body shape, like its parts)
+  assert.equal(alone.instances.length, 1 + rig.bones.length + tile.ornament, 'soloed: body + parts + ornament');
   assert.ok(
     partsOf(alone).every((p) => p.asset === body.id),
     'parts of its own body shape',
+  );
+  assert.ok(
+    ornsOf(alone.instances).every((p) => p.asset === body.id),
+    'ornament of its own body shape',
   );
   // a rig with no body to fall back on (a hand-built doc) is the body alone
   const orphan = { ...tile, rig: { ...tile.rig, body: '' } };
@@ -632,7 +650,9 @@ ok('ground: one bg disc beneath the whole figure at the halo footprint, figure-s
   const order = staged.map((i) => i.key);
   assert.ok(
     order.indexOf('a#ground') < order.indexOf('a') &&
-      staged.every((i) => !i.key.includes('#') || i.key === 'a#ground' || order.indexOf('a#ground') < order.indexOf(i.key)),
+      staged.every(
+        (i) => !i.key.includes('#') || i.key === 'a#ground' || order.indexOf('a#ground') < order.indexOf(i.key),
+      ),
     'drawn before the body and every part — beneath the whole figure',
   );
   // without the figure-stage opt (every direct caller, the WetLab miniature) there is no ground at all
@@ -654,32 +674,189 @@ ok('ground: the deeper shed rung removes it and the figure stands; frozen keeps 
   const shed = expandDirect(tile, { figureStage: true, figurePalette: pal, figureGroundShed: true });
   assert.ok(!shed.some((i) => i.key.includes('#ground')), 'shed: the ground is gone');
   assert.equal(
-    shed.filter((i) => i.key.includes('#')).length,
+    shed.filter((i) => /#(?:h|l\d\.\d)$/.test(i.key)).length,
     rig.bones.length,
     'shed: every part still stands (ink + grading carry it)',
   );
   const outfit = figureInkFamily(record.look, record.id, pal);
   assert.equal(shed.find((i) => i.key === 'a').tint, outfit.body, 'shed: the figure still wears its ink');
   const frozen = expandDirect(tile, { figureStage: true, figurePalette: pal, frozen: true });
-  assert.ok(frozen.some((i) => i.key === 'a#ground'), 'frozen: the ground stands (it is not motion)');
+  assert.ok(
+    frozen.some((i) => i.key === 'a#ground'),
+    'frozen: the ground stands (it is not motion)',
+  );
   // the contract seam sets the figure-stage opt: a dealt creature on a LOOK stage carries its field
   const c = buildSceneContract({
     doc: { seed: 7, customAssets: [tile] },
     resolvedLayers: [{ id: 'L', isFx: false, items: items(), palette: pal }],
   });
-  assert.ok(c.instances.some((i) => i.key === 'a#ground'), 'the seam lays the ground');
+  assert.ok(
+    c.instances.some((i) => i.key === 'a#ground'),
+    'the seam lays the ground',
+  );
   // the shallower rung (perfTier1 + performance) freezes the figure but the ground stands…
   const shallow = buildSceneContract({
     doc: { seed: 7, customAssets: [tile], perfTier1: true, quality: 'performance' },
     resolvedLayers: [{ id: 'L', isFx: false, items: items(), palette: pal }],
   });
-  assert.ok(shallow.instances.some((i) => i.key === 'a#ground'), 'shallow rung: the ground stands');
+  assert.ok(
+    shallow.instances.some((i) => i.key === 'a#ground'),
+    'shallow rung: the ground stands',
+  );
   // …the deeper rung is the collapse rung itself: the body alone, no ground, no parts
   const deep = buildSceneContract({
     doc: { seed: 7, customAssets: [tile], perfTier1: true, quality: 'performance', assetThin: true },
     resolvedLayers: [{ id: 'L', isFx: false, items: items(), palette: pal }],
   });
   assert.ok(!deep.instances.some((i) => i.key.includes('#')), 'deep rung: body alone — no ground, no parts');
+});
+
+// ── #2568 slice 4 — ornament density ──────────────────────────────────────────────────────────────
+const tileNoOrn = { ...tile };
+delete tileNoOrn.ornament;
+
+ok('ornament channel: the tile stamps its genome count; the overlay door validates it like the gate', () => {
+  assert.equal(tile.ornament, figureOrnamentCount(record), 'creatureTile stamps the genome-derived count');
+  assert.ok(tile.ornament >= ORNAMENT_COUNT_MIN && tile.ornament <= ORNAMENT_COUNT_MAX, 'in the ruled band');
+  assert.equal(ornamentCountForGenome(record.genome), tile.ornament, 'a pure function of the genome');
+  assert.equal(sanitizeFigureOrnament(0), 0);
+  assert.equal(sanitizeFigureOrnament(ORNAMENT_PER_FIGURE_MAX), ORNAMENT_PER_FIGURE_MAX);
+  assert.equal(sanitizeFigureOrnament(ORNAMENT_PER_FIGURE_MAX + 1), null, 'over the per-figure cap: refused');
+  assert.equal(sanitizeFigureOrnament(-1), null);
+  assert.equal(sanitizeFigureOrnament(2.5), null, 'an integer or nothing');
+  assert.equal(sanitizeFigureOrnament('3'), null);
+  const [dropped] = sanitizeOverlay([{ ...tile, ornament: 99 }]);
+  assert.ok(!('ornament' in dropped), 'a dishonest count is dropped at the door, never passed through');
+  const [zero] = sanitizeOverlay([{ ...tile, ornament: 0 }]);
+  assert.equal(zero.ornament, 0, 'a lawful zero survives the door');
+  const imp = { id: 'user:a', category: 'organic', source: 'overlay', svg: body.svg, ornament: 5 };
+  assert.ok(!('ornament' in sanitizeOverlay([imp])[0]), 'an ordinary import never carries the channel');
+});
+
+ok('ornament census: deterministic per genome, varies across genomes, bred records carry their own', () => {
+  const counts = [];
+  for (let s = 1; s <= 30; s++) {
+    const rec = assembleCreature({ assetId: body.id, points, seed: s });
+    const c = figureOrnamentCount(rec);
+    assert.ok(c >= ORNAMENT_COUNT_MIN && c <= ORNAMENT_COUNT_MAX, `seed ${s}: in band`);
+    assert.equal(figureOrnamentCount(assembleCreature({ assetId: body.id, points, seed: s })), c, 'deterministic');
+    counts.push(c);
+  }
+  assert.ok(new Set(counts).size >= 5, `the count varies across genomes (saw ${new Set(counts).size} distinct)`);
+  const parents = [101, 102, 103].map((s, i) =>
+    assembleCreature({ assetId: ['org_blob_01', 'geo_hex_01', 'flora_flower_01'][i], points, seed: s }),
+  );
+  const child = breedCreature(parents, 7);
+  assert.ok(child, 'a bred child assembles');
+  const cc = figureOrnamentCount(child);
+  assert.ok(cc >= ORNAMENT_COUNT_MIN && cc <= ORNAMENT_COUNT_MAX, 'the child’s count is in band');
+  assert.equal(figureOrnamentCount(breedCreature(parents, 7)), cc, 'the child’s count is deterministic per genome');
+  assert.equal(ornamentCountForGenome(null), null);
+  assert.equal(figureOrnamentCount({}), null, 'no genome, no count');
+});
+
+ok('ornament: satellites ride the bones in the ruled count, dealt from the pile, wearing limb ink', () => {
+  const pal = resolvePalette('praystation');
+  const outfit = figureInkFamily(record.look, record.id, pal);
+  const staged = expandDirect(tile, { figureStage: true, figurePalette: pal });
+  const orns = ornsOf(staged);
+  assert.equal(orns.length, tile.ornament, 'marks per dealt creature land on the stamped count (the ruled band)');
+  assert.deepEqual(expandDirect(tile, { figureStage: true, figurePalette: pal }), staged, 'deterministic');
+  assert.equal(new Set(staged.map((i) => i.key)).size, staged.length, 'every key unique');
+  for (const o of orns) {
+    assert.ok(STAGE.includes(o.asset), 'dealt from the same stage pile');
+    assert.equal(o.tint, outfit.limb, 'wears the limb role’s ink');
+    assert.equal(o.accent, outfit.body);
+    const bone = rig.bones.find((b) => o.key.startsWith(`a#${b.id}s`));
+    const fill = (Math.abs(o.scaleX) * 100) / (3 * bone.len);
+    assert.ok(near(fill, ORNAMENT_FILL, 0.01), `${o.key} graded small (${fill} ≈ ORNAMENT_FILL)`);
+    assert.ok(ORNAMENT_FILL < PART_FILL_TIP_MIN, 'below the tip fill');
+  }
+  const order = staged.map((i) => i.key);
+  const bodyAt = order.indexOf('a');
+  for (const o of orns) {
+    const at = order.indexOf(o.key);
+    assert.ok(order.indexOf('a#ground') < at, 'ornament rides above the ground');
+    assert.ok(
+      o.key.includes('#hs') ? at > bodyAt : at < bodyAt,
+      'limb satellites with the limb parts, head satellites with the head',
+    );
+  }
+  // the miniature path sets no figure-stage opt: its sketch gains neither ground nor ornament
+  const sketch = sketchInstancesAt(
+    { record, bodyAsset: body, stageIds: STAGE, overlay: [], seed: 7, palette: pal },
+    0.4,
+  );
+  assert.ok(
+    !sketch.some((i) => i.key.includes('#ground') || /s\d+$/.test(i.key)),
+    'the miniature keeps exactly its Stage A behaviour',
+  );
+});
+
+ok('ornament: shed removes ornament before ground; gate-off and channel-off expansions stay byte-identical', () => {
+  const pal = resolvePalette('praystation');
+  const ornShed = expandDirect(tile, { figureStage: true, figurePalette: pal, figureOrnamentShed: true });
+  assert.equal(ornsOf(ornShed).length, 0, 'the shallow rung: no ornament');
+  assert.ok(
+    ornShed.some((i) => i.key === 'a#ground'),
+    'the shallow rung: the ground still stands',
+  );
+  const groundShed = expandDirect(tile, { figureStage: true, figurePalette: pal, figureGroundShed: true });
+  assert.equal(ornsOf(groundShed).length, tile.ornament, 'the deeper rung alone: ornament still stands');
+  assert.ok(!groundShed.some((i) => i.key === 'a#ground'), 'the deeper rung: the ground is gone');
+  const both = expandDirect(tile, {
+    figureStage: true,
+    figurePalette: pal,
+    figureOrnamentShed: true,
+    figureGroundShed: true,
+  });
+  assert.ok(!both.some((i) => i.key.includes('#ground')) && ornsOf(both).length === 0, 'both rungs: neither device');
+  const frozen = expandDirect(tile, { figureStage: true, figurePalette: pal, frozen: true });
+  assert.equal(ornsOf(frozen).length, tile.ornament, 'frozen: ornament stands (it is not motion)');
+  // no figure-stage opt → nothing; channel absent → ground but no ornament; gate absent → the golden
+  assert.equal(ornsOf(expandDirect(tile, { figurePalette: pal })).length, 0, 'no opt, no ornament');
+  const noChannel = expandDirect(tileNoOrn, { figureStage: true, figurePalette: pal });
+  assert.equal(ornsOf(noChannel).length, 0, 'no channel, no ornament');
+  assert.ok(
+    noChannel.some((i) => i.key === 'a#ground'),
+    'no channel: the ground still lays',
+  );
+  assert.equal(
+    sha(expandDirect(tileNoLook, { figureStage: true, figurePalette: pal })),
+    TREE_GOLDEN,
+    'gate off (look stripped, channel still stamped) → the pre-#2568 golden, byte for byte',
+  );
+});
+
+ok('ornament: the per-stage cap holds at a full hand — later figures get fewer, then none', () => {
+  const pal = resolvePalette('praystation');
+  const copies = Array.from({ length: 60 }, (_, i) => gInst(tile.id, `c${i}`, 100 + i, 100, 1));
+  const map = new Map([[tile.id, tile]]);
+  const out = expandCreatureInstances([...copies, ...gStage()], map, {
+    seed: 7,
+    t: 0.4,
+    fitOf: davisFitOf(map),
+    figureStage: true,
+    figurePalette: pal,
+  });
+  const total = out.filter((i) => /(?:h|l\d\.\d)s\d+$/.test(i.key)).length;
+  assert.equal(total, ORNAMENT_STAGE_MAX, 'the stage cap is reached exactly and never passed');
+  assert.equal(ornsOf(out, 'c0').length, tile.ornament, 'the first figure deals its full count');
+  assert.equal(ornsOf(out, 'c59').length, 0, 'once the cap is spent, later figures get none');
+  // contract level, a full hand of twelve: the budget is respected and every figure still reads
+  const dozen = Array.from({ length: 12 }, (_, i) => [`k${i}`, 60 + i * 70, 0]);
+  const c = buildSceneContract({
+    doc: { seed: 7, customAssets: [tile] },
+    resolvedLayers: [{ id: 'L', isFx: false, items: items(dozen), palette: pal }],
+  });
+  const cOrns = c.instances.filter((i) => /(?:h|l\d\.\d)s\d+$/.test(i.key)).length;
+  assert.ok(cOrns <= ORNAMENT_STAGE_MAX, `contract: ${cOrns} ornaments within the stage cap`);
+  assert.ok(cOrns >= 12 * ORNAMENT_COUNT_MIN, 'contract: every figure carries at least the band’s floor');
+  assert.equal(
+    c.instances.filter((i) => i.key.endsWith('#ground')).length,
+    12,
+    'contract: one ground per figure at a full hand',
+  );
 });
 
 console.log(`creatureRig.selfcheck: ${n} checks passed`);

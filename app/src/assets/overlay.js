@@ -2,7 +2,7 @@ import { ingestSvg, duplicateAsset, isHostile, disallowedTag, overlayId, errorHi
 import { sanitizeGradient } from './gradient.js';
 import { normalizeRegions, normalizeRegionSlots, REGION_SLOTS } from './regionSlots.js';
 import { sanitizeRegionKinemes } from '../data/regionKinemes.js';
-import { sanitizeRig, sanitizeKin, sanitizeFigureLook } from '../engine/creatureRig.js';
+import { sanitizeRig, sanitizeKin, sanitizeFigureLook, sanitizeFigureOrnament } from '../engine/creatureRig.js';
 import { sanitizeAssetTags } from '../data/assetFacets.js';
 import { sanitizeTraits } from './assetTraits.js';
 
@@ -85,6 +85,11 @@ export function sanitizeOverlay(list) {
       // #2568 slice 1 — a creature tile's LOOK gene (the figure gate), re-validated like every field
       ...((look) => (look ? { look } : {}))(
         raw.category === 'creature' && raw.source === 'wetlab' ? sanitizeFigureLook(raw.look) : null,
+      ),
+      // #2568 slice 4 — a creature tile's ornament count (the figure gate's genome channel), re-validated
+      // like every field: a bounded non-negative integer, written only when set
+      ...((ornament) => (ornament != null ? { ornament } : {}))(
+        raw.category === 'creature' && raw.source === 'wetlab' ? sanitizeFigureOrnament(raw.ornament) : null,
       ),
     });
   }
