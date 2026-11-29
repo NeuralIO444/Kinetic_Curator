@@ -104,6 +104,8 @@ import { ASSETS_CONSTRUCTS, HOUSE_CONSTRUCT_RECORDS } from '../data/assets/index
 import { constructPieceItems } from '../engine/constructStage.js'; // #2327: a construct tile dealt as its live pieces
 import { gaitStageOptionsFor } from '../engine/gaitStage.js'; // #2329: a construct's assigned gait moves its pieces
 import { createGaitBlend, checkBlendSnapshot } from '../engine/gaitBlend.js'; // #2329 follow-up: a gait swap eases over one beat
+import { createFigureBirths, checkFigureBirthsSnapshot } from '../engine/figureBirths.mjs'; // #2568 slice 5: the birth-beat fold
+import { sanitizeFigureLook, sanitizeRig, isFigureTreeRig } from '../engine/creatureRig.js'; // #2568 slice 5: the figure gate, for the fold's standing read
 import { createGaitBreakup, checkBreakSnapshot } from '../engine/gaitBreakup.js'; // #2330: the field breaks a construct up; its gait says how
 
 // #1982 — the kana stamps are catalogue members for the census and the stage
@@ -405,6 +407,19 @@ export function getLastDishFluidPlan() {
 }
 
 /**
+ * #2568 slice 5 — the last resolved frame's FIGURE BIRTHS, published by the resolver that owns the
+ * birth-beat fold (engine/figureBirths.mjs): { births: { <tile instance key>: <driverSec of its
+ * first standing frame> }, driverSec } while any figure-gated creature tile stands, else null.
+ * The loop stamps it on the contract doc (the fluidPlan pattern above); the expansion reads it
+ * there. The fold reads the finished frame and never writes to the outputs, so a take recorded
+ * before this slice replays byte-identical resolver frames. Module-level, last-resolver-wins.
+ */
+let lastFigureBirths = null;
+export function getLastFigureBirths() {
+  return lastFigureBirths;
+}
+
+/**
  * K1 slice 3c (#2186, S1) — the births the culture dealt under the live fluid bias, as Tier D data: [{ gen, indices }]
  * in generation order, or null when the frame did not ask to record (input.dishBirthRecord). The take stores this list;
  * a replay hands it back as input.dishBirthReplay. Module-level, last-resolver-wins (the getLastDishFluidPlan law).
@@ -509,6 +524,33 @@ export function createLiveResolver() {
   // #2329 follow-up (Matt, 2026-11-18 18:53 PT) — the gait cross-fade fold: a swap, and the drop back to still, ease the
   // driver amounts over one beat. Stateful like the break-up, so it rides the snapshot (an OPTIONAL key) too.
   const gaitBlend = createGaitBlend();
+  // #2568 slice 5 — the birth-beat fold: which figure-gated creature tiles stand, and the driver time
+  // each first stood. Stateful like the blend, so it rides the snapshot (an OPTIONAL key) too. The
+  // gated-asset read is cached per customAssets identity (the overlayRevs pattern).
+  const figureBirths = createFigureBirths();
+  let figGateSrc = null;
+  let figGateIds = new Set();
+  const figureGateIdsOf = (customAssets) => {
+    if (customAssets !== figGateSrc) {
+      figGateSrc = customAssets;
+      figGateIds = new Set(
+        (Array.isArray(customAssets) ? customAssets : [])
+          .filter(
+            (a) =>
+              a &&
+              a.category === 'creature' &&
+              a.source === 'wetlab' &&
+              sanitizeFigureLook(a.look) &&
+              // #2568 QA fix 2 — the tree-rig half of the gate, shared with the expansion
+              // (creatureRig's isFigureTreeRig): a beast or a mobile carrying a stray valid
+              // look never enters the standing set, so it never publishes a birth.
+              isFigureTreeRig(sanitizeRig(a.rig)),
+          )
+          .map((a) => String(a.id)),
+      );
+    }
+    return figGateIds;
+  };
   // K1 slice 4b — input.dishFluidCells (the recorded, sparse, 8-bit field) unpacked once per distinct object (the input log
   // keeps identity, so an unchanged field is not re-unpacked); it wins over a raw dishFluidExternal (a dense host array).
   let cellsIn = null;
@@ -2261,6 +2303,22 @@ export function createLiveResolver() {
     lastSpawnDecisions = spawnState.observe(input, out);
     // #1923 Phase 2 slice D — publish this frame's background read beside the other frame facts.
     lastCouplingBackground = couplingBackgroundRead;
+    // #2568 slice 5 — the birth-beat fold steps on the FINISHED frame (it reads the placed items and
+    // never writes to them): the standing gated tiles are this frame's placed items whose pool
+    // record carries the figure gate. Published for the loop's contract doc, like the fluid plan.
+    {
+      const gated = figureGateIdsOf(input.customAssets);
+      const standing = new Set();
+      if (gated.size) {
+        for (const e of out) {
+          if (!e || !Array.isArray(e.items)) continue;
+          for (const it of e.items) {
+            if (it && gated.has(String(it.assetId)) && typeof it.key === 'string' && it.key) standing.add(it.key);
+          }
+        }
+      }
+      lastFigureBirths = figureBirths.step(standing, driverSec);
+    }
     return out;
   }
 
@@ -2283,6 +2341,7 @@ export function createLiveResolver() {
     dishFluid.reset(); // #1997
     gaitBreak.reset(); // #2330
     gaitBlend.reset(); // #2329 follow-up
+    figureBirths.reset(); // #2568 slice 5
   }
 
   // ── #1367 — mid-session state snapshot ─────────────────────────────────────
@@ -2311,6 +2370,7 @@ export function createLiveResolver() {
     const dishFluidSnap = dishFluid.snapshot(); // #1997
     const gaitBreakSnap = gaitBreak.snapshot(); // #2330
     const gaitBlendSnap = gaitBlend.snapshot(); // #2329 follow-up
+    const figureBirthsSnap = figureBirths.snapshot(); // #2568 slice 5
     return {
       v: 1,
       W,
@@ -2343,6 +2403,7 @@ export function createLiveResolver() {
       ...(dishFluidSnap ? { dishFluid: dishFluidSnap } : {}), // #1997 — OPTIONAL key on the same terms: present only while the ferrofluid runs
       ...(gaitBreakSnap ? { gaitBreak: gaitBreakSnap } : {}), // #2330 — OPTIONAL key on the same terms: present only while a construct is broken up
       ...(gaitBlendSnap ? { gaitBlend: gaitBlendSnap } : {}), // #2329 follow-up — OPTIONAL key on the same terms: present only while a construct wears a moving gait or eases
+      ...(figureBirthsSnap ? { figureBirths: figureBirthsSnap } : {}), // #2568 slice 5 — OPTIONAL key on the same terms: present only while a figure-gated tile stands
       // #2006 slice 3 — OPTIONAL key on the same terms: present only while a
       // review settle is in flight or remembered, so every other snapshot
       // is exactly what it was. The settle is presentation state; a
@@ -2448,6 +2509,7 @@ export function createLiveResolver() {
     dishFieldStage.restore(snap.dishField); // #1923 Phase 2 — absent (every pre-Phase-2 snapshot) = no field culture, as a fresh resolver's
     gaitBreak.restore(snap.gaitBreak); // #2330 — absent (every pre-M4 snapshot) = nothing broken up, as a fresh resolver's
     gaitBlend.restore(snap.gaitBlend); // #2329 follow-up — absent = nothing worn, nothing easing, as a fresh resolver's
+    figureBirths.restore(snap.figureBirths); // #2568 slice 5 — absent (every pre-slice snapshot) = no births in flight, as a fresh resolver's
     // travel kinemes — a pre-travel snapshot carries no roam: every mark home, the clock unanchored (a fresh resolver's state)
     if (snap.travel !== undefined) {
       restoreTravelStore(travelStore, snap.travel.store);
@@ -2645,6 +2707,8 @@ export function checkResolverSnapshot(snap) {
   if (snap.gaitBreak !== undefined && !checkBreakSnapshot(snap.gaitBreak)) return false;
   // #2329 follow-up — `gaitBlend` is optional; when present it must be a well-formed cross-fade fold.
   if (snap.gaitBlend !== undefined && !checkBlendSnapshot(snap.gaitBlend)) return false;
+  // #2568 slice 5 — `figureBirths` is optional; when present it must be a well-formed births fold.
+  if (snap.figureBirths !== undefined && !checkFigureBirthsSnapshot(snap.figureBirths)) return false;
   // #1694 slice 1 — `spawn` is optional (absent in every pre-repipe snapshot); when present it must be an object.
   if (snap.spawn !== undefined && (!snap.spawn || typeof snap.spawn !== 'object' || Array.isArray(snap.spawn)))
     return false;

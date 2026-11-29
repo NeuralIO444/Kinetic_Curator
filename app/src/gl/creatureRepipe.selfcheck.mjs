@@ -83,6 +83,7 @@ const creatureRecord = assembleCreature({
   seed: 1851,
 });
 const creatureTileRec = sanitizeOverlay([creatureTile(creatureRecord, body('org_blob_01'))])[0];
+delete creatureTileRec.look; // #2568 step 0 — this suite pins the UNGATED expansion; the figure gate stays off its fixture
 // the founder (figurePartKineme's tile): a sourceRecord founder on the squiggle, kin and all
 const founderRec = sourceRecord(
   {
@@ -99,6 +100,7 @@ const founderRec = sourceRecord(
   11,
 );
 const founderTileRec = sanitizeOverlay([creatureTile(founderRec, body(founderRec.body))])[0];
+delete founderTileRec.look; // #2568 step 0 — this suite pins the UNGATED expansion; the figure gate stays off its fixture
 // the beast (beastRig.selfcheck's animal): the wild-type Jansen linkage, baked as a tile
 const beastTileRec = sanitizeOverlay([beastTile(wildTypeMeasures())])[0];
 

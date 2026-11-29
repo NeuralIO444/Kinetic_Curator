@@ -26,7 +26,14 @@ import { COMPOSITION_PRESETS } from '../data/presets.js';
 import { LOOKS_OFF_CREATURE_DICE } from '../data/styleLooks.js'; // #2107
 import { RISO_FIELD_LOOK_ID } from './risoField.mjs'; // #2008 — the picker-only Look stays off the dice
 import { creatureTileId } from './creatureTileId.js';
-import { creatureTileSvg, buildRig, sanitizeRig } from './creatureRig.js';
+import {
+  creatureTileSvg,
+  buildRig,
+  sanitizeRig,
+  sanitizeFigureLook,
+  sanitizeFigureOrnament,
+  figureOrnamentCount,
+} from './creatureRig.js';
 import { VOICE_DECK, VOICES_OFF_CREATURE_DICE } from '../data/voiceDeck.js';
 import { materialsForStyle, materialById } from '../data/canon/materials.js';
 import { applyMaterial, recordMaterial } from './creaturePaint.js'; // #2340 — PAINT: the material drawn on the body // #2339 — PAINT: the MATERIAL value space
@@ -805,6 +812,15 @@ export function creatureTile(record, bodyAsset, kin = null) {
     ...((rig) => (rig ? { rig } : {}))(buildRig(record)),
     // #1947 — a bred creature's family: the founder its skeleton descends from (a founder carries none — it is its own)
     ...(typeof kin === 'string' && kin !== record.id && /^cr-[0-9a-f]{8}$/.test(kin) ? { kin } : {}),
+    // #2568 slice 1 — the figure gate: the record's own LOOK gene, stamped so the contract-time expansion can
+    // dress the figure in its Look's outfit. Written only when it validates (a record always carries a real
+    // Look, so a tile built from one always carries it); a tile without the field is a pre-#2568 take and the
+    // expansion treats it exactly as it always has.
+    ...((look) => (look ? { look } : {}))(sanitizeFigureLook(record && record.look)),
+    // #2568 slice 4 — the ornament count channel: a pure function of the record's own genome (bred and
+    // mutated records carry their own density), stamped beside the gate and re-validated at the overlay
+    // door. Written only when the genome yields one; a tile without the field deals no ornament.
+    ...((ornament) => (ornament != null ? { ornament } : {}))(sanitizeFigureOrnament(figureOrnamentCount(record))),
   };
 }
 
