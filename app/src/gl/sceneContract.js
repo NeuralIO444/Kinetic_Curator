@@ -37,7 +37,7 @@ import {
   sanitizeAccumScanDirection,
 } from './accum.mjs';
 import { normalizeSeedOffsets } from '../engine/kernel/rng.js';
-import { expandCreatureInstances, davisFitOf } from '../engine/creatureRig.js'; // #1851 — creature rigs, #1945 role deal
+import { expandCreatureInstances, davisFitOf, sanitizeFigurePalette } from '../engine/creatureRig.js'; // #1851 — creature rigs, #1945 role deal; #2568 slice 1 — the figure palette door
 import { poseFigure } from '../engine/motionCore/rigSources.js'; // #2119 step 3.3 — the figure poser the expansion is re-piped through
 import '../engine/motionCore/kinemeSources.js'; // #2119 step 3.3 — registration is the consuming seam's job (step 3.1's note): the kineme sources poseFigure resolves bone sources through
 import { contractLight } from '../data/light.js';
@@ -574,6 +574,23 @@ function pullFieldOf(doc) {
   };
 }
 
+/**
+ * #2568 slice 1 — the figure palettes for the creature expansion: each resolved layer's own palette,
+ * validated through the expansion's door (sanitizeFigurePalette), keyed by layer id — a creature tile
+ * wears the palette of the layer it stands on. The palettes are consumed by the expansion and never land
+ * on the contract, so a contract without a figure-gated tile is exactly what it was. Null when no layer
+ * carries a usable palette.
+ */
+function figurePalettesOf(resolvedLayers) {
+  const map = new Map();
+  for (const rl of resolvedLayers || []) {
+    if (!rl || rl.isFx || rl.isMath) continue;
+    const pal = sanitizeFigurePalette(rl.palette);
+    if (pal) map.set(String(rl.id), pal);
+  }
+  return map.size ? map : null;
+}
+
 export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = null }) {
   if (!doc || typeof doc !== 'object') throw new TypeError('buildSceneContract: doc required');
   if (!Array.isArray(resolvedLayers)) throw new TypeError('buildSceneContract: resolvedLayers required');
@@ -774,6 +791,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
       const expanded = expandCreatureInstances(instances, overlayById, {
         fitOf,
         poseFigure,
+        figurePalettes: figurePalettesOf(resolvedLayers), // #2568 slice 1 — each layer's stage palette, for figure ink
         pullField: pullFieldOf(doc), // #2178 — the ferrofluid's pull, when the frame's fluid runs
         // #2475 — the QUEEN's gait picks the creature and beast tiles wear this frame (engine/creatureGait.mjs
         // gaitContractFields, from the frame's effective input); absent = every tile poses exactly as before

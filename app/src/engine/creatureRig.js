@@ -32,6 +32,7 @@ import {
 } from './beastRig.js';
 import { roamAt, sanitizeRoam } from './beastRoam.js'; // #1867 — the travelling home
 import { traceMarks } from './beastTrace.js'; // #1868 S5b — the dish writing
+import { COMPOSITION_PRESETS } from '../data/presets.js'; // #2568 slice 1 — the LOOK deck the figure gate validates against
 import { libraryTraits } from '../data/assetDescriptor.js'; // the baked traits of the library
 import { KINEMES, KINEME_STACKS } from '../data/kinemes.js'; // #2119 §2 — a bone's kineme source must name a real library id
 import { bonePullDelta } from './dishFluidPull.mjs'; // #2178 — the ferrofluid's pull read (stage-space); this module owns the tile transform that converts it to rig terms
@@ -268,6 +269,100 @@ export function sanitizeRig(raw) {
 
 /** #1947 — a tile's family: the founder record id its skeleton descends from (cr-xxxxxxxx), or null. */
 export const sanitizeKin = (raw) => (typeof raw === 'string' && /^cr-[0-9a-f]{8}$/.test(raw) ? raw : null);
+
+// ─── #2568 slice 1 — FIGURE INK ──────────────────────────────────────────────────────────────────────────────────
+// The figure gate (creatures-spec §10's pattern): a creature tile stamped with its record's LOOK gene (`look`,
+// stamped by creatureTile, re-validated at the overlay door below) is a figure-gated tile. A tile WITHOUT the
+// field — every take recorded before this work — expands exactly as it always has, byte for byte. The gate
+// alone changes nothing: the ink applies only when the expansion is also handed the stage palette (per layer,
+// through the contract seam; the WetLab miniature hands its own), and with no palette the inheritance stands.
+const FIGURE_LOOK_IDS = new Set(COMPOSITION_PRESETS.map((p) => p.id));
+/** The figure gate's door: a LOOK gene value that names a real deck entry, or null (the gate stays shut). */
+export const sanitizeFigureLook = (raw) => (typeof raw === 'string' && FIGURE_LOOK_IDS.has(raw) ? raw : null);
+
+const normHex = (raw) => {
+  if (typeof raw !== 'string') return null;
+  const h = raw.trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(h) ? h : null;
+};
+/**
+ * The figure palette's door: { swatches: [#rrggbb…], bg? } re-validated — hex only, deduped, capped, and any
+ * swatch equal to the palette's own bg dropped (a part the colour of the ground is no part). Null when no
+ * usable swatch remains — the caller then makes no ink change at all.
+ */
+export function sanitizeFigurePalette(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.swatches)) return null;
+  const bg = normHex(raw.bg);
+  const swatches = [];
+  for (const c of raw.swatches) {
+    const h = normHex(c);
+    if (h && h !== bg && !swatches.includes(h)) swatches.push(h);
+    if (swatches.length >= 32) break;
+  }
+  return swatches.length ? { swatches, ...(bg ? { bg } : {}) } : null;
+}
+
+/** sRGB relative luminance of a #rrggbb hex, 0..1 (the contact shadow's measure, restated for this module). */
+function hexLum(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin(((n >> 16) & 255) / 255) + 0.7152 * lin(((n >> 8) & 255) / 255) + 0.0722 * lin((n & 255) / 255);
+}
+/** HSL of a #rrggbb hex: { h: degrees or null (a grey has no hue), s, l } in 0..1 for s/l. */
+function hexHsl(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = ((n >> 16) & 255) / 255;
+  const g = ((n >> 8) & 255) / 255;
+  const b = (n & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return { h: null, s: 0, l };
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: h * 60, s, l };
+}
+const hueDist = (a, b) => (a === null || b === null ? 0 : Math.min(Math.abs(a - b), 360 - Math.abs(a - b)));
+
+/**
+ * #2568 slice 1 — the outfit: a coherent swatch family from the stage palette, picked by the creature's own
+ * LOOK gene. Pure and deterministic in (look, family, palette): a seeded swatch anchors the family, the
+ * nearest hues join it (at most three — body, head, limbs), and the roles are worn by weight:
+ *   body  the family's darkest swatch (the heaviest mark of the figure);
+ *   head  the family's most saturated remaining swatch — the accent of the outfit (ties: the lighter);
+ *   limbs the remaining swatch nearest the family's median luminance (the mid tone); with only two swatches
+ *         the limbs share the head's, and with one swatch every role wears it — what's there, never invented.
+ * No colour outside the palette is ever produced, and no slot is reserved in the palette for creatures.
+ * @returns {{ body: string, head: string, limb: string } | null} null when the palette offers nothing.
+ */
+export function figureInkFamily(look, family, palette) {
+  const pal = sanitizeFigurePalette(palette);
+  if (!pal) return null;
+  const sw = pal.swatches.map((hex) => ({ hex, lum: hexLum(hex), ...hexHsl(hex) }));
+  const seed = sw[Math.floor(u01(`fig-ink|${look}|${family}`) * sw.length) % sw.length];
+  const fam = [...sw]
+    .sort(
+      (a, b) =>
+        hueDist(a.h, seed.h) - hueDist(b.h, seed.h) ||
+        Math.abs(a.lum - seed.lum) - Math.abs(b.lum - seed.lum) ||
+        (a.hex < b.hex ? -1 : 1),
+    )
+    .slice(0, Math.min(3, sw.length));
+  const body = [...fam].sort((a, b) => a.lum - b.lum || (a.hex < b.hex ? -1 : 1))[0];
+  const rest = fam.filter((c) => c.hex !== body.hex);
+  if (!rest.length) return { body: body.hex, head: body.hex, limb: body.hex };
+  const head = [...rest].sort((a, b) => b.s - a.s || b.lum - a.lum || (a.hex < b.hex ? -1 : 1))[0];
+  const others = rest.filter((c) => c.hex !== head.hex);
+  let limb = head;
+  if (others.length) {
+    const median = [...fam].sort((a, b) => a.lum - b.lum)[Math.floor(fam.length / 2)].lum;
+    limb = [...others].sort(
+      (a, b) => Math.abs(a.lum - median) - Math.abs(b.lum - median) || (a.hex < b.hex ? -1 : 1),
+    )[0];
+  }
+  return { body: body.hex, head: head.hex, limb: limb.hex };
+}
 /** The shimmer's depth: at most this much opacity dips at the trough (subtle — ruling 4). */
 export const SHIMMER_DEPTH = 0.12;
 /**
@@ -757,6 +852,9 @@ function placeMark(it, m, i, glow, co, si, flip) {
  *   motion and Davis's dealt sources; when it is absent, the native calls pose exactly as they always have.
  *   sourcePalette = Davis's source palette for the deal (dealBoneSource): the kinemes the stage is already
  *   running, resolved by the seam (§11 ruling 1); absent or empty deals nothing.
+ *   figurePalette / figurePalettes = #2568 slice 1: the stage palette(s) a figure-gated tile's ink is
+ *   picked from — one palette, or a Map<layerId, palette> (the contract seam hands the per-layer map;
+ *   a tile wears its own layer's palette). Absent or unusable → no ink change, exactly as before.
  *   pullField = #2178: the ferrofluid's published read for this frame ({ density, magnets, pull,
  *   aspectHW, W, H } — engine/dishFluidPull.mjs's field), handed in by the seam from the resolver's
  *   plan. Per placed tile it becomes a pullSampler for poseFigure (tilePullSampler above); absent,
@@ -787,6 +885,8 @@ export function expandCreatureInstances(
     sourcePalette = null,
     pullField = null,
     gaitWorn = null,
+    figurePalette = null,
+    figurePalettes = null,
   } = {},
 ) {
   if (!overlayById) return instances;
@@ -810,6 +910,20 @@ export function expandCreatureInstances(
   // #1947 — the family: the founder whose skeleton this creature carries (a founder is its own); its parts are dealt
   // by the founder's hand, so kin resemble each other, and kin shimmer together
   const familyOf = (id) => sanitizeKin(overlayById.get(id)?.kin) || String(id).replace(/^user:/, '');
+  // #2568 slice 1 — the figure gate, read off the tile entry exactly as the rig and the kin are: only a wet-lab
+  // creature tile can carry a validated LOOK gene. The palette is the tile's OWN layer's (figurePalettes, a
+  // Map<layerId, palette> from the contract seam), falling back to a single handed palette (the miniature).
+  const figLookOf = (id) => {
+    const rec = overlayById.get(id);
+    return rec && rec.category === 'creature' && rec.source === 'wetlab' ? sanitizeFigureLook(rec.look) : null;
+  };
+  const figPaletteOf = (it) => {
+    if (figurePalettes && typeof figurePalettes.get === 'function') {
+      const pal = sanitizeFigurePalette(figurePalettes.get(it.layer));
+      if (pal) return pal;
+    }
+    return sanitizeFigurePalette(figurePalette);
+  };
   if (!instances.some((it) => rigOf(it.asset))) return instances;
   let stageAssets = [
     ...new Set(instances.map((it) => it.asset).filter((id) => !rigOf(id) && id !== 'creature')),
@@ -892,23 +1006,40 @@ export function expandCreatureInstances(
     const co = Math.cos(th);
     const si = Math.sin(th);
     const flip = it.scaleX < 0 ? -1 : 1;
+    // #2568 slice 1 — figure ink: a figure-gated tile (it carries its LOOK gene) with a stage palette to wear
+    // dresses its body and parts in the LOOK's outfit (figureInkFamily): the body wears the family's darkest
+    // swatch with the head's as its accent; each part's tint is its role's swatch and its accent the body's, so
+    // the whole figure reads as one outfit against the room. No gate or no palette → figIt is the very instance
+    // that came in and every part inherits exactly as before.
+    const figLook = figLookOf(it.asset);
+    const outfit = figLook ? figureInkFamily(figLook, family, figPaletteOf(it)) : null;
+    const figIt = outfit ? { ...it, tint: outfit.body, accent: outfit.head } : it;
     const parts = pose.map((p, boneIndex) => {
       const bone = rig.bones.find((b) => b.id === p.id);
+      const placed = placePart(
+        figIt,
+        p,
+        dealPart(pile, seed, hand, bone, variety, boneIndex, roleDeal),
+        glow,
+        co,
+        si,
+        flip,
+      );
       return {
         role: p.role,
         id: p.id,
         parent: bone && bone.parent != null ? bone.parent : null,
-        inst: placePart(it, p, dealPart(pile, seed, hand, bone, variety, boneIndex, roleDeal), glow, co, si, flip),
+        inst: outfit ? { ...placed, tint: p.role === 'head' ? outfit.head : outfit.limb, accent: outfit.body } : placed,
       };
     });
     // #2475 — the QUEEN's gait, worn OVER the creature's own pose ("Creature pose still composes UNDER the gait"): the
     // body is the root, each bone hangs off its parent bone (a head or a chain's first bone off the body). A frozen
     // frame, or a creature nobody picked, keeps the very instances above.
-    let body = it;
+    let body = figIt;
     if (wear && !frozen) {
       const worn = wearCreatureGait(
         [
-          { inst: it, id: '#body', parent: null },
+          { inst: figIt, id: '#body', parent: null },
           ...parts.map((p) => ({ inst: p.inst, id: p.id, parent: p.parent ?? '#body' })),
         ],
         it,

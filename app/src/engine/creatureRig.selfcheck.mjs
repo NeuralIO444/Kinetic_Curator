@@ -16,6 +16,7 @@
 //   untouched  a stage with no creature tile builds the identical contract; a soloed creature wears its own body shape
 //   store      re-assembling an old tile (limbs painted on, no bones) redraws it, keeping its pool switch
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import {
   buildRig,
   sanitizeRig,
@@ -24,11 +25,19 @@ import {
   LOIS_GAITS,
   dealPart,
   creatureTileSvg,
+  expandCreatureInstances,
+  davisFitOf,
+  sanitizeFigureLook,
+  sanitizeFigurePalette,
+  figureInkFamily,
   TILE_BODY_SCALE,
   LIMB_REACH,
   HEAD_LEN,
 } from './creatureRig.js';
 import { assembleCreature, creatureTile, creatureTileId } from './creatureAssembler.js';
+import { beastTile, dealBeastMeasures } from './beastTile.js';
+import { resolvePalette } from '../data/palettes.js';
+import { sketchInstancesAt } from '../components/cultivate.model.mjs';
 import { ASSETS } from '../data/assets/index.js';
 import { sanitizeOverlay } from '../assets/overlay.js';
 import { buildSceneContract, assertSceneContract } from '../gl/sceneContract.js';
@@ -315,6 +324,206 @@ ok('store: re-assembling a tile drawn before the rig redraws it with bones, keep
   assert.equal(S().enabledAssets[id], true, 'the pool switch stays');
   S().assembleCreature(body.id, points);
   assert.equal(S().creatureAssembleNote.status, 'already', 'a current tile is left alone');
+});
+
+// ── #2568 slice 1 — figure ink ──────────────────────────────────────────────────────────────────────────────
+// The goldens below were captured from the pre-#2568 expansion (main 577bdb36) over these exact scenarios:
+// a gate-off tile must reproduce them byte for byte, and the beast / mobile paths must never move at all.
+const sha = (o) => createHash('sha256').update(JSON.stringify(o)).digest('hex');
+const TREE_GOLDEN = '98ba79837a977009016badbdd4fb07c6fad91a678bcb1d06397a4910e491402f';
+const BEAST_GOLDEN = 'b6bbde31c401f50fe9ed1a6e053ceb30935355fa2421e23e889411eee80be3d2';
+const MOBILE_GOLDEN = 'bde78f78650f3cd83c15e9308b176625dbbf6a2039184e6253d43b1bdf40e446';
+const gInst = (asset, key, x, y, s = 1) => ({
+  asset,
+  key,
+  layer: 'L',
+  x,
+  y,
+  scaleX: s,
+  scaleY: s,
+  rotation: 0,
+  opacity: 1,
+  tint: '#1b1b1b',
+  accent: '#e8553a',
+  seedOffset: 0,
+});
+const gStage = () => STAGE.map((id, i) => gInst(id, `s${i}`, 60 + i * 150, 470, 0.6));
+const tileNoLook = { ...tile };
+delete tileNoLook.look;
+const expandDirect = (entry, opts = {}) => {
+  const map = new Map([[entry.id, entry]]);
+  return expandCreatureInstances([gInst(entry.id, 'a', 220, 270, 3), ...gStage()], map, {
+    seed: 7,
+    t: 0.4,
+    fitOf: davisFitOf(map),
+    ...opts,
+  });
+};
+const hueOf = (hex) => {
+  const v = parseInt(hex.slice(1), 16);
+  const r = ((v >> 16) & 255) / 255;
+  const g = ((v >> 8) & 255) / 255;
+  const b = (v & 255) / 255;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  if (mx === mn) return null;
+  const d = mx - mn;
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return h * 60;
+};
+const lumOf = (hex) => {
+  const v = parseInt(hex.slice(1), 16);
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin(((v >> 16) & 255) / 255) + 0.7152 * lin(((v >> 8) & 255) / 255) + 0.0722 * lin((v & 255) / 255);
+};
+
+ok('figure gate: the tile stamps its LOOK gene; the overlay door validates it; no stamp, no gate', () => {
+  assert.equal(tile.look, record.look, 'creatureTile stamps the record’s LOOK gene');
+  assert.equal(sanitizeFigureLook(record.look), record.look);
+  assert.equal(sanitizeFigureLook('not-a-look'), null);
+  assert.equal(sanitizeFigureLook('<script>'), null);
+  const [clean] = sanitizeOverlay([{ ...tile, look: 'bogus-look' }]);
+  assert.ok(!('look' in clean), 'a dishonest look is dropped at the door, never passed through');
+  const [plain] = sanitizeOverlay([tileNoLook]);
+  assert.ok(!('look' in plain), 'a pre-#2568 tile stays field-less through the door');
+  const imp = { id: 'user:a', category: 'organic', source: 'overlay', svg: body.svg, look: record.look };
+  assert.ok(!('look' in sanitizeOverlay([imp])[0]), 'an ordinary import never carries the gate');
+});
+
+ok('figure ink: gate-off and palette-less expansions are byte-identical to the pre-#2568 golden', () => {
+  assert.equal(sha(expandDirect(tileNoLook)), TREE_GOLDEN, 'no gate field → the golden, byte for byte');
+  assert.equal(
+    sha(expandDirect(tileNoLook, { figurePalette: resolvePalette('praystation') })),
+    TREE_GOLDEN,
+    'a palette without the gate changes nothing',
+  );
+  assert.equal(sha(expandDirect(tile)), TREE_GOLDEN, 'the gate alone, with no palette, changes nothing');
+});
+
+ok('figure ink: the outfit is one hue family from the stage palette, worn by role', () => {
+  const pal = resolvePalette('praystation');
+  const outfit = figureInkFamily(record.look, record.id, pal);
+  assert.deepEqual(figureInkFamily(record.look, record.id, pal), outfit, 'deterministic');
+  const worn = [outfit.body, outfit.head, outfit.limb];
+  assert.ok(
+    worn.every((c) => pal.swatches.includes(c)),
+    'only colours the palette has — none invented',
+  );
+  const hues = worn.map(hueOf).filter((h) => h !== null);
+  if (hues.length > 1) {
+    const spread = Math.max(...hues) - Math.min(...hues);
+    assert.ok(Math.min(spread, 360 - spread) <= 90, `one hue family (spread ${Math.round(spread)}°)`);
+  }
+  assert.ok(
+    lumOf(outfit.body) <= lumOf(outfit.head) && lumOf(outfit.body) <= lumOf(outfit.limb),
+    'the body is darkest',
+  );
+  // small palettes wear what is there
+  assert.deepEqual(figureInkFamily('x', 'f', { swatches: ['#336699'] }), {
+    body: '#336699',
+    head: '#336699',
+    limb: '#336699',
+  });
+  const two = figureInkFamily('x', 'f', { swatches: ['#eeeeee', '#222222'] });
+  assert.equal(two.body, '#222222', 'two swatches: the body takes the dark one');
+  assert.equal(two.head, '#eeeeee');
+  const bgOnly = figureInkFamily('x', 'f', { bg: '#111111', swatches: ['#111111', '#eeeeee'] });
+  assert.deepEqual(bgOnly, { body: '#eeeeee', head: '#eeeeee', limb: '#eeeeee' }, 'the bg swatch is never worn');
+  assert.equal(figureInkFamily('x', 'f', { swatches: [] }), null);
+  assert.equal(sanitizeFigurePalette({ swatches: ['red', '#12'] }), null, 'a dishonest palette offers nothing');
+});
+
+ok('figure ink: on the contract, the creature wears the outfit and the room keeps its own colours', () => {
+  const pal = resolvePalette('praystation');
+  const outfit = figureInkFamily(record.look, record.id, pal);
+  const c = buildSceneContract({
+    doc: { seed: 7, customAssets: [tile] },
+    resolvedLayers: [{ id: 'L', isFx: false, items: items(), palette: pal }],
+  });
+  const bodyInst = c.instances.find((i) => i.key === 'a');
+  assert.equal(bodyInst.tint, outfit.body, 'the body wears the family’s darkest');
+  assert.equal(bodyInst.accent, outfit.head, 'the body’s accent is the head’s swatch');
+  for (const p of partsOf(c)) {
+    assert.equal(p.tint, p.key.endsWith('#h') ? outfit.head : outfit.limb, `${p.key} wears its role’s swatch`);
+    assert.equal(p.accent, outfit.body, 'every part’s accent is the body’s swatch');
+  }
+  assert.ok(
+    c.instances.filter((i) => !i.key.startsWith('a')).every((i) => i.tint === '#1b1b1b' && i.accent === '#e8553a'),
+    'the surrounding marks keep the stage’s assignment',
+  );
+  // the same stage through a layer with a different palette wears that layer’s palette
+  const other = figureInkFamily(record.look, record.id, resolvePalette('hydra'));
+  const c2 = buildSceneContract({
+    doc: { seed: 7, customAssets: [tile] },
+    resolvedLayers: [{ id: 'L', isFx: false, items: items(), palette: resolvePalette('hydra') }],
+  });
+  assert.equal(c2.instances.find((i) => i.key === 'a').tint, other.body, 'per-layer: the tile’s own layer’s palette');
+});
+
+ok('figure ink: the beast and mobile expansions are byte-identical to their goldens', () => {
+  const [btile] = sanitizeOverlay([beastTile(dealBeastMeasures(7, 0))]);
+  assert.equal(sha(expandDirect(btile, { figurePalette: resolvePalette('praystation') })), BEAST_GOLDEN);
+  const mobile = {
+    id: 'user:mobile-deadbeef',
+    category: 'creature',
+    source: 'wetlab',
+    rig: {
+      figure: 'mobile',
+      body: 'geo_circle_01',
+      bones: [
+        {
+          id: 'l0.0',
+          role: 'limb',
+          chain: 0,
+          parent: null,
+          x: 34,
+          y: 58,
+          angle: 96,
+          len: 18,
+          motion: { source: 'kineme:rock' },
+        },
+        {
+          id: 'l0.1',
+          role: 'limb',
+          chain: 0,
+          parent: 'l0.0',
+          x: 0,
+          y: 0,
+          angle: -14,
+          len: 13,
+          motion: { source: 'kineme:bob' },
+        },
+      ],
+    },
+  };
+  const mInst = (asset, key, x, y, s = 1) => ({ ...gInst(asset, key, x, y, s) });
+  const map = new Map([[mobile.id, mobile]]);
+  const out = expandCreatureInstances(
+    [mInst(mobile.id, 'm', 220, 270, 3), ...STAGE.map((id, i) => mInst(id, `s${i}`, 60 + i * 150, 470, 0.6))],
+    map,
+    { seed: 7, t: 0.4, fitOf: davisFitOf(map), figurePalette: resolvePalette('praystation') },
+  );
+  assert.equal(sha(out), MOBILE_GOLDEN);
+});
+
+ok('figure ink: the WetLab miniature carries the same outfit when its stage palette is handed in', () => {
+  const pal = resolvePalette('praystation');
+  const outfit = figureInkFamily(record.look, record.id, pal);
+  const sketch = sketchInstancesAt(
+    { record, bodyAsset: body, stageIds: STAGE, overlay: [], seed: 7, palette: pal },
+    0.4,
+  );
+  assert.ok(sketch.length > 1, 'the sketch expands');
+  assert.equal(sketch.find((i) => i.key === 'cultivate').tint, outfit.body, 'the miniature’s body wears the outfit');
+  assert.ok(
+    sketch.filter((i) => i.key.includes('#')).every((i) => [outfit.head, outfit.limb].includes(i.tint)),
+    'the miniature’s parts wear their roles',
+  );
+  const bare = sketchInstancesAt({ record, bodyAsset: body, stageIds: STAGE, overlay: [], seed: 7 }, 0.4);
+  assert.ok(
+    bare.every((i) => !('tint' in i)),
+    'no palette handed in → the sketch is exactly what it was',
+  );
 });
 
 console.log(`creatureRig.selfcheck: ${n} checks passed`);
