@@ -29,6 +29,19 @@ const HINTS = Object.freeze({
   body: 'fits as a body — a big mass; it carries the limbs',
 });
 
+/**
+ * #2566 — the ASSEMBLE rail HEAD tool's no-op line, or '' when HEAD can act (a plain point exists to
+ * step). The zero-points case gets its own accurate line — there is no point at all, so "every point
+ * already carries a role" would be wrong; it is modelled on the CLEAR line ("there are no points to
+ * clear"). Wording only: the caller still does nothing when a line is returned.
+ */
+export function headNoOpNote(points) {
+  const list = Array.isArray(points) ? points : [];
+  if (list.some((p) => !p.role)) return '';
+  if (list.length === 0) return 'there are no points to step — tap the shape to add one';
+  return 'no plain point to step — every point already carries a role; tap a point on the shape until it is gone, then tap the shape to add a plain point';
+}
+
 /** The descriptor record of one asset (library traits baked, an import's on its record). */
 export function descriptorOf(asset, assetTags = {}) {
   const user = String(asset.id).startsWith('user:');

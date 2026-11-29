@@ -42,7 +42,7 @@ import { lineageTree } from '../components/lineageTree.model.mjs'; // #2030 — 
 import { sanitizeRig } from '../engine/creatureRig.js'; // #1872 — a beast row's linkage, read for its cultivate panel
 import { assemblyWarnings, keptFromWarnings, roleSetStrands } from '../components/strandBank.model.mjs'; // #1871
 import { beastRows } from './beastReadoutLogic.mjs'; // #1868 — the signature readout
-import { shapeCard, facetOptions, filterParents, kitBody, previewDeal } from './wetLabLogic.mjs';
+import { shapeCard, facetOptions, filterParents, kitBody, previewDeal, headNoOpNote } from './wetLabLogic.mjs';
 import { WetLabDealStrip } from './WetLabDealStrip.jsx'; // #2232 — KIN: the auto-generate strip
 import { WetLabBeastStrip } from './WetLabBeastStrip.jsx'; // #2232 — KIN / CUR for beasts, under the bank rail
 import { WetLabShapeStrip } from './WetLabShapeStrip.jsx'; // #2282 — the SHAPE rung: KIN / CUR over style primitives
@@ -316,10 +316,7 @@ export function WetLab({ assetId, onClose }) {
     if (plain.length) {
       setToolNote('');
       tapAt(plain[0], points);
-    } else
-      setToolNote(
-        'no plain point to step — every point already carries a role; tap a point on the shape until it is gone, then tap the shape to add a plain point',
-      );
+    } else setToolNote(headNoOpNote(points));
   };
   const toolLimb = () => {
     setTool('limb');

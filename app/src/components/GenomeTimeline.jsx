@@ -21,6 +21,7 @@ import {
   replaceOptionKey,
   pickReplaceOption,
   filterReplaceOptions,
+  replacePickerAfterReplace,
 } from './genomeTimeline.model.mjs';
 
 const REFUSAL_TEXT = {
@@ -65,11 +66,12 @@ export function GenomeTimeline({ record, donors = [], legalBodies = [], hasBodyP
           ? { kind: 'asset' }
           : { kind: opt.kind, value: opt.value };
     editCreatureGene(record.id, { action: 'replace', family: gene.family, id: gene.id, origin });
-    // the used source has left the list (it is the gene's value now): the selection returns to the
-    // first source on offer instead of sliding to whatever took the spent option's place, and the
-    // filter clears with it — a filter that matched only the spent source would read as no match
-    setChoiceKey('');
-    setQuery('');
+    // #2566 — the used source has left the list (it is the gene's value now), but the picker holds
+    // its place and keeps the filter: the selection lands at the spent pick's place in the filtered
+    // list (the option that followed it, clamped to the list end) and the filter text survives.
+    const after = replacePickerAfterReplace({ query, shown: shownReplace, spentKey: replaceOptionKey(opt) });
+    setChoiceKey(after.choiceKey);
+    setQuery(after.query);
   };
 
   return (

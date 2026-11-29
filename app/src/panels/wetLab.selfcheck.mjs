@@ -26,6 +26,7 @@ import {
   KIT_BODY_TOP,
   previewDeal,
   HINT_MIN,
+  headNoOpNote,
 } from './wetLabLogic.mjs';
 
 const descs = kitDescriptors(dealableRecords(ASSETS, []), { assets: ASSETS });
@@ -267,6 +268,28 @@ const creatures = bodies
   assert.ok(genome.includes('data-testid="gene-replace-filter"'), 'the long replace list carries a filter');
   assert.ok(genome.includes('pickReplaceOption'), 'the replace selection is held by key');
   assert.ok(!genome.includes('String(pick)'), 'the replace select is no longer valued by index');
+}
+// ---- #2566: after a replace the picker holds its place and keeps the filter (the component must
+// route through the pure helper, not clear the query), and the ASSEMBLE rail's HEAD no-op gives the
+// zero-points case its own accurate line instead of "every point already carries a role"
+{
+  const genome = readFileSync(new URL('../components/GenomeTimeline.jsx', import.meta.url), 'utf8');
+  assert.ok(
+    genome.includes('replacePickerAfterReplace'),
+    'the replace handler derives its post-replace picker state from the pure helper',
+  );
+  const zero = headNoOpNote([]);
+  const allRole = headNoOpNote([
+    { x: 50, y: 6, role: 'H' },
+    { x: 12, y: 70, role: 'L' },
+  ]);
+  assert.notEqual(zero, allRole, '(c) the zero-points HEAD line differs from the all-points-carry-a-role line');
+  assert.match(zero, /there are no points/, '(c) the zero-points line says there are no points');
+  assert.ok(!zero.includes('every point already carries a role'), '(c) …and does not claim every point carries a role');
+  assert.match(allRole, /every point already carries a role/, 'the all-role line keeps its (accurate there) wording');
+  assert.equal(headNoOpNote([{ x: 50, y: 50 }]), '', 'a plain point means HEAD can act — no no-op line');
+  const wet = readFileSync(new URL('./WetLab.jsx', import.meta.url), 'utf8');
+  assert.ok(wet.includes('headNoOpNote(points)'), 'the HEAD tool speaks through the pure helper');
 }
 
 console.log('wetLab.selfcheck: ok');

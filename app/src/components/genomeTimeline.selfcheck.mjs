@@ -38,6 +38,7 @@ import {
   replaceOptionKey,
   pickReplaceOption,
   filterReplaceOptions,
+  replacePickerAfterReplace,
 } from './genomeTimeline.model.mjs';
 
 let n = 0;
@@ -224,38 +225,113 @@ ok('replace: the deck, the pool and the shape’s own points are legal sources',
   assert.equal(geneOf(skel.record, 'FORM', 'joints').source, `hand:asset:${rec.body}`);
 });
 
+ok('replace picker: the selection is held by key, the filter reads labels', () => {
+  const actions = geneActions(rec, geneOf(rec, 'FORM', 'body'), { legalBodies: BODIES, donors: [] });
+  assert.ok(actions.replace.length > 10, 'the body gene offers the whole pool — the long list of the filing');
+  const second = actions.replace[1];
+  assert.equal(pickReplaceOption(actions.replace, replaceOptionKey(second)), second, 'a live key names its own option');
+  assert.equal(pickReplaceOption([], replaceOptionKey(second)), null, 'no options, no pick');
+  const hits = filterReplaceOptions(actions.replace, second.value);
+  assert.ok(hits.includes(second), 'the filter keeps the option whose label carries the text');
+  assert.ok(
+    hits.every((o) => o.label.toLowerCase().includes(second.value.toLowerCase())),
+    'the filter leaves only matching labels standing',
+  );
+  assert.deepEqual(filterReplaceOptions(actions.replace, 'no-such-shape-zzz'), [], 'a dead filter reads empty');
+  assert.equal(
+    filterReplaceOptions(actions.replace, '  ').length,
+    actions.replace.length,
+    'a blank filter is no filter',
+  );
+});
+
 ok(
-  'replace picker: the selection is held by key, a spent key falls back to the first option, the filter reads labels',
+  'replace picker #2566: after a replace the filter survives, the list stays filtered, and the selection lands at the spent pick’s place',
   () => {
     const actions = geneActions(rec, geneOf(rec, 'FORM', 'body'), { legalBodies: BODIES, donors: [] });
-    assert.ok(actions.replace.length > 10, 'the body gene offers the whole pool — the long list of the filing');
-    const second = actions.replace[1];
-    assert.equal(
-      pickReplaceOption(actions.replace, replaceOptionKey(second)),
-      second,
-      'a live key names its own option',
-    );
-    // the filed slide: the spent option leaves the list (it is the gene's value now) and every later
-    // option shifts up — a key-held selection must land on the first option, never the next one over
-    const spent = actions.replace.filter((o) => o !== second);
-    assert.equal(
-      pickReplaceOption(spent, replaceOptionKey(second)),
-      spent[0],
-      'a spent key falls back to the first option on offer',
-    );
-    assert.equal(pickReplaceOption([], replaceOptionKey(second)), null, 'no options, no pick');
-    const hits = filterReplaceOptions(actions.replace, second.value);
-    assert.ok(hits.includes(second), 'the filter keeps the option whose label carries the text');
+    // the filed repro: filter geo_hex, replace with the first hit (geo_hex_01 in the filing)
+    const shown = filterReplaceOptions(actions.replace, 'geo_hex');
+    assert.ok(shown.length >= 3, `the geo_hex filter narrows the pool to its family (got ${shown.length})`);
     assert.ok(
-      hits.every((o) => o.label.toLowerCase().includes(second.value.toLowerCase())),
-      'the filter leaves only matching labels standing',
+      shown.every((o) => o.label.toLowerCase().includes('geo_hex')),
+      'the filtered list is the geo_hex family only',
     );
-    assert.deepEqual(filterReplaceOptions(actions.replace, 'no-such-shape-zzz'), [], 'a dead filter reads empty');
+    const spentFirst = shown[0];
+    const afterFirst = replacePickerAfterReplace({
+      query: 'geo_hex',
+      shown,
+      spentKey: replaceOptionKey(spentFirst),
+    });
+    assert.equal(afterFirst.query, 'geo_hex', '(a) the filter text survives a replace — it is not cleared');
+    const offeredAfter = actions.replace.filter((o) => o !== spentFirst); // the spent pick is the gene's value now
+    const shownAfter = filterReplaceOptions(offeredAfter, afterFirst.query);
+    assert.deepEqual(shownAfter, shown.slice(1), '(a) the filtered list stays filtered after the replace');
     assert.equal(
-      filterReplaceOptions(actions.replace, '  ').length,
-      actions.replace.length,
-      'a blank filter is no filter',
+      pickReplaceOption(shownAfter, afterFirst.choiceKey),
+      shown[1],
+      '(b) the selection lands on the option that followed the spent pick',
     );
+    assert.equal(
+      shownAfter.indexOf(pickReplaceOption(shownAfter, afterFirst.choiceKey)),
+      0,
+      '(b) …at the spent pick’s place in the filtered list (index 0 here), not reset to the head of the full list',
+    );
+    assert.notEqual(
+      pickReplaceOption(shownAfter, afterFirst.choiceKey),
+      offeredAfter[0],
+      '(b) the selection is NOT the first option of the unfiltered list (org_blob_01 in the filing)',
+    );
+
+    // a spent pick in the middle: the follower takes its exact place
+    const spentMid = shown[1];
+    const afterMid = replacePickerAfterReplace({ query: 'geo_hex', shown, spentKey: replaceOptionKey(spentMid) });
+    const shownAfterMid = filterReplaceOptions(
+      actions.replace.filter((o) => o !== spentMid),
+      afterMid.query,
+    );
+    assert.equal(pickReplaceOption(shownAfterMid, afterMid.choiceKey), shown[2], '(b) the follower is selected');
+    assert.equal(shownAfterMid.indexOf(shown[2]), 1, '(b) …at the spent pick’s place (index 1)');
+
+    // a spent pick that was last: clamped to the new list end
+    const spentLast = shown.at(-1);
+    const afterLast = replacePickerAfterReplace({ query: 'geo_hex', shown, spentKey: replaceOptionKey(spentLast) });
+    const shownAfterLast = filterReplaceOptions(
+      actions.replace.filter((o) => o !== spentLast),
+      afterLast.query,
+    );
+    assert.equal(
+      pickReplaceOption(shownAfterLast, afterLast.choiceKey),
+      shown.at(-2),
+      '(b) spent-was-last clamps to the option before it',
+    );
+    assert.equal(
+      shownAfterLast.indexOf(pickReplaceOption(shownAfterLast, afterLast.choiceKey)),
+      shownAfterLast.length - 1,
+      '(b) …which is the end of the filtered list after the replace',
+    );
+
+    // no filter at all: the same place-holding law on the full list
+    const full = actions.replace;
+    const spentFull = full[5];
+    const afterFull = replacePickerAfterReplace({ query: '', shown: full, spentKey: replaceOptionKey(spentFull) });
+    assert.equal(afterFull.query, '', 'an empty filter stays empty');
+    assert.equal(
+      pickReplaceOption(
+        full.filter((o) => o !== spentFull),
+        afterFull.choiceKey,
+      ),
+      full[6],
+      '(b) unfiltered: the follower takes the spent pick’s place',
+    );
+
+    // the spent pick was the only one shown: no selection remains
+    const only = replacePickerAfterReplace({
+      query: 'geo_hex',
+      shown: [spentFirst],
+      spentKey: replaceOptionKey(spentFirst),
+    });
+    assert.equal(only.choiceKey, '', 'a lone spent pick leaves no selection');
+    assert.equal(only.query, 'geo_hex', '…and the filter still survives');
   },
 );
 
