@@ -421,6 +421,9 @@ ok('4. zero behaviour change on stage: assembling moves only the record bank, an
     // #2551: the K-deal ordering suite — a test: it deals through the stage deal's own core and reads
     // the standing births back to prove the ordering head's order and stamps; not a stage reader
     'curator/kDealOrder.selfcheck.mjs',
+    // #2569: the restage-head suite — a test: it deals through the stage deal's own core to prove
+    // the closed gate leaves the deal byte-identical; not a stage reader
+    'curator/restageHead.selfcheck.mjs',
   ]);
   const hits = [];
   const walk = (dir) => {
