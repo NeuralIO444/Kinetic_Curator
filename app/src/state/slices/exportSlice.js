@@ -15,6 +15,11 @@ export const createExportSlice = (set) => ({
   exportResolution: 1,
   isRecording: false,
   isRendering: false,
+  // #2508 — which render holds isRendering: 'still' | 'movie' | 'batch' | null.
+  // The shared boolean alone made every consumer guess; the batch gate
+  // blamed "Batch already running" for a movie take. Set by the render
+  // that raises the flag, cleared with it.
+  renderKind: null,
   canvasW: INSTRUMENT_CANVAS.w,
   canvasH: INSTRUMENT_CANVAS.h,
   canvasFps: INSTRUMENT_CANVAS.fps,
@@ -46,7 +51,14 @@ export const createExportSlice = (set) => ({
   clearSnapshots: () => set({ snapshots: [] }),
   setExportResolution: (res) => set({ exportResolution: res }),
   setIsRecording: (recording) => set({ isRecording: recording }),
-  setIsRendering: (rendering) => set({ isRendering: !!rendering }),
+  // Accepts the legacy boolean or { rendering, kind } (#2508).
+  setIsRendering: (rendering, kind) =>
+    set(() => {
+      const on = typeof rendering === 'object' && rendering !== null ? !!rendering.rendering : !!rendering;
+      const rawKind = kind ?? (typeof rendering === 'object' && rendering !== null ? rendering.kind : null);
+      const clean = on && ['still', 'movie', 'batch'].includes(rawKind) ? rawKind : null;
+      return { isRendering: on, renderKind: clean };
+    }),
   setCanvasSize: (w, h, presetId = 'custom') =>
     set(() => {
       const next = sanitizeCanvasSpec({ canvasW: w, canvasH: h, canvasPresetId: presetId });

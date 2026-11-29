@@ -249,4 +249,34 @@ assert.strictEqual(state.voiceMix, null);
   assert.strictEqual(land(null, { a: false }), null, 'an all-off target is treated as all');
 }
 
+// ── #2508: the ends of the scrub road resolve the mix — no limbo ────────
+{
+  // Scrub to 100% lands the target, exactly like the driver's commit:
+  // mix cleared, target state committed, ONE undo entry for the landing.
+  state.layoutParams = { ...state.layoutParams, mode: 'grid' };
+  api.loadVoice('swarm');
+  assert.ok(state.voiceMix, 'mix opens for the scrub-to-end pin');
+  const targetMode = state.voiceMix.to.params.mode;
+  const undoBefore = state.historyUndoStack.length;
+  api.setVoiceMixT(1);
+  assert.strictEqual(state.voiceMix, null, 'scrub to 100% clears the mix — no limbo at the end of the road');
+  assert.strictEqual(state.layoutParams.mode, targetMode, 'scrub to 100% lands the target state');
+  assert.strictEqual(state.historyUndoStack.length, undoBefore + 1, 'the scrub landing is one undo step');
+
+  // Scrub back to 0% bails out to the committed state, like ✕: mix
+  // cleared, committed state untouched, no undo entry.
+  api.loadVoice(targetMode === 'hype' ? 'swarm' : 'hype');
+  assert.ok(state.voiceMix, 'mix opens for the scrub-to-start pin');
+  const committedMode = state.layoutParams.mode;
+  const undoBeforeBail = state.historyUndoStack.length;
+  api.setVoiceMixT(0.5);
+  assert.strictEqual(state.voiceMix.t, 0.5, 'mid-road scrub still holds at 50% (the scrub-hold law stands)');
+  api.setVoiceMixT(0);
+  assert.strictEqual(state.voiceMix, null, 'scrub to 0% clears the mix');
+  assert.strictEqual(state.layoutParams.mode, committedMode, 'scrub to 0% keeps the committed state');
+  assert.strictEqual(state.activeVoiceId, null, 'scrub to 0% clears the active voice, like cancel');
+  assert.strictEqual(state.historyUndoStack.length, undoBeforeBail, 'the bail adds no undo entry');
+  console.log('voiceSlice.selfcheck: #2508 scrub endpoints resolve (100% lands, 0% bails, mid holds)');
+}
+
 console.log('voiceSlice.selfcheck: OK');

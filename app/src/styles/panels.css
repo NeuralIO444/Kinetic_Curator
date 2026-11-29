@@ -473,11 +473,19 @@
 /* MIX bar */
 .mix-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
   border: 1px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+/* #2508 — the held-mix status line: full-width second row of the bar. */
+.mix-status {
+  flex-basis: 100%;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--dim);
 }
 .mix-label {
   font-size: 9px;
