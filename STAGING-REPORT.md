@@ -1,42 +1,86 @@
-# STAGING REPORT — issue #2507 (fix/2507-labels-scales)
+# STAGING REPORT — #2570 poem-fit head (gate-closed rails)
 
-Issue (verbatim title): "Stress UX: labels and scales that do not explain themselves (KERNEL abbreviations, STIMULI route depths)". Read whole on GitHub before building: body only, no comments. Base: origin/main 577bdb36b39c135274cc96d80aa51db8bcf5f926 (verified by `git fetch` + `rev-parse` in a fresh dedicated worktree, `kc-2507-build`).
+Branch: `feat/2570-poem-fit-head`, base `577bdb36` (origin/main at build start).
+Issue: "XGBoost: poem fit head for LOIS/DAVIS revision requests (expansion #3,
+gate-closed rails)" — no comments on the issue; the body is the spec, plus draft #3 in
+`files/design/xgboost-expansion-drafts-2026-11-27.md`. Pattern mirrored: the shipped
+K-deal ordering head (#2551 / PR #2560).
 
-## Verified on the current tree before building
+## What shipped, per acceptance item
 
-- **B4 (KERNEL):** `app/src/panels/KernelPanel.jsx` rendered one `te-cell` button per registry module showing only the ≤4-char face (`tileFace(id)` in `kernelTiles.mjs`: constant→CONS, ca→CA, noise→NOIS, scent→SCEN, quadtree→QUAD, attractor→ATTR, nodes→NODE) plus `T<tier>`. The full id appeared only in the post-tap probe/detail line (`declLine`) and in hover/accessibility attributes — not visibly on the button.
-- **B14 (STIMULI):** route depths are in each target's natural units (`gl/audioRoutes.mjs`: alpha clamp 60, hue ±180°, accum 0…40 in hundredths of trail keep per `gl/accum.mjs`, scale added to 1×). `STARTER_DEPTH` (gl/stimuliAuto.mjs) holds alpha 16 / accum 6 exactly as filed; the filed hue depth 20 is the conductor's route (curator/mindConduct.js). The effective gain (depth × target master modifier × master DEPTH — the `audioMatrixRows` convention) appeared **only in the depth control's tooltip**. Filed numbers reproduce under the typical masters {depth 0.65, scaleMod 0.45, alphaMod 0.25}: alpha 16 → ×2.600, hue 20 → ×13.0, accum 6 → ×3.9.
+1. **Feature module** — `app/src/curator/poemFitFeatures.mjs` (new). The poem-fit
+   universe, declared and bound in the house pattern (`POEMFIT_FEATURES_VERSION = 1`,
+   `poemFitFeatureNames()`): the voice discipline's categoricals (poet = voice family,
+   register, layout, script, doctrine) extended with the draft's stage-context numerics
+   (lines/words/chars/density/stamps from the piece and form; stagePopulation,
+   populationRatio = poem length vs stage population, dwellMs, typeAreaShare, aspect).
+   `poemFitFeatures(pairing)` is the one extractor both sides compute identically (A2).
+2. **Scorer + bands** — additive `poemfit` section in `app/src/curator/tasteHead.js`:
+   `validatePoemFitSection` (head bound to the poem-fit universe via the shared
+   `validateTreeHeadFor`; artifact bounds ≤512 trees / depth ≤6 / ≤20000 nodes ride it),
+   `makePoemFitScorer` (fit score in [0,1] over the pairing's own features),
+   `poemFitBandRead` (below low = 'empty', above high = 'crowded', between incl. edges =
+   no request; bands are the artifact's, fixed at training time), and `poemFitRequest` —
+   the only door a future wiring may call. The head only scores; the request remains the
+   personas' act; nothing edits, swaps, or re-deals a poem.
+3. **Collection path** — `studio/poemFitRows.mjs` (new): banked records → `kc-poemfit-rows`
+   rows on the fit line (0 empty / 0.5 fits / 1 crowded). Seeds from the poem-deal review
+   history exactly as banked today: `fieldRevision` answered → revise labeled by its read;
+   silenced (user's hand overrode) → accept; `poemKeeps` KEEP → accept; `fieldReview`
+   coverage-gate jank → reject by pole. Non-rulings (no-stock, pending, clean, other-gate
+   jank, unknown piece) are counted, never encoded. Emits zero rows honestly until rulings
+   accrue. CLI: `--sessions <file-or-dir> [--out]`.
+4. **Offline trainer** — `studio/train_poem_fit_head.py` (new), train_persona_heads.py's
+   discipline: live-true rows only; deterministic by-pairing held-out split (~80/20,
+   floor 30); held-out Spearman vs the label weights; bands derived at training time as
+   label-group-mean midpoints on the train slice (a missing label group refuses to ship);
+   first head ships only at Spearman ≥ 0.3, incumbents fall only to a strict beat on the
+   same slice; watermark + versioned store (`poemfit-heads/`) + history; xgboost imported
+   only inside the fit step; conversion/calibration/walk/Spearman are curator.py's own
+   functions. Emits the bounded artifact into taste.json's `poemfit` section plus a
+   `kc-poemfit-train-report` (rows used, held-out Spearman, bands, verdict). CLI smoke
+   run on an empty corpus: verdict `no-corpus`, taste untouched — no fabricated model.
+5. **Loader + earn-in gate** — the taste-file trust boundary above: gate opens only at
+   ≥200 labeled rows AND held-out Spearman ≥ 0.3 (`POEMFIT_MIN_LABELED_ROWS`,
+   `poemFitHeadEarnedIn`). Gate closed (today: no trained head) the live path is
+   byte-identical: this slice does NOT touch `fieldRevision.mjs` / `fieldRevisionLive.js`
+   or any live wiring.
+6. **Selfchecks** — `app/src/curator/poemFit.selfcheck.mjs` (8 checks: universe binding,
+   extractor, validation, bounds incl. band law/depth/tree-count, gate at both edges —
+   199 rows and 0.29 shut, 200 at 0.30 open — scorer contract, band behavior, gate-closed
+   byte-identity of `judgeStandingPoem`/`classifyTempo` output across no-head /
+   below-gate / earned tastes + source proof the live path never names the head);
+   `studio/poemFitRows.selfcheck.mjs` (3 checks); `studio/train_poem_fit_head_selfcheck.py`
+   (6 checks, stdlib, injected fixture fits). Both node suites registered in
+   `app/selfcheck.manifest` beside their pattern suites (kDealOrder, voiceRows).
 
-## What changed (labeling/explanation only — no gains, depths, or routing behavior touched)
+## Verification (this sandbox)
 
-1. `app/src/panels/kernelTiles.mjs` — tile descriptors now carry `name` (the full module id) alongside the unchanged `face`.
-2. `app/src/panels/KernelPanel.jsx` — every tile button now renders the full name visibly on the button itself (a `kernel-tile-name` label span under the face, above the tier), widened min-width 52→76px; title and aria-label lead with the full name. Faces, tiers, probe behavior unchanged.
-3. `app/src/panels/stimulus/routeDepthExplain.mjs` (new, pure) — per-target unit phrases for every `ROUTE_TARGETS` id, `effectiveGain(route, masters)` implementing exactly the `audioMatrixRows` gain formula, and `routeDepthExplanation()` producing "unit · range −… · effective gain ×… after the DEPTH / SCALE / ALPHA masters" from the control's own range (`routeDepthRange`).
-4. `app/src/panels/stimulus/ModMatrix.jsx` — each route row now shows a visible gain line at the depth control (`eff ×<gain> · <target unit>`, class `stim-route-gain`); the depth tooltip carries the full helper explanation; a matrix note above the rows states depths are in each target's own units and what the eff line means. Masters are passed to rows from the panel's existing props.
-5. `app/src/styles/panels.css` — `.stim-route-depth` wraps; new `.stim-route-gain` and `.stim-matrix-note` styles (dim, small, no new colors).
-6. Exclusion honored: no creature files (`creatureRig.js`, creature expansion seam, scene-contract creature fields) touched; no STIMULI values retuned (a pin holds the shipped starter/new-route depths).
+- New suites: poemFit 8/8, poemFitRows 3/3, train_poem_fit_head (py) 6/6 — all OK.
+- Neighbours, all OK: tasteHead, kDealOrder (9), voice (9), voiceRows (4),
+  fieldRevision (17 cases), fieldReview (18), fieldReviewLadder (21), fieldReviewVoice
+  (34), poemRegister (5 cases), poemRow (16), poemLife (12), personaAdapters (19),
+  callsignSweep (20), queenChannel (13), queenDeniability (15 — pins tasteHead.js source
+  shape; the additive section passes it).
+- `npm run lint`: exit 0 (0 errors; 11 warnings, all pre-existing, none in touched
+  files — touched app files lint clean individually).
+- `npm run format:check`: "All matched files use Prettier code style!"
+- Manifest sweep, run by me in chunks over lines 1–490 of 855: **486 pass**. Failures,
+  all environmental with signatures, none in this change's blast radius:
+  - `swarmWasm.selfcheck` — `build-wasm.sh --verify` cannot reproduce the checked-in
+    kernel wasm bit-for-bit in this sandbox (the AGENTS.md-noted usual suspect).
+  - `rollSafety.selfcheck` — pure sections pass; the GL section dies with
+    `page.evaluate: Target crashed` (headless Chromium under memory pressure).
+  - `gl/composite.selfcheck` — failed inside the contended chunk; **passes individually
+    at full count (15 cases)**.
+  - `gl/accum.selfcheck` — Node heap OOM inside the suite process after 69 ok checks.
+  - Lines 491–855 were NOT run by me: a second agent's sweep (`/tmp/sweep-chunk.sh`)
+    was concurrently running the same manifest in this VM — the contention behind the
+    OOMs above (the first full-sweep attempt was also OOM-killed at ~96 min and its
+    /tmp log lost in a VM restart). CI is authoritative for the remainder.
 
-## Pins added / updated
+## Boundaries kept
 
-- `app/src/panels/kernelTiles.selfcheck.mjs` — new #2507 group: every tile carries `name === id`; the seven filed modules keep their exact faces while their button names are the full ids; source pin that the KernelPanel button itself renders `{t.name}` (and its aria-label carries it).
-- `app/src/panels/stimulus/routeDepthExplain.selfcheck.mjs` (new, registered in `app/selfcheck.manifest`) — 5 groups: (1) a unit phrase + range text for every route target; (2) helper effective gain equals `audioMatrixRows`' rendered gain for the filed routes and a target/input sweep, with the filed values ×2.600 / ×13.0 / ×3.9 exact; (3) explanation text names unit, control range, and effective gain per filed route; (4) panel-source pins for the visible gain line, the matrix note, and the helper wiring; (5) no-retune pins on `STARTER_DEPTH` / `NEW_ROUTE_DEPTH`.
-- `app/e2e/routes-matrix.spec.js` — after RESET to the default table: the matrix note reads "own units", and route 1's visible gain line reads `eff ×0.111` (0.38 × SCALE 0.45 × DEPTH 0.65) with "size change, added to 1×". (Added, not run in this sandbox — e2e is the coordinator's/CI's lane; the same numbers are pinned in node by the selfcheck above.)
-- Greps per discipline: all of `app/e2e/` for the old abbreviations/tooltip text — no e2e pin referenced them, and no displayed string was renamed (faces and the "depth" header are unchanged), so no re-pins were owed. Selfchecks naming every touched file were grepped and run (below).
-
-## Verification results
-
-- Change-covering suites, all PASS: kernelTiles, routeDepthExplain (5 groups), modMatrixDepth (5 groups), gl/audioRoutes, data/audioRoutes, gl/stimuliAuto, gl/masterGain, gl/routesStartEmpty, gl/patternAudio (7), gl/bandFeed, curator/trioLive (37), panels/loisLines (8), components/casingInCss, components/colorTribes (5), components/tinyControls (8 groups), components/feedbackVisibility (11 groups), data/labelCase, styles/truncationOverflow (17 checks — includes a full production build + browser section, so `vite build` is proven on this tree).
-- `npm run lint`: PASS — 0 errors, 11 warnings, all pre-existing in untouched files (ShelfView.jsx, pipeline/DataExportRow.jsx, pipeline/LootRow.jsx).
-- `npm run format:check`: PASS — "All matched files use Prettier code style!"
-- Full manifest sweep (continue-on-error loop over all 859 manifest lines): ran ~65 minutes and was **interrupted by a runtime restart** before finishing; its /tmp logs were lost with the restart. At interruption it had progressed well past every suite covering this change with exactly two failures recorded, both environmental and both base-proven (next bullet). The coordinator's publish ritual should re-run the full sweep.
-- Environmental failures, base-identical proof:
-  - `src/engine/kernel/bake/swarmWasm.selfcheck.mjs` — fails with "cargo not found on PATH" (`which cargo`/`rustc`: absent in this sandbox). Tree-independent: its verify step shells out to a Rust toolchain that does not exist here.
-  - `src/fx/rollSafety.selfcheck.mjs` — all pure-logic groups pass on both trees; the headless-GL browser section dies in this sandbox on both: on this branch "page.evaluate: Target crashed" (in-sweep) and an OOM kill standalone (6 GB sandbox); on a fresh detached worktree at clean origin/main 577bdb36 with identical node_modules it reached the identical point and never finished the GL section (killed at a 500 s timeout). No fx/GL/wasm file is touched by this diff. CI is authoritative for this suite.
-  - One earlier batch-run failure of styles/truncationOverflow under concurrent load did not reproduce: standalone re-run passed 17/17.
-
-## What was NOT done
-
-- No PR opened (per dispatch — the coordinator publishes). No issue closure language used.
-- The new e2e assertions were not executed in this sandbox (no live-browser lane for this builder); they are pinned equivalently in node selfchecks.
-- The full manifest sweep did not complete in this lane (runtime restart, above) — remaining tail suites past the interruption point were not individually re-run; none of them reference the touched files (grep-verified list above was run in full).
-- No retuning, no gain/depth/routing changes, no creature work (#2568 lane untouched), no #2069 STIMULI tuning.
+Type exclusivity untouched (no glyph routing changes); authorship stays with the poets;
+the live revision-request path is not rewired; no model fabricated; `package-lock.json`
+install churn reverted (not part of this change).
