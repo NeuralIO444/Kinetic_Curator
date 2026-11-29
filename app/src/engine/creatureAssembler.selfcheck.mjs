@@ -425,6 +425,9 @@ ok('4. zero behaviour change on stage: assembling moves only the record bank, an
     // the assembler to stand its tile in a resolver session and pin the fold's replay law; not a
     // stage reader (the stage reaches the creature through its pool tile alone, as before)
     'gl/figureBirths.selfcheck.mjs',
+    // #2569: the restage-head suite — a test: it deals through the stage deal's own core to prove
+    // the closed gate leaves the deal byte-identical; not a stage reader
+    'curator/restageHead.selfcheck.mjs',
   ]);
   const hits = [];
   const walk = (dir) => {
