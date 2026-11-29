@@ -190,9 +190,11 @@ const creatures = bodies
     });
     return (
       c.instances
-        // #2568 slices 3–4 — the deal is the bone parts: a part's key is exactly `preview#<boneId>`; the
-        // figure ground (`#ground`) and ornament satellites (`#<boneId>s<i>`) are stage-only devices the
-        // WetLab preview deliberately does not carry (its dark frame is its ground)
+        // #2568 slices 3–4 — the deal is the bone parts: a part's key is exactly `preview#<boneId>`. This
+        // preview contract goes through buildSceneContract (figureStage:true), so the figure ground
+        // (`#ground`) and ornament satellites (`#<boneId>s<i>`) ARE emitted here and the key regex below
+        // filters them out of the deal comparison; the path that carries neither is the product miniature
+        // (cultivate.model.mjs), which never sets the figure-stage opt — its dark frame is its ground
         .filter((i) => /^preview#(?:h|l\d\.\d)$/.test(i.key))
         .map((i) => ({ bone: i.key.slice(8), asset: i.asset }))
     );

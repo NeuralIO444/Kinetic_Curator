@@ -55,6 +55,9 @@ import {
   LIMB_REACH,
   HEAD_LEN,
 } from './creatureRig.js';
+import './motionCore/kinemeSources.js'; // the kineme sources register on import (poseFigure resolves through the registry)
+import { poseFigure } from './motionCore/rigSources.js';
+import { FLUID_GRID_COLS, FLUID_GRID_ROWS } from './dishFluid.mjs';
 import { assembleCreature, creatureTile, creatureTileId } from './creatureAssembler.js';
 import { breedCreature } from './creatureBreed.js';
 import { beastTile, dealBeastMeasures } from './beastTile.js';
@@ -549,6 +552,52 @@ ok('figure ink: the beast and mobile expansions are byte-identical to their gold
     { seed: 7, t: 0.4, fitOf: davisFitOf(map), figurePalette: resolvePalette('praystation') },
   );
   assert.equal(sha(out), MOBILE_GOLDEN);
+  // #2568 QA fix — stray gate fields on a non-tree rig open NOTHING: a mobile or beast entry carrying a
+  // valid look + ornament (both survive the overlay door on any wet-lab creature record) still expands
+  // byte-identically under a figure stage — no ground, no satellites, no figure ink, no hero scale.
+  const strayMobile = { ...mobile, look: 'praystation', ornament: 5 };
+  const strayMap = new Map([[strayMobile.id, strayMobile]]);
+  const strayOut = expandCreatureInstances(
+    [mInst(strayMobile.id, 'm', 220, 270, 3), ...STAGE.map((id, i) => mInst(id, `s${i}`, 60 + i * 150, 470, 0.6))],
+    strayMap,
+    {
+      seed: 7,
+      t: 0.4,
+      fitOf: davisFitOf(strayMap),
+      figurePalette: resolvePalette('praystation'),
+      figureStage: true,
+    },
+  );
+  assert.equal(sha(strayOut), MOBILE_GOLDEN, 'a stray look + ornament on a mobile → the mobile golden, byte for byte');
+  const strayBeast = { ...btile, look: 'praystation', ornament: 5 };
+  assert.equal(
+    sha(expandDirect(strayBeast, { figurePalette: resolvePalette('praystation'), figureStage: true })),
+    BEAST_GOLDEN,
+    'a stray look + ornament on a beast → the beast golden, byte for byte',
+  );
+  // the beast's pull sampler is built from the (unscaled) tile too: under a live ferro field through the
+  // real poseFigure seam, a stray look must not move the pulled pose at all — and the field must bite
+  // here (pulled ≠ unpulled), or the equality would prove nothing.
+  const pullField = {
+    density: new Float32Array(FLUID_GRID_COLS * FLUID_GRID_ROWS).fill(1),
+    magnets: [{ x: 0.22, y: 0.05 }],
+    pull: 1,
+    aspectHW: 1,
+    W: 1000,
+    H: 1000,
+  };
+  const pulledOpts = { figurePalette: resolvePalette('praystation'), figureStage: true, poseFigure, pullField };
+  const pulledPlain = expandDirect(btile, pulledOpts);
+  assert.notDeepEqual(
+    pulledPlain,
+    expandDirect(btile, { figurePalette: resolvePalette('praystation'), figureStage: true, poseFigure }),
+    'the ferro field bites on this beast fixture',
+  );
+  assert.deepEqual(
+    expandDirect(strayBeast, pulledOpts),
+    pulledPlain,
+    'a stray look on a beast leaves the pulled pose byte-identical (the sampler is never hero-scaled)',
+  );
 });
 
 ok('figure ink: the WetLab miniature carries the same outfit when its stage palette is handed in', () => {

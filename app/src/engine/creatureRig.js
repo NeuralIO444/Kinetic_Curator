@@ -1104,14 +1104,27 @@ export function expandCreatureInstances(
   // #2568 slice 1 — the figure gate, read off the tile entry exactly as the rig and the kin are: only a wet-lab
   // creature tile can carry a validated LOOK gene. The palette is the tile's OWN layer's (figurePalettes, a
   // Map<layerId, palette> from the contract seam), falling back to a single handed palette (the miniature).
+  // #2568 QA fix — the gate ALSO requires a tree rig: a beast (linkage) or a mobile flows through this same
+  // expansion, and a stray valid look/ornament on such an entry (they survive the overlay door, which keeps
+  // them on any wet-lab creature record) must not open the gate. Every figure device below — ink, grading,
+  // ground, ornament, hero scale, the birth beat, and (through heroIt) the pull sampler's tile — is keyed on
+  // these two accessors, so the tree-rig check lives here, at the gate itself, and nowhere else needs one.
+  const figTreeRigOf = (id) => {
+    const rig = rigOf(id);
+    return rig && !rig.linkage && rig.figure !== 'mobile' ? rig : null;
+  };
   const figLookOf = (id) => {
     const rec = overlayById.get(id);
-    return rec && rec.category === 'creature' && rec.source === 'wetlab' ? sanitizeFigureLook(rec.look) : null;
+    return rec && rec.category === 'creature' && rec.source === 'wetlab' && figTreeRigOf(id)
+      ? sanitizeFigureLook(rec.look)
+      : null;
   };
   // #2568 slice 4 — the ornament count channel, read off the tile entry exactly like the gate beside it
   const figOrnamentOf = (id) => {
     const rec = overlayById.get(id);
-    return rec && rec.category === 'creature' && rec.source === 'wetlab' ? sanitizeFigureOrnament(rec.ornament) : null;
+    return rec && rec.category === 'creature' && rec.source === 'wetlab' && figTreeRigOf(id)
+      ? sanitizeFigureOrnament(rec.ornament)
+      : null;
   };
   const figPaletteOf = (it) => {
     if (figurePalettes && typeof figurePalettes.get === 'function') {

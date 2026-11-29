@@ -246,6 +246,11 @@ layer; the ground recolours what is under the FIGURE.
 
 ### The shed rungs (truth table pinned in sceneContract.selfcheck)
 
+> **SUPERSEDED (Stage C, Step 0):** the two shed definitions in this Stage B passage are the OLD
+> ladder and no longer describe the code. Stage C re-laddered both predicates — see
+> "Step 0 — the shed re-ladder" in the Stage C section below (~L416), whose definitions and truth
+> table are the current ones. This passage is kept as the Stage B record, unrewritten.
+
 - `figureOrnamentShed(doc)` = `doc.perfTier1 && doc.quality === 'performance'` — the
   contactShadowShed shape (the SHALLOWER rung).
 - `figureGroundShed(doc)` = `figureOrnamentShed(doc) && (doc.assetThin || doc.perfClamp ||

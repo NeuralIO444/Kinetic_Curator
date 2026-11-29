@@ -142,31 +142,33 @@ function session({ recordTake = false, pool = [tile] } = {}) {
   const pubs = [];
   const outs = [];
   const contracts = [];
+  const fullContracts = [];
   for (let f = 0; f < FRAMES; f++) {
     const p = f < ENTER ? [] : pool;
     const out = resolver.resolveLayers(input(f, p));
     const pub = getLastFigureBirths();
     pubs.push(pub ? bytes(pub) : null);
     outs.push(bytes(out));
-    contracts.push(
-      bytes(
-        buildSceneContract({
-          doc: {
-            seed: 4242,
-            customAssets: p,
-            kinemeTime: f / 60,
-            ...(pub ? { figureBirths: pub } : {}),
-          },
-          resolvedLayers: out,
-        }).instances,
-      ),
-    );
+    const contract = buildSceneContract({
+      doc: {
+        seed: 4242,
+        customAssets: p,
+        kinemeTime: f / 60,
+        ...(pub ? { figureBirths: pub } : {}),
+      },
+      resolvedLayers: out,
+    });
+    contracts.push(bytes(contract.instances));
+    // the full contract, minus its echoed kinemeTime stamp (see the replay test for why that
+    // one field is stripped — and why stripping it concedes nothing about the beat)
+    const { kinemeTime: _stripped, ...rest } = contract;
+    fullContracts.push(bytes(rest));
   }
   if (recorder) {
     setResolveTap(null);
     setResolveOutputTap(null);
   }
-  const done = { pubs, outs, contracts, perf: recorder ? recorder.finish() : null };
+  const done = { pubs, outs, contracts, fullContracts, perf: recorder ? recorder.finish() : null };
   resolver.dispose();
   return done;
 }
@@ -215,26 +217,41 @@ ok('replay: a recorded take replays the identical contract sequence', () => {
     `the take carries the beat window (${frames.length} frames)`,
   );
   const replayed = [];
+  const replayedFull = [];
   for (const inp of frames) {
     const out = resolver.resolveLayers(inp);
     const pub = getLastFigureBirths();
-    replayed.push(
-      bytes(
-        buildSceneContract({
-          doc: {
-            seed: 4242,
-            customAssets: inp.customAssets || [],
-            kinemeTime: (inp.loopTimeMs || 0) / 1000,
-            ...(pub ? { figureBirths: pub } : {}),
-          },
-          resolvedLayers: out,
-        }).instances,
-      ),
-    );
+    const contract = buildSceneContract({
+      doc: {
+        seed: 4242,
+        customAssets: inp.customAssets || [],
+        kinemeTime: (inp.loopTimeMs || 0) / 1000,
+        ...(pub ? { figureBirths: pub } : {}),
+      },
+      resolvedLayers: out,
+    });
+    replayed.push(bytes(contract.instances));
+    const { kinemeTime: _stripped, ...rest } = contract;
+    replayedFull.push(bytes(rest));
   }
   resolver.dispose();
-  // kinemeTime differs between the two runs' doc stamps (frame index vs recorded ms — the same
-  // 1/60 cadence), so compare the beat's own signature: which instances the beat displaced
+  // Byte-level replay, with exactly ONE field stripped: the contract's echoed kinemeTime stamp.
+  // It is run-varying by construction — the live run stamps it f/60, the replay stamps it from the
+  // recorded loopTimeMs/1000 (the same 1/60 cadence, a different binary rounding of it) — and it is
+  // not beat-bearing: it is the doc clock's echo on the contract, while the beat itself is driven by
+  // the figureBirths publication (driverSec stamps), which is compared unstripped inside the
+  // instances and every other contract field below. No other field is stripped.
+  assert.deepEqual(
+    replayed,
+    live.contracts.slice(0, replayed.length),
+    'the replayed instances are byte-identical to the live run, frame for frame',
+  );
+  assert.deepEqual(
+    replayedFull,
+    live.fullContracts.slice(0, replayedFull.length),
+    'the replayed contracts are byte-identical with only the echoed kinemeTime stripped',
+  );
+  // the beat's own signature, kept as a semantic pin on top of the bytes: which instances the beat displaced
   const displaced = (contracts) =>
     contracts.map((c, f) => {
       const plain = bytes(
