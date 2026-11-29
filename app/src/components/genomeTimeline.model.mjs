@@ -181,8 +181,11 @@ export function geneActions(record, gene, env = {}) {
  * #2505 — the replace picker's laws. An option's identity is its key, never its index: the offered list
  * drops the gene's current value, so after a replace the used option leaves the list and every later
  * option shifts up one place — an index-held selection silently slides to the next option (the filed
- * confusion). Held by key, the selection names the same source until that source is spent; then it
- * falls back to the first option on offer, deterministically.
+ * confusion). Held by key, the selection names the same source until that source is spent.
+ * #2566 — Matt's law (2026-11-28): after a replace the picker holds its place and keeps the filter.
+ * The filter text survives, the filtered list stays filtered, and the selection lands at the spent
+ * pick's place in the filtered list — the option that followed it, clamped to the list end when the
+ * spent pick was last — never a reset to the head of the list.
  */
 export const replaceOptionKey = (o) => `${o.kind}:${o.value ?? o.donorId ?? 'asset'}`;
 
@@ -190,6 +193,22 @@ export const replaceOptionKey = (o) => `${o.kind}:${o.value ?? o.donorId ?? 'ass
 export function pickReplaceOption(options, key) {
   if (!Array.isArray(options) || options.length === 0) return null;
   return options.find((o) => replaceOptionKey(o) === key) || options[0];
+}
+
+/**
+ * #2566 — the picker state after a replace, derived from the filtered list as it stood BEFORE the
+ * replace (`shown`) and the spent pick's key. Returns the surviving filter text (unchanged) and the
+ * key the selection should hold next: the follower of the spent pick in `shown` — which, once the
+ * spent pick leaves the offered list, stands exactly at the spent pick's old place — or, when the
+ * spent pick was last, the option before it (the new list end). An empty key when nothing follows
+ * or precedes (the spent pick was the only one shown), or when the spent key was not in `shown`.
+ */
+export function replacePickerAfterReplace({ query, shown, spentKey } = {}) {
+  const list = Array.isArray(shown) ? shown : [];
+  const idx = list.findIndex((o) => replaceOptionKey(o) === spentKey);
+  if (idx < 0) return { query: query ?? '', choiceKey: '' };
+  const next = list[idx + 1] || list[idx - 1] || null;
+  return { query: query ?? '', choiceKey: next ? replaceOptionKey(next) : '' };
 }
 
 /** The options a filter text leaves standing — a plain substring read of the label, case aside. */
