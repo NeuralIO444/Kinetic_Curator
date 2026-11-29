@@ -39,6 +39,13 @@ test('STIMULI matrix: edit, add, remove, reset, click-a-band', async ({ page }) 
   await expect(page.getByLabel('Route 1 input')).toHaveValue('beat');
   await expect(page.getByLabel('Route 1 target')).toHaveValue('render.scale');
 
+  // #2507 (stress B14): each depth explains itself at the control — the gain
+  // that actually applies (0.38 × SCALE 0.45 × DEPTH 0.65 = ×0.111) and the
+  // target's own units, visible, plus the matrix's scale note.
+  await expect(page.locator('.stim-matrix-note')).toContainText('own units');
+  await expect(page.locator('.stim-route-gain').first()).toContainText('eff ×0.111');
+  await expect(page.locator('.stim-route-gain').first()).toContainText('size change, added to 1×');
+
   // a duplicate pair can't be picked: beat already drives every target, so none is offered to route 1
   await expect(page.getByLabel('Route 1 target').locator('option[value="render.alpha"]')).toBeDisabled();
 

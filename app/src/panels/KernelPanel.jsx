@@ -10,6 +10,11 @@
 // no engine state touched. The probe value is a continuous signal (Davis
 // amber); the face and tier are discrete (TE). Dev-only: the instrument's
 // diagnostics bench, like BiologyPanel.
+//
+// #2507 (stress B4): every tile carries the module's FULL name on the
+// button itself, under its ≤4-char face — CONS/CA/NOIS/SCEN/QUAD/ATTR/NODE
+// alone did not explain themselves, and the full name used to appear only
+// in the probe line below after a tap.
 import { useState } from 'react';
 import { useStore } from '../state/store.js';
 import { registryTileRows, registryCounts, probeField } from './kernelTiles.mjs';
@@ -72,15 +77,16 @@ export function KernelPanel() {
                 key={t.id}
                 type="button"
                 className={`te-cell${selected && selected.id === t.id ? ' sel' : ''}`}
-                style={{ minWidth: 52 }}
+                style={{ minWidth: 76 }}
                 onClick={() => tap(t)}
-                title={declLine(t)}
+                title={`${t.name} — ${declLine(t)}`}
                 aria-pressed={!!(selected && selected.id === t.id)}
-                aria-label={`${t.family} module ${t.id}, tier ${t.tier}. Tap to probe.`}
+                aria-label={`${t.family} module ${t.name}, tier ${t.tier}. Tap to probe.`}
               >
                 <span className="te-glyph" aria-hidden="true">
                   {t.face}
                 </span>
+                <span className="te-cell-label kernel-tile-name">{t.name}</span>
                 <span className="te-cell-label">T{t.tier}</span>
               </button>
             ))}
