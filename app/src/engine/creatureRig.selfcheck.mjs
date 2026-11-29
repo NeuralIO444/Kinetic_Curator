@@ -658,7 +658,10 @@ ok('ground: one bg disc beneath the whole figure at the halo footprint, figure-s
   // heroed tile transform, so the ground's span reads off the figure's own body scale, not the raw 3;
   // the halo proportion to the footprint is what this pins, at full strength)
   const bodyScale = staged.find((i) => i.key === 'a').scaleX;
-  assert.ok(near(g.scaleX, bodyScale * ((2 * R * GROUND_HALO) / 100), 0.01), 'spans the footprint at the halo proportion');
+  assert.ok(
+    near(g.scaleX, bodyScale * ((2 * R * GROUND_HALO) / 100), 0.01),
+    'spans the footprint at the halo proportion',
+  );
   assert.ok(near(g.scaleY, g.scaleX, 0.001), 'a disc, not an ellipse');
   const order = staged.map((i) => i.key);
   assert.ok(
@@ -714,7 +717,10 @@ ok('ground: the deeper shed rung removes it and the figure stands; frozen keeps 
     doc: { seed: 7, customAssets: [tile], perfTier1: true },
     resolvedLayers: [{ id: 'L', isFx: false, items: items(), palette: pal }],
   });
-  assert.ok(rung1.instances.some((i) => i.key === 'a#ground'), 'rung 1: the ground stands');
+  assert.ok(
+    rung1.instances.some((i) => i.key === 'a#ground'),
+    'rung 1: the ground stands',
+  );
   assert.ok(!rung1.instances.some((i) => /#\w+s\d+$/.test(i.key)), 'rung 1: the ornament is gone');
   assert.equal(
     rung1.instances.filter((i) => /#(?:h|l\d\.\d)$/.test(i.key)).length,
@@ -965,12 +971,18 @@ ok('birth beat: parts converge onto the exact pose; body and ground never move; 
   assert.equal(sha(beatAt(3)), sha(rest), 'long past: byte-identical');
   // a birth entry for another tile, and no channel at all, change nothing
   assert.equal(
-    sha(expandDirect(tile, { figureStage: true, figurePalette: pal, figureBirths: { births: { zzz: 1 }, driverSec: 1 } })),
+    sha(
+      expandDirect(tile, { figureStage: true, figurePalette: pal, figureBirths: { births: { zzz: 1 }, driverSec: 1 } }),
+    ),
     sha(rest),
     'another tile’s birth is not this tile’s beat',
   );
   // frozen at a birth frame = the exact rest pose (the frozen expansion, beat or none)
-  assert.deepEqual(beatAt(1, { frozen: true }), expandDirect(tile, { figureStage: true, figurePalette: pal, frozen: true }), 'frozen: no offsets');
+  assert.deepEqual(
+    beatAt(1, { frozen: true }),
+    expandDirect(tile, { figureStage: true, figurePalette: pal, frozen: true }),
+    'frozen: no offsets',
+  );
   // the miniature path (no figure-stage opt) cannot beat, even if a channel were handed in
   assert.equal(
     sha(expandDirect(tile, { figureBirths: { births: { a: 0.4 }, driverSec: 0.4 } })),
@@ -986,7 +998,10 @@ ok('hero scale: a gated creature grows ≈1.6× about its tile centre; the A/B s
   const plain = expandDirect(tile, { figureStage: true, figurePalette: pal, figureHeroScale: 0 });
   const bodyHero = hero.find((i) => i.key === 'a');
   const bodyPlain = plain.find((i) => i.key === 'a');
-  assert.ok(near(bodyHero.scaleX / bodyPlain.scaleX, HERO_CREATURE_SCALE, 0.01), 'the body instance carries the factor');
+  assert.ok(
+    near(bodyHero.scaleX / bodyPlain.scaleX, HERO_CREATURE_SCALE, 0.01),
+    'the body instance carries the factor',
+  );
   assert.equal(bodyHero.x, bodyPlain.x, 'growth is about the tile centre (x holds)');
   assert.equal(bodyHero.y, bodyPlain.y, 'growth is about the tile centre (y holds)');
   // the whole figure derives from the scaled transform: parts' spread from the centre scales with it

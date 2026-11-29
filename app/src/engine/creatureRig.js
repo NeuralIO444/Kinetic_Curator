@@ -1163,9 +1163,7 @@ export function expandCreatureInstances(
     // tiles, beasts and mobiles carry no gate, so heroIt is the very instance that came in for them.
     const figLook = figLookOf(it.asset);
     const heroIt =
-      figLook && heroScale !== 1
-        ? { ...it, scaleX: r3(it.scaleX * heroScale), scaleY: r3(it.scaleY * heroScale) }
-        : it;
+      figLook && heroScale !== 1 ? { ...it, scaleX: r3(it.scaleX * heroScale), scaleY: r3(it.scaleY * heroScale) } : it;
     // #2178 — this tile's pull sampler: only through the poseFigure seam (the native calls have
     // no slot for it), never on a frozen frame (the exact rest pose), and null whenever the
     // field cannot pull this tile — the figure then poses exactly as it did before #2178.

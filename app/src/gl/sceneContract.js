@@ -833,9 +833,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         // window.__KC_CREATURE_HERO_OFF = true) turns the hero factor off; a positive number
         // overrides it; unstamped → the expansion's HERO_CREATURE_SCALE for figure-gated tiles.
         figureHeroScale:
-          doc.creatureHeroScale === false || globalThis.__KC_CREATURE_HERO_OFF === true
-            ? 0
-            : doc.creatureHeroScale,
+          doc.creatureHeroScale === false || globalThis.__KC_CREATURE_HERO_OFF === true ? 0 : doc.creatureHeroScale,
         pullField: pullFieldOf(doc), // #2178 — the ferrofluid's pull, when the frame's fluid runs
         // #2475 — the QUEEN's gait picks the creature and beast tiles wear this frame (engine/creatureGait.mjs
         // gaitContractFields, from the frame's effective input); absent = every tile poses exactly as before

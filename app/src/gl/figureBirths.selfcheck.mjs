@@ -52,7 +52,11 @@ ok('fold: first standing stamps, continuous standing holds, leaving drops, retur
   assert.equal(f.step(new Set(), 0), null, 'nothing standing → no publication');
   assert.deepEqual(f.step(new Set(['k1']), 1.5), { births: { k1: 1.5 }, driverSec: 1.5 }, 'the birth frame stamps');
   assert.deepEqual(f.step(new Set(['k1']), 1.7).births, { k1: 1.5 }, 'the stamp never moves while it stands');
-  assert.deepEqual(f.step(new Set(['k1', 'k2']), 2).births, { k1: 1.5, k2: 2 }, 'a second tile births at its own frame');
+  assert.deepEqual(
+    f.step(new Set(['k1', 'k2']), 2).births,
+    { k1: 1.5, k2: 2 },
+    'a second tile births at its own frame',
+  );
   assert.deepEqual(f.step(new Set(['k2']), 2.2).births, { k2: 2 }, 'leaving drops the entry');
   assert.deepEqual(f.step(new Set(['k1', 'k2']), 3).births, { k1: 3, k2: 2 }, 'returning is a new birth (a re-deal)');
   f.reset();
@@ -171,7 +175,10 @@ const live = session();
 const firstStanding = live.pubs.findIndex((p) => p !== null);
 
 ok('resolver: no gated tile standing → no publication; the birth is the first standing frame', () => {
-  assert.ok(live.pubs.slice(0, ENTER).every((p) => p === null), 'before the deal: null, every frame');
+  assert.ok(
+    live.pubs.slice(0, ENTER).every((p) => p === null),
+    'before the deal: null, every frame',
+  );
   assert.ok(firstStanding >= ENTER, `the tile stands after it joins (frame ${firstStanding})`);
   const pub = JSON.parse(live.pubs[firstStanding]);
   const keys = Object.keys(pub.births);
@@ -243,7 +250,12 @@ ok('replay: a recorded take replays the identical contract sequence', () => {
     displaced(live.contracts).slice(0, replayed.length),
     'the beat lands on the same frames in replay',
   );
-  assert.ok(displaced(live.contracts).slice(firstStanding, firstStanding + 3).every(Boolean), 'the deal frames beat');
+  assert.ok(
+    displaced(live.contracts)
+      .slice(firstStanding, firstStanding + 3)
+      .every(Boolean),
+    'the deal frames beat',
+  );
   assert.ok(
     !displaced(live.contracts)[firstStanding + Math.ceil(BEAT_SECONDS * 60) + 2],
     'past the window the contract is the unbeaten one',
@@ -282,7 +294,13 @@ ok('frozen at a birth frame = the exact rest pose; an ungated tile never births'
   }
   resolver.dispose();
   assert.ok(pub, 'a birth is in flight at the sampled frame');
-  const frozenDoc = { seed: 4242, customAssets: [tile], kinemeTime: firstStanding / 60, perfTier1: true, quality: 'performance' };
+  const frozenDoc = {
+    seed: 4242,
+    customAssets: [tile],
+    kinemeTime: firstStanding / 60,
+    perfTier1: true,
+    quality: 'performance',
+  };
   const withBeat = buildSceneContract({ doc: { ...frozenDoc, figureBirths: pub }, resolvedLayers: out });
   const without = buildSceneContract({ doc: frozenDoc, resolvedLayers: out });
   assert.deepEqual(withBeat.instances, without.instances, 'frozen: the beat offsets nothing — the rest pose stands');
