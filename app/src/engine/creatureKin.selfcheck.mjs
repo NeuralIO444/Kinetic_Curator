@@ -105,7 +105,10 @@ const contract = (doc = {}, overlay = tiles) =>
     doc: { seed: 7, customAssets: overlay, ...doc },
     resolvedLayers: [{ id: 'L', isFx: false, items }],
   });
-const partsOf = (c, key) => c.instances.filter((i) => i.key.startsWith(`${key}#`));
+// #2568 slices 3–4 — a part's key is exactly `<tile>#<boneId>`; the figure ground (`#ground`) and the
+// ornament satellites (`#<boneId>s<i>`) ride the same prefix but are not parts — their counts ride the
+// creature's own genome channel, so kin legitimately differ there; the PART deal is what resembles
+const partsOf = (c, key) => c.instances.filter((i) => new RegExp(`^${key}#(?:h|l\\d\\.\\d)$`).test(i.key));
 
 ok('resemble: a child wears its skeleton-founder’s parts on the same stage; a founder’s deal is unchanged', () => {
   const c = contract({ kinemeTime: 0.4 });

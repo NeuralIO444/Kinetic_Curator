@@ -32,6 +32,7 @@ import {
 } from './beastRig.js';
 import { roamAt, sanitizeRoam } from './beastRoam.js'; // #1867 — the travelling home
 import { traceMarks } from './beastTrace.js'; // #1868 S5b — the dish writing
+import { COMPOSITION_PRESETS } from '../data/presets.js'; // #2568 slice 1 — the LOOK deck the figure gate validates against
 import { libraryTraits } from '../data/assetDescriptor.js'; // the baked traits of the library
 import { KINEMES, KINEME_STACKS } from '../data/kinemes.js'; // #2119 §2 — a bone's kineme source must name a real library id
 import { bonePullDelta } from './dishFluidPull.mjs'; // #2178 — the ferrofluid's pull read (stage-space); this module owns the tile transform that converts it to rig terms
@@ -46,6 +47,19 @@ export const HEAD_LEN = 14;
 export const MAX_BONES = 12;
 /** A part's size along its bone: the part's 100-unit box spans this much of the bone's length. */
 const PART_FILL = 1.7;
+/**
+ * #2568 slice 2 — hierarchy grading: for a figure-gated tile (slice 1's gate), PART_FILL becomes a
+ * per-role/depth factor so the skeleton reads as layout rhythm — the head heaviest, chain roots heavy,
+ * a steady taper down each chain to the tip. The bones stay invisible; nothing is drawn between parts.
+ * Ungated tiles (and the beast path, which shares placePart) keep the flat PART_FILL, byte for byte.
+ */
+export const PART_FILL_HEAD = 2.1;
+export const PART_FILL_ROOT = 1.9;
+export const PART_FILL_TAPER = 0.25;
+export const PART_FILL_TIP_MIN = 1.4;
+/** The graded fill for one bone: head > chain root > tip, tapering PART_FILL_TAPER per depth. */
+export const partFillFor = (role, depth = 0) =>
+  role === 'head' ? PART_FILL_HEAD : Math.max(PART_FILL_TIP_MIN, PART_FILL_ROOT - PART_FILL_TAPER * (depth || 0));
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const toTile = (p) => ({ x: OFF + p.x * TILE_BODY_SCALE, y: OFF + p.y * TILE_BODY_SCALE });
@@ -268,6 +282,225 @@ export function sanitizeRig(raw) {
 
 /** #1947 — a tile's family: the founder record id its skeleton descends from (cr-xxxxxxxx), or null. */
 export const sanitizeKin = (raw) => (typeof raw === 'string' && /^cr-[0-9a-f]{8}$/.test(raw) ? raw : null);
+
+// ─── #2568 slice 1 — FIGURE INK ──────────────────────────────────────────────────────────────────────────────────
+// The figure gate (creatures-spec §10's pattern): a creature tile stamped with its record's LOOK gene (`look`,
+// stamped by creatureTile, re-validated at the overlay door below) is a figure-gated tile. A tile WITHOUT the
+// field — every take recorded before this work — expands exactly as it always has, byte for byte. The gate
+// alone changes nothing: the ink applies only when the expansion is also handed the stage palette (per layer,
+// through the contract seam; the WetLab miniature hands its own), and with no palette the inheritance stands.
+const FIGURE_LOOK_IDS = new Set(COMPOSITION_PRESETS.map((p) => p.id));
+/** The figure gate's door: a LOOK gene value that names a real deck entry, or null (the gate stays shut). */
+export const sanitizeFigureLook = (raw) => (typeof raw === 'string' && FIGURE_LOOK_IDS.has(raw) ? raw : null);
+
+/**
+ * #2568 QA fix 2 — the figure gate's rig half, ONE definition for every consumer: the rig must be a
+ * TREE rig. A beast (its sanitized rig carries `linkage`) or a mobile (its carries `figure: 'mobile'`)
+ * is never figure-gated, however valid a stray look on its record is. Takes the SANITIZED rig
+ * (sanitizeRig's output). Consumers: the expansion's figTreeRigOf below and the resolver fold's
+ * standing gate (liveResolve's figureGateIdsOf) — the exclusion lives here and nowhere else.
+ */
+export const isFigureTreeRig = (rig) => !!(rig && !rig.linkage && rig.figure !== 'mobile');
+
+const normHex = (raw) => {
+  if (typeof raw !== 'string') return null;
+  const h = raw.trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(h) ? h : null;
+};
+/**
+ * The figure palette's door: { swatches: [#rrggbb…], bg? } re-validated — hex only, deduped, capped, and any
+ * swatch equal to the palette's own bg dropped (a part the colour of the ground is no part). Null when no
+ * usable swatch remains — the caller then makes no ink change at all.
+ */
+export function sanitizeFigurePalette(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.swatches)) return null;
+  const bg = normHex(raw.bg);
+  const swatches = [];
+  for (const c of raw.swatches) {
+    const h = normHex(c);
+    if (h && h !== bg && !swatches.includes(h)) swatches.push(h);
+    if (swatches.length >= 32) break;
+  }
+  return swatches.length ? { swatches, ...(bg ? { bg } : {}) } : null;
+}
+
+/** sRGB relative luminance of a #rrggbb hex, 0..1 (the contact shadow's measure, restated for this module). */
+function hexLum(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin(((n >> 16) & 255) / 255) + 0.7152 * lin(((n >> 8) & 255) / 255) + 0.0722 * lin((n & 255) / 255);
+}
+/** HSL of a #rrggbb hex: { h: degrees or null (a grey has no hue), s, l } in 0..1 for s/l. */
+function hexHsl(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = ((n >> 16) & 255) / 255;
+  const g = ((n >> 8) & 255) / 255;
+  const b = (n & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return { h: null, s: 0, l };
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: h * 60, s, l };
+}
+const hueDist = (a, b) => (a === null || b === null ? 0 : Math.min(Math.abs(a - b), 360 - Math.abs(a - b)));
+
+/**
+ * #2568 slice 1 — the outfit: a coherent swatch family from the stage palette, picked by the creature's own
+ * LOOK gene. Pure and deterministic in (look, family, palette): a seeded swatch anchors the family, the
+ * nearest hues join it (at most three — body, head, limbs), and the roles are worn by weight:
+ *   body  the family's darkest swatch (the heaviest mark of the figure);
+ *   head  the family's most saturated remaining swatch — the accent of the outfit (ties: the lighter);
+ *   limbs the remaining swatch nearest the family's median luminance (the mid tone); with only two swatches
+ *         the limbs share the head's, and with one swatch every role wears it — what's there, never invented.
+ * No colour outside the palette is ever produced, and no slot is reserved in the palette for creatures.
+ * @returns {{ body: string, head: string, limb: string } | null} null when the palette offers nothing.
+ */
+export function figureInkFamily(look, family, palette) {
+  const pal = sanitizeFigurePalette(palette);
+  if (!pal) return null;
+  const sw = pal.swatches.map((hex) => ({ hex, lum: hexLum(hex), ...hexHsl(hex) }));
+  const seed = sw[Math.floor(u01(`fig-ink|${look}|${family}`) * sw.length) % sw.length];
+  const fam = [...sw]
+    .sort(
+      (a, b) =>
+        hueDist(a.h, seed.h) - hueDist(b.h, seed.h) ||
+        Math.abs(a.lum - seed.lum) - Math.abs(b.lum - seed.lum) ||
+        (a.hex < b.hex ? -1 : 1),
+    )
+    .slice(0, Math.min(3, sw.length));
+  const body = [...fam].sort((a, b) => a.lum - b.lum || (a.hex < b.hex ? -1 : 1))[0];
+  const rest = fam.filter((c) => c.hex !== body.hex);
+  if (!rest.length) return { body: body.hex, head: body.hex, limb: body.hex };
+  const head = [...rest].sort((a, b) => b.s - a.s || b.lum - a.lum || (a.hex < b.hex ? -1 : 1))[0];
+  const others = rest.filter((c) => c.hex !== head.hex);
+  let limb = head;
+  if (others.length) {
+    const median = [...fam].sort((a, b) => a.lum - b.lum)[Math.floor(fam.length / 2)].lum;
+    limb = [...others].sort(
+      (a, b) => Math.abs(a.lum - median) - Math.abs(b.lum - median) || (a.hex < b.hex ? -1 : 1),
+    )[0];
+  }
+  return { body: body.hex, head: head.hex, limb: limb.hex };
+}
+// ─── #2568 slice 4 — ORNAMENT DENSITY ───────────────────────────────────────────────────────────────────
+// Bounded satellite marks along the bones, dealt from the same pile, wearing the figure's ink. The count
+// is hereditary (ruling 4): it is a pure function of the creature's own GENOME — the canonical genome
+// (every gene's family, id, value and source, in record order) is hashed and binned into the band below,
+// so bred and mutated records, whose genomes differ from their founders', carry their own density, and
+// two records with the same genome always carry the same count. The count rides the tile as a second
+// gated field (`ornament`, stamped by creatureTile, re-validated at the overlay door exactly like
+// `look`); the expansion reads it only on a figure-gated tile — the count channel belongs to the figure
+// gate, so a tile without `look` is ungated for every device, and a tile without either field (every
+// pre-#2568 take) expands byte-identically.
+/** A satellite's size along its bone: graded small — well below the tip fill (PART_FILL_TIP_MIN 1.4). */
+export const ORNAMENT_FILL = 0.55;
+/** The ruled band the genome derivation lands in: spare genomes stay spare, dense ones stay bounded. */
+export const ORNAMENT_COUNT_MIN = 2;
+export const ORNAMENT_COUNT_MAX = 10;
+/** At most this many satellites on one figure, however the count was stamped (the door's bound too). */
+export const ORNAMENT_PER_FIGURE_MAX = 12;
+/** At most this many satellites across one whole expansion — the stage's item budget stays honest. */
+export const ORNAMENT_STAGE_MAX = 96;
+/** The ornament count's door: a bounded non-negative integer, or null (the channel stays shut). */
+export const sanitizeFigureOrnament = (raw) =>
+  Number.isInteger(raw) && raw >= 0 && raw <= ORNAMENT_PER_FIGURE_MAX ? raw : null;
+/** The derivation: a pure function of the canonical genome, binned into [ORNAMENT_COUNT_MIN, ORNAMENT_COUNT_MAX]. */
+export function ornamentCountForGenome(genome) {
+  if (!Array.isArray(genome) || !genome.length) return null;
+  const text = genome
+    .map((g) =>
+      g && typeof g === 'object' ? `${g.family}.${g.id}=${JSON.stringify(g.value ?? null)}@${g.source}` : '',
+    )
+    .join('|');
+  if (!text) return null;
+  return ORNAMENT_COUNT_MIN + Math.floor(u01(`fig-orn-count|${text}`) * (ORNAMENT_COUNT_MAX - ORNAMENT_COUNT_MIN + 1));
+}
+/** A record's ornament count, read off its genome (null when the record carries no genome). */
+export const figureOrnamentCount = (record) => (record ? ornamentCountForGenome(record.genome) : null);
+
+// ─── #2568 slice 5 — BIRTH BEAT ─────────────────────────────────────────────────────────────────────────
+// On the deal frame the figure's parts gather into place instead of appearing (ruling Q5 — motion
+// only, no text anywhere). The channel is engine/figureBirths.mjs's fold in the resolver: a births
+// map { tile instance key → the driver time of the tile's first standing frame }, published per frame
+// and handed here by the contract seam as the figureBirths opt together with the frame's own driver
+// time. The envelope and the seeded offsets below are a pure function of that channel, so a take
+// replays the identical gather; at an age of BEAT_SECONDS the envelope is exactly 0 and the expansion
+// is byte-identical to the same frame without the beat.
+/** The gather's run, in seconds of driver time (a feel-gate tuning number, like the hero factor). */
+export const BEAT_SECONDS = 0.45;
+/** A part's seeded start offset reaches at most this far from its posed place, in tile units. */
+export const BEAT_REACH = 26;
+/**
+ * The figure-births channel through the door: { births: { key → driverSec } (a Map reads too),
+ * driverSec } re-validated — bounded keys, finite times, capped entries. Null when unusable: the
+ * caller then makes no beat at all (old takes, stills/exports and the miniature hand nothing in).
+ */
+export function sanitizeFigureBirths(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const t = Number(raw.driverSec);
+  if (!Number.isFinite(t)) return null;
+  const src = raw.births instanceof Map ? [...raw.births.entries()] : Object.entries(raw.births || {});
+  const births = new Map();
+  for (const [k, v] of src) {
+    if (typeof k !== 'string' || !k || k.length > 128) continue;
+    const bt = Number(v);
+    if (Number.isFinite(bt)) births.set(k, bt);
+    if (births.size >= 256) break;
+  }
+  return births.size ? { births, t } : null;
+}
+/** The gather envelope at a birth's age: 1 at the birth frame, exactly 0 at BEAT_SECONDS, smooth between. */
+export const beatEnvelope = (age) => {
+  const u = Math.min(1, Math.max(0, (Number(age) || 0) / BEAT_SECONDS));
+  return 1 - u * u * (3 - 2 * u);
+};
+
+// ─── #2568 slice 6 — HERO SCALE ─────────────────────────────────────────────────────────────────────────
+// A dealt creature lands at ≈1.6× an ordinary mark (ruling Q3; the exact factor is tuned by eye at the
+// feel gate — this constant is the starting value). The scale applies at the expansion, stage only:
+// the tile instance is scaled about its own centre before the figure is built, so body, parts, ground
+// and ornament all derive from the scaled transform and the figure grows about its tile centre. The
+// WetLab miniature never scales (its frame is fixed): the factor resolves only under the figure-stage
+// opt. The seam stamps the factor from the doc (creatureHeroScale; 0 or false ⇒ 1, the A/B switch,
+// with the window override beside it — the beastRoam pattern); unstamped ⇒ this default for gated
+// tiles. Pre-change takes carry no `look` gate, so they stay byte-identical.
+/** The hero factor a dealt creature tile places at, relative to an ordinary mark. */
+export const HERO_CREATURE_SCALE = 1.6;
+/** The stamped hero factor through the door: a positive finite number, 0/false ⇒ 1 (off), unstamped ⇒ the default. */
+const heroFactorOf = (raw) => {
+  if (raw === undefined || raw === null) return HERO_CREATURE_SCALE;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+};
+
+/**
+ * One satellite as an instance: seeded along its bone (a fraction between joint and tip, a small seeded
+ * lateral offset), its box spanning ORNAMENT_FILL of the bone's length, its "up" along the bone — a small
+ * sibling of placePart, riding the same tile transform.
+ */
+function placeOrnament(it, p, asset, glow, co, si, flip, j, frac, lat) {
+  const th = rad(p.angle);
+  const px = p.x + Math.cos(th) * p.len * frac - Math.sin(th) * lat;
+  const py = p.y + Math.sin(th) * p.len * frac + Math.cos(th) * lat;
+  const lx = (px - 50) * it.scaleX;
+  const ly = (py - 50) * it.scaleY;
+  const s = (p.len * ORNAMENT_FILL) / 100;
+  return {
+    ...it,
+    asset,
+    opacity: r3(it.opacity * glow),
+    key: `${it.key}#${p.id}s${j}`,
+    x: r3(it.x + lx * co - ly * si),
+    y: r3(it.y + lx * si + ly * co),
+    scaleX: r3(Math.abs(it.scaleX) * s * flip),
+    scaleY: r3(it.scaleY * s),
+    rotation: r3(it.rotation + flip * (p.angle + 90)),
+  };
+}
+
 /** The shimmer's depth: at most this much opacity dips at the trough (subtle — ruling 4). */
 export const SHIMMER_DEPTH = 0.12;
 /**
@@ -467,10 +700,10 @@ function dealPartByRole(pile, seed, tileId, bone, variety, index, fitOf) {
 }
 
 /** One bone's part as an instance: centred on the bone, its box spanning PART_FILL of the bone's length, its "up" along it. */
-function placePart(it, p, asset, glow, co, si, flip) {
+function placePart(it, p, asset, glow, co, si, flip, fill = PART_FILL) {
   const lx = ((p.x + p.tx) / 2 - 50) * it.scaleX;
   const ly = ((p.y + p.ty) / 2 - 50) * it.scaleY;
-  const s = (p.len * PART_FILL) / 100;
+  const s = (p.len * fill) / 100;
   return {
     ...it,
     asset,
@@ -757,6 +990,25 @@ function placeMark(it, m, i, glow, co, si, flip) {
  *   motion and Davis's dealt sources; when it is absent, the native calls pose exactly as they always have.
  *   sourcePalette = Davis's source palette for the deal (dealBoneSource): the kinemes the stage is already
  *   running, resolved by the seam (§11 ruling 1); absent or empty deals nothing.
+ *   figurePalette / figurePalettes = #2568 slice 1: the stage palette(s) a figure-gated tile's ink is
+ *   picked from — one palette, or a Map<layerId, palette> (the contract seam hands the per-layer map;
+ *   a tile wears its own layer's palette). Absent or unusable → no ink change, exactly as before.
+ *   figureStage = #2568 slice 3: the figure-stage opt — set by the contract seam only. It enables the
+ *   figure ground (and slice 4's ornament); the WetLab miniature path never sets it, so the miniature
+ *   keeps exactly its Stage A behaviour. Absent → no ground, exactly as before.
+ *   figureGroundShed = #2568 slice 3: the Governor's deeper presentation rung, computed by the seam
+ *   (sceneContract's figureGroundShed) — the ground is gone, the figure stands on ink + grading.
+ *   figureOrnamentShed = #2568 slice 4: the Governor's shallower presentation rung (sceneContract's
+ *   figureOrnamentShed) — ornament sheds BEFORE the ground, so under it the ground may still stand.
+ *   figureHeroScale = #2568 slice 6: the hero factor the seam stamps from the doc (creatureHeroScale;
+ *   0 or false ⇒ 1, a positive number overrides, unstamped ⇒ HERO_CREATURE_SCALE). Resolves only under
+ *   figureStage and only for figure-gated tiles; the miniature never grows.
+ *   figureBirths = #2568 slice 5: the birth-beat channel ({ births: { tileKey → driverSec }, driverSec },
+ *   engine/figureBirths.mjs's fold, handed in by the seam from the resolver's publication) — a
+ *   figure-gated tile inside its BEAT_SECONDS window gathers: each part (and its bone's satellites) is
+ *   translated by a seeded per-part offset × the age envelope, converging onto the exact posed
+ *   position. The body and the ground never offset (the body is the anchor; the ground is its field).
+ *   Absent (old takes, stills, the miniature), frozen, or past the window → byte-identical to no beat.
  *   pullField = #2178: the ferrofluid's published read for this frame ({ density, magnets, pull,
  *   aspectHW, W, H } — engine/dishFluidPull.mjs's field), handed in by the seam from the resolver's
  *   plan. Per placed tile it becomes a pullSampler for poseFigure (tilePullSampler above); absent,
@@ -766,6 +1018,45 @@ function placeMark(it, m, i, glow, co, si, flip) {
  */
 /** The library solid a beast's trace marks are drawn with (a plain ellipse when stretched). */
 export const BEAST_TRACE_MARK = 'geo_circle_01';
+
+/**
+ * #2568 slice 3 — FIGURE GROUND. One ground instance per figure-gated creature, beneath its parts: a solid
+ * disc in the palette's background colour at the figure's footprint, at the dish moth's halo proportion
+ * (creatures-spec §4: the halo spans 1.14×, in the palette's bg). Negative space is the mechanism — the
+ * WetLab miniature reads because its dark frame carves the figure out of the field; the ground gives the
+ * stage figure the same carve. It therefore rides at the tile's FULL opacity (a translucent disc would let
+ * the field ghost through and carve nothing), and it is emitted only on the figure-stage opt: the contract
+ * seam sets it, the miniature path never does (the miniature already has its frame).
+ */
+export const GROUND_HALO = 1.14;
+const REST_GAIT = Object.freeze({ period: 1, swing: 0, knee: 0, head: 0, crouch: 1 });
+/**
+ * The figure's footprint radius, in tile units: the farthest rest-pose joint or tip from the tile's centre,
+ * floored at the body's own radius — so the ground spans the whole figure at rest, and a gait that reaches
+ * wider for a frame never makes the field breathe.
+ */
+export function figureFootprintRadius(rig) {
+  let r = (TILE_BODY_SCALE * 100) / 2;
+  for (const p of poseRig(rig, 0, REST_GAIT, 0)) {
+    r = Math.max(r, Math.hypot(p.x - 50, p.y - 50), Math.hypot(p.tx - 50, p.ty - 50));
+  }
+  return r;
+}
+/** The ground as an instance: the plain ellipse (the BEAST_TRACE_MARK precedent), centred on the tile, turned with the tile's own transform. */
+function placeGround(it, radius, bg, flip) {
+  const s = (2 * radius * GROUND_HALO) / 100;
+  return {
+    ...it,
+    asset: BEAST_TRACE_MARK,
+    tint: bg,
+    accent: bg,
+    opacity: r3(it.opacity),
+    key: `${it.key}#ground`,
+    scaleX: r3(Math.abs(it.scaleX) * s * flip),
+    scaleY: r3(it.scaleY * s),
+    rotation: r3(it.rotation),
+  };
+}
 /** The library stroke a beast wears when no other shape is on the stage. */
 export const BEAST_BARE_BAR = 'line_solid_01';
 
@@ -787,10 +1078,19 @@ export function expandCreatureInstances(
     sourcePalette = null,
     pullField = null,
     gaitWorn = null,
+    figurePalette = null,
+    figurePalettes = null,
+    figureStage = false,
+    figureGroundShed = false,
+    figureOrnamentShed = false,
+    figureBirths = null,
+    figureHeroScale = undefined,
   } = {},
 ) {
   if (!overlayById) return instances;
   const wear = sanitizeGaitWorn(gaitWorn); // #2475 — null (no creature pick) = every tile poses exactly as before
+  const birthsChan = sanitizeFigureBirths(figureBirths); // #2568 slice 5 — null (no channel) = no beat, exactly as before
+  const heroScale = figureStage ? heroFactorOf(figureHeroScale) : 1; // #2568 slice 6 — stage only; the miniature never grows
   const rigOf = (id) => {
     const rec = overlayById.get(id);
     return rec && rec.category === 'creature' && rec.source === 'wetlab' ? sanitizeRig(rec.rig) : null;
@@ -810,6 +1110,39 @@ export function expandCreatureInstances(
   // #1947 — the family: the founder whose skeleton this creature carries (a founder is its own); its parts are dealt
   // by the founder's hand, so kin resemble each other, and kin shimmer together
   const familyOf = (id) => sanitizeKin(overlayById.get(id)?.kin) || String(id).replace(/^user:/, '');
+  // #2568 slice 1 — the figure gate, read off the tile entry exactly as the rig and the kin are: only a wet-lab
+  // creature tile can carry a validated LOOK gene. The palette is the tile's OWN layer's (figurePalettes, a
+  // Map<layerId, palette> from the contract seam), falling back to a single handed palette (the miniature).
+  // #2568 QA fix — the gate ALSO requires a tree rig: a beast (linkage) or a mobile flows through this same
+  // expansion, and a stray valid look/ornament on such an entry (they survive the overlay door, which keeps
+  // them on any wet-lab creature record) must not open the gate. Every figure device below — ink, grading,
+  // ground, ornament, hero scale, the birth beat, and (through heroIt) the pull sampler's tile — is keyed on
+  // these two accessors. The tree-rig test itself is the shared isFigureTreeRig (above), whose only other
+  // consumer is the resolver fold's standing gate (liveResolve's figureGateIdsOf) — one definition, both gates.
+  const figTreeRigOf = (id) => {
+    const rig = rigOf(id);
+    return isFigureTreeRig(rig) ? rig : null;
+  };
+  const figLookOf = (id) => {
+    const rec = overlayById.get(id);
+    return rec && rec.category === 'creature' && rec.source === 'wetlab' && figTreeRigOf(id)
+      ? sanitizeFigureLook(rec.look)
+      : null;
+  };
+  // #2568 slice 4 — the ornament count channel, read off the tile entry exactly like the gate beside it
+  const figOrnamentOf = (id) => {
+    const rec = overlayById.get(id);
+    return rec && rec.category === 'creature' && rec.source === 'wetlab' && figTreeRigOf(id)
+      ? sanitizeFigureOrnament(rec.ornament)
+      : null;
+  };
+  const figPaletteOf = (it) => {
+    if (figurePalettes && typeof figurePalettes.get === 'function') {
+      const pal = sanitizeFigurePalette(figurePalettes.get(it.layer));
+      if (pal) return pal;
+    }
+    return sanitizeFigurePalette(figurePalette);
+  };
   if (!instances.some((it) => rigOf(it.asset))) return instances;
   let stageAssets = [
     ...new Set(instances.map((it) => it.asset).filter((id) => !rigOf(id) && id !== 'creature')),
@@ -823,6 +1156,7 @@ export function expandCreatureInstances(
   const gait = gaitFor(face);
   const variety = varietyFor(davis);
   const out = [];
+  let stageOrnamentUsed = 0; // #2568 slice 4 — the per-stage ornament cap, spent in instance order
   for (const it of instances) {
     const rig = rigOf(it.asset);
     if (!rig) {
@@ -846,10 +1180,17 @@ export function expandCreatureInstances(
     const family = familyOf(it.asset);
     const hand = `user:${family}`; // a founder's own tile id — so a founder's deal is exactly what it always was
     const glow = frozen ? 1 : kinShimmer(family, t);
+    // #2568 slice 6 — hero scale: a figure-gated tile on a figure stage is scaled about its own centre
+    // before the figure is built, so the pull sampler below and every placement (parts, ground,
+    // ornament — all derive their geometry from the tile instance's transform) grow with it. Ungated
+    // tiles, beasts and mobiles carry no gate, so heroIt is the very instance that came in for them.
+    const figLook = figLookOf(it.asset);
+    const heroIt =
+      figLook && heroScale !== 1 ? { ...it, scaleX: r3(it.scaleX * heroScale), scaleY: r3(it.scaleY * heroScale) } : it;
     // #2178 — this tile's pull sampler: only through the poseFigure seam (the native calls have
     // no slot for it), never on a frozen frame (the exact rest pose), and null whenever the
     // field cannot pull this tile — the figure then poses exactly as it did before #2178.
-    const pullSampler = poseFigureFn && !frozen ? tilePullSampler(it, pullField) : null;
+    const pullSampler = poseFigureFn && !frozen ? tilePullSampler(heroIt, pullField) : null;
     if (rig.linkage) {
       out.push(
         ...expandBeast(it, rig, pile, {
@@ -892,23 +1233,69 @@ export function expandCreatureInstances(
     const co = Math.cos(th);
     const si = Math.sin(th);
     const flip = it.scaleX < 0 ? -1 : 1;
-    const parts = pose.map((p, boneIndex) => {
+    // #2568 slice 1 — figure ink: a figure-gated tile (it carries its LOOK gene) with a stage palette to wear
+    // dresses its body and parts in the LOOK's outfit (figureInkFamily): the body wears the family's darkest
+    // swatch with the head's as its accent; each part's tint is its role's swatch and its accent the body's, so
+    // the whole figure reads as one outfit against the room. No gate or no palette → figIt is the very instance
+    // that came in and every part inherits exactly as before.
+    const figPal = figLook ? figPaletteOf(it) : null;
+    const outfit = figLook ? figureInkFamily(figLook, family, figPal) : null;
+    const figIt = outfit ? { ...heroIt, tint: outfit.body, accent: outfit.head } : heroIt;
+    // #2568 slice 5 — the birth beat: a figure-gated tile inside its window gathers. Each posed bone
+    // (limb + head) is translated by a seeded per-part offset (the tile's hand + the bone id, bounded
+    // by BEAT_REACH) × the age envelope, applied to the posed bone before placement, so the part and
+    // its bone's satellites (placed from the same pose below) converge onto the exact posed position.
+    // The body and the ground do NOT offset — the body is the anchor the parts gather onto, the ground
+    // is its field. Frozen (which at the seam already includes reducedMotion) → no offsets: the exact
+    // rest pose. No birth entry → beatPose is the very pose array, byte-identical. Like the ground and
+    // the ornament, the beat rides the figure-stage opt: the miniature path never sets it (and never
+    // hands a channel in), so the miniature cannot beat.
+    let beatPose = pose;
+    if (birthsChan && figLook && figureStage && !frozen) {
+      const born = birthsChan.births.get(it.key);
+      if (born !== undefined) {
+        const e = beatEnvelope(birthsChan.t - born);
+        if (e > 0) {
+          beatPose = pose.map((p) => {
+            const ang = u01(`fig-beat-a|${hand}|${p.id}`) * 2 * Math.PI;
+            const mag = BEAT_REACH * (0.55 + 0.45 * u01(`fig-beat-m|${hand}|${p.id}`)) * e;
+            const ox = Math.cos(ang) * mag;
+            const oy = Math.sin(ang) * mag;
+            return { ...p, x: p.x + ox, y: p.y + oy, tx: p.tx + ox, ty: p.ty + oy };
+          });
+        }
+      }
+    }
+    const parts = beatPose.map((p, boneIndex) => {
       const bone = rig.bones.find((b) => b.id === p.id);
+      // #2568 slice 2 — hierarchy grading rides the same gate (palette or none): a gated tile's parts are
+      // sized by role and depth (partFillFor); an ungated tile keeps the flat PART_FILL inside placePart.
+      const depth = p.role === 'head' ? 0 : Number(p.id.split('.')[1]) || 0;
+      const placed = placePart(
+        figIt,
+        p,
+        dealPart(pile, seed, hand, bone, variety, boneIndex, roleDeal),
+        glow,
+        co,
+        si,
+        flip,
+        ...(figLook ? [partFillFor(p.role, depth)] : []),
+      );
       return {
         role: p.role,
         id: p.id,
         parent: bone && bone.parent != null ? bone.parent : null,
-        inst: placePart(it, p, dealPart(pile, seed, hand, bone, variety, boneIndex, roleDeal), glow, co, si, flip),
+        inst: outfit ? { ...placed, tint: p.role === 'head' ? outfit.head : outfit.limb, accent: outfit.body } : placed,
       };
     });
     // #2475 — the QUEEN's gait, worn OVER the creature's own pose ("Creature pose still composes UNDER the gait"): the
     // body is the root, each bone hangs off its parent bone (a head or a chain's first bone off the body). A frozen
     // frame, or a creature nobody picked, keeps the very instances above.
-    let body = it;
+    let body = figIt;
     if (wear && !frozen) {
       const worn = wearCreatureGait(
         [
-          { inst: it, id: '#body', parent: null },
+          { inst: figIt, id: '#body', parent: null },
           ...parts.map((p) => ({ inst: p.inst, id: p.id, parent: p.parent ?? '#body' })),
         ],
         it,
@@ -922,9 +1309,60 @@ export function expandCreatureInstances(
         });
       }
     }
+    // #2568 slice 3 — the figure ground, beneath the whole figure: figure-gated, figure-stage only, a
+    // palette bg to paint, and the deeper shed rung not taken. It is a field, not a part — the Queen's
+    // gait wear above never moves it, and a frozen frame keeps it (it is not motion).
+    const ground =
+      figureStage && !figureGroundShed && figPal && figPal.bg
+        ? placeGround(heroIt, figureFootprintRadius(rig), figPal.bg, flip)
+        : null;
+    // #2568 slice 4 — the ornament: satellites along the bones, dealt from the same pile through the
+    // same deal machinery under their own hand (`${hand}|orn`, a running index), wearing the limb role's
+    // ink. The count is the tile's genome channel, capped per figure and per stage (spent in instance
+    // order — when the stage cap is hit, later figures simply get fewer, then none). Figure-gated (the
+    // count channel belongs to the `look` gate), figure-stage only, and shed on the SHALLOWER rung —
+    // before the ground. The count is spread over the bones in rig order, the remainder to the earlier
+    // bones; each satellite sits at a seeded fraction along its bone with a small seeded lateral offset.
+    const ornaments = [];
+    const ornCount = figLook ? figOrnamentOf(it.asset) : null;
+    if (figureStage && !figureOrnamentShed && ornCount) {
+      const budget = Math.min(ornCount, ORNAMENT_PER_FIGURE_MAX, ORNAMENT_STAGE_MAX - stageOrnamentUsed);
+      const nb = beatPose.length;
+      let ornIndex = 0;
+      for (let bi = 0; bi < nb && ornaments.length < budget; bi++) {
+        const k = Math.floor(budget / nb) + (bi < budget % nb ? 1 : 0);
+        const p = beatPose[bi];
+        const bone = rig.bones.find((b) => b.id === p.id);
+        for (let j = 0; j < k; j++) {
+          const frac = (j + 0.5 + (u01(`fig-orn-f|${hand}|${p.id}|${j}`) - 0.5) * 0.6) / k;
+          const lat = (u01(`fig-orn-l|${hand}|${p.id}|${j}`) - 0.5) * 0.44 * p.len;
+          const placed = placeOrnament(
+            figIt,
+            p,
+            dealPart(pile, seed, `${hand}|orn`, bone, variety, ornIndex, roleDeal),
+            glow,
+            co,
+            si,
+            flip,
+            j,
+            frac,
+            lat,
+          );
+          ornaments.push({
+            role: p.role,
+            inst: outfit ? { ...placed, tint: outfit.limb, accent: outfit.body } : placed,
+          });
+          ornIndex++;
+        }
+      }
+      stageOrnamentUsed += ornaments.length;
+    }
+    if (ground) out.push(ground);
     for (const p of parts) if (p.role === 'limb') out.push(p.inst);
+    for (const o of ornaments) if (o.role === 'limb') out.push(o.inst);
     out.push(body);
     for (const p of parts) if (p.role === 'head') out.push(p.inst);
+    for (const o of ornaments) if (o.role === 'head') out.push(o.inst);
   }
   return out;
 }

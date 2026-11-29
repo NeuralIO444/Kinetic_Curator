@@ -188,9 +188,16 @@ const creatures = bodies
       doc: { seed, customAssets: [tile], kinemeTime: 0, reducedMotion: true, ...extra },
       resolvedLayers: [{ id: 'L', isFx: false, items: its }],
     });
-    return c.instances
-      .filter((i) => i.key.startsWith('preview#'))
-      .map((i) => ({ bone: i.key.slice(8), asset: i.asset }));
+    return (
+      c.instances
+        // #2568 slices 3–4 — the deal is the bone parts: a part's key is exactly `preview#<boneId>`. This
+        // preview contract goes through buildSceneContract (figureStage:true), so the figure ground
+        // (`#ground`) and ornament satellites (`#<boneId>s<i>`) ARE emitted here and the key regex below
+        // filters them out of the deal comparison; the path that carries neither is the product miniature
+        // (cultivate.model.mjs), which never sets the figure-stage opt — its dark frame is its ground
+        .filter((i) => /^preview#(?:h|l\d\.\d)$/.test(i.key))
+        .map((i) => ({ bone: i.key.slice(8), asset: i.asset }))
+    );
   };
   for (const seed of [1, 7, 42, 1946]) {
     const p = previewDeal(rec, bodyAsset, stage, { seed }).map(({ bone, asset }) => ({ bone, asset }));

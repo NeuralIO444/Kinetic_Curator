@@ -37,7 +37,7 @@ import {
   sanitizeAccumScanDirection,
 } from './accum.mjs';
 import { normalizeSeedOffsets } from '../engine/kernel/rng.js';
-import { expandCreatureInstances, davisFitOf } from '../engine/creatureRig.js'; // #1851 — creature rigs, #1945 role deal
+import { expandCreatureInstances, davisFitOf, sanitizeFigurePalette } from '../engine/creatureRig.js'; // #1851 — creature rigs, #1945 role deal; #2568 slice 1 — the figure palette door
 import { poseFigure } from '../engine/motionCore/rigSources.js'; // #2119 step 3.3 — the figure poser the expansion is re-piped through
 import '../engine/motionCore/kinemeSources.js'; // #2119 step 3.3 — registration is the consuming seam's job (step 3.1's note): the kineme sources poseFigure resolves bone sources through
 import { contractLight } from '../data/light.js';
@@ -440,6 +440,33 @@ export function regionCollapseShed(doc) {
 }
 
 /**
+ * #2568 slice 4 — is figure ornament shed? The FIRST presentation rung (the ruled order: ornament sheds
+ * first, then the ground, then the figure collapses): it goes the moment the governor's tier-1 shed is
+ * active, at any quality — the dishCoalesceShed shape, one rung BEFORE the shadow and the ground.
+ * Ornament is pure decoration; it is the first thing the figure gives up. Exports and stills never shed:
+ * their docs carry no governor state, so the predicate is false there.
+ *
+ * (Stage C step 0 re-ladder: Stage B had this predicate on the tier-2 shape and the ground on the
+ * region-collapse shape, so at the seam the ground could only shed once the figure had ALREADY
+ * collapsed to body-alone — slice 3's acceptance, a shed ground under a standing dressed figure,
+ * could never occur live. The ladder now reads: tier 1 → ornament off, ground + dressed figure stand;
+ * tier 2 → ground off too, the dressed graded figure stands on ink + grading; the deeper region-collapse
+ * rung → body alone.)
+ */
+export function figureOrnamentShed(doc) {
+  return !!(doc && doc.perfTier1);
+}
+
+/**
+ * #2568 slice 3 — is the figure ground shed? The SECOND presentation rung: the contact-shadow rung's
+ * shape — after the tier-1 extras are gone (perfTier1) AND quality has stepped down to performance.
+ * Under it the figure still stands — ink + grading carry it. Exports and stills never shed.
+ */
+export function figureGroundShed(doc) {
+  return !!(doc && doc.perfTier1) && String(doc.quality || '') === 'performance';
+}
+
+/**
  * #1433 (R2) — how many of a mark's tagged regions may animate
  * individually this frame. The caller's device-class budget
  * (doc.regionBudget — 12 desktop / 8 iPad-class; data/quality.js
@@ -572,6 +599,23 @@ function pullFieldOf(doc) {
     W,
     H,
   };
+}
+
+/**
+ * #2568 slice 1 — the figure palettes for the creature expansion: each resolved layer's own palette,
+ * validated through the expansion's door (sanitizeFigurePalette), keyed by layer id — a creature tile
+ * wears the palette of the layer it stands on. The palettes are consumed by the expansion and never land
+ * on the contract, so a contract without a figure-gated tile is exactly what it was. Null when no layer
+ * carries a usable palette.
+ */
+function figurePalettesOf(resolvedLayers) {
+  const map = new Map();
+  for (const rl of resolvedLayers || []) {
+    if (!rl || rl.isFx || rl.isMath) continue;
+    const pal = sanitizeFigurePalette(rl.palette);
+    if (pal) map.set(String(rl.id), pal);
+  }
+  return map.size ? map : null;
 }
 
 export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = null }) {
@@ -774,6 +818,22 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
       const expanded = expandCreatureInstances(instances, overlayById, {
         fitOf,
         poseFigure,
+        figurePalettes: figurePalettesOf(resolvedLayers), // #2568 slice 1 — each layer's stage palette, for figure ink
+        // #2568 slices 3–4 — the contract seam IS the stage: it alone sets the figure-stage opt (the WetLab
+        // miniature path never does — the miniature already has its dark frame, so it keeps exactly its
+        // Stage A behaviour), and it computes the two presentation shed rungs from the doc's governor fields
+        figureStage: true,
+        figureGroundShed: figureGroundShed(doc),
+        figureOrnamentShed: figureOrnamentShed(doc),
+        // #2568 slice 5 — the birth-beat channel, stamped on the doc by the loop from the resolver
+        // fold's publication (engine/figureBirths.mjs); consumed by the expansion only, never landed
+        // on the contract. Absent (stills, exports, old takes) → no beat, byte-identical.
+        figureBirths: doc.figureBirths || null,
+        // #2568 slice 6 — hero scale, the beastRoam A/B pattern: `creatureHeroScale: false` (or
+        // window.__KC_CREATURE_HERO_OFF = true) turns the hero factor off; a positive number
+        // overrides it; unstamped → the expansion's HERO_CREATURE_SCALE for figure-gated tiles.
+        figureHeroScale:
+          doc.creatureHeroScale === false || globalThis.__KC_CREATURE_HERO_OFF === true ? 0 : doc.creatureHeroScale,
         pullField: pullFieldOf(doc), // #2178 — the ferrofluid's pull, when the frame's fluid runs
         // #2475 — the QUEEN's gait picks the creature and beast tiles wear this frame (engine/creatureGait.mjs
         // gaitContractFields, from the frame's effective input); absent = every tile poses exactly as before
