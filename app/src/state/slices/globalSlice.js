@@ -4,6 +4,7 @@ import { creatureGaitStyleOf } from '../../engine/creatureGait.mjs'; // #2475: c
 import { poolWithBirths } from '../../engine/kineticBirths.mjs'; // #2475: the stage-born creatures lock like the banked ones
 import { noteGaitAssign } from '../../curator/gaitRecord.mjs'; // #2329: a landed assignment rides the take
 import { getQualityCaps } from '../../data/quality.js';
+import { clampRestageLevel } from '../restageLadder.mjs'; // #2536: the ladder owns its lawful range
 import {
   initialEnabledAssets,
   rigFieldsFromDoc,
@@ -870,15 +871,14 @@ export const createGlobalSlice = (set, get) => ({
   /** #264 — lets the badge return to clean once a watchdog stop is gone.
    * #2481 — the trip's reading goes with the reason: both are the badge's. */
   clearWatchdogReason: () => set({ lastWatchdogReason: null, lastWatchdogReading: null }),
-  /** #2536 — set the restage level (clamped to the ladder's lawful
-   * range by the caller via restageLadder.clampRestageLevel; junk
-   * reads as 0, the off direction). Never touches running, slowRender,
+  /** #2536 — set the restage level (clamped here to the ladder's
+   * lawful range via restageLadder.clampRestageLevel; junk reads as
+   * 0, the off direction). Never touches running, slowRender,
    * or any authored field — the restage's overlays are applied by the
    * governor hook through the existing cut setters. */
   setRestageLevel: (level, reason) =>
     set((state) => {
-      const n = Math.round(Number(level));
-      const next = Number.isFinite(n) ? Math.min(4, Math.max(0, n)) : 0;
+      const next = clampRestageLevel(level);
       return {
         restageLevel: next,
         restageReason: next > 0 ? reason || state.restageReason : null,
