@@ -11,6 +11,15 @@
 //       (flex 1 1 auto, min-width 0, overflow hidden), the transport never
 //       shrinks, controls never shrink, the LOIS pill and status pills give
 //       first, and meter labels hide below 1500px (values stay).
+//       #2564 RECONCILIATION (2026-11-28): the overflow-hidden half of that
+//       fix became a defect of its own — with DISH LIFE and FERROFLUID both
+//       on, the hidden overflow silently clipped FERROFLUID's COUPLE dial
+//       and MAGNETS button (the #2504 dial seats made the both-on cluster
+//       ~1558px wide before the transport). The law is now: the cluster
+//       WRAPS (overflow visible, flex-wrap) and the bar grows taller than
+//       38px (min-height, app row auto) instead of clipping; the transport
+//       still never shrinks and still never leaves the window — the B1
+//       browser checks below stand, plus a both-on fit check.
 //   B3  thirteen DEV tabs squeezed flex:1 1 0 ellipsized their labels
 //       ("PERSONA…", "CENSU…"). In the DEV panel the tabs now take their
 //       label's width and the row scrolls (it already allowed overflow-x).
@@ -59,15 +68,20 @@ const flat = (s) => s.replace(/\s+/g, ' ');
 // ---- A: source pins
 {
   const layout = read('src/styles/layout.css');
-  ok('B1: the master bar keeps its fixed 38px row and may not widen the app column', () => {
-    assert.match(flat(layout), /\.master-bar \{[^}]*height: 38px;[^}]*min-width: 0;/);
+  ok('B1/#2564: the master bar keeps a 38px floor (min-height) and may not widen the app column', () => {
+    assert.match(flat(layout), /\.master-bar \{[^}]*min-height: 38px;[^}]*min-width: 0;/);
+    assert.match(flat(layout), /\.master-bar \{[^}]*flex-wrap: wrap;/);
+    assert.match(flat(layout), /grid-template-rows: 38px 26px 1fr auto auto 20px;/);
   });
-  ok('B1: the left cluster takes what the transport leaves; the transport never shrinks', () => {
-    assert.match(flat(layout), /\.master-left \{ flex: 1 1 auto; min-width: 0; overflow: hidden; \}/);
-    assert.match(flat(layout), /\.master-right \{ flex: 0 0 auto; \}/);
-    assert.match(flat(layout), /\.master-left > :not\(\.lois-pill\):not\(\.status-pill\) \{ flex-shrink: 0; \}/);
-    assert.match(flat(layout), /\.master-left \.status-pill \{ flex: 0 1 auto; min-width: 0; overflow: hidden;/);
-  });
+  ok(
+    'B1/#2564: the left cluster takes what the transport leaves and wraps instead of clipping; the transport never shrinks',
+    () => {
+      assert.match(flat(layout), /\.master-left \{ flex: 1 1 auto; min-width: 0; overflow: visible; flex-wrap: wrap;/);
+      assert.match(flat(layout), /\.master-right \{ flex: 0 0 auto; \}/);
+      assert.match(flat(layout), /\.master-left > :not\(\.lois-pill\):not\(\.status-pill\) \{ flex-shrink: 0; \}/);
+      assert.match(flat(layout), /\.master-left \.status-pill \{ flex: 0 1 auto; min-width: 0; overflow: hidden;/);
+    },
+  );
   ok('B1: the LOIS pill gives width back (flex 0 1 168px, floor 100px); meter labels hide below 1500px', () => {
     assert.match(flat(layout), /\.lois-pill \{[^}]*flex: 0 1 168px;/);
     assert.match(flat(layout), /\.lois-pill \{[^}]*min-width: 100px;/);
@@ -233,6 +247,53 @@ if (!skipped) {
     ok(`B1: at ${w}px the transport stays inside the window and the bar does not overflow`, () => {
       assert.ok(m.rightRight <= m.vw, `transport right edge ${m.rightRight} beyond window ${m.vw}`);
       assert.ok(m.barSW <= m.barCW + 1, `bar scrollWidth ${m.barSW} exceeds clientWidth ${m.barCW}`);
+    });
+    await page.close();
+  }
+
+  // #2564: DISH LIFE + FERROFLUID both on at 1280px — the case that clipped
+  // FERROFLUID's COUPLE dial and MAGNETS button on the pre-fix tree (the
+  // both-on left cluster measured ~1558px wide there). Every dial and the
+  // MAGNETS button must sit fully inside the (grown) bar, at full seat width.
+  {
+    const page = await boot(1280, 900);
+    await page.evaluate(() => {
+      const s = window.__kcStore.getState();
+      s.setDishLife(true);
+      s.setDishFluid(true);
+    });
+    await page.waitForFunction(() => document.querySelectorAll('.dish-life-dial').length === 6, null, {
+      timeout: 30000,
+    });
+    await page.waitForTimeout(400);
+    const m = await page.evaluate(() => {
+      const bar = document.querySelector('.master-bar').getBoundingClientRect();
+      const inside = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return {
+          w: Math.round(r.width),
+          inside:
+            r.left >= bar.left - 1 && r.right <= bar.right + 1 && r.top >= bar.top - 1 && r.bottom <= bar.bottom + 1,
+        };
+      };
+      const dials = [...document.querySelectorAll('.dish-life-dial')].map((el) => ({
+        label: el.getAttribute('aria-label'),
+        ...inside(el),
+      }));
+      const magnets = inside(document.querySelector('.ferro-arm'));
+      const rr = document.querySelector('.master-right').getBoundingClientRect();
+      return { barH: Math.round(bar.height), dials, magnets, rightRight: Math.round(rr.right), vw: window.innerWidth };
+    });
+    ok('#2564: both dish modes on at 1280px — all six dials and MAGNETS fit whole inside the bar', () => {
+      assert.equal(m.dials.length, 6, 'three DISH LIFE dials + three FERROFLUID dials render');
+      for (const d of m.dials) {
+        assert.ok(d.inside, `${d.label} sits fully inside the master bar`);
+        assert.equal(d.w, 104, `${d.label} keeps its #2504 seat width (104px), not shrunk to fit`);
+      }
+      assert.ok(m.magnets && m.magnets.inside, 'the MAGNETS button sits fully inside the master bar');
+      assert.ok(m.barH > 38, `the bar grew past 38px to fit both groups (is ${m.barH}px)`);
+      assert.ok(m.rightRight <= m.vw, `transport right edge ${m.rightRight} beyond window ${m.vw}`);
     });
     await page.close();
   }

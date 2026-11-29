@@ -1,86 +1,42 @@
-# STAGING REPORT — #2570 poem-fit head (gate-closed rails)
+# STAGING REPORT — #2564: DISH LIFE + FERROFLUID both on — Ferrofluid COUPLE slider and MAGNETS clip out of the bar
 
-Branch: `feat/2570-poem-fit-head`, base `577bdb36` (origin/main at build start).
-Issue: "XGBoost: poem fit head for LOIS/DAVIS revision requests (expansion #3,
-gate-closed rails)" — no comments on the issue; the body is the spec, plus draft #3 in
-`files/design/xgboost-expansion-drafts-2026-11-27.md`. Pattern mirrored: the shipped
-K-deal ordering head (#2551 / PR #2560).
+Branch: `fix/2564-ferrofluid-fit` (from origin/main 577bdb36b39c135274cc96d80aa51db8bcf5f926, verified by `git fetch` + `rev-parse` before branching)
+Worktree: `~/workspace/kc-2564-build`
+Issue read whole on GitHub before scoping (body; no comments).
 
-## What shipped, per acceptance item
+## Root cause (verified on the current tree)
 
-1. **Feature module** — `app/src/curator/poemFitFeatures.mjs` (new). The poem-fit
-   universe, declared and bound in the house pattern (`POEMFIT_FEATURES_VERSION = 1`,
-   `poemFitFeatureNames()`): the voice discipline's categoricals (poet = voice family,
-   register, layout, script, doctrine) extended with the draft's stage-context numerics
-   (lines/words/chars/density/stamps from the piece and form; stagePopulation,
-   populationRatio = poem length vs stage population, dwellMs, typeAreaShare, aspect).
-   `poemFitFeatures(pairing)` is the one extractor both sides compute identically (A2).
-2. **Scorer + bands** — additive `poemfit` section in `app/src/curator/tasteHead.js`:
-   `validatePoemFitSection` (head bound to the poem-fit universe via the shared
-   `validateTreeHeadFor`; artifact bounds ≤512 trees / depth ≤6 / ≤20000 nodes ride it),
-   `makePoemFitScorer` (fit score in [0,1] over the pairing's own features),
-   `poemFitBandRead` (below low = 'empty', above high = 'crowded', between incl. edges =
-   no request; bands are the artifact's, fixed at training time), and `poemFitRequest` —
-   the only door a future wiring may call. The head only scores; the request remains the
-   personas' act; nothing edits, swaps, or re-deals a poem.
-3. **Collection path** — `studio/poemFitRows.mjs` (new): banked records → `kc-poemfit-rows`
-   rows on the fit line (0 empty / 0.5 fits / 1 crowded). Seeds from the poem-deal review
-   history exactly as banked today: `fieldRevision` answered → revise labeled by its read;
-   silenced (user's hand overrode) → accept; `poemKeeps` KEEP → accept; `fieldReview`
-   coverage-gate jank → reject by pole. Non-rulings (no-stock, pending, clean, other-gate
-   jank, unknown piece) are counted, never encoded. Emits zero rows honestly until rulings
-   accrue. CLI: `--sessions <file-or-dir> [--out]`.
-4. **Offline trainer** — `studio/train_poem_fit_head.py` (new), train_persona_heads.py's
-   discipline: live-true rows only; deterministic by-pairing held-out split (~80/20,
-   floor 30); held-out Spearman vs the label weights; bands derived at training time as
-   label-group-mean midpoints on the train slice (a missing label group refuses to ship);
-   first head ships only at Spearman ≥ 0.3, incumbents fall only to a strict beat on the
-   same slice; watermark + versioned store (`poemfit-heads/`) + history; xgboost imported
-   only inside the fit step; conversion/calibration/walk/Spearman are curator.py's own
-   functions. Emits the bounded artifact into taste.json's `poemfit` section plus a
-   `kc-poemfit-train-report` (rows used, held-out Spearman, bands, verdict). CLI smoke
-   run on an empty corpus: verdict `no-corpus`, taste untouched — no fabricated model.
-5. **Loader + earn-in gate** — the taste-file trust boundary above: gate opens only at
-   ≥200 labeled rows AND held-out Spearman ≥ 0.3 (`POEMFIT_MIN_LABELED_ROWS`,
-   `poemFitHeadEarnedIn`). Gate closed (today: no trained head) the live path is
-   byte-identical: this slice does NOT touch `fieldRevision.mjs` / `fieldRevisionLive.js`
-   or any live wiring.
-6. **Selfchecks** — `app/src/curator/poemFit.selfcheck.mjs` (8 checks: universe binding,
-   extractor, validation, bounds incl. band law/depth/tree-count, gate at both edges —
-   199 rows and 0.29 shut, 200 at 0.30 open — scorer contract, band behavior, gate-closed
-   byte-identity of `judgeStandingPoem`/`classifyTempo` output across no-head /
-   below-gate / earned tastes + source proof the live path never names the head);
-   `studio/poemFitRows.selfcheck.mjs` (3 checks); `studio/train_poem_fit_head_selfcheck.py`
-   (6 checks, stdlib, injected fixture fits). Both node suites registered in
-   `app/selfcheck.manifest` beside their pattern suites (kDealOrder, voiceRows).
+- The mechanism exists on current main exactly as the issue describes: `DishLifeChip.jsx` and `FerroFluidChip.jsx` each render three bare `RangeRow`s with class `dish-life-dial`, seated by `.dish-life .dish-life-dial { flex: 0 0 104px; width: 104px; }` in `app/src/styles/layout.css` (the #2504 widening, 72px → 104px).
+- Both chips sit in `.master-left` inside `MasterBar.jsx`, beside LOIS/status/meters/budget/undo/CONSTRUCTS.
+- `.master-left` was `overflow: hidden` with `flex: 1 1 auto; min-width: 0` (the #2501 B1 fix), and every child is `flex-shrink: 0` / the dish groups are `flex: none` — so when the combined width exceeded the cluster, the hidden overflow silently clipped the tail of the last group (FERROFLUID's COUPLE dial + MAGNETS), while `.master-right` (REC/TAKE/RUN, `flex: 0 0 auto`) stayed on screen right after the second Ferrofluid slider. Exactly the filed symptom.
+- Measured on the pre-fix built tree with a Playwright probe (both modes switched on via the store): at a 1280px window the left cluster's scrollWidth was **1558px** against a clientWidth of 933px; the Ferrofluid group laid out at x 1135–1568, entirely past the transport. The both-on single row needs ~1558px + ~327px of transport + padding ≈ 1905px — it cannot fit one row at ordinary desktop widths without shrinking the dials, which the issue forbids as the fix.
 
-## Verification (this sandbox)
+## What changed (3 files, all in `app/`)
 
-- New suites: poemFit 8/8, poemFitRows 3/3, train_poem_fit_head (py) 6/6 — all OK.
-- Neighbours, all OK: tasteHead, kDealOrder (9), voice (9), voiceRows (4),
-  fieldRevision (17 cases), fieldReview (18), fieldReviewLadder (21), fieldReviewVoice
-  (34), poemRegister (5 cases), poemRow (16), poemLife (12), personaAdapters (19),
-  callsignSweep (20), queenChannel (13), queenDeniability (15 — pins tasteHead.js source
-  shape; the additive section passes it).
-- `npm run lint`: exit 0 (0 errors; 11 warnings, all pre-existing, none in touched
-  files — touched app files lint clean individually).
-- `npm run format:check`: "All matched files use Prettier code style!"
-- Manifest sweep, run by me in chunks over lines 1–490 of 855: **486 pass**. Failures,
-  all environmental with signatures, none in this change's blast radius:
-  - `swarmWasm.selfcheck` — `build-wasm.sh --verify` cannot reproduce the checked-in
-    kernel wasm bit-for-bit in this sandbox (the AGENTS.md-noted usual suspect).
-  - `rollSafety.selfcheck` — pure sections pass; the GL section dies with
-    `page.evaluate: Target crashed` (headless Chromium under memory pressure).
-  - `gl/composite.selfcheck` — failed inside the contended chunk; **passes individually
-    at full count (15 cases)**.
-  - `gl/accum.selfcheck` — Node heap OOM inside the suite process after 69 ok checks.
-  - Lines 491–855 were NOT run by me: a second agent's sweep (`/tmp/sweep-chunk.sh`)
-    was concurrently running the same manifest in this VM — the contention behind the
-    OOMs above (the first full-sweep attempt was also OOM-killed at ~96 min and its
-    /tmp log lost in a VM restart). CI is authoritative for the remainder.
+`src/styles/layout.css` — solve the fit by wrapping, never by shrinking:
+- `.master-bar`: `height: 38px` → `min-height: 38px`, plus `flex-wrap: wrap` and `row-gap: 4px`. The bar keeps its 38px floor when everything fits one row and grows taller when it does not.
+- `.master-left`: `overflow: hidden` → `overflow: visible`, plus `flex-wrap: wrap`, `row-gap: 4px`, `padding: 4px 0`. Dish groups are `flex: none` wholes, so a group that does not fit moves to the bar's next row entire — nothing inside a group is ever cut.
+- `.app` grid: master-bar row `38px` → `auto` (`38px 26px 1fr auto auto 20px`) so the grown bar has a grid row to live in; the canvas row (`1fr`) absorbs the difference.
+- The #2504 dial seat is untouched: still `flex: 0 0 104px; width: 104px`, 5px rail, 20×26 thumb.
+- Comments in the CSS record the #2564 reconciliation of the #2501 B1 law: B1's goal (transport never pushed off-screen) stands and is still browser-pinned; the clipping mechanism that enforced it is what changed.
 
-## Boundaries kept
+`src/styles/truncationOverflow.selfcheck.mjs` — the B1 pins reconciled to the new law (min-height + wrap + auto grid row; cluster wraps instead of clipping), with the reconciliation written into the file header. New browser pin (section B): both modes on at 1280px — all six dials render, each sits fully inside the master bar at exactly 104px wide, MAGNETS sits fully inside the bar, the bar grew past 38px, and the transport's right edge stays inside the window.
 
-Type exclusivity untouched (no glyph routing changes); authorship stays with the poets;
-the live revision-request path is not rewired; no model fabricated; `package-lock.json`
-install churn reverted (not part of this change).
+`src/components/tinyControls.selfcheck.mjs` — new #2564 source pins beside the B9 dial pins: bar + cluster wrap at a 38px floor, the app grid's master row is auto, and the dish groups / MAGNETS stay `flex: none` wholes so wrapping moves a group entire.
+
+## Verification (all in this worktree, against the built tree)
+
+- `tinyControls.selfcheck`: **OK (10 groups)** — was 8; the 2 new #2564 groups pass, B9's 104px pins unchanged and passing.
+- `truncationOverflow.selfcheck`: **18 checks passed, browser section RAN (not skipped)** — includes the new #2564 both-on browser check and the standing B1 transport checks at 1280px and 1100px. Run twice (before and after Prettier formatting), green both times.
+- Neighbouring suites: `dishLifeChip.selfcheck` 10 cases passed; `dishFluidChip.selfcheck` ok (4 groups); `dishPins.selfcheck` ok; `doctrineLayout.selfcheck` 25 checks passed.
+- `npm run lint`: exit 0 — 0 errors, 11 warnings (pre-existing, in files this change does not touch).
+- `npm run format:check`: **All matched files use Prettier code style!** (The two edited selfchecks were Prettier-formatted with `--write` and re-run green afterwards.)
+- `npm run build`: succeeded (the truncationOverflow browser section builds the app itself on each run).
+- Grep sweep before editing: `e2e/` and all selfchecks were grepped for the touched selectors (`master-bar`, `master-left`, grid rows, dial classes) — the only source-shape pins naming them were in `truncationOverflow.selfcheck.mjs` and `tinyControls.selfcheck.mjs`, both updated above. No e2e spec selects the changed surfaces.
+
+## What I did NOT do
+
+- Did not shrink the #2504 dials (still 104px, browser-asserted), did not touch the panel RangeRow standard, and did not touch any chip JSX — the fix is layout-only.
+- Did not touch `creatureRig.js`, the creature expansion seam, or scene-contract creature fields (#2568 exclusion honoured; no creature files in the diff).
+- Did not run the full selfcheck manifest sweep — the coordinator's publish ritual owns that; the suites covering this change plus lint/format/build were run here.
+- Did not open a PR (per dispatch — the coordinator publishes). A temporary probe script (`app/probe2564.mjs`) was used for the pre-fix measurement and deleted before commit; an `npm install` lockfile touch was reverted, so the diff is exactly the three files above.
