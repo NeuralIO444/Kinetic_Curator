@@ -28,6 +28,7 @@ import {
   creatureFeatures,
   constructFeatures,
 } from './kDealFeatures.mjs';
+import { POEMFIT_FEATURES_VERSION, poemFitFeatureNames, poemFitFeatures } from './poemFitFeatures.mjs';
 
 export const TASTE_KIND = 'kc-taste';
 export const TASTE_VERSION = 1;
@@ -215,6 +216,15 @@ export function validateTaste(raw) {
   if (raw.kdeal != null) {
     const kdeal = validateKDealSection(raw.kdeal);
     if (kdeal) taste.kdeal = kdeal;
+  }
+  // #2570 — the optional poemfit section: the poem-fit head for the standing poem's critical
+  // pass (#2151), a single entry in its own section. Same neutralization law as the kdeal
+  // section above: additive learning over a working instrument, so an unreadable section
+  // neutralizes — the register heuristic stays in charge, exactly as it is today. Absent
+  // (every pre-#2570 file, and every file until a head earns in) stays absent.
+  if (raw.poemfit != null) {
+    const poemfit = validatePoemFitSection(raw.poemfit);
+    if (poemfit) taste.poemfit = poemfit;
   }
   return { ok: true, taste };
 }
@@ -520,6 +530,129 @@ export function makeKDealScorers(taste) {
   const creature = makeKDealScorer(taste, 'creature');
   const construct = makeKDealScorer(taste, 'construct');
   return creature || construct ? { creature, construct } : null;
+}
+
+// ─── #2570: the poemfit section — poem/stage fit for the revision pass ────
+//
+// Artifact shape:  poemfit: { version, kind: 'poemfit', head, bands: { low, high },
+// labeledRows, heldOut, trainedAt, featuresVersion } — a single entry (the queenTiming
+// section's shape, not the personas map): there is one standing-poem judgment, read by two
+// doctrine seats, and the score they share is one head's. `version` is the head's own
+// version. `heldOut` is the head's held-out Spearman against Matt's label weights from its
+// training run (the A2 earn-in score); `labeledRows` counts the ruling rows it trained on.
+// `bands` are the two ruled thresholds FIXED AT TRAINING TIME (draft #3's defaulted
+// recommendation — fixed bands keep the request rule auditable): a fit score below the low
+// band reads empty, above the high band reads crowded, between them no request. The head
+// only ever SCORES: the request remains the personas' act (#2151 law), authorship never
+// moves, and this slice does not rewire the live request path — fieldRevision.mjs's register
+// heuristic stays in charge until a head earns in AND a later slice wires the scorer in.
+
+/** Earn-in, counted in labeled ruling rows: the poem-fit head scores live only with at least
+ * this many of Matt's labeled poem/stage pairings behind it — the one earn-in law's count,
+ * restated for this section's rows (KDEAL_MIN_LABELED_ROWS is the kdeal section's name for it). */
+export const POEMFIT_MIN_LABELED_ROWS = 200;
+
+/**
+ * Validate a taste.json `poemfit` section. Returns the cleaned entry — rebuilt from known
+ * fields only, the head validated against the POEM-FIT feature universe
+ * (poemFitFeatures.mjs), the bands validated as a ruled pair (finite, inside [0, 1],
+ * low strictly below high) — or null when the section is unreadable (the caller then
+ * neutralizes it: validateTaste keeps the file, drops the section).
+ */
+export function validatePoemFitSection(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (!Number.isInteger(raw.version) || raw.version < 1) return null;
+  if (raw.kind !== 'poemfit') return null; // the entry's kind is its section's (one vocabulary)
+  if (!Number.isInteger(raw.labeledRows) || raw.labeledRows < 0) return null;
+  if (!finite(raw.heldOut)) return null;
+  const heldOut = clampedScore(raw.heldOut);
+  if (heldOut < -1 || heldOut > 1) return null;
+  // The universe version is REQUIRED, as for persona entries: an unstamped entry is not
+  // silently re-stamped as current.
+  if (raw.featuresVersion !== POEMFIT_FEATURES_VERSION) return null;
+  const bands = raw.bands && typeof raw.bands === 'object' && !Array.isArray(raw.bands) ? raw.bands : null;
+  if (!bands || !finite(bands.low) || !finite(bands.high)) return null;
+  if (bands.low < 0 || bands.high > 1 || bands.low >= bands.high) return null;
+  const v = validateTreeHeadFor(raw.head, poemFitFeatureNames());
+  if (!v.ok) return null;
+  return {
+    version: raw.version,
+    kind: 'poemfit',
+    head: v.head,
+    bands: { low: bands.low, high: bands.high },
+    labeledRows: raw.labeledRows,
+    heldOut,
+    trainedAt: String(raw.trainedAt || ''),
+    featuresVersion: POEMFIT_FEATURES_VERSION,
+  };
+}
+
+/** Has the poem-fit head earned in? The one earn-in law (A2): ≥200 labeled rows AND held-out
+ * Spearman ≥ HEAD_MIN_FIDELITY (0.3). No experimental switch applies — a below-gate head
+ * never scores, so the revision pass stays exactly today's heuristic pass. */
+export function poemFitHeadEarnedIn(entry) {
+  return (
+    !!entry &&
+    Number.isInteger(entry.labeledRows) &&
+    entry.labeledRows >= POEMFIT_MIN_LABELED_ROWS &&
+    finite(entry.heldOut) &&
+    entry.heldOut >= HEAD_MIN_FIDELITY
+  );
+}
+
+/**
+ * The band read of one fit score under the entry's training-time bands: below the low band
+ * the pairing reads 'empty', above the high band it reads 'crowded', between them (the band
+ * edges included) it reads null — no request. Pure; the bands are the artifact's, never
+ * re-derived at score time.
+ */
+export function poemFitBandRead(score, bands) {
+  if (!finite(score) || !bands || !finite(bands.low) || !finite(bands.high)) return null;
+  if (score < bands.low) return 'empty';
+  if (score > bands.high) return 'crowded';
+  return null;
+}
+
+/**
+ * The poem-fit scorer for the standing poem's critical pass, or null when the taste carries
+ * no earned-in head — the caller then runs the register heuristic exactly as today.
+ * score(pairing) is the head's fit score in [0, 1] over the pairing's own features
+ * (poemFitFeatures.mjs); read(pairing) is { score, read } with the band law applied.
+ * `meta` carries the stamp provenance, as the K-deal scorers carry theirs.
+ */
+export function makePoemFitScorer(taste) {
+  const entry = taste && taste.poemfit;
+  if (!poemFitHeadEarnedIn(entry)) return null;
+  return {
+    id: `xgb-poemfit-v${entry.version}`,
+    meta: { tasteVersion: taste.version, headKind: entry.head.kind },
+    score(pairing) {
+      const p = scoreTreeHeadWith(entry.head, poemFitFeatures(pairing));
+      return Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : 0.5;
+    },
+    read(pairing) {
+      const score = this.score(pairing);
+      return { score, read: poemFitBandRead(score, entry.bands) };
+    },
+  };
+}
+
+/**
+ * The advisory request the head would make for one pairing — { score, read, doctrine } with
+ * the doctrine seat the read names (CARSON for the cover/empty pole, ASHWORTH for the
+ * interior/crowded pole, fieldRevision.mjs's seats) — or null when there is nothing to
+ * request: no earned-in head, or a score between the bands. This is the ONLY door a future
+ * wiring may call; #2570 ships it uncalled by the live path, so with the gate closed (today:
+ * no trained head) the revision pass behaves byte-identically to current main. The head
+ * produces a score; the REQUEST is still the personas' act, and the head can never edit,
+ * swap, or re-deal a poem.
+ */
+export function poemFitRequest(taste, pairing) {
+  const scorer = makePoemFitScorer(taste);
+  if (!scorer) return null;
+  const { score, read } = scorer.read(pairing);
+  if (!read) return null;
+  return { score, read, doctrine: read === 'empty' ? 'carson' : 'ashworth' };
 }
 
 /** Has this personas entry earned in? ≥200 labeled turns AND held-out ≥ HEAD_MIN_FIDELITY (0.3).

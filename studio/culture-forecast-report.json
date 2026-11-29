@@ -1,0 +1,72 @@
+{
+ "dataset": {
+  "path": "studio/culture-forecast-rows.json",
+  "kind": "kc-culture-forecast-rows",
+  "version": 1,
+  "featuresVersion": 1,
+  "horizonBeats": 8,
+  "rowsTotal": 1167,
+  "rowsTrainable": 1167,
+  "excluded": 0
+ },
+ "hyperparams": {
+  "objective": "reg:squarederror",
+  "max_depth": 3,
+  "eta": 0.15,
+  "min_child_weight": 2,
+  "subsample": 0.9,
+  "colsample_bytree": 0.8,
+  "seed": 2571,
+  "verbosity": 0,
+  "numBoostRound": 60,
+  "earnIn": {
+   "minRows": 200,
+   "minSpearman": 0.3
+  },
+  "calibrationBand": 0.05
+ },
+ "outputs": {
+  "dieOff": {
+   "rowsUsed": 1167,
+   "trainRows": 921,
+   "heldOutRows": 246,
+   "heldOutSpearman": 0.339505,
+   "earnIn": true,
+   "model": {
+    "trees": 60,
+    "maxDepth": 3,
+    "nodes": 804
+   }
+  },
+  "deadGround": {
+   "rowsUsed": 1167,
+   "trainRows": 921,
+   "heldOutRows": 246,
+   "heldOutSpearman": -0.055531,
+   "earnIn": false,
+   "model": {
+    "trees": 60,
+    "maxDepth": 3,
+    "nodes": 876
+   },
+   "calibration": {
+    "band": 0.05,
+    "withinBand": 1.0,
+    "mae": 0.0085,
+    "rows": 246
+   }
+  },
+  "dishCost": {
+   "rowsUsed": 0,
+   "trainRows": 0,
+   "heldOutRows": 0,
+   "heldOutSpearman": null,
+   "note": "too few usable rows to train this output"
+  }
+ },
+ "holdout": {
+  "trainRows": 921,
+  "heldOutRows": 246,
+  "rule": "every 5th take (by takeId) held out whole"
+ }
+}
