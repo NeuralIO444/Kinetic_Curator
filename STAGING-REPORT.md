@@ -1,86 +1,92 @@
-# STAGING REPORT — #2570 poem-fit head (gate-closed rails)
+# STAGING REPORT — #2506: footer Rules button disappears after Ollama connects, tooltip stale
 
-Branch: `feat/2570-poem-fit-head`, base `577bdb36` (origin/main at build start).
-Issue: "XGBoost: poem fit head for LOIS/DAVIS revision requests (expansion #3,
-gate-closed rails)" — no comments on the issue; the body is the spec, plus draft #3 in
-`files/design/xgboost-expansion-drafts-2026-11-27.md`. Pattern mirrored: the shipped
-K-deal ordering head (#2551 / PR #2560).
+Branch: `fix/2506-rules-button`, off origin/main `577bdb36` (verified by fetch + rev-parse before branching).
+Worktree: `~/workspace/kc-2506-build` (dedicated). No PR opened — coordinator publishes.
 
-## What shipped, per acceptance item
+## The issue (verbatim title)
 
-1. **Feature module** — `app/src/curator/poemFitFeatures.mjs` (new). The poem-fit
-   universe, declared and bound in the house pattern (`POEMFIT_FEATURES_VERSION = 1`,
-   `poemFitFeatureNames()`): the voice discipline's categoricals (poet = voice family,
-   register, layout, script, doctrine) extended with the draft's stage-context numerics
-   (lines/words/chars/density/stamps from the piece and form; stagePopulation,
-   populationRatio = poem length vs stage population, dwellMs, typeAreaShare, aspect).
-   `poemFitFeatures(pairing)` is the one extractor both sides compute identically (A2).
-2. **Scorer + bands** — additive `poemfit` section in `app/src/curator/tasteHead.js`:
-   `validatePoemFitSection` (head bound to the poem-fit universe via the shared
-   `validateTreeHeadFor`; artifact bounds ≤512 trees / depth ≤6 / ≤20000 nodes ride it),
-   `makePoemFitScorer` (fit score in [0,1] over the pairing's own features),
-   `poemFitBandRead` (below low = 'empty', above high = 'crowded', between incl. edges =
-   no request; bands are the artifact's, fixed at training time), and `poemFitRequest` —
-   the only door a future wiring may call. The head only scores; the request remains the
-   personas' act; nothing edits, swaps, or re-deals a poem.
-3. **Collection path** — `studio/poemFitRows.mjs` (new): banked records → `kc-poemfit-rows`
-   rows on the fit line (0 empty / 0.5 fits / 1 crowded). Seeds from the poem-deal review
-   history exactly as banked today: `fieldRevision` answered → revise labeled by its read;
-   silenced (user's hand overrode) → accept; `poemKeeps` KEEP → accept; `fieldReview`
-   coverage-gate jank → reject by pole. Non-rulings (no-stock, pending, clean, other-gate
-   jank, unknown piece) are counted, never encoded. Emits zero rows honestly until rulings
-   accrue. CLI: `--sessions <file-or-dir> [--out]`.
-4. **Offline trainer** — `studio/train_poem_fit_head.py` (new), train_persona_heads.py's
-   discipline: live-true rows only; deterministic by-pairing held-out split (~80/20,
-   floor 30); held-out Spearman vs the label weights; bands derived at training time as
-   label-group-mean midpoints on the train slice (a missing label group refuses to ship);
-   first head ships only at Spearman ≥ 0.3, incumbents fall only to a strict beat on the
-   same slice; watermark + versioned store (`poemfit-heads/`) + history; xgboost imported
-   only inside the fit step; conversion/calibration/walk/Spearman are curator.py's own
-   functions. Emits the bounded artifact into taste.json's `poemfit` section plus a
-   `kc-poemfit-train-report` (rows used, held-out Spearman, bands, verdict). CLI smoke
-   run on an empty corpus: verdict `no-corpus`, taste untouched — no fabricated model.
-5. **Loader + earn-in gate** — the taste-file trust boundary above: gate opens only at
-   ≥200 labeled rows AND held-out Spearman ≥ 0.3 (`POEMFIT_MIN_LABELED_ROWS`,
-   `poemFitHeadEarnedIn`). Gate closed (today: no trained head) the live path is
-   byte-identical: this slice does NOT touch `fieldRevision.mjs` / `fieldRevisionLive.js`
-   or any live wiring.
-6. **Selfchecks** — `app/src/curator/poemFit.selfcheck.mjs` (8 checks: universe binding,
-   extractor, validation, bounds incl. band law/depth/tree-count, gate at both edges —
-   199 rows and 0.29 shut, 200 at 0.30 open — scorer contract, band behavior, gate-closed
-   byte-identity of `judgeStandingPoem`/`classifyTempo` output across no-head /
-   below-gate / earned tastes + source proof the live path never names the head);
-   `studio/poemFitRows.selfcheck.mjs` (3 checks); `studio/train_poem_fit_head_selfcheck.py`
-   (6 checks, stdlib, injected fixture fits). Both node suites registered in
-   `app/selfcheck.manifest` beside their pattern suites (kDealOrder, voiceRows).
+"Stress UX: footer Rules button disappears after Ollama connects, and its tooltip is stale"
+(B12 + B13 from Ember's 2026-11-24 live stress session on hosted build f260b74. Issue read whole on
+GitHub: body only, no comments.)
 
-## Verification (this sandbox)
+## Root cause — verified on the current tree
 
-- New suites: poemFit 8/8, poemFitRows 3/3, train_poem_fit_head (py) 6/6 — all OK.
-- Neighbours, all OK: tasteHead, kDealOrder (9), voice (9), voiceRows (4),
-  fieldRevision (17 cases), fieldReview (18), fieldReviewLadder (21), fieldReviewVoice
-  (34), poemRegister (5 cases), poemRow (16), poemLife (12), personaAdapters (19),
-  callsignSweep (20), queenChannel (13), queenDeniability (15 — pins tasteHead.js source
-  shape; the additive section passes it).
-- `npm run lint`: exit 0 (0 errors; 11 warnings, all pre-existing, none in touched
-  files — touched app files lint clean individually).
-- `npm run format:check`: "All matched files use Prettier code style!"
-- Manifest sweep, run by me in chunks over lines 1–490 of 855: **486 pass**. Failures,
-  all environmental with signatures, none in this change's blast radius:
-  - `swarmWasm.selfcheck` — `build-wasm.sh --verify` cannot reproduce the checked-in
-    kernel wasm bit-for-bit in this sandbox (the AGENTS.md-noted usual suspect).
-  - `rollSafety.selfcheck` — pure sections pass; the GL section dies with
-    `page.evaluate: Target crashed` (headless Chromium under memory pressure).
-  - `gl/composite.selfcheck` — failed inside the contended chunk; **passes individually
-    at full count (15 cases)**.
-  - `gl/accum.selfcheck` — Node heap OOM inside the suite process after 69 ok checks.
-  - Lines 491–855 were NOT run by me: a second agent's sweep (`/tmp/sweep-chunk.sh`)
-    was concurrently running the same manifest in this VM — the contention behind the
-    OOMs above (the first full-sweep attempt was also OOM-killed at ~96 min and its
-    /tmp log lost in a VM restart). CI is authoritative for the remainder.
+- **B12 is structural.** The footer backend indicator (#2078, `app/src/curator/backendIndicator.mjs` +
+  `app/src/components/BackendIndicator.jsx`) is ONE button whose letter morphs with the answering
+  backend: R on the rules, O while Ollama answers, A while Apple Intelligence answers. The R *is* the
+  Rules entry (its click opens the MEGAMIND tab, where the link/rules state lives), so the moment a
+  model connects, the R — and with it any visible Rules entry — is gone from the footer.
+- **B13 is a publish-lag.** The button's title derives from the last `mind:status` payload, and
+  `startMind` (`app/src/curator/mindLive.js`) only republishes that status at boot and on `CLOCK_BAR`.
+  A MEGAMIND Connect writes the capability registry and emits `megamind:link`, but nothing republishes
+  `mind:status` on it — so the description keeps reading "Rules — no model linked" until the next bar,
+  and indefinitely while the loop is paused (no bars). That matches the stress observation exactly
+  (connected qwen3-vl:8b-instruct tier A, R description still "no model linked").
 
-## Boundaries kept
+## What changed (5 files)
 
-Type exclusivity untouched (no glyph routing changes); authorship stays with the poets;
-the live revision-request path is not rewired; no model fabricated; `package-lock.json`
-install churn reverted (not part of this change).
+1. `app/src/curator/backendIndicator.mjs` — new pure derivations, ruled strings untouched:
+   - `rulesIndicatorFor(status, panelAvailable)`: the permanent Rules button — glyph always `R`; on the
+     rules its title is byte-identical to today's R title ("Rules — no model linked — click to open …");
+     while a model is linked it names the link in the backend detail's own words ("Rules — Ollama ·
+     qwen3-vl:8b-instruct · tier A linked — click to open the MEGAMIND tab"; Apple likewise; bare
+     statuses degrade honestly, no invented segments). Destination suffix follows the #2077 gate as before.
+   - `footerIndicatorsFor(status, panelAvailable)`: the footer cluster as an ordered list — Rules first,
+     always; the backend letter beside it while a model answers. On the rules the single R is both, so
+     the boot footer is unchanged; connecting *adds* O/A instead of replacing R.
+   - `indicatorFor` refactored onto a shared `detailFor` helper — output verified string-for-string by
+     the pre-existing pins (all still pass unmodified).
+2. `app/src/components/BackendIndicator.jsx` — renders the `footerIndicatorsFor` cluster (fragment of
+   micro-btn buttons, same dress, same click: MEGAMIND tab via `requestDevPanel('megamind')`, else
+   Settings). No new state or selection logic.
+3. `app/src/curator/mindLive.js` — `startMind` also republishes status on `Events.MEGAMIND_LINK`
+   (unsubscribed in stop). `publishStatus` is a no-op when the selection hasn't moved, so the in-flight
+   rule (#2078 §4) still holds: intent publishes nothing, a landed connect/disconnect publishes at once.
+4. `app/src/composition/eventRegistry.js` — MEGAMIND_LINK's handler entry updated from null to
+   `['curator/mindLive.js']` with the note extended (the registry selfcheck requires claimed handlers
+   to be true, and forbids unlisted ones).
+5. `app/src/curator/backendIndicator.selfcheck.mjs` — the #2506 pins (below).
+
+## The pin
+
+`backendIndicator.selfcheck` 7 → **10 checks**:
+- "rules button: permanent R, and its title names the actual connection state" — exact titles in both
+  states × both click destinations, Apple state, bare-status degradation.
+- "footer cluster: R before AND after connect" — `[R]` on rules / no status, `[R, O]` on Ollama,
+  `[R, A]` on Apple, exact titles.
+- "link event: connect republishes mind:status at once (paused or not)" — real Ollama adapter + real
+  mind chain + real `startMind`: registry write + `MEGAMIND_LINK` emit with **no CLOCK_BAR anywhere**
+  moves the published status to ollama/tier A, `getMindStatus()` follows, the footer cluster reads
+  R + O with the R title naming the link; a repeat link event publishes nothing; disconnect returns
+  the status (and the cluster) to rules.
+- Wiring pins extended: component renders `footerIndicatorsFor(`, mindLive subscribes
+  `on(Events.MEGAMIND_LINK`.
+
+## Verification (all in this worktree, against current main)
+
+- `backendIndicator.selfcheck`: **10 checks passed** (baseline on clean main: 7).
+- Neighbouring suites naming every touched file (grep over `*.selfcheck.mjs` for mindLive /
+  eventRegistry / BackendIndicator): all green — audioBus 3 · busChain 14 · eventRegistry ok
+  (179 events) · wireUndefendedPayload 1 · canonBus ok · directorRoom 7 · megamindLink 21 ·
+  megamindVoice 17 · mind 16 · mindApple 7 · mindConduct.apple 6 · mindFace 7 · mindPresence 18 ·
+  trioAcceptance ok · foldInCensus 11 · callsignSweep 20 · personaArchive 18 · wireLive 30.
+- e2e grep: no spec pins the indicator's glyph/title; footer-text specs (seed readouts) are unaffected.
+- `npm run lint`: **0 errors** (11 warnings, all pre-existing in unrelated files).
+- `npm run format:check`: **all files pass** (prettier --write applied to the two files I touched
+  that needed it, then the suite re-ran green).
+- `npm run build`: **succeeds** (only pre-existing INEFFECTIVE_DYNAMIC_IMPORT warnings).
+
+## Scope discipline / what I did NOT do
+
+- Exclusion honoured: no creature files touched (nothing near creatureRig.js, the expansion seam, or
+  scene-contract creature fields — #2568 lane untouched).
+- #2564 lane honoured: no MasterBar / FX-bar / footer-layout changes; the footer change is confined to
+  the BackendIndicator cluster in the right-hand span (one extra micro letter while connected).
+- The #2078 ruled strings for the backend indicator itself are unchanged, string-for-string.
+- No behaviour change to the mind, the chain, or the link — only *when* the already-derived status is
+  republished (on the link's own event, through the same idempotent publish path).
+- Did not run the browser e2e suite or a live hosted-build drive: the pin is a node selfcheck over the
+  real adapter/chain/startMind path (the repo's idiom for this surface); the coordinator's live
+  double-check on the hosted build remains the UX-eight standard step after merge.
+- `app/package-lock.json` noise from `npm install` (a single "license" line) was reverted — not part
+  of this change.

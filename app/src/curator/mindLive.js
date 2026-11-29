@@ -222,6 +222,12 @@ export function startMind({
     emit(Events.MIND_STATUS, next, { cause: 'mind' });
   };
   publishStatus();
+  // #2506 — a connect / disconnect republishes the status at once, on the link's
+  // own event: the footer's description must name the actual connection state,
+  // not wait for the next bar (which, while the loop is paused, may never come).
+  // publishStatus is a no-op when the selection has not moved, so a link event
+  // that changes nothing publishes nothing — the in-flight rule still holds.
+  const offLink = on(Events.MEGAMIND_LINK, () => publishStatus());
   const off = on(Events.CLOCK_BAR, (p) => {
     if (!p || !Number.isInteger(p.bar)) return;
     let replaying;
@@ -292,6 +298,7 @@ export function startMind({
   });
   return () => {
     off();
+    offLink();
     thinkers.forEach((t) => t.reset());
     status = null;
     system = null;
