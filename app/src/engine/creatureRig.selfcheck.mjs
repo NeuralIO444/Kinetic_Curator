@@ -35,6 +35,10 @@ import {
   GROUND_HALO,
   figureFootprintRadius,
   sanitizeFigureOrnament,
+  BEAT_SECONDS,
+  BEAT_REACH,
+  beatEnvelope,
+  sanitizeFigureBirths,
   ornamentCountForGenome,
   figureOrnamentCount,
   ORNAMENT_FILL,
@@ -873,6 +877,92 @@ ok('ornament: the per-stage cap holds at a full hand — later figures get fewer
     c.instances.filter((i) => i.key.endsWith('#ground')).length,
     12,
     'contract: one ground per figure at a full hand',
+  );
+});
+
+// ── #2568 slice 5 — birth beat ─────────────────────────────────────────────────────────────────────────
+// The channel (engine/figureBirths.mjs's fold, via the resolver) hands { births, driverSec } in; here
+// the gather itself is pinned: convergence, the anchor law, and byte-identity outside the window.
+const beatAt = (tNow, opts = {}) =>
+  expandDirect(tile, {
+    figureStage: true,
+    figurePalette: resolvePalette('praystation'),
+    figureBirths: { births: { a: 1 }, driverSec: tNow },
+    ...opts,
+  });
+const distTo = (xs, ys) => {
+  const byKey = new Map(ys.map((i) => [i.key, i]));
+  return xs.reduce((s, i) => {
+    const o = byKey.get(i.key);
+    return o ? s + Math.hypot(i.x - o.x, i.y - o.y) : s;
+  }, 0);
+};
+
+ok('birth beat: the channel door validates; the envelope is 1 at birth and exactly 0 at BEAT_SECONDS', () => {
+  assert.equal(beatEnvelope(0), 1);
+  assert.equal(beatEnvelope(BEAT_SECONDS), 0);
+  assert.equal(beatEnvelope(BEAT_SECONDS + 1), 0, 'past the window: exactly 0');
+  assert.ok(beatEnvelope(BEAT_SECONDS / 2) > 0 && beatEnvelope(BEAT_SECONDS / 2) < 1);
+  assert.deepEqual(sanitizeFigureBirths({ births: { a: 1 }, driverSec: 2 }), {
+    births: new Map([['a', 1]]),
+    t: 2,
+  });
+  assert.equal(sanitizeFigureBirths(null), null);
+  assert.equal(sanitizeFigureBirths({ births: {}, driverSec: 2 }), null, 'no births, no channel');
+  assert.equal(sanitizeFigureBirths({ births: { a: 1 } }), null, 'no frame time, no channel');
+  assert.equal(sanitizeFigureBirths({ births: { a: 'x' }, driverSec: 2 }), null, 'a dishonest time is dropped');
+  assert.ok(BEAT_REACH > 0 && BEAT_SECONDS > 0);
+});
+
+ok('birth beat: parts converge onto the exact pose; body and ground never move; e = 0 is byte-identical', () => {
+  const pal = resolvePalette('praystation');
+  const rest = expandDirect(tile, { figureStage: true, figurePalette: pal });
+  const partsAt = (tNow) => beatAt(tNow).filter((i) => /#(?:h|l\d\.\d)$/.test(i.key));
+  const restParts = rest.filter((i) => /#(?:h|l\d\.\d)$/.test(i.key));
+  const ds = [1, 1.15, 1.3, 1.44].map((tNow) => distTo(partsAt(tNow), restParts));
+  assert.ok(ds[0] > 0, 'at the birth frame the parts start displaced');
+  assert.ok(
+    ds.every((d, i) => i === 0 || d < ds[i - 1]),
+    `offsets shrink monotonically to 0 (${ds.map((d) => d.toFixed(1)).join(' → ')})`,
+  );
+  // bounded: no part starts farther than BEAT_REACH tile units (× the tile's scale 3) from its place
+  const byKey = new Map(restParts.map((i) => [i.key, i]));
+  for (const p of partsAt(1)) {
+    const o = byKey.get(p.key);
+    assert.ok(Math.hypot(p.x - o.x, p.y - o.y) <= BEAT_REACH * 3 + 0.01, `${p.key}: within the bounded reach`);
+  }
+  // the satellites ride their bone's offset: displaced at birth, home at the window's end
+  const restOrns = ornsOf(rest);
+  assert.ok(distTo(ornsOf(beatAt(1)), restOrns) > 0, 'satellites gather with their bones');
+  // the body is the anchor and the ground is its field: neither ever offsets
+  for (const tNow of [1, 1.2, 1.44]) {
+    assert.deepEqual(
+      beatAt(tNow).find((i) => i.key === 'a'),
+      rest.find((i) => i.key === 'a'),
+      'the body never offsets',
+    );
+    assert.deepEqual(
+      beatAt(tNow).find((i) => i.key === 'a#ground'),
+      rest.find((i) => i.key === 'a#ground'),
+      'the ground never offsets',
+    );
+  }
+  // at the window's end the expansion is byte-identical to the same frame without the beat
+  assert.equal(sha(beatAt(1 + BEAT_SECONDS)), sha(rest), 'age ≥ BEAT_SECONDS: byte-identical');
+  assert.equal(sha(beatAt(3)), sha(rest), 'long past: byte-identical');
+  // a birth entry for another tile, and no channel at all, change nothing
+  assert.equal(
+    sha(expandDirect(tile, { figureStage: true, figurePalette: pal, figureBirths: { births: { zzz: 1 }, driverSec: 1 } })),
+    sha(rest),
+    'another tile’s birth is not this tile’s beat',
+  );
+  // frozen at a birth frame = the exact rest pose (the frozen expansion, beat or none)
+  assert.deepEqual(beatAt(1, { frozen: true }), expandDirect(tile, { figureStage: true, figurePalette: pal, frozen: true }), 'frozen: no offsets');
+  // the miniature path (no figure-stage opt) cannot beat, even if a channel were handed in
+  assert.equal(
+    sha(expandDirect(tile, { figureBirths: { births: { a: 0.4 }, driverSec: 0.4 } })),
+    sha(expandDirect(tile)),
+    'no figure-stage opt → no beat (the miniature keeps its Stage A behaviour)',
   );
 });
 

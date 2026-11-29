@@ -412,6 +412,43 @@ export function ornamentCountForGenome(genome) {
 /** A record's ornament count, read off its genome (null when the record carries no genome). */
 export const figureOrnamentCount = (record) => (record ? ornamentCountForGenome(record.genome) : null);
 
+// ─── #2568 slice 5 — BIRTH BEAT ─────────────────────────────────────────────────────────────────────────
+// On the deal frame the figure's parts gather into place instead of appearing (ruling Q5 — motion
+// only, no text anywhere). The channel is engine/figureBirths.mjs's fold in the resolver: a births
+// map { tile instance key → the driver time of the tile's first standing frame }, published per frame
+// and handed here by the contract seam as the figureBirths opt together with the frame's own driver
+// time. The envelope and the seeded offsets below are a pure function of that channel, so a take
+// replays the identical gather; at an age of BEAT_SECONDS the envelope is exactly 0 and the expansion
+// is byte-identical to the same frame without the beat.
+/** The gather's run, in seconds of driver time (a feel-gate tuning number, like the hero factor). */
+export const BEAT_SECONDS = 0.45;
+/** A part's seeded start offset reaches at most this far from its posed place, in tile units. */
+export const BEAT_REACH = 26;
+/**
+ * The figure-births channel through the door: { births: { key → driverSec } (a Map reads too),
+ * driverSec } re-validated — bounded keys, finite times, capped entries. Null when unusable: the
+ * caller then makes no beat at all (old takes, stills/exports and the miniature hand nothing in).
+ */
+export function sanitizeFigureBirths(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const t = Number(raw.driverSec);
+  if (!Number.isFinite(t)) return null;
+  const src = raw.births instanceof Map ? [...raw.births.entries()] : Object.entries(raw.births || {});
+  const births = new Map();
+  for (const [k, v] of src) {
+    if (typeof k !== 'string' || !k || k.length > 128) continue;
+    const bt = Number(v);
+    if (Number.isFinite(bt)) births.set(k, bt);
+    if (births.size >= 256) break;
+  }
+  return births.size ? { births, t } : null;
+}
+/** The gather envelope at a birth's age: 1 at the birth frame, exactly 0 at BEAT_SECONDS, smooth between. */
+export const beatEnvelope = (age) => {
+  const u = Math.min(1, Math.max(0, (Number(age) || 0) / BEAT_SECONDS));
+  return 1 - u * u * (3 - 2 * u);
+};
+
 /**
  * One satellite as an instance: seeded along its bone (a fraction between joint and tip, a small seeded
  * lateral offset), its box spanning ORNAMENT_FILL of the bone's length, its "up" along the bone — a small
@@ -936,6 +973,12 @@ function placeMark(it, m, i, glow, co, si, flip) {
  *   (sceneContract's figureGroundShed) — the ground is gone, the figure stands on ink + grading.
  *   figureOrnamentShed = #2568 slice 4: the Governor's shallower presentation rung (sceneContract's
  *   figureOrnamentShed) — ornament sheds BEFORE the ground, so under it the ground may still stand.
+ *   figureBirths = #2568 slice 5: the birth-beat channel ({ births: { tileKey → driverSec }, driverSec },
+ *   engine/figureBirths.mjs's fold, handed in by the seam from the resolver's publication) — a
+ *   figure-gated tile inside its BEAT_SECONDS window gathers: each part (and its bone's satellites) is
+ *   translated by a seeded per-part offset × the age envelope, converging onto the exact posed
+ *   position. The body and the ground never offset (the body is the anchor; the ground is its field).
+ *   Absent (old takes, stills, the miniature), frozen, or past the window → byte-identical to no beat.
  *   pullField = #2178: the ferrofluid's published read for this frame ({ density, magnets, pull,
  *   aspectHW, W, H } — engine/dishFluidPull.mjs's field), handed in by the seam from the resolver's
  *   plan. Per placed tile it becomes a pullSampler for poseFigure (tilePullSampler above); absent,
@@ -1010,10 +1053,12 @@ export function expandCreatureInstances(
     figureStage = false,
     figureGroundShed = false,
     figureOrnamentShed = false,
+    figureBirths = null,
   } = {},
 ) {
   if (!overlayById) return instances;
   const wear = sanitizeGaitWorn(gaitWorn); // #2475 — null (no creature pick) = every tile poses exactly as before
+  const birthsChan = sanitizeFigureBirths(figureBirths); // #2568 slice 5 — null (no channel) = no beat, exactly as before
   const rigOf = (id) => {
     const rec = overlayById.get(id);
     return rec && rec.category === 'creature' && rec.source === 'wetlab' ? sanitizeRig(rec.rig) : null;
@@ -1144,7 +1189,32 @@ export function expandCreatureInstances(
     const figPal = figLook ? figPaletteOf(it) : null;
     const outfit = figLook ? figureInkFamily(figLook, family, figPal) : null;
     const figIt = outfit ? { ...it, tint: outfit.body, accent: outfit.head } : it;
-    const parts = pose.map((p, boneIndex) => {
+    // #2568 slice 5 — the birth beat: a figure-gated tile inside its window gathers. Each posed bone
+    // (limb + head) is translated by a seeded per-part offset (the tile's hand + the bone id, bounded
+    // by BEAT_REACH) × the age envelope, applied to the posed bone before placement, so the part and
+    // its bone's satellites (placed from the same pose below) converge onto the exact posed position.
+    // The body and the ground do NOT offset — the body is the anchor the parts gather onto, the ground
+    // is its field. Frozen (which at the seam already includes reducedMotion) → no offsets: the exact
+    // rest pose. No birth entry → beatPose is the very pose array, byte-identical. Like the ground and
+    // the ornament, the beat rides the figure-stage opt: the miniature path never sets it (and never
+    // hands a channel in), so the miniature cannot beat.
+    let beatPose = pose;
+    if (birthsChan && figLook && figureStage && !frozen) {
+      const born = birthsChan.births.get(it.key);
+      if (born !== undefined) {
+        const e = beatEnvelope(birthsChan.t - born);
+        if (e > 0) {
+          beatPose = pose.map((p) => {
+            const ang = u01(`fig-beat-a|${hand}|${p.id}`) * 2 * Math.PI;
+            const mag = BEAT_REACH * (0.55 + 0.45 * u01(`fig-beat-m|${hand}|${p.id}`)) * e;
+            const ox = Math.cos(ang) * mag;
+            const oy = Math.sin(ang) * mag;
+            return { ...p, x: p.x + ox, y: p.y + oy, tx: p.tx + ox, ty: p.ty + oy };
+          });
+        }
+      }
+    }
+    const parts = beatPose.map((p, boneIndex) => {
       const bone = rig.bones.find((b) => b.id === p.id);
       // #2568 slice 2 — hierarchy grading rides the same gate (palette or none): a gated tile's parts are
       // sized by role and depth (partFillFor); an ungated tile keeps the flat PART_FILL inside placePart.
@@ -1205,11 +1275,11 @@ export function expandCreatureInstances(
     const ornCount = figLook ? figOrnamentOf(it.asset) : null;
     if (figureStage && !figureOrnamentShed && ornCount) {
       const budget = Math.min(ornCount, ORNAMENT_PER_FIGURE_MAX, ORNAMENT_STAGE_MAX - stageOrnamentUsed);
-      const nb = pose.length;
+      const nb = beatPose.length;
       let ornIndex = 0;
       for (let bi = 0; bi < nb && ornaments.length < budget; bi++) {
         const k = Math.floor(budget / nb) + (bi < budget % nb ? 1 : 0);
-        const p = pose[bi];
+        const p = beatPose[bi];
         const bone = rig.bones.find((b) => b.id === p.id);
         for (let j = 0; j < k; j++) {
           const frac = (j + 0.5 + (u01(`fig-orn-f|${hand}|${p.id}|${j}`) - 0.5) * 0.6) / k;

@@ -825,6 +825,10 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         figureStage: true,
         figureGroundShed: figureGroundShed(doc),
         figureOrnamentShed: figureOrnamentShed(doc),
+        // #2568 slice 5 — the birth-beat channel, stamped on the doc by the loop from the resolver
+        // fold's publication (engine/figureBirths.mjs); consumed by the expansion only, never landed
+        // on the contract. Absent (stills, exports, old takes) → no beat, byte-identical.
+        figureBirths: doc.figureBirths || null,
         pullField: pullFieldOf(doc), // #2178 — the ferrofluid's pull, when the frame's fluid runs
         // #2475 — the QUEEN's gait picks the creature and beast tiles wear this frame (engine/creatureGait.mjs
         // gaitContractFields, from the frame's effective input); absent = every tile poses exactly as before
