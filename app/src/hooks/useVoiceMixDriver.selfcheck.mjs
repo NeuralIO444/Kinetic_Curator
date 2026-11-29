@@ -217,7 +217,12 @@ assert.match(loopClockSrc, /presentedMs: 0/, 'loopClock mirrors presentedMs');
   assert.ok(scrubbed.includes('100%'), 'a scrubbed mix names the scrub-to-land exit');
   assert.ok(scrubbed.includes('✕'), 'a scrubbed mix names the cancel exit');
   const scrubbedHeld = voiceMixStatus({ auto: false, t: 0.25 }, false);
-  assert.ok(scrubbedHeld && scrubbedHeld.includes('25%'), 'the scrub explanation wins while scrubbed, paused or not');
+  assert.ok(scrubbedHeld && scrubbedHeld.includes('25%'), 'a scrubbed mix names its position while paused too');
+  assert.ok(
+    scrubbedHeld.includes('paused') && scrubbedHeld.includes('Space'),
+    'the scrubbed+paused variant names Space: ▶ alone cannot finish a mix on a paused loop',
+  );
+  assert.ok(!scrubbed.includes('Space'), 'the scrubbed+running variant carries no pause note');
   const mixBar = read('../panels/layout/MixBar.jsx');
   assert.match(mixBar, /voiceMixStatus\(voiceMix, running\)/, 'MixBar renders the status helper');
   assert.match(mixBar, /className="mix-status"/, 'MixBar carries the status line element');

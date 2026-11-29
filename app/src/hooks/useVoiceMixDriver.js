@@ -56,7 +56,13 @@ export function voiceMixStatus(mix, running) {
   if (!mix) return null;
   if (!mix.auto) {
     const pct = Math.round((mix.t ?? 0) * 100);
-    return `Mix held at ${pct}% — ▶ finishes it, ✕ keeps the current voice, or scrub to 100% to land it now`;
+    const base = `Mix held at ${pct}% — ▶ finishes it, ✕ keeps the current voice, or scrub to 100% to land it now`;
+    // Scrubbed AND paused: ▶ only flips auto back on — under the
+    // freeze-holds law the paused loop clock never advances it, so ▶
+    // alone does not finish the mix until Space resumes. Say so; the
+    // other two exits (✕, scrub to 100%) are synchronous and truthful
+    // as written.
+    return running ? base : `${base} — the loop is paused, so ▶ needs Space first`;
   }
   if (!running) return 'Mix held — the loop is paused; resume with Space and the crossfade finishes';
   return null;

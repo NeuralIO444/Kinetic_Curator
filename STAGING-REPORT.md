@@ -66,6 +66,8 @@ Re-verified on THIS tree:
 - Format: prettier `--check` on all 13 touched files is clean, and a full-repo `npm run format:check` completed clean on the third attempt (exit 0, "All matched files use Prettier code style!"; the first two attempts timed out at 240s+ under parallel-lane sandbox contention).
 - Not run by recovery: the full manifest sweep (the two known environmental failures, swarmWasm/rollSafety, were not re-checked).
 
+QA fix (2026-11-29): `voiceMixStatus` scrubbed+paused variant now appends "— the loop is paused, so ▶ needs Space first" (▶ alone cannot finish a mix on a paused loop); pin updated to assert the paused variant names Space. Wording only, no behavior change; useVoiceMixDriver/voiceSlice/layoutPress suites, eslint, and prettier on the touched files all green.
+
 ## NOT done
 - No PR opened (coordinator publishes). No e2e spec added — the behavior is pinned at the store/gate level in selfchecks, matching how #569/#1935 pinned these same mechanisms; a live-browser double-check of the MixBar status line + batch hint on the hosted build is recommended for the coordinator's QA pass (UX-eight standing rule).
 - Exclusion honored: no creature files touched (`creatureRig.js`, creature expansion seam, scene-contract creature fields untouched).
