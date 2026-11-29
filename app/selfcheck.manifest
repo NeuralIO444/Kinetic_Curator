@@ -579,6 +579,7 @@ node src/data/evolveProgress.selfcheck.mjs
 node src/gl/gateWeave.selfcheck.mjs
 node src/state/stubMix.selfcheck.mjs
 node src/state/layoutPress.selfcheck.mjs
+node src/state/pendingMark.selfcheck.mjs
 node src/state/shapeMix.selfcheck.mjs
 node src/state/shapeMixRefusal.selfcheck.mjs
 node scripts/runSelfcheck.selfcheck.mjs

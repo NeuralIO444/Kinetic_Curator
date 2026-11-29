@@ -3,7 +3,7 @@
 // Everything discrete renders ink/red (KC-1 DS #1121 r5): quiet ink outline
 // at rest, hard inverted (ink fill) when selected, or the one red when
 // tone="red". Amber never marks a discrete state (r6).
-export function TeaMatrix({ options, value, onChange, tone = 'ink', ariaLabel, columns }) {
+export function TeaMatrix({ options, value, pendingId = null, onChange, tone = 'ink', ariaLabel, columns }) {
   return (
     <div
       className="te-matrix"
@@ -15,12 +15,18 @@ export function TeaMatrix({ options, value, onChange, tone = 'ink', ariaLabel, c
         const id = typeof opt === 'string' ? opt : opt.id;
         const label = typeof opt === 'string' ? opt : (opt.label ?? opt.id);
         const selected = id === value;
+        // #2493 slice 2 — the pending mark: the tile an in-flight dissolve
+        // is heading to, distinct from (and never instead of) the pressed
+        // tile, which keeps naming the committed value. aria-pressed is
+        // untouched: pending is not pressed.
+        const pending = !selected && pendingId != null && id === pendingId;
         return (
           <button
             key={id}
             type="button"
-            className={`te-cell${selected ? ' sel' : ''}${tone === 'red' && selected ? ' sel-red' : ''}`}
+            className={`te-cell${selected ? ' sel' : ''}${pending ? ' pending' : ''}${tone === 'red' && selected ? ' sel-red' : ''}`}
             aria-pressed={selected}
+            data-pending={pending ? 'true' : undefined}
             title={typeof opt === 'string' ? undefined : opt.title}
             onClick={() => onChange(id)}
           >
