@@ -30,6 +30,11 @@ import {
   sanitizeFigureLook,
   sanitizeFigurePalette,
   figureInkFamily,
+  partFillFor,
+  PART_FILL_HEAD,
+  PART_FILL_ROOT,
+  PART_FILL_TAPER,
+  PART_FILL_TIP_MIN,
   TILE_BODY_SCALE,
   LIMB_REACH,
   HEAD_LEN,
@@ -397,7 +402,14 @@ ok('figure ink: gate-off and palette-less expansions are byte-identical to the p
     TREE_GOLDEN,
     'a palette without the gate changes nothing',
   );
-  assert.equal(sha(expandDirect(tile)), TREE_GOLDEN, 'the gate alone, with no palette, changes nothing');
+  // (slice 2 note: the gate alone, with no palette, DOES now grade part sizes — that is slice 2's
+  // whole job — but it must not touch the ink: every tint/accent stays the golden's inheritance.)
+  const gatedNoPalette = expandDirect(tile);
+  assert.deepEqual(
+    gatedNoPalette.map((i) => [i.key, i.tint, i.accent]),
+    expandDirect(tileNoLook).map((i) => [i.key, i.tint, i.accent]),
+    'the gate alone changes no ink',
+  );
 });
 
 ok('figure ink: the outfit is one hue family from the stage palette, worn by role', () => {
@@ -524,6 +536,75 @@ ok('figure ink: the WetLab miniature carries the same outfit when its stage pale
     bare.every((i) => !('tint' in i)),
     'no palette handed in → the sketch is exactly what it was',
   );
+});
+
+// ── #2568 slice 2 — hierarchy grading ───────────────────────────────────────────────────────────────
+ok('grading: a gated tile’s parts taper head > root > tip along every chain; ungated parts stay flat', () => {
+  // the graded factors themselves, as named constants
+  assert.equal(partFillFor('head', 0), PART_FILL_HEAD);
+  assert.equal(partFillFor('limb', 0), PART_FILL_ROOT);
+  assert.equal(partFillFor('limb', 1), PART_FILL_ROOT - PART_FILL_TAPER);
+  assert.equal(partFillFor('limb', 9), PART_FILL_TIP_MIN, 'the taper floors at the tip minimum');
+  assert.ok(PART_FILL_HEAD > PART_FILL_ROOT && PART_FILL_ROOT > PART_FILL_TIP_MIN);
+  // read the fill back off a direct expansion: |scaleX| = |tile scaleX| · len · fill / 100
+  const fillOf = (out, key) => {
+    const inst = out.find((i) => i.key === key);
+    const bone = rig.bones.find((b) => key === `a#${b.id}`);
+    return (Math.abs(inst.scaleX) * 100) / (3 * bone.len);
+  };
+  const graded = expandDirect(tile); // gated, no palette — grading needs no ink
+  const fills = Object.fromEntries(rig.bones.map((b) => [b.id, fillOf(graded, `a#${b.id}`)]));
+  for (const b of rig.bones) {
+    const depth = b.role === 'head' ? 0 : Number(b.id.split('.')[1]) || 0;
+    assert.ok(near(fills[b.id], partFillFor(b.role, depth), 0.01), `${b.id} fill ${fills[b.id]} ≈ graded`);
+  }
+  assert.ok(fills.h > fills['l0.0'] && fills.h > fills['l1.0'], 'the head part is the largest');
+  assert.ok(fills['l0.0'] > fills['l0.1'], 'chain 0 tapers');
+  assert.ok(fills['l1.0'] > fills['l1.1'] && fills['l1.1'] > fills['l1.2'], 'chain 1 tapers steadily');
+  // positions and rotations are the golden's — grading resizes parts on their bones, it never moves them
+  const flat = expandDirect(tileNoLook);
+  assert.deepEqual(
+    graded.map((i) => [i.key, i.x, i.y, i.rotation, i.asset]),
+    flat.map((i) => [i.key, i.x, i.y, i.rotation, i.asset]),
+    'only sizes change',
+  );
+  for (const b of rig.bones)
+    assert.ok(near(fillOf(flat, `a#${b.id}`), 1.7, 0.01), `ungated ${b.id} keeps the flat PART_FILL`);
+  // grading composes with ink: a gated tile with a palette is graded AND dressed
+  const dressed = expandDirect(tile, { figurePalette: resolvePalette('praystation') });
+  assert.ok(near(fillOf(dressed, 'a#h'), PART_FILL_HEAD, 0.01), 'ink and grading ride the same gate');
+});
+
+ok('grading: frozen still poses the exact rest pose, and collapsed still drops the parts', () => {
+  const frozen = expandDirect(tile, { frozen: true });
+  const frozenLater = (() => {
+    const map = new Map([[tile.id, tile]]);
+    return expandCreatureInstances([gInst(tile.id, 'a', 220, 270, 3), ...gStage()], map, {
+      seed: 7,
+      t: 1.9,
+      frozen: true,
+      fitOf: davisFitOf(map),
+    });
+  })();
+  assert.deepEqual(frozen, frozenLater, 'frozen: still over time, graded sizes and all');
+  // a live t = 0 expansion poses the same rest pose at the same phase — the frozen frame must match it
+  // part for part (the existing 'shed' check proves the same against the contract; here it is direct)
+  const restLive = expandDirect(tile, { t: 0 });
+  assert.deepEqual(
+    frozen.map(({ opacity, ...rest }) => rest),
+    restLive.map(({ opacity, ...rest }) => rest),
+    'frozen = the exact rest pose (graded sizes included)',
+  );
+  const collapsedOut = (() => {
+    const map = new Map([[tile.id, tile]]);
+    return expandCreatureInstances([gInst(tile.id, 'a', 220, 270, 3), ...gStage()], map, {
+      seed: 7,
+      t: 0.4,
+      collapsed: true,
+      fitOf: davisFitOf(map),
+    });
+  })();
+  assert.ok(!collapsedOut.some((i) => i.key.includes('#')), 'collapsed: no parts, the body alone');
 });
 
 console.log(`creatureRig.selfcheck: ${n} checks passed`);

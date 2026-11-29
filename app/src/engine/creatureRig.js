@@ -47,6 +47,19 @@ export const HEAD_LEN = 14;
 export const MAX_BONES = 12;
 /** A part's size along its bone: the part's 100-unit box spans this much of the bone's length. */
 const PART_FILL = 1.7;
+/**
+ * #2568 slice 2 — hierarchy grading: for a figure-gated tile (slice 1's gate), PART_FILL becomes a
+ * per-role/depth factor so the skeleton reads as layout rhythm — the head heaviest, chain roots heavy,
+ * a steady taper down each chain to the tip. The bones stay invisible; nothing is drawn between parts.
+ * Ungated tiles (and the beast path, which shares placePart) keep the flat PART_FILL, byte for byte.
+ */
+export const PART_FILL_HEAD = 2.1;
+export const PART_FILL_ROOT = 1.9;
+export const PART_FILL_TAPER = 0.25;
+export const PART_FILL_TIP_MIN = 1.4;
+/** The graded fill for one bone: head > chain root > tip, tapering PART_FILL_TAPER per depth. */
+export const partFillFor = (role, depth = 0) =>
+  role === 'head' ? PART_FILL_HEAD : Math.max(PART_FILL_TIP_MIN, PART_FILL_ROOT - PART_FILL_TAPER * (depth || 0));
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const toTile = (p) => ({ x: OFF + p.x * TILE_BODY_SCALE, y: OFF + p.y * TILE_BODY_SCALE });
@@ -562,10 +575,10 @@ function dealPartByRole(pile, seed, tileId, bone, variety, index, fitOf) {
 }
 
 /** One bone's part as an instance: centred on the bone, its box spanning PART_FILL of the bone's length, its "up" along it. */
-function placePart(it, p, asset, glow, co, si, flip) {
+function placePart(it, p, asset, glow, co, si, flip, fill = PART_FILL) {
   const lx = ((p.x + p.tx) / 2 - 50) * it.scaleX;
   const ly = ((p.y + p.ty) / 2 - 50) * it.scaleY;
-  const s = (p.len * PART_FILL) / 100;
+  const s = (p.len * fill) / 100;
   return {
     ...it,
     asset,
@@ -1016,6 +1029,9 @@ export function expandCreatureInstances(
     const figIt = outfit ? { ...it, tint: outfit.body, accent: outfit.head } : it;
     const parts = pose.map((p, boneIndex) => {
       const bone = rig.bones.find((b) => b.id === p.id);
+      // #2568 slice 2 — hierarchy grading rides the same gate (palette or none): a gated tile's parts are
+      // sized by role and depth (partFillFor); an ungated tile keeps the flat PART_FILL inside placePart.
+      const depth = p.role === 'head' ? 0 : Number(p.id.split('.')[1]) || 0;
       const placed = placePart(
         figIt,
         p,
@@ -1024,6 +1040,7 @@ export function expandCreatureInstances(
         co,
         si,
         flip,
+        ...(figLook ? [partFillFor(p.role, depth)] : []),
       );
       return {
         role: p.role,
