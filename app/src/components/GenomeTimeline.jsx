@@ -13,7 +13,15 @@
  */
 import { useState } from 'react';
 import { useStore } from '../state/store.js';
-import { genomeStrip, geneActions, geneKey, paintLikeOptions } from './genomeTimeline.model.mjs';
+import {
+  genomeStrip,
+  geneActions,
+  geneKey,
+  paintLikeOptions,
+  replaceOptionKey,
+  pickReplaceOption,
+  filterReplaceOptions,
+} from './genomeTimeline.model.mjs';
 
 const REFUSAL_TEXT = {
   'no-mutation': 'that gene has no lawful mutation — the record was not changed',
@@ -33,17 +41,22 @@ export function GenomeTimeline({ record, donors = [], legalBodies = [], hasBodyP
   const strip = genomeStrip(record);
   const genes = record.genome || [];
   const [selectedKey, setSelectedKey] = useState(() => (genes[0] ? geneKey(genes[0]) : ''));
-  const [choice, setChoice] = useState('0');
+  // #2505 — the replace selection is held by the option's KEY, never its index (the offered list drops
+  // the gene's current value, so an index-held selection slid to the next option after every replace);
+  // a long list (the body gene's ~1150 pool shapes) also gets a filter the artist can type into.
+  const [choiceKey, setChoiceKey] = useState('');
+  const [query, setQuery] = useState('');
   const gene = genes.find((g) => geneKey(g) === selectedKey) || genes[0] || null;
   if (!gene) return null;
   const node = strip.bands.flatMap((b) => b.nodes).find((n) => n.key === geneKey(gene));
   const actions = geneActions(record, gene, { legalBodies, donors, hasBodyPoints, bodyStyle });
   const paintLike = gene.family === 'MATERIAL' ? paintLikeOptions(record, donors) : []; // #2341
-  const pick = Math.min(Math.max(Number(choice) || 0, 0), Math.max(actions.replace.length - 1, 0));
+  const shownReplace = filterReplaceOptions(actions.replace, query);
+  const picked = pickReplaceOption(shownReplace, choiceKey);
   const myNote = note && note.id === record.id ? note : null;
 
   const doReplace = () => {
-    const opt = actions.replace[pick];
+    const opt = picked;
     if (!opt) return;
     const origin =
       opt.kind === 'donor'
@@ -52,6 +65,11 @@ export function GenomeTimeline({ record, donors = [], legalBodies = [], hasBodyP
           ? { kind: 'asset' }
           : { kind: opt.kind, value: opt.value };
     editCreatureGene(record.id, { action: 'replace', family: gene.family, id: gene.id, origin });
+    // the used source has left the list (it is the gene's value now): the selection returns to the
+    // first source on offer instead of sliding to whatever took the spent option's place, and the
+    // filter clears with it — a filter that matched only the spent source would read as no match
+    setChoiceKey('');
+    setQuery('');
   };
 
   return (
@@ -74,7 +92,8 @@ export function GenomeTimeline({ record, donors = [], legalBodies = [], hasBodyP
                 title={`${n.family}.${n.id} · ${n.valueText} · ${n.sourceText} · source ${n.source}`}
                 onClick={() => {
                   setSelectedKey(n.key);
-                  setChoice('0');
+                  setChoiceKey('');
+                  setQuery('');
                 }}
               >
                 <span style={{ display: 'block', fontSize: 10 }}>
@@ -117,27 +136,46 @@ export function GenomeTimeline({ record, donors = [], legalBodies = [], hasBodyP
           </button>
           {actions.replace.length > 0 && (
             <>
-              <select
-                aria-label="Replace from"
-                data-testid="gene-replace-select"
-                value={String(pick)}
-                onChange={(e) => setChoice(e.target.value)}
-              >
-                {actions.replace.map((o, i) => (
-                  <option key={`${o.kind}:${o.value ?? o.donorId ?? 'asset'}`} value={String(i)}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="chip-btn act"
-                data-testid="gene-replace"
-                title="Replace this gene’s value from the chosen source, in place"
-                onClick={doReplace}
-              >
-                replace
-              </button>
+              {actions.replace.length > 10 && (
+                <input
+                  type="text"
+                  aria-label="Filter replace sources"
+                  data-testid="gene-replace-filter"
+                  value={query}
+                  placeholder="filter sources…"
+                  onChange={(e) => setQuery(e.target.value)}
+                  style={{ width: 130 }}
+                />
+              )}
+              {shownReplace.length > 0 ? (
+                <>
+                  <select
+                    aria-label="Replace from"
+                    data-testid="gene-replace-select"
+                    value={picked ? replaceOptionKey(picked) : ''}
+                    onChange={(e) => setChoiceKey(e.target.value)}
+                  >
+                    {shownReplace.map((o) => (
+                      <option key={replaceOptionKey(o)} value={replaceOptionKey(o)}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="chip-btn act"
+                    data-testid="gene-replace"
+                    title="Replace this gene’s value from the chosen source, in place"
+                    onClick={doReplace}
+                  >
+                    replace
+                  </button>
+                </>
+              ) : (
+                <span style={{ fontSize: 10, color: 'var(--dim)' }} data-testid="gene-replace-none">
+                  no source matches that filter
+                </span>
+              )}
             </>
           )}
           {!actions.mutate.ok && <span style={{ fontSize: 10, color: 'var(--dim)' }}>{actions.mutate.why}</span>}

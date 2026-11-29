@@ -246,5 +246,27 @@ const creatures = bodies
   assert.ok(!lineage.includes('Pick an ancestor to read what changed in it'), 'the tree explainer is gone');
   assert.ok(lineage.includes('deltaGroups'), 'the tree groups deltas by source — no source printed per gene');
 }
+// ---- #2505: the WetLab dialogs — the right panel scrolls its own column (a tall BREED panel painted
+// past the sheet and its button sat cut off at the viewport edge), a standing warning names its next
+// step, a rail tool press that cannot act says why, and the genome replace picker holds its selection
+// by key behind a filter (never an index that slides after a replace)
+{
+  const wet = readFileSync(new URL('./WetLab.jsx', import.meta.url), 'utf8');
+  const genome = readFileSync(new URL('../components/GenomeTimeline.jsx', import.meta.url), 'utf8');
+  assert.match(
+    wet,
+    /const rightPanel = \{[^}]*overflowY: 'auto'/s,
+    'the right panel clips its column into a scroll box — its action buttons stay inside the dialog',
+  );
+  assert.ok(
+    wet.includes('aside.style.maxHeight = `${row.clientHeight}px`') && wet.includes('new ResizeObserver(cap)'),
+    'the panel cap is measured from the row’s own height (the sheet is content-sized; no percentage resolves)',
+  );
+  assert.ok(wet.includes('· next: ${w.next}'), 'a standing warning names its next step on the surface');
+  assert.ok(wet.includes('data-testid="tool-note"'), 'a rail tool press that cannot act speaks on the surface');
+  assert.ok(genome.includes('data-testid="gene-replace-filter"'), 'the long replace list carries a filter');
+  assert.ok(genome.includes('pickReplaceOption'), 'the replace selection is held by key');
+  assert.ok(!genome.includes('String(pick)'), 'the replace select is no longer valued by index');
+}
 
 console.log('wetLab.selfcheck: ok');

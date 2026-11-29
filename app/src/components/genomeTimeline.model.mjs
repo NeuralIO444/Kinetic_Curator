@@ -178,6 +178,30 @@ export function geneActions(record, gene, env = {}) {
 }
 
 /**
+ * #2505 — the replace picker's laws. An option's identity is its key, never its index: the offered list
+ * drops the gene's current value, so after a replace the used option leaves the list and every later
+ * option shifts up one place — an index-held selection silently slides to the next option (the filed
+ * confusion). Held by key, the selection names the same source until that source is spent; then it
+ * falls back to the first option on offer, deterministically.
+ */
+export const replaceOptionKey = (o) => `${o.kind}:${o.value ?? o.donorId ?? 'asset'}`;
+
+/** The option a key-held selection stands on: the keyed option when it is still offered, else the first. */
+export function pickReplaceOption(options, key) {
+  if (!Array.isArray(options) || options.length === 0) return null;
+  return options.find((o) => replaceOptionKey(o) === key) || options[0];
+}
+
+/** The options a filter text leaves standing — a plain substring read of the label, case aside. */
+export function filterReplaceOptions(options, query) {
+  const q = String(query ?? '')
+    .trim()
+    .toLowerCase();
+  if (!q) return Array.isArray(options) ? options : [];
+  return (options || []).filter((o) => o.label.toLowerCase().includes(q));
+}
+
+/**
  * #2341 — PAINT LIKE: the banked creatures whose material this creature could take in one tap — every other
  * record with a material that differs from this one's, in bank order. Each becomes a donor replace through the
  * hand-edit door (origin { kind: 'donor', donorId }), which re-checks it.
