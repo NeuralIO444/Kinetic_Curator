@@ -86,4 +86,62 @@ stats = t.model_stats(head)
 assert stats == (2, 1, 6), stats
 ok("model_stats: (trees, depth, nodes) for the artifact bounds")
 
+# load_dataset mirrors the JS validator: non-finite and bool values are
+# refused for every label slot and for feature slots (Finding 1).
+import json
+import tempfile
+
+
+def _good_row():
+    return {
+        "takeId": "take-0",
+        "liveTrue": True,
+        "horizonBeats": t.HORIZON_BEATS,
+        "features": {"roomEnergy": "mid", "num": {"citizens": 3, "deadShare": 0.5}},
+        "labels": {"dieOff": 0.1, "deadGround": 0.5, "dishCost": 5.0},
+    }
+
+
+def _load_with(poisoned):
+    rows = [_good_row() for _ in range(10)] + [poisoned]
+    data = {"kind": t.ROW_KIND, "featuresVersion": t.FEATURES_VERSION, "rows": rows}
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".json", delete=False
+    ) as fh:
+        json.dump(data, fh)
+        path = fh.name
+    return t.load_dataset(path)
+
+
+def _poison_label(key, value):
+    row = _good_row()
+    row["labels"][key] = value
+    return row
+
+
+def _poison_feature(key, value):
+    row = _good_row()
+    row["features"]["num"][key] = value
+    return row
+
+
+for _key in ("dieOff", "deadGround", "dishCost"):
+    for _bad in (float("nan"), float("inf"), float("-inf"), True, False):
+        # False as dieOff/deadGround is in [0,1] as 0 and as dishCost >= 0,
+        # so without the bool exclusion it would be admitted; NaN/Infinity
+        # likewise slip past a bare range check for dishCost.
+        _trainable, _excluded, _ = _load_with(_poison_label(_key, _bad))
+        assert len(_trainable) == 10 and _excluded == 1, (_key, _bad, len(_trainable), _excluded)
+ok("load_dataset: NaN/Infinity/bool refused for every label slot (dieOff, deadGround, dishCost)")
+
+for _bad in (float("nan"), float("inf"), float("-inf"), True, False):
+    _trainable, _excluded, _ = _load_with(_poison_feature("citizens", _bad))
+    assert len(_trainable) == 10 and _excluded == 1, (_bad, len(_trainable), _excluded)
+ok("load_dataset: NaN/Infinity/bool refused for a feature slot (num.citizens)")
+
+# a clean dataset still loads whole
+_trainable, _excluded, _ = _load_with(_good_row())
+assert len(_trainable) == 11 and _excluded == 0
+ok("load_dataset: clean rows still trainable (11 trainable, 0 excluded)")
+
 print(f"train_culture_forecast_head_selfcheck: OK ({checks} checks)")

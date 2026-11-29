@@ -316,6 +316,16 @@ def calibration_report(preds, actuals, band: float = CALIBRATION_BAND) -> dict:
 
 # ── dataset loading ───────────────────────────────────────────────────────
 
+def _finite_number(value) -> bool:
+    """A real finite number — mirrors the JS side's finite(): typeof number
+    and Number.isFinite. Python bool is an int subclass, so True/False must
+    be excluded explicitly (JS refuses booleans), and NaN/Infinity must be
+    excluded via math.isfinite (Infinity >= 0 is True, so a range check
+    alone does not refuse it)."""
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and math.isfinite(value))
+
+
 def load_dataset(path):
     """A kc-culture-forecast-rows file -> (trainable rows, excluded count).
     Trainable: liveTrue, the ruled horizon, features inside the universe,
@@ -336,16 +346,17 @@ def load_dataset(path):
         num = feats.get("num") or {}
         ok = (
             row.get("liveTrue") is True
+            and _finite_number(row.get("horizonBeats"))
             and row.get("horizonBeats") == HORIZON_BEATS
             and all(k in names for k in feats if k != "num")
-            and all(f"num.{k}" in names and isinstance(v, (int, float))
-                    and math.isfinite(v) for k, v in num.items())
-            and isinstance(labels.get("dieOff"), (int, float))
+            and all(f"num.{k}" in names and _finite_number(v)
+                    for k, v in num.items())
+            and _finite_number(labels.get("dieOff"))
             and 0 <= labels["dieOff"] <= 1
-            and isinstance(labels.get("deadGround"), (int, float))
+            and _finite_number(labels.get("deadGround"))
             and 0 <= labels["deadGround"] <= 1
             and (labels.get("dishCost") is None
-                 or (isinstance(labels.get("dishCost"), (int, float))
+                 or (_finite_number(labels.get("dishCost"))
                      and labels["dishCost"] >= 0))
         )
         if ok:

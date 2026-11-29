@@ -76,8 +76,10 @@ assembled from these published surfaces:
 - No CULTURE-owned file modified: nothing under `app/src/engine/culture*`, no dish mechanics,
   no Queen/Governor behavior. No read-side surface (`cultureRoomLive.js`, `dishPressure.js`,
   `dishDensityLive.js`, `dishPins.js`) was touched either — zero additive edits were needed.
-- The selfcheck pins this in source shape (check 8): neither new module imports an
-  `engine/culture*` or `engine/dish*` file or calls a CULTURE door.
+- The selfcheck pins this in source shape (check 8): every import/export-from/dynamic-import
+  specifier in the new modules is asserted against an allowlist —
+  `cultureForecastFeatures.mjs` imports nothing, `cultureForecastHead.mjs` imports only
+  `./cultureForecastFeatures.mjs` — and neither module calls a CULTURE door.
 - `git diff --stat origin/main` evidence is in the handoff (coordinator re-verifies firsthand).
 - No boundary collision was hit: every part of the build was completable from published
   telemetry shapes alone, so nothing was stopped at the lane line.
