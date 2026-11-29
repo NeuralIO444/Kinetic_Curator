@@ -397,3 +397,211 @@ against the preview, which fixture-stripping would silently stop covering.
   The browser-observable acceptance for slices 3–4 (a dealt creature's visible negative-space
   field on a busy LOOK stage; the forced-shed screenshot) is the coordinator's feel-gate pass —
   no screenshot is claimed here. No PR, no merge.
+
+---
+
+# STAGING REPORT — 2568 creature presentation (Stage C: step 0 + slices 5–6 + Q6)
+
+Branch `ember/2568-creature-presentation`, on top of Stage B's verified head b2d94a73.
+Scope of this stage: STEP 0 (the coordinator-ordered shed re-ladder), SLICE 5 (birth beat),
+SLICE 6 (hero scale) and the Q6 WetLab construct-shelf surfacing, one commit each, plus a
+prettier pass over the stage's own hunks and a reader-census allowlist line (both named as such).
+No PR opened, nothing merged — the coordinator takes it from here.
+
+Commits: `aed9d4de` (step 0), `c326d63a` (slice 5), `6d0603d5` (slice 6), `fecc66b9` (Q6),
+`2e412402` (prettier, formatting only), `6ccca86e` (reader census).
+
+---
+
+## Step 0 — the shed re-ladder (coordinator's correction)
+
+Stage B set `figureGroundShed` ≡ `regionCollapseShed`, so at the seam the ground could only shed
+once the figure had ALREADY collapsed to body-alone — slice 3's acceptance ("under a forced shed
+the ground is gone and the figure still stands") could never occur live. The two predicates in
+`app/src/gl/sceneContract.js` are re-laddered using only the existing governor doc fields:
+
+- `figureOrnamentShed(doc)` := `!!doc.perfTier1` — the first governor cut (the dishCoalesceShed
+  shape). Ornament is pure decoration; it sheds first.
+- `figureGroundShed(doc)` := `!!doc.perfTier1 && String(doc.quality||'') === 'performance'` — the
+  tier-2 shape (the current contactShadowShed body).
+- `regionCollapseShed` is untouched — the deeper rung below both.
+
+The new live ladder, as pinned in sceneContract.selfcheck's corrected truth table:
+
+| doc governor state | ornament | ground | figure |
+|---|---|---|---|
+| (none — exports/stills) | stands | stands | stands |
+| `perfTier1` | **shed** | stands | dressed figure stands |
+| `perfTier1` + quality `performance` | shed | **shed** | dressed graded figure stands on ink + grading |
+| + `assetThin`/`perfClamp`/`slowRender` (region collapse) | shed | shed | body alone |
+
+Pin corrections, all for predicates introduced on this branch in Stage B and all at full strength:
+the sceneContract truth table (rewritten to the new ladder), and the seam-wiring block in
+creatureRig.selfcheck, which previously asserted "shallow rung (perfTier1 + performance): the
+ground stands" — that doc shape is the new rung 2. The block now pins all three rungs through the
+real seam (rung 1: ornament gone, ground + every part stand; rung 2: ground gone, every part
+stands; deep rung: body alone). The expansion's flag-level pins (all four shed-flag combinations)
+pass unchanged, exactly as the step required. No other suite's pin moved: the full neighbouring
+sweep below is green.
+
+## Slice 5 — Birth beat (ruling Q5)
+
+### The channel (the hard requirement)
+
+The beat is a pure function of the recorded frame input, hosted where BOTH the live loop and a
+replay derive it identically — the resolver, following the house's own two precedents:
+
+- **The fold** (`app/src/engine/figureBirths.mjs`, the gaitBlend shape): `createFigureBirths`
+  holds { tile instance key → driver time of its first standing frame }. A tile's birth is the
+  first frame whose RESOLVED stage has it standing — a placed item whose pool record is a
+  figure-gated creature tile (category creature, source wetlab, valid rig, valid `look` gate;
+  the gate read is cached per customAssets identity, the overlayRevs pattern). While the tile
+  stands continuously the stamp never moves; a tile that leaves loses its entry, so a re-deal
+  gathers again. The fold steps once per `resolveLayers` call in `liveResolve.mjs`, AFTER the
+  frame is built, reading the finished output and never writing to it — live frames, replayed
+  frames and seek catch-up frames all step it, exactly like the gait fold. It publishes per frame
+  through `getLastFigureBirths()` (the getLastDishFluidPlan pattern); `liveLoop` stamps it on the
+  contract doc only while non-null (the fluidPull pattern); the seam hands it to the expansion as
+  the `figureBirths` opt. It never lands on the contract.
+- **The clock**: births are stamped in the resolver's DRIVER time (`driverTimeSec` over the
+  frame's recorded `loopTimeMs` at the frame's `kinemeRate` — the same anchored kineme-clock
+  construction the contract's `t` is built from, folded from recorded inputs), and the publication
+  carries that time with it, as `gaitWorn` carries `driverSec`. The contract doc's `kinemeTime`
+  was NOT used for the stamp: it is a loop-local clock that anchors when the loop starts and
+  accumulates real frame pacing, so a replay does not reproduce it — stamping in it would have
+  made the beat the one device that replays differently. This is the one place the build refines
+  the brief's parenthetical, in favour of the brief's own hard requirement.
+- **Snapshot**: the fold rides the resolver snapshot as an OPTIONAL key (`figureBirths`, the
+  gaitBlend terms — present only while a gated tile stands), validated by
+  `checkFigureBirthsSnapshot` in the snapshot checker; pre-slice snapshots restore empty.
+
+### The gather (creatureRig.js)
+
+For a figure-gated tile under the figure-stage opt with a birth entry and not frozen:
+age = channel time − birth; envelope `e = 1 − smootherstep(age / BEAT_SECONDS)`, `BEAT_SECONDS =
+0.45` (named, feel-gate tuning), exactly 0 at age ≥ BEAT_SECONDS. Each part (limb + head) and its
+bone's satellites are translated by a seeded per-part offset — direction and magnitude from
+`u01('fig-beat-a|…' / 'fig-beat-m|…' of the tile's hand + bone id)`, bounded by `BEAT_REACH = 26`
+tile units — × e, applied to the posed bone before placement (joint and tip translate together),
+so parts converge onto the exact posed position. The body and the ground never offset (the body
+is the anchor; the ground is its field). Frozen (which at the seam already includes
+reducedMotion) ⇒ no offsets, the exact rest pose. No birth entry (old takes, stills/exports, the
+miniature — which also never sets figureStage) ⇒ no beat. Past the window ⇒ byte-identical.
+
+### Replay proof (new suite `app/src/gl/figureBirths.selfcheck.mjs`, 7 checks, in the manifest)
+
+- Fold law: first standing stamps; continuous standing holds; leaving drops; returning re-stamps;
+  snapshot/restore round-trips; junk snapshots fail closed; the 256 cap holds.
+- Resolver session (the kineticBirths input pattern; the tile joins the pool at frame 30 of 100):
+  publication null before, birth = the first standing frame's driver time, stamps stable while
+  standing. The same input sequence resolved twice yields identical publications AND identical
+  contracts, frame for frame.
+- Recorded take: a session recorded through the performance taps replays (via `replayInputs`)
+  with the beat landing on the same frames; past the window the contract is the unbeaten one.
+  (The take carries a checkpoint-terminated prefix of the session — the performance format's own
+  law — long enough to cover the deal and the whole beat window.)
+- Snapshot/restore mid-beat (frame firstStanding+3) continues with identical publications.
+- Frozen at a birth frame = the exact rest pose (contract with the channel ≡ without it, under
+  the frozen doc); an ungated tile (rig, no `look`) stands but never births.
+- Expansion level (creatureRig 27 → the beat checks): convergence sampled at t = birth, +0.15,
+  +0.30, +0.44 — offsets shrink monotonically to exactly 0; body and ground instances are
+  deep-equal across the window; satellites gather with their bones; the channel door validates.
+- Pre-change takes: the fold never writes resolver outputs, and the standing pre-change fixture
+  suites replay green on this tree — creatureGate (901-frame pre-repipe fixture) and
+  performanceCreatures both pass.
+
+One maintenance consequence: creatureAssembler.selfcheck's reader census (any file mentioning
+creature records must be allowlisted with cause) caught the new suite, which assembles its
+fixture tile through the assembler. It is allowlisted with a #2568 comment in the census's own
+pattern (commit `6ccca86e`) — a test, not a stage reader.
+
+## Slice 6 — Hero scale (ruling Q3)
+
+- Mechanism (`creatureRig.js`): `HERO_CREATURE_SCALE = 1.6` (named, the starting factor for the
+  feel gate). Under the figure-stage opt, a figure-gated tile's instance is scaled by the factor
+  about its own centre BEFORE the figure is built (`heroIt`), so body, parts, ground and ornament
+  — and the ferrofluid pull sampler, which converts through the tile transform — all derive from
+  the scaled transform. Verified in code, not assumed: placePart, placeGround and placeOrnament
+  all read the tile instance's scale/rotation, and the ground's footprint is in tile units, so the
+  disc grows with the figure. The no-pile fallback (nothing to deal from) keeps the unscaled tile,
+  as before.
+- A/B switch (the beastRoam pattern): the seam stamps `figureHeroScale` from the doc —
+  `doc.creatureHeroScale === false` or `window.__KC_CREATURE_HERO_OFF === true` ⇒ 0 (off); a
+  positive number overrides the factor; unstamped ⇒ the 1.6 default for gated tiles. The expansion
+  resolves it through its door (junk ⇒ off). The miniature never grows: no figure-stage opt ⇒ the
+  factor is inert, pinned byte-identical.
+- Pins (creatureRig 28): body instance scale ratio ≈ 1.6 with centre held; parts' spread ratio
+  ≈ 1.6; ground ratio ≈ 1.6; stamped factor 2 wins; false/junk ⇒ off; gate-off + figure-stage ⇒
+  the pre-#2568 golden byte for byte; seam default on, doc 0 off, window override off.
+- Three Stage A/B-era readbacks in creatureRig.selfcheck read geometry at the raw mark scale and
+  are re-pinned at full strength against the figure's own (heroed) transform, cause stated in
+  each: the contract process geometry (seam scale 3 × 1.6), the ground's halo span (read off the
+  body instance's scale), the ornament fill readback (same) — plus slice 5's beat-reach bound,
+  same cause. No assertion weakened; each still pins the proportion it always pinned.
+
+### Layout pressure — measured, not assumed
+
+Resolver-level probe (the #2544 census pattern: `resolveStageDeal` over fresh sessions →
+`poolWithBirths` → a fresh resolver → contracts hero-on vs hero-off over the SAME resolved
+frames; box overlap = AABB overlap of the instances' 100-unit boxes; 8 seeds at the dealt-pool
+scope, 4 at the open-library scope). Instance counts never change in any session — the factor
+adds no instances, only footprint.
+
+- Creature-dense stage (dealt pool only, count 120 — the hunt's conditions; ~52–67 creature
+  bodies placed per session): overlap pairs **4,152 → 7,290** mean (+76%); box-area coverage
+  **3.48 → 7.98** (the stage was already stacked >1 deep at baseline; creature-derived instances
+  dominate and their area scales ×2.56).
+- Ordinary open stage (full library enabled, count 120; 0–5 creature bodies per session):
+  overlap pairs **385 → 414** mean (+7%); coverage **1.54 → 1.69**.
+- The "instances in an overlap" share is ~99% in both scopes even with the factor off (random
+  layout at this count is dense by design), so pairs and coverage are the informative measures.
+  No layout-law change was made — the footprint pressure concentrates exactly where creatures
+  dominate the stage, which is the ruled hero intent; whether 1.6 is the right factor on a
+  creature-dense stage is the feel gate's call, with the A/B switch above to compare live.
+
+## Q6 — WetLab construct-shelf surfacing (ruling Q6)
+
+- Placement: `WetLabShapeStrip.jsx`, the shelf/status column (beside "shelf · N" and the
+  shelf-note line), in the strip's existing status voice (`data-testid="shape-construct-note"`).
+- The line: **"constructs are built from this shelf — keep 2 shapes of one style and they can
+  deal"** — shown only while `constructStylesInPlay(shelf)` is empty; gone the moment a style is
+  in play. The derivation lives in `constructDeal.mjs` as `shelfConstructLine(shelf)` beside
+  `TOO_FEW_LINE` (the floor comes from `CONSTRUCT_FLOOR`, never a second literal), and the strip
+  renders exactly its result. Nothing else in the strip changes; no seeding; the floor law and
+  the stage deal are untouched. WetLab UI chrome only — no stage text.
+- Pin: the strip's render is not reachable from a node suite, so the derivation is pinned at the
+  model level in constructDeal.selfcheck (8 ok): the exact line text; empty shelf / null / one
+  shape / two shapes of different styles → the line; two shapes of one style → null.
+
+## Test evidence (Stage C, final tree)
+
+- `node src/engine/creatureRig.selfcheck.mjs` — **28 checks passed** (25 at Stage B head; +2
+  slice 5, +1 slice 6; step-0 seam block and slice-6 readback re-pins inside existing checks).
+  Run 5× consecutively — green every time, no intermittents.
+- `node src/gl/sceneContract.selfcheck.mjs` — **OK (16 cases)** (truth table corrected in step 0).
+- `node src/gl/figureBirths.selfcheck.mjs` — **7 checks passed** (new; in `app/selfcheck.manifest`).
+  Run 3× — green every time.
+- Neighbouring sweep, all passing on the final tree: creatureKin 6, creatureMoods 5,
+  creatureRole ok, creatureRepipe 13 groups, creatureGate ok, figurePartKineme OK (7),
+  creatureAssembler 11, creatureBreed 10, creatureGait ok, creatureInjection 13, creaturePaint 7,
+  genomeTimeline 20, mobileFigure 10 groups, beastRig / beastRoam / beastTrace / beastTile ok,
+  dishFluidPull 9 groups, kineticBirths 21, kineticSweep ok, stageKineticDeal OK (10), rollPool
+  ok, overlay OK, overlayRoundtrip OK, cultivate 62, wetLab ok, wetLabDeal 9, shapeShelf 10,
+  shapeDeal 8, constructDeal 8, constructAdapter 9, constructAssembler 9, liveResolve 33 pass /
+  0 fail, liveResolve.determinism ok, liveResolve.gait 4 ok, liveResolve.gaitEase 4 ok,
+  resolverSnapshot ok (13 scenarios), performanceCreatures ok.
+- `npm run lint` — 0 errors, 11 warnings (the same pre-existing warnings Stages A/B reported;
+  eslint on every touched file is silent). `npm run format:check` cannot run in this worktree
+  (the prettier binary is missing from `node_modules/.bin`, as Stages A/B found); `npx prettier
+  --check` (3.10.1 via npx; the repo pins ^3.9.10) over every touched file passes after `--write`
+  confined to this stage's own hunks (commit `2e412402`).
+
+### Not done in this stage
+
+- The browser-observable acceptance for slices 5–6 and Q6 (the gather visible at a deal, the
+  hero figure's read on a busy LOOK stage, the shelf line in the WetLab) is the coordinator's
+  feel-gate pass on the hosted build — no screenshot is claimed here.
+- The full manifest runner was not run end-to-end (it stops at the documented environmental
+  swarmWasm failure in this sandbox, as in Stages A/B); every touched and neighbouring suite was
+  run directly, as reported. `cultivatePress.selfcheck` was not re-run (its sandbox vite failure
+  is pre-existing from Stage A and this stage touches no cultivate surface). No PR, no merge.
