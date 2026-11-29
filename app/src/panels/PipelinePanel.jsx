@@ -98,7 +98,9 @@ export function PipelinePanel() {
     rendering,
     watchdogTripGen,
   } = state;
-  const setRendering = (v) => emit(Events.EXPORT_RENDERING, v);
+  // #2508 — renders identify themselves ('still' | 'movie' | 'batch') so
+  // consumers of the shared flag can name the actual render in flight.
+  const setRendering = (v, kind) => emit(Events.EXPORT_RENDERING, { rendering: !!v, kind: kind ?? null });
 
   const [message, setMessage] = useState(null);
   const [batchProgress, setBatchProgress] = useState(null);

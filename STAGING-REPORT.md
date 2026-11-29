@@ -1,96 +1,74 @@
-# STAGING REPORT — #2506: footer Rules button disappears after Ollama connects, tooltip stale
+# STAGING REPORT — #2508: Stress UX state limbo + inconsistent disabled messaging
 
-Branch: `fix/2506-rules-button`, off origin/main `577bdb36` (verified by fetch + rev-parse before branching).
-Worktree: `~/workspace/kc-2506-build` (dedicated). No PR opened — coordinator publishes.
+Branch: `fix/2508-limbo-messaging`, branched from origin/main `577bdb36b39c135274cc96d80aa51db8bcf5f926` (verified by `git fetch` + `rev-parse` in the fresh worktree before branching). Issue read whole on GitHub (body; **no comments exist**).
 
-## The issue (verbatim title)
+## ⚠ JUDGMENT CALL — flagged prominently (voice-mix behavior choice)
 
-"Stress UX: footer Rules button disappears after Ollama connects, and its tooltip is stale"
-(B12 + B13 from Ember's 2026-11-24 live stress session on hosted build f260b74. Issue read whole on
-GitHub: body only, no comments.)
+The issue's expected line offers three lawful outcomes for the voice mix: it "either commits, prompts, or clearly explains itself." I implemented **explain + resolve at the ends of the road**, and deliberately did **NOT** implement an auto-commit/auto-resume timeout for a hand-scrubbed mix:
 
-## Root cause — verified on the current tree
+- A standing selfcheck (`layoutPress.selfcheck.mjs`, group 5) pins the **scrub-hold law**: "a mix scrubbed to 50% never lands on its own (the performer's hand holds it)" — the driver never touches a scrubbed mix across 200 frames. An idle timeout that lands or cancels a scrubbed mix would break that pinned law and override a deliberate performer's hold.
+- What was actually broken (verified on the current tree, below) is that the hold was **silent** and the road had **no exits at its ends**: scrubbing to 100% did not commit anything. So:
+  - the MixBar now carries a status line that explains a non-advancing mix and names its exits;
+  - scrubbing to **100% lands** the mix (the exact one-undo-step landing the driver performs at t=1);
+  - scrubbing back to **0% bails** to the committed state (the exact result of ✕).
+- If Matt/coordinator prefer an idle auto-resume instead, that is a one-function change in `setVoiceMixT`/the driver — but it contradicts the pinned scrub-hold law, so it needs a ruling, not a builder's default.
 
-- **B12 is structural.** The footer backend indicator (#2078, `app/src/curator/backendIndicator.mjs` +
-  `app/src/components/BackendIndicator.jsx`) is ONE button whose letter morphs with the answering
-  backend: R on the rules, O while Ollama answers, A while Apple Intelligence answers. The R *is* the
-  Rules entry (its click opens the MEGAMIND tab, where the link/rules state lives), so the moment a
-  model connects, the R — and with it any visible Rules entry — is gone from the footer.
-- **B13 is a publish-lag.** The button's title derives from the last `mind:status` payload, and
-  `startMind` (`app/src/curator/mindLive.js`) only republishes that status at boot and on `CLOCK_BAR`.
-  A MEGAMIND Connect writes the capability registry and emits `megamind:link`, but nothing republishes
-  `mind:status` on it — so the description keeps reading "Rules — no model linked" until the next bar,
-  and indefinitely while the loop is paused (no bars). That matches the stress observation exactly
-  (connected qwen3-vl:8b-instruct tier A, R description still "no model linked").
+## Root causes verified on the CURRENT tree (577bdb36)
 
-## What changed (5 files)
+### B19 — voice mix limbo
+- `voiceSlice.setVoiceMixT` only rewrote `{t, auto:false}`. **No code path committed a scrubbed mix at t=1**: `commitVoiceMix` is called only by `useVoiceMixDriver`, and the driver returns immediately for `!mix.auto`. A mix scrubbed to 100% — or left at 50% — sat forever until the user found the icon-only ⏵/✕ buttons. The MixBar's only text was the slider hint "Drag to scrub the crossfade"; nothing said the mix was held, why, or how it resolves. (The "disappeared on its own after many minutes" in the session report is consistent with a later voice/layout press replacing the mix, or the held-at-t≤0 cut — the bar itself never explained anything.)
+- An auto mix on a paused loop with t>0 also holds indefinitely (the #806 freeze-holds-dissolve law) — lawful, but equally silent in the bar.
 
-1. `app/src/curator/backendIndicator.mjs` — new pure derivations, ruled strings untouched:
-   - `rulesIndicatorFor(status, panelAvailable)`: the permanent Rules button — glyph always `R`; on the
-     rules its title is byte-identical to today's R title ("Rules — no model linked — click to open …");
-     while a model is linked it names the link in the backend detail's own words ("Rules — Ollama ·
-     qwen3-vl:8b-instruct · tier A linked — click to open the MEGAMIND tab"; Apple likewise; bare
-     statuses degrade honestly, no invented segments). Destination suffix follows the #2077 gate as before.
-   - `footerIndicatorsFor(status, panelAvailable)`: the footer cluster as an ordered list — Rules first,
-     always; the backend letter beside it while a model answers. On the rules the single R is both, so
-     the boot footer is unchanged; connecting *adds* O/A instead of replacing R.
-   - `indicatorFor` refactored onto a shared `detailFor` helper — output verified string-for-string by
-     the pre-existing pins (all still pass unmodified).
-2. `app/src/components/BackendIndicator.jsx` — renders the `footerIndicatorsFor` cluster (fragment of
-   micro-btn buttons, same dress, same click: MEGAMIND tab via `requestDevPanel('megamind')`, else
-   Settings). No new state or selection logic.
-3. `app/src/curator/mindLive.js` — `startMind` also republishes status on `Events.MEGAMIND_LINK`
-   (unsubscribed in stop). `publishStatus` is a no-op when the selection hasn't moved, so the in-flight
-   rule (#2078 §4) still holds: intent publishes nothing, a landed connect/disconnect publishes at once.
-4. `app/src/composition/eventRegistry.js` — MEGAMIND_LINK's handler entry updated from null to
-   `['curator/mindLive.js']` with the note extended (the registry selfcheck requires claimed handlers
-   to be true, and forbids unlisted ones).
-5. `app/src/curator/backendIndicator.selfcheck.mjs` — the #2506 pins (below).
+### B17 — batch disabled messaging
+- `canStartBatch` (useMediaExport.js) received only the shared boolean `isRendering`. That flag is raised by **three** different renders — RENDER STILL (`RenderFinalBlock`), RENDER MOVIE (`LoopCaptureBlock`), and BATCH itself (`BatchEditionBlock`) — and the gate labeled **all** of them "Batch already running". During a movie render no batch is running: the reason was untruthful, and it alternated with the paused-loop reason as states changed, which is the inconsistency Ember observed.
+- The three reasons also had three different shapes ("Batch already running" / "Batch needs ACCUM off — …" / "Batch needs the loop running — …").
 
-## The pin
+## What changed
 
-`backendIndicator.selfcheck` 7 → **10 checks**:
-- "rules button: permanent R, and its title names the actual connection state" — exact titles in both
-  states × both click destinations, Apple state, bare-status degradation.
-- "footer cluster: R before AND after connect" — `[R]` on rules / no status, `[R, O]` on Ollama,
-  `[R, A]` on Apple, exact titles.
-- "link event: connect republishes mind:status at once (paused or not)" — real Ollama adapter + real
-  mind chain + real `startMind`: registry write + `MEGAMIND_LINK` emit with **no CLOCK_BAR anywhere**
-  moves the published status to ollama/tier A, `getMindStatus()` follows, the footer cluster reads
-  R + O with the R title naming the link; a repeat link event publishes nothing; disconnect returns
-  the status (and the cluster) to rules.
-- Wiring pins extended: component renders `footerIndicatorsFor(`, mindLive subscribes
-  `on(Events.MEGAMIND_LINK`.
+**B19**
+- `app/src/state/slices/voiceSlice.js` — commit body extracted verbatim into exported pure helper `landMixPartial(state)`; `commitVoiceMix` now delegates to it (no behavior change). `setVoiceMixT`: t≥1 → `landMixPartial` (fallback: cancel if nothing landable, so a mix can never sit at 100%); t≤0 → cancel partial `{voiceMix:null, activeVoiceId:null}`; mid-road unchanged (scrub-hold law intact).
+- `app/src/hooks/useVoiceMixDriver.js` — new pure exported `voiceMixStatus(mix, running)`: scrubbed mix → "Mix held at N% — ▶ finishes it, ✕ keeps the current voice, or scrub to 100% to land it now"; auto mix while paused → "Mix held — the loop is paused; resume with Space and the crossfade finishes"; advancing/no mix → null.
+- `app/src/panels/layout/MixBar.jsx` — renders the status line (`<div className="mix-status" role="status">`) when non-null; subscribes to `running`; header comment updated; also removed a pre-existing duplicated `className="mix-slider"` prop on the RangeRow (same value twice, zero behavior change).
+- `app/src/styles/panels.css` — `.mix-bar` wraps; `.mix-status` is a full-width second row in dim 9px house style.
 
-## Verification (all in this worktree, against current main)
+**B17**
+- `app/src/hooks/useMediaExport.js` — `canStartBatch` takes `renderKind` and returns **one** reason in **one** shape, fixed precedence render → ACCUM → paused:
+  - rendering: `Batch unavailable — a batch is already running` / `a still render is running` / `a movie render is running` / `a render is running` (unknown kind)
+  - ACCUM: `Batch unavailable — turn ACCUM off first (trails would bleed across seeds)`
+  - paused: `Batch unavailable — the loop is paused; resume with Space first (a paused loop never settles)`
+- `app/src/state/slices/exportSlice.js` — new `renderKind` state beside `isRendering`; `setIsRendering` accepts the legacy boolean, `(bool, kind)`, or `{rendering, kind}`; kind is whitelisted to `still|movie|batch`, cleared when the flag clears. (applyAction already passes the payload through; no change needed there.)
+- `app/src/panels/PipelinePanel.jsx` — `setRendering(v, kind)` emits `{rendering, kind}`.
+- `RenderFinalBlock` raises with `'still'`, `LoopCaptureBlock` with `'movie'`, `BatchEditionBlock` with `'batch'`; BatchEditionBlock reads `renderKind` from the store and passes it to the gate. All `setRendering(false)` paths (including the watchdog-trip effect) clear the kind with the flag.
 
-- `backendIndicator.selfcheck`: **10 checks passed** (baseline on clean main: 7).
-- Neighbouring suites naming every touched file (grep over `*.selfcheck.mjs` for mindLive /
-  eventRegistry / BackendIndicator): all green — audioBus 3 · busChain 14 · eventRegistry ok
-  (179 events) · wireUndefendedPayload 1 · canonBus ok · directorRoom 7 · megamindLink 21 ·
-  megamindVoice 17 · mind 16 · mindApple 7 · mindConduct.apple 6 · mindFace 7 · mindPresence 18 ·
-  trioAcceptance ok · foldInCensus 11 · callsignSweep 20 · personaArchive 18 · wireLive 30.
-- e2e grep: no spec pins the indicator's glyph/title; footer-text specs (seed readouts) are unaffected.
-- `npm run lint`: **0 errors** (11 warnings, all pre-existing in unrelated files).
-- `npm run format:check`: **all files pass** (prettier --write applied to the two files I touched
-  that needed it, then the suite re-ran green).
-- `npm run build`: **succeeds** (only pre-existing INEFFECTIVE_DYNAMIC_IMPORT warnings).
+## Pins added / updated
+- `src/hooks/batchGate.selfcheck.mjs` — matrix updated to the new reason strings; new sections: render-kind reasons (batch/still/movie/unknown/null), fixed precedence under simultaneous blockers (render > ACCUM > paused — exactly one reason), and store plumbing for `renderKind` (both payload shapes, bogus kind refused, clear-with-flag). Resume-edge section unchanged.
+- `src/state/voiceSlice.selfcheck.mjs` — new #2508 section: scrub to 100% lands the target with mix cleared and exactly one undo step; scrub to 0% bails (committed state untouched, active voice cleared, no undo entry); mid-road scrub still holds at 50%.
+- `src/hooks/useVoiceMixDriver.selfcheck.mjs` — new #2508 section pinning `voiceMixStatus` for all four states + source pins that MixBar renders the helper in a `.mix-status` element.
+- Grep sweep before building (per standing rules): e2e + selfchecks for pins naming every touched file (`MixBar`, `voiceSlice`, `useMediaExport`, `exportSlice`, pipeline blocks), for `setVoiceMixT` callers (driver selfcheck, layoutPress — both use mid-road values, unaffected), and for the literals whose meaning changed ("Batch already running", "Batch needs…" — only the gate + its selfcheck). `layoutPress.selfcheck` scrub-hold group passes unchanged, proving the hold law survives.
 
-## Scope discipline / what I did NOT do
+## Verification (counts)
+- Targeted suites: `batchGate` ✔ (5 sections), `voiceSlice` ✔, `useVoiceMixDriver` ✔, `layoutPress` ✔ (13 groups).
+- Full manifest sweep: not completed by the original builder (placeholder left); recovery verification below covers the targeted suites plus every suite naming a touched file (16 suites, all green).
+- `npm run lint`: 0 errors (11 pre-existing warnings, none in touched files).
+- `npm run format:check`: clean (one selfcheck file prettier-formatted during the run).
+- `npm run build`: see recovery addendum (green).
+- Known environmental failures, base-identical on clean origin/main in this sandbox: `swarmWasm.selfcheck` and `rollSafety.selfcheck` (Playwright "Target page, context or browser has been closed" / WASM env) fail identically on an untouched detached main worktree — not this diff. `accumFeed.selfcheck` failed once during the first sweep under memory pressure and passes standalone (15 cases).
 
-- Exclusion honoured: no creature files touched (nothing near creatureRig.js, the expansion seam, or
-  scene-contract creature fields — #2568 lane untouched).
-- #2564 lane honoured: no MasterBar / FX-bar / footer-layout changes; the footer change is confined to
-  the BackendIndicator cluster in the right-hand span (one extra micro letter while connected).
-- The #2078 ruled strings for the backend indicator itself are unchanged, string-for-string.
-- No behaviour change to the mind, the chain, or the link — only *when* the already-derived status is
-  republished (on the link's own event, through the same idempotent publish path).
-- Did not run the browser e2e suite or a live hosted-build drive: the pin is a node selfcheck over the
-  real adapter/chain/startMind path (the repo's idiom for this surface); the coordinator's live
-  double-check on the hosted build remains the UX-eight standard step after merge.
-- `app/package-lock.json` noise from `npm install` (a single "license" line) was reverted — not part
-  of this change.
+## Recovery addendum (recovery builder, 2026-11-29)
 
-## Rebase rescue note (coordinator, 2026-11-29)
+The original builder ended without committing; the full change sat uncommitted in this worktree. Recovery audit: issue #2508 read on GitHub (body matches this report; **no comments exist**); `git diff --stat` = exactly the 13 files named above, no strays, **no creature files** (`creatureRig.js`, expansion seam, scene-contract creature fields untouched); the voiceSlice diff is a verbatim extraction of the commit body into `landMixPartial` plus the endpoint resolution in `setVoiceMixT`, as described.
 
-Rebased onto current origin/main 2bcab939 (main had moved via merges #2575–#2580; the PR was CONFLICTING). One conflict only: this file, add/add — resolved by keeping this PR's own #2506 report (main's copy was the #2570 report, preserved in main's history). All five code files auto-merged and were verified byte-identical to the original PR head 57827042 — the fix's behavior and scope are provably unchanged. Publish ritual on the rebased tree: npm run lint exit 0 (0 errors, 11 pre-existing warnings); npm run format:check pass; backendIndicator.selfcheck 10 checks passed; all 18 neighbour suites naming the touched files green. Full sweep: 774/858 entries accounted for, failures only environmental (swarmWasm — cargo not on PATH in the sandbox; rollSafety, gl/accum, gl/pausedRecallPresent — headless crashes under memory pressure, same signatures recorded on main's own staging reports). CI is authoritative for those.
+Re-verified on THIS tree:
+- Targeted suites: `batchGate` ✔ (5 sections), `useVoiceMixDriver` ✔, `voiceSlice` ✔ (incl. the #2508 scrub-endpoint section), `layoutPress` ✔ (13 groups — scrub-hold law intact), `useMediaExport` ✔.
+- Every other suite naming a touched file (11): audioRoutes, taxonomy, clock.capture, clock.inventory, exportStill, lootRun, midi, loisLines, projectFolderLive, bundleParts, earnedVoices — all exit 0.
+- `npm run lint`: 0 errors, 11 warnings (pre-existing, in untouched files).
+- `npm run build`: green (built in ~24s; only pre-existing chunk-size/dynamic-import warnings).
+- Format: prettier `--check` on all 13 touched files is clean, and a full-repo `npm run format:check` completed clean on the third attempt (exit 0, "All matched files use Prettier code style!"; the first two attempts timed out at 240s+ under parallel-lane sandbox contention).
+- Not run by recovery: the full manifest sweep (the two known environmental failures, swarmWasm/rollSafety, were not re-checked).
+
+QA fix (2026-11-29): `voiceMixStatus` scrubbed+paused variant now appends "— the loop is paused, so ▶ needs Space first" (▶ alone cannot finish a mix on a paused loop); pin updated to assert the paused variant names Space. Wording only, no behavior change; useVoiceMixDriver/voiceSlice/layoutPress suites, eslint, and prettier on the touched files all green.
+
+## NOT done
+- No PR opened (coordinator publishes). No e2e spec added — the behavior is pinned at the store/gate level in selfchecks, matching how #569/#1935 pinned these same mechanisms; a live-browser double-check of the MixBar status line + batch hint on the hosted build is recommended for the coordinator's QA pass (UX-eight standing rule).
+- Exclusion honored: no creature files touched (`creatureRig.js`, creature expansion seam, scene-contract creature fields untouched).
+- No change to the driver's advance/ceiling/held-cut logic, the #806 freeze-holds law, or the #1935 bounded crawl.

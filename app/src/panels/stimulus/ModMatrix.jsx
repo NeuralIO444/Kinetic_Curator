@@ -35,6 +35,7 @@ import {
   routeDepthRange,
   defaultDepthFor,
 } from '../../data/audioRoutes.js';
+import { routeDepthExplanation, routeTargetUnit } from './routeDepthExplain.mjs';
 import { useInvite } from '../../hooks/useInvite.js';
 import { emit, Events } from '../../composition/eventBus.js';
 import { LOIS_LINES } from '../loisLines.mjs';
@@ -66,8 +67,13 @@ const LISTEN_CAP_MS = 8000;
 // nothing to route. They say it and change nothing.
 const NO_SIGNAL = 'no signal — turn the mic on and play something';
 
-function Row({ row, route, index, table, onEdit }) {
+function Row({ row, route, index, table, onEdit, masters }) {
   const range = routeDepthRange(route.target);
+  // #2507 (stress B14): the depth is in the target's own units, so the row
+  // says which units and what gain actually applies — visibly, at the
+  // control, not only in a tooltip. row.depth is that effective gain (the
+  // audioMatrixRows convention); the helper words it from the same formula.
+  const explain = routeDepthExplanation(route, masters);
   const shown = Math.round(route.depth * 10000) / 10000; // 0.55 × 0.28 is not 0.154 in floats
   const taken = (input, target) => table.some((r, j) => j !== index && r.input === input && r.target === target);
   const fill = row.depth !== 0 ? Math.min(100, Math.abs(row.live / row.depth) * 100) : 0;
@@ -120,10 +126,7 @@ function Row({ row, route, index, table, onEdit }) {
           ))}
         </select>
       </span>
-      <span
-        className="stim-route-depth"
-        title={`effective gain ×${fmt(row.depth)} after the master DEPTH / SCALE / ALPHA knobs · double-click to reset`}
-      >
+      <span className="stim-route-depth" title={`${explain} · double-click to reset`}>
         <RangeRow
           layout="bare"
           tone="stim"
@@ -155,6 +158,9 @@ function Row({ row, route, index, table, onEdit }) {
             if (Number.isFinite(v)) onEdit((t) => patchRoute(t, index, { depth: v }), true);
           }}
         />
+        <span className="stim-route-gain">
+          eff ×{fmt(row.depth)} · {routeTargetUnit(route.target)}
+        </span>
       </span>
       <span className="stim-matrix-live">
         <i className="stim-matrix-bar">
@@ -306,8 +312,22 @@ export function ModMatrix({ audioBands, beatPulse, audioEnabled, depth, scaleMod
         <span />
       </div>
       {table.length === 0 && <div className="stim-matrix-empty name">{LOIS_LINES.stimuli}</div>}
+      {table.length > 0 && (
+        <div className="stim-matrix-note">
+          Depth is in each target&rsquo;s own units — not a universal ×. The eff line under each depth is the gain that
+          actually applies, after the DEPTH / SCALE / ALPHA masters.
+        </div>
+      )}
       {rows.map((row, i) => (
-        <Row key={i} row={row} route={table[i]} index={i} table={table} onEdit={editAudioRoutes} />
+        <Row
+          key={i}
+          row={row}
+          route={table[i]}
+          index={i}
+          table={table}
+          onEdit={editAudioRoutes}
+          masters={{ depth, scaleMod, alphaMod }}
+        />
       ))}
       <div className="stim-matrix-foot">
         <button
