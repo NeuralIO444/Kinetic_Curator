@@ -118,6 +118,7 @@ export function createCreatureSpawnState() {
   // #1796 slice 3 — the frame's ground sampler ((x, y) → dent 0..1), or null when no pattern ground is dented. Set by
   // observe() for its one frame only; the facade paths never carry one. Not state: a function of the frame.
   let groundNow = null;
+  let groundNext = null; // handed over by setGround, consumed by the next observe() (one frame)
   let fieldKey = '';
   // the spawn half (spawnLive's steady homes)
   let homes = []; // [{ x, y, age }]
@@ -307,9 +308,10 @@ export function createCreatureSpawnState() {
      * verdicts — App's tap order. The band and the count ride the input (the loop stamps both).
      * Returns the decisions the NEXT frame's input carries.
      */
-    observe(input, output, ground = null) {
+    observe(input, output, ground = groundNext) {
       const band = input && input.band !== undefined ? input.band : null;
       groundNow = typeof ground === 'function' ? ground : null; // #1796 slice 3 — this frame only
+      groundNext = null;
       try {
         observeFormationHalf(input, output, band);
         const changed = observeSpawnHalf(input, output, {
@@ -328,6 +330,13 @@ export function createCreatureSpawnState() {
         groundNow = null;
       }
       return decisions;
+    },
+    /**
+     * #1796 slice 3 — the ground sampler ((x, y) → dent 0..1) the NEXT observe() reads, or null. The resolver hands
+     * it over right before observing; observe consumes it, so it never outlives its frame.
+     */
+    setGround(fn) {
+      groundNext = typeof fn === 'function' ? fn : null;
     },
     /** The facade path (formationLive.observeFormation): the formation half only, band resolved by the caller. */
     observeFormationOnly(input, output, band) {

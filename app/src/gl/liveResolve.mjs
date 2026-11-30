@@ -2345,12 +2345,10 @@ export function createLiveResolver() {
     // decisions are published for the loop to stamp on the next frame's input. On a replay this state
     // advances on the recorded inputs like every other resolver state, and cannot move the outputs:
     // the builders read the recorded decision fields, never this state.
-    // #1796 slice 3 — the ground's dents tilt fertility and pressure (null sampler on clean ground: the pre-slice call)
-    lastSpawnDecisions = spawnState.observe(
-      input,
-      out,
-      patternDisturbance.size ? groundSampler(patternDisturbance.ledgers(), W, H) : null,
-    );
+    // #1796 slice 3 — the ground's dents tilt fertility and pressure: the sampler is handed over for THIS frame's
+    // observe (null on clean ground: the pre-slice call)
+    spawnState.setGround(patternDisturbance.size ? groundSampler(patternDisturbance.ledgers(), W, H) : null);
+    lastSpawnDecisions = spawnState.observe(input, out);
     // #1923 Phase 2 slice D — publish this frame's background read beside the other frame facts.
     lastCouplingBackground = couplingBackgroundRead;
     // #2568 slice 5 — the birth-beat fold steps on the FINISHED frame (it reads the placed items and
