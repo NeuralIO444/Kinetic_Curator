@@ -1823,6 +1823,21 @@ export function createLiveLoop(
       flagContextLost();
       return;
     }
+    // Test-only settle (Matt's 2026-11-30 ruling on the never-pause
+    // branch): while a spec holds window.__KC_TEST_SETTLE, the loop
+    // keeps its rAF cadence but does no frame work — the last presented
+    // frame holds, the sim clock stands still, and the main thread
+    // belongs to the spec. The never-pause law stands for every real
+    // session: the loop renders through collapse and never pauses. On
+    // the saturated CI runner that perpetual motion starved Playwright's
+    // clicks and evaluates in the governor-sensitive specs (fx-editor-
+    // size failed every attempt at this head while its pinned assertion
+    // never mismatched a value). The flag follows the #655 shape — set
+    // only by an e2e init script before boot, read here each tick,
+    // never exposed on any user surface — and wired specs pair it with
+    // __KC_GOVERNOR_OFF so the governor cannot shed or restage against
+    // a loop that is deliberately held.
+    if (typeof window !== 'undefined' && window.__KC_TEST_SETTLE === true) return;
     // Spine A (#387) — dt clock. Compute dtSec from the real frame delta,
     // clamped to [8, 50] ms so a tab-switch or GC stall can't spike the
     // physics into a single huge step. Accumulate loopTimeMs so the noise

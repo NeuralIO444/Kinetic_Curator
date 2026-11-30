@@ -41,6 +41,21 @@ async function measure(editor) {
 }
 
 test('the FX editor is as tall as its controls, and an empty layer offers an action', async ({ page }) => {
+  // Settle switch (Matt's 2026-11-30 ruling on the never-pause branch):
+  // this spec is the longest, most click-dense in the suite, and under
+  // the never-pause law the loop renders through collapse instead of
+  // stopping, which starved its clicks and measures on the CI runner —
+  // it failed every attempt at this head while the pinned size law
+  // below never mismatched. The test-only flags hold the instrument
+  // still for the measuring: __KC_TEST_SETTLE idles the render loop
+  // (gl/liveLoop.mjs) and __KC_GOVERNOR_OFF (#655) keeps the governor
+  // from shedding or restaging against a deliberately held loop. What
+  // is asserted is unchanged — the real editor, measured live, against
+  // the same law.
+  await page.addInitScript(() => {
+    window.__KC_GOVERNOR_OFF = true;
+    window.__KC_TEST_SETTLE = true;
+  });
   await seedAddType(page, 'fx'); // one-tap ADD STRATUM arms the FX layer, empty
   await page.goto('/?boot=factory');
   await expect(page.locator('.app')).toBeVisible({ timeout: 30_000 });
