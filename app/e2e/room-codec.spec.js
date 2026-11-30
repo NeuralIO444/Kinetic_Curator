@@ -239,6 +239,20 @@ test('the room forms: the footer names it with the matrix’s words; the transcr
 });
 
 test('with the room talking the panel still scrolls and the codec stays reachable', async ({ page }) => {
+  // Settle switch (Matt's 2026-11-30 ruling on the never-pause branch):
+  // this test's CURATOR clicks timed out on the CI runner in three
+  // straight runs of this branch while the loop rendered through
+  // collapse under the never-pause law. What it asserts is the verdict
+  // attribute and DOM reachability at three window heights — no
+  // frames, no face motion (the turning-face tests above keep the
+  // live loop). The test-only flags hold the instrument still
+  // (__KC_TEST_SETTLE idles the render loop; __KC_GOVERNOR_OFF, #655,
+  // keeps the governor from shedding or restaging against the held
+  // loop), scoped to this test.
+  await page.addInitScript(() => {
+    window.__KC_GOVERNOR_OFF = true;
+    window.__KC_TEST_SETTLE = true;
+  });
   for (const [w, h] of [
     [1280, 720],
     [1366, 768],

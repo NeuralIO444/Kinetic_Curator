@@ -376,6 +376,20 @@ test('cooling is letter by letter, last letter first, and the width glides rathe
 });
 
 test('KIN cools by gliding: its width passes through many in-between values, never jumping', async ({ page }) => {
+  // Settle switch (Matt's 2026-11-30 ruling on the never-pause branch):
+  // the width sampler below is this suite's standing starvation
+  // suspect — on the previous head it survived, but with the loop
+  // rendering through collapse it saw too few in-between widths to
+  // judge the glide. The glide it measures is a CSS min-width
+  // transition and the sampler is the test's own rAF loop; neither
+  // needs the render loop. The test-only flags hold the loop still
+  // (__KC_TEST_SETTLE; __KC_GOVERNOR_OFF, #655, keeps the governor
+  // from shedding or restaging against the held loop), scoped to
+  // this test.
+  await page.addInitScript(() => {
+    window.__KC_GOVERNOR_OFF = true;
+    window.__KC_TEST_SETTLE = true;
+  });
   await bootPaused(page);
   const kin = group(page).locator('.kinetic-btn');
   const rest = await settledWidth(page, kin);

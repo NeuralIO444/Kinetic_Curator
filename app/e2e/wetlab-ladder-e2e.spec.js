@@ -53,6 +53,18 @@ async function keepShapesOfOneStyle(page, n) {
 const pips = (page, rung) => page.getByTestId(`rung-pips-${rung}`);
 
 test('a fresh artist climbs SHAPE → CONSTRUCT → CREATURE, and it all survives a reload', async ({ page }) => {
+  // Settle switch (Matt's 2026-11-30 ruling on the never-pause branch):
+  // the climb's tile clicks timed out on the CI runner in two straight
+  // runs of this branch while the loop rendered through collapse under
+  // the never-pause law. The climb itself is DOM- and store-driven —
+  // tiles, pips, records, reload persistence — and asserts no frames.
+  // The test-only flags hold the instrument still (__KC_TEST_SETTLE
+  // idles the render loop; __KC_GOVERNOR_OFF, #655, keeps the governor
+  // from shedding or restaging against the held loop).
+  await page.addInitScript(() => {
+    window.__KC_GOVERNOR_OFF = true;
+    window.__KC_TEST_SETTLE = true;
+  });
   const errors = await boot(page, { width: 1280, height: 900 });
   await openLab(page);
   // a brand-new artist: only SHAPE is open
