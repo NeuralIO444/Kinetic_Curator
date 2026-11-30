@@ -16,6 +16,7 @@ import {
   fluidHash,
   fluidMeanDensity,
   fluidDensity,
+  fluidKernelDensity,
   fluidStamp,
   fluidSeedKey,
   magnetFieldAt,
@@ -25,6 +26,8 @@ import {
   fluidSeatRows,
   FLUID_GRID_COLS,
   FLUID_GRID_ROWS,
+  FLUID_KERNEL_COLS,
+  FLUID_KERNEL_ROWS,
   FLUID_SHED_RUNGS,
   MAX_MAGNETS,
 } from './dishFluid.mjs';
@@ -183,6 +186,64 @@ const fresh = (seedKey = 777, magnets = []) => createFluid({ cols: 48, rows: 27,
   const mean = fluidMeanDensity(big);
   const dMean = bd.reduce((t, v) => t + v, 0) / bd.length;
   assert.ok(Math.abs(mean - dMean) < 0.02, 'the downsample preserves the field’s level');
+}
+
+// ---- G: the decoupled kernel grid (#2178 channel 3, kernel half)
+{
+  assert.equal(FLUID_KERNEL_COLS, 192, 'the kernel grid is 192 wide');
+  assert.equal(FLUID_KERNEL_ROWS, 108, 'the kernel grid is 108 tall');
+  assert.equal(FLUID_KERNEL_COLS, FLUID_GRID_COLS * 2, 'exactly 2× the dish grid per axis');
+  assert.equal(FLUID_KERNEL_ROWS, FLUID_GRID_ROWS * 2);
+  // a kernel-grid field stepped under a dish-grid culture field: cross-resolution sampling
+  // stays in range and the field lives (the stage's standing configuration)
+  const level = new Float32Array(FLUID_GRID_COLS * FLUID_GRID_ROWS).fill(0.5);
+  const kf = run(
+    createFluid({ cols: FLUID_KERNEL_COLS, rows: FLUID_KERNEL_ROWS, seedKey: 8, magnets: [{ x: 0.5, y: 0.5 }] }),
+    60,
+    {
+      magnets: [{ x: 0.5, y: 0.5 }],
+      pull: 0.7,
+      couple: 0.5,
+      culture: { cols: FLUID_GRID_COLS, rows: FLUID_GRID_ROWS, level },
+    },
+  );
+  assert.ok(
+    kf.v.every((v) => v >= 0 && v <= 1),
+    'kernel-grid phases stay in [0,1] under dish-grid coupling',
+  );
+  assert.ok(fluidMeanDensity(kf) > 0.005, 'the kernel-grid field grows');
+  // the fine publication is the field itself at the kernel grid
+  const kd = fluidKernelDensity(kf);
+  assert.equal(kd.length, FLUID_KERNEL_COLS * FLUID_KERNEL_ROWS);
+  assert.deepEqual([...kd], [...kf.v], 'at the kernel grid the fine density IS the dark phase');
+  // the dish publication of a kernel field is the exact 2×2 box average
+  const dd = fluidDensity(kf);
+  assert.equal(dd.length, FLUID_GRID_COLS * FLUID_GRID_ROWS);
+  for (const [gx, gy] of [
+    [0, 0],
+    [47, 26],
+    [95, 53],
+  ]) {
+    const avg =
+      (kf.v[gy * 2 * FLUID_KERNEL_COLS + gx * 2] +
+        kf.v[gy * 2 * FLUID_KERNEL_COLS + gx * 2 + 1] +
+        kf.v[(gy * 2 + 1) * FLUID_KERNEL_COLS + gx * 2] +
+        kf.v[(gy * 2 + 1) * FLUID_KERNEL_COLS + gx * 2 + 1]) /
+      4;
+    assert.ok(Math.abs(dd[gy * FLUID_GRID_COLS + gx] - avg) < 1e-6, 'dish cell = its 2×2 kernel average');
+  }
+  // determinism at the kernel grid: same stamps, same field
+  const kf2 = run(
+    createFluid({ cols: FLUID_KERNEL_COLS, rows: FLUID_KERNEL_ROWS, seedKey: 8, magnets: [{ x: 0.5, y: 0.5 }] }),
+    60,
+    {
+      magnets: [{ x: 0.5, y: 0.5 }],
+      pull: 0.7,
+      couple: 0.5,
+      culture: { cols: FLUID_GRID_COLS, rows: FLUID_GRID_ROWS, level },
+    },
+  );
+  assert.equal(fluidHash(kf), fluidHash(kf2), 'kernel-grid runs are bit-identical');
 }
 
 console.log('dishFluid.selfcheck: ok');

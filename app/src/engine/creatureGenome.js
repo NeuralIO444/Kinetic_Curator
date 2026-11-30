@@ -20,7 +20,7 @@
 // BEAST S1 (#1864): measure genes added. 13 Jansen bars relative to a, plus legCount, per-leg phase, scale.
 // Measure genes are the explicit exception to the non-brittle rule; mutation uses seeded check-retry (S2 feasibility).
 import { hashU01 } from './kernel/rng.js';
-import { TRAIT_DEFAULTS, TRAIT_RANGES, normalizeTraits } from './creature.js';
+import { TRAIT_DEFAULTS, TRAIT_RANGES, normalizeTraits } from './creatureTraits.mjs'; // #2168 — its own module now (creature.js's deal imports cycle back here)
 import { MEASURE_RANGES, MEASURE_IDS, JANSEN_RELATIVE } from './jansenMeasures.js';
 
 export const GENOME_VERSION = 1;

@@ -211,7 +211,7 @@ test('#1837 relax step: walks home at the named rate and lands exactly on the pi
 
 const PAL = { bg: '#111111', ink: '#eeeeee', swatches: ['#aa0000', '#222222', '#333333', '#444444'] };
 const entry = () => [{ id: 'a', items: [{ x: 1, y: 1, assetId: 'x' }], palette: PAL }];
-const bodyOf = (e) => e[0].items.find((i) => i._creature && i.assetId === MOTH_PARTS.body && !i.key.includes(':halo:'));
+const bodyOf = (e) => e[0].items.find((i) => i._creature && i.key.endsWith(':body')); // #2168 — the dealt body part, by key
 function runFrames(builder, input, frames, atFrame = null) {
   let e = null;
   for (let f = 0; f < frames; f++) {

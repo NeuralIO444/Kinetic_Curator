@@ -108,8 +108,9 @@ const { perf, liveHashes, pins, creature } = session();
 {
   assert.ok(pins.length >= 1, `auto spawn found homes (${pins.length})`);
   assert.ok(creature.length > 0, 'moths are in the final frame');
-  const wings = creature.filter((i) => i.assetId === 'org_leaf_02' && !i.key.includes(':halo:')).length;
-  assert.ok(wings >= 2, `at least one moth with wings (${wings})`);
+  // #2168 — the moth's wings are dealt rig parts now, not the org_leaf_02 stamp: limb bone parts.
+  const wings = creature.filter((i) => i.key.includes(':rig:l')).length;
+  assert.ok(wings >= 2, `at least one moth with rig limbs (${wings})`);
   assert.ok(FORM_HOLD_FRAMES + LIMB_GROW_FRAMES < FRAMES, 'the session is long enough to form and to grow');
   // the take stores only what changed ({ $s: 1 } is "same value, new identity"), so look at the real arrays
   const withTraits = perf.inputs.steps.filter(

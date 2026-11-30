@@ -58,7 +58,9 @@ const FULL = MOTH.growFrames + 1;
 const PEAK_MS = MOTH.flapMs / 4; // beat = flap * sin(2πt/flapMs) peaks at a quarter period
 
 function builderRun(skinning, bentT, over = {}) {
-  const b = createCreatureBuilder({ skinning });
+  // #2168 — the builder takes no skinning option any more (the mesh bend is retired from the moth);
+  // the parameter stays in this fixture's shape so the sections below read as the retirement proof.
+  const b = createCreatureBuilder();
   let e;
   for (let i = 0; i < FULL; i++) {
     e = entry();
@@ -181,8 +183,8 @@ function builderRun(skinning, bentT, over = {}) {
 // keys stripped from the shared defaults (scratch tree), this suite's resolver runs
 // reproduce dc0897fb / 017f6b2a exactly (the pre-#1574 pins), and the builder pins did not
 // move — no behaviour changed.)
-const REST_BUILDER = '1dc2d9bb';
-const REST_RESOLVER = '0981f009'; // re-based at the S3 integration (was c9a243c9 — see the note below);
+const REST_BUILDER = '44acfbdf'; // re-pinned for #2168: the moth is a dealt rig now (ground + body + 7 bone parts)
+const REST_RESOLVER = '17d8f8ef'; // re-pinned for #2168 (the rig moth through the resolver) // re-based at the S3 integration (was c9a243c9 — see the note below);
 // re-pinned 2026-10-19 for #1183 (was 7d901919 — see the note below);
 // re-pinned 2026-10-19 for #1694 S3 (was 9f0043e7 — see the note below);
 // re-pinned 2026-10-20 for #1574 (was dc0897fb — see the note above)
@@ -206,85 +208,56 @@ const REST_RESOLVER = '0981f009'; // re-based at the S3 integration (was c9a243c
   const on = builderRun(true, null);
   const off = builderRun(false, null);
   assert.equal(fnv(JSON.stringify(off.e)), REST_BUILDER, 'the plain builder is the pinned moth');
-  assert.equal(fnv(JSON.stringify(on.e)), REST_BUILDER, 'skinning at rest is the pinned moth, byte for byte');
+  assert.equal(
+    fnv(JSON.stringify(on.e)),
+    REST_BUILDER,
+    'the former skinning flag changes nothing: the pinned rig moth, byte for byte',
+  );
   assert.ok(
     on.e[0].items.every((i) => !('mesh' in i)),
     'no mesh rides any item at rest',
   );
-  assert.ok(on.b.lastSkeletons()[0], 'skinning is a standing skeleton consumer: the frame skeleton exists at rest');
+  assert.deepEqual(
+    on.b.lastSkeletons(),
+    [null],
+    '#2168: no standing skeleton consumer — publication answers to wantSkeletons only',
+  );
   assert.deepEqual(off.b.lastSkeletons(), [null], 'no consumer still means no skeleton (the S1 gate)');
 }
 
-// 3. the BENT golden — peak beat, pinned hash, real meshes, plumage riding its wing rigidly
-const BENT_BUILDER = 'd245251e'; // re-based at the S3 integration (was f28c4bd5 — see section 2's note)
-const BENT_RESOLVER = 'a0e112d4'; // re-based at the S3 integration (was 8e0c1b0f — see section 2's note);
-// re-pinned 2026-10-19 for #1183 (was 03421894 — see section 2's note);
-// re-pinned 2026-10-19 for #1694 S3 (was 7b1c87a6 — see section 2's note);
-// re-pinned 2026-10-20 for #1574 (was 017f6b2a — see section 2's note)
-// re-pinned 2026-10-20 for #1575 (was 0287999c — see section 2's note)
-// re-pinned 2026-10-20 for #1576 (was 9b978ad7 — see section 2's note)
-// re-pinned 2026-10-30 for #1794 (was 981bdefe — see section 2's note)
-// re-pinned 2026-10-31 for #1854 (was a88fdc98 — see section 2's note)
+const BENT_BUILDER = 'd3b08e3d'; // re-pinned for #2168: the peak-beat RIG frame (no meshes)
+const BENT_RESOLVER = '981c39ba'; // re-pinned for #2168
+// 3. the PEAK-BEAT frame — #2168: pinned hash, NO meshes (the bend is retired), the rig parts move
+//    rigidly with the beat and stay mirror images.
 {
   const run1 = builderRun(true, PEAK_MS);
   const run2 = builderRun(true, PEAK_MS);
-  assert.equal(fnv(JSON.stringify(run1.e)), BENT_BUILDER, 'the bent frame hashes to the pinned golden');
+  assert.equal(fnv(JSON.stringify(run1.e)), BENT_BUILDER, 'the peak-beat frame hashes to the pinned golden');
   assert.equal(fnv(JSON.stringify(run2.e)), BENT_BUILDER, 'and an independent run reproduces it exactly');
   const items = run1.e[0].items.filter((i) => i._creature);
-  const meshed = items.filter((i) => i.mesh);
-  assert.equal(meshed.length, 4, 'two wings and their two halos carry meshes at peak beat');
   assert.ok(
-    meshed.every((i) => i.assetId === MOTH_PARTS.wing),
-    'only wing items mesh',
+    items.every((i) => !('mesh' in i)),
+    'no item carries a mesh at peak beat — rigid cut-out only',
   );
-  for (const m of meshed) {
-    assert.equal(m.mesh.pos.length, WARP_STATIONS * WARP_ROWS * 2);
-    assert.equal(m.mesh.idx.length, (WARP_STATIONS - 1) * (WARP_ROWS - 1) * 6);
-  }
-  // the bend is real: mesh vertices leave the unbent quad's corners by whole pixels, tips most
   const flat = builderRun(true, null).e[0].items.filter((i) => i._creature);
   const rest = new Map(flat.map((i) => [i.key, i]));
   let maxMove = 0;
-  for (const m of meshed) {
+  for (const m of items) {
     const r = rest.get(m.key);
-    for (let v = 0; v < m.mesh.pos.length; v += 2) {
-      maxMove = Math.max(maxMove, Math.abs(m.mesh.pos[v] - r.x) + Math.abs(m.mesh.pos[v + 1] - r.y));
-    }
+    maxMove = Math.max(maxMove, Math.abs(m.x - r.x) + Math.abs(m.y - r.y) + Math.abs(m.rotation - r.rotation));
   }
-  assert.ok(maxMove > 5, `the warp actually moves the surface (${maxMove.toFixed(1)}px of travel)`);
-  // S3 seam: the loose scale marks this block used to chase are gone. The plumage is laid out on the
-  // bind pose's bones and is NOT displaced by the warp field — it rides its wing rigidly, pinned here:
-  // every fan part's position in its own wing's frame is identical at rest and at peak beat. (If the
-  // fan should one day bend with the wing, this is the assertion that changes.)
-  const fanItems = items.filter((i) => /fan(plate|feather|leaf|chevron)/.test(i.key));
-  assert.ok(fanItems.length > 0, 'the bent frame carries fan plumage');
-  const restByKey = new Map(flat.map((i) => [i.key, i]));
-  const localIn = (fan, wing) => {
-    const a = (-wing.rotation * Math.PI) / 180;
-    const dx = fan.x - wing.x,
-      dy = fan.y - wing.y;
-    return [(dx * Math.cos(a) - dy * Math.sin(a)) / wing.scale, (dx * Math.sin(a) + dy * Math.cos(a)) / wing.scaleY];
-  };
-  for (const fan of fanItems) {
-    const seg = ['wingL', 'wingR', 'hindL', 'hindR'].find((s) => fan.key.includes(s));
-    const wing = items.find((i) => i.assetId === MOTH_PARTS.wing && i.key.includes(seg) && !i.key.includes('halo'));
-    const restFan = restByKey.get(fan.key);
-    const restWing = restByKey.get(wing.key);
-    const [bx, by] = localIn(fan, wing);
-    const [rx, ry] = localIn(restFan, restWing);
+  assert.ok(maxMove > 5, `the beat actually moves the rig (${maxMove.toFixed(1)} of travel)`);
+  // mirror honesty: the left rig parts are the right rig parts reflected about the body's x
+  const body = items.find((i) => i.key.endsWith(':body'));
+  const left = items.filter((i) => /:rig:l[02]\./.test(i.key));
+  const right = items.filter((i) => /:rig:l[13]\./.test(i.key));
+  assert.equal(left.length, right.length);
+  left.forEach((l, k) => {
     assert.ok(
-      Math.abs(bx - rx) < 1e-6 && Math.abs(by - ry) < 1e-6,
-      `fan part ${fan.key} rides its wing rigidly (no warp displacement)`,
+      Math.abs(2 * body.x - l.x - right[k].x) < 1e-6 && Math.abs(l.y - right[k].y) < 1e-6,
+      'mirrored rig parts',
     );
-  }
-  // mirror honesty: the left mesh is the right mesh reflected about the body's x, vertex for vertex
-  const body = items.find((i) => i.assetId === MOTH_PARTS.body);
-  const L = meshed.find((i) => i.key.includes('wingL') && !i.key.includes('halo'));
-  const R = meshed.find((i) => i.key.includes('wingR') && !i.key.includes('halo'));
-  const q = (arr) => arr.map((v) => Math.round(v * 1e4) / 1e4).sort((a, b) => a - b);
-  const mirrored = [];
-  for (let v = 0; v < L.mesh.pos.length; v += 2) mirrored.push(2 * body.x - L.mesh.pos[v], L.mesh.pos[v + 1]);
-  assert.deepEqual(q(mirrored), q(R.mesh.pos), 'the bent wings stay mirror images');
+  });
 }
 
 // 4. gate honesty — the debug publication alone never skins, at any beat
@@ -301,8 +274,29 @@ const BENT_RESOLVER = 'a0e112d4'; // re-based at the S3 integration (was 8e0c1b0
 
 // 5. the contract takes the mesh fail-closed, and the resolver pins hold end to end
 {
-  const { e } = builderRun(true, PEAK_MS);
-  const raw = e[0].items.find((i) => i.mesh).mesh;
+  // #2168 — the builder emits no meshes now; the contract door is proven on a mesh built directly
+  // by the warp mechanism (section 1's flexed chain), as the renderer's mesh path still consumes it.
+  const attach5 = attachPointsFor(ASSETS.find((a) => a.id === MOTH_PARTS.body).svg, null);
+  const skel5 = buildSkeleton({
+    seed: 77,
+    creatureId: 'm0',
+    plan: MOTH_SKELETON_PLAN,
+    attach: attach5,
+    pose: { bodyScale: 1, wingScale: 1, foreDirDeg: 40, hindDirDeg: -30, hindAmount: 1 },
+  });
+  const bent5 = buildSkeleton({
+    seed: 77,
+    creatureId: 'm0',
+    plan: MOTH_SKELETON_PLAN,
+    attach: attach5,
+    pose: { bodyScale: 1, wingScale: 1, foreDirDeg: 40, hindDirDeg: -30, hindAmount: 1, foreFlexDeg: -4.5 },
+  });
+  const raw = buildWingWarp({
+    item: { x: 500, y: 350, rotation: -40, scale: 1.7, scaleY: 1.7 },
+    bones: bent5.bones.filter((bn) => bn.chain === 'fore' && bn.side === 'L'),
+    refBones: skel5.bones.filter((bn) => bn.chain === 'fore' && bn.side === 'L'),
+    wingPoints: attachPointsFor(ASSETS.find((a) => a.id === MOTH_PARTS.wing).svg, null),
+  });
   const clean = sanitizeMesh(raw);
   assert.ok(clean, 'a builder mesh passes the contract');
   assert.deepEqual(clean.idx, raw.idx, 'indices ride through');
@@ -374,8 +368,8 @@ const BENT_RESOLVER = 'a0e112d4'; // re-based at the S3 integration (was 8e0c1b0
   assert.equal(fnv(JSON.stringify(bentOut)), BENT_RESOLVER, 'the resolver bent frame hashes to its golden');
   assert.equal(
     bentOut.flatMap((x) => x.items || []).filter((i) => i.mesh).length,
-    4,
-    'the meshes survive the resolver',
+    0,
+    '#2168: no meshes survive the resolver — the moth emits none',
   );
 }
 

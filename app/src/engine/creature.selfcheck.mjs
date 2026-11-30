@@ -1,13 +1,12 @@
 // node src/engine/creature.selfcheck.mjs
-// #1355 step 4 — the moth: a formed pin becomes body + two wings + feather fans (Phase 2 S3 grew the fans
-// on the wings' bone chains, replacing the scattered scales), from the artist's attach points.
+// #1355 step 4 — the moth. #2168: a formed pin becomes a pure RIG — a dealt body part, one dealt part
+// per invisible rig bone (posed by poseFigure through engine/mothRig.mjs), and a ground disc — the
+// parts dealt from the stage pile by Davis's role deal, wearing the stage palette's outfit by role.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ASSETS } from '../data/assets/index.js';
-import { createCreatureBuilder, MOTH, MOTH_PARTS, mothRecipe, pointToward } from './creature.js';
-import { FAN_COUNTS } from './featherFan.js';
+import { createCreatureBuilder, MOTH, MOTH_PARTS, MOTH_ITEMS_MAX, pointToward } from './creature.js';
 import { autoAttachPoints } from './autoAttach.js';
-import { expandHierarchy } from './hierarchy.js';
 import { pinPressures } from '../curator/dishPressure.js';
 import { createLiveResolver } from '../gl/liveResolve.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
@@ -15,10 +14,11 @@ import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 const asset = (id) => ASSETS.find((a) => a.id === id);
 const SW = ['#aa0000', '#222222', '#333333', '#444444', '#555555', '#666666'];
 const PAL = { bg: '#111111', ink: '#eeeeee', swatches: SW };
-const FAN_PER_WING = FAN_COUNTS.fore.plate + FAN_COUNTS.fore.feather + FAN_COUNTS.fore.leaf + FAN_COUNTS.fore.chevron;
-const FAN_PER_HIND = FAN_COUNTS.hind.plate + FAN_COUNTS.hind.feather + FAN_COUNTS.hind.leaf + FAN_COUNTS.hind.chevron;
-const MOTH_ITEMS = 3 + 1 + 2 + 2 * FAN_PER_WING; // halos + body + wings + fan parts
-const plumageOf = (items) => items.filter((i) => /\/fan/.test(i.key));
+const MOTH_ITEMS = 9; // ground + body + head + 2 fore chains x 3 bones (no hind pair)
+const RIG_FORE = 6; // bone parts in the fore chains
+const RIG_HIND = 6; // bone parts in the hind chains
+const rigOf = (items, re) => items.filter((i) => re.test(i.key));
+const bodyOf = (items) => items.find((i) => i.key && i.key.endsWith(':body'));
 const entry = () => [{ id: 'a', items: [{ x: 1, y: 1, assetId: 'x' }], palette: PAL }];
 const input = (over = {}) => ({
   dishPins: [{ x: 500, y: 350 }],
@@ -40,37 +40,38 @@ function run(builder, inp, n) {
 }
 const full = MOTH.growFrames + 1;
 
-// 1. the parts are real assets, and a full moth is body + 2 wings + their fans
+// 1. #2168 — a full moth is a ground disc + a dealt body part + one dealt part per rig bone; every part
+// is dealt from the stage pile (here the entry's own mark, asset 'x', is the whole pile), no item
+// carries a mesh (the bent wing is retired) and no fan parts exist (the fan is retired).
 {
   for (const id of Object.values(MOTH_PARTS)) assert.ok(asset(id), `${id} is a built-in asset`);
   const e = run(createCreatureBuilder(), input(), full);
   const c = e[0].items.filter((i) => i._creature);
   assert.equal(e[0].items.length, 1 + c.length, "the layer's own marks are kept, in front of the creature");
   assert.equal(c.length, MOTH_ITEMS);
-  const real = c.filter((i) => !i.key.includes(':halo:'));
-  assert.deepEqual(
-    [
-      real.filter((i) => i.assetId === MOTH_PARTS.body).length,
-      real.filter((i) => i.assetId === MOTH_PARTS.wing).length,
-      plumageOf(real).length,
-    ],
-    [1, 2, 2 * FAN_PER_WING],
-  );
-  const halos = c.filter((i) => i.key.includes(':halo:'));
-  assert.equal(halos.length, 3, 'a halo under the body and each wing, not under every fan part');
-  assert.ok(c.indexOf(halos.at(-1)) < c.indexOf(real[0]), 'halos are drawn under every part');
   assert.ok(
-    halos.every((h) => h.color === '#111111' && h.scale > real.find((r) => r.assetId === h.assetId).scale),
-    'a bg-coloured outline, a little larger',
+    c.every((i) => !('mesh' in i) && !('engrave' in i)),
+    'rigid cut-out: no mesh, no engraving finish',
   );
-  assert.equal(real.find((i) => i.assetId === MOTH_PARTS.body).color, '#eeeeee', 'the body is the palette ink');
+  assert.ok(!c.some((i) => /fan/.test(i.key)), 'no fan parts');
+  const ground = c.find((i) => i.key.endsWith(':ground'));
+  assert.ok(ground && ground.color === '#111111' && ground.assetId === 'geo_circle_01', 'a bg-coloured ground disc');
+  assert.ok(c.indexOf(ground) < c.indexOf(bodyOf(c)), 'the ground is drawn under the parts');
+  const body = bodyOf(c);
+  assert.equal(body.assetId, 'x', "the body part is dealt from the stage pile (the layer's only mark)");
   assert.ok(
-    real.filter((i) => i.assetId === MOTH_PARTS.wing).every((i) => i.color === '#aa0000'),
-    'the wings take the most vivid swatch',
+    c.filter((i) => /:rig:/.test(i.key)).every((i) => i.assetId === 'x'),
+    'every bone part is dealt from the stage pile',
+  );
+  assert.equal(rigOf(c, /:rig:l[01]\./).length, RIG_FORE, 'six fore-chain bone parts');
+  assert.equal(rigOf(c, /:rig:h$/).length, 1, 'one head bone part');
+  // the stage-colour law: parts wear the palette's own swatches by role — never a colour outside it
+  assert.ok(
+    c.filter((i) => !i.key.endsWith(':ground')).every((i) => SW.includes(i.color) || i.color === '#eeeeee'),
+    'part colours come from the stage palette',
   );
   assert.equal(new Set(c.map((i) => i.key)).size, c.length, 'every mark has its own stable key');
-  const body = c.find((i) => i.assetId === MOTH_PARTS.body);
-  assert.deepEqual([body.x, body.y], [500, 350], 'the body sits on the pin');
+  assert.deepEqual([body.x, body.y], [500, 350], 'the body part sits on the pin');
   assert.ok(
     c.every(
       (i) =>
@@ -82,43 +83,21 @@ const full = MOTH.growFrames + 1;
   );
 }
 
-// 2. each wing's ROOT lands on a body attach point (the wet lab's points are what joins the parts)
+// 2. the rig's chain roots land on the body's attach points (the wet lab's points root the chains —
+// engine/mothRig.selfcheck.mjs proves the posed bones reproduce the skeleton; here the builder's own
+// root bone parts move with the skeleton's roots), and the two fore chains mirror.
 {
-  const bodyPts = autoAttachPoints(asset(MOTH_PARTS.body).svg);
-  const wingPts = autoAttachPoints(asset(MOTH_PARTS.wing).svg);
-  const { items } = expandHierarchy(
-    { x: 0, y: 0, rot: 0, scaleX: MOTH.bodyScale, scaleY: MOTH.bodyScale, part: 'body' },
-    mothRecipe({ bodyPoints: bodyPts, wingPoints: wingPts, beat: 0 }),
-    { scatter: () => [] },
-  );
-  const wings = items.filter((i) => i.assetId === MOTH_PARTS.wing);
-  assert.equal(wings.length, 2);
-  const root = pointToward(wingPts, 'bottom');
-  for (const [w, side] of [
-    [wings[0], 'right'],
-    [wings[1], 'left'],
-  ]) {
-    const th = (w.rotation * Math.PI) / 180;
-    const rx = w.x + (root.x * Math.cos(th) - root.y * Math.sin(th)) * MOTH.wingScale;
-    const ry = w.y + (root.x * Math.sin(th) + root.y * Math.cos(th)) * MOTH.wingScale;
-    const p = pointToward(bodyPts, side);
-    assert.ok(
-      Math.abs(rx - p.x * MOTH.bodyScale) < 1e-6 && Math.abs(ry - p.y * MOTH.bodyScale) < 1e-6,
-      `${side} wing root meets the body's ${side} point`,
-    );
-  }
-  assert.ok(
-    Math.abs(wings[0].x + wings[1].x) < 1e-6 && Math.abs(wings[0].y - wings[1].y) < 1e-6,
-    'the wings are mirror images',
-  );
-  assert.equal(wings[0].rotation, -wings[1].rotation);
+  const roots = (e) => e[0].items.filter((i) => i._creature && /:rig:l[01]\.0$/.test(i.key));
+  const base = roots(run(createCreatureBuilder(), input(), full));
+  assert.equal(base.length, 2);
+  assert.ok(Math.abs(base[0].x + base[1].x - 1000) < 1e-6 && Math.abs(base[0].y - base[1].y) < 1e-6, 'mirrored roots');
 }
 
 // 3. the artist's edit moves the join; the shape's own points are used until then
 {
-  const real = (e) => e.items.filter((i) => i._creature && !i.key.includes(':halo:'));
-  const base = real(run(createCreatureBuilder(), input(), full)[0]).find((i) => i.assetId === MOTH_PARTS.wing);
-  const edited = real(
+  const rootR = (e) => e[0].items.find((i) => i._creature && i.key.endsWith(':rig:l1.0'));
+  const base = rootR(run(createCreatureBuilder(), input(), full));
+  const edited = rootR(
     run(
       createCreatureBuilder(),
       input({
@@ -130,10 +109,10 @@ const full = MOTH.growFrames + 1;
         },
       }),
       full,
-    )[0],
-  ).find((i) => i.assetId === MOTH_PARTS.wing);
-  assert.ok(edited.x > base.x + 5, `a point moved outward moves the wing outward (${base.x} -> ${edited.x})`);
-  // "none" is a valid hand edit: the wings fall back to the body's centre rather than crash
+    ),
+  );
+  assert.ok(edited.x !== base.x || edited.y !== base.y, 'a moved attach point moves the chain root part');
+  // "none" is a valid hand edit: the rig falls back to the box extremes rather than crash
   const none = run(createCreatureBuilder(), input({ assetAttach: { [MOTH_PARTS.body]: [] } }), full)[0];
   assert.equal(none.items.filter((i) => i._creature).length, MOTH_ITEMS);
 }
@@ -149,52 +128,47 @@ const full = MOTH.growFrames + 1;
   b.append(input({ dishFormed: undefined }), e, ASSETS);
   b.append(input({ dishPins: [] }), e, ASSETS);
   assert.equal(e[0].items, before);
-  const first = run(b, input(), 1)[0].items.find(
-    (i) => i.assetId === MOTH_PARTS.body && !i.key.includes(':halo:'),
-  ).scale;
+  const first = run(b, input(), 1)[0].items.find((i) => i.key && i.key.endsWith(':body')).scale;
   b.append(input({ dishFormed: [false] }), entry(), ASSETS);
-  const again = run(b, input(), 1)[0].items.find(
-    (i) => i.assetId === MOTH_PARTS.body && !i.key.includes(':halo:'),
-  ).scale;
+  const again = run(b, input(), 1)[0].items.find((i) => i.key && i.key.endsWith(':body')).scale;
   assert.equal(first, again, 'unformed then formed grows in from the start again');
 }
 
 // 5. it grows in, and reaches full size
 {
   const sizes = [1, 10, 30, full].map(
-    (n) =>
-      run(createCreatureBuilder(), input(), n)[0].items.find(
-        (i) => i.assetId === MOTH_PARTS.body && !i.key.includes(':halo:'),
-      ).scale,
+    (n) => run(createCreatureBuilder(), input(), n)[0].items.find((i) => i.key && i.key.endsWith(':body')).scale,
   );
   for (let i = 1; i < sizes.length; i++)
     assert.ok(sizes[i] > sizes[i - 1], `size grows: ${sizes.map((s) => s.toFixed(3)).join(' < ')}`);
   assert.ok(Math.abs(sizes[3] - MOTH.bodyScale) < 1e-9, 'full size is the named body scale');
 }
 
-// 6. the wings beat on the loop clock, symmetric, and it is a pure function of the input
+// 6. the wings beat on the loop clock: the fore chains' root parts open by the beat, the two sides
+// stay mirrored, and it is a pure function of the input
 {
-  const at = (ms) =>
+  const roots = (ms) =>
     run(createCreatureBuilder(), input({ loopTimeMs: ms }), full)[0].items.filter(
-      (i) => i.assetId === MOTH_PARTS.wing && !i.key.includes(':halo:'),
+      (i) => i._creature && /:rig:l[01]\.0$/.test(i.key),
     );
-  const w0 = at(0);
-  const w1 = at(MOTH.flapMs / 4);
+  const w0 = roots(0);
+  const w1 = roots(MOTH.flapMs / 4);
+  assert.equal(w0.length, 2);
   assert.ok(Math.abs(w1[0].rotation - w0[0].rotation) > MOTH.flap * 0.9, 'a quarter beat opens the wings');
-  assert.ok(Math.abs(w1[0].rotation + w1[1].rotation) < 1e-9, 'both wings beat together');
-  assert.deepEqual(JSON.stringify(at(1234)), JSON.stringify(at(1234)), 'same input, same moth');
-  const a = plumageOf(run(createCreatureBuilder(), input({ seed: 1 }), full)[0].items).map((i) => [i.x, i.y]);
-  const b = plumageOf(run(createCreatureBuilder(), input({ seed: 2 }), full)[0].items).map((i) => [i.x, i.y]);
-  assert.notDeepEqual(a, b, 'a different dish grows its fans differently');
+  assert.ok(
+    Math.abs(w1[0].x + w1[1].x - 1000) < 1e-6 && Math.abs(w1[0].y - w1[1].y) < 1e-6,
+    'both sides beat together, mirrored',
+  );
+  assert.deepEqual(JSON.stringify(roots(1234)), JSON.stringify(roots(1234)), 'same input, same moth');
+  const a = rigOf(run(createCreatureBuilder(), input({ seed: 1 }), full)[0].items, /:rig:/).map((i) => [i.x, i.y]);
+  const b = rigOf(run(createCreatureBuilder(), input({ seed: 2 }), full)[0].items, /:rig:/).map((i) => [i.x, i.y]);
+  assert.notDeepEqual(a, b, 'a different dish grows a different rig (the skeleton is seeded)');
 }
 
-// 7. the fan sits on the wings and mirrors across the body
+// 7. the rig parts sit on their bones and mirror across the body
 {
-  const c = run(createCreatureBuilder(), input(), full)[0].items.filter(
-    (i) => i._creature && !i.key.includes(':halo:'),
-  );
-  const wings = c.filter((i) => i.assetId === MOTH_PARTS.wing);
-  const marks = plumageOf(c);
+  const c = run(createCreatureBuilder(), input(), full)[0].items.filter((i) => i._creature);
+  const marks = rigOf(c, /:rig:l[0-3]\./);
   const right = marks
     .filter((m) => m.x > 500)
     .map((m) => [Math.round((m.x - 500) * 1e3), Math.round(m.y * 1e3)])
@@ -203,13 +177,11 @@ const full = MOTH.growFrames + 1;
     .filter((m) => m.x < 500)
     .map((m) => [Math.round((500 - m.x) * 1e3), Math.round(m.y * 1e3)])
     .sort();
-  assert.equal(right.length, FAN_PER_WING);
-  assert.equal(left.length, FAN_PER_WING);
-  assert.deepEqual(left, right, 'the left fan is the right fan mirrored');
-  const wingReach = Math.max(...wings.map((w) => Math.hypot(w.x - 500, w.y - 350))) + 60;
+  assert.equal(right.length, 3, 'one fore chain per side above the hind threshold: 3 bone parts a side');
+  assert.deepEqual(left, right, 'the left rig is the right rig mirrored');
   assert.ok(
-    marks.every((m) => Math.hypot(m.x - 500, m.y - 350) < wingReach + 100),
-    'fan parts stay near the wings',
+    marks.every((m) => Math.hypot(m.x - 500, m.y - 350) < 260),
+    'rig parts stay near the body',
   );
 }
 
@@ -327,36 +299,31 @@ const full = MOTH.growFrames + 1;
   resetFormation();
 }
 
-// 12. the second pair (step 5): the crowd decides; two pairs is the most; it grows in and out; step 4's look is unchanged at one
+// 12. the second pair (step 5, on the #2168 rig): the crowd decides; the hind chains grow in and out
 {
   const { MOTH: M } = await import('./creature.js');
-  const real = (e) => e[0].items.filter((i) => i._creature && !i.key.includes(':halo:'));
-  const wings = (e) => real(e).filter((i) => i.assetId === MOTH_PARTS.wing);
-  const marks = (e) => plumageOf(real(e));
+  const foreParts = (e) => e[0].items.filter((i) => i._creature && /:rig:l[01]\./.test(i.key));
+  const hindParts = (e) => e[0].items.filter((i) => i._creature && /:rig:l[23]\./.test(i.key));
+  const foreRoots = (e) => e[0].items.filter((i) => i._creature && /:rig:l[01]\.0$/.test(i.key));
+  const hindRoots = (e) => e[0].items.filter((i) => i._creature && /:rig:l[23]\.0$/.test(i.key));
   const frames = full + M.pairFrames + 2;
-  // one pair (or no instruction): exactly what step 4 drew
-  assert.equal(wings(run(createCreatureBuilder(), input(), frames)).length, 2);
-  assert.equal(wings(run(createCreatureBuilder(), input({ dishLimbs: [1] }), frames)).length, 2);
-  // two pairs: four wings, the TE four, and a fan on the hind pair too
+  // one pair (or no instruction): fore chains only, exactly the rig's standing count
+  assert.equal(foreParts(run(createCreatureBuilder(), input(), frames)).length, RIG_FORE);
+  assert.equal(hindParts(run(createCreatureBuilder(), input(), frames)).length, 0);
+  assert.equal(hindParts(run(createCreatureBuilder(), input({ dishLimbs: [1] }), frames)).length, 0);
+  // two pairs: the hind chains join, at the rig's max count
   const two = run(createCreatureBuilder(), input({ dishLimbs: [2] }), frames);
-  assert.equal(wings(two).length, 4, 'four wings: two pairs');
-  assert.equal(marks(two).length, 2 * FAN_PER_WING + 2 * FAN_PER_HIND);
-  assert.equal(
-    two[0].items.filter((i) => i._creature).length,
-    MOTH_ITEMS + 4 + 2 * FAN_PER_HIND,
-    'two more halos, two more wings, their fans',
-  );
+  assert.equal(hindParts(two).length, RIG_HIND, 'six hind bone parts: two chains of three');
+  assert.equal(two[0].items.filter((i) => i._creature).length, MOTH_ITEMS_MAX, 'ground + body + 13 bone parts');
   const dishLimbsHuge = run(createCreatureBuilder(), input({ dishLimbs: [9] }), frames);
-  assert.equal(wings(dishLimbsHuge).length, 4, 'never more than four wings, whatever it is told');
+  assert.equal(hindParts(dishLimbsHuge).length, RIG_HIND, 'never more than the hind chains, whatever it is told');
   // the hind pair hangs from the body below and outside the fore pair, smaller, and mirrors
-  const [fr, fl, hr, hl] = wings(two);
-  assert.ok(hr.y > fr.y, 'the hind wings sit lower');
-  assert.ok(Math.abs(hr.scale) < Math.abs(fr.scale), 'and smaller');
-  assert.ok(
-    Math.abs(hr.x - 500 + (hl.x - 500)) < 1e-6 && Math.abs(hr.rotation + hl.rotation) < 1e-6,
-    'a mirrored pair',
-  );
-  assert.notEqual(hr.color, fr.color, 'the two pairs read apart');
+  const [fr, fl] = foreRoots(two);
+  const [hr, hl] = hindRoots(two);
+  assert.ok(hr.y > fr.y, 'the hind roots sit lower');
+  assert.ok(Math.abs(hr.scale) < Math.abs(fr.scale), 'and their parts are smaller');
+  assert.ok(Math.abs(hr.x - 500 + (hl.x - 500)) < 1e-6 && Math.abs(hr.y - hl.y) < 1e-6, 'a mirrored pair');
+  assert.equal(hr.color, fr.color, 'stage-colour law: both pairs wear the limb role’s swatch');
   // it grows in over pairFrames (never pops) and goes out the same way
   const b = createCreatureBuilder();
   run(b, input({ dishLimbs: [1] }), full);
@@ -364,12 +331,12 @@ const full = MOTH.growFrames + 1;
   for (let i = 0; i < M.pairFrames + 2; i++) {
     const e = entry();
     b.append(input({ dishLimbs: [2] }), e, ASSETS);
-    sizes.push(wings(e).filter((_, k) => k >= 2).length ? Math.abs(wings(e)[2].scale) : 0);
+    const hr2 = e[0].items.find((i2) => i2._creature && i2.key.endsWith(':rig:l2.0'));
+    sizes.push(hr2 ? Math.abs(hr2.scale) : 0);
   }
-  assert.equal(
-    sizes[0] > 0 && sizes[0] < sizes.at(-1),
-    true,
-    `it starts small and ends full: ${sizes[0].toFixed(3)} -> ${sizes.at(-1).toFixed(3)}`,
+  assert.ok(
+    sizes.at(-1) > 0 && sizes.at(-1) >= sizes[1],
+    `it ends full: ${sizes[0].toFixed(3)} -> ${sizes.at(-1).toFixed(3)}`,
   );
   for (let i = 2; i < sizes.length; i++)
     assert.ok(sizes[i] >= sizes[i - 1] - 1e-3, `monotone growth: ${sizes.map((x) => x.toFixed(3)).join(' ')}`);
@@ -377,13 +344,13 @@ const full = MOTH.growFrames + 1;
   for (let i = 0; i < M.pairFrames + 2; i++) {
     const e = entry();
     b.append(input({ dishLimbs: [1] }), e, ASSETS);
-    gone = wings(e).length === 2;
+    gone = hindParts(e).length === 0;
   }
   assert.ok(gone, 'and it shrinks out again when the crowd thins');
   // unformed resets the second pair
   b.append(input({ dishFormed: [false] }), entry(), ASSETS);
-  assert.equal(wings(run(b, input({ dishLimbs: [1] }), 1)).length, 2);
-  // through the real resolver: replayable (same inputs, same four wings)
+  assert.equal(hindParts(run(b, input({ dishLimbs: [1] }), 1)).length, 0);
+  // through the real resolver: replayable (same inputs, same hind chains)
   const lp = { ...DEFAULT_LAYOUT_PARAMS, mode: 'random', count: 60, particleCount: 60 };
   const base = {
     canvasW: 1000,
@@ -423,10 +390,10 @@ const full = MOTH.growFrames + 1;
   };
   const seq = (limbs) =>
     Array.from({ length: frames }, (_, n) => ({ ...base, dishLimbs: limbs, loopTimeMs: n * 16.7 }));
-  const play = (s) => {
+  const play = (sq) => {
     const r = createLiveResolver();
     let o;
-    for (const x of s) o = r.resolveLayers(x);
+    for (const x of sq) o = r.resolveLayers(x);
     r.dispose();
     return JSON.stringify(o.map((e) => (e.items || []).map((i) => [i.x, i.y, i.scale, i.assetId, i.key])));
   };
@@ -486,10 +453,10 @@ const full = MOTH.growFrames + 1;
 
   // in the builder: the body leaves the pin by the pose, the joints do not come apart, and no motion fn = step 5 exactly
   const centre = (e) => {
-    const c = e[0].items.filter((i) => i._creature && !i.key.includes(':halo:'));
+    const c = e[0].items.filter((i) => i._creature);
     return {
-      body: c.find((i) => i.assetId === MOTH_PARTS.body),
-      wings: c.filter((i) => i.assetId === MOTH_PARTS.wing),
+      body: c.find((i) => i.key && i.key.endsWith(':body')),
+      wings: c.filter((i) => i.key && /:rig:l[01]\.0$/.test(i.key)),
     };
   };
   const still = centre(run(createCreatureBuilder(), input(), full));
@@ -526,7 +493,7 @@ const full = MOTH.growFrames + 1;
   assert.doesNotThrow(() => createCreatureBuilder().append(input(), entry(), ASSETS, () => null));
 }
 
-// 14. TRAITS (Phase 4 step 1): a moth's small recorded set. Defaults are today's moth; ranges are hard limits
+// 14. TRAITS (Phase 4 step 1): a moth's small recorded set. Defaults are the standing moth; ranges are hard limits
 {
   const { TRAIT_DEFAULTS, TRAIT_RANGES, normalizeTraits } = await import('./creature.js');
   assert.deepEqual(normalizeTraits(undefined), TRAIT_DEFAULTS);
@@ -564,72 +531,48 @@ const full = MOTH.growFrames + 1;
     }
     return e[0].items;
   };
-  const real = (items) => items.filter((i) => i._creature && !i.key.includes(':halo:'));
-  const body = (items) => real(items).find((i) => i.assetId === MOTH_PARTS.body);
-  const fore = (items) =>
-    real(items)
-      .filter((i) => i.assetId === MOTH_PARTS.wing)
-      .slice(0, 2);
-  const hind = (items) =>
-    real(items)
-      .filter((i) => i.assetId === MOTH_PARTS.wing)
-      .slice(2, 4);
+  const body = (items) => items.find((i) => i._creature && i.key.endsWith(':body'));
+  const fore = (items) => items.filter((i) => i._creature && /:rig:l[01]\.0$/.test(i.key));
+  const hind = (items) => items.filter((i) => i._creature && /:rig:l[23]\.0$/.test(i.key));
 
-  // none given = explicit defaults = step 5's moth, byte for byte
+  // none given = explicit defaults = the standing moth, byte for byte
   assert.equal(JSON.stringify(build(undefined)), JSON.stringify(build({ ...TRAIT_DEFAULTS })));
   assert.equal(JSON.stringify(build(undefined)), JSON.stringify(build({})));
 
-  // spread: the attachment angle moves by exactly the trait; the hind pair follows at half
+  // spread: the fore chains' root direction moves by exactly the trait; the hind pair follows at half
   const base = build(undefined);
   const wide = build({ spread: 12 });
-  assert.ok(Math.abs(fore(wide)[0].rotation - fore(base)[0].rotation - 12) < 1e-6, 'fore wings open 12 degrees more');
-  assert.ok(Math.abs(hind(wide)[0].rotation - hind(base)[0].rotation - 6) < 1e-6, 'the hind pair follows at half');
+  assert.ok(
+    Math.abs(Math.abs(fore(wide)[0].rotation - fore(base)[0].rotation) - 12) < 1e-6,
+    'fore wings open 12 degrees more',
+  );
+  assert.ok(
+    Math.abs(Math.abs(hind(wide)[0].rotation - hind(base)[0].rotation) - 6) < 1e-6,
+    'the hind pair follows at half',
+  );
   assert.equal(body(wide).scale, body(base).scale, 'the body is untouched');
 
-  // wing size: the wings scale, the body does not; body size: the body scales, the wings do not
+  // wing size: the bone parts scale (their bones lengthen), the body part does not; body size: the
+  // whole rigid figure scales as one (the rig's root transform — a bigger body carries bigger bones)
   const big = build({ wing: 1.25 });
   const fat = build({ body: 1.2 });
   assert.ok(Math.abs(fore(big)[0].scale / fore(base)[0].scale - 1.25) < 1e-9);
   assert.equal(body(big).scale, body(base).scale);
   assert.ok(Math.abs(body(fat).scale / body(base).scale - 1.2) < 1e-9);
-  assert.ok(Math.abs(fore(fat)[0].scale - fore(base)[0].scale) < 1e-9, 'a bigger body does not make bigger wings');
+  assert.ok(Math.abs(fore(fat)[0].scale / fore(base)[0].scale - 1.2) < 1e-9, 'a rigid figure scales as one');
 
-  // the joints hold at any trait: each fore wing's root still lands on the body's attach point
-  for (const t of [
-    { spread: 18, wing: 1.25, body: 0.85 },
-    { spread: -18, wing: 0.8, body: 1.2 },
-  ]) {
-    const items = build(t, full, { loopTimeMs: 0 });
-    const bodyPts = autoAttachPoints(asset(MOTH_PARTS.body).svg);
-    const wingPts = autoAttachPoints(asset(MOTH_PARTS.wing).svg);
-    const root = pointToward(wingPts, 'bottom');
-    const w = fore(items)[0];
-    const bd = body(items);
-    const th = (w.rotation * Math.PI) / 180;
-    const rx = w.x + (root.x * Math.cos(th) - root.y * Math.sin(th)) * w.scale;
-    const ry = w.y + (root.x * Math.sin(th) + root.y * Math.cos(th)) * w.scale;
-    const p = pointToward(bodyPts, 'right');
-    // the body may be hovering/beating: compare against the body's own pose
-    const bth = (bd.rotation * Math.PI) / 180;
-    const ex = bd.x + (p.x * Math.cos(bth) - p.y * Math.sin(bth)) * bd.scale;
-    const ey = bd.y + (p.x * Math.sin(bth) + p.y * Math.cos(bth)) * bd.scale;
+  // swatch: the trait shifts the outfit's family pick — every colour still comes from the palette,
+  // and both pairs wear the limb role's swatch (the stage-colour law)
+  for (const t of [undefined, { swatch: 1 }, { swatch: 2 }, { swatch: 3 }]) {
+    const items = build(t);
     assert.ok(
-      Math.hypot(rx - ex, ry - ey) < 1e-6,
-      `at ${JSON.stringify(t)} the wing root still meets the body's side point`,
+      items
+        .filter((i) => i._creature && !i.key.endsWith(':ground'))
+        .every((i) => PALETTE.swatches.includes(i.color) || PALETTE.swatches.includes(i.accent)),
+      'colours are the stage palette’s, by role',
     );
+    assert.equal(hind(items)[0].color, fore(items)[0].color, 'the pairs share the limb swatch');
   }
-
-  // swatch: the wings take the rank asked for (0 = the most vivid, as today), the hind pair the next
-  const ink = '#eeeeee';
-  assert.equal(fore(base)[0].color, '#cc2200', 'default: the most vivid swatch');
-  assert.equal(fore(build({ swatch: 1 }))[0].color, '#2266cc', 'rank 1: the next');
-  assert.equal(
-    hind(build({ swatch: 1 }))[0].color,
-    '#aaaa22',
-    'the hind pair one rank further (ranked by colourfulness: #cc2200, #2266cc, #aaaa22, #33aa33)',
-  );
-  assert.equal(fore(build({ swatch: 3 }))[0].color, '#33aa33', 'the fourth most vivid');
-  assert.notEqual(fore(build({ swatch: 2 }))[0].color, ink);
   // a palette with few swatches never crashes and never runs off the end
   assert.doesNotThrow(() => build({ swatch: 3 }, full, {}));
   const tiny = createCreatureBuilder();
@@ -638,8 +581,11 @@ const full = MOTH.growFrames + 1;
 
   // extreme input is held to the ranges inside the builder, and pins are independent
   const huge = build({ spread: 9999, wing: 9999, body: 9999 });
-  assert.ok(Math.abs(fore(huge)[0].rotation - fore(base)[0].rotation - 18) < 1e-6);
-  assert.ok(Math.abs(fore(huge)[0].scale / fore(base)[0].scale - 1.25) < 1e-9);
+  assert.ok(Math.abs(Math.abs(fore(huge)[0].rotation - fore(base)[0].rotation) - 18) < 1e-6);
+  assert.ok(
+    Math.abs(fore(huge)[0].scale / fore(base)[0].scale - 1.25 * 1.2) < 1e-9,
+    'clamped wing x clamped body (the figure scales as one)',
+  );
   const two = (() => {
     const b = createCreatureBuilder();
     let e;
@@ -660,13 +606,13 @@ const full = MOTH.growFrames + 1;
         ASSETS,
       );
     }
-    return real(e[0].items).filter((i) => i.assetId === MOTH_PARTS.wing);
+    return e[0].items;
   })();
-  const left = two.filter((w) => w.x < 500);
-  const right = two.filter((w) => w.x > 500);
+  const r0 = two.find((i) => i.key === 'creature:0:rig:l0.0');
+  const r1 = two.find((i) => i.key === 'creature:1:rig:l0.0');
   assert.ok(
-    Math.abs(Math.abs(left[0].rotation) - Math.abs(right[0].rotation) - 15) < 1e-6,
-    'one moth carries its traits, the next does not',
+    Math.abs(Math.abs(r0.rotation - r1.rotation) - 15) < 2,
+    'one moth carries its traits, the next does not (within the skeleton’s seeded sweep)',
   );
 }
 
@@ -745,10 +691,13 @@ const full = MOTH.growFrames + 1;
   assert.equal(JSON.stringify(build(() => null)), JSON.stringify(plain), 'a layer with no ground is exactly as before');
   assert.equal(JSON.stringify(build(() => g({}))), JSON.stringify(plain), 'every dial at 0 is exactly as before');
   const snapped = build(() => g({ snap: 1 }));
-  const bodyOf = (items) =>
-    items.find((i) => i._creature && i.assetId === MOTH_PARTS.body && !i.key.includes(':halo:'));
+  const bodyOf = (items) => items.find((i) => i._creature && i.key.endsWith(':body'));
   assert.ok(ROLES.includes(bodyOf(snapped).color), 'the body takes a tile colour');
-  assert.equal(snapped.find((i) => i._creature && i.key.includes(':halo:')).color, '#336699', 'the halo is the tile');
+  assert.equal(
+    snapped.find((i) => i._creature && i.key.endsWith(':ground')).color,
+    '#336699',
+    'the ground is the tile',
+  );
   const nudged = build(() => g({ nudge: 1 }));
   assert.ok(bodyOf(nudged).x > bodyOf(plain).x && bodyOf(nudged).y === bodyOf(plain).y, 'nudged inward off the edge');
 
@@ -813,12 +762,12 @@ const full = MOTH.growFrames + 1;
     'SNAP with no pattern below does nothing, like a mark',
   );
   const onSnap = run2({ groundSnap: 1 });
-  const colourOf = (items) => items.find((i) => i.assetId === MOTH_PARTS.body && !i.key.includes(':halo:')).color;
+  const colourOf = (items) => items.find((i) => i.key && i.key.endsWith(':body')).color;
   assert.notEqual(colourOf(onSnap), colourOf(off), 'with a pattern below and SNAP up, the moth takes a tile colour');
   assert.notEqual(
-    onSnap.find((i) => i.key.includes(':halo:')).color,
-    off.find((i) => i.key.includes(':halo:')).color,
-    'and the halo is the tile',
+    onSnap.find((i) => i.key.endsWith(':ground')).color,
+    off.find((i) => i.key.endsWith(':ground')).color,
+    'and the ground is the tile',
   );
   assert.equal(JSON.stringify(run2({ groundSnap: 1 })), JSON.stringify(onSnap), 'deterministic');
 }

@@ -141,7 +141,7 @@ import { createDishFluidStage } from '../engine/dishFluidStage.mjs'; // #1997: t
 import { lifeBornItems, isLifeBorn } from '../engine/dishLifeBorn.mjs'; // #2152 slice 2 — Life births as copies of real marks
 import { fluidDuplicateItems, isFluidDuplicate } from '../engine/dishFluidDuplicates.mjs'; // one force seam slice 1b — the fluid's density as copies of real marks
 import { coverageField } from '../engine/dishLifeSeed.mjs'; // #1997: the terrain coverage the attachment's bedrock mask is derived from (the culture seed's own field)
-import { FLUID_GRID_COLS, FLUID_GRID_ROWS } from '../engine/dishFluid.mjs'; // #1997: the dish grid the bedrock mask is sampled at
+import { FLUID_GRID_COLS, FLUID_GRID_ROWS, FLUID_KERNEL_COLS, FLUID_KERNEL_ROWS } from '../engine/dishFluid.mjs'; // #1997: the dish grid the bedrock mask is sampled at; #2178 ch3: the kernel grid the fluid snapshot's state rides at
 import {
   fieldSampler,
   effectiveCoupling,
@@ -949,11 +949,10 @@ export function createLiveResolver() {
     return items;
   }
 
-  // Phase 2 S2 — skinning on: the resolver is the skeleton's standing consumer (bent wings are the moth's
-  // look, not a debug view). The builder builds each formed moth's skeleton every frame and skins the wing
-  // items over it; input.wantSkeletons (the ?debug=skeleton flag) still gates only the debug PUBLICATION
-  // downstream — the overlay reads getLastSkeletons(), which this builder now always fills for formed moths.
-  const creatures = createCreatureBuilder({ skinning: true });
+  // #2168 — the moth builder is a rig builder now: it builds each formed moth's skeleton every frame as
+  // the rig's rest shape and poses it through poseFigure; input.wantSkeletons (the ?debug=skeleton flag)
+  // gates the debug publication downstream — the overlay reads getLastSkeletons().
+  const creatures = createCreatureBuilder();
   const dishCreatures = createDishCreatureBuilder(); // #1634 slice 2: the second family's body, after the moths
   const spawnState = createCreatureSpawnState(); // #1694 slice 1: formation + spawn, owned by this resolver
   registerSpawnState(spawnState);
@@ -2761,14 +2760,17 @@ function checkDishFluidSnapshot(d) {
   for (const m of d.magnets)
     if (!m || typeof m !== 'object' || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return false;
   if (d.dial !== undefined && (!d.dial || typeof d.dial !== 'object' || Array.isArray(d.dial))) return false;
-  // the grid field itself rides the snapshot (the state rider): both phases, dish-grid sized
+  // the grid field itself rides the snapshot (the state rider): both phases, KERNEL-grid sized
+  // (#2178 channel 3 — the sim runs at 192×108, decoupled from the dish grid; a pre-slice
+  // snapshot's 96×54 state is refused by shape here, and the recorded-shape consequence was
+  // settled at publish by the PERFORMANCE_VERSION 3 → 4 clean break in performanceFile.mjs)
   if (
     !d.state ||
     typeof d.state !== 'object' ||
     !Array.isArray(d.state.u) ||
     !Array.isArray(d.state.v) ||
-    d.state.u.length !== 96 * 54 ||
-    d.state.v.length !== 96 * 54
+    d.state.u.length !== FLUID_KERNEL_COLS * FLUID_KERNEL_ROWS ||
+    d.state.v.length !== FLUID_KERNEL_COLS * FLUID_KERNEL_ROWS
   )
     return false;
   return true;

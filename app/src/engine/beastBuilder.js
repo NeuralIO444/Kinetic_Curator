@@ -44,7 +44,7 @@
 import { solvePose, evaluateGenome } from './jansenSolver.js';
 import { MEASURE_IDS, MEASURE_RANGES, JANSEN_RELATIVE } from './jansenMeasures.js';
 import { expressGenome } from './creatureGenome.js';
-import { groundTreatment } from './creature.js';
+import { groundTreatment } from './groundTreatment.mjs'; // #2168 — its own module now (creature.js's deal imports cycle back here)
 
 export const BEAST = Object.freeze({
   barAsset: 'line_solid_01', // a solid line, x∈[6,94] at y=50, stroke 4 (asset units)
