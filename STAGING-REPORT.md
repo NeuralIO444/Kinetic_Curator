@@ -64,9 +64,30 @@ What the fix build changed:
 - Repeats: dishFluid 15/15 · liveResolve.dishFluid 15/15 · dishFluidStage 15/15.
 - `npm run lint` — 0 errors (11 pre-existing warnings, unchanged from the main build, none in touched files). Prettier `--check` on every touched file — clean.
 
+## QA fix build — the stale simBackends pin (QA verdict: FINDINGS, one blocking item)
+
+QA reproduced a CI failure in both selfcheck jobs at `app/src/gl/simBackends.selfcheck.mjs` and pinned the cause exactly; confirmed locally before fixing (group B failed with `replayGate was recorded before the stamp` — actual `'js-exact'`). Group B asserted BOTH committed fixtures were pre-stamp specimens (`simLaw === undefined`). That was true of the v3 fixtures; the version-bump fix build above migrated them, and the migrated `replayGate.kcperf` legitimately carries the stamp the current recorder writes. Fixture state verified firsthand in this build (unpack + verify, no fixture touched): `replayGate` — `simLaw: 'js-exact'`, `simBackends` = the defaults (`js.gs.v1` / `js.life.v1` / `js.swarm.v1`), version 4, verifies, `simUnrunnable` empty; `creatureRepipe` — `simLaw`/`simBackends` undefined (re-enveloped only), version 4, verifies and reads as all-JS. QA's independent deep-diff had already established the stamp + version are the migrated fixture's only content changes.
+
+The re-pin, at full strength (the new pin asserts MORE about replayGate than the old one did — nothing weakened, no fixture edited):
+
+- `app/src/gl/simBackends.selfcheck.mjs` group B is split by fixture reality. **replayGate is now pinned as a STAMPED fixture**: `simLaw === 'js-exact'`, `simBackends` deep-equal `DEFAULT_SIM_BACKENDS` on the unpacked fixture itself, the fixture verifies (`ok`, `simLaw 'js-exact'`, backends deep-equal the defaults), and `simUnrunnable` is empty. **creatureRepipe remains the pre-stamp specimen**: `simLaw === undefined`, verifies, and reads as all-JS (`'js-exact'` + default backends + empty `simUnrunnable`) — the lawful-absence coverage stays alive on the fixture that still exercises it.
+- The suite header comment (the old "both committed fixtures (recorded before the stamp existed)") now describes the split accurately.
+- One mechanical consequence in group C, same migration, same repair shape: C's fail-closed door cases used `replayGate` as their base, and the two lone-key cases (`simLaw` alone / `simBackends` alone must refuse with /come together/) stopped being lone-key once the base fixture gained a lawful stamp — the patched object was simply a valid stamped performance, so nothing threw (reproduced locally after the B fix). C's base is now the same fixture with its stamp stripped (`const { simLaw, simBackends, ...base }`), restoring the exact pre-migration premise; every C assertion — both lone-key refusals, the unknown-backend refusal, the law/backends mismatch refusal, and the well-formed-stamp pass — is unchanged in text and strength.
+
+Nit (same dispatch, from QA): `app/src/engine/dishFluidStage.selfcheck.mjs` group F (external-field path) now pins what the code already did — under an external field the published `densityFine` is `null` (the external branch of `dishFluidStage.mjs` publishes at the dish grid only) and the plan carries the same null (`plan.densityFine === null`).
+
+Verification (this fix build, all in `app/`):
+
+- `simBackends` green 5× (6 post-fix runs total, all `OK (6 groups)`).
+- `dishFluidStage` green 3×.
+- Spot set, 1× each: `performanceFile` ✓ · `replayGate` ✓ (fixture replayed green, 61 checkpoints) · `creatureRepipe` ✓ (13 groups).
+- ESLint on both touched files — clean; Prettier `--check` on both touched files — clean.
+- Note: CI's manifest sweep stops at first failure, so suites after simBackends have not run in CI on this head — the PR's next CI run is the proof for those; locally the two fixed suites plus the spot set above are green.
+
 ## Files
 
 Production: `app/src/engine/dishFluid.mjs`, `app/src/engine/dishFluidStage.mjs`, `app/src/engine/dishFluidChannel.mjs`, `app/src/gl/gpuFluidHost.mjs`, `app/src/gl/liveResolve.mjs`.
 Selfchecks: `app/src/engine/dishFluid.selfcheck.mjs`, `app/src/engine/dishFluidStage.selfcheck.mjs`, `app/src/engine/dishFluidChannel.selfcheck.mjs`, `app/src/gl/gpuFluidHost.selfcheck.mjs`, `app/src/gl/liveResolve.dishFluid.selfcheck.mjs`.
 Fix build (version bump): `app/src/gl/performanceFile.mjs`, `app/src/gl/performanceFile.selfcheck.mjs`, `app/src/curator/megamindRecap.selfcheck.mjs`, `app/src/gl/liveResolve.mjs` (comment), `app/src/gl/fixtures/replayGate.kcperf` + `replayGate.PROVENANCE.md`, `app/src/gl/fixtures/creatureRepipe.kcperf` + `creatureRepipe.PROVENANCE.md`.
+QA fix build (simBackends pin): `app/src/gl/simBackends.selfcheck.mjs` (group B re-pin + header comment + group C stamp-free base), `app/src/engine/dishFluidStage.selfcheck.mjs` (group F densityFine pins). No fixtures touched.
 No CULTURE-world files, no creature files, no new selfcheck suites (no manifest change needed).

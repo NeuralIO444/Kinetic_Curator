@@ -184,6 +184,8 @@ const driveFrom = (stage, from, until, over = {}) => {
   assert.equal(s.publishedFluid.step, 321, "the host's step is the published step");
   assert.equal(s.plan.density, ext.density);
   assert.equal(s.plan.step, 321);
+  assert.equal(s.publishedFluid.densityFine, null, 'an external field publishes no fine density (dish grid only)');
+  assert.equal(s.plan.densityFine, null, 'the plan carries the same null fine density');
   assert.equal(s.snapshot().gridStep, 0, 'the JS sim never stepped: it is only the seed');
   assert.equal(s.snapshot().external, true, 'an external field is marked, not snapshotted as if it were the JS field');
   // a seek BACK on the host's step does not rebuild or step the JS sim
