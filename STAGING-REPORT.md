@@ -77,3 +77,7 @@
 - No live-browser (dev-server) check: verification used the GL harness render path (the same renderer the parity suites use), not the interactive app in a browser.
 - CI has not run on this branch (no PR opened, per instructions — the coordinator publishes).
 - The dish-creature slice of #2168 is untouched, as instructed.
+
+## Addendum — creatureCost stale declaration (coordinator, 2026-11-29)
+
+CI on head 3da27057 failed `creatureCost.selfcheck`: "creature/moth: re-measured 0.248 ms vs declared 1.18 ms — outside the sandbox band". The 1.18 ms declaration dated from the retired wardrobe/mesh moth (#1694 S2); the rig deal is genuinely ~3× cheaper, and the faster CI runner dips under the band's ÷3 floor (0.393). Remedy per the registry's own convention (declarations are measured, sandbox-labelled values): re-declared creature/moth at **0.36 ms** in `costRegistry.mjs` with provenance — five sandbox suite runs gave medians 0.356–0.389 ms (median of medians 0.362); the coordinator's five confirmation runs measured 0.371–0.398, all in band against the new declaration, whose band [0.12, 1.08] also contains the CI runner's 0.248. creature/dish untouched (still in band; combined-cap assertion holds). creatureGate re-verified green after the change; eslint + prettier clean on the touched file.
