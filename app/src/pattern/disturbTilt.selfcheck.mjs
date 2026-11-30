@@ -173,6 +173,10 @@ ok('resolver: a dish denting the ground under the pins changes what the spawn ch
       },
     },
     layoutParams: dishLp,
+    dishPins: [
+      { x: 560, y: 60 },
+      { x: 180, y: 560 },
+    ], // on ground this flock dents (QUILT 8 × 6 square tiles: tiles 4 and 33)
   });
   const a = createLiveResolver();
   const b = createLiveResolver();
@@ -180,7 +184,8 @@ ok('resolver: a dish denting the ground under the pins changes what the spawn ch
     a.resolveLayers(dishInput(f, false));
     b.resolveLayers(dishInput(f, true));
   }
-  assert.ok(b.snapshotState().patternDisturbance, 'the ground under the dish is dented');
+  const t = b.snapshotState().patternDisturbance.tracks[0];
+  assert.ok(t.level[4] > 0 || t.level[33] > 0, 'the ground under a pin is dented');
   assert.notDeepEqual(b.snapshotState().spawn, a.snapshotState().spawn, 'and the spawn channel read it');
   a.dispose();
   b.dispose();
