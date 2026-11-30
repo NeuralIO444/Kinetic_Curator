@@ -111,6 +111,7 @@ import {
   publishPatternDisturbance,
 } from '../pattern/disturbanceStage.mjs'; // #1796 slice 2a: the pattern's disturbance ledger on the stage
 import { quantizeDisturbance } from '../pattern/disturbVerbs.mjs'; // #1796 slice 2b: the dents the raster answers
+import { groundSampler } from '../pattern/disturbTilt.mjs'; // #1796 slice 3: the dents as one signal among several
 import { sanitizeFigureLook, sanitizeRig, isFigureTreeRig } from '../engine/creatureRig.js'; // #2568 slice 5: the figure gate, for the fold's standing read
 import { createGaitBreakup, checkBreakSnapshot } from '../engine/gaitBreakup.js'; // #2330: the field breaks a construct up; its gait says how
 
@@ -2339,7 +2340,12 @@ export function createLiveResolver() {
     // decisions are published for the loop to stamp on the next frame's input. On a replay this state
     // advances on the recorded inputs like every other resolver state, and cannot move the outputs:
     // the builders read the recorded decision fields, never this state.
-    lastSpawnDecisions = spawnState.observe(input, out);
+    // #1796 slice 3 — the ground's dents tilt fertility and pressure (null sampler on clean ground: the pre-slice call)
+    lastSpawnDecisions = spawnState.observe(
+      input,
+      out,
+      patternDisturbance.size ? groundSampler(patternDisturbance.ledgers(), W, H) : null,
+    );
     // #1923 Phase 2 slice D — publish this frame's background read beside the other frame facts.
     lastCouplingBackground = couplingBackgroundRead;
     // #2568 slice 5 — the birth-beat fold steps on the FINISHED frame (it reads the placed items and

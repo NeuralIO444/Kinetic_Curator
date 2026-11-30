@@ -20,6 +20,7 @@
 // fertility-field caches are NOT state: each is a pure function of (seed, seedOffsets, W, H), dropped on
 // restore and rebuilt on the next observe, like the resolver's own derived caches.
 import { createFormationTracker, fertilityField, quantizeSignal } from './formation.js';
+import { tiltFertility, tiltPressure } from '../pattern/disturbTilt.mjs'; // #1796 slice 3
 import { pinPressures } from './dishPressure.js';
 import { sanitizePins } from './dishPins.js';
 import { createLimbTracker } from './limbs.js';
@@ -114,6 +115,9 @@ export function createCreatureSpawnState() {
   let hosted = [];
   let latest = Object.freeze({ states: [], band: null });
   let field = null; // the formation half's fertility field (derived cache — never snapshotted)
+  // #1796 slice 3 — the frame's ground sampler ((x, y) → dent 0..1), or null when no pattern ground is dented. Set by
+  // observe() for its one frame only; the facade paths never carry one. Not state: a function of the frame.
+  let groundNow = null;
   let fieldKey = '';
   // the spawn half (spawnLive's steady homes)
   let homes = []; // [{ x, y, age }]
@@ -160,9 +164,15 @@ export function createCreatureSpawnState() {
         field = fertilityField(input.seed, input.seedOffsets, W, H);
         fieldKey = key;
       }
-      attraction = pins.map((p) => quantizeSignal(field.at(p.x, p.y)));
+      // #1796 slice 3 — trampled ground tilts fertility down (one signal among several, never a veto)
+      attraction = pins.map((p) =>
+        quantizeSignal(groundNow ? tiltFertility(field.at(p.x, p.y), groundNow(p.x, p.y)) : field.at(p.x, p.y)),
+      );
     }
-    const density = pinPressures(pins, output, W, H).map(quantizeSignal);
+    // #1796 slice 3 — and tilts pressure up: the ground remembers the crowd
+    const density = pinPressures(pins, output, W, H).map((v, i) =>
+      quantizeSignal(groundNow ? tiltPressure(v, groundNow(pins[i].x, pins[i].y)) : v),
+    );
     const u = { pins, attraction, density, band };
     const r = formationTracker.update(u);
     latest = Object.freeze({
@@ -271,11 +281,14 @@ export function createCreatureSpawnState() {
           spawnField = fertilityField(input.seed, input.seedOffsets, W, H).at;
           spawnFieldKey = k;
         }
+        const probe = spawnField;
+        const ground = groundNow;
         const next = chooseHomes({
           count: want,
           existing: homes,
           marks: marksOf(output),
-          field: spawnField,
+          // #1796 slice 3 — the home probe reads the same tilted fertility the formation half does
+          field: ground ? (x, y) => tiltFertility(probe(x, y), ground(x, y)) : probe,
           band,
           canvasW: W,
           canvasH: H,
@@ -294,8 +307,9 @@ export function createCreatureSpawnState() {
      * verdicts — App's tap order. The band and the count ride the input (the loop stamps both).
      * Returns the decisions the NEXT frame's input carries.
      */
-    observe(input, output) {
+    observe(input, output, ground = null) {
       const band = input && input.band !== undefined ? input.band : null;
+      groundNow = typeof ground === 'function' ? ground : null; // #1796 slice 3
       observeFormationHalf(input, output, band);
       const changed = observeSpawnHalf(input, output, {
         // #1694 slice 2 — the citizen's pool switch folds into the count the spawn half sees:
@@ -308,6 +322,7 @@ export function createCreatureSpawnState() {
         band,
         weight: input && input.assetWeightOverrides ? input.assetWeightOverrides[CREATURE_ASSET_ID] : undefined,
       });
+      groundNow = null;
       decisions = freshDecisions(changed);
       return decisions;
     },
