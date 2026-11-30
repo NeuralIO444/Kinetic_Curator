@@ -105,6 +105,11 @@ import { constructPieceItems } from '../engine/constructStage.js'; // #2327: a c
 import { gaitStageOptionsFor } from '../engine/gaitStage.js'; // #2329: a construct's assigned gait moves its pieces
 import { createGaitBlend, checkBlendSnapshot } from '../engine/gaitBlend.js'; // #2329 follow-up: a gait swap eases over one beat
 import { createFigureBirths, checkFigureBirthsSnapshot } from '../engine/figureBirths.mjs'; // #2568 slice 5: the birth-beat fold
+import {
+  createPatternDisturbanceStage,
+  checkPatternDisturbanceSnapshot,
+  publishPatternDisturbance,
+} from '../pattern/disturbanceStage.mjs'; // #1796 slice 2a: the pattern's disturbance ledger on the stage
 import { sanitizeFigureLook, sanitizeRig, isFigureTreeRig } from '../engine/creatureRig.js'; // #2568 slice 5: the figure gate, for the fold's standing read
 import { createGaitBreakup, checkBreakSnapshot } from '../engine/gaitBreakup.js'; // #2330: the field breaks a construct up; its gait says how
 
@@ -528,6 +533,10 @@ export function createLiveResolver() {
   // each first stood. Stateful like the blend, so it rides the snapshot (an OPTIONAL key) too. The
   // gated-asset read is cached per customAssets identity (the overlayRevs pattern).
   const figureBirths = createFigureBirths();
+  // #1796 slice 2a — the pattern's disturbance ledger: one per visible PATTERN track, pressed by the frame's
+  // contact-density field, reset at phrase wrap. Stateful, so it rides the snapshot (an OPTIONAL key, present only
+  // while some ground is disturbed). Read by nothing on screen yet (slice 2b).
+  const patternDisturbance = createPatternDisturbanceStage();
   let figGateSrc = null;
   let figGateIds = new Set();
   const figureGateIdsOf = (customAssets) => {
@@ -2194,8 +2203,20 @@ export function createLiveResolver() {
     // A frame whose pass never ran (dish off, a single stratum, slow
     // render) publishes the empty field — never a stale one. The
     // shell bridges the holder to the bus (curator/dishDensityLive.js).
-    publishDishDensity(dishSession.densityTick > densityTickSeen ? dishSession.density : EMPTY_DISH_DENSITY);
+    const frameDensity = dishSession.densityTick > densityTickSeen ? dishSession.density : EMPTY_DISH_DENSITY;
+    publishDishDensity(frameDensity);
     densityTickSeen = dishSession.densityTick;
+    // #1796 slice 2a — step the pattern's disturbance ledger on the same field: every presser on the shared grid
+    // dents the ground under it; each track heals at its mode's rate; a phrase wrap resets it. No PATTERN track on
+    // stage = an empty stage (nothing kept, nothing published).
+    {
+      const patterns = [];
+      for (const e of out) if (e && e.isPattern) patterns.push({ id: e.id, pattern: e.pattern });
+      if (patterns.length || patternDisturbance.size) {
+        patternDisturbance.step(patterns, frameDensity, W, H, input.dtSec ?? 1 / 60, input.phraseWrapGen || 0);
+      }
+      publishPatternDisturbance(patternDisturbance.size ? patternDisturbance.readout() : null);
+    }
     // #1841 — publish the frame's dish-wet facts for the loop's
     // wet-frame request (getLastDishWet above): a dish is present
     // when an enrolled stratum with a contact radius sits in this
@@ -2341,6 +2362,7 @@ export function createLiveResolver() {
     gaitBreak.reset(); // #2330
     gaitBlend.reset(); // #2329 follow-up
     figureBirths.reset(); // #2568 slice 5
+    patternDisturbance.reset(); // #1796 slice 2a
   }
 
   // ── #1367 — mid-session state snapshot ─────────────────────────────────────
@@ -2370,6 +2392,7 @@ export function createLiveResolver() {
     const gaitBreakSnap = gaitBreak.snapshot(); // #2330
     const gaitBlendSnap = gaitBlend.snapshot(); // #2329 follow-up
     const figureBirthsSnap = figureBirths.snapshot(); // #2568 slice 5
+    const patternDisturbanceSnap = patternDisturbance.snapshot(); // #1796 slice 2a
     return {
       v: 1,
       W,
@@ -2403,6 +2426,7 @@ export function createLiveResolver() {
       ...(gaitBreakSnap ? { gaitBreak: gaitBreakSnap } : {}), // #2330 — OPTIONAL key on the same terms: present only while a construct is broken up
       ...(gaitBlendSnap ? { gaitBlend: gaitBlendSnap } : {}), // #2329 follow-up — OPTIONAL key on the same terms: present only while a construct wears a moving gait or eases
       ...(figureBirthsSnap ? { figureBirths: figureBirthsSnap } : {}), // #2568 slice 5 — OPTIONAL key on the same terms: present only while a figure-gated tile stands
+      ...(patternDisturbanceSnap ? { patternDisturbance: patternDisturbanceSnap } : {}), // #1796 slice 2a — OPTIONAL key on the same terms: present only while some pattern ground is disturbed
       // #2006 slice 3 — OPTIONAL key on the same terms: present only while a
       // review settle is in flight or remembered, so every other snapshot
       // is exactly what it was. The settle is presentation state; a
@@ -2493,7 +2517,10 @@ export function createLiveResolver() {
     if (snap.risoBreath !== undefined) {
       for (const [k, v] of snap.risoBreath) risoBreathByLayer.set(k, { ...v });
     }
-    densityTickSeen = snap.densityTickSeen;
+    // #1796 slice 2a — the seen mark is relative to THIS session's pass counter, which restoreDishSession does not
+    // carry (a fresh resolver's starts at 0). Restoring the old absolute mark held the published density field empty
+    // for that many frames after every restore; the snapshot's frame boundary means "this pass already seen".
+    densityTickSeen = dishSession.densityTick;
     creatures.restoreState(snap.creatures);
     dishCreatures.restoreState(snap.dishCreatures);
     // #1694 slice 1 — a pre-repipe snapshot carries no spawn state: the channel starts fresh, as a fresh
@@ -2509,6 +2536,7 @@ export function createLiveResolver() {
     gaitBreak.restore(snap.gaitBreak); // #2330 — absent (every pre-M4 snapshot) = nothing broken up, as a fresh resolver's
     gaitBlend.restore(snap.gaitBlend); // #2329 follow-up — absent = nothing worn, nothing easing, as a fresh resolver's
     figureBirths.restore(snap.figureBirths); // #2568 slice 5 — absent (every pre-slice snapshot) = no births in flight, as a fresh resolver's
+    patternDisturbance.restore(snap.patternDisturbance); // #1796 slice 2a — absent (every pre-slice snapshot, or clean ground) = clean ground, as a fresh resolver's
     // travel kinemes — a pre-travel snapshot carries no roam: every mark home, the clock unanchored (a fresh resolver's state)
     if (snap.travel !== undefined) {
       restoreTravelStore(travelStore, snap.travel.store);
@@ -2708,6 +2736,8 @@ export function checkResolverSnapshot(snap) {
   if (snap.gaitBlend !== undefined && !checkBlendSnapshot(snap.gaitBlend)) return false;
   // #2568 slice 5 — `figureBirths` is optional; when present it must be a well-formed births fold.
   if (snap.figureBirths !== undefined && !checkFigureBirthsSnapshot(snap.figureBirths)) return false;
+  // #1796 slice 2a — `patternDisturbance` is optional; when present it must be a well-formed ledger snapshot.
+  if (snap.patternDisturbance !== undefined && !checkPatternDisturbanceSnapshot(snap.patternDisturbance)) return false;
   // #1694 slice 1 — `spawn` is optional (absent in every pre-repipe snapshot); when present it must be an object.
   if (snap.spawn !== undefined && (!snap.spawn || typeof snap.spawn !== 'object' || Array.isArray(snap.spawn)))
     return false;
