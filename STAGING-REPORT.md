@@ -179,3 +179,61 @@ escalate; badge position in TapeCounter).
   judgment calls). No GOV TUNE surface for the restage constants.
 - CULTURE-owned code, creature files, and the one-writer files were
   not touched, per the dispatch exclusions.
+
+## CI e2e investigation (2026-11-29, fix investigator — PR #2583)
+
+CI e2e-smoke failed twice on this branch (persistent:
+`e2e/fx-editor-size.spec.js:43` — `.ef-tile .ef-bypass` never visible;
+`e2e/room-codec.spec.js:241`), while clean main `fa7214aa` passed the
+same evening. QA had cleared the branch on logic; runtime churn was
+unmeasured. The working hypothesis was store churn from the restage
+machinery starving DOM interactions in a loaded browser.
+
+**Method.** A Playwright route-interception probe (fake host → vite
+preview, CDP CPU throttling, a zustand subscription counting every
+store notification plus transitions of restageLevel / restageReason /
+perfClampOverride / slowRender / quality / renderScale / fps) ran
+against BOTH builds at matched throttle 6× and a 60 s window: this
+branch @ `9a4c7069` and clean main @ `fa7214aa` (separate detached
+worktree, rebuilt at the exact CI head).
+
+**A/B evidence (60 s under total collapse, fps 0.1–3.5 in-harness).**
+
+| metric | branch | main |
+|---|---|---|
+| store notifications, total | 67 | 70 |
+| notifications/sec range | 0.0–3.2 | 0.0–2.8 |
+| restageLevel transitions | 4 (0→1→2→3→4, one per 4 s dwell) | — (field does not exist) |
+| perfClampOverride writes | 3 (counts 48, 24, 12) | 2 (counts 168, 117) |
+| slowRender changes | 0 | 1 (the watchdog trip) |
+| quality / renderScale changes | 1 / 0 | 1 / 0 |
+| `running` at end | true (show keeps moving) | false (watchdog stopped it) |
+| scripted BUILD-tab click, 15 s | FAILED | FAILED (identical) |
+
+**Verdict: the branch is innocent of the churn charge; no code was
+changed.** The branch's total restage output over 60 s of sustained
+collapse is 4 level transitions + 3 clamp writes, with long stretches
+at 0.0 notifications/sec at the floor; its notification rate is
+indistinguishable from main's. There is no notification storm, no
+restage oscillation, no clamp/slowRender flap for a fix to remove —
+the unguarded setters named as suspects (`setRestageLevel`,
+`setPerfClampOverride`, `setSlowRender`) are each called at most a
+handful of times in the window, gated by the 4 s dwell, the 250 ms
+poll's shared dwell ref, and the recovery window. The interactivity
+failure reproduces identically on clean main in this harness
+(swiftshader at ~0.2 fps starves Playwright clicks on any build), so
+the probe cannot reproduce the CI delta — and the one real behavioral
+differentiator under collapse is the design itself: where main's
+watchdog stops the loop and releases the main thread, this branch, by
+the ruled design, keeps rendering. If the CI failures have a
+branch-side cause, it is that perpetual motion on a saturated runner
+(the very behavior #2536 mandates), not a defect in the machinery;
+weakening it is a design ruling, not a fix. Recommended next step if
+CI keeps failing these two specs: re-run e2e on the PR to separate
+runner load from signal, and consider the standing #655 test hook
+(`window.__KC_GOVERNOR_OFF`) for specs that never test the governor —
+a test-harness decision, out of this branch's scope.
+
+restageLadder.selfcheck re-run on the exact tree after the
+investigation: PASS (no code was touched, so the 15× fix-verification
+protocol does not apply).
