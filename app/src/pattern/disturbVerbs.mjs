@@ -15,6 +15,7 @@
 // steps (an integer 0..QUANT). Integer levels keep the frame cache key short and the pixels a pure function of it.
 // Pure: no DOM, no clock. Level 0 everywhere = no descriptor = the mode's own frame, byte for byte.
 import { parseHex } from './engine.js';
+import { tileLayout } from './disturbanceStage.mjs';
 
 /** Ledger levels are quantized to this many steps for drawing and caching (resolver side: quantizeDisturbance). */
 export const DISTURB_QUANT = 32;
@@ -88,7 +89,7 @@ export function groundRgba(pal) {
  * the first seen). SHRINK and YIELD open the ground to it — a GLYPH board on a coloured field opens to that field, not
  * to the palette's darkest swatch. Pure function of the pixels.
  */
-export function dominantRgba(px, stride = 7) {
+export function dominantRgba(px, stride = 31) {
   const counts = new Map();
   let best = px.length ? px[0] : 0xff000000;
   let bestN = 0;
@@ -113,26 +114,34 @@ function mix(c, g, k) {
   return ((c & 0xff000000) | (b << 16) | (gg << 8) | r) >>> 0;
 }
 
+/** Does this mode's verb open ground (SHRINK, YIELD) — i.e. does it need the frame's open colour? */
+export function verbOpensGround(mode) {
+  const v = DISTURB_VERB[mode] || 'sink';
+  return v === 'shrink' || v === 'yield';
+}
+
 /**
  * Draw the mode's answer into `dst` (a copy of `src`, same w × h): every dented tile is redrawn from `src` by the
  * mode's verb. `ground` is what SINK leans toward (the pattern's ground swatch); SHRINK and YIELD open to `open`
- * (the frame's visible background, dominantRgba) — defaulting to `ground`. Tiles are the ledger's grid over the buffer: cols across, square in the scene (rows × tile height,
- * the last row clipped), except GLYPH's poster grid, which spans the buffer's height in `rows`.
+ * (the frame's visible background, dominantRgba) — defaulting to `ground`.
+ * Tiles sit where the mode draws them (disturbanceStage.tileLayout — the same geometry the ledger presses through):
+ * GLYPH's centred board, square tiles from the top left elsewhere, the last row and column clipped.
  */
 export function applyDisturbVerb(dst, src, w, h, mode, d, ground, open = ground) {
   const verb = DISTURB_VERB[mode] || 'sink';
-  const tw = w / d.cols;
-  const th = mode === 'GLYPH' ? h / d.rows : tw;
+  const lay = tileLayout(mode, d.cols, d.rows, w, h);
   for (let r = 0; r < d.rows; r++) {
-    const y0 = Math.round(r * th);
-    const y1 = Math.min(h, Math.round((r + 1) * th));
+    const y0 = Math.max(0, Math.round(lay.y0 + r * lay.th));
+    const y1 = Math.min(h, Math.round(lay.y0 + (r + 1) * lay.th));
     if (y0 >= h) break;
+    if (y1 <= y0) continue;
     for (let c = 0; c < d.cols; c++) {
       const qv = d.q[r * d.cols + c];
       if (!qv) continue;
       const level = qv / DISTURB_QUANT;
-      const x0 = Math.round(c * tw);
-      const x1 = Math.min(w, Math.round((c + 1) * tw));
+      const x0 = Math.max(0, Math.round(lay.x0 + c * lay.tw));
+      const x1 = Math.min(w, Math.round(lay.x0 + (c + 1) * lay.tw));
+      if (x1 <= x0) continue;
       if (verb === 'sink') {
         const k = SINK_DEPTH * level;
         for (let y = y0; y < y1; y++) {

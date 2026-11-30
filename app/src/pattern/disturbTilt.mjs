@@ -11,7 +11,7 @@
 //
 // Both clamp to 0..1. A dent of 0 is the identity, exactly (the sampler is null when no ground is dented, and the
 // callers skip the tilt entirely, so a clean stage is the pre-slice frame bit for bit).
-import { disturbanceAt } from './disturbance.mjs';
+import { groundAt } from './disturbanceStage.mjs';
 
 /** Fertility lost at a fully dented tile. Modest: well under the formation bars' spacing. */
 export const FERTILITY_TILT = 0.15;
@@ -41,7 +41,7 @@ export function groundSampler(ledgers, W, H) {
   return (x, y) => {
     let d = 0;
     for (const l of dented) {
-      const v = disturbanceAt(l, x / W, y / H);
+      const v = groundAt(l, x, y, W, H); // through the track's own layout and rotation
       if (v > d) d = v;
     }
     return d;
