@@ -4,6 +4,7 @@ import { creatureGaitStyleOf } from '../../engine/creatureGait.mjs'; // #2475: c
 import { poolWithBirths } from '../../engine/kineticBirths.mjs'; // #2475: the stage-born creatures lock like the banked ones
 import { noteGaitAssign } from '../../curator/gaitRecord.mjs'; // #2329: a landed assignment rides the take
 import { getQualityCaps } from '../../data/quality.js';
+import { clampRestageLevel } from '../restageLadder.mjs'; // #2536: the ladder owns its lawful range
 import {
   initialEnabledAssets,
   rigFieldsFromDoc,
@@ -446,6 +447,19 @@ export const createGlobalSlice = (set, get) => ({
    */
   watchdogGraceUntil: 0,
   /**
+   * #2536 — the never-pause restage level (state/restageLadder.mjs):
+   * 0 = no restage; 1 governor shed complete, 2 nodes thinned,
+   * 3 directors simplified, 4 the skeleton floor. Perf pressure
+   * escalates this INSTEAD of tripping the watchdog — running, evolve
+   * and the Look are never written by a restage. Session-only, never
+   * serialized (a render-only overlay in the governor cuts' class).
+   * restageReason names the perf path that last escalated it
+   * ('fps-critical' | 'fps-crawl' | 'fps-stalled'), for the badge
+   * tooltip and the governor log — debugging, not a stop reason.
+   */
+  restageLevel: 0,
+  restageReason: null,
+  /**
    * RENDER FAULT (#266): a deterministic per-frame fault in the live loop
    * (frame building / rendering / presenting throwing on consecutive ticks)
    * or a deterministic atlas-bake failure. The loop sets this sticky — the
@@ -857,6 +871,19 @@ export const createGlobalSlice = (set, get) => ({
   /** #264 — lets the badge return to clean once a watchdog stop is gone.
    * #2481 — the trip's reading goes with the reason: both are the badge's. */
   clearWatchdogReason: () => set({ lastWatchdogReason: null, lastWatchdogReading: null }),
+  /** #2536 — set the restage level (clamped here to the ladder's
+   * lawful range via restageLadder.clampRestageLevel; junk reads as
+   * 0, the off direction). Never touches running, slowRender,
+   * or any authored field — the restage's overlays are applied by the
+   * governor hook through the existing cut setters. */
+  setRestageLevel: (level, reason) =>
+    set((state) => {
+      const next = clampRestageLevel(level);
+      return {
+        restageLevel: next,
+        restageReason: next > 0 ? reason || state.restageReason : null,
+      };
+    }),
   setBatchPaused: (paused) => set({ batchPaused: !!paused }),
   setPerfTier1: (on) => set({ perfTier1: !!on }),
   setFxaaShed: (on) => set({ fxaaShed: !!on }),
@@ -922,10 +949,13 @@ export const createGlobalSlice = (set, get) => ({
   /** Live-GL context health signal (#263) — one of 'ok' | 'lost' | 'restoring'. */
   setGlContext: (v) => set({ glContext: v === 'lost' ? 'lost' : v === 'restoring' ? 'restoring' : 'ok' }),
   /**
-   * Tier 2 of the watchdog (#107 §4): FPS ~ 0 sustained, or a critical
-   * render-error (top-level Shell boundary only). Unlike tier 1, this is a
-   * hard stop that does not undo itself on recovery — matches the Escape
-   * panic-key precedent, where a panic action pauses but never resumes.
+   * Tier 2 of the watchdog (#107 §4): a critical render-error (top-level
+   * Shell boundary only) or a correctness fault (accum-nan). Unlike tier 1,
+   * this is a hard stop that does not undo itself on recovery — matches the
+   * Escape panic-key precedent, where a panic action pauses but never resumes.
+   * #2536 — this is now the FAULT stop only: perf pressure (fps-critical,
+   * crawl, stall) no longer calls here; it escalates the restage ladder
+   * (state/restageLadder.mjs) and the show keeps moving.
    * Cross-slice write (evolveMode lives in davisSlice): already precedented
    * by setQuality reaching into layoutParams above.
    */

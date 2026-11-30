@@ -4,6 +4,7 @@ import { shedSummary } from '../hooks/governorCuts.js';
 import { activeFxKinds, sceneFxCost } from '../hooks/sceneCost.js';
 import { getGovernorEvents } from '../gl/governorEventLog.mjs';
 import { watchdogReadingShort, watchdogReadingLong } from '../state/watchdogLaw.mjs';
+import { restageActive, restageBadgeLabel } from '../state/restageLadder.mjs';
 import { FRAME_BUDGET_MS, isTapeFull } from '../state/tapeBudget.js';
 
 // TapeCounter — the governor's one budget readout (#295, R1 of the
@@ -56,6 +57,8 @@ export function TapeCounter() {
     renderFault: s.renderFault,
     renderFaultReason: s.renderFaultReason,
     autoQuality: s.autoQuality,
+    restageLevel: s.restageLevel,
+    restageReason: s.restageReason,
     layers: s.layers,
   }));
   const {
@@ -76,6 +79,8 @@ export function TapeCounter() {
     renderFault = false,
     renderFaultReason = null,
     autoQuality = true,
+    restageLevel = 0,
+    restageReason = null,
   } = state;
 
   const [eventLabel, setEventLabel] = useState(null);
@@ -150,6 +155,25 @@ export function TapeCounter() {
       >
         <span className="status-dot" style={{ background: 'var(--kc-ok)' }} />
         PERF PAUSED{readingShort ? ` · ${readingShort}` : ''}
+      </div>
+    );
+  }
+
+  // --- state 2.25: restage badge (#2536, ruling 5) — a quiet badge
+  // where PERF PAUSED used to be, present for the WHOLE restage. The
+  // show never paused: the governor shed, the counts thinned, the
+  // directors simplified — same scene, same Look, still moving. It
+  // sits below the two true-fault stops above (render fault, fault
+  // watchdog) and above every shed readout: while a restage stands,
+  // this is the performer's explanation for the sparser stage. ---
+  if (restageActive(restageLevel)) {
+    return (
+      <div
+        className="status-pill"
+        title={`Restaged, not paused (#2536): performance collapsed (${restageReason || 'perf pressure'}), so the instrument thinned itself — governor sheds first, node counts next, directors last. The Look is unchanged and the show is still running. It climbs back rung by rung as headroom allows.`}
+      >
+        <span className="status-dot" style={{ background: 'var(--kc-amber, #ffb020)' }} />
+        {restageBadgeLabel(restageLevel)}
       </div>
     );
   }

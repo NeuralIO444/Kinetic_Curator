@@ -36,6 +36,18 @@ const PROJECT = JSON.stringify({
 });
 
 test('FX block header tap opens the effect editor; controls stay independent', async ({ page }) => {
+  // Settle switch (Matt's 2026-11-30 ruling on the never-pause branch):
+  // the same starvation family as fx-editor-size — header taps timed
+  // out on the CI runner while the loop rendered through collapse
+  // under the never-pause law. The test-only flags hold the instrument
+  // still (__KC_TEST_SETTLE idles the render loop; __KC_GOVERNOR_OFF,
+  // #655, keeps the governor from shedding or restaging against a
+  // deliberately held loop). The choreography asserted below is
+  // unchanged.
+  await page.addInitScript(() => {
+    window.__KC_GOVERNOR_OFF = true;
+    window.__KC_TEST_SETTLE = true;
+  });
   await page.addInitScript((doc) => {
     try {
       localStorage.setItem('kc:project:v1', doc);

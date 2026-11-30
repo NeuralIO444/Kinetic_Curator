@@ -119,6 +119,7 @@ node src/state/firewall.selfcheck.mjs
 node src/state/personaUndo.selfcheck.mjs
 node src/state/quarantine.selfcheck.mjs
 node src/state/watchdog.selfcheck.mjs
+node src/state/restageLadder.selfcheck.mjs
 node src/state/watchdogLaw.selfcheck.mjs
 node src/state/governorThresholds.selfcheck.mjs
 node src/state/budgetCeiling.selfcheck.mjs
