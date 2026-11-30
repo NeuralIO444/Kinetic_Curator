@@ -109,6 +109,7 @@ import {
   createPatternDisturbanceStage,
   checkPatternDisturbanceSnapshot,
   publishPatternDisturbance,
+  handPoints,
 } from '../pattern/disturbanceStage.mjs'; // #1796 slice 2a: the pattern's disturbance ledger on the stage
 import { quantizeDisturbance } from '../pattern/disturbVerbs.mjs'; // #1796 slice 2b: the dents the raster answers
 import { groundSampler } from '../pattern/disturbTilt.mjs'; // #1796 slice 3: the dents as one signal among several
@@ -2224,6 +2225,9 @@ export function createLiveResolver() {
           H,
           input.slowRender ? 0 : (input.dtSec ?? 1 / 60),
           input.phraseWrapGen || 0,
+          // #1796 slice 4 — the performer's hand (pointer / touch attractor) presses through the same door; a held
+          // frame accounts no time, so its press is moot there
+          handPoints(input.attractor, W, H),
         );
       }
       publishPatternDisturbance(patternDisturbance.size ? patternDisturbance.readout() : null);

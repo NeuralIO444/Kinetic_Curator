@@ -38,9 +38,10 @@ contact, answers back, and recovers.
 
 | Slice | What | Status |
 |---|---|---|
-| 1 | The disturbance ledger: one press door (bodies via the density field, the hand), per-mode recovery, both clocks, replay hash. Pure, unwired. `app/src/pattern/disturbance.mjs` | this PR |
-| 2 | Wire the ledger into the resolve (tile grid from each pattern layer's real geometry, wrap from `phraseWrapGen`, recorded in takes) and give each mode its reaction verb on screen | next |
-| 3 | Disturbance joins the dish's signals as one input among several (fertility, pressure, material reaction) — tilts, never vetoes | after 2 |
-| 4 | The hand's press, once a live hand source exists on the stage (#2153 builds the hand dish-side) | when the hand lands |
+| 1 | The disturbance ledger: one press door (bodies via the density field, the hand), per-mode recovery, both clocks, replay hash. Pure, unwired. `app/src/pattern/disturbance.mjs` | #2586 |
+| 2a | Wire the ledger into the resolve (tile grid from each track's geometry, wrap from `phraseWrapGen`, snapshot) | #2587 |
+| 2b | Each mode's answer on screen: SINK (QUILT/BLOCKS/REWRITE), SHRINK (GLYPH/TIDES/PICTURE), YIELD (FIELD) | built |
+| 3 | Disturbance tilts fertility (down) and pin pressure (up) — bounded nudges, never a veto. The band's *material reaction* has no signal in the code yet; open for Matt | built |
+| 4 | The hand: the stage's pointer / touch attractor presses through the same door at a reduced weight; #2153's finger painting lands on the same door | built |
 
 "Loop wrap" in ruling 3 is read as the phrase wrap (`phraseWrapGen`), the stage's existing loop boundary.

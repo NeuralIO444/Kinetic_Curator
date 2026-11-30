@@ -12,6 +12,8 @@ import {
   checkPatternDisturbanceSnapshot,
   getPatternDisturbance,
   LEDGER_MAX_TILES,
+  HAND_PRESS_WEIGHT,
+  handPoints,
 } from './disturbanceStage.mjs';
 import { buildDishDensity, EMPTY_DISH_DENSITY, DISH_DENSITY_SATURATE, getDishDensity } from '../engine/dishDensity.mjs';
 import { glyphGrid } from './engine.js';
@@ -273,6 +275,31 @@ ok('resolver: a held frame (slowRender) neither dents nor heals the ground', () 
   const before = r.snapshotState().patternDisturbance;
   for (let f = 60; f < 70; f++) r.resolveLayers({ ...input(f), slowRender: true });
   assert.deepEqual(r.snapshotState().patternDisturbance, before);
+  r.dispose();
+});
+
+ok('hand: the attractor becomes one press point at HAND_PRESS_WEIGHT; no hand = no point', () => {
+  assert.deepEqual(handPoints({ x: 250, y: 175 }, W, H), [{ x: 0.25, y: 0.25, weight: HAND_PRESS_WEIGHT }]);
+  for (const bad of [null, undefined, { x: NaN, y: 1 }, { x: 1 }]) assert.equal(handPoints(bad, W, H), null);
+  assert.equal(handPoints({ x: 1, y: 1 }, 0, H), null);
+});
+
+ok('resolver: the performer’s hand dents the ground with no dish at all, and the dent heals once it leaves', () => {
+  const r = createLiveResolver();
+  const noDish = (f, attractor) => ({
+    ...input(f, { pattern: true }),
+    layers: [L('lyr-a'), L('pat', { type: 'pattern', pattern: { ...defaultPattern('QUILT', 7), density: 8 } })],
+    layerSnapshots: {},
+    layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'grid', count: 20 },
+    attractor,
+  });
+  for (let f = 0; f < 60; f++) r.resolveLayers(noDish(f, { x: 60, y: 60 }));
+  const dented = getPatternDisturbance()[0];
+  assert.ok(Math.abs(dented.max - Math.min(1, 2 * HAND_PRESS_WEIGHT)) < 1e-3, `one second of hand (max ${dented.max})`);
+  const ledger = r.snapshotState().patternDisturbance.tracks[0];
+  assert.equal(ledger.level.filter((v) => v > 0).length, 1, 'only the tile under the hand');
+  for (let f = 60; f < 90; f++) r.resolveLayers(noDish(f, null));
+  assert.ok(getPatternDisturbance()[0].max < dented.max, 'heals once the hand leaves');
   r.dispose();
 });
 

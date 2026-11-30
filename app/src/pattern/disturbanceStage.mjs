@@ -22,6 +22,7 @@ import {
   createPatternDisturbance,
   createPress,
   addDensityPress,
+  addHandPress,
   stepPatternDisturbance,
   meanDisturbance,
 } from './disturbance.mjs';
@@ -30,6 +31,19 @@ import { tidesCols } from './tides.js';
 import { rewriteCols } from './rewrite.js';
 import { blocksCols } from './blocks.js';
 import { pictureCols } from './picture.js';
+
+/**
+ * #1796 slice 4 — the hand's press weight. The stage's hand today is the performer's pointer / touch (the input's
+ * `attractor`, recorded in takes); a full-weight hand would flatten a tile in half a second of hovering, so it presses
+ * at this share. MediaPipe finger painting (#2153) lands on the same door when it arrives.
+ */
+export const HAND_PRESS_WEIGHT = 0.35;
+
+/** The input's attractor as hand press points (normalized), or null when there is no hand on the stage. */
+export function handPoints(attractor, W, H) {
+  if (!attractor || !Number.isFinite(attractor.x) || !Number.isFinite(attractor.y) || !(W > 0) || !(H > 0)) return null;
+  return [{ x: attractor.x / W, y: attractor.y / H, weight: HAND_PRESS_WEIGHT }];
+}
 
 /** Ledger grids are capped at this many tiles across / down (the cost ceiling; the densest modes sit under it). */
 export const LEDGER_MAX_TILES = 64;
@@ -106,8 +120,9 @@ export function createPatternDisturbanceStage() {
    * @param W, H      the stage size the density field's coordinates are in
    * @param dtSec     the frame's dt (input.dtSec)
    * @param wrapGen   the frame's phrase wrap generation (input.phraseWrapGen)
+   * @param hand      #1796 slice 4: hand press points [{x, y, weight}] in normalized stage coordinates, or null
    */
-  function step(patterns, density, W, H, dtSec, wrapGen) {
+  function step(patterns, density, W, H, dtSec, wrapGen, hand = null) {
     const seen = new Set();
     const gen = wrapGen | 0;
     let press = null;
@@ -127,6 +142,7 @@ export function createPatternDisturbanceStage() {
       if (!press || press.key !== gridKey) {
         press = { key: gridKey, buf: createPress(t.ledger) };
         addDensityPress(press.buf, grid.cols, grid.rows, density, W, H);
+        if (hand) addHandPress(press.buf, grid.cols, grid.rows, hand); // one door: the hand dents like anything else
       }
       stepPatternDisturbance(t.ledger, press.buf, dtSec, t.mode, gen);
     }
