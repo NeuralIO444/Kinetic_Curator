@@ -309,21 +309,24 @@ export function createCreatureSpawnState() {
      */
     observe(input, output, ground = null) {
       const band = input && input.band !== undefined ? input.band : null;
-      groundNow = typeof ground === 'function' ? ground : null; // #1796 slice 3
-      observeFormationHalf(input, output, band);
-      const changed = observeSpawnHalf(input, output, {
-        // #1694 slice 2 — the citizen's pool switch folds into the count the spawn half sees:
-        // citizen off reads as a count of 0 (the population and its homes clear, exactly as
-        // dialing the count to 0 does), and the citizen's pool weight rides to the home choice.
-        // An input that never mentions the citizen (every pre-slice take, the gate fixture)
-        // reads enabled and unweighted — this frame logic is then unchanged.
-        count: creatureEnabled(input) ? input && input.creatureCount : 0,
-        formed: latest.states.map((s) => !!(s && s.formed)),
-        band,
-        weight: input && input.assetWeightOverrides ? input.assetWeightOverrides[CREATURE_ASSET_ID] : undefined,
-      });
-      groundNow = null;
-      decisions = freshDecisions(changed);
+      groundNow = typeof ground === 'function' ? ground : null; // #1796 slice 3 — this frame only
+      try {
+        observeFormationHalf(input, output, band);
+        const changed = observeSpawnHalf(input, output, {
+          // #1694 slice 2 — the citizen's pool switch folds into the count the spawn half sees:
+          // citizen off reads as a count of 0 (the population and its homes clear, exactly as
+          // dialing the count to 0 does), and the citizen's pool weight rides to the home choice.
+          // An input that never mentions the citizen (every pre-slice take, the gate fixture)
+          // reads enabled and unweighted — this frame logic is then unchanged.
+          count: creatureEnabled(input) ? input && input.creatureCount : 0,
+          formed: latest.states.map((s) => !!(s && s.formed)),
+          band,
+          weight: input && input.assetWeightOverrides ? input.assetWeightOverrides[CREATURE_ASSET_ID] : undefined,
+        });
+        decisions = freshDecisions(changed);
+      } finally {
+        groundNow = null;
+      }
       return decisions;
     },
     /** The facade path (formationLive.observeFormation): the formation half only, band resolved by the caller. */

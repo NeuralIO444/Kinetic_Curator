@@ -13,10 +13,15 @@
 // callers skip the tilt entirely, so a clean stage is the pre-slice frame bit for bit).
 import { groundAt } from './disturbanceStage.mjs';
 
-/** Fertility lost at a fully dented tile. Modest: well under the formation bars' spacing. */
-export const FERTILITY_TILT = 0.15;
-/** Pressure added at a fully dented tile. */
-export const PRESSURE_TILT = 0.15;
+/**
+ * Fertility lost at a fully dented tile. Kept at the narrowest gap between the formation bands' fertility bars
+ * (curator/formation.js: 0.47 / 0.55 / 0.61 — gaps 0.08 and 0.06), so a full dent moves a pin by at most one band's
+ * worth of fertility: it tilts which marginal ground forms, it never closes the dish (an independent review measured
+ * 0.15 leaving only ~3% of the dish formable in TIGHTEN — near a veto).
+ */
+export const FERTILITY_TILT = 0.06;
+/** Pressure added at a fully dented tile (the same modest share). */
+export const PRESSURE_TILT = 0.06;
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
