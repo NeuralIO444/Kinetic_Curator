@@ -16,7 +16,7 @@
 // recorded take replays the same moth.
 import { buildSkeleton, transformSkeleton, MOTH_SKELETON_PLAN } from './skeleton.js';
 import { mothRigFromSkeleton, poseMothRig, mothRigShed, MOTH_GROUND_ASSET } from './mothRig.mjs';
-import { dealPart, dealBodyPart, davisFitOf, figureInkFamily, partFillFor } from './creatureRig.js';
+import { dealPart, dealBodyPart, davisFitOf, figureInkFamily, partFillFor, LONG_BAR } from './creatureRig.js';
 import { creaturePose } from './creaturePose.js';
 import { glitchFrame, applyGlitch } from './glitch.js';
 import { attachPointsFor } from './autoAttach.js';
@@ -177,7 +177,7 @@ export function createCreatureBuilder() {
   let driveFor = null; // #1838 — the trail grid the cached combined drive field was derived from
   let driveKey = null; // the (ember, fresh) weights that field was built with — the field carries them
   let driveCached = null; // the cached combined trail-drive field (fresh pole declared only)
-  const outfitCache = new Map(); // #2168 — dealt outfits by (seed, hand, pile signature); the deal is pure, a standing stage is dealt once
+  const outfitCache = new Map(); // #2168 — dealt outfits by (seed, hand, pile signature, rig signature); the deal is pure, a standing stage is dealt once
   let wingBeat = null; // #1469 — the last appended frame's wing beat as 0..1 openness; null when no moth was appended
   let frameSkeletons = []; // Phase 2 S1 — the last appended frame's skeletons (world space), per pin; null where unformed
   let framePoses = []; // Phase 2 S5 — the last appended frame's band poses (engine/creaturePose.js), per pin; null where unformed or bandless
@@ -224,10 +224,18 @@ export function createCreatureBuilder() {
       const stagePile = [
         ...new Set(top.items.filter((it) => it && !it._creature && it.assetId).map((it) => String(it.assetId))),
       ].sort();
-      // #2168 — the deal is a pure function of (seed, hand, pile): cache each moth's dealt outfit by
-      // pile signature so a standing stage is dealt once, not re-dealt every frame (the wardrobe it
-      // replaces cost nothing per frame; creatureCost holds the builder to its declared tier).
+      // #2168 — the deal is a pure function of (seed, hand, pile, rig): cache each moth's dealt outfit
+      // by pile signature AND rig signature so a standing stage is dealt once, not re-dealt every frame
+      // (the wardrobe it replaces cost nothing per frame; creatureCost holds the builder to its declared
+      // tier). The rig signature is load-bearing, not decoration: dealPart reads the bone itself — its
+      // id carries role / chain / depth, and partWeight's long-bar gate (creatureRig LONG_BAR) reads
+      // whether the bone's length reaches the bar — so an outfit dealt for one bone set is NOT the
+      // outfit another bone set is dealt. The pile alone standing while the rig changes (a second pair
+      // growing in adds the hind bones; a pose shift moves a bone across the long-bar line) must miss
+      // the cache and re-deal, or the new bones wear nothing and the flipped bones wear a stale pick.
       const pileSig = (pile) => pile.join(',');
+      const rigSig = (rig) =>
+        rig ? rig.bones.map((bn) => `${bn.id}${(Number(bn.len) || 0) >= LONG_BAR ? '~L' : ''}`).join(',') : '';
       const pile = stagePile.length ? stagePile : [MOTH_PARTS.body, MOTH_PARTS.wing];
       const roleDeal = { fitOf: mothFitOf };
       const bodyPoints = pointsOf(pool, input.assetAttach, MOTH_PARTS.body);
@@ -427,7 +435,7 @@ export function createCreatureBuilder() {
         const hand = `m${i}`;
         // #2168 — this moth's dealt outfit (body + one part per rig bone), from the cache when the
         // stage that deals it has not changed.
-        const dealKey = `${input.seed}|${hand}|${pileSig(pile)}`;
+        const dealKey = `${input.seed}|${hand}|${pileSig(pile)}|${rigSig(rig)}`;
         let dealt = outfitCache.get(dealKey);
         if (!dealt) {
           const partIds = new Map();
