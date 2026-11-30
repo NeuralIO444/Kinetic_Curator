@@ -230,6 +230,7 @@ const input = (f, dish = true) => ({
   mixSeconds: 0,
   canvasW: 1000,
   canvasH: 700,
+  patternGround: true,
 });
 
 ok('resolver: a dish under a PATTERN track puts the dents on its entry; no dish = no descriptor', () => {
