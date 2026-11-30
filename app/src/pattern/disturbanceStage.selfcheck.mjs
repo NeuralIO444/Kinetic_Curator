@@ -350,7 +350,7 @@ ok('hand: the attractor becomes one press point at HAND_PRESS_WEIGHT; no hand = 
   for (const bad of [null, undefined, { x: NaN, y: 1 }, { x: 1 }]) assert.equal(handPoints(bad), null);
 });
 
-ok('resolver: the performer’s hand dents the ground with no dish at all, and the dent heals once it leaves', () => {
+ok('resolver: a MOVING hand dents the ground with no dish at all; a parked one does not; the dent heals', () => {
   const r = createLiveResolver();
   const noDish = (f, attractor) => ({
     ...input(f, { pattern: true }),
@@ -359,23 +359,49 @@ ok('resolver: the performer’s hand dents the ground with no dish at all, and t
     layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'grid', count: 20 },
     attractor,
   });
-  for (let f = 0; f < 60; f++) r.resolveLayers(noDish(f, { x: 60, y: 60 }));
+  // parked: a pointer resting over the stage presses nothing
+  for (let f = 0; f < 30; f++) r.resolveLayers(noDish(f, { x: 60, y: 60 }));
+  assert.equal(getPatternDisturbance()[0].max, 0, 'a parked hand rests above the ground');
+  // moving inside one tile: one second of a moving hand = 2 × HAND_PRESS_WEIGHT on that tile only
+  for (let f = 30; f < 90; f++) r.resolveLayers(noDish(f, { x: 60 + (f % 2) * 3, y: 60 }));
   const dented = getPatternDisturbance()[0];
-  assert.ok(Math.abs(dented.max - Math.min(1, 2 * HAND_PRESS_WEIGHT)) < 1e-3, `one second of hand (max ${dented.max})`);
-  const ledger = r.snapshotState().patternDisturbance.tracks[0];
-  assert.equal(ledger.level.filter((v) => v > 0).length, 1, 'only the tile under the hand');
-  for (let f = 60; f < 90; f++) r.resolveLayers(noDish(f, null));
+  // frame 30 sits where the parked hand was (no move), so 59 of the 60 frames press
+  const want = Math.min(1, 2 * HAND_PRESS_WEIGHT * (59 / 60));
+  assert.ok(Math.abs(dented.max - want) < 1e-3, `a second of moving hand (max ${dented.max})`);
+  assert.equal(r.snapshotState().patternDisturbance.tracks[0].level.filter((v) => v > 0).length, 1);
+  for (let f = 90; f < 120; f++) r.resolveLayers(noDish(f, null));
   assert.ok(getPatternDisturbance()[0].max < dented.max, 'heals once the hand leaves');
   r.dispose();
 });
+
 ok(
-  'resolver: a frame without the patternGround stamp (an older take) keeps clean ground — nothing kept, nothing published',
+  'replay with dents: dish + moving hand + pins — a session restored mid-dent continues bit-identically (ledger, hand, spawn)',
   () => {
-    const r = createLiveResolver();
-    for (let f = 0; f < 60; f++) r.resolveLayers({ ...input(f), patternGround: undefined });
-    assert.equal(getPatternDisturbance(), null);
-    assert.equal(r.snapshotState().patternDisturbance, undefined);
-    r.dispose();
+    const frame = (f) => ({
+      ...input(f),
+      attractor: { x: 300 + 200 * Math.sin(f / 9), y: 250 + 120 * Math.cos(f / 13) },
+      dishPins: [
+        { x: 560, y: 60 },
+        { x: 300, y: 250 },
+      ],
+      creatureCount: 2,
+    });
+    const control = createLiveResolver();
+    for (let f = 0; f < 80; f++) control.resolveLayers(frame(f));
+    const want = control.snapshotState();
+    control.dispose();
+    const b = createLiveResolver();
+    for (let f = 0; f < 40; f++) b.resolveLayers(frame(f));
+    const mid = JSON.parse(JSON.stringify(b.snapshotState()));
+    b.dispose();
+    assert.ok(mid.patternDisturbance && mid.patternDisturbance.hand, 'the snapshot lands mid-dent with a hand');
+    const c = createLiveResolver();
+    assert.equal(c.restoreState(mid), true);
+    for (let f = 40; f < 80; f++) c.resolveLayers(frame(f));
+    const got = c.snapshotState();
+    assert.deepEqual(got.patternDisturbance, want.patternDisturbance);
+    assert.deepEqual(got.spawn, want.spawn);
+    c.dispose();
   },
 );
 
