@@ -14,12 +14,22 @@
 //      the glyph moves only when the published selection actually changes;
 //   5. the wiring, by source pin (the repo's idiom for JSX surfaces): the footer renders the
 //      indicator beside the micro-buttons, the component reads the real gate + the real status,
-//      and both tab owners honour the panel request.
+//      and both tab owners honour the panel request;
+//   6. #2506: the Rules button is permanent — the footer cluster holds R before AND after a
+//      connect (R alone on the rules; R beside O / A while a model answers), the R title names
+//      the actual connection state in both states, and a connect republishes mind:status on the
+//      link's own event, with no bar in between — the description cannot sit stale while paused.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { backendRoute, indicatorBackend, indicatorFor } from './backendIndicator.mjs';
+import {
+  backendRoute,
+  footerIndicatorsFor,
+  indicatorBackend,
+  indicatorFor,
+  rulesIndicatorFor,
+} from './backendIndicator.mjs';
 import { createMindChain, createOllamaModel } from './megamindVoiceLive.js';
 import { getMindStatus, startMind } from './mindLive.js';
 import { consumeDevTabRequest, onDevPanelRequest, requestDevPanel } from '../panels/devTabs.mjs';
@@ -136,6 +146,72 @@ await ok('strings: no status yet is rules; a bare status never prints a placehol
   );
 });
 
+// ── 1b. #2506: Rules reachable in both states, its description true in both states ──────────────────
+await ok('rules button: permanent R, and its title names the actual connection state', () => {
+  const ollama = { available: true, backend: 'ollama', model: 'qwen3-vl:8b-instruct', tier: 'A' };
+  // before connect: the R alone, exactly the ruled rules string
+  assert.deepEqual(rulesIndicatorFor({ available: false, backend: 'rules' }, true), {
+    backend: 'rules',
+    glyph: 'R',
+    title: 'Rules — no model linked — click to open the MEGAMIND tab',
+  });
+  assert.deepEqual(rulesIndicatorFor(null, false), {
+    backend: 'rules',
+    glyph: 'R',
+    title: 'Rules — no model linked — click to open the Settings Dev mode toggle',
+  });
+  // after connect: the same R, its description now naming the live link — never "no model linked"
+  assert.deepEqual(rulesIndicatorFor(ollama, true), {
+    backend: 'rules',
+    glyph: 'R',
+    title: 'Rules — Ollama · qwen3-vl:8b-instruct · tier A linked — click to open the MEGAMIND tab',
+  });
+  assert.equal(
+    rulesIndicatorFor(ollama, false).title,
+    'Rules — Ollama · qwen3-vl:8b-instruct · tier A linked — click to open the Settings Dev mode toggle',
+  );
+  assert.equal(
+    rulesIndicatorFor({ available: true, backend: 'apple' }, true).title,
+    'Rules — Apple Intelligence linked — click to open the MEGAMIND tab',
+  );
+  assert.equal(
+    rulesIndicatorFor({ available: true, backend: 'ollama' }, true).title,
+    'Rules — Ollama linked — click to open the MEGAMIND tab',
+    'a bare status degrades honestly: no model/tier segment is invented for the R either',
+  );
+});
+
+await ok('footer cluster: R before AND after connect — connecting adds the letter, never removes R', () => {
+  const ollama = { available: true, backend: 'ollama', model: 'qwen3-vl:8b-instruct', tier: 'A' };
+  assert.deepEqual(footerIndicatorsFor({ available: false, backend: 'rules' }, true), [
+    { kind: 'rules', backend: 'rules', glyph: 'R', title: 'Rules — no model linked — click to open the MEGAMIND tab' },
+  ]);
+  assert.deepEqual(
+    footerIndicatorsFor(null, true).map((b) => b.glyph),
+    ['R'],
+    'no status yet: the boot footer is R alone',
+  );
+  assert.deepEqual(footerIndicatorsFor(ollama, true), [
+    {
+      kind: 'rules',
+      backend: 'rules',
+      glyph: 'R',
+      title: 'Rules — Ollama · qwen3-vl:8b-instruct · tier A linked — click to open the MEGAMIND tab',
+    },
+    {
+      kind: 'backend',
+      backend: 'ollama',
+      glyph: 'O',
+      title: 'Ollama · qwen3-vl:8b-instruct · tier A — click to open the MEGAMIND tab',
+    },
+  ]);
+  assert.deepEqual(
+    footerIndicatorsFor({ available: true, backend: 'apple' }, true).map((b) => b.glyph),
+    ['R', 'A'],
+    'Apple answering: R stays, A joins it',
+  );
+});
+
 // ── 2. the click route + the request channel ────────────────────────────────────────────────────────
 await ok('route: MEGAMIND when the panel is reachable, Settings when it is not; the channel carries the tab', () => {
   assert.equal(backendRoute(true), 'megamind');
@@ -203,6 +279,63 @@ await ok(
     assert.deepEqual(statuses.at(-1), { available: false, backend: 'rules' });
     assert.equal(indicatorFor(statuses.at(-1), true).glyph, 'R');
     assert.deepEqual(getMindStatus(), { available: false, backend: 'rules' });
+    stop();
+    off();
+    clearPending();
+  },
+);
+
+// ── 3b. #2506: the link event republishes — the description follows the connect, no bar needed ─────
+await ok(
+  'link event: connect republishes mind:status at once (paused or not); disconnect returns it to rules',
+  async () => {
+    clearPending();
+    setCapabilities(null);
+    const ollama = createOllamaModel({
+      fetchImpl: answeringFetch,
+      getRecord: getCapabilities,
+      subscribe: () => () => {},
+    });
+    const chain = createMindChain(appleDownStub, ollama);
+    const statuses = [];
+    const off = on(Events.MIND_STATUS, (p) => statuses.push(p));
+    const stop = startMind({
+      model: chain,
+      getSnapshot: () => ({ room: { lois: 'VIBE', davis: 'FLOW' } }),
+      getSeed: () => 9,
+    });
+    assert.deepEqual(statuses[0], { available: false, backend: 'rules' });
+    assert.deepEqual(
+      footerIndicatorsFor(getMindStatus(), true).map((b) => b.glyph),
+      ['R'],
+    );
+    // the connect lands the way the real link lands it: registry first, then the link event.
+    // No CLOCK_BAR is emitted anywhere in this test — the loop may be paused; the status must still move.
+    setCapabilities(rec());
+    emit(Events.MEGAMIND_LINK, { connected: true, model: 'qwen3-vl:8b-instruct', tier: 'A' });
+    assert.deepEqual(statuses.at(-1), { available: true, backend: 'ollama', model: 'qwen3-vl:8b-instruct', tier: 'A' });
+    assert.deepEqual(getMindStatus(), statuses.at(-1), 'a footer (re)read after connect names the link, not the rules');
+    const cluster = footerIndicatorsFor(getMindStatus(), true);
+    assert.deepEqual(
+      cluster.map((b) => b.glyph),
+      ['R', 'O'],
+      'Rules is still in the footer after connect',
+    );
+    assert.equal(
+      cluster[0].title,
+      'Rules — Ollama · qwen3-vl:8b-instruct · tier A linked — click to open the MEGAMIND tab',
+      "the R's description reflects the actual connection state",
+    );
+    const published = statuses.length;
+    emit(Events.MEGAMIND_LINK, { connected: true, model: 'qwen3-vl:8b-instruct', tier: 'A' });
+    assert.equal(statuses.length, published, 'a link event that moves nothing republishes nothing');
+    setCapabilities(null);
+    emit(Events.MEGAMIND_LINK, { connected: false });
+    assert.deepEqual(statuses.at(-1), { available: false, backend: 'rules' });
+    assert.deepEqual(
+      footerIndicatorsFor(getMindStatus(), true).map((b) => b.glyph),
+      ['R'],
+    );
     stop();
     off();
     clearPending();
@@ -331,6 +464,15 @@ await ok('wiring: footer placement, the real gate + status in the component, bot
   assert.ok(comp.includes('devPanelAvailable()'), 'the click gate is the #2077 runtime gate itself, not a local guess');
   assert.ok(comp.includes("requestDevPanel('megamind')"), 'the panel route asks for the DEV panel at the MEGAMIND tab');
   assert.ok(comp.includes('backendRoute('), 'the destination is decided by the pinned route function');
+  assert.ok(
+    comp.includes('footerIndicatorsFor('),
+    '#2506: the component renders the pinned footer cluster (permanent R + backend letter)',
+  );
+  const mind = src('src/curator/mindLive.js');
+  assert.ok(
+    mind.includes('on(Events.MEGAMIND_LINK'),
+    '#2506: the mind republishes its status on the link event, not only on bars',
+  );
   assert.ok(comp.includes('micro-btn'), 'the indicator wears the neighbouring micro-button dress');
   assert.ok(!/emoji|🦙|🍎/i.test(comp), 'no emoji: the glyph ruling is letters only');
   const shell = src('src/composition/Shell.jsx');
