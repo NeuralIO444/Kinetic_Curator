@@ -37,7 +37,28 @@ ok('tilts: identity at no dent; bounded, clamped nudges otherwise', () => {
 ok('never a veto: ground rich enough clears every band’s fertility bar even fully dented', () => {
   const highestBar = Math.max(...Object.values(FORM_THRESHOLDS).map((t) => t.attraction));
   assert.ok(tiltFertility(1, 1) > highestBar, 'the richest ground still forms in the strictest band');
-  assert.ok(FERTILITY_TILT <= 0.2 && PRESSURE_TILT <= 0.2, 'tilts stay nudges');
+  const bars = Object.values(FORM_THRESHOLDS)
+    .map((t) => t.attraction)
+    .sort((a, b) => a - b);
+  const narrowest = Math.min(...bars.slice(1).map((b, i) => b - bars[i]));
+  assert.ok(FERTILITY_TILT <= narrowest + 1e-9, 'a full dent moves fertility by at most the narrowest band gap');
+  // measured: across seeds, a fully dented dish keeps a real share of formable ground in every band
+  for (const t of Object.values(FORM_THRESHOLDS)) {
+    let clean = 0;
+    let dented = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const f = fertilityField(seed * 7919, null, 1000, 700);
+      for (let i = 0; i < 400; i++) {
+        const v = f.at(((i * 37) % 100) * 10 + 5, Math.floor(i / 100) * 170 + 30 + ((i * 13) % 50));
+        if (v > t.attraction) clean++;
+        if (tiltFertility(v, 1) > t.attraction) dented++;
+      }
+    }
+    assert.ok(
+      dented > clean * 0.4,
+      `band bar ${t.attraction}: a full dent keeps ${dented}/${clean} of the formable ground`,
+    );
+  }
 });
 
 ok('sampler: null on clean ground; the deepest dent across tracks otherwise', () => {
