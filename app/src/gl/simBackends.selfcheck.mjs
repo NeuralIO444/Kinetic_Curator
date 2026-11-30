@@ -1,8 +1,9 @@
 // node src/gl/simBackends.selfcheck.mjs
 // K1 slice 1 (#2186, K0 R1/R4): the sim stamp in a take.
 //   A the pure module: the law follows the backends; a malformed or inconsistent stamp is refused; absent is lawful
-//   B a fresh recording carries the stamp (all-JS, 'js-exact'); both committed fixtures (recorded before the stamp
-//     existed) still parse and verify, read as all-JS
+//   B the committed fixtures parse and verify: replayGate is a STAMPED fixture (migrated to v4 carrying the stamp
+//     the current recorder writes — 'js-exact', the default backends); creatureRepipe (re-enveloped only) is still
+//     a pre-stamp specimen — absent is lawful and it reads as all-JS
 //   C the file door is fail-closed: lone keys, unknown backends, a law that contradicts the backends all refuse
 //   D a take naming a backend this build cannot run (the future GPU fluid) parses, and verify REPORTS it
 import assert from 'node:assert/strict';
@@ -65,20 +66,29 @@ for (const f of fixtures)
     new Uint8Array(fs.readFileSync(new URL(`./fixtures/${f}.kcperf`, import.meta.url))),
   );
 
-await ok('B: pre-stamp fixtures still parse and verify, read as all-JS', () => {
-  for (const f of fixtures) {
-    const p = perfs[f];
-    assert.equal(p.simLaw, undefined, `${f} was recorded before the stamp`);
-    const v = verifyPerformance(p);
-    assert.equal(v.ok, true, `${f} verifies`);
-    assert.equal(v.simLaw, 'js-exact');
-    assert.deepEqual(v.simBackends, DEFAULT_SIM_BACKENDS);
-    assert.deepEqual(v.simUnrunnable, []);
-  }
+await ok('B: the fixtures parse and verify — replayGate stamped, creatureRepipe the pre-stamp specimen', () => {
+  // replayGate was migrated to PERFORMANCE_VERSION 4 carrying the stamp the current recorder writes
+  const rg = perfs.replayGate;
+  assert.equal(rg.simLaw, 'js-exact', 'replayGate carries the stamp the current recorder writes');
+  assert.deepEqual(rg.simBackends, DEFAULT_SIM_BACKENDS);
+  const rv = verifyPerformance(rg);
+  assert.equal(rv.ok, true, 'replayGate verifies');
+  assert.equal(rv.simLaw, 'js-exact');
+  assert.deepEqual(rv.simBackends, DEFAULT_SIM_BACKENDS);
+  assert.deepEqual(rv.simUnrunnable, []);
+  // creatureRepipe was only re-enveloped: still the pre-stamp specimen — absent is lawful, reads as all-JS
+  const cr = perfs.creatureRepipe;
+  assert.equal(cr.simLaw, undefined, 'creatureRepipe was recorded before the stamp');
+  const cv = verifyPerformance(cr);
+  assert.equal(cv.ok, true, 'creatureRepipe verifies');
+  assert.equal(cv.simLaw, 'js-exact');
+  assert.deepEqual(cv.simBackends, DEFAULT_SIM_BACKENDS);
+  assert.deepEqual(cv.simUnrunnable, []);
 });
 
 await ok('C: the file door is fail-closed', () => {
-  const base = perfs.replayGate;
+  // replayGate is a stamped fixture now (group B): strip its stamp so the lone-key cases below stay lone-key
+  const { simLaw: _stampedLaw, simBackends: _stampedBackends, ...base } = perfs.replayGate;
   const bad = (patch, re) =>
     assert.throws(
       () => checkPerformance({ ...base, ...patch }),

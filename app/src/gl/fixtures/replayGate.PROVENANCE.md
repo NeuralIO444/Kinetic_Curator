@@ -2,7 +2,7 @@
 
 - **What:** one scripted 60-second performance, recorded through the app's real recording taps
   (the performance recorder on the resolve taps, the spectrum recorder on the spectrum tap).
-- **File:** `replayGate.kcperf` — 144315 bytes, sha256 `c958c9f9e71c5f426676b8a15fce2c53ce126c2813ddb7236c9a465e2215fcc6`.
+- **File:** `replayGate.kcperf` — 144394 bytes, sha256 `ece53b4d0a2f58538bc1c05a3c08be8ef3227f5017994314a064d68f32ff2bce`.
 - **Frames:** 3601 (0..3600), 61 checkpoints (every 60 frames).
 - **Seed:** 1234 (changed to 77 at frame 3001, as the script's artist changes it).
 - **Look:** layout params from the generator script: swarm/scatter, count 220→260 at frame 900,
@@ -13,7 +13,7 @@
   the hearing playback will reproduce. The gate's checkpoint comparison covers the resolver
   chain, which is what a take's hashes are made of; the marks ride the render contract, not
   the resolver, and never entered the chain.
-- **Recorded with:** `node scripts/recordReplayGateFixture.mjs` on commit `92d77144`.
+- **Recorded with:** `node scripts/recordReplayGateFixture.mjs` on commit `fe6a0c9c`.
 - **Re-record:** run the same command. It is deterministic — the sha256 must be identical unless
   behaviour changed. When an intentional behaviour change moves the replay, re-record in the same
   PR and say so in its body, with the reason. Never re-record just to make a red gate green.
@@ -50,3 +50,15 @@
   branch: sha256 9253b8bf… → c958c9f9…, 144283 → 144315 bytes. Control: all 61 checkpoint
   hashes are byte-identical to the v2 fixture's (read with the pre-bump parser on clean
   main) — the envelope version is the only change; the recorded session replays exactly.
+- **#2178 channel-3 version migration (2026-11-29, coordinator ruling at publish under Matt's
+  full-auto grant, on his 2026-11-15 clean-break precedent):** PERFORMANCE_VERSION 3 → 4 —
+  the finer fluid grid changed the snapshot state rider's shape, so v3 takes retire and the
+  parser refuses them. This take carries no fluid snapshot; re-recorded with the same command
+  on the #2178 finer-grid branch: sha256 c958c9f9… → ece53b4d…, 144315 → 144394 bytes.
+  Control: all 61 checkpoint hashes and the recorded inputs are byte-identical to the v3
+  fixture's (read with the pre-bump parser); the only content changes are the envelope
+  version and the sim stamp (`simLaw: 'js-exact'`, all-JS backends), which the current
+  recorder writes and the v3 fixture predated (absent was lawful). The recording is
+  deterministic (two runs, identical sha256). Note: the recorder regenerates this file's
+  header and drops the accumulated entries below it; the entries above were restored
+  verbatim after this re-record.

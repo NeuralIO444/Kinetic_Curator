@@ -230,6 +230,7 @@ function session(frames, opts = {}) {
   bad(null, /not a performance/);
   bad({ ...perf, format: 'kc-session-log' }, /unknown format/);
   bad({ ...perf, version: 1 }, /unsupported version/);
+  bad({ ...perf, version: 3 }, /unsupported version/); // #2178 channel 3: v3 takes retire at the 3 → 4 clean break
   bad({ ...perf, frames: 0 }, /frames/);
   bad({ ...perf, checkpoints: [] }, /no checkpoints/);
   bad({ ...perf, checkpoints: [{ frame: 99999, hash: 'x' }] }, /inside the take/);

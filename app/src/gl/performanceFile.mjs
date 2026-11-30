@@ -31,7 +31,13 @@ export const PERFORMANCE_FORMAT = 'kc-performance';
 // (parse stays fail-closed on the mismatch). Version 2 was itself the #2104 world record's
 // bump; the break discipline is the same: a take format changes only by a ruling, and the
 // ruling is recorded where the version lives.
-export const PERFORMANCE_VERSION = 3;
+// Version 4 (#2178 channel 3, the decoupled finer fluid grid; coordinator ruling at publish
+// under Matt's 2026-11-29 full-auto grant, on his 2026-11-15 clean-break precedent for this
+// subsystem): the stage snapshot's fluid state rider now carries the kernel-grid field
+// (192×108, 20,736 numbers per phase instead of the dish grid's 5,184), so a version-3 take
+// whose snapshot rides the old shape can never restore — v3 files retire with no legacy
+// replay path, the same clean break as 2 → 3.
+export const PERFORMANCE_VERSION = 4;
 export const CHECKPOINT_EVERY = 60;
 /** Recording stops here (and says so): 20 minutes at 60 fps. A longer take is a new file. */
 export const MAX_FRAMES = 60 * 60 * 20;

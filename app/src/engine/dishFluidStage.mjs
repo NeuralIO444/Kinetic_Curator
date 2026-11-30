@@ -6,9 +6,12 @@
 // = no fluid: the stage drops its state and touches nothing, and a frame without the keys is byte-identical
 // to a build without this module.
 //
-//   ONE INSTANCE, ONE KERNEL — this stage steps the kernel (engine/dishFluid.mjs) at the DISH GRID
-//   (96×54) at 1/FLUID_GRID_STEP_DIVISOR of the stamp rate. That instance is the whole system: its
-//   published density is what the culture's births read (engine/dishFluidCouple.mjs), it is the
+//   ONE INSTANCE, ONE KERNEL — this stage steps the kernel (engine/dishFluid.mjs) at the KERNEL
+//   GRID (192×108, #2178 channel 3 — decoupled from the dish grid) at 1/FLUID_GRID_STEP_DIVISOR of
+//   the stamp rate. That instance is the whole system: its published density — box-averaged down
+//   to the dish grid (96×54), the coupling resolution every consumer already reads — is what the
+//   culture's births read (engine/dishFluidCouple.mjs); its fine field at the kernel grid rides
+//   the plan beside it (plan.densityFine) for consumers that read finer; it is the
 //   state a snapshot restores, and it is the field the stage's attached body seats on (the GPU
 //   channel, engine/dishFluidChannel.mjs, driven by the attachment plan this stage publishes). Pure JS over
 //   the recorded stream, so the coupling, the snapshot and the visible body are exact on every
@@ -27,7 +30,9 @@
 //   own publication (publishedFluid) is read by the culture side on the next frame, the same way.
 //
 //   SNAPSHOT — { wakeMs, seed, seedKey, gridStep, magnets, dial, state } where state is the grid
-//   field itself (both phases, plain arrays). The state rides because the fluid's consumed
+//   field itself (both phases, plain arrays) AT THE KERNEL GRID (192×108 since #2178 channel 3;
+//   a pre-slice snapshot's 96×54 state is a different shape and is refused by shape, exactly as
+//   any wrong-shaped state always was — see the staging report's recorded-shape flag). The state rides because the fluid's consumed
 //   coupling input (the culture's field) CHANGES during a wake — unlike the culture's terrain,
 //   which is static per wake and so replays exactly from its seed marks. A step count plus the
 //   last field could not reproduce the field the steps actually consumed, so the field itself
@@ -38,6 +43,7 @@ import {
   createFluid,
   stepFluid,
   fluidDensity,
+  fluidKernelDensity,
   fluidSeedKey,
   fluidSeatRows,
   sanitizeMagnets,
@@ -45,6 +51,8 @@ import {
   clampFluidRung,
   FLUID_GRID_COLS,
   FLUID_GRID_ROWS,
+  FLUID_KERNEL_COLS,
+  FLUID_KERNEL_ROWS,
   FLUID_GRID_STEP_DIVISOR,
   FLUID_SHED_RUNGS,
 } from './dishFluid.mjs';
@@ -56,8 +64,8 @@ import {
  */
 export function fluidSeedState(wakeMs, seed, magnets) {
   const sim = createFluid({
-    cols: FLUID_GRID_COLS,
-    rows: FLUID_GRID_ROWS,
+    cols: FLUID_KERNEL_COLS,
+    rows: FLUID_KERNEL_ROWS,
     seedKey: fluidSeedKey(Number(seed) | 0, wakeMs),
     magnets: sanitizeMagnets(magnets),
   });
@@ -76,6 +84,13 @@ export function createDishFluidStage() {
     step: -1,
     wakeMs: null,
     density: null,
+    // #2178 channel 3 — the same field at the kernel grid, for consumers that read finer
+    // than the dish grid; null under an external (GPU-host) field, whose host publishes
+    // density at the dish grid only (its sim runs at the kernel grid and its readback is
+    // averaged down — gl/gpuFluidHost.mjs — but it hands this stage no fine field).
+    fineCols: FLUID_KERNEL_COLS,
+    fineRows: FLUID_KERNEL_ROWS,
+    densityFine: null,
   };
   // The attachment plan: ONE stable object the resolver reads after this stage applies
   // (getLastDishFluidPlan). Since #2178 the body is a GPU channel, not resolver items: the
@@ -93,6 +108,9 @@ export function createDishFluidStage() {
     wakeMs: null,
     step: -1,
     density: null,
+    densityFine: null,
+    fineCols: FLUID_KERNEL_COLS,
+    fineRows: FLUID_KERNEL_ROWS,
     magnets: [],
     dial: { flow: 0.5, pull: 0.7, couple: 0.5 },
     seatCols: FLUID_GRID_COLS,
@@ -108,9 +126,11 @@ export function createDishFluidStage() {
     publishedFluid.step = -1;
     publishedFluid.wakeMs = null;
     publishedFluid.density = null;
+    publishedFluid.densityFine = null;
     plan.active = false;
     plan.step = -1;
     plan.density = null;
+    plan.densityFine = null;
     plan.blocked = null;
     plan.fieldBody = null;
   }
@@ -121,7 +141,7 @@ export function createDishFluidStage() {
       wakeMs,
       seed,
       seedKey,
-      sim: createFluid({ cols: FLUID_GRID_COLS, rows: FLUID_GRID_ROWS, seedKey, magnets }),
+      sim: createFluid({ cols: FLUID_KERNEL_COLS, rows: FLUID_KERNEL_ROWS, seedKey, magnets }),
       magnets,
       dial: { flow: 0.5, pull: 0.7, couple: 0.5 },
       coupleRef: null,
@@ -184,6 +204,7 @@ export function createDishFluidStage() {
     st.external = !!ext;
     if (ext) {
       publishedFluid.density = ext.density;
+      publishedFluid.densityFine = null; // the external host publishes at the dish grid only
       st.lastPublishedStep = -1; // a later return to the JS kernel republishes its own field
     } else {
       const gridBound = rung.steps > 0 ? Math.max(1, Math.round(rung.steps / FLUID_GRID_STEP_DIVISOR)) : 0;
@@ -191,6 +212,7 @@ export function createDishFluidStage() {
 
       if (st.sim.step !== st.lastPublishedStep || !publishedFluid.active) {
         publishedFluid.density = fluidDensity(st.sim);
+        publishedFluid.densityFine = fluidKernelDensity(st.sim);
         st.lastPublishedStep = st.sim.step;
       }
     }
@@ -204,6 +226,7 @@ export function createDishFluidStage() {
     plan.wakeMs = st.wakeMs;
     plan.step = pubStep;
     plan.density = publishedFluid.density;
+    plan.densityFine = publishedFluid.densityFine;
     plan.magnets = magnets;
     plan.dial = dial;
     plan.seatCols = rung.seat;
@@ -249,7 +272,7 @@ export function createDishFluidStage() {
       build(snap.wakeMs, Number.isFinite(Number(snap.seed)) ? Number(snap.seed) | 0 : 0, magnets);
       st.magnets = magnets;
       st.dial = sanitizeFluidDial(snap.dial);
-      const n = FLUID_GRID_COLS * FLUID_GRID_ROWS;
+      const n = FLUID_KERNEL_COLS * FLUID_KERNEL_ROWS;
       if (
         snap.state &&
         Array.isArray(snap.state.u) &&
@@ -263,6 +286,7 @@ export function createDishFluidStage() {
       }
       publishedFluid.active = true;
       publishedFluid.density = fluidDensity(st.sim);
+      publishedFluid.densityFine = fluidKernelDensity(st.sim);
       publishedFluid.step = st.sim.step;
       publishedFluid.wakeMs = st.wakeMs;
       st.lastPublishedStep = st.sim.step;
@@ -273,6 +297,7 @@ export function createDishFluidStage() {
       plan.wakeMs = st.wakeMs;
       plan.step = st.sim.step;
       plan.density = publishedFluid.density;
+      plan.densityFine = publishedFluid.densityFine;
       plan.magnets = magnets;
       plan.dial = st.dial;
       plan.seatCols = FLUID_GRID_COLS;
