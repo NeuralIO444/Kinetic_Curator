@@ -2113,6 +2113,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       worldBoilFps > 0 && Number.isFinite(layer.pattern.t) ? boilSec(layer.pattern.t, worldBoilFps) : undefined;
     // #2104 Q2/Q4 — the standing world's ink rides the same call: the glyph board's
     // stroke-only tiles draw in it. No world → null → the dealt frame, byte for byte.
+    // #1796 slice 2b — the ground's quantized dents ride last: absent = the mode's own frame, byte for byte.
     const f = e.frames.frame(
       layer.pattern,
       layer.palette,
@@ -2123,6 +2124,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       layer.patternCulture ?? null,
       kinT,
       worldInk,
+      layer.patternDisturbance ?? null,
     );
     if (e.key !== f.key) {
       gl.bindTexture(gl.TEXTURE_2D, e.tex);

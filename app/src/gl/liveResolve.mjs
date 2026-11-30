@@ -110,6 +110,7 @@ import {
   checkPatternDisturbanceSnapshot,
   publishPatternDisturbance,
 } from '../pattern/disturbanceStage.mjs'; // #1796 slice 2a: the pattern's disturbance ledger on the stage
+import { quantizeDisturbance } from '../pattern/disturbVerbs.mjs'; // #1796 slice 2b: the dents the raster answers
 import { sanitizeFigureLook, sanitizeRig, isFigureTreeRig } from '../engine/creatureRig.js'; // #2568 slice 5: the figure gate, for the fold's standing read
 import { createGaitBreakup, checkBreakSnapshot } from '../engine/gaitBreakup.js'; // #2330: the field breaks a construct up; its gait says how
 
@@ -2225,6 +2226,15 @@ export function createLiveResolver() {
         );
       }
       publishPatternDisturbance(patternDisturbance.size ? patternDisturbance.readout() : null);
+      // #1796 slice 2b — each PATTERN entry carries its ground's quantized dents to the renderer, only while some
+      // tile is dented: a clean-ground entry is exactly the pre-slice entry.
+      if (patternDisturbance.size) {
+        for (const e of out) {
+          if (!e || !e.isPattern) continue;
+          const d = quantizeDisturbance(patternDisturbance.ledgerFor(e.id));
+          if (d) e.patternDisturbance = d;
+        }
+      }
     }
     // #1841 — publish the frame's dish-wet facts for the loop's
     // wet-frame request (getLastDishWet above): a dish is present

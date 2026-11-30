@@ -712,6 +712,9 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         // level-grid snapshot) rides to the renderer only while the resolver attached one; an
         // uncoupled pattern's contract is exactly the pre-slice contract.
         ...(rl.patternCulture ? { patternCulture: rl.patternCulture } : {}),
+        // #1796 slice 2b — the ground's quantized dents (plain data), carried only while the resolver attached them:
+        // a clean-ground pattern's contract is exactly the pre-slice contract.
+        ...(rl.patternDisturbance ? { patternDisturbance: rl.patternDisturbance } : {}),
         // #2038 — rotation detent, carried only while non-zero: the
         // renderer turns the pattern's field texture by it.
         ...(sanitizeStratumRotation(rl.rotation ?? rl.layer?.rotation ?? docLayerById.get(String(rl.id))?.rotation)
