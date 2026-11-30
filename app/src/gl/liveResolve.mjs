@@ -949,11 +949,10 @@ export function createLiveResolver() {
     return items;
   }
 
-  // Phase 2 S2 — skinning on: the resolver is the skeleton's standing consumer (bent wings are the moth's
-  // look, not a debug view). The builder builds each formed moth's skeleton every frame and skins the wing
-  // items over it; input.wantSkeletons (the ?debug=skeleton flag) still gates only the debug PUBLICATION
-  // downstream — the overlay reads getLastSkeletons(), which this builder now always fills for formed moths.
-  const creatures = createCreatureBuilder({ skinning: true });
+  // #2168 — the moth builder is a rig builder now: it builds each formed moth's skeleton every frame as
+  // the rig's rest shape and poses it through poseFigure; input.wantSkeletons (the ?debug=skeleton flag)
+  // gates the debug publication downstream — the overlay reads getLastSkeletons().
+  const creatures = createCreatureBuilder();
   const dishCreatures = createDishCreatureBuilder(); // #1634 slice 2: the second family's body, after the moths
   const spawnState = createCreatureSpawnState(); // #1694 slice 1: formation + spawn, owned by this resolver
   registerSpawnState(spawnState);
