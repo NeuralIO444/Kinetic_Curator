@@ -279,9 +279,10 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
   assert.throws(() => assertSceneContract(scene(good.map((v, i) => (i === 13 ? 0 : v)))), /spacing must be > 0/);
 }
 
-// 7. The builder wiring: wantEngraving binds the finish to the true body item only; the drawn moth is
-//    the same 58 items (S3's feather fan set the census — creature.selfcheck pins it; engraving adds
-//    and removes none); skeleton PUBLICATION still answers only to wantSkeletons.
+// 7. The builder wiring — #2168: the engraving finish RETIRED from the moth with its body stamp.
+//    The moth's body is a dealt part now, not the pilot stamp the finish bound to, so wantEngraving
+//    binds nothing: the drawn rig moth is the same 9 items either way and no item carries engraving.
+//    (engraveBody.mjs itself and the contract's engrave door are untouched — sections 1-6 above.)
 {
   const PAL = { bg: '#111111', ink: '#eeeeee', swatches: ['#aa0000', '#222222'] };
   const entry = () => [{ id: 'a', items: [{ x: 1, y: 1, assetId: 'x' }], palette: PAL }];
@@ -304,39 +305,18 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
     return { b, items: e[0].items.filter((it) => it._creature) };
   };
   const on = grow({ wantEngraving: true });
-  assert.equal(on.items.length, 58, 'engraving on: the drawn moth is unchanged');
-  // TWO items carry the body asset: the halo underlay (drawn by the halo loop) and the true body
-  // stamp. The finish rides the stamp only — exactly one engraved item in the whole creature.
-  const bodies = on.items.filter((it) => it.engrave !== undefined);
-  assert.equal(bodies.length, 1, 'exactly one item is engraved');
-  assert.equal(bodies[0].assetId, MOTH_PARTS.body, 'and it is the body stamp, not its halo underlay');
+  assert.equal(on.items.length, 9, 'engraving on: the drawn moth is unchanged (the #2168 rig census)');
   assert.ok(
-    Array.isArray(bodies[0].engrave) && bodies[0].engrave.length === ENGRAVE_FLOATS,
-    'the body item carries the 16 engraving floats',
+    on.items.every((it) => it.engrave === undefined),
+    'no item carries engraving — the finish is retired from the moth',
   );
-  assert.ok(
-    bodies[0].engrave[12] >= 2 && bodies[0].engrave[12] <= 6,
-    `joint count in range (${bodies[0].engrave[12]})`,
-  );
-  assert.ok(bodies[0].engrave[13] > 0, 'spacing positive');
-  assert.deepEqual(on.b.lastSkeletons(), [null], 'wantEngraving builds bones for the finish but publishes none');
+  assert.deepEqual(on.b.lastSkeletons(), [null], 'wantEngraving builds and publishes no bones');
   const off = grow({});
-  assert.equal(off.items.length, 58, 'engraving off: the drawn moth is unchanged');
-  assert.ok(
-    off.items.every((it) => it.engrave === undefined),
-    'flag off: no item carries engraving — the pre-S4 items, exactly',
-  );
-  // Determinism: a second builder on the same input packs the identical engraving data.
+  assert.equal(off.items.length, 9, 'engraving off: the drawn moth is unchanged');
+  assert.deepEqual(off.items, on.items, 'the flag changes nothing about the rig moth');
+  // Determinism: a second builder on the same input draws the identical rig moth.
   const again = grow({ wantEngraving: true });
-  assert.deepEqual(
-    again.items.find((it) => it.engrave !== undefined).engrave,
-    bodies[0].engrave,
-    'same seed, same engraving data',
-  );
-  // THE GOLDEN: the seed-77 fixture moth's packed engraving, FNV-1a over the 1e-4-quantised floats.
-  const canon = bodies[0].engrave.map((v) => Math.round(v * 1e4)).join(',');
-  const hash = fnv1a(canon).toString(16).padStart(8, '0');
-  assert.equal(hash, '59289882', `golden frame hash (measured ${hash})`);
+  assert.deepEqual(again.items, on.items, 'deterministic');
 }
 
 // 8. Cost, measured on this machine (print-only; the registry figure is the sandbox estimate this

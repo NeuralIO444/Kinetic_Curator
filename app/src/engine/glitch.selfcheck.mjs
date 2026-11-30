@@ -177,11 +177,11 @@ const GOLDEN_CLEAN_HASH = '77d42dc3';
 }
 
 // 5. The builder wiring, end to end — the S1 fixture (seed 77, one pin, full growth). Census note
-//    (publish integration, 2026-10-17): the moth this corrupts is the CURRENT builder moth — 58 items
-//    since S3's fan plumage replaced the scatter (the staged pins were taken against the 26-item moth).
-//    The plumage carries the hatch class, so the ghost arithmetic is unchanged: 3 material stamps
-//    (body + two wing stamps) x 2 ghosts. The corrupted-moth golden below is re-pinned on that cause;
-//    the corruption operators and the section-4 fixture goldens are untouched.
+//    (#2168): the moth this corrupts is the CURRENT builder moth — 9 items since the moth became a
+//    pure rig (ground + dealt body + head + 6 fore bone parts). The ground carries the halo class
+//    (its key holds ':halo:'), so the ghost arithmetic is: 8 material parts (body + 7 bone parts)
+//    x 2 ghosts. The corrupted-moth golden below is re-pinned on that cause; the corruption
+//    operators and the section-4 fixture goldens are untouched.
 {
   const PAL = { bg: '#111111', ink: '#eeeeee', swatches: ['#aa0000', '#222222'] };
   const entry = () => [{ id: 'a', items: [{ x: 1, y: 1, assetId: 'x' }], palette: PAL }];
@@ -207,8 +207,8 @@ const GOLDEN_CLEAN_HASH = '77d42dc3';
   const clean = grow({});
   assert.equal(
     clean.items.length,
-    58,
-    'the clean moth is the current builder moth: 58 items (S1’s 26 + S3’s fan plumage)',
+    9,
+    'the clean moth is the current builder moth: 9 items (#2168 rig: ground + body + 7 bone parts)',
   );
 
   // Below the bar, the gate is transparent: byte-identical items through the glitch path.
@@ -223,7 +223,7 @@ const GOLDEN_CLEAN_HASH = '77d42dc3';
   assert.equal(hot.b.lastSkeletons()[0].hash, cleanSkels[0].hash, 'the bone hash is corruption-invariant');
   assert.equal(hot.b.lastSkeletons()[0].hash, '7944cd55', "and still S1's golden bone hash");
   assert.notDeepEqual(hot.items, clean.items, 'full Tighten visibly corrupts');
-  assert.equal(hot.items.length, clean.items.length + 6, 'three material stamps x two ghosts, nothing else added');
+  assert.equal(hot.items.length, clean.items.length + 16, 'eight material parts x two ghosts, nothing else added');
   for (const it of clean.items)
     assert.ok(
       hot.items.some((h) => h.key === it.key),
@@ -231,8 +231,8 @@ const GOLDEN_CLEAN_HASH = '77d42dc3';
     );
   assert.equal(
     glitchItemsHash(hot.items),
-    '651c23c2',
-    'the golden corrupted moth (re-pinned at publish: the moth grew S3 plumage since staging; operators unchanged)',
+    '0870dfff',
+    'the golden corrupted moth (re-pinned for #2168: the moth is a dealt rig now; operators unchanged)',
   );
 
   // Replay: a second builder fed the same input sequence corrupts identically, frame for frame.

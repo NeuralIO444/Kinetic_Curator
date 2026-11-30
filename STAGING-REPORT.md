@@ -1,74 +1,83 @@
-# STAGING REPORT — #2508: Stress UX state limbo + inconsistent disabled messaging
+# STAGING REPORT — #2168 MOTH slice: the stage moth becomes pure rig, dealt from the stage
 
-Branch: `fix/2508-limbo-messaging`, branched from origin/main `577bdb36b39c135274cc96d80aa51db8bcf5f926` (verified by `git fetch` + `rev-parse` in the fresh worktree before branching). Issue read whole on GitHub (body; **no comments exist**).
+**Issue:** "Spawning families on the rig: the moth and the dish creature become pure rig, dealt from the stage" (#2168). This staging covers the **MOTH slice only**; the dish-creature slice is a separate later lane and was not built. The CULTURE-world moth/dish work (PRs #2467/#2469) is a different lane — no CULTURE files were touched (`engine/culture*`, `gl/culture*`, `hooks/useCultureWorld.js` all untouched).
 
-## ⚠ JUDGMENT CALL — flagged prominently (voice-mix behavior choice)
+**Base:** `origin/main` at `92b034db37b0ee07a2c8ea74a9f88fe6b1c14b7d` (fetched fresh; branch `feat/2168-moth-rig` in worktree `~/workspace/kc-2168-build`).
 
-The issue's expected line offers three lawful outcomes for the voice mix: it "either commits, prompts, or clearly explains itself." I implemented **explain + resolve at the ends of the road**, and deliberately did **NOT** implement an auto-commit/auto-resume timeout for a hand-scrubbed mix:
-
-- A standing selfcheck (`layoutPress.selfcheck.mjs`, group 5) pins the **scrub-hold law**: "a mix scrubbed to 50% never lands on its own (the performer's hand holds it)" — the driver never touches a scrubbed mix across 200 frames. An idle timeout that lands or cancels a scrubbed mix would break that pinned law and override a deliberate performer's hold.
-- What was actually broken (verified on the current tree, below) is that the hold was **silent** and the road had **no exits at its ends**: scrubbing to 100% did not commit anything. So:
-  - the MixBar now carries a status line that explains a non-advancing mix and names its exits;
-  - scrubbing to **100% lands** the mix (the exact one-undo-step landing the driver performs at t=1);
-  - scrubbing back to **0% bails** to the committed state (the exact result of ✕).
-- If Matt/coordinator prefer an idle auto-resume instead, that is a one-function change in `setVoiceMixT`/the driver — but it contradicts the pinned scrub-hold law, so it needs a ruling, not a builder's default.
-
-## Root causes verified on the CURRENT tree (577bdb36)
-
-### B19 — voice mix limbo
-- `voiceSlice.setVoiceMixT` only rewrote `{t, auto:false}`. **No code path committed a scrubbed mix at t=1**: `commitVoiceMix` is called only by `useVoiceMixDriver`, and the driver returns immediately for `!mix.auto`. A mix scrubbed to 100% — or left at 50% — sat forever until the user found the icon-only ⏵/✕ buttons. The MixBar's only text was the slider hint "Drag to scrub the crossfade"; nothing said the mix was held, why, or how it resolves. (The "disappeared on its own after many minutes" in the session report is consistent with a later voice/layout press replacing the mix, or the held-at-t≤0 cut — the bar itself never explained anything.)
-- An auto mix on a paused loop with t>0 also holds indefinitely (the #806 freeze-holds-dissolve law) — lawful, but equally silent in the bar.
-
-### B17 — batch disabled messaging
-- `canStartBatch` (useMediaExport.js) received only the shared boolean `isRendering`. That flag is raised by **three** different renders — RENDER STILL (`RenderFinalBlock`), RENDER MOVIE (`LoopCaptureBlock`), and BATCH itself (`BatchEditionBlock`) — and the gate labeled **all** of them "Batch already running". During a movie render no batch is running: the reason was untruthful, and it alternated with the paused-loop reason as states changed, which is the inconsistency Ember observed.
-- The three reasons also had three different shapes ("Batch already running" / "Batch needs ACCUM off — …" / "Batch needs the loop running — …").
+**No scene-contract change was needed** — the rig deal lives entirely inside the resolver-side moth builder, so there is no blocker to flag. One import-census pin gained a sanctioned entry (see Judgment calls, #5).
 
 ## What changed
 
-**B19**
-- `app/src/state/slices/voiceSlice.js` — commit body extracted verbatim into exported pure helper `landMixPartial(state)`; `commitVoiceMix` now delegates to it (no behavior change). `setVoiceMixT`: t≥1 → `landMixPartial` (fallback: cancel if nothing landable, so a mix can never sit at 100%); t≤0 → cancel partial `{voiceMix:null, activeVoiceId:null}`; mid-road unchanged (scrub-hold law intact).
-- `app/src/hooks/useVoiceMixDriver.js` — new pure exported `voiceMixStatus(mix, running)`: scrubbed mix → "Mix held at N% — ▶ finishes it, ✕ keeps the current voice, or scrub to 100% to land it now"; auto mix while paused → "Mix held — the loop is paused; resume with Space and the crossfade finishes"; advancing/no mix → null.
-- `app/src/panels/layout/MixBar.jsx` — renders the status line (`<div className="mix-status" role="status">`) when non-null; subscribes to `running`; header comment updated; also removed a pre-existing duplicated `className="mix-slider"` prop on the RangeRow (same value twice, zero behavior change).
-- `app/src/styles/panels.css` — `.mix-bar` wraps; `.mix-status` is a full-width second row in dim 9px house style.
+- **`app/src/engine/mothRig.mjs` (new)** — converts a built moth skeleton into a **mobile figure** for Motion Core's `poseFigure`, and carries the rig's Governor ladder:
+  - Bone map: the 4 spine segments collapse to one head bone `h`; fore chains L/R → limb chains 0/1, hind chains L/R → limb chains 2/3 (`l<chain>.0..2`), max 13 bones. Root bones carry absolute angle/base; children carry `localAngleDeg` + parent ids.
+  - `mothRigShed(input)` mirrors the scene-contract figure ladder on resolver-input fields: `full` → `trimmed` (perfTier1: chain tip parts shed) → `frozen` (+ quality 'performance': beat reads 0, rig stands at rest) → `collapsed` (+ assetThin/perfClamp/slowRender: dealt body part alone, no ground). Exports/stills/direct callers with no governor fields never shed.
+  - Exports the ground asset id (`MOTH_GROUND_ASSET = 'geo_circle_01'`, the figure-ground disc asset).
+- **`app/src/engine/creature.js`** — the moth builder rewritten per Ruling 4/5 and the stage-colour law:
+  - **Retired from the moth:** mesh skinning (no item ever carries `mesh`), the feather fan (no fan items/keys), the engraving finish (no `engrave`; `wantEngraving` builds nothing), the fixed wardrobe (`MOTH_PARTS` survives only as the empty-stage fallback pile + pilot geometry source), and the avoid-stage-colours law (the chroma-ranked "most vivid wins" outfit is gone, including the hind pair's next-rank distinction).
+  - **The deal:** pile = distinct sorted assetIds of the top content layer's just-placed non-creature items (the creature expansion's pile rule); fallback = the pilot pair when the layer is empty (the beast's bare-bar precedent). Body via `dealBodyPart` (body fit), one part per rig bone via `dealPart` with the Davis role deal (`davisFitOf` over library traits), hand `m<pinIndex>`. Placement is placePart's law through the root transform, graded by #2568's `partFillFor` (head heaviest, tapering down chains); limb parts draw before the head part.
+  - **Stage-colour law:** the outfit comes from #2568's `figureInkFamily` — body wears the family's darkest swatch, head part the most saturated remaining, limb parts the median-luminance remaining; palette-only colours. Ground recolor still applies on top, as before.
+  - **Ground:** one bg disc per moth at the posed footprint radius × the moth's standing halo proportion (1.14), key `creature:<i>:halo:ground` — the `:halo:` segment is deliberate: glitch's `isHalo` spares it, so the ground grows no ghosts and the glitched bound stays honest. This replaces the per-part halos.
+  - Preserved untouched: hover, ground treatment, ember/trail steering (#1837/#1838), band pose, glitch wiring, growth/pair machinery, snapshot/restore. `mothItemBound` re-based: `MOTH_ITEMS_MAX = 15` (1 ground + 1 body + 13 rig bones), glitched max 43.
+  - The world skeleton is now built only under `input.wantSkeletons` (debug overlay); there is no standing consumer left.
+  - **Performance fix found by creatureCost:** dealt outfits are cached per builder and the fit lookup is memoized module-wide. Without this the builder measured ~23 ms/frame against its declared 1.18 ms tier (pile-size-dependent); with it, 0.40 ms re-measured, and 0.16 ms/frame at a 300-item pile in a direct profile (was 6.4 ms). **The cache key as originally staged was wrong** — it covered (seed, hand, pile) but not the rig the outfit is dealt for; see "Post-QA fix" below for the defect and the corrected key.
+- **`app/src/gl/liveResolve.mjs`** — builder construction is now `createCreatureBuilder()` (the skinning option is gone; the resolver is no longer described as the skeleton's standing consumer).
+- **Cycle breaks (verbatim moves, no behaviour change):** `groundTreatment` → new `app/src/engine/groundTreatment.mjs` (creature.js re-exports it; `beastBuilder.js` import repointed); traits (`TRAIT_DEFAULTS`/`TRAIT_RANGES`/`normalizeTraits`) → new `app/src/engine/creatureTraits.mjs` (creature.js re-exports them; `creatureGenome.js` import repointed). Needed because creature.js → creatureRig/mothRig imports otherwise close a TDZ cycle through `beastRig.js`/`creatureGenome.js`.
+- **`app/src/engine/mothRig.selfcheck.mjs` (new suite, added to `app/selfcheck.manifest`)** — conversion shape, poseFigure rigidity (lengths kept, child joint = parent tip, posed tips equal the skeleton's chain tips, exact L/R mirror, deterministic, t-independent), the shed ladder as unit tests, and through-the-builder shed tests.
+- **Re-pinned suites (each carries its cause in place):** `creature` (the §1–§15 rig census/law rewrite), `creaturePose` (drawn moth 58 → 9; the S1 skeleton hash golden `7944cd55` is unchanged), `skeleton` (census + gate-consumer note), `glitch` (clean 9, ghosts +16 = 8 material parts × 2, corrupted-moth golden re-pinned to `0870dfff`, operators untouched), `engraving` §7 (finish retired from the moth: 9 items either way, no `engrave`, no bones), `featherFan` (fixture rebuilds the retired recipe's anchor math locally; §6 now proves the builder moth wears NO fan), `wingWarp` (builder/resolver goldens re-pinned to the rig moth — REST_BUILDER `44acfbdf`, BENT_BUILDER `d3b08e3d`, REST_RESOLVER `17d8f8ef`, BENT_RESOLVER `981c39ba`; §3 proves no meshes at peak beat and mirror-true rig parts; §5 feeds the contract door a directly built warp mesh), `emberDrive` (body lookup by `:body` key), `performanceCreatures` (wings = `:rig:l` parts, not the leaf stamp), `liveResolve.constructCap` (`full` = largest pin count whose combined creature bound fits the cap: 132 moths + 1 dish = 1996 ≤ 2000), `motionCore/rigSources` (import census — see Judgment calls #5).
+- **`app/src/gl/fixtures/creatureRepipe.kcperf`** — checkpoint-only refresh via the sanctioned `scripts/refreshFixtureCheckpoints.mjs --write` (Ruling 6: the new look rewrites old takes). Inputs untouched (`nonCheckpointDiffs: []`), deterministic; 15 of 16 checkpoints moved, first divergence at frame 60. `refreshFixtureCheckpoints.selfcheck` and `creatureGate.selfcheck` both verify the refreshed fixture.
+- **Not deleted:** `wingWarp.mjs` and `featherFan.js` — the moth no longer consumes them, but their own unit suites and the debug measure tool still do. Only the moth's consumption is retired.
 
-**B17**
-- `app/src/hooks/useMediaExport.js` — `canStartBatch` takes `renderKind` and returns **one** reason in **one** shape, fixed precedence render → ACCUM → paused:
-  - rendering: `Batch unavailable — a batch is already running` / `a still render is running` / `a movie render is running` / `a render is running` (unknown kind)
-  - ACCUM: `Batch unavailable — turn ACCUM off first (trails would bleed across seeds)`
-  - paused: `Batch unavailable — the loop is paused; resume with Space first (a paused loop never settles)`
-- `app/src/state/slices/exportSlice.js` — new `renderKind` state beside `isRendering`; `setIsRendering` accepts the legacy boolean, `(bool, kind)`, or `{rendering, kind}`; kind is whitelisted to `still|movie|batch`, cleared when the flag clears. (applyAction already passes the payload through; no change needed there.)
-- `app/src/panels/PipelinePanel.jsx` — `setRendering(v, kind)` emits `{rendering, kind}`.
-- `RenderFinalBlock` raises with `'still'`, `LoopCaptureBlock` with `'movie'`, `BatchEditionBlock` with `'batch'`; BatchEditionBlock reads `renderKind` from the store and passes it to the gate. All `setRendering(false)` paths (including the watchdog-trip effect) clear the kind with the flag.
+## Post-QA fix — the outfit cache served stale outfits (creatureGate red at frame 720)
 
-## Pins added / updated
-- `src/hooks/batchGate.selfcheck.mjs` — matrix updated to the new reason strings; new sections: render-kind reasons (batch/still/movie/unknown/null), fixed precedence under simultaneous blockers (render > ACCUM > paused — exactly one reason), and store plumbing for `renderKind` (both payload shapes, bogus kind refused, clear-with-flag). Resume-edge section unchanged.
-- `src/state/voiceSlice.selfcheck.mjs` — new #2508 section: scrub to 100% lands the target with mix cleared and exactly one undo step; scrub to 0% bails (committed state untouched, active voice cleared, no undo entry); mid-road scrub still holds at 50%.
-- `src/hooks/useVoiceMixDriver.selfcheck.mjs` — new #2508 section pinning `voiceMixStatus` for all four states + source pins that MixBar renders the helper in a `.mix-status` element.
-- Grep sweep before building (per standing rules): e2e + selfchecks for pins naming every touched file (`MixBar`, `voiceSlice`, `useMediaExport`, `exportSlice`, pipeline blocks), for `setVoiceMixT` callers (driver selfcheck, layoutPress — both use mid-road values, unaffected), and for the literals whose meaning changed ("Batch already running", "Batch needs…" — only the gate + its selfcheck). `layoutPress.selfcheck` scrub-hold group passes unchanged, proving the hold law survives.
+**Defect.** As staged, PR #2585 failed `src/gl/creatureGate.selfcheck.mjs` deterministically: "no checkpoint diverges", first divergence at checkpoint frame 720 (coordinator: 5/5 local failures on the PR head; reproduced again before this fix). The recorded fixture is correct — the code was wrong. No fixture was re-recorded or edited for this fix.
 
-## Verification (counts)
-- Targeted suites: `batchGate` ✔ (5 sections), `voiceSlice` ✔, `useVoiceMixDriver` ✔, `layoutPress` ✔ (13 groups).
-- Full manifest sweep: not completed by the original builder (placeholder left); recovery verification below covers the targeted suites plus every suite naming a touched file (16 suites, all green).
-- `npm run lint`: 0 errors (11 pre-existing warnings, none in touched files).
-- `npm run format:check`: clean (one selfcheck file prettier-formatted during the run).
-- `npm run build`: see recovery addendum (green).
-- Known environmental failures, base-identical on clean origin/main in this sandbox: `swarmWasm.selfcheck` and `rollSafety.selfcheck` (Playwright "Target page, context or browser has been closed" / WASM env) fail identically on an untouched detached main worktree — not this diff. `accumFeed.selfcheck` failed once during the first sweep under memory pressure and passes standalone (15 cases).
+**Mechanism.** The outfit cache in `createCreatureBuilder` (`app/src/engine/creature.js`) keyed dealt outfits by `${seed}|${hand}|${pileSig}` only. But the deal is not a function of those three alone: `dealPart` / `dealPartByRole` (engine/creatureRig.js) also read the **bone** — its id carries role / chain / depth, and `partWeight`'s long-bar gate reads whether the bone's length reaches `LONG_BAR` (15). When the rig changed while seed, hand and pile stood, the cache served the outfit dealt for the old bone configuration:
 
-## Recovery addendum (recovery builder, 2026-11-29)
+- *Bone-id set:* a bone present in the new rig but absent when the outfit was dealt has no entry in the cached `partIds` map, so its placed part goes out with `assetId: undefined`.
+- *Limb length class:* a bone whose length crosses the long-bar line changes its own deal weight (`0.5 + fit.elong` factor), so the cached pick is a pick the current bone would not be dealt.
 
-The original builder ended without committing; the full change sat uncommitted in this worktree. Recovery audit: issue #2508 read on GitHub (body matches this report; **no comments exist**); `git diff --stat` = exactly the 13 files named above, no strays, **no creature files** (`creatureRig.js`, expansion seam, scene-contract creature fields untouched); the voiceSlice diff is a verbatim extraction of the commit body into `landMixPartial` plus the endpoint resolution in `setVoiceMixT`, as described.
+**What changes at frame 720 in the gate's take.** At step 713 the recorded `dishLimbs` flips to `[1,2,1]` for one frame: pin 1 is granted a second pair. `pair2[1]` eases from 0 to 1/45 ≈ 0.0222 — just past the skeleton's hind threshold (`hindAmount <= 0.02` omits the hind chains) — so for that frame pin 1's rig gains the hind bones `l2.*` / `l3.*` while the pile signature stands. The stale cached outfit (dealt when the rig had no hind bones) has no parts for them; the checkpoint at frame 720 is the first to hash the corrupted frame. (The same staleness was latent for the band pose at step 600 and any trait/pose shift that moves a bone across the long-bar line.)
 
-Re-verified on THIS tree:
-- Targeted suites: `batchGate` ✔ (5 sections), `useVoiceMixDriver` ✔, `voiceSlice` ✔ (incl. the #2508 scrub-endpoint section), `layoutPress` ✔ (13 groups — scrub-hold law intact), `useMediaExport` ✔.
-- Every other suite naming a touched file (11): audioRoutes, taxonomy, clock.capture, clock.inventory, exportStill, lootRun, midi, loisLines, projectFolderLive, bundleParts, earnedVoices — all exit 0.
-- `npm run lint`: 0 errors, 11 warnings (pre-existing, in untouched files).
-- `npm run build`: green (built in ~24s; only pre-existing chunk-size/dynamic-import warnings).
-- Format: prettier `--check` on all 13 touched files is clean, and a full-repo `npm run format:check` completed clean on the third attempt (exit 0, "All matched files use Prettier code style!"; the first two attempts timed out at 240s+ under parallel-lane sandbox contention).
-- Not run by recovery: the full manifest sweep (the two known environmental failures, swarmWasm/rollSafety, were not re-checked).
+**Fix.** The cache key now appends a **rig signature**: each rig bone's id plus a long-bar marker when its length reaches `LONG_BAR` — `` `${seed}|${hand}|${pileSig}|${rigSig}` ``. Input audit: the role deal's full input set is (pile, seed, hand, per-bone id + length class, `mothFitOf`), and `mothFitOf` is a pure function of the asset id (library traits), itself covered by the pile signature; `dealBodyPart` reads only (pile, seed, hand, fitOf). The key now covers every input the outfit computation reads — a bone-id-only key would still have missed the length-class flips. Correctness was chosen over the last drop of the perf win where they could have diverged: the signature is recomputed per moth per frame (≤13 bones), which is trivial next to the deal it guards.
 
-QA fix (2026-11-29): `voiceMixStatus` scrubbed+paused variant now appends "— the loop is paused, so ▶ needs Space first" (▶ alone cannot finish a mix on a paused loop); pin updated to assert the paused variant names Space. Wording only, no behavior change; useVoiceMixDriver/voiceSlice/layoutPress suites, eslint, and prettier on the touched files all green.
+**Verification of the fix.**
 
-## NOT done
-- No PR opened (coordinator publishes). No e2e spec added — the behavior is pinned at the store/gate level in selfchecks, matching how #569/#1935 pinned these same mechanisms; a live-browser double-check of the MixBar status line + batch hint on the hosted build is recommended for the coordinator's QA pass (UX-eight standing rule).
-- Exclusion honored: no creature files touched (`creatureRig.js`, creature expansion seam, scene-contract creature fields untouched).
-- No change to the driver's advance/ceiling/held-cut logic, the #806 freeze-holds law, or the #1935 bounded crawl.
+- `creatureGate.selfcheck` — **10/10 consecutive runs green** (was deterministically red at frame 720).
+- `creatureCost.selfcheck` — green 3/3; moth re-measured **0.408 / 0.466 / 0.542 ms** across runs vs the declared 1.18 ms band — the perf fix survives (the build's original fix measured 0.402 ms).
+- `mothRig`, `creature`, `mothBodies`, `liveResolve.determinism`, `curator/spawn`, `curator/davisShift`, `resolverSnapshot` — **5/5 runs each green** (the determinism/spawn/davisShift/resolverSnapshot family was 15/15 under QA on the pre-fix head; spot-checked 5× each here).
+- Lint (`eslint src/engine/creature.js`) — 0 errors; `prettier --check` on the touched file — clean. Only `app/src/engine/creature.js` changed for this fix (plus this report).
+
+## Judgment calls (documented per the 2026-11-29 full-auto grant)
+
+1. **Mobile figure, not a gaited tree figure.** A moth has no gait; its flap is authored into the rest pose each frame (the skeleton is rebuilt with the frame's beat, as always). poseFigure's mobile path composes authored rest rigidly with no per-chain gait phase, which preserves the moth's exact L/R mirror symmetry by construction. Bones carry no `motion` entries.
+2. **No extra 1.6× hero multiplier.** #2568's hero scale applies to WetLab creature figures; the moth's standing `bodyScale` already gives it hero proportion against ordinary stage marks. Multiplying again would double-count.
+3. **Both wing pairs wear the limb swatch.** The old law's hind-pair distinction existed to serve the retired avoid-stage-colours ranking; `figureInkFamily` has one limb role, and inventing a fourth role would fight #2568's settled presentation.
+4. **Ground key keeps `:halo:`.** Deliberate, so the glitch operator's halo class spares the ground exactly as it spared the old halos — the glitched item bound (43) stays a true bound.
+5. **rigSources import census.** The pin sanctioned exactly one production importer of the rig adapter (the scene-contract seam, which hands poseFigure in as an opt). The moth is a resolver-lane figure — appended inside liveResolve before any scene contract exists — so the seam cannot hand it the poser. `mothRig.mjs` is recorded in the census with its cause, in the pin's own precedent style; no cycle opens (the adapter never imports mothRig), and no contract surface changed. The alternative (handing the poser through liveResolve) would have made liveResolve a second unrecorded importer instead.
+6. **The moth's part bound is a literal in creature.js (15 = ground + body + 13 bones)** rather than an import from mothRig.mjs: importing mothRig's constant at creature.js top level hit a TDZ failure through the import cycle in some entry orders. The literal carries an explanatory comment.
+7. **constructCap `full` re-derived, not weakened:** with a 15-item moth the old `ceil(2000/15) = 134` pins overshoot the cap by the population's own bound (2011 > 2000) before any construct deals. `full` is now the largest population whose bound fits — the test's stated intent ("enough moths to fill it") at full strength.
+
+## Verification
+
+- **Selfcheck sweep:** every manifest suite whose source references a touched module — 214 suites: **206 pass, 8 fail in the sweep, all 8 resolved and re-verified**: refreshFixtureCheckpoints (fixture refresh above), rigSources (census re-pin), creatureCost (the deal-cache perf fix; moth re-measured 0.402 ms vs declared 1.18 ms, in band), livingMotion (passes standalone; sweep failure was a wall-clock assertion under parallel CPU contention), cultivatePress + liveLoop.dishFluid (failed only because the sweep ran before `npm install` existed in this worktree — their inner `npm run build` couldn't resolve; both pass now), accumFeed + fieldBody (same pre-install cause; both pass post-install, and both also pass on a clean-main worktree, A/B'd).
+- **Repetition:** liveResolve.determinism, curator/spawn, curator/davisShift, resolverSnapshot, creature, mothRig — **15/15 runs each**.
+- **Golden hashes** were re-pinned only from actual runs of the finished code, each with its cause written in the suite; the S1 skeleton hash golden (`7944cd55`) did **not** move — the skeleton itself is unchanged.
+- **Lint:** `npm run lint` — 0 errors (11 warnings, all pre-existing in unrelated panel files).
+- **Format:** `npm run format:check` — clean (prettier applied to this slice's files only).
+- **Build:** `npm run build` — green (exit 0).
+- **e2e:** grepped for old moth shapes (`org_leaf_02`, `org_pod_02`, fan keys, `:halo:` moth keys, mesh, featherFan/wingWarp, and plain `moth`/`creature`) — **zero hits in `e2e/`**; nothing to re-pin.
+- **Visual evidence (done, via the repo's GL harness — resolver → scene contract → renderViaGL, Playwright bundled Chromium + swiftshader):**
+  - `stills/moth-before.png` (clean origin/main): the fixed wardrobe — pod body, two cyan leaf feather-fans, 58 creature items.
+  - `stills/moth-after.png` (this branch): 9 creature items — ground disc, a dealt hand-shaped body part, VOID-plaque and gear bone parts dealt from the stage pile, stage-palette colours. The stage content around the moth is pixel-identical between the two frames; only the moth changed.
+  - **Feel note for the reviewer:** the ground disc is large and dark — it is the #2568 figure ground at the moth's standing halo proportion (1.14 × posed footprint, and the footprint spans the spread chains). It reads heavier than the old per-part halos. Flagging as the one visual judgment a human may want to rule on; the mechanism follows the settled figure-ground law.
+
+## Unverified / not done
+
+- The full 861-suite manifest was **not** run end-to-end; the sweep covered all 214 suites that reference a touched module, plus the named families. Suites with no reference to the touched modules were not run.
+- No live-browser (dev-server) check: verification used the GL harness render path (the same renderer the parity suites use), not the interactive app in a browser.
+- CI has not run on this branch (no PR opened, per instructions — the coordinator publishes).
+- The dish-creature slice of #2168 is untouched, as instructed.
+
+## Addendum — creatureCost stale declaration (coordinator, 2026-11-29)
+
+CI on head 3da27057 failed `creatureCost.selfcheck`: "creature/moth: re-measured 0.248 ms vs declared 1.18 ms — outside the sandbox band". The 1.18 ms declaration dated from the retired wardrobe/mesh moth (#1694 S2); the rig deal is genuinely ~3× cheaper, and the faster CI runner dips under the band's ÷3 floor (0.393). Remedy per the registry's own convention (declarations are measured, sandbox-labelled values): re-declared creature/moth at **0.36 ms** in `costRegistry.mjs` with provenance — five sandbox suite runs gave medians 0.356–0.389 ms (median of medians 0.362); the coordinator's five confirmation runs measured 0.371–0.398, all in band against the new declaration, whose band [0.12, 1.08] also contains the CI runner's 0.248. creature/dish untouched (still in band; combined-cap assertion holds). creatureGate re-verified green after the change; eslint + prettier clean on the touched file.

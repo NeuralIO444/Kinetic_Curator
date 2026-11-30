@@ -279,9 +279,9 @@ registerCostTier('creature:glitch', {
 registerCostTier('creature/moth', {
   tier: 0,
   memoryBytes: 0,
-  timeMs: 1.18,
+  timeMs: 0.36,
   notes:
-    '#1694 S2 — the moth family at the 4-creature cap: skeleton + mirrored part fan + skinning on the resolver CPU; no GPU pass (items ride the structural item pass). Measured sandbox resolver-probe median (see block comment); sheds by the governor creatureCount cut, never the effect ladder.',
+    '#2168 re-declaration (supersedes the #1694 S2 figure in the block comment above) — the moth family at the 4-creature cap is now the rigid rig deal (engine/mothRig.mjs + the resolver deal in engine/creature.js) wearing the rig-keyed outfit cache; the fixed wardrobe + mesh-bent wings the 1.18 ms was measured on are retired, and the rig deal measures ~3x cheaper. No GPU pass (items ride the structural item pass). Measured sandbox creatureCost re-measurement, 2026-11-29: five suite runs gave moth medians 0.356-0.389 ms, median of medians 0.362 ms — declared 0.36. Sandbox-indicative only; real hardware authoritative. Sheds by the governor creatureCount cut, never the effect ladder.',
 });
 registerCostTier('creature/dish', {
   tier: 0,
