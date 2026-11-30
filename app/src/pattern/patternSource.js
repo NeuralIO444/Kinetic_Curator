@@ -31,7 +31,14 @@ import { assignBlocks, rasterBlocks, blocksCols } from './blocks.js';
 import { assignPicture, rasterPicture, pictureCols, pictureMoverMap, normalizePictureImage } from './picture.js';
 import { sanitizePattern, PATTERN_FIELD_LIKE } from '../state/patternTrack.js';
 import { cultureLevelAt, cultureTidesShift } from '../engine/dishLifeCouple.mjs';
-import { sanitizeDisturb, disturbKeyPart, applyDisturbVerb, groundRgba, dominantRgba } from './disturbVerbs.mjs'; // #1796 slice 2b
+import {
+  sanitizeDisturb,
+  disturbKeyPart,
+  applyDisturbVerb,
+  groundRgba,
+  dominantRgba,
+  verbOpensGround,
+} from './disturbVerbs.mjs'; // #1796 slice 2b
 
 /** The palette fields a pattern reads. Anything else on the palette object is ignored. */
 export const patternPalette = (p) => ({
@@ -240,6 +247,9 @@ export function createPatternFrames() {
   let still = null;
   let out = null;
   let dented = null; // #1796 slice 2b: the dented copy (never the cached still or the scratch frame)
+  let dentedKey = null; // the key `dented` was drawn for: an unchanged dented still is not redrawn
+  let openOf = null; // the still `openRgba` was measured on (the still's open colour is measured once)
+  let openRgba = 0;
   return {
     /**
      * @param {object} [image] #1795 PICTURE only: the still to sample ({id, w, h, rgb}); the bundled
@@ -304,9 +314,24 @@ export function createPatternFrames() {
       // the scratch frame stay the dealt pixels). No dents = the very same buffer, untouched.
       const answer = (pixels) => {
         if (!dz) return pixels;
+        // an unchanged dented still (same key: same dents on the same pixels) is the buffer already drawn
+        if (dentedKey === key && pixels === still && dented && dented.length === pixels.length) return dented;
         if (!dented || dented.length !== pixels.length) dented = new Uint32Array(pixels.length);
         dented.set(pixels);
-        return applyDisturbVerb(dented, pixels, bw, bh, p.mode, dz, groundRgba(pal), dominantRgba(pixels));
+        const g = groundRgba(pal);
+        let open = g;
+        if (verbOpensGround(p.mode)) {
+          if (pixels === still) {
+            if (openOf !== still) {
+              openRgba = dominantRgba(still);
+              openOf = still;
+            }
+            open = openRgba;
+          } else open = dominantRgba(pixels);
+        }
+        applyDisturbVerb(dented, pixels, bw, bh, p.mode, dz, g, open);
+        dentedKey = pixels === still ? key : null;
+        return dented;
       };
       if (p.drift === 0 || p.mode === 'BLOCKS') {
         // A coupled TIDES still is NOT a still: the culture evolves under it, so it re-rasters every

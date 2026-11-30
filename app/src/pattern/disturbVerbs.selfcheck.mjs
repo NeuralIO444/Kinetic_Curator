@@ -21,6 +21,7 @@ import { patternPalette } from './patternSource.js';
 import { defaultPattern, PATTERN_MODES } from '../state/patternTrack.js';
 import { resolvePalette } from '../data/palettes.js';
 import { createLiveResolver } from '../gl/liveResolve.mjs';
+import { glyphGrid, glyphLayout } from './engine.js';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 
 let n = 0;
@@ -173,6 +174,40 @@ ok('applyDisturbVerb never writes outside the buffer (last row clipped, odd size
   for (const m of PATTERN_MODES)
     applyDisturbVerb(dst, src, w, h, m, { cols: 5, rows: 9, q: new Array(45).fill(DISTURB_QUANT) }, 0xff000000);
   assert.equal(dst.length, w * h);
+});
+
+ok(
+  'SHRINK on a wide stage: the dent is drawn on GLYPH’s centred board — the pressed mark shrinks about its own centre',
+  () => {
+    const SW = 960;
+    const SH = 400;
+    const p = still('GLYPH');
+    const g = glyphGrid(p.density);
+    const lay = glyphLayout(g, SW, SH);
+    assert.ok(lay.x0 > 50, 'letterboxed');
+    const clean = patternPixels(p, pal, SW, SH, 0);
+    const dented = patternPixels(p, pal, SW, SH, 0, null, null, null, oneDent(g.cols, g.rows, 0));
+    const cx = Math.floor(lay.x0 + lay.tile / 2);
+    const cy = Math.floor(lay.y0 + lay.tile / 2);
+    assert.equal(dented[cy * SW + cx], clean[cy * SW + cx], 'the mark’s own centre');
+    for (let y = 0; y < SH; y++)
+      for (let x = 0; x < Math.floor(lay.x0); x++)
+        assert.equal(dented[y * SW + x], clean[y * SW + x], 'the margin is never drawn on');
+  },
+);
+
+ok('a dented still is drawn once per dent change; clean frames after it are the dealt still', () => {
+  const p = still('QUILT');
+  const frames = createPatternFrames();
+  const clean = frames.frame(p, pal, W, H, 0).pixels.slice();
+  const d = oneDent(4, 3, 1);
+  const a = frames.frame(p, pal, W, H, 0, null, null, 0, null, d);
+  const b = frames.frame(p, pal, W, H, 0, null, null, 0, null, d);
+  assert.equal(a.key, b.key);
+  assert.equal(b.pixels, a.pixels, 'the same buffer, not redrawn');
+  const c = frames.frame(p, pal, W, H, 0, null, null, 0, null, oneDent(4, 3, 1, 5));
+  assert.notEqual(c.key, a.key);
+  assert.deepEqual(frames.frame(p, pal, W, H, 0).pixels, clean);
 });
 
 // ── through the live resolver ──────────────────────────────────────────────────────────────────────────────────
