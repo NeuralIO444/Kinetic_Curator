@@ -2212,7 +2212,11 @@ export function createLiveResolver() {
     {
       const patterns = [];
       for (const e of out) if (e && e.isPattern) patterns.push({ id: e.id, pattern: e.pattern });
-      if (patterns.length || patternDisturbance.size) {
+      // The ground is live only on frames stamped `patternGround` (liveLoop, every frame since #1796): a take recorded
+      // before it carries no stamp and replays on clean ground, exactly as it was recorded.
+      if (!input.patternGround) {
+        if (patternDisturbance.size) patternDisturbance.reset();
+      } else if (patterns.length || patternDisturbance.size) {
         // a held frame (slowRender) is a frozen picture: no contact pass, no time — the ledger neither dents nor heals
         // (a wrap still resets). Playback replays a held frame with its recorded dtSec, so this keeps takes exact.
         patternDisturbance.step(
