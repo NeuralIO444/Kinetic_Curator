@@ -129,6 +129,7 @@ const input = (f, withPattern) => ({
   canvasH: H,
   dishPins: [pin, { x: 300, y: 200 }],
   creatureCount: 2,
+  patternGround: true,
 });
 
 ok('resolver: on clean ground the spawn decisions equal those of a stack with no PATTERN track', () => {
