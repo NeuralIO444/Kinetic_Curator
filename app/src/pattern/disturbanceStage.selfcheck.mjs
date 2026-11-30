@@ -8,13 +8,15 @@
 import assert from 'node:assert/strict';
 import {
   patternTileGrid,
+  tileLayout,
+  groundAt,
   createPatternDisturbanceStage,
   checkPatternDisturbanceSnapshot,
   getPatternDisturbance,
   LEDGER_MAX_TILES,
 } from './disturbanceStage.mjs';
 import { buildDishDensity, EMPTY_DISH_DENSITY, DISH_DENSITY_SATURATE, getDishDensity } from '../engine/dishDensity.mjs';
-import { glyphGrid } from './engine.js';
+import { glyphGrid, glyphLayout } from './engine.js';
 import { tidesCols } from './tides.js';
 import { blocksCols } from './blocks.js';
 import { defaultPattern, PATTERN_MODES } from '../state/patternTrack.js';
@@ -53,9 +55,73 @@ ok(
     assert.equal(patternTileGrid({ mode: 'FIELD', density: 6 }, W, H).rows, Math.ceil(H / (W / 6)));
     assert.equal(patternTileGrid({ mode: 'TIDES', density: 10 }, W, H).cols, tidesCols(10));
     assert.equal(patternTileGrid({ mode: 'BLOCKS', density: 5 }, W, H).cols, blocksCols(5));
-    assert.deepEqual(patternTileGrid({ mode: 'GLYPH', density: 4 }, W, H), glyphGrid(4));
+    const gg = patternTileGrid({ mode: 'GLYPH', density: 4 }, W, H);
+    assert.deepEqual({ cols: gg.cols, rows: gg.rows }, glyphGrid(4));
     assert.equal(patternTileGrid(null, W, H), null);
     assert.equal(patternTileGrid({ mode: 'QUILT', density: 8 }, 0, H), null);
+  },
+);
+
+ok(
+  'geometry: the ledger presses through the raster’s own layout — GLYPH’s centred board, square rows elsewhere',
+  () => {
+    const SW = 1920;
+    const SH = 1080;
+    const g = glyphGrid(4);
+    const lay = glyphLayout(g, SW, SH);
+    assert.deepEqual(tileLayout('GLYPH', g.cols, g.rows, SW, SH), {
+      x0: lay.x0,
+      y0: lay.y0,
+      tw: lay.tile,
+      th: lay.tile,
+    });
+    const st = createPatternDisturbanceStage();
+    const mx = lay.x0 + lay.tile / 2;
+    const my = lay.y0 + lay.tile / 2;
+    for (let f = 0; f < 10; f++)
+      st.step([{ id: 'g', pattern: { mode: 'GLYPH', density: 4 } }], saturatedAt(mx, my, 20), SW, SH, DT, 0);
+    assert.ok(st.ledgerFor('g').level[0] > 0, 'the mark under the bodies is the one dented');
+    assert.equal(st.ledgerFor('g').level.filter((v) => v > 0).length, 1);
+    const m = createPatternDisturbanceStage();
+    for (let f = 0; f < 10; f++)
+      m.step([{ id: 'g', pattern: { mode: 'GLYPH', density: 4 } }], saturatedAt(lay.x0 / 2, SH / 2, 20), SW, SH, DT, 0);
+    assert.ok(
+      m.ledgerFor('g').level.every((v) => v === 0),
+      'the letterbox margin is not the board',
+    );
+    const q = createPatternDisturbanceStage();
+    for (let f = 0; f < 10; f++)
+      q.step([{ id: 'q', pattern: { mode: 'QUILT', density: 8 } }], saturatedAt(100, 880, 20), SW, SH, DT, 0);
+    const lq = q.ledgerFor('q');
+    assert.ok(
+      lq.level[3 * lq.cols + 0] > 0 && lq.level[4 * lq.cols + 0] === 0,
+      'square rows, as drawn: y=880 is row 3',
+    );
+    assert.equal(groundAt(lq, 100, 880, SW, SH), lq.level[3 * lq.cols]);
+  },
+);
+
+ok(
+  'rotation: a rotated track is pressed in its own frame — the dent lands under the body once the texture turns',
+  () => {
+    const body = { x: 800, y: 200 };
+    const st = createPatternDisturbanceStage();
+    for (let f = 0; f < 10; f++)
+      st.step(
+        [{ id: 'r', pattern: { mode: 'FIELD', density: 6 }, rotation: 90 }],
+        saturatedAt(body.x, body.y, 20),
+        W,
+        H,
+        DT,
+        0,
+      );
+    const l = st.ledgerFor('r');
+    assert.equal(l.rotation, 90);
+    assert.ok(groundAt(l, body.x, body.y, W, H) > 0, 'the ground under the body, through the turn, is dented');
+    const flat = createPatternDisturbanceStage();
+    for (let f = 0; f < 10; f++)
+      flat.step([{ id: 'r', pattern: { mode: 'FIELD', density: 6 } }], saturatedAt(body.x, body.y, 20), W, H, DT, 0);
+    assert.notDeepEqual(Array.from(l.level), Array.from(flat.ledgerFor('r').level), 'unturned, a different tile');
   },
 );
 
