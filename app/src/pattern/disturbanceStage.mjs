@@ -130,7 +130,15 @@ export function createPatternDisturbanceStage() {
       }
       stepPatternDisturbance(t.ledger, press.buf, dtSec, t.mode, gen);
     }
-    for (const id of [...tracks.keys()]) if (!seen.has(id)) tracks.delete(id);
+    // keep the Map in this frame's stack order (dropping tracks that left), so the snapshot and readout order is a
+    // function of the frame, never of when a ledger was (re)born — a restored session snapshots identically.
+    const ordered = [...seen];
+    const keys = [...tracks.keys()];
+    if (keys.length !== ordered.length || keys.some((k, i) => k !== ordered[i])) {
+      const kept = new Map(ordered.map((id) => [id, tracks.get(id)]));
+      tracks.clear();
+      for (const [id, t] of kept) tracks.set(id, t);
+    }
     lastReadout = null;
   }
 

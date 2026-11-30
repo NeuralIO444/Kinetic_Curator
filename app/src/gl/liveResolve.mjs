@@ -2213,7 +2213,16 @@ export function createLiveResolver() {
       const patterns = [];
       for (const e of out) if (e && e.isPattern) patterns.push({ id: e.id, pattern: e.pattern });
       if (patterns.length || patternDisturbance.size) {
-        patternDisturbance.step(patterns, frameDensity, W, H, input.dtSec ?? 1 / 60, input.phraseWrapGen || 0);
+        // a held frame (slowRender) is a frozen picture: no contact pass, no time — the ledger neither dents nor heals
+        // (a wrap still resets). Playback replays a held frame with its recorded dtSec, so this keeps takes exact.
+        patternDisturbance.step(
+          patterns,
+          frameDensity,
+          W,
+          H,
+          input.slowRender ? 0 : (input.dtSec ?? 1 / 60),
+          input.phraseWrapGen || 0,
+        );
       }
       publishPatternDisturbance(patternDisturbance.size ? patternDisturbance.readout() : null);
     }
@@ -2417,7 +2426,7 @@ export function createLiveResolver() {
       ...(risoBreathByLayer.size
         ? { risoBreath: [...risoBreathByLayer.entries()].map(([k, v]) => [k, { ...v }]) }
         : {}),
-      densityTickSeen,
+      densityTickSeen, // kept for snapshot-shape compatibility; restore re-derives it from the session (#1796 slice 2a)
       creatures: creatures.snapshotState(),
       dishCreatures: dishCreatures.snapshotState(),
       ...(dishLifeSnap ? { dishLife: dishLifeSnap } : {}), // #1923 — OPTIONAL key: present only while a culture runs, so every other snapshot is exactly what it was

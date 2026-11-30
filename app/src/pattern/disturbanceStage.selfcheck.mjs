@@ -242,4 +242,38 @@ ok('resolver: a phrase wrap resets the ground; no PATTERN track = nothing kept, 
   bare.dispose();
 });
 
+ok('stage: a restored session snapshots tracks in frame order, identical to the uninterrupted run', () => {
+  const tracks = [
+    { id: 'a', pattern: { mode: 'QUILT', density: 8 } },
+    { id: 'b', pattern: { mode: 'FIELD', density: 6 } },
+  ];
+  const control = createPatternDisturbanceStage();
+  const pressB = (st, gen) => st.step([tracks[0], { ...tracks[1] }], saturatedAt(500, 300), W, H, DT, gen);
+  // B dented alone, then A joins after the restore: the snapshot carried only B
+  const snapB = createPatternDisturbanceStage();
+  snapB.step([{ id: 'b', pattern: tracks[1].pattern }], saturatedAt(500, 300), W, H, DT, 0);
+  const restored = createPatternDisturbanceStage();
+  restored.restore(JSON.parse(JSON.stringify(snapB.snapshot())));
+  control.step([{ id: 'b', pattern: tracks[1].pattern }], saturatedAt(500, 300), W, H, DT, 0);
+  for (const st of [control, restored]) for (let f = 0; f < 5; f++) pressB(st, 0);
+  assert.deepEqual(
+    restored.snapshot().tracks.map((r) => r.id),
+    ['a', 'b'],
+  );
+  assert.deepEqual(restored.snapshot(), control.snapshot());
+  assert.deepEqual(
+    restored.readout().map((r) => r.id),
+    ['a', 'b'],
+  );
+});
+
+ok('resolver: a held frame (slowRender) neither dents nor heals the ground', () => {
+  const r = createLiveResolver();
+  drive(r, 0, 60);
+  const before = r.snapshotState().patternDisturbance;
+  for (let f = 60; f < 70; f++) r.resolveLayers({ ...input(f), slowRender: true });
+  assert.deepEqual(r.snapshotState().patternDisturbance, before);
+  r.dispose();
+});
+
 console.log(`pattern disturbance stage: ${n} checks passed`);
