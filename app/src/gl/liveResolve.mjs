@@ -2211,7 +2211,8 @@ export function createLiveResolver() {
     // stage = an empty stage (nothing kept, nothing published).
     {
       const patterns = [];
-      for (const e of out) if (e && e.isPattern) patterns.push({ id: e.id, pattern: e.pattern });
+      for (const e of out)
+        if (e && e.isPattern) patterns.push({ id: e.id, pattern: e.pattern, rotation: e.rotation || 0 });
       // The ground is live only on frames stamped `patternGround` (liveLoop, every frame since #1796): a take recorded
       // before it carries no stamp and replays on clean ground, exactly as it was recorded.
       if (!input.patternGround) {
