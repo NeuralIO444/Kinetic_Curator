@@ -157,8 +157,8 @@ export const EVENT_REGISTRY = {
     note: "what became of Davis's route proposal (#1483): applied with its delta, or dropped with the reason (owned, tier, rate, cooldown, stale); the ROOM codec's transcript is its feed (#1560 S1), and the take records it",
   },
   MEGAMIND_LINK: {
-    handler: null,
-    note: 'telemetry: a local model was linked, re-measured or unlinked (#1525); the capability record itself lives in composition/capabilityRegistry.mjs — later MegaMind stages read that, not this announcement; no main UI announces it',
+    handler: ['curator/mindLive.js'],
+    note: 'a local model was linked, re-measured or unlinked (#1525); the capability record itself lives in composition/capabilityRegistry.mjs — later MegaMind stages read that, not this announcement; the mind republishes its status on it (#2506) so the footer names the actual connection state at once; no main UI announces it',
   },
   CANON_STAND: {
     handler: null,
