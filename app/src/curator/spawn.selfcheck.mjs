@@ -227,7 +227,11 @@ const inRegion = (p) =>
   );
   assert.ok(/s\.setDishPins\(spawnNow\.dishPins\)/.test(loop), 'the loop publishes the homes as dishPins');
   const resolve = readFileSync(new URL('../gl/liveResolve.mjs', import.meta.url), 'utf8');
-  assert.ok(/lastSpawnDecisions = spawnState\.observe\(input, out\)/.test(resolve), 'the resolver observes the frame');
+  // #1796 slice 3 — the call also carries the ground sampler (a third argument); the pin is layout-blind
+  assert.ok(
+    /lastSpawnDecisions = spawnState\.observe\(\s*input,\s*out[,)]/.test(resolve),
+    'the resolver observes the frame',
+  );
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');
   assert.ok(!/observeSpawn\(input, output/.test(app), 'the tap channel is retired');
   // #1694 slice 3 — the DIRECTORS stepper retired with the fold-in (Q3 ruling): the header carries
