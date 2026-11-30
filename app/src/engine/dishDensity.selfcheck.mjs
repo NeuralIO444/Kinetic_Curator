@@ -237,7 +237,9 @@ const scenario = () => {
   const bus = readFileSync(new URL('../composition/eventBus.js', import.meta.url), 'utf8');
   assert.ok(contacts.includes('stampDensity(session, buildDishDensity('), 'the shared pass stamps its counts');
   assert.ok(
-    resolve.includes('publishDishDensity(dishSession.densityTick > densityTickSeen'),
+    resolve.includes(
+      'frameDensity = dishSession.densityTick > densityTickSeen ? dishSession.density : EMPTY_DISH_DENSITY',
+    ) && resolve.includes('publishDishDensity(frameDensity)'),
     'the resolver publishes the frame\u2019s field, empty when no pass ran',
   );
   assert.ok(app.includes('observeDishDensity();'), 'the App frame tap bridges the field to the bus');

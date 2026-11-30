@@ -1174,6 +1174,7 @@ export function createLiveLoop(
       dishPressure: spawnDecisions ? spawnDecisions.dishPressure : [], // #1634 slice 3: each pin's dish pressure (0..1); the limb grows by it; recorded like the rest
       creatureFacing: true, // #1732: the dish creature's heading leans with the field's flow and the attractor (absent on older takes = the older heading)
       creatureBounds: true, // #1731: the dish creature's discs reflect off the stage edge (absent on older takes = no bounds)
+      patternGround: true, // #1796: the PATTERN ground feels what presses it (absent on older takes = clean ground, the older frames)
       // #1734-#1738: the ALife channel (genome, chemistry, learning, dreaming, breeding) — ?alife=1. Keys present only
       // when on, so a take recorded without it carries exactly the older input shape. dishGenomes: each pin's genome
       // (bred from keeps or wild), decided by the spawn channel and recorded, so a take replays the animal without the

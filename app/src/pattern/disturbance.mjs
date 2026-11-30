@@ -64,16 +64,36 @@ export function createPress(state) {
 }
 
 /**
- * THE door: one press of `weight` (0..1) at normalized canvas position (x01, y01), added to its tile. Every source —
- * a body, a mark, the hand — comes through here. Off-canvas or non-finite presses are ignored; a tile's summed press
- * is clamped to 1 at step time, so presses never stack past full.
+ * The tile under normalized position (x01, y01), or -1 off the grid. `layout` ({ x0, y0, tw, th }, normalized: the
+ * grid's origin and one tile's size as shares of the canvas) places the grid the way the mode draws it — square
+ * tiles, a centred board; null spreads cols × rows evenly over the canvas.
  */
-export function addPress(press, cols, rows, x01, y01, weight) {
-  if (!Number.isFinite(x01) || !Number.isFinite(y01) || !Number.isFinite(weight) || weight <= 0) return;
-  if (x01 < 0 || y01 < 0 || x01 >= 1 || y01 >= 1) return;
-  const tx = Math.floor(x01 * cols);
-  const ty = Math.floor(y01 * rows);
-  press[ty * cols + tx] += weight > 1 ? 1 : weight;
+export function tileIndexAt(cols, rows, x01, y01, layout = null) {
+  if (!Number.isFinite(x01) || !Number.isFinite(y01)) return -1;
+  let tx;
+  let ty;
+  if (layout) {
+    tx = Math.floor((x01 - layout.x0) / layout.tw);
+    ty = Math.floor((y01 - layout.y0) / layout.th);
+  } else {
+    if (x01 < 0 || y01 < 0 || x01 >= 1 || y01 >= 1) return -1;
+    tx = Math.floor(x01 * cols);
+    ty = Math.floor(y01 * rows);
+  }
+  if (tx < 0 || ty < 0 || tx >= cols || ty >= rows) return -1;
+  return ty * cols + tx;
+}
+
+/**
+ * THE door: one press of `weight` (0..1) at normalized canvas position (x01, y01), added to its tile. Every source —
+ * a body, a mark, the hand — comes through here. Off-grid or non-finite presses are ignored; a tile's summed press
+ * is clamped to 1 at step time, so presses never stack past full. `layout`: see tileIndexAt.
+ */
+export function addPress(press, cols, rows, x01, y01, weight, layout = null) {
+  if (!Number.isFinite(weight) || weight <= 0) return;
+  const i = tileIndexAt(cols, rows, x01, y01, layout);
+  if (i < 0) return;
+  press[i] += weight > 1 ? 1 : weight;
 }
 
 /**
@@ -140,10 +160,11 @@ export function stepPatternDisturbance(state, press, dtSec, mode, wrapGen = stat
   return state;
 }
 
-/** The disturbance at normalized canvas position (x01, y01); 0 off-canvas. */
+/** The disturbance at normalized canvas position (x01, y01) — through the ledger's `layout` when it carries one; 0 off the grid. */
 export function disturbanceAt(state, x01, y01) {
-  if (!state || !(x01 >= 0 && y01 >= 0 && x01 < 1 && y01 < 1)) return 0;
-  return state.level[Math.floor(y01 * state.rows) * state.cols + Math.floor(x01 * state.cols)];
+  if (!state) return 0;
+  const i = tileIndexAt(state.cols, state.rows, x01, y01, state.layout || null);
+  return i < 0 ? 0 : state.level[i];
 }
 
 /** Mean disturbance over the whole ledger, 0..1 (the room-level read a later slice tilts signals with). */
