@@ -192,6 +192,7 @@ const input = (f, { pattern = true, wrap = 0 } = {}) => ({
   mixSeconds: 0,
   canvasW: W,
   canvasH: H,
+  patternGround: true,
 });
 const drive = (r, from, to, opts) => {
   for (let f = from; f < to; f++) r.resolveLayers(input(f, opts));
@@ -302,5 +303,15 @@ ok('resolver: the performer’s hand dents the ground with no dish at all, and t
   assert.ok(getPatternDisturbance()[0].max < dented.max, 'heals once the hand leaves');
   r.dispose();
 });
+ok(
+  'resolver: a frame without the patternGround stamp (an older take) keeps clean ground — nothing kept, nothing published',
+  () => {
+    const r = createLiveResolver();
+    for (let f = 0; f < 60; f++) r.resolveLayers({ ...input(f), patternGround: undefined });
+    assert.equal(getPatternDisturbance(), null);
+    assert.equal(r.snapshotState().patternDisturbance, undefined);
+    r.dispose();
+  },
+);
 
 console.log(`pattern disturbance stage: ${n} checks passed`);
