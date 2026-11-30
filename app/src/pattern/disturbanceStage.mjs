@@ -224,6 +224,11 @@ export function createPatternDisturbanceStage() {
     lastReadout = null;
   }
 
+  /** Every track's ledger, in stack order (read-only by contract). */
+  function ledgers() {
+    return [...tracks.values()].map((t) => t.ledger);
+  }
+
   /** A track's ledger (read-only by contract), or null. */
   function ledgerFor(layerId) {
     const t = tracks.get(layerId);
@@ -278,6 +283,7 @@ export function createPatternDisturbanceStage() {
 
   return {
     step,
+    ledgers,
     ledgerFor,
     readout,
     snapshot,

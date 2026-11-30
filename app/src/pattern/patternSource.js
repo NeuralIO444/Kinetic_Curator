@@ -31,6 +31,14 @@ import { assignBlocks, rasterBlocks, blocksCols } from './blocks.js';
 import { assignPicture, rasterPicture, pictureCols, pictureMoverMap, normalizePictureImage } from './picture.js';
 import { sanitizePattern, PATTERN_FIELD_LIKE } from '../state/patternTrack.js';
 import { cultureLevelAt, cultureTidesShift } from '../engine/dishLifeCouple.mjs';
+import {
+  sanitizeDisturb,
+  disturbKeyPart,
+  applyDisturbVerb,
+  groundRgba,
+  dominantRgba,
+  verbOpensGround,
+} from './disturbVerbs.mjs'; // #1796 slice 2b
 
 /** The palette fields a pattern reads. Anything else on the palette object is ignored. */
 export const patternPalette = (p) => ({
@@ -45,7 +53,18 @@ export const patternPalette = (p) => ({
  * time is left OUT of its key and the frame is reused until a parameter, the palette or the size
  * changes. A drifting pattern keys on `t` (every frame is new).
  */
-export function patternKey(pattern, palette, w, h, t = 0, image = null, culture = null, kinT = t, ink = null) {
+export function patternKey(
+  pattern,
+  palette,
+  w,
+  h,
+  t = 0,
+  image = null,
+  culture = null,
+  kinT = t,
+  ink = null,
+  disturb = null,
+) {
   const p = sanitizePattern(pattern);
   const pal = patternPalette(palette);
   // #1798: a BLOCKS deal is a still — time never changes its pixels, whatever DRIFT says.
@@ -114,6 +133,9 @@ export function patternKey(pattern, palette, w, h, t = 0, image = null, culture 
           Math.round(Math.min(1, Math.max(0, Number(culture.coupling) || 0)) * 256),
         ]
       : []),
+    // #1796 slice 2b: a dented frame is a function of the ground's quantized dents (the ledger the resolver
+    // attached). Spread only while some tile is dented, so every clean-ground key stays byte-identical.
+    ...disturbKeyPart(sanitizeDisturb(disturb)),
   ]);
 }
 
@@ -224,6 +246,10 @@ export function createPatternFrames() {
   let plan = null;
   let still = null;
   let out = null;
+  let dented = null; // #1796 slice 2b: the dented copy (never the cached still or the scratch frame)
+  let dentedKey = null; // the key `dented` was drawn for: an unchanged dented still is not redrawn
+  let openOf = null; // the still `openRgba` was measured on (the still's open colour is measured once)
+  let openRgba = 0;
   return {
     /**
      * @param {object} [image] #1795 PICTURE only: the still to sample ({id, w, h, rgb}); the bundled
@@ -236,9 +262,11 @@ export function createPatternFrames() {
      *   element transforms (elementXform) read it; mode motions (pan, pulse, growth) keep t.
      * @param {string} [ink] #2104 Q2/Q4: the standing world's ink (hex) — GLYPH tiles painted
      *   with stroked ops only draw in it. Null (no world) is the pre-ink frame, byte for byte.
+     * @param {object} [disturb] #1796 slice 2b: the ground's quantized dents ({ cols, rows, q }, the resolver's
+     *   descriptor). Null (clean ground) is the mode's own frame, byte for byte.
      * @returns {{pixels: Uint32Array, w: number, h: number, key: string}} top row first
      */
-    frame(pattern, palette, w, h, t = 0, image = null, culture = null, kinT = t, ink = null) {
+    frame(pattern, palette, w, h, t = 0, image = null, culture = null, kinT = t, ink = null, disturb = null) {
       const p = sanitizePattern(pattern);
       const pal = patternPalette(palette);
       const inkHex = typeof ink === 'string' && ink ? ink : null;
@@ -280,14 +308,38 @@ export function createPatternFrames() {
                 culture.coupling,
               )
           : null;
-      const key = patternKey(p, pal, bw, bh, t, image, culture, kinT, inkHex);
+      const dz = sanitizeDisturb(disturb);
+      const key = patternKey(p, pal, bw, bh, t, image, culture, kinT, inkHex, dz);
+      // #1796 slice 2b — the mode's answer to the dents, drawn over a COPY of its own frame (the cached still and
+      // the scratch frame stay the dealt pixels). No dents = the very same buffer, untouched.
+      const answer = (pixels) => {
+        if (!dz) return pixels;
+        // an unchanged dented still (same key: same dents on the same pixels) is the buffer already drawn
+        if (dentedKey === key && pixels === still && dented && dented.length === pixels.length) return dented;
+        if (!dented || dented.length !== pixels.length) dented = new Uint32Array(pixels.length);
+        dented.set(pixels);
+        const g = groundRgba(pal);
+        let open = g;
+        if (verbOpensGround(p.mode)) {
+          if (pixels === still) {
+            if (openOf !== still) {
+              openRgba = dominantRgba(still);
+              openOf = still;
+            }
+            open = openRgba;
+          } else open = dominantRgba(pixels);
+        }
+        applyDisturbVerb(dented, pixels, bw, bh, p.mode, dz, g, open);
+        dentedKey = pixels === still ? key : null;
+        return dented;
+      };
       if (p.drift === 0 || p.mode === 'BLOCKS') {
         // A coupled TIDES still is NOT a still: the culture evolves under it, so it re-rasters every
         // frame (into the scratch buffer, never the drawn-once cache) and its key carries the field's
         // wake and generation, so the renderer re-uploads as the culture moves.
         if (tidesBias) {
           rasterTides(out, bw, bh, plan.grid, 0, 0, tidesBias);
-          return { pixels: out, w: bw, h: bh, key };
+          return { pixels: answer(out), w: bw, h: bh, key };
         }
         if (!still) {
           if (p.mode === 'QUILT') still = plan.quilt.base;
@@ -298,7 +350,7 @@ export function createPatternFrames() {
           else if (p.mode === 'PICTURE') still = rasterPicture(new Uint32Array(bw * bh), bw, bh, plan.grid, 0, 0);
           else still = rasterField(new Uint32Array(bw * bh), bw, bh, plan.grid, plan.tileW, panOffset(p.seed, 0, 0));
         }
-        return { pixels: still, w: bw, h: bh, key };
+        return { pixels: answer(still), w: bw, h: bh, key };
       }
       if (p.mode === 'QUILT') plan.quilt.draw(out, p.drift, t, kinT);
       else if (p.mode === 'GLYPH') rasterGlyph(out, bw, bh, plan.grid, p.drift, t, plan.movers, kinT);
@@ -306,7 +358,7 @@ export function createPatternFrames() {
       else if (p.mode === 'REWRITE') rasterRewrite(out, bw, bh, plan.grid, p.drift, t);
       else if (p.mode === 'PICTURE') rasterPicture(out, bw, bh, plan.grid, p.drift, t, plan.movers, kinT);
       else rasterField(out, bw, bh, plan.grid, plan.tileW, panOffset(p.seed, p.drift, t));
-      return { pixels: out, w: bw, h: bh, key };
+      return { pixels: answer(out), w: bw, h: bh, key };
     },
   };
 }
@@ -317,8 +369,8 @@ export function createPatternFrames() {
  * @param {object} pattern a layer's pattern block (sanitized here)
  * @param {object} palette the active palette ({swatches, bg, ink, weights?})
  */
-export function patternPixels(pattern, palette, w, h, t = 0, image = null, culture = null, ink = null) {
-  return createPatternFrames().frame(pattern, palette, w, h, t, image, culture, t, ink).pixels.slice();
+export function patternPixels(pattern, palette, w, h, t = 0, image = null, culture = null, ink = null, disturb = null) {
+  return createPatternFrames().frame(pattern, palette, w, h, t, image, culture, t, ink, disturb).pixels.slice();
 }
 
 /** The same frame as bytes, rows flipped to GL's bottom-up order, ready for texImage2D. */

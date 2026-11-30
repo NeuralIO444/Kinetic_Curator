@@ -636,6 +636,8 @@ node src/pattern/tides.selfcheck.mjs
 node src/pattern/rewrite.selfcheck.mjs
 node src/pattern/disturbance.selfcheck.mjs
 node src/pattern/disturbanceStage.selfcheck.mjs
+node src/pattern/disturbVerbs.selfcheck.mjs
+node src/pattern/disturbTilt.selfcheck.mjs
 node src/pattern/blocks.selfcheck.mjs
 node src/pattern/picture.selfcheck.mjs
 node src/panels/build/patternEditor.selfcheck.mjs
