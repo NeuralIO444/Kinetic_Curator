@@ -21,11 +21,20 @@
 import {
   createPatternDisturbance,
   createPress,
-  addDensityPress,
+  addPress,
   stepPatternDisturbance,
   meanDisturbance,
+  disturbanceAt,
 } from './disturbance.mjs';
-import { glyphGrid, FIELD_DEFAULT_DENSITY, QUILT_DEFAULT_DENSITY, GLYPH_DEFAULT_DENSITY } from './engine.js';
+import { DISH_DENSITY_SATURATE } from '../engine/dishDensity.mjs';
+import { rotatePoint, sanitizeStratumRotation } from '../state/stratumRotation.js';
+import {
+  glyphGrid,
+  glyphLayout,
+  FIELD_DEFAULT_DENSITY,
+  QUILT_DEFAULT_DENSITY,
+  GLYPH_DEFAULT_DENSITY,
+} from './engine.js';
 import { tidesCols } from './tides.js';
 import { rewriteCols } from './rewrite.js';
 import { blocksCols } from './blocks.js';
@@ -37,12 +46,33 @@ export const LEDGER_MAX_TILES = 64;
 const clampTiles = (n) => Math.min(LEDGER_MAX_TILES, Math.max(1, n | 0));
 
 /**
+ * Where a cols × rows grid sits on a w × h surface, in that surface's units: { x0, y0, tw, th } — the origin and one
+ * tile's size. The ONE geometry the ledger presses through and the raster's answer draws through. GLYPH is its own
+ * board (square tiles, centred, letterboxed — engine.glyphLayout); every other mode lays square tiles from the top
+ * left corner, cols across, the last row clipped.
+ */
+export function tileLayout(mode, cols, rows, w, h) {
+  if (mode === 'GLYPH') {
+    const g = glyphLayout({ cols, rows }, w, h);
+    return { x0: g.x0, y0: g.y0, tw: g.tile, th: g.tile };
+  }
+  const tw = w / cols;
+  return { x0: 0, y0: 0, tw, th: tw };
+}
+
+/**
  * The ledger's tile grid for a pattern block on a W × H stage — the same column count the raster builds
- * (patternSource.buildGrid), rows by the square tile's height. GLYPH keeps its own poster grid.
- * Returns null for a block with no mode or a degenerate stage.
+ * (patternSource.buildGrid), rows by the square tile's height — and its normalized `layout` (tileLayout over a 1 × 1
+ * surface scaled by the stage's aspect). GLYPH keeps its own poster board. Null for no mode or a degenerate stage.
  */
 export function patternTileGrid(pattern, W, H) {
   if (!pattern || typeof pattern.mode !== 'string' || !(W > 0) || !(H > 0)) return null;
+  const grid = patternTileCounts(pattern, W, H);
+  const px = tileLayout(pattern.mode, grid.cols, grid.rows, W, H);
+  return { ...grid, layout: { x0: px.x0 / W, y0: px.y0 / H, tw: px.tw / W, th: px.th / H } };
+}
+
+function patternTileCounts(pattern, W, H) {
   const d = Number(pattern.density);
   const mode = pattern.mode;
   if (mode === 'GLYPH') {
@@ -58,6 +88,26 @@ export function patternTileGrid(pattern, W, H) {
   else cols = Math.round(d || QUILT_DEFAULT_DENSITY);
   cols = clampTiles(cols);
   return { cols, rows: clampTiles(Math.ceil(H / (W / cols))) };
+}
+
+/**
+ * A stage point (scene units) as normalized coordinates in a track's OWN frame: a rotated stratum's texture turns
+ * clockwise by its detent about the stage centre (renderer rotateCopy), so the ground under a stage point is the
+ * texture point turned back by the detent.
+ */
+export function toTrackFrame(x, y, W, H, rotation) {
+  if (rotation) {
+    const p = rotatePoint(x, y, W / 2, H / 2, -rotation);
+    return { x: p.x / W, y: p.y / H };
+  }
+  return { x: x / W, y: y / H };
+}
+
+/** The dent under a stage point (scene units) in a ledger the stage stepped (its layout and rotation ride it). */
+export function groundAt(ledger, x, y, W, H) {
+  if (!ledger) return 0;
+  const p = toTrackFrame(x, y, W, H, ledger.rotation || 0);
+  return disturbanceAt(ledger, p.x, p.y);
 }
 
 /** Validate a stage snapshot without applying it (the resolver's fail-closed phase 1). Absent = valid. */
@@ -94,6 +144,28 @@ export function getPatternDisturbance() {
   return published;
 }
 
+/**
+ * Bodies → press points: every occupied cell of the shared contact grid's density field presses at its centre with
+ * weight = its count as a share of DISH_DENSITY_SATURATE (creatures count: ruling 4). Scene units. Empty field → [].
+ */
+function stagePoints(field) {
+  const out = [];
+  if (!field || !(field.cellSize > 0)) return out;
+  const { counts, cellSize, originX, originY } = field;
+  for (let cy = 0; cy < field.rows; cy++) {
+    for (let cx = 0; cx < field.cols; cx++) {
+      const n = counts[cy * field.cols + cx];
+      if (!(n > 0)) continue;
+      out.push({
+        x: originX + (cx + 0.5) * cellSize,
+        y: originY + (cy + 0.5) * cellSize,
+        w: n >= DISH_DENSITY_SATURATE ? 1 : n / DISH_DENSITY_SATURATE,
+      });
+    }
+  }
+  return out;
+}
+
 export function createPatternDisturbanceStage() {
   /** layerId → { ledger, mode, gridKey } */
   const tracks = new Map();
@@ -101,7 +173,8 @@ export function createPatternDisturbanceStage() {
 
   /**
    * Step every PATTERN track on stage this frame.
-   * @param patterns  [{ id, pattern }] the frame's visible PATTERN tracks, in stack order
+   * @param patterns  [{ id, pattern, rotation? }] the frame's visible PATTERN tracks, in stack order (rotation: the
+   *                  stratum's detent, degrees)
    * @param density   the frame's contact-density field (engine/dishDensity.mjs; the empty field when no pass ran)
    * @param W, H      the stage size the density field's coordinates are in
    * @param dtSec     the frame's dt (input.dtSec)
@@ -110,7 +183,8 @@ export function createPatternDisturbanceStage() {
   function step(patterns, density, W, H, dtSec, wrapGen) {
     const seen = new Set();
     const gen = wrapGen | 0;
-    let press = null;
+    const points = stagePoints(density); // every presser this frame, in scene units — read once, shared by every track
+    const buffers = new Map(); // one press buffer per (grid, layout, rotation): tracks of one shape read the same ground
     for (const p of Array.isArray(patterns) ? patterns : []) {
       if (!p || p.id == null) continue;
       const grid = patternTileGrid(p.pattern, W, H);
@@ -123,12 +197,20 @@ export function createPatternDisturbanceStage() {
         tracks.set(p.id, t);
       }
       t.mode = p.pattern.mode;
-      // one press buffer per grid shape this frame; tracks of one shape read the same ground
-      if (!press || press.key !== gridKey) {
-        press = { key: gridKey, buf: createPress(t.ledger) };
-        addDensityPress(press.buf, grid.cols, grid.rows, density, W, H);
+      const rotation = sanitizeStratumRotation(p.rotation);
+      t.ledger.layout = grid.layout; // derived geometry (never snapshotted): re-stamped every step
+      t.ledger.rotation = rotation;
+      const bufKey = `${gridKey}|${grid.layout.x0},${grid.layout.y0},${grid.layout.tw},${grid.layout.th}|${rotation}`;
+      let buf = buffers.get(bufKey);
+      if (!buf) {
+        buf = createPress(t.ledger);
+        for (const q of points) {
+          const f = toTrackFrame(q.x, q.y, W, H, rotation);
+          addPress(buf, grid.cols, grid.rows, f.x, f.y, q.w, grid.layout);
+        }
+        buffers.set(bufKey, buf);
       }
-      stepPatternDisturbance(t.ledger, press.buf, dtSec, t.mode, gen);
+      stepPatternDisturbance(t.ledger, buf, dtSec, t.mode, gen);
     }
     // keep the Map in this frame's stack order (dropping tracks that left), so the snapshot and readout order is a
     // function of the frame, never of when a ledger was (re)born — a restored session snapshots identically.
