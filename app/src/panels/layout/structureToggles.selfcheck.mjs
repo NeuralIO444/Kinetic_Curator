@@ -1,4 +1,4 @@
-// structureToggles.selfcheck.mjs — #2609: the `overlap` toggle reads STACK (BIG ON TOP / SMALL ON TOP), the words for
+// structureToggles.selfcheck.mjs — #2609: the `overlap` toggle reads STACK (AS PLACED / BIG ON TOP), the words for
 // what it does (a draw order). The param key, its values and saved projects are unchanged.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
