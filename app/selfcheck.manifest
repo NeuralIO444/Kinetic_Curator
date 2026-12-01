@@ -870,3 +870,4 @@ node src/gl/figureBirths.selfcheck.mjs
 node src/gl/liveResolve.constructCap.selfcheck.mjs
 node src/agentUi/uiRegistry.selfcheck.mjs
 node src/engine/cast.selfcheck.mjs
+node src/panels/layout/structureToggles.selfcheck.mjs
