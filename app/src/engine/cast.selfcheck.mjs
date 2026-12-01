@@ -103,6 +103,12 @@ const hero = (i, over = {}) => ({
     'a creature tile by record',
   );
   assert.equal(heroKindOf({ id: 'user:beast-0123abcd' }), 'beast', 'a beast tile id');
+  // a beast tile is minted with the creature category + wetlab source — it is still a beast
+  assert.equal(
+    heroKindOf({ id: 'user:beast-0123abcd', category: 'creature', source: 'wetlab' }),
+    'beast',
+    'a minted beast tile (creature category, wetlab source) is a beast, not a creature',
+  );
   assert.equal(heroRoleOf({ id: 'mrk_beast_01', category: 'stamps' }), 'mark', 'a stamp named beast is still a mark');
   assert.equal(heroRoleOf(null), 'mark');
   const marks = ASSETS.filter((a) => a.category !== 'construct' && heroRoleOf(a) === 'hero');
