@@ -870,5 +870,6 @@ node src/gl/figureBirths.selfcheck.mjs
 node src/gl/liveResolve.constructCap.selfcheck.mjs
 node src/agentUi/uiRegistry.selfcheck.mjs
 node src/gl/stageCreatureFigures.selfcheck.mjs
+node src/gl/exportPool.selfcheck.mjs
 node src/panels/layout/layerRows.selfcheck.mjs
 node src/panels/layout/structureToggles.selfcheck.mjs
