@@ -42,8 +42,10 @@ test.describe('Mode personas', () => {
   });
 
   test('BUILD keeps the stub tiles, the header ROLL button, and the + cell', async ({ page }) => {
-    // 15 stub tiles keep the Layout mode matrix (12 + DLA growth + Eden growth + voronoi cells); ROLL lives in the panel header now
-    await expect(page.locator('.te-matrix[aria-label="Layout mode"] .te-cell')).toHaveCount(15);
+    // 15 stub tiles keep the Layout mode matrix (12 + DLA growth + Eden growth + voronoi cells) and MORE ▸ fills the
+    // 16th slot (#2608); ROLL lives in the panel header now
+    await expect(page.locator('.te-matrix[aria-label="Layout mode"] .te-cell')).toHaveCount(16);
+    await expect(page.locator('.te-matrix[aria-label="Layout mode"] .te-cell', { hasText: 'MORE' })).toHaveCount(1);
     await expect(page.locator('.te-cell[aria-label="Roll the dice"]')).toBeVisible();
     await expect(page.locator('.te-cell[aria-label="Capture current state as a voice"]')).toBeVisible();
   });
