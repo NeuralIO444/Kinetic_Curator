@@ -101,7 +101,10 @@ for (const m of SCOPE_CYCLE) {
     // is asserted on the dealt ids (on() minus the standing stage-birth tiles), and every enabled
     // id the deck does not explain must be exactly one of those tiles — nothing else may ride along.
     const birthTiles = new Set((S().stageBirths || []).map((b) => b.tile.id));
-    const dealt = on().filter((id) => !birthTiles.has(id));
+    // #2614 re-pin: an empty shape shelf now deals the Look's first style's constructs on every press — their banked
+    // tiles (`user:cn-<hex>`) stand enabled over the dealt pool too, lawfully outside the chapter deck, like a birth.
+    const isDealtConstruct = (id) => /^user:cn-[0-9a-f]{8}$/.test(id);
+    const dealt = on().filter((id) => !birthTiles.has(id) && !isDealtConstruct(id));
     if (eff.poolKind === 'sets') {
       assert.ok(setKeys.has(dealt.join('|')), `${m}: the pool is one curated 4-shape set, got ${dealt}`);
     } else {
@@ -112,8 +115,8 @@ for (const m of SCOPE_CYCLE) {
       );
     }
     assert.ok(
-      on().every((id) => dealt.includes(id) || birthTiles.has(id)),
-      `${m}: an enabled id is either dealt or a stage-born child's tile`,
+      on().every((id) => dealt.includes(id) || birthTiles.has(id) || isDealtConstruct(id)),
+      `${m}: an enabled id is either dealt, a stage-born child's tile or a dealt construct tile`,
     );
     if ((m === 'off' || m === 'weak') && landing.chapterId === 'now') {
       assert.equal(landing.redealt, false, `${m}: Now deals at the performer's scope, no re-deal`);

@@ -13,6 +13,8 @@
 //   7. determinism: the same standing state and press number deal the identical hand
 //   8. the store presses: LOOK pass and CHAOS roll land the deal in the same commit, counter advancing
 //   9. the CONSTRUCTS chip is not the gate: the deal reads it never (its pool-leading behaviour is its own)
+//   11. #2614: an empty shape shelf takes the standing Look's first Canon style; a filled shelf still wins;
+//       no resolvable style is still an empty hand; deterministic; never dealt twice
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -23,6 +25,7 @@ import { CONSTRUCT_STYLE_IDS, constructVocabularyIds } from '../engine/construct
 import { constructTileId, sanitizeConstructRecord } from '../engine/constructAssembler.js';
 import { creatureTileId } from '../engine/creatureTileId.js';
 import { sanitizeCreatureRecord } from '../engine/creatureAssembler.js';
+import { COMPOSITION_PRESETS } from '../data/presets.js';
 import { STAGE_BEAST_PER_PRESS } from './stageKineticDeal.mjs';
 import { isBeastTileId } from '../engine/beastTile.js';
 import { sanitizeOverlay } from '../assets/overlay.js';
@@ -256,6 +259,72 @@ const shelf = VOCAB.slice(0, 2).map((asset) => ({ style: STYLE, asset }));
     `across 12 presses both styles in play are dealt (measured ${[...seen]})`,
   );
   ok('two styles in play: each press deals a single style, and the styles rotate across presses');
+}
+
+// 11 — #2614: the empty shelf's fallback is the standing Look's first Canon style (the chip's own rule).
+{
+  const lookWith = (pick) => COMPOSITION_PRESETS.find(pick);
+  const look = lookWith((p) => p.styles && CONSTRUCT_STYLE_IDS.includes(p.styles[0]));
+  const other = lookWith(
+    (p) => p.styles && CONSTRUCT_STYLE_IDS.includes(p.styles[0]) && p.styles[0] !== look.styles[0],
+  );
+  const fresh = (l) => base({ layoutParams: { composition: l.id } });
+  // (a) a fresh session: the empty shelf deals constructs of the Look's first style, banked, tiles enabled
+  const r = resolveStageDeal(fresh(look), 1, commit);
+  assert.equal(
+    r.constructs.length,
+    6,
+    `an empty shelf under a Look deals a full hand (measured ${r.constructs.length})`,
+  );
+  for (const rec of r.constructs) {
+    assert.equal(rec.style, look.styles[0], `${rec.id}: the Look's first style (${rec.style} vs ${look.styles[0]})`);
+    assert.equal(r.enabledAssets[constructTileId(rec.id)], true, `${rec.id}: its tile joins the roll`);
+  }
+  assert.equal((r.constructRecords || []).length, 6, 'the fallback hand banks through the same door');
+  const o = resolveStageDeal(fresh(other), 1, commit);
+  assert.ok(
+    o.constructs.every((rec) => rec.style === other.styles[0]),
+    `another Look, its own first style (${other.styles[0]})`,
+  );
+  // (b) a filled shelf still wins: its style, not the Look's, and byte-identical to the same deal with no Look
+  const filled = resolveStageDeal(base({ ...fresh(other), shapeShelf: shelf }), 1, commit);
+  assert.ok(
+    filled.constructs.every((rec) => rec.style === STYLE),
+    'a filled shelf deals its own style',
+  );
+  assert.equal(
+    JSON.stringify(filled),
+    JSON.stringify(resolveStageDeal(base({ shapeShelf: shelf }), 1, commit)),
+    'with a filled shelf the Look is never read: the deal is unchanged',
+  );
+  const below = resolveStageDeal(base({ ...fresh(look), shapeShelf: shelf.slice(0, 1) }), 1, commit);
+  assert.equal(below.constructs.length, 0, 'a shelf with entries (even below the floor) is filled: no fallback');
+  // (c) no style resolvable: still an empty hand
+  for (const lp of [{ composition: null }, { composition: 'no-such-look' }, {}]) {
+    assert.equal(
+      resolveStageDeal(base({ layoutParams: lp }), 1, commit).constructs.length,
+      0,
+      `${JSON.stringify(lp)}: empty hand`,
+    );
+  }
+  // a library that cannot draw it deals no constructs (since #2613 only a beast — which needs no library — may land)
+  const noLib = resolveStageDeal(fresh(look), 1, commit, { library: [] });
+  assert.equal(noLib?.constructs?.length ?? 0, 0, 'a library that cannot draw it: no constructs');
+  // (d) determinism and never dealt twice
+  assert.equal(
+    JSON.stringify(resolveStageDeal(fresh(look), 3, commit)),
+    JSON.stringify(resolveStageDeal(fresh(look), 3, commit)),
+    'deterministic',
+  );
+  const again = resolveStageDeal(base({ ...fresh(look), constructRecords: r.constructRecords }), 1, commit);
+  assert.equal((again.constructRecords || []).length, 0, 'a banked recipe banks nothing new under the fallback');
+  assert.equal(again.constructs.length, 6, '... its tile still joins the roll');
+  // (e) the store: a fresh session's CHAOS roll deals constructs (today 0)
+  useStore.setState({ shapeShelf: [], stageBirths: [], constructRecords: [], stageDealPress: 0 });
+  S().kineticRoll();
+  const cn = Object.keys(S().enabledAssets).filter((id) => S().enabledAssets[id] && id.startsWith('user:cn-'));
+  assert.equal(cn.length, 6, `a fresh session's roll enables 6 construct tiles (measured ${cn.length})`);
+  ok("#2614: empty shelf → the standing Look's first style; filled shelf wins; no style → empty hand; deterministic");
 }
 
 // 11-16 — #2613: the beast stratum.
