@@ -2,21 +2,22 @@
 // keyboard focus and touch; LOOKS and TASTE cool down to LOK / TAS after use; nothing around
 // them moves by a pixel. (#2050: the judge button is TASTE — VOICE names the costume deck.)
 import { test, expect } from '@playwright/test';
+import { bootFactory } from './helpers/boot.js';
 
 // `settle` waits out the cold open (the verbs show their full names for ~2 s), so rest-state tests measure rest.
 // `hold` stretches every timed window in the app (cold open, press flash, touch hold) by that factor, so a starved CI
 // runner cannot miss one; the specs that watch a window pass it and scale their own waits to match.
-async function boot(page, { settle = true, hold = 1 } = {}) {
+//
+// #2627 — none of this is about the stage: the verbs' widths, labels and heat are DOM + store + timers (the heat model
+// reads wall-clock gaps and decays on the button's own cooling interval, not on a frame), so every spec here boots
+// through the shared helper with the stage PAUSED. Under software GL the live factory stage draws ~1-2 frames a second,
+// and each one is main-thread time the hover, press and width reads were starving behind. The exception is a spec that
+// rolls the stage (below): see its `stage: 'live'`.
+async function boot(page, { settle = true, hold = 1, stage = 'paused' } = {}) {
   await page.addInitScript((x) => {
     if (x > 1) window.__KC_HOLD_X = x;
-    try {
-      localStorage.setItem('kc:first-run-seen', '1');
-    } catch {
-      /* ignore */
-    }
   }, hold);
-  await page.goto('/?boot=factory');
-  await expect(page.locator('.app')).toBeVisible({ timeout: 30_000 });
+  await bootFactory(page, { stage });
   if (settle)
     await expect(page.locator('.kc-topbar-curator .kinetic-btn')).not.toHaveAttribute('data-open', 'true', {
       timeout: 6000 * hold,
@@ -27,9 +28,6 @@ async function boot(page, { settle = true, hold = 1 } = {}) {
 // a fast machine and not on a slow one. These specs run the page on a paused fake clock instead: boot at real speed, then
 // pause, and every gap is exactly the one the spec advances with `tick`, whatever the machine is doing.
 async function bootPaused(page, { scope = null } = {}) {
-  await page.addInitScript(() => {
-    window.__KC_EXPOSE_STORE = true;
-  });
   await page.clock.install({ time: new Date() });
   await boot(page, { settle: false });
   // the cold open settles at real speed; a starved runner gets a generous wait before the clock is paused
@@ -267,7 +265,10 @@ test('the row reads START, KIN, L, T, CUR, B left to right; CURATOR is in capita
 });
 
 test('a K press flashes KINETIC in full and cools it down, with the pointer nowhere near', async ({ page }) => {
-  await boot(page, { hold: 4 });
+  // #2627 — LIVE on purpose. A roll on a PAUSED stage costs more than one on a running stage (measured here: the CURATOR
+  // click returns 7.2 s after the flash opened, past the 4x hold's 6 s window, so the flash is gone before the spec can
+  // read it). The flash window is a timer, but the roll that opens it is stage work, so this spec keeps the loop running.
+  await boot(page, { hold: 4, stage: 'live' });
   await page.mouse.move(600, 600);
   const kin = group(page).locator('.kinetic-btn');
   const rest = await width(kin);
@@ -279,7 +280,10 @@ test('a K press flashes KINETIC in full and cools it down, with the pointer nowh
 });
 
 test('a CURATOR roll flashes CURATOR in full and cools it down, even when the pointer has left', async ({ page }) => {
-  await boot(page, { hold: 4 });
+  // #2627 — LIVE on purpose. A roll on a PAUSED stage costs more than one on a running stage (measured here: the CURATOR
+  // click returns 7.2 s after the flash opened, past the 4x hold's 6 s window, so the flash is gone before the spec can
+  // read it). The flash window is a timer, but the roll that opens it is stage work, so this spec keeps the loop running.
+  await boot(page, { hold: 4, stage: 'live' });
   const cur = group(page).locator('.randomize-btn');
   await expect(cur).not.toHaveAttribute('data-open', 'true', { timeout: 6000 * 4 });
   const rest = await settledWidth(page, cur);
