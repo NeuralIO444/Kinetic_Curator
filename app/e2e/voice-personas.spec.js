@@ -1,28 +1,22 @@
 // Voices (#280): flagship chips crossfade through MIX, stubs keep bare
 // mode-switch behavior, + captures a user voice persisted in localStorage.
 import { test, expect } from '@playwright/test';
+import { bootFactory, reloadFactory } from './helpers/boot.js';
 
 test.describe('Mode personas', () => {
   test.beforeEach(async ({ page }) => {
-    // Suppress the first-run overlay before first paint (#37 pattern).
-    // NOTE: the shelf clear must NOT live in the init script — it re-runs on
-    // every navigation, which would wipe a captured voice on page.reload().
-    await page.addInitScript(() => {
-      try {
-        localStorage.setItem('kc:first-run-seen', '1');
-      } catch {
-        /* ignore */
-      }
+    // The shelf clear must NOT live in an init script — it re-runs on every navigation, which would wipe a captured
+    // voice on a reload. #2627: boot paused — the MIX crossfade and the chips are store + DOM, not stage frames.
+    await bootFactory(page, {
+      afterGoto: (p) =>
+        p.evaluate(() => {
+          try {
+            localStorage.removeItem('kc:user-voices:v1');
+          } catch {
+            /* ignore */
+          }
+        }),
     });
-    await page.goto('/?boot=factory');
-    await page.evaluate(() => {
-      try {
-        localStorage.removeItem('kc:user-voices:v1');
-      } catch {
-        /* ignore */
-      }
-    });
-    await expect(page.locator('.app')).toBeVisible({ timeout: 30_000 });
     const buildTab = page.getByRole('tab', { name: /build/i });
     await buildTab.click();
     await expect(page.locator('.voice-row')).toBeVisible({ timeout: 10_000 });
@@ -88,8 +82,7 @@ test.describe('Mode personas', () => {
     await expect(page.locator('.mix-bar')).toBeVisible({ timeout: 5_000 });
     await expect(page.locator('.mix-bar')).toBeHidden({ timeout: 15_000 });
     // Shelf survives a reload
-    await page.reload();
-    await expect(page.locator('.app')).toBeVisible({ timeout: 30_000 });
+    await reloadFactory(page);
     await page.getByRole('tab', { name: /build/i }).click();
     await expect(page.locator('.te-matrix[aria-label="My voices"] span.te-cell', { hasText: 'VOICE 01' })).toBeVisible({
       timeout: 10_000,
