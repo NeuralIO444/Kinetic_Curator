@@ -1,7 +1,7 @@
 # Casting — heroes, a lead and room on the KC-1 stage
 
 Status: spec, rulings recorded 2026-11-30 (Matt, a question-by-question grill of the Layout/Cast review).
-Epic: see the issue that links this file. Phases C0–C14 below are each one issue, one PR.
+Epic: #2594. Phases C0–C14 below are each one issue, one PR.
 
 ## 0. Rulings this spec follows (Matt, 2026-11-30)
 
@@ -126,23 +126,23 @@ Deterministic: no clock, no `Math.random`; the same inputs give the same cast.
 
 ## 7. Phases
 
-| # | Slice | Model | Depends |
-|---|---|---|---|
-| C0 | Cast record + `sanitizeCast` + `heroRoleOf` (pure) | haiku | — |
-| C1 | CAST toggle + `castCount`/`castRoom` params (scene, gated, no hash move) | sonnet | C0 |
-| C2 | `castStage` — spots, lead, sizes, locks (pure) | sonnet (Opus builds) | C0 |
-| C3 | Placement integration: keep-out rejection, hero items, marks-only mirror | sonnet (Opus builds) | C1, C2 |
-| C4 | Live wire (`liveResolve` one-writer) + no double hero scale | sonnet (Opus builds) | C3 |
-| C5 | Type as hero: armed poem = lead, keep-out in every register | sonnet | C3 |
-| C6 | Take stamp + replay from the stamp | sonnet | C4 |
-| C7 | Book → Look → Voice: `castForChapter`, clamp, style lean | sonnet | C4 |
-| C8 | Per-chapter cast stock drafts (data, for Matt's yes) | haiku | C7 |
-| C9 | QUEEN recast on phrase, 1-beat ease, locks hold | sonnet | C4 |
-| C10 | TASTE hierarchy judge → LOIS / DAVIS steps | sonnet | C9 |
-| C11 | Cast list UI in BUILD ② CAST | sonnet | C4 |
-| C12 | Layers group: move the six rows, hide when inert | sonnet | — |
-| C13 | MORE ▸ tile for the 14 hidden layout modes | haiku | — |
-| C14 | Rename OVERLAP to its draw order | haiku | — |
+| # | Issue | Slice | Model | Depends |
+|---|---|---|---|---|
+| C0 | #2595 | Cast record + `sanitizeCast` + `heroRoleOf` (pure) | haiku | — |
+| C1 | #2596 | CAST toggle + `castCount`/`castRoom` params (scene, gated, no hash move) | sonnet | C0 |
+| C2 | #2597 | `castStage` — spots, lead, sizes, locks (pure) | sonnet (Opus builds) | C0 |
+| C3 | #2598 | Placement integration: keep-out rejection, hero items, marks-only mirror | sonnet (Opus builds) | C1, C2 |
+| C4 | #2599 | Live wire (`liveResolve` one-writer) + no double hero scale | sonnet (Opus builds) | C3 |
+| C5 | #2600 | Type as hero: armed poem = lead, keep-out in every register | sonnet | C3 |
+| C6 | #2601 | Take stamp + replay from the stamp | sonnet | C4 |
+| C7 | #2602 | Book → Look → Voice: `castForChapter`, clamp, style lean | sonnet | C4 |
+| C8 | #2603 | Per-chapter cast stock drafts (data, for Matt's yes) | haiku | C7 |
+| C9 | #2604 | QUEEN recast on phrase, 1-beat ease, locks hold | sonnet | C4 |
+| C10 | #2605 | TASTE hierarchy judge → LOIS / DAVIS steps | sonnet | C9 |
+| C11 | #2606 | Cast list UI in BUILD ② CAST | sonnet | C4 |
+| C12 | #2607 | Layers group: move the six rows, hide when inert | sonnet | — |
+| C13 | #2608 | MORE ▸ tile for the 14 hidden layout modes | haiku | — |
+| C14 | #2609 | Rename OVERLAP to its draw order | haiku | — |
 
 House rules apply to every slice: one PR per issue, CI green, a selfcheck per behaviour (added to
 `app/selfcheck.manifest`), literal `Closes #N`, the golden placement hash never re-blessed, CAST off = byte-identical,
