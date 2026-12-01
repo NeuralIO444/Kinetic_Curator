@@ -45,6 +45,10 @@ export const EVENT_REGISTRY = {
   ASSETS_WEIGHT_CYCLE: { handler: 'wire' },
   ASSETS_OPTION_CYCLE: { handler: 'wire' },
   ASSETS_STILL_TOGGLE: { handler: 'wire' },
+  CAST_TOGGLE: {
+    handler: 'wire',
+    note: 'reserved: the Cast list (C11, #2606) carries the real control; until then only a selfcheck emits it',
+  },
   ASSETS_WEIGHT_SET: {
     handler: 'wire',
     note: 'reserved: a persona (Davis) may set pool weights later; the slice setter exists',

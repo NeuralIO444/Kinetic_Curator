@@ -112,6 +112,8 @@ export function applyAction(action, store = useStore.getState()) {
       return store.cycleAssetWeight(action.id);
     case 'CYCLE_ASSET_OPTION':
       return store.cycleAssetOption(action.id, action.key); // #1694 S2
+    case 'CAST_TOGGLE':
+      return store.setCastOn(payload); // Casting C1 (#2596)
     case 'TOGGLE_ASSET_STILL':
       return store.toggleAssetStill(action.id); // #1128
     case 'SET_KIT_TRIAD':

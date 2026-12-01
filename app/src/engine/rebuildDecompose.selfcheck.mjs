@@ -1,5 +1,5 @@
 // node src/engine/rebuildDecompose.selfcheck.mjs
-// #2630 — B1: the pure decomposer (library SVG fragment → kc-rebuild/1 pieces). A fixed sample of 12 library marks with
+// #2630 — B1 (re-pinned by #2631, B2): the pure decomposer (library SVG fragment → kc-rebuild/1 pieces). A fixed sample of 12 library marks with
 // their piece counts and kind histograms pinned; every record must come out of sanitizeRebuild whole and render through
 // renderRebuild. The IoU score needs resvg and lives in the dev-only scripts/scoreRebuilds.mjs, not here.
 import assert from 'node:assert/strict';
@@ -22,11 +22,14 @@ const kindsOf = (pieces) => {
   return h;
 };
 
-// [id, piece count, kind histogram] — pinned from the prototype's output (audit 2026-11-30 §3).
+// [id, piece count, kind histogram] — pinned from the prototype's output (audit 2026-11-30 §3), except the three marks
+// B2 (#2631) deliberately changed: their curvy fills now fit petals and their curved strokes arcs, so they need fewer
+// pieces than the prototype's triangles and bar chains. org_petal_01 was 37 (bar 19, tri 18), org_pod_02 was 39
+// (bar 35, dot 3, oval 1), org_blob_dotted_01 was 43 (dot 5, tri 38). The other nine are unchanged from B1.
 const SAMPLE = [
-  ['org_petal_01', 37, { bar: 19, tri: 18 }],
-  ['org_pod_02', 39, { bar: 35, dot: 3, oval: 1 }],
-  ['org_blob_dotted_01', 43, { dot: 5, tri: 38 }],
+  ['org_petal_01', 12, { petal: 1, arc: 3, bar: 8 }],
+  ['org_pod_02', 21, { oval: 1, bar: 3, arc: 14, dot: 3 }],
+  ['org_blob_dotted_01', 11, { petal: 4, tri: 2, dot: 5 }],
   ['dot_field_01', 16, { dot: 16 }],
   ['dot_confetti_01', 10, { block: 10 }],
   ['dot_confetti_02', 12, { block: 3, dot: 6, tri: 3 }],
@@ -68,7 +71,10 @@ ok(() => {
   const p = decomposeSvg(
     '<circle cx="50" cy="50" r="20" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="10 10"/>',
   );
-  assert.ok(p.length > 1 && p.every((q) => q.k === 'bar' && q.cap === 'butt'), 'a dashed ring becomes butt bars');
+  assert.ok(
+    p.length > 1 && p.every((q) => q.k === 'arc' && q.cap === 'butt'),
+    'a dashed ring becomes one butt arc per dash',
+  );
 });
 ok(() => {
   const p = decomposeSvg('<path d="M10 10L50 10L50 50L10 50Z" fill="var(--ink)"/>');
@@ -78,14 +84,80 @@ ok(() => {
 ok(() => assert.deepEqual(decomposeSvg(''), [], 'empty fragment → no pieces'));
 ok(() => assert.deepEqual(decomposeSvg('<text x="1" y="2">A</text>'), [], '<text> is out of scope'));
 
-// A mark with more than 64 pieces decomposes in full; the record door keeps the first 64.
+// A mark with more than 64 pieces decomposes in full; the record door keeps the first 64. (B2 brought every library mark
+// but two under the cap, so the fixture is a literal 70-dot fragment; rad_rings_02, 81 pieces, is the real one.)
 ok(() => {
-  const svg = byId.get('org_blob_01').svg;
+  const svg = Array.from({ length: 70 }, (_, i) => `<circle cx="${i + 1}" cy="5" r="0.4" fill="var(--ink)"/>`).join('');
   const pieces = decomposeSvg(svg);
-  assert.ok(pieces.length > REBUILD_MAX_PIECES, 'org_blob_01 exceeds the cap');
+  assert.equal(pieces.length, 70);
   const rec = sanitizeRebuild({ kind: REBUILD_KIND, of: 'org_blob_01', pieces }, isAsset);
   assert.equal(rec.pieces.length, REBUILD_MAX_PIECES);
   assert.deepEqual(rec.pieces, pieces.slice(0, REBUILD_MAX_PIECES));
+  assert.ok(
+    decomposeSvg(byId.get('rad_rings_02').svg).length > REBUILD_MAX_PIECES,
+    'rad_rings_02 is still over the cap',
+  );
+});
+
+// The five marks Matt named as over the cap (#2631): three now fit, two cannot (dashed rings / authored polylines).
+ok(() => {
+  const n = (id) => decomposeSvg(byId.get(id).svg).length;
+  assert.ok(n('org_blob_01') <= REBUILD_MAX_PIECES, `org_blob_01 ${n('org_blob_01')} (was 141)`);
+  assert.ok(n('flora_clover_01') <= REBUILD_MAX_PIECES, `flora_clover_01 ${n('flora_clover_01')} (was 73)`);
+  assert.ok(n('hae_flagella_01') <= REBUILD_MAX_PIECES, `hae_flagella_01 ${n('hae_flagella_01')} (was 72)`);
+  assert.equal(n('flora_clover_01'), 4, 'three leaves are three ovals, plus the stem');
+});
+
+// B2: fits.
+ok(() => {
+  // a lens bounded by two circular arcs (tips (50,10) and (50,90), each leg 15 off the chord) is ONE petal
+  const lens = '<path d="M50 10A60.83 60.83 0 0 0 50 90A60.83 60.83 0 0 0 50 10Z" fill="var(--ink)"/>';
+  const p = decomposeSvg(lens);
+  assert.equal(p.length, 1);
+  assert.equal(p[0].k, 'petal');
+  assert.ok(Math.abs(p[0].s1 - 15) < 0.2 && Math.abs(p[0].s2 - 15) < 0.2, 'the sagittas come back');
+  // a circle outline is a dot, an ellipse outline an oval
+  assert.deepEqual(
+    decomposeSvg('<path d="M60 50A10 10 0 1 1 40 50A10 10 0 1 1 60 50Z" fill="var(--ink)"/>').map((q) => q.k),
+    ['dot'],
+  );
+  assert.deepEqual(
+    decomposeSvg('<path d="M70 50A20 8 0 1 1 30 50A20 8 0 1 1 70 50Z" fill="var(--ink)"/>').map((q) => q.k),
+    ['oval'],
+  );
+  // a pie wedge is a triangle plus a circular cap, not a fan
+  const wedge = decomposeSvg('<path d="M50 50 L50 10 A40 40 0 0 1 90 50 Z" fill="var(--ink)"/>');
+  assert.deepEqual(wedge.map((q) => q.k).sort(), ['petal', 'tri']);
+  // an authored polygon (a square) still ear-clips: nothing curvy to fit
+  assert.deepEqual(
+    decomposeSvg('<path d="M10 10L50 10L50 50L10 50Z" fill="var(--ink)"/>').map((q) => q.k),
+    ['tri', 'tri'],
+  );
+});
+ok(() => {
+  // a stroked quarter circle (flattened by the path reader) is ONE arc, a straight stroke stays a bar
+  const q = decomposeSvg('<path d="M80 50A30 30 0 0 1 50 80" fill="none" stroke="var(--ink)" stroke-width="4"/>');
+  assert.equal(q.length, 1);
+  assert.equal(q[0].k, 'arc');
+  assert.ok(Math.abs(q[0].r - 30) < 0.5 && Math.abs(q[0].x - 50) < 0.5 && Math.abs(q[0].y - 50) < 0.5);
+  assert.equal(q[0].cap, 'round', 'the cap rule is the bar chain it replaces');
+  const c = decomposeSvg('<path d="M20 20 C 40 20 60 20 80 20" fill="none" stroke="var(--ink)" stroke-width="2"/>');
+  assert.deepEqual(
+    c.map((x) => x.k),
+    ['bar'],
+  );
+  // a full circle outline is a ring
+  assert.deepEqual(
+    decomposeSvg(
+      '<path d="M60 50A10 10 0 1 1 40 50A10 10 0 1 1 60 50" fill="none" stroke="var(--ink)" stroke-width="2"/>',
+    ).map((x) => x.k),
+    ['ring'],
+  );
+  // an exact authored polyline keeps its bars (an arc would be less faithful than the bars it replaces)
+  const poly = decomposeSvg(
+    '<path d="M10 10 L20 12 L30 10 L40 14 L50 10" fill="none" stroke="var(--ink)" stroke-width="2"/>',
+  );
+  assert.ok(poly.every((x) => x.k === 'bar') && poly.length >= 3);
 });
 
 // Hostile input never throws or hangs (QA hardening): a stray </g>, numbers before a path's first command,

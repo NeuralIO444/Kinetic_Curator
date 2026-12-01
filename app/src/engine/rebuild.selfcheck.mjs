@@ -205,7 +205,21 @@ ok(() =>
     '<circle cx="1" cy="2" r="3" fill="var(--ink)" opacity="0.5"/>',
   ),
 );
-ok(() => assert.deepEqual(REBUILD_PIECE_KINDS, ['dot', 'ring', 'oval', 'ovalRing', 'block', 'frame', 'bar', 'tri']));
+// B2 (#2631) appended petal and arc; the original eight keep their order. The new kinds are tested in rebuildKit.selfcheck.mjs.
+ok(() =>
+  assert.deepEqual(REBUILD_PIECE_KINDS, [
+    'dot',
+    'ring',
+    'oval',
+    'ovalRing',
+    'block',
+    'frame',
+    'bar',
+    'tri',
+    'petal',
+    'arc',
+  ]),
+);
 
 // 10. renderRebuild drops garbage and cannot inject markup
 ok(() => {
