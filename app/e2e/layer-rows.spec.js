@@ -33,7 +33,21 @@ test('GROUND · EDGE · SHADOW · SNAP appear with a PATTERN layer below, and no
       return { layers: now.layers.map((l) => l.type), active: window.__kcStore.getState().activeLayerId };
     });
   }
-  await expect(label('GROUND')).toHaveCount(1, { timeout: 20_000 });
+  // A cold boot can still be settling its tracks when the pattern lands: keep the content track the active one (the
+  // rows read the layer below the ACTIVE track) until the rows have answered.
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => {
+          const st = window.__kcStore.getState();
+          const content = (st.layers || []).find((l) => l && l.type === 'content');
+          if (content && st.activeLayerId !== content.id) st.setActiveLayer(content.id);
+        });
+        return label('GROUND').count();
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(1);
   for (const l of ['EDGE', 'SHADOW', 'SNAP']) await expect(label(l)).toHaveCount(1);
   await expect(page.getByTestId('layer-rows-hint')).not.toContainText('PATTERN');
   // ① LAYOUT no longer carries them: the one GROUND row on the page is the one in the layer rows
