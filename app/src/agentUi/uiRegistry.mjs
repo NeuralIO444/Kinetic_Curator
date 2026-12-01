@@ -1230,11 +1230,18 @@ export const UI_CONTROLS_3 = Object.freeze([
     reads: R('layoutParams.bleed'),
     source: 'panels/layout/StructureToggles.jsx',
   }),
-  ctl('build.overlap', 'build', 'Overlap', 'toggle', 'Lets marks overlap each other.', {
-    channel: lp('overlap', '$toggle'),
-    reads: R('layoutParams.overlap'),
-    source: 'panels/layout/StructureToggles.jsx',
-  }),
+  ctl(
+    'build.overlap',
+    'build',
+    'Stack',
+    'toggle',
+    'Draw order: as placed, sizes mixed (on) or sorted so big marks sit on top (off).',
+    {
+      channel: lp('overlap', '$toggle'),
+      reads: R('layoutParams.overlap'),
+      source: 'panels/layout/StructureToggles.jsx',
+    },
+  ),
   ctl(
     'build.lock',
     'build',
