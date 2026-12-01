@@ -256,6 +256,10 @@ export const STRING_CHANNEL_GROUPS = Object.freeze({
   // facing, keyed by the birth's serial at the world seed. A body's build, like 'culture-linkage', so the spatial stream; a
   // channel of its own, so no cast, recipe, wander, linkage or morsel draw moves; behind the gate. No offsets (identity).
   'culture-breed': 'spatial',
+  // Casting C2 (#2597) — who the casting step casts as a hero (engine/castStage.js): a shape decision, so the ASSET
+  // stream, like the construct deal. Spots spend no draw (a greedy pass over the spatial stream's own points). A
+  // channel of its own, so no mark's pick moves; nothing calls it until CAST is wired (C3/C4).
+  cast: 'asset',
 });
 
 const OFFSET_GROUP_OF = new Map([
