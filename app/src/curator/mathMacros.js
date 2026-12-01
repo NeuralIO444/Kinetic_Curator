@@ -32,6 +32,8 @@ export const MATH_MAX_NAME = 24;
 const EXCLUDED_KEYS = new Set([
   ...ATLAS_AFFECTING_PARAMS, // count, particleCount, lsysDepth, body
   'collideMask',
+  'castCount', // Casting C1 (#2596) — the CAST dials are written only by the Cast list (C11), never by a macro
+  'castRoom',
   'contactRadius',
   'contactRestitution',
   'contactRepel',

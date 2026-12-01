@@ -110,6 +110,8 @@ for (const [label, patch] of POISON) {
   // in-bounds like every other spec'd field.
   for (const [key, spec] of Object.entries(PARAM_SPEC)) {
     if (DEFAULT_LAYOUT_PARAMS[key] === null && lp[key] === null) continue;
+    // Casting C1 (#2596) — a read-defaulted dial (no DEFAULT_LAYOUT_PARAMS key: castCount / castRoom) stays absent until set.
+    if (!Object.hasOwn(DEFAULT_LAYOUT_PARAMS, key) && !Object.hasOwn(lp, key)) continue;
     assert.ok(Number.isFinite(lp[key]), `${label}: ${key} is not finite (${lp[key]})`);
     assert.ok(
       lp[key] >= spec.min && lp[key] <= spec.max,
