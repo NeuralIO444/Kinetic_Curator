@@ -19,10 +19,6 @@ import { ModeRow } from '../build/te/ModeRow.jsx';
 import { stopsFor } from '../build/te/modeStops.mjs';
 import { SliderEditor, DualEditor } from '../build/te/editors.jsx';
 import { TeaMatrix } from '../build/te/TeaMatrix.jsx';
-import { useStore } from '../../state/store.js';
-import { nearestPatternBelow } from '../../pattern/ground.js'; // #1183: is there ground under this layer?
-import { nearestWeatherAbove } from '../../gl/dishWeather.mjs'; // #1183 weather: is there haze over this layer?
-import { nearestRiftAbove } from '../../gl/dishRift.mjs'; // #1183 rift: is there a tear over this layer?
 
 const fmt1 = (v) => (Math.round(v * 10) / 10).toString();
 
@@ -47,12 +43,6 @@ export function LayoutSliders({ layoutParams, lockedParams }) {
   const set = (key, value) => emit(Events.LAYOUT_PARAM, { key, value });
   const lock = (key) => emit(Events.LAYOUT_LOCK, { key });
   const mode = layoutParams.mode;
-  // #1183 — GROUND only does something when a PATTERN layer sits below this one in the stack.
-  const hasGround = useStore((st) => !!nearestPatternBelow(st.layers, st.activeLayerId));
-  // #1183 weather — WEATHER only does something when an FX layer with HAZE sits above this one.
-  const hasWeather = useStore((st) => !!nearestWeatherAbove(st.layers, st.activeLayerId));
-  // #1183 rift — RIFT only does something when an FX layer with a TEAR sits above this one.
-  const hasRift = useStore((st) => !!nearestRiftAbove(st.layers, st.activeLayerId));
 
   const { x: sx, y: sy, linked } = scaleRanges(layoutParams.scale);
   const setScale = (x, y) => set('scale', { x, y });
@@ -238,166 +228,6 @@ export function LayoutSliders({ layoutParams, lockedParams }) {
             unit="%"
             defaultValue={DEFAULT_LAYOUT_PARAMS.density}
             onChange={(v) => set('density', Math.round(v))}
-          />
-        )}
-      />
-
-      {/* #1183: how far this layer's marks take the colour of the pattern tile beneath them. Per layer; 0 is today's
-            frame exactly. Visible but inert without a pattern below, with the reason (#272). */}
-      <ModeRow
-        label="GROUND"
-        display={`${Math.round((layoutParams.groundLean ?? 0) * 100)}%`}
-        value={layoutParams.groundLean ?? 0}
-        stops={stopsFor('groundLean')}
-        onSelect={(v) => set('groundLean', v)}
-        locked={lockedParams.groundLean}
-        onToggleLock={() => lock('groundLean')}
-        disabled={!hasGround}
-        disabledReason="Needs a PATTERN layer below this one"
-        onOpen={() => (
-          <SliderEditor
-            ariaLabel="Ground: how far marks take the colour of the pattern beneath them"
-            value={Math.round((layoutParams.groundLean ?? 0) * 100)}
-            min={0}
-            max={100}
-            step={1}
-            unit="%"
-            defaultValue={DEFAULT_LAYOUT_PARAMS.groundLean * 100}
-            onChange={(v) => set('groundLean', Math.round(v) / 100)}
-          />
-        )}
-      />
-
-      {/* #1183 tile-edge nudge: marks ease off the edges of the pattern tile beneath them, so the grid reads
-            through the layout. Per layer; 0 is today's frame exactly. Inert without a pattern below (#272). */}
-      <ModeRow
-        label="EDGE"
-        display={`${Math.round((layoutParams.groundNudge ?? 0) * 100)}%`}
-        value={layoutParams.groundNudge ?? 0}
-        stops={stopsFor('groundNudge')}
-        onSelect={(v) => set('groundNudge', v)}
-        locked={lockedParams.groundNudge}
-        onToggleLock={() => lock('groundNudge')}
-        disabled={!hasGround}
-        disabledReason="Needs a PATTERN layer below this one"
-        onOpen={() => (
-          <SliderEditor
-            ariaLabel="Edge: how strongly marks ease off the edges of the pattern tile beneath them"
-            value={Math.round((layoutParams.groundNudge ?? 0) * 100)}
-            min={0}
-            max={100}
-            step={1}
-            unit="%"
-            defaultValue={DEFAULT_LAYOUT_PARAMS.groundNudge * 100}
-            onChange={(v) => set('groundNudge', Math.round(v) / 100)}
-          />
-        )}
-      />
-
-      {/* #1183 contact shadow: this layer's marks cast a soft shadow onto what lies beneath them, toward the sun
-            when it is on, straight under them when it is off, in the palette's darkest colour. Per layer; 0 is
-            today's frame exactly. Inert without a pattern below (#272). */}
-      <ModeRow
-        label="SHADOW"
-        display={`${Math.round((layoutParams.groundShadow ?? 0) * 100)}%`}
-        value={layoutParams.groundShadow ?? 0}
-        stops={stopsFor('groundShadow')}
-        onSelect={(v) => set('groundShadow', v)}
-        locked={lockedParams.groundShadow}
-        onToggleLock={() => lock('groundShadow')}
-        disabled={!hasGround}
-        disabledReason="Needs a PATTERN layer below this one"
-        onOpen={() => (
-          <SliderEditor
-            ariaLabel="Shadow: how dark a shadow the marks cast onto what lies beneath them"
-            value={Math.round((layoutParams.groundShadow ?? 0) * 100)}
-            min={0}
-            max={100}
-            step={1}
-            unit="%"
-            defaultValue={DEFAULT_LAYOUT_PARAMS.groundShadow * 100}
-            onChange={(v) => set('groundShadow', Math.round(v) / 100)}
-          />
-        )}
-      />
-
-      {/* #1183 palette snap: this share of the layer's marks take the exact colours of the pattern tile beneath
-            them (main and accent); the same marks every frame for a seed. Per layer; 0 is today's frame exactly.
-            Inert without a pattern below (#272). */}
-      <ModeRow
-        label="SNAP"
-        display={`${Math.round((layoutParams.groundSnap ?? 0) * 100)}%`}
-        value={layoutParams.groundSnap ?? 0}
-        stops={stopsFor('groundSnap')}
-        onSelect={(v) => set('groundSnap', v)}
-        locked={lockedParams.groundSnap}
-        onToggleLock={() => lock('groundSnap')}
-        disabled={!hasGround}
-        disabledReason="Needs a PATTERN layer below this one"
-        onOpen={() => (
-          <SliderEditor
-            ariaLabel="Snap: the share of marks that take the exact colours of the pattern tile beneath them"
-            value={Math.round((layoutParams.groundSnap ?? 0) * 100)}
-            min={0}
-            max={100}
-            step={1}
-            unit="%"
-            defaultValue={DEFAULT_LAYOUT_PARAMS.groundSnap * 100}
-            onChange={(v) => set('groundSnap', Math.round(v) / 100)}
-          />
-        )}
-      />
-
-      {/* #1183 weather slice 1 (FX as weather): this layer's marks fade into the haze of the nearest FX
-            layer above them — colour toward the veil, alpha thinning in the thick mist. Per layer; 0 is
-            today's frame exactly. Inert without a hazy FX layer above (#272). */}
-      <ModeRow
-        label="WEATHER"
-        display={`${Math.round((layoutParams.weatherAir ?? 0) * 100)}%`}
-        value={layoutParams.weatherAir ?? 0}
-        stops={stopsFor('weatherAir')}
-        onSelect={(v) => set('weatherAir', v)}
-        locked={lockedParams.weatherAir}
-        onToggleLock={() => lock('weatherAir')}
-        disabled={!hasWeather}
-        disabledReason="Needs an FX layer with HAZE above this one"
-        onOpen={() => (
-          <SliderEditor
-            ariaLabel="Weather: how far marks fade into the haze above them"
-            value={Math.round((layoutParams.weatherAir ?? 0) * 100)}
-            min={0}
-            max={100}
-            step={1}
-            unit="%"
-            defaultValue={DEFAULT_LAYOUT_PARAMS.weatherAir * 100}
-            onChange={(v) => set('weatherAir', Math.round(v) / 100)}
-          />
-        )}
-      />
-
-      {/* #1183 rift slice 1: the TEAR of the nearest FX layer above shears this layer's marks sideways, row by
-            row, by what it does to the picture. Per layer; 0 (or no key) is today's frame exactly. The dial
-            adds no default layout key (no hash moves), so it reads `?? 0`. Inert without a tear above (#272). */}
-      <ModeRow
-        label="RIFT"
-        display={`${Math.round((layoutParams.riftShear ?? 0) * 100)}%`}
-        value={layoutParams.riftShear ?? 0}
-        stops={[0, 0.25, 0.55, 1]}
-        onSelect={(v) => set('riftShear', v)}
-        locked={lockedParams.riftShear}
-        onToggleLock={() => lock('riftShear')}
-        disabled={!hasRift}
-        disabledReason="Needs an FX layer with TEAR above this one"
-        onOpen={() => (
-          <SliderEditor
-            ariaLabel="Rift: how far marks tear sideways with the tear above them"
-            value={Math.round((layoutParams.riftShear ?? 0) * 100)}
-            min={0}
-            max={100}
-            step={1}
-            unit="%"
-            defaultValue={0}
-            onChange={(v) => set('riftShear', Math.round(v) / 100)}
           />
         )}
       />
