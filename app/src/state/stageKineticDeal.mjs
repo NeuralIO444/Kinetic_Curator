@@ -59,6 +59,8 @@ import { dealLibrary, sanitizePress } from '../panels/wetLabDeal.mjs';
 import { ASSETS } from '../data/assets/index.js';
 import { creatureTile, skeletonFounder } from '../engine/creatureAssembler.js';
 import { bankConstructRecord, constructTileId } from '../engine/constructAssembler.js';
+import { COMPOSITION_PRESETS } from '../data/presets.js';
+import { CONSTRUCT_STYLE_IDS, constructVocabularyIds } from '../engine/constructRules.js';
 import { beastAdapter, BEAST_DEFAULT_SCOPE } from '../deal/beastAdapter.mjs';
 import { beastTile } from '../engine/beastTile.js';
 import { poolBeasts } from '../panels/beastDeal.mjs';
@@ -74,6 +76,22 @@ export const STAGE_BEAST_REENABLE_RATE = 0.5;
 /** The adapters' scopes for one stage press, from the stage's width pill (see the header: the mapping). */
 export function stageDealScopes(startupMode) {
   return { creatureScope: sanitizeScope(creatureAdapter, startupMode), constructScope: CONSTRUCT_ANY };
+}
+
+/**
+ * #2614 — the construct stratum's fallback shelf (Matt's ruling, 2026-11-30): with the WetLab shape shelf
+ * empty, the stage deals from the standing Look's first Canon style — the CONSTRUCTS chip's own style rule
+ * (kineticSweep: `look.styles[0]`, engine/constructLead.js leadWithConstructs) — so a fresh session does not
+ * deal an empty hand. The style's own Canon vocabulary stands in for the kept shapes (those the library can
+ * draw). No Look, no style, or a style no construct can be built in: an empty shelf, hence the empty hand.
+ */
+function lookStyleShelf(lookId, findAsset) {
+  const look = COMPOSITION_PRESETS.find((p) => p.id === lookId);
+  const style = look && look.styles && look.styles[0];
+  if (!CONSTRUCT_STYLE_IDS.includes(style)) return [];
+  return constructVocabularyIds(style)
+    .filter((id) => findAsset(id))
+    .map((asset) => ({ style, asset }));
 }
 
 /**
@@ -170,8 +188,11 @@ export function resolveStageDeal(
   // Constructs: recipes from the SHAPE shelf's styles in play (the adapter's gate is the floor law —
   // no style in play is an empty hand, never an error). Each recipe is assembled and banked through the
   // construct bank's own door; its tile joins the roll whether the record is new or already banked.
-  const shelf = (state && state.shapeShelf) || [];
-  const constructCtx = { shelf, findAsset: (id) => byId.get(id) || null, assetAttach: attach };
+  // #2614: a filled shelf wins; an empty one takes the standing Look's first style (lookStyleShelf).
+  const findAsset = (id) => byId.get(id) || null;
+  const keptShelf = (state && state.shapeShelf) || [];
+  const shelf = keptShelf.length ? keptShelf : lookStyleShelf(lookId, findAsset);
+  const constructCtx = { shelf, findAsset, assetAttach: attach };
   let constructRecords = (state && state.constructRecords) || [];
   let bankChanged = false;
   const constructs = [];
