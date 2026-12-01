@@ -143,10 +143,14 @@ await ok('the same bank resolves the same frame twice (deterministic)', () => {
 });
 
 await ok(
-  'wiring: liveLoop reads its pool through stagePool at BOTH sites (resolver input and baker), nowhere raw',
+  'wiring: liveLoop reads its pool through stagePool at every site (resolver input, scene contract, baker), nowhere raw',
   () => {
     const src = readFileSync(new URL('../gl/liveLoop.mjs', import.meta.url), 'utf8');
-    assert.equal((src.match(/customAssets: stagePool\(s\)/g) || []).length, 1, 'the resolver input');
+    assert.equal(
+      (src.match(/customAssets: stagePool\(s\)/g) || []).length,
+      2,
+      'the resolver input and the scene contract (#2612)',
+    );
     assert.equal((src.match(/getPool\(stagePool\(st\)\)/g) || []).length, 1, 'the baker');
     assert.equal((src.match(/poolWithBirths\(/g) || []).length, 1, 'poolWithBirths is called only inside stagePool');
     const body = src.slice(src.indexOf('function stagePool(s)'), src.indexOf('function getPool('));
