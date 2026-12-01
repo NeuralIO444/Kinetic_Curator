@@ -38,8 +38,9 @@ test('Kanji + Big Shapes + Botanica: all three slots set, a roll deals only from
   });
   // #2544 re-pin (cause: the stage deal, Matt's ruling 2026-11-26 — a CHAOS roll now also deals
   // creature and construct tiles into the mix): the kit deal's own law is unchanged — 3–6 ASSETS —
-  // and anything else enabled is a dealt creature/construct tile, by id shape.
-  const dealtTiles = dealt.filter((id) => /^user:(cr|cn)-[0-9a-f]{8}$/.test(id));
+  // and anything else enabled is a dealt creature/construct tile, by id shape. #2613 added a beast stratum
+  // (at most one per press, id user:beast-<8hex>), so a beast tile is a dealt tile too, not a kit asset.
+  const dealtTiles = dealt.filter((id) => /^user:(cr|cn|beast)-[0-9a-f]{8}$/.test(id));
   const assetIds = dealt.filter((id) => !dealtTiles.includes(id));
   expect(assetIds.length).toBeGreaterThanOrEqual(3);
   expect(assetIds.length).toBeLessThanOrEqual(6);
