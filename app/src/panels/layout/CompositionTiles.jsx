@@ -39,7 +39,7 @@ export function CompositionTiles({ mode, tray, onCrown, onReroll, onDismiss }) {
           })),
           {
             id: MORE_ID,
-            label: open ? 'less' : 'more',
+            label: isMoreMode(mode) ? 'in use' : open ? 'less' : 'more',
             glyph: open ? 'MORE ▾' : 'MORE ▸',
             title: `${MORE_MODES.length} more layout modes`,
           },
