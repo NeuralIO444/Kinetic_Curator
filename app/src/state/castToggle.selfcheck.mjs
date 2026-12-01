@@ -154,4 +154,14 @@ await (async () => {
   });
 })();
 
+{
+  const { LEARNABLE_TARGETS } = await import('../curator/mathMacros.js');
+  const { MIDI_TARGETS } = await import('../midi/targets.mjs');
+  const keys = LEARNABLE_TARGETS.map((t) => t.key);
+  assert.ok(!keys.includes('castCount') && !keys.includes('castRoom'), 'no macro can sweep the CAST dials');
+  assert.ok(!MIDI_TARGETS.some((t) => /^param\.cast/.test(t.id)), 'no MIDI CC reaches the CAST dials');
+  n++;
+  console.log('  [ok] the CAST dials are excluded from macro targets and the MIDI targets');
+}
+
 console.log(`castToggle.selfcheck: ${n} ok`);
