@@ -66,6 +66,9 @@ Granted lanes (record each grant here when it is made):
 
 - **Persona Kernel (epic #2379), 2026-11-19.** Matt: "Persona lane: merge if
   clean." Visual PRs in the lane are included.
+- **Casting (epic #2594) + the reachability audit issues (#2612, #2613, #2615, #2616), 2026-11-30.** Matt:
+  "Work fully automated" — build in order, one PR each, builder/QA on different models, merge-if-clean. C8's
+  per-chapter values still wait for his yes; the needs-call issues #2614 and #2617 are not covered.
 
 "Clean" means all of these, checked by the agent itself, never taken from a
 builder's word:
