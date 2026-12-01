@@ -502,6 +502,15 @@ export const createGlobalSlice = (set, get) => ({
   creatureRecords: [], // #1849 — creature records assembled in the wet lab; #1850: each one's pool tile lives in customAssets
   constructLead: false, // #2108 — the CONSTRUCTS gate: on, KIN/CHAOS pools are led by the house constructs (default off = every roll as before)
   setConstructLead: (on) => set({ constructLead: !!on }),
+  castOn: false, // Casting C1 (#2596) — the CAST gate: on, the cast is placed (C2+); default off = every roll, take and placement as before. Scene class, so it rides a recipe
+  // One undo step (a scene entry, like every scene edit); flipping to the value it already has is a no-op. No argument = toggle; anything but a boolean is ignored.
+  setCastOn: (on) =>
+    set((state) => {
+      if (on !== undefined && on !== null && typeof on !== 'boolean') return {};
+      const next = typeof on === 'boolean' ? on : state.castOn !== true;
+      if (next === (state.castOn === true)) return {};
+      return { ...pushSceneUndo(state), castOn: next };
+    }),
   cultureDish: false, // CULTURE Phase 0 — the dish gate: on, the shell runs the CULTURE world behind the gate (default off = the stage exactly as before; engine/cultureWorld.mjs)
   setCultureDish: (on) => set({ cultureDish: !!on }),
   constructRecords: [], // #2108 — construct records (recipes); their tiles are drawn from them, never saved

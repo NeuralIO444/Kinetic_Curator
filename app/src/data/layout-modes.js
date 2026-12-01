@@ -10,6 +10,7 @@ import { FIELDMAP_FIELDS, FIELDMAP_CHANNELS, FIELDMAP_CURVES } from '../engine/f
 import { GLASS_BODY_ALPHA } from '../engine/glassBody.mjs'; // #1585 (Materials M4) — the shipped glass tune is the param default
 import { PLATE_CENTER, PLATE_RADIUS } from '../engine/plateBody.mjs'; // #1585 — ditto, plate geometry
 import { STIPPLE_DOT_SCALE } from '../engine/stippleBody.mjs'; // #1585 — ditto, Matt's dot scale
+import { CAST_MAX } from '../engine/cast.js'; // Casting C1 (#2596) — the hero ceiling is the castCount ceiling
 
 export const LAYOUT_MODES = [
   { id: 'random', name: 'random', glyph: 'rand' },
@@ -505,6 +506,11 @@ export const PARAM_SPEC = {
   flowFade: { min: 0, max: 1 },
   echoes: { min: 0, max: 4 },
   // #1804: no accumScan entry here either — see the DEFAULT_LAYOUT_PARAMS note.
+  // Casting C1 (#2596) — the CAST dials. In this table (so they clamp / round / validate like any dial) but with NO
+  // DEFAULT_LAYOUT_PARAMS key (the riftShear precedent: a new default key would move every recorded hash). Absent
+  // means "not set": every reader says `?? CAST_COUNT_DEFAULT` / `?? CAST_ROOM_DEFAULT` (engine/cast.js).
+  castCount: { min: 0, max: CAST_MAX, int: true }, // hero count, 0..12
+  castRoom: { min: 0, max: 1 }, // the room a hero keeps clear
   accumulationOptics: { min: 0, max: 0.25 }, // #308 review: remapped — full slider travel is the usable range
   accumulationTunnel: { min: 0, max: 1 },
   accumulationPrism: { min: 0, max: 1 },
@@ -891,6 +897,15 @@ export function normalizeLayoutParams(partial) {
     if (!Object.prototype.hasOwnProperty.call(src, k)) next[k] = 0;
 
   for (const [key, spec] of Object.entries(PARAM_SPEC)) {
+    // Casting C1 (#2596) — a spec key with no default (castCount / castRoom) stays ABSENT until set: filling it
+    // would add a key to every normalized output and move every hash. When set, it clamps; garbage drops.
+    if (!Object.hasOwn(DEFAULT_LAYOUT_PARAMS, key)) {
+      if (!Object.hasOwn(next, key)) continue;
+      const v = clampNum(next[key], spec, undefined);
+      if (v === undefined) delete next[key];
+      else next[key] = v;
+      continue;
+    }
     next[key] = clampNum(next[key], spec, DEFAULT_LAYOUT_PARAMS[key]);
   }
 

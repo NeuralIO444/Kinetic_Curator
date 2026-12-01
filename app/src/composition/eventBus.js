@@ -152,6 +152,7 @@ export const Events = {
   ASSETS_WEIGHT_CYCLE: 'assets:weightCycle',
   ASSETS_OPTION_CYCLE: 'assets:optionCycle', // #1694 S2 — cycle a record-declared tile option ({ id, key })
   ASSETS_STILL_TOGGLE: 'assets:stillToggle', // #1128
+  CAST_TOGGLE: 'cast:toggle', // Casting C1 (#2596) — the CAST gate; payload is the wanted state, or nothing to flip it
   ASSETS_WEIGHT_SET: 'assets:weightSet',
   ASSETS_CATEGORY_WEIGHT: 'assets:categoryWeight',
   ASSETS_WEIGHT_CLEAR: 'assets:weightClear',
