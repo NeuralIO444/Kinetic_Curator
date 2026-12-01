@@ -170,14 +170,13 @@ ok('B25: the STIMULI response picker renders its waiting-for-audio reason as vis
   );
 });
 
-ok('B25: the filed gating groups still pass their reasons in', () => {
-  for (const reason of [
-    'Needs a PATTERN layer below this one',
-    'Needs an FX layer with HAZE above this one',
-    'Needs an FX layer with TEAR above this one',
-    'Phyllotaxis mode only',
-  ]) {
-    assert.ok(layoutSliders.includes(`disabledReason="${reason}"`), `LayoutSliders still gates with: ${reason}`);
+ok('B25: the filed gating groups still name what wakes them', () => {
+  assert.ok(layoutSliders.includes('disabledReason="Phyllotaxis mode only"'), 'LayoutSliders still gates DIVERGENCE');
+  // #2607 — the between-layer rows moved to LayerRows.jsx and HIDE until their layer exists; the reason is now one
+  // quiet line naming what wakes each hidden group (layerRows.mjs), never a silent absence.
+  const hint = read('../panels/layout/layerRows.mjs');
+  for (const words of ['with a PATTERN layer below', 'with an FX HAZE above', 'with an FX TEAR above']) {
+    assert.ok(hint.includes(words), `the layer-rows hint names: ${words}`);
   }
 });
 
