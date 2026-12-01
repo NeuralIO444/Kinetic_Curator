@@ -58,6 +58,8 @@ import { constructAdapter, assembleCandidate, CONSTRUCT_ANY } from '../deal/cons
 import { dealLibrary, sanitizePress } from '../panels/wetLabDeal.mjs';
 import { ASSETS } from '../data/assets/index.js';
 import { creatureTile, skeletonFounder } from '../engine/creatureAssembler.js';
+import { capStageBirths } from '../engine/kineticBirths.mjs'; // #2615
+import { isBirthTapLive, heldBirthIds } from '../curator/birthRecord.mjs'; // #2615
 import { bankConstructRecord, constructTileId } from '../engine/constructAssembler.js';
 import { COMPOSITION_PRESETS } from '../data/presets.js';
 import { CONSTRUCT_STYLE_IDS, constructVocabularyIds } from '../engine/constructRules.js';
@@ -271,7 +273,15 @@ export function resolveStageDeal(
     creatures,
     constructs,
     beasts,
-    ...(allNewBirths.length ? { stageBirths: [...births, ...allNewBirths] } : {}),
+    // #2615 — capped: the oldest unenabled births leave (never while a take records)
+    ...(allNewBirths.length
+      ? {
+          stageBirths: capStageBirths([...births, ...allNewBirths], enabled, {
+            recording: isBirthTapLive(),
+            held: heldBirthIds(),
+          }),
+        }
+      : {}),
     ...(bankChanged ? { constructRecords } : {}),
     ...(enabledChanged ? { enabledAssets: enabled } : {}),
   };
