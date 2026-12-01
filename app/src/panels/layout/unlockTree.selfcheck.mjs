@@ -129,6 +129,7 @@ ok('the voice-only params exist in PARAM_SPEC and no performer slider writes the
   const sliders = [
     'AppearanceSliders.jsx',
     'LayoutSliders.jsx',
+    'LayerRows.jsx',
     'SwarmSliders.jsx',
     'HypeSliders.jsx',
     'MaterialSliders.jsx',
@@ -225,9 +226,8 @@ ok('catalogue-from-code: the pinned set of lock reasons across the gating source
     'Hype mode only',
     'Moth bodies only (hype mode)',
     'Moth bodies pin damping ≥ 0.97 for stability',
-    'Needs a PATTERN layer below this one',
-    'Needs an FX layer with HAZE above this one',
-    'Needs an FX layer with TEAR above this one',
+    // #2607 — the PATTERN / HAZE / TEAR rows moved to LayerRows.jsx and hide until their layer exists (no
+    // disabledReason); the unlock tree's gate-ground / gate-weather nodes still explain them.
     'Needs hype mode + bilateral or radial symmetry (wings/fans are only built for symmetric organisms)',
     'Phyllotaxis mode only',
     'Swarm mode only',
