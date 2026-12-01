@@ -138,4 +138,66 @@ ok(() => {
   assert.equal(renderRebuild(many).split('<path').length - 1, 64, 'renderRebuild caps at 64 too');
 });
 
+// 8. #2647: the optional `dash` field on ring and arc. Pieces without it are byte-identical (the sha256 pin in 6 is
+// unchanged); with it the renderer emits stroke-dasharray.
+const ring = (over = {}) => ({ k: 'ring', x: 50, y: 50, r: 30, w: 2, ink: 'ink', ...over });
+ok(() => {
+  assert.equal(
+    renderRebuild([ring()]),
+    '<circle cx="50" cy="50" r="30" fill="none" stroke="var(--ink)" stroke-width="2"/>',
+    'no dash, no attribute',
+  );
+  assert.equal(
+    renderRebuild([ring({ dash: [4, 3], o: 0.5 })]),
+    '<circle cx="50" cy="50" r="30" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="4 3" opacity="0.5"/>',
+  );
+  assert.equal(
+    renderRebuild([arc({ dash: [2.5, 1] })]),
+    '<path d="M80 50A30 30 0 0 1 50 80" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="butt" stroke-dasharray="2.5 1"/>',
+  );
+  assert.equal(
+    renderRebuild([arc({ a0: 0, a1: 360, dash: [5] })]),
+    '<circle cx="50" cy="50" r="30" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="butt" stroke-dasharray="5"/>',
+    'a full-turn arc is a circle and dashes from 3 o clock',
+  );
+  assert.deepEqual(clean(ring({ dash: [4, 3] })), ring({ dash: [4, 3] }));
+  assert.deepEqual(clean(arc({ dash: [0, 5] })), arc({ dash: [0, 5] }), 'a zero entry is fine beside a real one');
+});
+ok(() => {
+  // the sanitiser bounds: 1-8 finite entries, each 0-100, at least one above 0.01, else the field is dropped (the
+  // piece itself stays, drawn solid)
+  const bad = [
+    [NaN, 3],
+    [4, Infinity],
+    [4, -1],
+    [4, '3'],
+    [4, null],
+    [101, 3],
+    [],
+    [0, 0],
+    [0.01, 0.005],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1],
+    'dash',
+    4,
+    { 0: 4 },
+  ];
+  for (const dash of bad)
+    for (const mk of [ring, arc]) {
+      const c = clean(mk({ dash }));
+      assert.ok(c && !('dash' in c), `dash ${JSON.stringify(dash)} dropped on ${mk().k}`);
+      assert.deepEqual(c, mk(), 'the rest of the piece is untouched');
+    }
+  assert.deepEqual(clean(ring({ dash: [100, 100] })).dash, [100, 100], '100 is allowed');
+  assert.deepEqual(clean(ring({ dash: [1, 1, 1, 1, 1, 1, 1, 1] })).dash.length, 8, 'eight entries are allowed');
+  assert.deepEqual(clean(ring({ dash: [0.02, 0] })).dash, [0.02, 0], 'just above 0.01 passes');
+  // the dash is copied, not aliased
+  const src = [4, 3];
+  clean(ring({ dash: src })).dash.push(9);
+  assert.deepEqual(src, [4, 3]);
+  // other kinds ignore a dash field
+  assert.equal('dash' in clean({ k: 'dot', x: 1, y: 2, r: 3, ink: 'ink', dash: [4, 3] }), false);
+  // renderRebuild sanitises too: a bad dash never reaches the markup
+  assert.equal(renderRebuild([ring({ dash: [NaN, 3] })]).includes('dasharray'), false);
+});
+
 console.log(`rebuildKit.selfcheck: OK (${checks} checks)`);

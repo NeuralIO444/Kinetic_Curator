@@ -2,6 +2,7 @@
 // → kc-rebuild/1 pieces (dot, ring, oval, ovalRing, block, frame, bar, tri). Ported from the prototype
 // studio/assetRebuild/decompose.mjs (docs/design/stage-reachability-audit-2026-11-30.md §3): group transforms,
 // curves flattened + simplified, dashed rings, filled paths ear-clipped.
+// B2b (#2647): a dashed circle is one ring piece with a dash field, not one arc per dash.
 // B2 (#2631): petal fits for curvy fills, arc fits for stroked curves, dashes on lines and paths.
 // Pure and deterministic: no imports, no DOM, no node: modules, no randomness. Nothing on the live path imports it yet.
 // The pieces are uncapped here (a complex mark can exceed REBUILD_MAX_PIECES); sanitizeRebuild in ./rebuild.js is the
@@ -338,6 +339,9 @@ function triangulate(poly) {
 
 // ---------- decomposition ----------
 const r2 = (n) => Math.round(n * 100) / 100;
+// the dash bounds sanitizeRebuild accepts (REBUILD_DASH_MAX_* in ./rebuild.js; this module stays import-free)
+const DASH_MAX_ENTRIES = 8;
+const DASH_MAX_VALUE = 100;
 const r3 = (n) => Math.round(n * 1000) / 1000; // arc angles, in degrees
 
 // ---------- B2 (#2631): fits. Everything below is bounded: a work budget per decomposeSvg call, a point cap per
@@ -806,7 +810,20 @@ export function decomposeSvg(svg, { tol = 0.6 } = {}) {
       // a dash pattern only draws when it is finite, non-negative and not tiny, and the ring is finite and would
       // need at most FIT.maxDashes dashes — anything else (negative, NaN, a huge r) would never finish walking it
       const dashes = stroke && round ? dashPlan(st['stroke-dasharray'], sc, 2 * Math.PI * rx, room) : null;
-      if (dashes) {
+      if (dashes && dashes.length <= DASH_MAX_ENTRIES && dashes.every((d) => d <= DASH_MAX_VALUE)) {
+        // one dashed ring: SVG dashes a circle from 3 o'clock clockwise, which is where the kit's dashed ring starts,
+        // so the pattern needs no offset (no asset sets stroke-dashoffset). Butt caps, as the per-dash arcs had.
+        pieces.push({
+          k: 'ring',
+          x: r2(cx),
+          y: r2(cy),
+          r: r2(rx),
+          w: r2(w),
+          dash: dashes.map(r3),
+          ink: stroke,
+          ...base,
+        });
+      } else if (dashes) {
         const C = 2 * Math.PI * rx;
         let t = 0,
           on = true,

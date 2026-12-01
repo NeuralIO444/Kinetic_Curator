@@ -4,7 +4,7 @@
 // pieces (the shared kit: dot, ring, oval, ovalRing, block, frame, bar, tri, petal, arc). sanitizeRebuild is the door for a
 // raw record; renderRebuild turns pieces into an SVG fragment in the 100-unit box, element for element the same
 // as the prototype rebuild() in studio/assetRebuild/decompose.mjs (docs/design/stage-reachability-audit-2026-11-30.md §3).
-// B2 (#2631) adds petal and arc. Nothing on the live path imports this module yet (B1–B4 wire it in).
+// B2 (#2631) adds petal and arc; B2b (#2647) adds an optional dash field on ring and arc. Nothing on the live path imports this module yet (B1–B4 wire it in).
 
 export const REBUILD_KIND = 'kc-rebuild/1';
 export const REBUILD_MAX_PIECES = 64;
@@ -37,14 +37,28 @@ const REQUIRED = new Map([
   ['petal', ['x1', 'y1', 'x2', 'y2', 's1', 's2']],
   // arc: a stroked circular arc about (x,y), radius r > 0, from angle a0 to a1 in degrees (SVG screen angles, so a
   // larger a1 sweeps clockwise on screen). |a1 - a0| is clamped to 360.
+  //
+  // ring and arc also take an optional `dash`: [on, off, ...] in box units, drawn as stroke-dasharray. A dashed ring
+  // starts at 3 o'clock and runs clockwise (SVG's own circle phase). A dashed arc starts at a0 and runs toward a1,
+  // except a full-turn arc (|a1 - a0| >= 359.99), which draws as a circle and so starts at 3 o'clock whatever a0 is.
   ['arc', ['x', 'y', 'r', 'a0', 'a1', 'w']],
 ]);
+export const REBUILD_DASH_MAX_ENTRIES = 8;
+export const REBUILD_DASH_MAX_VALUE = 100;
 const CAPS = new Set(['butt', 'round', 'square']);
 const HEX = /^#[0-9a-fA-F]{3,8}$/;
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const r2 = (n) => Math.round(n * 100) / 100;
+
+// A dash pattern: 1–8 finite numbers, each 0–100, at least one above 0.01 (else nothing would draw). Anything else is
+// dropped whole, never repaired, so a bad pattern leaves a solid stroke.
+function sanitizeDash(d) {
+  if (!Array.isArray(d) || d.length < 1 || d.length > REBUILD_DASH_MAX_ENTRIES) return null;
+  if (!d.every((v) => isNum(v) && v >= 0 && v <= REBUILD_DASH_MAX_VALUE)) return null;
+  return d.some((v) => v > 0.01) ? d.slice() : null;
+}
 
 function sanitizeInk(ink) {
   return ink === 'ink' || ink === 'accent' || (typeof ink === 'string' && HEX.test(ink)) ? ink : 'ink';
@@ -67,6 +81,10 @@ function sanitizePiece(p) {
   if (p.k === 'arc' && !(p.r > 0)) return null; // a zero or negative radius is no arc
   if (p.k === 'arc') {
     if (Math.abs(out.a1 - out.a0) > 360) out.a1 = out.a0 + (out.a1 > out.a0 ? 360 : -360);
+  }
+  if (p.k === 'ring' || p.k === 'arc') {
+    const dash = sanitizeDash(p.dash);
+    if (dash) out.dash = dash;
   }
   if (p.k === 'bar' || p.k === 'arc') out.cap = CAPS.has(p.cap) ? p.cap : 'butt';
   out.ink = sanitizeInk(p.ink);
@@ -96,6 +114,7 @@ export function sanitizeRebuild(raw, isAssetId) {
   return out;
 }
 
+const dashAttr = (p) => (p.dash ? ` stroke-dasharray="${p.dash.join(' ')}"` : '');
 const paint = (ink) => (ink === 'ink' ? 'var(--ink)' : ink === 'accent' ? 'var(--accent)' : ink);
 
 function renderPiece(p) {
@@ -105,7 +124,7 @@ function renderPiece(p) {
     case 'dot':
       return `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="${c}"${o}/>`;
     case 'ring':
-      return `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="none" stroke="${c}" stroke-width="${p.w}"${o}/>`;
+      return `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="none" stroke="${c}" stroke-width="${p.w}"${dashAttr(p)}${o}/>`;
     case 'oval':
       return `<ellipse cx="${p.x}" cy="${p.y}" rx="${p.rx}" ry="${p.ry}" transform="rotate(${p.rot} ${p.x} ${p.y})" fill="${c}"${o}/>`;
     case 'ovalRing':
@@ -144,7 +163,7 @@ function renderPetal(p, c, o) {
 
 function renderArc(p, c, o) {
   const sweep = p.a1 - p.a0;
-  const cap = ` stroke-linecap="${p.cap}"`;
+  const cap = ` stroke-linecap="${p.cap}"${dashAttr(p)}`;
   const head = `fill="none" stroke="${c}" stroke-width="${p.w}"${cap}${o}/>`;
   if (Math.abs(sweep) >= 359.99) return `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" ${head}`;
   const rad = Math.PI / 180;
