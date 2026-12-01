@@ -263,6 +263,7 @@ const SEEDS = Array.from({ length: 200 }, (_, i) => (i * 2654435761) >>> 0);
     'state/rollPool.selfcheck.mjs', // #2544 re-pin: the suite reads isConstructTileId to tell dealt tiles from assets in a roll (a test)
     'state/kineticSweep.selfcheck.mjs', // #2544 re-pin: the suite reads isConstructTileId to tell dealt tiles from assets in the LOOK pool (a test)
     'engine/cast.js', // #2595 (Casting C0): reads isConstructTile / isConstructTileId to name a construct tile a hero — a role, no stage path
+    'gl/exportPool.selfcheck.mjs', // #2616: the export-pool suite banks one real construct to prove stills carry it (a test)
   ]);
   const importers = [];
   const walk = (dir) => {
