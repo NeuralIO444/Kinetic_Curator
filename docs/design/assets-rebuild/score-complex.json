@@ -1,0 +1,1862 @@
+[
+ {
+  "id": "geo_burst_02",
+  "cat": "geometric",
+  "band": "9-20",
+  "n": 12,
+  "iou": 0.758,
+  "kinds": {
+   "tri": 12
+  },
+  "err": null
+ },
+ {
+  "id": "bio07",
+  "cat": "biosynthetic",
+  "band": "9-20",
+  "n": 20,
+  "iou": 0.803,
+  "kinds": {
+   "ring": 4,
+   "dot": 4,
+   "bar": 12
+  },
+  "err": null
+ },
+ {
+  "id": "hae_flagella_01",
+  "cat": "linework",
+  "band": "9-20",
+  "n": 72,
+  "iou": 0.852,
+  "kinds": {
+   "bar": 67,
+   "dot": 5
+  },
+  "err": null
+ },
+ {
+  "id": "bio12",
+  "cat": "biosynthetic",
+  "band": "4-8",
+  "n": 29,
+  "iou": 0.858,
+  "kinds": {
+   "bar": 27,
+   "ring": 2
+  },
+  "err": null
+ },
+ {
+  "id": "hae_tendril_01",
+  "cat": "linework",
+  "band": "4-8",
+  "n": 42,
+  "iou": 0.875,
+  "kinds": {
+   "bar": 42
+  },
+  "err": null
+ },
+ {
+  "id": "hae_kelp_01",
+  "cat": "linework",
+  "band": "4-8",
+  "n": 24,
+  "iou": 0.875,
+  "kinds": {
+   "bar": 24
+  },
+  "err": null
+ },
+ {
+  "id": "hae_siphonophore_01",
+  "cat": "radial",
+  "band": "4-8",
+  "n": 32,
+  "iou": 0.885,
+  "kinds": {
+   "bar": 31,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "flora_sprig_02",
+  "cat": "floral",
+  "band": "9-20",
+  "n": 17,
+  "iou": 0.888,
+  "kinds": {
+   "bar": 17
+  },
+  "err": null
+ },
+ {
+  "id": "mrk_pit_01",
+  "cat": "dots",
+  "band": "9-20",
+  "n": 37,
+  "iou": 0.891,
+  "kinds": {
+   "bar": 25,
+   "dot": 12
+  },
+  "err": null
+ },
+ {
+  "id": "rad_starburst_01",
+  "cat": "radial",
+  "band": "9-20",
+  "n": 10,
+  "iou": 0.894,
+  "kinds": {
+   "tri": 8,
+   "dot": 2
+  },
+  "err": null
+ },
+ {
+  "id": "hae_ammonite_01",
+  "cat": "radial",
+  "band": "9-20",
+  "n": 63,
+  "iou": 0.898,
+  "kinds": {
+   "bar": 62,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "hae_medusa_01",
+  "cat": "radial",
+  "band": "4-8",
+  "n": 39,
+  "iou": 0.902,
+  "kinds": {
+   "bar": 38,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "flora_vine_01",
+  "cat": "floral",
+  "band": "4-8",
+  "n": 19,
+  "iou": 0.905,
+  "kinds": {
+   "bar": 16,
+   "dot": 3
+  },
+  "err": null
+ },
+ {
+  "id": "flora_flower_04",
+  "cat": "floral",
+  "band": "9-20",
+  "n": 9,
+  "iou": 0.912,
+  "kinds": {
+   "tri": 8,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "rad_rings_02",
+  "cat": "radial",
+  "band": "4-8",
+  "n": 100,
+  "iou": 0.917,
+  "kinds": {
+   "bar": 99,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "hae_sponge_01",
+  "cat": "radial",
+  "band": "9-20",
+  "n": 29,
+  "iou": 0.918,
+  "kinds": {
+   "bar": 19,
+   "dot": 9,
+   "ring": 1
+  },
+  "err": null
+ },
+ {
+  "id": "scn04",
+  "cat": "scanlines",
+  "band": "4-8",
+  "n": 42,
+  "iou": 0.923,
+  "kinds": {
+   "ring": 1,
+   "bar": 41
+  },
+  "err": null
+ },
+ {
+  "id": "hae_coral_01",
+  "cat": "radial",
+  "band": "9-20",
+  "n": 18,
+  "iou": 0.925,
+  "kinds": {
+   "bar": 10,
+   "dot": 7,
+   "oval": 1
+  },
+  "err": null
+ },
+ {
+  "id": "scn08",
+  "cat": "scanlines",
+  "band": "4-8",
+  "n": 8,
+  "iou": 0.929,
+  "kinds": {
+   "bar": 8
+  },
+  "err": null
+ },
+ {
+  "id": "hae_mycelium_01",
+  "cat": "linework",
+  "band": "9-20",
+  "n": 29,
+  "iou": 0.933,
+  "kinds": {
+   "bar": 20,
+   "dot": 9
+  },
+  "err": null
+ },
+ {
+  "id": "riso_1js_11",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 18,
+  "iou": 0.936,
+  "kinds": {
+   "bar": 16,
+   "tri": 1,
+   "ring": 1
+  },
+  "err": null
+ },
+ {
+  "id": "geo_burst_01",
+  "cat": "geometric",
+  "band": "9-20",
+  "n": 9,
+  "iou": 0.939,
+  "kinds": {
+   "tri": 8,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "frg09",
+  "cat": "fragments",
+  "band": "9-20",
+  "n": 21,
+  "iou": 0.946,
+  "kinds": {
+   "bar": 21
+  },
+  "err": null
+ },
+ {
+  "id": "scn09",
+  "cat": "scanlines",
+  "band": "4-8",
+  "n": 10,
+  "iou": 0.949,
+  "kinds": {
+   "bar": 10
+  },
+  "err": null
+ },
+ {
+  "id": "hae_plume_01",
+  "cat": "linework",
+  "band": "21+",
+  "n": 29,
+  "iou": 0.959,
+  "kinds": {
+   "bar": 28,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "bio01",
+  "cat": "biosynthetic",
+  "band": "21+",
+  "n": 75,
+  "iou": 0.961,
+  "kinds": {
+   "ring": 11,
+   "dot": 11,
+   "bar": 53
+  },
+  "err": null
+ },
+ {
+  "id": "bio05",
+  "cat": "biosynthetic",
+  "band": "9-20",
+  "n": 21,
+  "iou": 0.963,
+  "kinds": {
+   "bar": 16,
+   "dot": 5
+  },
+  "err": null
+ },
+ {
+  "id": "dot_confetti_02",
+  "cat": "dots",
+  "band": "9-20",
+  "n": 12,
+  "iou": 0.967,
+  "kinds": {
+   "dot": 6,
+   "block": 3,
+   "tri": 3
+  },
+  "err": null
+ },
+ {
+  "id": "hae_nerve_01",
+  "cat": "linework",
+  "band": "4-8",
+  "n": 18,
+  "iou": 0.967,
+  "kinds": {
+   "bar": 17,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "riso_1js_4",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 24,
+  "iou": 0.972,
+  "kinds": {
+   "bar": 22,
+   "dot": 2
+  },
+  "err": null
+ },
+ {
+  "id": "hae_root_01",
+  "cat": "linework",
+  "band": "21+",
+  "n": 28,
+  "iou": 0.974,
+  "kinds": {
+   "bar": 27,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "riso_1js_23",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 11,
+  "iou": 0.976,
+  "kinds": {
+   "ring": 2,
+   "block": 1,
+   "bar": 8
+  },
+  "err": null
+ },
+ {
+  "id": "flora_pinwheel_01",
+  "cat": "floral",
+  "band": "4-8",
+  "n": 25,
+  "iou": 0.978,
+  "kinds": {
+   "tri": 24,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "org_petal_01",
+  "cat": "organic",
+  "band": "4-8",
+  "n": 37,
+  "iou": 0.979,
+  "kinds": {
+   "tri": 18,
+   "bar": 19
+  },
+  "err": null
+ },
+ {
+  "id": "frg11",
+  "cat": "fragments",
+  "band": "9-20",
+  "n": 53,
+  "iou": 0.979,
+  "kinds": {
+   "bar": 53
+  },
+  "err": null
+ },
+ {
+  "id": "flora_clover_01",
+  "cat": "floral",
+  "band": "4-8",
+  "n": 73,
+  "iou": 0.981,
+  "kinds": {
+   "tri": 72,
+   "bar": 1
+  },
+  "err": null
+ },
+ {
+  "id": "bio06",
+  "cat": "biosynthetic",
+  "band": "9-20",
+  "n": 41,
+  "iou": 0.981,
+  "kinds": {
+   "bar": 28,
+   "ring": 5,
+   "dot": 8
+  },
+  "err": null
+ },
+ {
+  "id": "riso_1js_21",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 13,
+  "iou": 0.981,
+  "kinds": {
+   "dot": 1,
+   "bar": 10,
+   "tri": 1,
+   "block": 1
+  },
+  "err": null
+ },
+ {
+  "id": "bio09",
+  "cat": "biosynthetic",
+  "band": "9-20",
+  "n": 36,
+  "iou": 0.983,
+  "kinds": {
+   "bar": 24,
+   "ring": 6,
+   "dot": 6
+  },
+  "err": null
+ },
+ {
+  "id": "bio02",
+  "cat": "biosynthetic",
+  "band": "21+",
+  "n": 41,
+  "iou": 0.986,
+  "kinds": {
+   "ring": 8,
+   "dot": 8,
+   "bar": 25
+  },
+  "err": null
+ },
+ {
+  "id": "hae_ciliate_01",
+  "cat": "radial",
+  "band": "9-20",
+  "n": 20,
+  "iou": 0.987,
+  "kinds": {
+   "ovalRing": 1,
+   "bar": 18,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "org_leaf_02",
+  "cat": "organic",
+  "band": "9-20",
+  "n": 45,
+  "iou": 0.988,
+  "kinds": {
+   "tri": 18,
+   "bar": 27
+  },
+  "err": null
+ },
+ {
+  "id": "riso_1js_12",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 17,
+  "iou": 0.988,
+  "kinds": {
+   "bar": 14,
+   "block": 2,
+   "ring": 1
+  },
+  "err": null
+ },
+ {
+  "id": "org_blob_01",
+  "cat": "organic",
+  "band": "4-8",
+  "n": 141,
+  "iou": 0.989,
+  "kinds": {
+   "tri": 80,
+   "bar": 61
+  },
+  "err": null
+ },
+ {
+  "id": "xsh07",
+  "cat": "crystalline",
+  "band": "4-8",
+  "n": 7,
+  "iou": 0.989,
+  "kinds": {
+   "tri": 4,
+   "bar": 3
+  },
+  "err": null
+ },
+ {
+  "id": "bio10",
+  "cat": "biosynthetic",
+  "band": "9-20",
+  "n": 47,
+  "iou": 0.989,
+  "kinds": {
+   "ring": 2,
+   "bar": 42,
+   "dot": 3
+  },
+  "err": null
+ },
+ {
+  "id": "org_petal_02",
+  "cat": "organic",
+  "band": "9-20",
+  "n": 30,
+  "iou": 0.99,
+  "kinds": {
+   "tri": 18,
+   "bar": 12
+  },
+  "err": null
+ },
+ {
+  "id": "riso_1js_5",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 16,
+  "iou": 0.99,
+  "kinds": {
+   "bar": 12,
+   "ring": 1,
+   "dot": 3
+  },
+  "err": null
+ },
+ {
+  "id": "org_blob_dotted_01",
+  "cat": "organic",
+  "band": "4-8",
+  "n": 43,
+  "iou": 0.991,
+  "kinds": {
+   "tri": 38,
+   "dot": 5
+  },
+  "err": null
+ },
+ {
+  "id": "rad_iris_01",
+  "cat": "radial",
+  "band": "9-20",
+  "n": 33,
+  "iou": 0.991,
+  "kinds": {
+   "tri": 32,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "riso_1js_14",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 12,
+  "iou": 0.991,
+  "kinds": {
+   "block": 1,
+   "bar": 10,
+   "ring": 1
+  },
+  "err": null
+ },
+ {
+  "id": "riso_1js_10",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 8,
+  "iou": 0.993,
+  "kinds": {
+   "ring": 3,
+   "dot": 2,
+   "bar": 2,
+   "tri": 1
+  },
+  "err": null
+ },
+ {
+  "id": "rad_pie_01",
+  "cat": "radial",
+  "band": "4-8",
+  "n": 24,
+  "iou": 0.994,
+  "kinds": {
+   "tri": 24
+  },
+  "err": null
+ },
+ {
+  "id": "frg03",
+  "cat": "fragments",
+  "band": "4-8",
+  "n": 8,
+  "iou": 0.995,
+  "kinds": {
+   "bar": 8
+  },
+  "err": null
+ },
+ {
+  "id": "mrk_zig_01",
+  "cat": "linework",
+  "band": "4-8",
+  "n": 9,
+  "iou": 0.996,
+  "kinds": {
+   "bar": 6,
+   "dot": 3
+  },
+  "err": null
+ },
+ {
+  "id": "frg04",
+  "cat": "fragments",
+  "band": "9-20",
+  "n": 16,
+  "iou": 0.997,
+  "kinds": {
+   "bar": 16
+  },
+  "err": null
+ },
+ {
+  "id": "hae_fern_01",
+  "cat": "linework",
+  "band": "9-20",
+  "n": 22,
+  "iou": 0.997,
+  "kinds": {
+   "bar": 3,
+   "ovalRing": 18,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "mic_tag",
+  "cat": "geometric",
+  "band": "4-8",
+  "n": 8,
+  "iou": 0.997,
+  "kinds": {
+   "bar": 5,
+   "dot": 1,
+   "block": 2
+  },
+  "err": null
+ },
+ {
+  "id": "dot_confetti_01",
+  "cat": "dots",
+  "band": "9-20",
+  "n": 10,
+  "iou": 0.998,
+  "kinds": {
+   "block": 10
+  },
+  "err": null
+ },
+ {
+  "id": "bio03",
+  "cat": "biosynthetic",
+  "band": "9-20",
+  "n": 15,
+  "iou": 0.998,
+  "kinds": {
+   "bar": 9,
+   "frame": 3,
+   "dot": 3
+  },
+  "err": null
+ },
+ {
+  "id": "rad_split_01",
+  "cat": "radial",
+  "band": "4-8",
+  "n": 36,
+  "iou": 0.999,
+  "kinds": {
+   "dot": 3,
+   "tri": 33
+  },
+  "err": null
+ },
+ {
+  "id": "hae_diatom_02",
+  "cat": "radial",
+  "band": "4-8",
+  "n": 10,
+  "iou": 0.999,
+  "kinds": {
+   "bar": 6,
+   "dot": 4
+  },
+  "err": null
+ },
+ {
+  "id": "hae_starfish_01",
+  "cat": "radial",
+  "band": "9-20",
+  "n": 16,
+  "iou": 0.999,
+  "kinds": {
+   "ovalRing": 5,
+   "ring": 1,
+   "dot": 10
+  },
+  "err": null
+ },
+ {
+  "id": "mrk_hatch_01",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 10,
+  "iou": 0.999,
+  "kinds": {
+   "bar": 10
+  },
+  "err": null
+ },
+ {
+  "id": "mrk_quad_01",
+  "cat": "geometric",
+  "band": "4-8",
+  "n": 7,
+  "iou": 0.999,
+  "kinds": {
+   "bar": 7
+  },
+  "err": null
+ },
+ {
+  "id": "org_pod_02",
+  "cat": "organic",
+  "band": "4-8",
+  "n": 39,
+  "iou": 1,
+  "kinds": {
+   "oval": 1,
+   "bar": 35,
+   "dot": 3
+  },
+  "err": null
+ },
+ {
+  "id": "dot_field_01",
+  "cat": "dots",
+  "band": "9-20",
+  "n": 16,
+  "iou": 1,
+  "kinds": {
+   "dot": 16
+  },
+  "err": null
+ },
+ {
+  "id": "dot_field_02",
+  "cat": "dots",
+  "band": "9-20",
+  "n": 15,
+  "iou": 1,
+  "kinds": {
+   "dot": 15
+  },
+  "err": null
+ },
+ {
+  "id": "dot_field_03",
+  "cat": "dots",
+  "band": "9-20",
+  "n": 13,
+  "iou": 1,
+  "kinds": {
+   "dot": 13
+  },
+  "err": null
+ },
+ {
+  "id": "dot_field_04",
+  "cat": "dots",
+  "band": "9-20",
+  "n": 16,
+  "iou": 1,
+  "kinds": {
+   "dot": 16
+  },
+  "err": null
+ },
+ {
+  "id": "dot_field_05",
+  "cat": "dots",
+  "band": "4-8",
+  "n": 6,
+  "iou": 1,
+  "kinds": {
+   "dot": 6
+  },
+  "err": null
+ },
+ {
+  "id": "dot_ring_01",
+  "cat": "dots",
+  "band": "9-20",
+  "n": 12,
+  "iou": 1,
+  "kinds": {
+   "dot": 12
+  },
+  "err": null
+ },
+ {
+  "id": "dot_speckle_01",
+  "cat": "dots",
+  "band": "21+",
+  "n": 21,
+  "iou": 1,
+  "kinds": {
+   "dot": 21
+  },
+  "err": null
+ },
+ {
+  "id": "dot_cluster_01",
+  "cat": "dots",
+  "band": "4-8",
+  "n": 6,
+  "iou": 1,
+  "kinds": {
+   "dot": 6
+  },
+  "err": null
+ },
+ {
+  "id": "line_tally_01",
+  "cat": "linework",
+  "band": "4-8",
+  "n": 5,
+  "iou": 1,
+  "kinds": {
+   "bar": 5
+  },
+  "err": null
+ },
+ {
+  "id": "line_hatch_01",
+  "cat": "linework",
+  "band": "9-20",
+  "n": 10,
+  "iou": 1,
+  "kinds": {
+   "bar": 10
+  },
+  "err": null
+ },
+ {
+  "id": "line_hatch_02",
+  "cat": "linework",
+  "band": "4-8",
+  "n": 5,
+  "iou": 1,
+  "kinds": {
+   "bar": 5
+  },
+  "err": null
+ },
+ {
+  "id": "line_target_01",
+  "cat": "linework",
+  "band": "4-8",
+  "n": 7,
+  "iou": 1,
+  "kinds": {
+   "ring": 2,
+   "dot": 1,
+   "bar": 4
+  },
+  "err": null
+ },
+ {
+  "id": "flora_flower_01",
+  "cat": "floral",
+  "band": "4-8",
+  "n": 5,
+  "iou": 1,
+  "kinds": {
+   "oval": 4,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "flora_flower_02",
+  "cat": "floral",
+  "band": "4-8",
+  "n": 7,
+  "iou": 1,
+  "kinds": {
+   "oval": 6,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "flora_flower_03",
+  "cat": "floral",
+  "band": "4-8",
+  "n": 5,
+  "iou": 1,
+  "kinds": {
+   "dot": 5
+  },
+  "err": null
+ },
+ {
+  "id": "flora_sprig_01",
+  "cat": "floral",
+  "band": "4-8",
+  "n": 5,
+  "iou": 1,
+  "kinds": {
+   "bar": 1,
+   "oval": 4
+  },
+  "err": null
+ },
+ {
+  "id": "flora_seed_01",
+  "cat": "floral",
+  "band": "21+",
+  "n": 25,
+  "iou": 1,
+  "kinds": {
+   "dot": 9,
+   "bar": 16
+  },
+  "err": null
+ },
+ {
+  "id": "flora_branch_01",
+  "cat": "floral",
+  "band": "4-8",
+  "n": 5,
+  "iou": 1,
+  "kinds": {
+   "bar": 5
+  },
+  "err": null
+ },
+ {
+  "id": "flora_palm_01",
+  "cat": "floral",
+  "band": "4-8",
+  "n": 7,
+  "iou": 1,
+  "kinds": {
+   "bar": 1,
+   "oval": 6
+  },
+  "err": null
+ },
+ {
+  "id": "flora_seedhead_01",
+  "cat": "floral",
+  "band": "4-8",
+  "n": 7,
+  "iou": 1,
+  "kinds": {
+   "dot": 6,
+   "bar": 1
+  },
+  "err": null
+ },
+ {
+  "id": "stamp_barcode_01",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 12,
+  "iou": 1,
+  "kinds": {
+   "block": 12
+  },
+  "err": null
+ },
+ {
+  "id": "rad_rings_01",
+  "cat": "radial",
+  "band": "4-8",
+  "n": 5,
+  "iou": 1,
+  "kinds": {
+   "ring": 4,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "rad_rings_03",
+  "cat": "radial",
+  "band": "4-8",
+  "n": 4,
+  "iou": 1,
+  "kinds": {
+   "ring": 3,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "rad_radial_01",
+  "cat": "radial",
+  "band": "9-20",
+  "n": 9,
+  "iou": 1,
+  "kinds": {
+   "bar": 8,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "rad_radial_02",
+  "cat": "radial",
+  "band": "9-20",
+  "n": 9,
+  "iou": 1,
+  "kinds": {
+   "dot": 1,
+   "bar": 8
+  },
+  "err": null
+ },
+ {
+  "id": "rad_orbit_dot_01",
+  "cat": "radial",
+  "band": "4-8",
+  "n": 4,
+  "iou": 1,
+  "kinds": {
+   "ring": 1,
+   "dot": 3
+  },
+  "err": null
+ },
+ {
+  "id": "rad_target_01",
+  "cat": "radial",
+  "band": "4-8",
+  "n": 4,
+  "iou": 1,
+  "kinds": {
+   "dot": 4
+  },
+  "err": null
+ },
+ {
+  "id": "rad_petals_01",
+  "cat": "radial",
+  "band": "9-20",
+  "n": 9,
+  "iou": 1,
+  "kinds": {
+   "oval": 8,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "bio04",
+  "cat": "biosynthetic",
+  "band": "9-20",
+  "n": 19,
+  "iou": 1,
+  "kinds": {
+   "bar": 7,
+   "ring": 6,
+   "dot": 6
+  },
+  "err": null
+ },
+ {
+  "id": "bio08",
+  "cat": "biosynthetic",
+  "band": "21+",
+  "n": 31,
+  "iou": 1,
+  "kinds": {
+   "dot": 17,
+   "bar": 14
+  },
+  "err": null
+ },
+ {
+  "id": "bio11",
+  "cat": "biosynthetic",
+  "band": "9-20",
+  "n": 15,
+  "iou": 1,
+  "kinds": {
+   "bar": 7,
+   "dot": 8
+  },
+  "err": null
+ },
+ {
+  "id": "scn01",
+  "cat": "scanlines",
+  "band": "21+",
+  "n": 49,
+  "iou": 1,
+  "kinds": {
+   "dot": 49
+  },
+  "err": null
+ },
+ {
+  "id": "scn02",
+  "cat": "scanlines",
+  "band": "21+",
+  "n": 40,
+  "iou": 1,
+  "kinds": {
+   "dot": 40
+  },
+  "err": null
+ },
+ {
+  "id": "scn03",
+  "cat": "scanlines",
+  "band": "4-8",
+  "n": 4,
+  "iou": 1,
+  "kinds": {
+   "ring": 1,
+   "bar": 2,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "scn06",
+  "cat": "scanlines",
+  "band": "9-20",
+  "n": 14,
+  "iou": 1,
+  "kinds": {
+   "block": 14
+  },
+  "err": null
+ },
+ {
+  "id": "scn07",
+  "cat": "scanlines",
+  "band": "9-20",
+  "n": 14,
+  "iou": 1,
+  "kinds": {
+   "block": 14
+  },
+  "err": null
+ },
+ {
+  "id": "scn10",
+  "cat": "scanlines",
+  "band": "21+",
+  "n": 36,
+  "iou": 1,
+  "kinds": {
+   "dot": 36
+  },
+  "err": null
+ },
+ {
+  "id": "scn11",
+  "cat": "scanlines",
+  "band": "9-20",
+  "n": 12,
+  "iou": 1,
+  "kinds": {
+   "bar": 12
+  },
+  "err": null
+ },
+ {
+  "id": "hae_radiolarian_01",
+  "cat": "radial",
+  "band": "21+",
+  "n": 27,
+  "iou": 1,
+  "kinds": {
+   "ring": 2,
+   "bar": 12,
+   "dot": 13
+  },
+  "err": null
+ },
+ {
+  "id": "hae_radiolarian_02",
+  "cat": "radial",
+  "band": "9-20",
+  "n": 14,
+  "iou": 1,
+  "kinds": {
+   "ring": 13,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "hae_diatom_01",
+  "cat": "radial",
+  "band": "9-20",
+  "n": 13,
+  "iou": 1,
+  "kinds": {
+   "ovalRing": 1,
+   "bar": 11,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "hae_pollen_01",
+  "cat": "radial",
+  "band": "21+",
+  "n": 33,
+  "iou": 1,
+  "kinds": {
+   "ring": 1,
+   "bar": 16,
+   "dot": 16
+  },
+  "err": null
+ },
+ {
+  "id": "mic_dotgrid_5",
+  "cat": "geometric",
+  "band": "21+",
+  "n": 25,
+  "iou": 1,
+  "kinds": {
+   "dot": 25
+  },
+  "err": null
+ },
+ {
+  "id": "mic_dotgrid_3",
+  "cat": "geometric",
+  "band": "9-20",
+  "n": 9,
+  "iou": 1,
+  "kinds": {
+   "dot": 9
+  },
+  "err": null
+ },
+ {
+  "id": "mic_ticks_h",
+  "cat": "geometric",
+  "band": "4-8",
+  "n": 8,
+  "iou": 1,
+  "kinds": {
+   "bar": 7,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "mic_ticks_ring",
+  "cat": "geometric",
+  "band": "9-20",
+  "n": 13,
+  "iou": 1,
+  "kinds": {
+   "bar": 12,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "mic_dial",
+  "cat": "geometric",
+  "band": "9-20",
+  "n": 11,
+  "iou": 1,
+  "kinds": {
+   "ring": 1,
+   "bar": 9,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "mic_crosshair",
+  "cat": "geometric",
+  "band": "4-8",
+  "n": 6,
+  "iou": 1,
+  "kinds": {
+   "ring": 1,
+   "bar": 4,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "mic_specbar_h",
+  "cat": "geometric",
+  "band": "4-8",
+  "n": 8,
+  "iou": 1,
+  "kinds": {
+   "block": 8
+  },
+  "err": null
+ },
+ {
+  "id": "mic_specbar_v",
+  "cat": "geometric",
+  "band": "4-8",
+  "n": 8,
+  "iou": 1,
+  "kinds": {
+   "block": 8
+  },
+  "err": null
+ },
+ {
+  "id": "mic_label",
+  "cat": "geometric",
+  "band": "4-8",
+  "n": 4,
+  "iou": 1,
+  "kinds": {
+   "frame": 1,
+   "block": 3
+  },
+  "err": null
+ },
+ {
+  "id": "mic_cropmarks",
+  "cat": "geometric",
+  "band": "4-8",
+  "n": 8,
+  "iou": 1,
+  "kinds": {
+   "bar": 8
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_cross",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 13,
+  "iou": 1,
+  "kinds": {
+   "block": 13
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_plus",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 17,
+  "iou": 1,
+  "kinds": {
+   "block": 17
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_diamond",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 13,
+  "iou": 1,
+  "kinds": {
+   "block": 13
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_frame",
+  "cat": "stamps",
+  "band": "21+",
+  "n": 21,
+  "iou": 1,
+  "kinds": {
+   "block": 21
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_window",
+  "cat": "stamps",
+  "band": "21+",
+  "n": 21,
+  "iou": 1,
+  "kinds": {
+   "block": 21
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_gate",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 17,
+  "iou": 1,
+  "kinds": {
+   "block": 17
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_totem",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 15,
+  "iou": 1,
+  "kinds": {
+   "block": 15
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_chevron",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 14,
+  "iou": 1,
+  "kinds": {
+   "block": 14
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_orbit",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 17,
+  "iou": 1,
+  "kinds": {
+   "block": 17
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_split",
+  "cat": "stamps",
+  "band": "21+",
+  "n": 23,
+  "iou": 1,
+  "kinds": {
+   "block": 23
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_nest",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 19,
+  "iou": 1,
+  "kinds": {
+   "block": 19
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_key",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 16,
+  "iou": 1,
+  "kinds": {
+   "block": 16
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_stem",
+  "cat": "stamps",
+  "band": "21+",
+  "n": 23,
+  "iou": 1,
+  "kinds": {
+   "block": 23
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_bowl",
+  "cat": "stamps",
+  "band": "21+",
+  "n": 22,
+  "iou": 1,
+  "kinds": {
+   "block": 22
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_arch",
+  "cat": "stamps",
+  "band": "21+",
+  "n": 21,
+  "iou": 1,
+  "kinds": {
+   "block": 21
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_fork",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 18,
+  "iou": 1,
+  "kinds": {
+   "block": 18
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_serif",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 20,
+  "iou": 1,
+  "kinds": {
+   "block": 20
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_counter",
+  "cat": "stamps",
+  "band": "21+",
+  "n": 22,
+  "iou": 1,
+  "kinds": {
+   "block": 22
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_ligature",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 19,
+  "iou": 1,
+  "kinds": {
+   "block": 19
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_flag",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 20,
+  "iou": 1,
+  "kinds": {
+   "block": 20
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_cross_b",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 13,
+  "iou": 1,
+  "kinds": {
+   "block": 13
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_plus_b",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 17,
+  "iou": 1,
+  "kinds": {
+   "block": 17
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_diamond_b",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 12,
+  "iou": 1,
+  "kinds": {
+   "block": 12
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_frame_b",
+  "cat": "stamps",
+  "band": "21+",
+  "n": 21,
+  "iou": 1,
+  "kinds": {
+   "block": 21
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_window_b",
+  "cat": "stamps",
+  "band": "21+",
+  "n": 21,
+  "iou": 1,
+  "kinds": {
+   "block": 21
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_totem_b",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 15,
+  "iou": 1,
+  "kinds": {
+   "block": 15
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_orbit_b",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 16,
+  "iou": 1,
+  "kinds": {
+   "block": 16
+  },
+  "err": null
+ },
+ {
+  "id": "pxg_nest_b",
+  "cat": "stamps",
+  "band": "9-20",
+  "n": 19,
+  "iou": 1,
+  "kinds": {
+   "block": 19
+  },
+  "err": null
+ },
+ {
+  "id": "mrk_tally_01",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 5,
+  "iou": 1,
+  "kinds": {
+   "bar": 5
+  },
+  "err": null
+ },
+ {
+  "id": "mrk_tally_02",
+  "cat": "linework",
+  "band": "4-8",
+  "n": 7,
+  "iou": 1,
+  "kinds": {
+   "bar": 7
+  },
+  "err": null
+ },
+ {
+  "id": "mrk_dots_01",
+  "cat": "dots",
+  "band": "9-20",
+  "n": 13,
+  "iou": 1,
+  "kinds": {
+   "dot": 13
+  },
+  "err": null
+ },
+ {
+  "id": "mrk_dots_02",
+  "cat": "dots",
+  "band": "4-8",
+  "n": 8,
+  "iou": 1,
+  "kinds": {
+   "dot": 8
+  },
+  "err": null
+ },
+ {
+  "id": "mrk_ring_01",
+  "cat": "radial",
+  "band": "4-8",
+  "n": 4,
+  "iou": 1,
+  "kinds": {
+   "ring": 3,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "mrk_sun_01",
+  "cat": "geometric",
+  "band": "9-20",
+  "n": 9,
+  "iou": 1,
+  "kinds": {
+   "dot": 1,
+   "bar": 8
+  },
+  "err": null
+ },
+ {
+  "id": "mrk_rain_01",
+  "cat": "linework",
+  "band": "9-20",
+  "n": 9,
+  "iou": 1,
+  "kinds": {
+   "bar": 9
+  },
+  "err": null
+ },
+ {
+  "id": "mrk_spear_01",
+  "cat": "linework",
+  "band": "4-8",
+  "n": 7,
+  "iou": 1,
+  "kinds": {
+   "bar": 7
+  },
+  "err": null
+ },
+ {
+  "id": "riso_1js_1",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 6,
+  "iou": 1,
+  "kinds": {
+   "ring": 2,
+   "bar": 2,
+   "dot": 1,
+   "block": 1
+  },
+  "err": null
+ },
+ {
+  "id": "riso_1js_3",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 7,
+  "iou": 1,
+  "kinds": {
+   "bar": 4,
+   "dot": 1,
+   "block": 1,
+   "ring": 1
+  },
+  "err": null
+ },
+ {
+  "id": "riso_1js_8",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 5,
+  "iou": 1,
+  "kinds": {
+   "bar": 2,
+   "ring": 2,
+   "dot": 1
+  },
+  "err": null
+ },
+ {
+  "id": "riso_1js_17",
+  "cat": "stamps",
+  "band": "4-8",
+  "n": 6,
+  "iou": 1,
+  "kinds": {
+   "dot": 1,
+   "ring": 1,
+   "bar": 4
+  },
+  "err": null
+ }
+]
