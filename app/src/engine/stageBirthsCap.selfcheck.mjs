@@ -2,7 +2,7 @@
 // never dropped; nothing is dropped while a take records. Audit docs/design/stage-reachability-audit-2026-11-30.md §1 R4.
 import assert from 'node:assert/strict';
 import { capStageBirths, STAGE_BIRTHS_CAP, poolWithBirths } from './kineticBirths.mjs';
-import { setBirthTap, isBirthTapLive } from '../curator/birthRecord.mjs';
+import { setBirthTap, isBirthTapLive, noteBirth, heldBirthIds } from '../curator/birthRecord.mjs';
 import { useStore } from '../state/store.js';
 
 let n = 0;
@@ -34,18 +34,18 @@ const birth = (i) => ({ record: { id: `cr-${i}` }, tile: { id: `user:cr-${String
   const S = () => useStore.getState();
   useStore.setState({ seed: 0x2615, stageBirths: [], stageDealPress: 0, kineticBirthPress: 0 });
   assert.equal(isBirthTapLive(), false, 'no take recording');
-  for (let i = 0; i < 20; i++) (i % 2 ? S().kineticRoll : S().kineticLookPass)();
+  for (let i = 0; i < 60; i++) (i % 2 ? S().kineticRoll : S().kineticLookPass)();
   const births = S().stageBirths || [];
   assert.ok(
     births.length <= STAGE_BIRTHS_CAP,
-    `20 presses stand ≤ ${STAGE_BIRTHS_CAP} births (measured ${births.length})`,
+    `60 presses stand ≤ ${STAGE_BIRTHS_CAP} births (measured ${births.length})`,
   );
   for (const b of births) assert.ok(b.tile && b.tile.id, 'every standing birth keeps its tile');
   const enabledBirths = births.filter((b) => S().enabledAssets[b.tile.id]);
   assert.ok(enabledBirths.length > 0, 'the newest dealt creatures stand enabled');
   const pool = poolWithBirths(S().customAssets || [], births);
   for (const b of enabledBirths) assert.ok(pool.includes(b.tile), 'every enabled birth is in the stage pool');
-  ok('20 presses stay under the cap with every enabled birth standing in the pool');
+  ok('60 presses stay under the cap with every enabled birth standing in the pool');
 }
 
 // 3 — while a take records, the presses drop nothing
@@ -57,6 +57,22 @@ const birth = (i) => ({ record: { id: `cr-${i}` }, tile: { id: `user:cr-${String
   setBirthTap(null);
   assert.ok((S().stageBirths || []).length > before, 'recording: births only grow');
   ok('a recording take holds every birth (a kept take can bank any of them)');
+}
+
+// 4 — a birth the last take named is held after the take stops (the stop → keep window)
+{
+  const over = Array.from({ length: STAGE_BIRTHS_CAP + 5 }, (_, i) => birth(i));
+  setBirthTap(() => {});
+  noteBirth({ press: 1, via: 'deal', outcome: 'born', record: over[0].record });
+  setBirthTap(null); // the take stopped; its keep has not run yet
+  assert.ok(heldBirthIds().has('cr-0'), 'the stopped take still holds its child');
+  const out = capStageBirths(over, {}, { held: heldBirthIds() });
+  assert.ok(out.includes(over[0]), 'the named birth survives the cap after the stop');
+  assert.equal(out.length, STAGE_BIRTHS_CAP, 'the cap is still met from the other births');
+  setBirthTap(() => {}); // the next take starts
+  assert.equal(heldBirthIds().has('cr-0'), false, 'a new take clears the hold');
+  setBirthTap(null);
+  ok('a stopped take holds the children it named until the next take starts');
 }
 
 console.log(`stageBirthsCap.selfcheck: OK (${n} checks)`);

@@ -12,11 +12,18 @@
 export const BIRTH_RECORD_VERSION = 1;
 
 let birthTap = null;
+// #2615 — the record ids of the children the latest take heard born. The births cap never drops them, so a take
+// that stopped and is still being packed/kept can bank every child it names. A new take clears the set.
+let heard = new Set();
 
-/** Install (or clear, with null) the live birth tap — the recording take's ear. */
+/** Install (or clear, with null) the live birth tap — the recording take's ear. A new tap starts a new take. */
 export function setBirthTap(fn) {
+  if (typeof fn === 'function' && fn !== birthTap) heard = new Set();
   birthTap = typeof fn === 'function' ? fn : null;
 }
+
+/** #2615 — the record ids the latest take heard born (read-only view for the births cap). */
+export const heldBirthIds = () => heard;
 
 /** #2615 — true while a take is listening (a take is recording): the births cap never drops a birth then. */
 export const isBirthTapLive = () => birthTap !== null;
@@ -24,6 +31,7 @@ export const isBirthTapLive = () => birthTap !== null;
 /** Report one resolved birth resolution to the standing take, if a take is listening. */
 export function noteBirth(event) {
   if (!birthTap || !event) return;
+  if (event.outcome === 'born' && event.record && typeof event.record.id === 'string') heard.add(event.record.id);
   try {
     birthTap(event);
   } catch {

@@ -101,7 +101,7 @@ import { mkRng } from '../../engine/prng.js';
 import { colorDeal, nudgeSwatches, anchorValid } from '../../curator/refineColor.js'; // #1365 Q2
 import { resolveBirthPress, capStageBirths } from '../../engine/kineticBirths.mjs'; // #2037: KINETIC births — the deal can breed
 import { birthPopulation, standingBirthHand } from '../../curator/birthLive.mjs'; // #2037: the standing population + the pre-made hand
-import { noteBirth, isBirthTapLive } from '../../curator/birthRecord.mjs'; // #2037: a recording take hears every resolved birth
+import { noteBirth, isBirthTapLive, heldBirthIds } from '../../curator/birthRecord.mjs'; // #2037: a recording take hears every resolved birth
 import { creatureTile, skeletonFounder } from '../../engine/creatureAssembler.js'; // #2037: a born child's stage tile, built like the bank's
 import { resolveStageDeal } from '../stageKineticDeal.mjs'; // #2544: the stage deal — creatures + construct recipes join the roll
 import { makeKDealScorers } from '../../curator/tasteHead.js'; // #2551: the loaded taste's earned-in K-deal ordering heads, if any
@@ -628,6 +628,7 @@ function landBirth(state, commitEnabledAssets) {
       // #2615 — capped: the oldest unenabled births leave (never while a take records)
       stageBirths: capStageBirths([...(state.stageBirths || []), { record, tile }], enabledAssets, {
         recording: isBirthTapLive(),
+        held: heldBirthIds(),
       }),
       enabledAssets,
     };
