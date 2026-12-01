@@ -869,3 +869,4 @@ node src/engine/creatureGait.selfcheck.mjs
 node src/gl/figureBirths.selfcheck.mjs
 node src/gl/liveResolve.constructCap.selfcheck.mjs
 node src/agentUi/uiRegistry.selfcheck.mjs
+node src/panels/layout/moreModes.selfcheck.mjs
