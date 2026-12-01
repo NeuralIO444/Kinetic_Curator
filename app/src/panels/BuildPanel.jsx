@@ -27,6 +27,7 @@ import { ChiaroscuroSection } from './layout/ChiaroscuroSection.jsx';
 import { UnlockTreeSection } from './layout/UnlockTreeSection.jsx'; // #1630 — the unlock tree
 import { LookLibrarySection } from './layout/LookLibrarySection.jsx'; // #2148 — the Look Library, bottom of BUILD
 import { LayerStack } from './build/LayerStack.jsx';
+import { LayerRows } from './layout/LayerRows.jsx'; // #2607 — the between-layer rows, beside the stack
 import { BuildSection } from './build/BuildSection.jsx';
 import { MathSection } from './build/MathSection.jsx';
 import { RangeTone } from '../components/RangeTone.jsx';
@@ -104,7 +105,7 @@ export function BuildPanel() {
               <StructureToggles layoutParams={layoutParams} />
             </BuildSection>
 
-            {/* ② CAST — who paints the stage: shapes pool, my voices, layer stack */}
+            {/* ② CAST — who paints the stage: shapes pool, my voices, layer stack, and (#2607) the between-layer rows */}
             <BuildSection num="2" title="Cast">
               {/* #1032 — voice 1, bare-stage moment: one track and nothing else. A second track hides it. */}
               {trackCount <= 1 && <div className="lois-line name">{LOIS_LINES.build}</div>}
@@ -114,6 +115,7 @@ export function BuildPanel() {
                 <MixBar />
               </div>
               <LayerStack />
+              <LayerRows layoutParams={layoutParams} lockedParams={lockedParams} />
             </BuildSection>
 
             {/* ③ MOTION & BEHAVIOR — how it moves: motion/behave chips, physics, creatures, trails */}
