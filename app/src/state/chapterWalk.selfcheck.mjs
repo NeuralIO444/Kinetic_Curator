@@ -227,7 +227,7 @@ for (const c of CHAPTERS) {
   // creature and construct tiles into the mix, from the stage's whole library): the ASSET part of the
   // dealt pool belongs to the landed chapter, exactly as before; anything else enabled is a dealt
   // tile, by id shape.
-  const dealtTiles = poolIds.filter((id) => /^user:(cr|cn)-[0-9a-f]{8}$/.test(id));
+  const dealtTiles = poolIds.filter((id) => /^user:(cr|cn|beast)-[0-9a-f]{8}$/.test(id));
   const assetPool = poolIds.filter((id) => !dealtTiles.includes(id));
   assert.ok(
     assetPool.every((id) => chapterAssets(landing.chapterId).includes(id)),

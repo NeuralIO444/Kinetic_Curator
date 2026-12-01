@@ -43,7 +43,7 @@ assert.strictEqual(s.layoutParams.density, lockedDensity, 'locked density surviv
 // and construct tiles into the mix): the ASSET part of the pool is known ids, exactly as before; anything
 // else enabled is a dealt creature/construct tile, by id shape.
 const on = Object.keys(s.enabledAssets || {}).filter((k) => s.enabledAssets[k]);
-const dealtTiles = on.filter((id) => /^user:(cr|cn)-[0-9a-f]{8}$/.test(id));
+const dealtTiles = on.filter((id) => /^user:(cr|cn|beast)-[0-9a-f]{8}$/.test(id));
 const assetOn = on.filter((id) => !dealtTiles.includes(id));
 assert.ok(assetOn.length > 0, 'asset pool is never empty after a roll');
 assert.ok(

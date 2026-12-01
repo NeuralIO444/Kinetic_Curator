@@ -27,6 +27,7 @@ import { assetRecords } from '../data/assetStyle.js';
 import { ASSETS } from '../data/assets/index.js';
 import { mkRng } from '../engine/prng.js';
 import { isCreatureTileId } from '../engine/creatureTileId.js'; // #2544: a dealt creature's tile id shape
+import { isBeastTileId } from '../engine/beastTile.js'; // #2613: a dealt beast's tile id shape
 import { isConstructTileId } from '../engine/constructAssembler.js'; // #2544: a dealt construct's tile id shape
 import { pickCurated } from '../curator/curate.js';
 
@@ -73,7 +74,7 @@ const snap = () => {
   // #2544 re-pin (cause: the stage deal, Matt's ruling 2026-11-26 — the LOOK pass now also deals
   // creature and construct tiles into the mix): the ASSET part of the pool is coherent with the look's
   // pairing, exactly as before; anything else standing in the pool is a dealt tile, by id shape.
-  const dealtTiles = pool.filter((id) => isCreatureTileId(id) || isConstructTileId(id));
+  const dealtTiles = pool.filter((id) => isCreatureTileId(id) || isConstructTileId(id) || isBeastTileId(id)); // #2613 — and the one dealt beast
   const assetPool = pool.filter((id) => !dealtTiles.includes(id));
   assert.ok(
     assetPool.every((id) => look.categories.includes(recById.get(id).category)),

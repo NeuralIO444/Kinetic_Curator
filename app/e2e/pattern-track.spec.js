@@ -3,6 +3,7 @@
 // renderer, throw, or stall the frame loop. The pixels themselves are proven in
 // src/pattern/patternRender.selfcheck.mjs (headless GL, exact colours).
 import { test, expect } from '@playwright/test';
+import { bootFactory } from './helpers/boot.js';
 
 // PERF PAUSED is deliberately not here: on a slow CI runner the watchdog trips at boot, before any pattern exists
 // (seen with fps 1.2 and the pill up before the layer was added). It says the runner is slow, not that the track faulted.
@@ -10,22 +11,16 @@ const faulted = (page) => page.locator('.status-pill', { hasText: /RENDER FAULT|
 const pillText = (page) => page.locator('.status-pill').allInnerTexts();
 
 test('a PATTERN track draws in every mode, still and drifting, without faulting the renderer', async ({ page }) => {
+  test.setTimeout(180_000); // 12 drift waits + 6 shuffles + boot, each queued behind ~1 frame/s of software GL
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
-  await page.addInitScript(() => {
-    window.__KC_EXPOSE_STORE = true;
-    try {
-      localStorage.setItem('kc:first-run-seen', '1');
-    } catch {
-      /* ignore */
-    }
-  });
-  await page.goto('/?boot=factory');
-  await expect(page.locator('.app')).toBeVisible({ timeout: 30_000 });
-  await expect.poll(() => page.evaluate(() => !!window.__kcStore)).toBe(true);
+  // #2627 — a STAGE spec: it proves the frame loop survives each pattern mode, so the loop stays running ('live'). The cost
+  // is software GL (SwiftShader): the factory stage draws ~1-2 frames a second, so every store round-trip and wait below
+  // queues behind a frame. That is why the budget is raised (setTimeout above, 30 s polls) and why the layer is polled for.
+  await bootFactory(page, { stage: 'live' });
   const st = (fn, ...a) => page.evaluate(([f, args]) => window.__kcStore.getState()[f](...args), [fn, a]);
   const frames = () => page.evaluate(() => window.__kcStore.getState().fps);
 
@@ -33,8 +28,15 @@ test('a PATTERN track draws in every mode, still and drifting, without faulting 
   const kcLayers = await page.evaluate(() => window.__kcStore.getState().layers.length);
 
   await st('addPatternLayer', 'QUILT');
-  const id = await page.evaluate(() => window.__kcStore.getState().layers.find((l) => l.type === 'pattern').id);
-  expect(await page.evaluate(() => window.__kcStore.getState().layers.length)).toBe(kcLayers + 1);
+  // The layer lands on the store's next turn, not inside the call: a single read right after it saw no layer (and threw on
+  // `.id` of undefined) when the loop held the thread. Poll for it. (#2627)
+  const layerId = () =>
+    page.evaluate(() => window.__kcStore.getState().layers.find((l) => l.type === 'pattern')?.id ?? null);
+  await expect.poll(layerId, { timeout: 30_000 }).not.toBeNull();
+  const id = await layerId();
+  await expect
+    .poll(() => page.evaluate(() => window.__kcStore.getState().layers.length), { timeout: 30_000 })
+    .toBe(kcLayers + 1);
 
   for (const mode of ['QUILT', 'GLYPH', 'FIELD', 'TIDES', 'BLOCKS', 'PICTURE']) {
     // #1798: BLOCKS rides the same live-loop survival sweep · #1795: PICTURE too (re-pin cause: the new mode registers)
@@ -53,11 +55,13 @@ test('a PATTERN track draws in every mode, still and drifting, without faulting 
   }
 
   // the loop is still running: the fps readout is alive
-  await expect.poll(frames, { timeout: 5000 }).toBeGreaterThan(0);
+  await expect.poll(frames, { timeout: 30_000 }).toBeGreaterThan(0);
   // removing it frees it and the KC picture carries on
   await st('removeLayer', id);
   await page.waitForTimeout(500);
-  expect(await page.evaluate(() => window.__kcStore.getState().layers.length)).toBe(kcLayers);
+  await expect
+    .poll(() => page.evaluate(() => window.__kcStore.getState().layers.length), { timeout: 30_000 })
+    .toBe(kcLayers);
   expect(await faulted(page)).toBe(0);
   expect(
     errors.filter((e) => !/favicon|ResizeObserver|Download the React DevTools/i.test(e)),
