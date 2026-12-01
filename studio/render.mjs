@@ -65,12 +65,21 @@ const catalogueSvg = (id) => ASSET_BY_ID.get(id)?.svg;
  * imports dropped them. A document with none of them gets the catalogue — the same list as before.
  */
 export function exportPool(doc) {
-  const overlay = poolWithConstructs(
+  const overlay = exportOverlay(doc);
+  return overlay.length ? mergePool(ASSETS, overlay) : ASSETS;
+}
+
+/**
+ * #2616 — the overlay half of the export pool (imports, banked creatures and beasts, stage-born tiles, banked
+ * construct tiles): what the live loop hands buildSceneContract as `customAssets` (stagePool), so an export's
+ * stage-born creature expands into its figure instead of drawing its flat body tile.
+ */
+export function exportOverlay(doc) {
+  return poolWithConstructs(
     poolWithBirths(doc.customAssets || [], doc.stageBirths || []),
     doc.constructRecords || [],
     catalogueSvg,
   );
-  return overlay.length ? mergePool(ASSETS, overlay) : ASSETS;
 }
 
 const n = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
