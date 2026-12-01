@@ -1,0 +1,120 @@
+// engine/rebuild.js — the kc-rebuild/1 record and its kit renderer (#2629, spec docs/design/rebuild-spec.md §2).
+//
+// Pure: no imports, no DOM, no store. A rebuild is one library mark drawn as a recipe of simple parametric
+// pieces (the shared kit: dot, ring, oval, ovalRing, block, frame, bar, tri). sanitizeRebuild is the door for a
+// raw record; renderRebuild turns pieces into an SVG fragment in the 100-unit box, element for element the same
+// as the prototype rebuild() in studio/assetRebuild/decompose.mjs (docs/design/stage-reachability-audit-2026-11-30.md §3).
+// Nothing imports this module yet (B1–B4 wire it in).
+
+export const REBUILD_KIND = 'kc-rebuild/1';
+export const REBUILD_MAX_PIECES = 64;
+export const REBUILD_PIECE_KINDS = Object.freeze(['dot', 'ring', 'oval', 'ovalRing', 'block', 'frame', 'bar', 'tri']);
+
+// Required numeric fields per kind. `tri` carries its six vertex numbers in `p`.
+const REQUIRED = new Map([
+  ['dot', ['x', 'y', 'r']],
+  ['ring', ['x', 'y', 'r', 'w']],
+  ['oval', ['x', 'y', 'rx', 'ry', 'rot']],
+  ['ovalRing', ['x', 'y', 'rx', 'ry', 'rot', 'w']],
+  ['block', ['x', 'y', 'w', 'h', 'rot']],
+  ['frame', ['x', 'y', 'w', 'h', 'rot', 'sw']],
+  ['bar', ['x1', 'y1', 'x2', 'y2', 'w']],
+  ['tri', ['p']],
+]);
+const CAPS = new Set(['butt', 'round', 'square']);
+const HEX = /^#[0-9a-fA-F]{3,8}$/;
+
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const r2 = (n) => Math.round(n * 100) / 100;
+
+function sanitizeInk(ink) {
+  return ink === 'ink' || ink === 'accent' || (typeof ink === 'string' && HEX.test(ink)) ? ink : 'ink';
+}
+
+// One piece: a known kind with every required field finite, or null. Optional fields are kept only when valid.
+function sanitizePiece(p) {
+  if (!isObj(p) || !REQUIRED.has(p.k)) return null;
+  const out = { k: p.k };
+  if (p.k === 'tri') {
+    if (!Array.isArray(p.p) || p.p.length !== 6 || !p.p.every(isNum)) return null;
+    out.p = p.p.slice();
+  } else {
+    for (const f of REQUIRED.get(p.k)) {
+      if (!isNum(p[f])) return null;
+      out[f] = p[f];
+    }
+  }
+  if ((p.k === 'block' || p.k === 'frame') && isNum(p.rr) && p.rr > 0) out.rr = p.rr;
+  if (p.k === 'bar') out.cap = CAPS.has(p.cap) ? p.cap : 'butt';
+  out.ink = sanitizeInk(p.ink);
+  if (isNum(p.o)) out.o = Math.min(1, Math.max(0, p.o));
+  return out;
+}
+
+/**
+ * The door for a raw kc-rebuild/1 record. Returns a clean record or null.
+ * Garbage in (not an object, wrong kind, an `of` that isAssetId does not accept, no usable pieces) → null.
+ * Unknown piece kinds and pieces with a non-finite required field are dropped; at most REBUILD_MAX_PIECES are kept,
+ * in draw order. `iou` is kept only when it is a finite number in 0–1.
+ */
+export function sanitizeRebuild(raw, isAssetId) {
+  if (!isObj(raw) || raw.kind !== REBUILD_KIND) return null;
+  if (typeof raw.of !== 'string' || typeof isAssetId !== 'function' || !isAssetId(raw.of)) return null;
+  if (!Array.isArray(raw.pieces)) return null;
+  const pieces = [];
+  for (const p of raw.pieces) {
+    if (pieces.length >= REBUILD_MAX_PIECES) break;
+    const s = sanitizePiece(p);
+    if (s) pieces.push(s);
+  }
+  if (!pieces.length) return null;
+  const out = { kind: REBUILD_KIND, of: raw.of, pieces };
+  if (isNum(raw.iou) && raw.iou >= 0 && raw.iou <= 1) out.iou = raw.iou;
+  return out;
+}
+
+const paint = (ink) => (ink === 'ink' ? 'var(--ink)' : ink === 'accent' ? 'var(--accent)' : ink);
+
+function renderPiece(p) {
+  const o = p.o !== undefined ? ` opacity="${p.o}"` : '';
+  const c = paint(p.ink);
+  switch (p.k) {
+    case 'dot':
+      return `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="${c}"${o}/>`;
+    case 'ring':
+      return `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="none" stroke="${c}" stroke-width="${p.w}"${o}/>`;
+    case 'oval':
+      return `<ellipse cx="${p.x}" cy="${p.y}" rx="${p.rx}" ry="${p.ry}" transform="rotate(${p.rot} ${p.x} ${p.y})" fill="${c}"${o}/>`;
+    case 'ovalRing':
+      return `<ellipse cx="${p.x}" cy="${p.y}" rx="${p.rx}" ry="${p.ry}" transform="rotate(${p.rot} ${p.x} ${p.y})" fill="none" stroke="${c}" stroke-width="${p.w}"${o}/>`;
+    case 'block':
+      return `<rect x="${r2(p.x - p.w / 2)}" y="${r2(p.y - p.h / 2)}" width="${p.w}" height="${p.h}"${p.rr ? ` rx="${p.rr}"` : ''} transform="rotate(${p.rot} ${p.x} ${p.y})" fill="${c}"${o}/>`;
+    case 'frame':
+      return `<rect x="${r2(p.x - p.w / 2)}" y="${r2(p.y - p.h / 2)}" width="${p.w}" height="${p.h}"${p.rr ? ` rx="${p.rr}"` : ''} transform="rotate(${p.rot} ${p.x} ${p.y})" fill="none" stroke="${c}" stroke-width="${p.sw}"${o}/>`;
+    case 'bar':
+      return `<line x1="${p.x1}" y1="${p.y1}" x2="${p.x2}" y2="${p.y2}" stroke="${c}" stroke-width="${p.w}" stroke-linecap="${p.cap}"${o}/>`;
+    case 'tri':
+      return `<path d="M${p.p[0]} ${p.p[1]}L${p.p[2]} ${p.p[3]}L${p.p[4]} ${p.p[5]}Z" fill="${c}" stroke="${c}" stroke-width="0.35" stroke-linejoin="round"${o}/>`;
+    default:
+      return '';
+  }
+}
+
+/**
+ * Pieces → an SVG fragment for the 100-unit box, in draw order. Every piece goes through the same sanitiser as
+ * sanitizeRebuild, so a bad colour or number can never reach the markup; at most REBUILD_MAX_PIECES render.
+ */
+export function renderRebuild(pieces) {
+  if (!Array.isArray(pieces)) return '';
+  let svg = '';
+  let n = 0;
+  for (const raw of pieces) {
+    if (n >= REBUILD_MAX_PIECES) break;
+    const p = sanitizePiece(raw);
+    if (!p) continue;
+    svg += renderPiece(p);
+    n++;
+  }
+  return svg;
+}
