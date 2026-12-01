@@ -88,6 +88,24 @@ ok(() => {
   assert.deepEqual(rec.pieces, pieces.slice(0, REBUILD_MAX_PIECES));
 });
 
+// Hostile input never throws or hangs (QA hardening): a stray </g>, numbers before a path's first command,
+// non-string input, and dash patterns that would never finish walking the ring.
+ok(() => {
+  assert.deepEqual(decomposeSvg(null), []);
+  assert.deepEqual(decomposeSvg(42), []);
+  assert.ok(Array.isArray(decomposeSvg('</g><circle cx="5" cy="5" r="2"/>')));
+  assert.ok(Array.isArray(decomposeSvg('<path d="10 10 L 20 20" stroke="#000"/>')));
+  for (const [r, dash] of [
+    ['10', '-2 1'],
+    ['10', '1e-7'],
+    ['10', 'NaN 2'],
+    ['1e12', '2 1'],
+  ]) {
+    const out = decomposeSvg(`<circle cx="50" cy="50" r="${r}" stroke="#000" fill="none" stroke-dasharray="${dash}"/>`);
+    assert.ok(out.length <= 4096, `dash ${dash} at r ${r} stays bounded`);
+  }
+});
+
 // Purity: no node: imports, no DOM, no clock, no randomness in the module source.
 ok(() => {
   const src = fs.readFileSync(new URL('./rebuildDecompose.js', import.meta.url), 'utf8');

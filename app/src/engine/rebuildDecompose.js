@@ -61,7 +61,7 @@ function* elements(svg) {
     const [, close, tag, rest, self] = tk;
     if (tag === 'defs' || tag === 'linearGradient' || tag === 'radialGradient' || tag === 'stop') continue;
     if (close) {
-      if (tag === 'g') stack.pop();
+      if (tag === 'g' && stack.length > 1) stack.pop(); // a stray </g> never pops the root
       continue;
     }
     const a = attrsOf(rest);
@@ -111,6 +111,10 @@ function flattenPath(d) {
   const N = 10;
   while (i < toks.length) {
     if (/[A-Za-z]/.test(toks[i])) cmd = toks[i++];
+    if (!cmd) {
+      i++; // numbers before the first command are not a path — skip them
+      continue;
+    }
     const rel = cmd === cmd.toLowerCase(),
       C = cmd.toUpperCase();
     const ox = rel ? x : 0,
@@ -335,6 +339,7 @@ function triangulate(poly) {
 const r2 = (n) => Math.round(n * 100) / 100;
 export function decomposeSvg(svg, { tol = 0.6 } = {}) {
   const pieces = [];
+  if (typeof svg !== 'string') return pieces;
   for (const { tag, a, st, m } of elements(svg)) {
     const fill = paintOf(st.fill),
       stroke = paintOf(st.stroke),
@@ -358,7 +363,11 @@ export function decomposeSvg(svg, { tol = 0.6 } = {}) {
         .split(/[\s,]+/)
         .filter(Boolean)
         .map(Number);
-      if (stroke && round && dash.length && dash.some((d) => d > 0)) {
+      // a dash pattern only draws when every entry is finite and non-negative, some entry is positive, and the
+      // ring is finite — anything else (negative, NaN, a huge r) would never finish walking the circumference
+      const dashOk = dash.length && dash.every((d) => Number.isFinite(d) && d >= 0) && dash.some((d) => d * sc > 1e-3);
+      const dashBars = dashOk ? (2 * Math.PI * rx) / (Math.min(...dash.filter((d) => d > 0)) * sc) : Infinity;
+      if (stroke && round && dashOk && Number.isFinite(rx) && dashBars <= 4096) {
         const C = 2 * Math.PI * rx;
         let t = 0,
           on = true,
