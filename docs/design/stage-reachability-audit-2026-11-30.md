@@ -107,4 +107,4 @@ a separate record kind for library rebuilds, or widening constructs.
 
 ## 4. Issues filed
 
-R1–R6 above, plus the rebuild record decision — see the issues that link this file.
+R1 #2612 · R2 #2613 · R3 #2614 (needs call) · R4 #2615 · R5 #2616 · R6 #2617 (needs call).
