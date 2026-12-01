@@ -116,7 +116,7 @@ for (const name of Object.keys(RECIPES)) check(usedRecipes.has(name), `bridge re
 // live outside every table — accumScan's exile is documented at layout-modes.js:124);
 // each exempt key is pinned against the component that reads it that way.
 const READ_DEFAULTED_KEYS = {
-  riftShear: 'panels/layout/LayoutSliders.jsx',
+  riftShear: 'panels/layout/LayerRows.jsx', // #2607 — moved beside the layer stack
   accumScan: 'panels/layout/AccumFamily.jsx',
   accumScanFlip: 'panels/layout/AccumFamily.jsx',
 };
