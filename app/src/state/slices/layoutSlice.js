@@ -99,9 +99,9 @@ import { chapterLeanBiases } from '../../curator/chapterMemory.mjs'; // #1858: t
 import { loisGrudge } from '../../curator/loisGrudge.mjs'; // #1858: LOIS's grudge tally (backstage record)
 import { mkRng } from '../../engine/prng.js';
 import { colorDeal, nudgeSwatches, anchorValid } from '../../curator/refineColor.js'; // #1365 Q2
-import { resolveBirthPress } from '../../engine/kineticBirths.mjs'; // #2037: KINETIC births — the deal can breed
+import { resolveBirthPress, capStageBirths } from '../../engine/kineticBirths.mjs'; // #2037: KINETIC births — the deal can breed
 import { birthPopulation, standingBirthHand } from '../../curator/birthLive.mjs'; // #2037: the standing population + the pre-made hand
-import { noteBirth } from '../../curator/birthRecord.mjs'; // #2037: a recording take hears every resolved birth
+import { noteBirth, isBirthTapLive, heldBirthIds } from '../../curator/birthRecord.mjs'; // #2037: a recording take hears every resolved birth
 import { creatureTile, skeletonFounder } from '../../engine/creatureAssembler.js'; // #2037: a born child's stage tile, built like the bank's
 import { resolveStageDeal } from '../stageKineticDeal.mjs'; // #2544: the stage deal — creatures + construct recipes join the roll
 import { makeKDealScorers } from '../../curator/tasteHead.js'; // #2551: the loaded taste's earned-in K-deal ordering heads, if any
@@ -619,13 +619,18 @@ function landBirth(state, commitEnabledAssets) {
     if (res.outcome !== 'born' || !res.record) return base;
     const record = res.record;
     const bodyAsset = pop.assetsById.get(record.body) || null;
-    const kin = [...(state.creatureRecords || []), ...(state.stageBirths || []).map((b) => b.record)];
+    const kin = [...(state.creatureRecords || []), ...(state.stageBirths || []).map((b) => b.record).filter(Boolean)];
     const tile = creatureTile(record, bodyAsset, skeletonFounder(record, kin));
     if (!tile) return base; // the gate read the child drawable on this same body — a tile that still cannot build is a no-birth
+    const enabledAssets = { ...(commitEnabledAssets || state.enabledAssets || {}), [tile.id]: true };
     return {
       ...base,
-      stageBirths: [...(state.stageBirths || []), { record, tile }],
-      enabledAssets: { ...(commitEnabledAssets || state.enabledAssets || {}), [tile.id]: true },
+      // #2615 — capped: the oldest unenabled births leave (never while a take records)
+      stageBirths: capStageBirths([...(state.stageBirths || []), { record, tile }], enabledAssets, {
+        recording: isBirthTapLive(),
+        held: heldBirthIds(),
+      }),
+      enabledAssets,
     };
   } catch {
     return base;
@@ -656,7 +661,9 @@ function landStageDeal(state, commitEnabledAssets) {
     const r = resolveStageDeal(state, press, commitEnabledAssets, { orderScorers: makeKDealScorers(getTaste()) });
     if (!r) return base;
     for (const rec of r.creatures) noteBirth({ press, via: 'deal', outcome: 'born', record: rec });
-    const { creatures: _creatures, constructs: _constructs, ...fields } = r; // eslint-disable-line no-unused-vars
+    // #2613 — a dealt beast is noted to the take too (no creature record: banking a kept take skips it)
+    for (const b of r.beasts || []) noteBirth({ press, via: 'deal', outcome: 'born', record: { kind: 'beast', ...b } });
+    const { creatures: _creatures, constructs: _constructs, beasts: _beasts, ...fields } = r; // eslint-disable-line no-unused-vars
     return { ...base, ...fields };
   } catch {
     return base;

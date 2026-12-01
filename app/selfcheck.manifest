@@ -5,6 +5,7 @@
 # IGNORED in scripts/runSelfcheck.mjs); the runner fails on an unlisted suite or a duplicate.
 node src/data/bodies/demoLadder.selfcheck.mjs
 node src/engine/buildPlacements.selfcheck.mjs
+node src/engine/rebuild.selfcheck.mjs
 node src/engine/glassSort.selfcheck.mjs
 node src/engine/glassBody.selfcheck.mjs
 node src/engine/plateBody.selfcheck.mjs
@@ -869,3 +870,8 @@ node src/engine/creatureGait.selfcheck.mjs
 node src/gl/figureBirths.selfcheck.mjs
 node src/gl/liveResolve.constructCap.selfcheck.mjs
 node src/agentUi/uiRegistry.selfcheck.mjs
+node src/engine/stageBirthsCap.selfcheck.mjs
+node src/gl/stageCreatureFigures.selfcheck.mjs
+node src/gl/exportPool.selfcheck.mjs
+node src/panels/layout/layerRows.selfcheck.mjs
+node src/panels/layout/structureToggles.selfcheck.mjs

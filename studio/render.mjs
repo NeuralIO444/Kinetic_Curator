@@ -13,6 +13,9 @@
 // stays in normal use.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ASSETS } from '../app/src/data/assets/index.js';
+import { mergePool } from '../app/src/assets/overlay.js'; // #2616 — the export pool is built the live way
+import { poolWithBirths } from '../app/src/engine/kineticBirths.mjs'; // #2616 — stage births ride the export pool
+import { poolWithConstructs } from '../app/src/engine/constructPool.js'; // #2616 — banked constructs ride it too
 import { CREATURE_ASSET_ID } from '../app/src/curator/creatureCitizen.js'; // #1694 S2 — the pool citizen is never a placeable mark, here either
 import { ASSETS_KANA } from '../app/src/data/assets/assets-kana.js'; // #1982 — the poem-only kana stamps are never placeable marks either
 import { ASSETS_KANJI } from '../app/src/data/assets/assets-kanji.js'; // #1998 — the poem-only kanji stamps, same exclusion
@@ -52,6 +55,32 @@ const ASSET_SIZE = 100;
 const HALF = ASSET_SIZE / 2;
 
 const ASSET_BY_ID = new Map(ASSETS.map((a) => [a.id, a]));
+const catalogueSvg = (id) => ASSET_BY_ID.get(id)?.svg;
+
+/**
+ * #2616 — the pool a still / export places from, built exactly as the live loop builds its stage pool
+ * (gl/liveLoop.mjs stagePool → gl/liveResolve.mjs mergePool): the catalogue, then the document's overlay (imports,
+ * banked creatures and beasts), its stage-born tiles and a tile for every banked construct drawn from its record.
+ * Before this the export placed from ASSETS alone, so a still of a stage with creatures, beasts, constructs or
+ * imports dropped them. A document with none of them gets the catalogue — the same list as before.
+ */
+export function exportPool(doc) {
+  const overlay = exportOverlay(doc);
+  return overlay.length ? mergePool(ASSETS, overlay) : ASSETS;
+}
+
+/**
+ * #2616 — the overlay half of the export pool (imports, banked creatures and beasts, stage-born tiles, banked
+ * construct tiles): what the live loop hands buildSceneContract as `customAssets` (stagePool), so an export's
+ * stage-born creature expands into its figure instead of drawing its flat body tile.
+ */
+export function exportOverlay(doc) {
+  return poolWithConstructs(
+    poolWithBirths(doc.customAssets || [], doc.stageBirths || []),
+    doc.constructRecords || [],
+    catalogueSvg,
+  );
+}
 
 const n = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
 
@@ -155,6 +184,7 @@ function applyRamp(layoutParams, ramp, progress, bakeSteps) {
 
 export function resolveLayers(doc, { caps, ramp = null, motion = null, progress = 0, bakeSteps = 180 }) {
   const weightOverrides = doc.assetWeightOverrides || {};
+  const pool = exportPool(doc); // #2616
   const snapshots = doc.layerSnapshots || {};
   const layers = Array.isArray(doc.layers) && doc.layers.length
     ? doc.layers
@@ -199,7 +229,10 @@ export function resolveLayers(doc, { caps, ramp = null, motion = null, progress 
       // #1998 — the curated kanji stamps ride it too (KANA_IDS is the union).
       // #2002 — the slice-3 packs ride it too: KANA_IDS is the whole poem-only union.
       // #2010 P1 — the worn letters ride it too (the ray gun's draw is their only road onto a frame).
-      const activeAssets = ASSETS
+      // #2616 — placed from the live-built pool (overlay, stage births, banked constructs). The exclusions are the
+      // still's own, unchanged: the house-construct gate the live resolver applies is not added here, because it
+      // would move the all-era golden (a document with no enable map places them in a still today).
+      const activeAssets = pool
         .filter((a) => a.id !== CREATURE_ASSET_ID && !KANA_IDS.has(a.id) && (!enabled || enabled[a.id]))
         .map((a) => (weightOverrides[a.id] ? { ...a, weight: weightOverrides[a.id] } : a));
 
@@ -273,6 +306,7 @@ export function renderSvg(doc, opts = {}) {
   const breathRot = Math.sin(time * 0.35) * 0.6 * lifeDrift;
 
   const symbols = new Map();
+  const assetById = new Map(exportPool(doc).map((a) => [a.id, a])); // #2616 — overlay, birth and construct tiles too
   const symbolId = (assetId, ink, accent) => {
     const key = `${assetId}|${ink}|${accent}`;
     let id = symbols.get(key);
@@ -365,7 +399,7 @@ export function renderSvg(doc, opts = {}) {
 
     const parts = [`<g ${attrs.join(' ')}>`];
     for (const item of L.items) {
-      if (!item.assetId || !ASSET_BY_ID.has(item.assetId)) continue;
+      if (!item.assetId || !assetById.has(item.assetId)) continue;
       const sx = item._mirrored ? -item.scale : item.scale;
       const sid = symbolId(item.assetId, safePaint(item.color), safePaint(item.accent || item.color));
       const t = `translate(${n(item.x)},${n(item.y)}) rotate(${n(item.rotation)}) `
@@ -400,7 +434,7 @@ export function renderSvg(doc, opts = {}) {
   for (const [, f] of fxFilters) defs.push(f);
   for (const [key, id] of symbols) {
     const [assetId, ink, accent] = key.split('|');
-    const svg = ASSET_BY_ID.get(assetId).svg
+    const svg = assetById.get(assetId).svg
       .replace(/var\(--ink[^)]*\)/g, ink)
       .replace(/var\(--accent[^)]*\)/g, accent);
     defs.push(`<symbol id="${id}" viewBox="0 0 ${ASSET_SIZE} ${ASSET_SIZE}" overflow="visible">${svg}</symbol>`);

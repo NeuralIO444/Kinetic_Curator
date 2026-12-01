@@ -30,6 +30,9 @@
 //     nothing new; its tile still joins the roll.
 //   - a creature already standing (banked, or stage-born from an earlier press) is never dealt twice.
 //
+//   - #2613 adds a third stratum, beasts (deal/beastAdapter.mjs): at most one per press, same laws — a stage
+//     birth { beast, tile } (no creature record), never dealt twice, a banked beast re-enabled not re-dealt.
+//
 // The scope mapping (issue #2544 item 4 — deliberate, pinned in the selfcheck):
 //   - creatures take the stage's own scope (state.startupMode): the creature adapter's ladder IS the
 //     stage's ladder (OFF → WEAK → MED → KOZ, ruling Q1 in deal/creatureAdapter.mjs), sanitized through
@@ -55,11 +58,42 @@ import { constructAdapter, assembleCandidate, CONSTRUCT_ANY } from '../deal/cons
 import { dealLibrary, sanitizePress } from '../panels/wetLabDeal.mjs';
 import { ASSETS } from '../data/assets/index.js';
 import { creatureTile, skeletonFounder } from '../engine/creatureAssembler.js';
+import { capStageBirths } from '../engine/kineticBirths.mjs'; // #2615
+import { isBirthTapLive, heldBirthIds } from '../curator/birthRecord.mjs'; // #2615
 import { bankConstructRecord, constructTileId } from '../engine/constructAssembler.js';
+import { COMPOSITION_PRESETS } from '../data/presets.js';
+import { CONSTRUCT_STYLE_IDS, constructVocabularyIds } from '../engine/constructRules.js';
+import { beastAdapter, BEAST_DEFAULT_SCOPE } from '../deal/beastAdapter.mjs';
+import { beastTile } from '../engine/beastTile.js';
+import { poolBeasts } from '../panels/beastDeal.mjs';
+import { u01, pickIndex } from '../deal/dealKey.mjs';
+
+/** #2613 — the most beasts one press deals. A Choice for Matt: modest, one animal per press. */
+export const STAGE_BEAST_PER_PRESS = 1;
+/** #2613 — the beast stratum deals at the adapter's quietest stray (the ASSEMBLE A BEAST button's own). A Choice for Matt. */
+export const STAGE_BEAST_SCOPE = BEAST_DEFAULT_SCOPE;
+/** #2613 — when a banked beast stands, the press re-enables it instead of dealing fresh this often (seeded per press). A Choice for Matt. */
+export const STAGE_BEAST_REENABLE_RATE = 0.5;
 
 /** The adapters' scopes for one stage press, from the stage's width pill (see the header: the mapping). */
 export function stageDealScopes(startupMode) {
   return { creatureScope: sanitizeScope(creatureAdapter, startupMode), constructScope: CONSTRUCT_ANY };
+}
+
+/**
+ * #2614 — the construct stratum's fallback shelf (Matt's ruling, 2026-11-30): with the WetLab shape shelf
+ * empty, the stage deals from the standing Look's first Canon style — the CONSTRUCTS chip's own style rule
+ * (kineticSweep: `look.styles[0]`, engine/constructLead.js leadWithConstructs) — so a fresh session does not
+ * deal an empty hand. The style's own Canon vocabulary stands in for the kept shapes (those the library can
+ * draw). No Look, no style, or a style no construct can be built in: an empty shelf, hence the empty hand.
+ */
+function lookStyleShelf(lookId, findAsset) {
+  const look = COMPOSITION_PRESETS.find((p) => p.id === lookId);
+  const style = look && look.styles && look.styles[0];
+  if (!CONSTRUCT_STYLE_IDS.includes(style)) return [];
+  return constructVocabularyIds(style)
+    .filter((id) => findAsset(id))
+    .map((asset) => ({ style, asset }));
 }
 
 /**
@@ -96,7 +130,7 @@ function orderStratum(items, scorer, recordOf) {
  * null per stratum / null whole (the default): an unordered stratum lands exactly as it always has.
  *
  * Returns null when nothing landed, else:
- *   { creatures, constructs, stageBirths?, constructRecords?, enabledAssets? }
+ *   { creatures, constructs, beasts, stageBirths?, constructRecords?, enabledAssets? }
  * creatures / constructs are the records that landed (the wrapper notes the creatures to the take);
  * the rest are store fields to spread into the press commit, present only when they changed.
  */
@@ -156,8 +190,11 @@ export function resolveStageDeal(
   // Constructs: recipes from the SHAPE shelf's styles in play (the adapter's gate is the floor law —
   // no style in play is an empty hand, never an error). Each recipe is assembled and banked through the
   // construct bank's own door; its tile joins the roll whether the record is new or already banked.
-  const shelf = (state && state.shapeShelf) || [];
-  const constructCtx = { shelf, findAsset: (id) => byId.get(id) || null, assetAttach: attach };
+  // #2614: a filled shelf wins; an empty one takes the standing Look's first style (lookStyleShelf).
+  const findAsset = (id) => byId.get(id) || null;
+  const keptShelf = (state && state.shapeShelf) || [];
+  const shelf = keptShelf.length ? keptShelf : lookStyleShelf(lookId, findAsset);
+  const constructCtx = { shelf, findAsset, assetAttach: attach };
   let constructRecords = (state && state.constructRecords) || [];
   let bankChanged = false;
   const constructs = [];
@@ -185,11 +222,66 @@ export function resolveStageDeal(
     enable(constructTileId(rec.id));
   }
 
-  if (!creatures.length && !constructs.length) return null;
+  // Beasts (#2613): the third stratum, the same laws. A beast is a measure set dealt from the wild type by
+  // deal/beastAdapter.mjs — it needs no library, no shelf, no WetLab context, only the standing seed and the
+  // press. At most STAGE_BEAST_PER_PRESS lands per press. A BANKED beast (a WetLab keep, standing in the
+  // overlay) is re-enabled rather than re-dealt, on a seeded coin per press; otherwise the first dealt
+  // candidate not already standing (banked, or stage-born earlier) lands as a stage birth with its tile
+  // enabled. A stage-born beast entry is { beast: { id, measures }, tile } — it carries no creature record,
+  // so every record-reading consumer (bank, breeding, the take's births) passes it by.
+  const overlay = (state && state.customAssets) || [];
+  const beastStanding = new Set();
+  for (const a of overlay) if (a && a.id) beastStanding.add(a.id);
+  for (const b of births) if (b && b.tile && b.tile.id) beastStanding.add(b.tile.id);
+  const bankedBeasts = poolBeasts(overlay);
+  const beastLanded = []; // { record, tile, via }
+  const reenabled = [];
+  if (bankedBeasts.length && u01(`stage-beast|reenable|${seed}|${press}`) < STAGE_BEAST_REENABLE_RATE) {
+    const b = bankedBeasts[pickIndex(`stage-beast|pick|${seed}|${press}`, bankedBeasts.length)];
+    enable(b.id);
+    reenabled.push({ id: b.id, measures: b.measures });
+  } else {
+    const beastHand = kineticPress(beastAdapter, {
+      scope: STAGE_BEAST_SCOPE,
+      seed,
+      press,
+      ctx: {},
+    }).hand;
+    const cands = [];
+    for (const measures of beastHand) {
+      const tile = beastTile(measures);
+      if (!tile || beastStanding.has(tile.id)) continue;
+      cands.push({ record: { kind: 'beast', id: tile.id, measures }, tile });
+    }
+    for (const c of orderStratum(cands, orderScorers && orderScorers.beast, (p) => p.record).slice(
+      0,
+      STAGE_BEAST_PER_PRESS,
+    )) {
+      beastLanded.push(c);
+      enable(c.tile.id);
+    }
+  }
+  const beasts = [...reenabled, ...beastLanded.map((c) => ({ id: c.tile.id, measures: c.record.measures }))];
+  const newBeastBirths = beastLanded.map((c) => ({
+    beast: { id: c.tile.id, measures: c.record.measures },
+    tile: c.tile,
+  }));
+
+  if (!creatures.length && !constructs.length && !beasts.length) return null;
+  const allNewBirths = [...newBirths, ...newBeastBirths];
   return {
     creatures,
     constructs,
-    ...(newBirths.length ? { stageBirths: [...births, ...newBirths] } : {}),
+    beasts,
+    // #2615 — capped: the oldest unenabled births leave (never while a take records)
+    ...(allNewBirths.length
+      ? {
+          stageBirths: capStageBirths([...births, ...allNewBirths], enabled, {
+            recording: isBirthTapLive(),
+            held: heldBirthIds(),
+          }),
+        }
+      : {}),
     ...(bankChanged ? { constructRecords } : {}),
     ...(enabledChanged ? { enabledAssets: enabled } : {}),
   };

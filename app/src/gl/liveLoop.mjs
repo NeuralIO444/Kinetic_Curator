@@ -1341,7 +1341,11 @@ export function createLiveLoop(
         // overrides (doc map) and the custom-asset records the contract
         // resolves regions/defaults from.
         regionKinemes: s.regionKinemes,
-        customAssets: s.customAssets,
+        // #2612 — the contract reads the SAME pool the resolver placed from (stagePool: the overlay + the
+        // stage-born tiles + banked constructs), so a stage-dealt creature's rig is found and its figure
+        // expands. With the overlay alone the rig expansion never saw a stage birth, and every dealt creature
+        // drew as its flat body tile. No birth and no banked construct → stagePool is the overlay itself.
+        customAssets: stagePool(s),
         assetThin: s.assetThin,
         perfClamp: !!s.perfClampOverride,
         slowRender: s.slowRender || !s.running,
@@ -1371,6 +1375,20 @@ export function createLiveLoop(
       caps: null,
       accum: null, // ACCUM is loop-owned (begin/step below), not contract-owned
     });
+    // Test hook (the `__KC_EXPOSE_STORE` convention; inert in production): how many stage-dealt creature tiles the
+    // contract carries and how many figure parts they expanded into (part keys are `<tile key>#<part>`), so the
+    // #2612 e2e proves a rolled creature draws as a figure through the running instrument's own call chain.
+    if (typeof window !== 'undefined' && window.__KC_EXPOSE_STORE === true) {
+      let creatureTiles = 0;
+      let creatureParts = 0;
+      for (const inst of contract.instances) {
+        const key = String(inst.key || '');
+        if (!key.includes('user:cr-')) continue;
+        if (key.includes('#')) creatureParts++;
+        else creatureTiles++;
+      }
+      window.__kcContractCreatures = { creatureTiles, creatureParts };
+    }
 
     contract.hands = { crooked: Number(layoutParams.crooked) || 0, open: Number(layoutParams.open) || 0 };
     // #1482 P3 — spectrum marks: only while a dial is up and the governor has not made its first cut. Off leaves the key
@@ -1785,6 +1803,8 @@ export function createLiveLoop(
       s.light,
       s.world,
       s.customAssets,
+      s.stageBirths, // #2612 — the contract's pool carries the stage births and banked constructs
+      s.constructRecords,
       s.regionKinemes,
       s.assetKineme,
       s.colorMode,
