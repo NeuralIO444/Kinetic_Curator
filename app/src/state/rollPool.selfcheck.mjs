@@ -9,6 +9,7 @@ import { SHAPE_SETS } from '../data/voices.js';
 import { mkRng } from '../engine/prng.js';
 import { dealableRecords, dealMixedPool, dealPoolFor, poolToEnabled, POOL_MIN, POOL_MAX } from './rollPool.mjs';
 import { isCreatureTileId } from '../engine/creatureTileId.js'; // #2544: a dealt creature's tile id shape
+import { isBeastTileId } from '../engine/beastTile.js'; // #2613: a dealt beast's tile id shape
 import { isConstructTileId } from '../engine/constructAssembler.js'; // #2544: a dealt construct's tile id shape
 
 const records = dealableRecords(ASSETS);
@@ -76,7 +77,7 @@ const dealtSeen = new Set();
 for (let i = 0; i < 30; i++) {
   useStore.getState().kineticRoll();
   const on = Object.keys(useStore.getState().enabledAssets).filter((k) => useStore.getState().enabledAssets[k]);
-  const dealt = on.filter((id) => isCreatureTileId(id) || isConstructTileId(id));
+  const dealt = on.filter((id) => isCreatureTileId(id) || isConstructTileId(id) || isBeastTileId(id)); // #2613
   const assets = on.filter((id) => !dealt.includes(id));
   assert.ok(
     assets.length >= POOL_MIN && assets.every((id) => known.has(id)) && !on.includes('creature'),
