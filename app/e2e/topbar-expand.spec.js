@@ -265,9 +265,9 @@ test('the row reads START, KIN, L, T, CUR, B left to right; CURATOR is in capita
 });
 
 test('a K press flashes KINETIC in full and cools it down, with the pointer nowhere near', async ({ page }) => {
-  // #2627 — LIVE on purpose. A roll on a PAUSED stage costs more than one on a running stage (measured here: the CURATOR
-  // click returns 7.2 s after the flash opened, past the 4x hold's 6 s window, so the flash is gone before the spec can
-  // read it). The flash window is a timer, but the roll that opens it is stage work, so this spec keeps the loop running.
+  // #2627 — LIVE on purpose. #2638 removed the paused stage's extra cost (one still per change, no rebake churn), but
+  // the one still a roll owes is a full frame of the boot population: under SwiftShader with two workers it holds the
+  // next frame commit for 1-7 s, so the flash's width glide stalls inside its window (paused 2/10 vs live 10/10).
   await boot(page, { hold: 4, stage: 'live' });
   await page.mouse.move(600, 600);
   const kin = group(page).locator('.kinetic-btn');
@@ -280,9 +280,9 @@ test('a K press flashes KINETIC in full and cools it down, with the pointer nowh
 });
 
 test('a CURATOR roll flashes CURATOR in full and cools it down, even when the pointer has left', async ({ page }) => {
-  // #2627 — LIVE on purpose. A roll on a PAUSED stage costs more than one on a running stage (measured here: the CURATOR
-  // click returns 7.2 s after the flash opened, past the 4x hold's 6 s window, so the flash is gone before the spec can
-  // read it). The flash window is a timer, but the roll that opens it is stage work, so this spec keeps the loop running.
+  // #2627 — LIVE on purpose. #2638 removed the paused stage's extra cost (one still per change, no rebake churn), but
+  // the one still a roll owes is a full frame of the boot population: under SwiftShader with two workers it holds the
+  // next frame commit for 1-7 s, so the flash's width glide stalls inside its window (paused 2/10 vs live 10/10).
   await boot(page, { hold: 4, stage: 'live' });
   const cur = group(page).locator('.randomize-btn');
   await expect(cur).not.toHaveAttribute('data-open', 'true', { timeout: 6000 * 4 });

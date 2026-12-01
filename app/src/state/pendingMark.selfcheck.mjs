@@ -190,8 +190,14 @@ ok('wiring: TeaMatrix renders pending as a class + data mark, never as pressed',
 ok('wiring: layout tiles + MOTION shelf feed the derivation; voice shelves do not', () => {
   const tiles = read('../panels/layout/CompositionTiles.jsx');
   assert.ok(tiles.includes('pendingLayoutId'), 'CompositionTiles derive the layout pending target');
-  assert.ok(tiles.includes('pendingId={pendingId}'), 'CompositionTiles hand it to the matrix');
-  assert.ok(tiles.includes('value={mode}'), 'the matrix value is still the committed mode');
+  assert.ok(
+    tiles.includes('pendingId={tileValueFor(pendingId)}'),
+    'CompositionTiles hand it to the matrix (#2608: a hidden target marks MORE ▸)',
+  );
+  assert.ok(
+    tiles.includes('value={tileValueFor(mode)}'),
+    'the matrix value is still the committed mode (#2608: via its tile, or MORE ▸)',
+  );
   const motion = read('../panels/layout/MotionShelf.jsx');
   assert.ok(motion.includes('pendingMotionId'), 'MotionShelf derives the MOTION pending target');
   assert.ok(motion.includes('pendingId={pendingId}'), 'MotionShelf hands it to the matrix');
