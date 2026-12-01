@@ -241,6 +241,38 @@ export function resolveBirthPress({ pop, press, hand } = {}) {
  * the entry is gone). Memoized on the two array identities so the live loop's per-frame pool reads
  * stay allocation-free while nothing has changed.
  */
+/**
+ * #2615 — the most stage births that stand at once. Every pool-dealing press adds six dealt creatures (plus a child
+ * on a birth), and only the newest stay enabled; without a cap the list grew without bound (362 records, ~1.5 MB
+ * after 60 rolls — audit docs/design/stage-reachability-audit-2026-11-30.md §1 R4), all merged into the stage pool
+ * every frame. Choice for Matt (a modest value).
+ */
+export const STAGE_BIRTHS_CAP = 48;
+
+/**
+ * #2615 — the births a commit keeps: at most `cap`, dropping the OLDEST births whose tile is not enabled in the
+ * commit. An enabled birth is never dropped (it is on stage), and nothing is dropped while a take is recording
+ * (`recording`: the take may name any standing birth, and a kept take banks only births that still stand). A banked
+ * child has already left this list (bankCreature moves it to the overlay). Under the cap, or with nothing droppable,
+ * the SAME array comes back — so the pool memo and every reference check downstream are untouched.
+ * @param births   the stage births the commit would stand.
+ * @param enabled  the commit's enabled-assets map.
+ */
+export function capStageBirths(births, enabled, { recording = false, cap = STAGE_BIRTHS_CAP } = {}) {
+  if (!Array.isArray(births) || births.length <= cap || recording) return births;
+  const on = enabled || {};
+  let over = births.length - cap;
+  const drop = new Set();
+  for (const b of births) {
+    if (over <= 0) break;
+    const id = b && b.tile && b.tile.id;
+    if (id && on[id]) continue;
+    drop.add(b);
+    over--;
+  }
+  return drop.size ? births.filter((b) => !drop.has(b)) : births;
+}
+
 let poolMemo = { overlay: null, births: null, out: null };
 export function poolWithBirths(overlay, stageBirths) {
   const births = stageBirths || [];

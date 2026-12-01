@@ -18,6 +18,9 @@ export function setBirthTap(fn) {
   birthTap = typeof fn === 'function' ? fn : null;
 }
 
+/** #2615 — true while a take is listening (a take is recording): the births cap never drops a birth then. */
+export const isBirthTapLive = () => birthTap !== null;
+
 /** Report one resolved birth resolution to the standing take, if a take is listening. */
 export function noteBirth(event) {
   if (!birthTap || !event) return;

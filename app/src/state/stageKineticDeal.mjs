@@ -55,6 +55,8 @@ import { constructAdapter, assembleCandidate, CONSTRUCT_ANY } from '../deal/cons
 import { dealLibrary, sanitizePress } from '../panels/wetLabDeal.mjs';
 import { ASSETS } from '../data/assets/index.js';
 import { creatureTile, skeletonFounder } from '../engine/creatureAssembler.js';
+import { capStageBirths } from '../engine/kineticBirths.mjs'; // #2615
+import { isBirthTapLive } from '../curator/birthRecord.mjs'; // #2615
 import { bankConstructRecord, constructTileId } from '../engine/constructAssembler.js';
 
 /** The adapters' scopes for one stage press, from the stage's width pill (see the header: the mapping). */
@@ -189,7 +191,10 @@ export function resolveStageDeal(
   return {
     creatures,
     constructs,
-    ...(newBirths.length ? { stageBirths: [...births, ...newBirths] } : {}),
+    // #2615 — capped: the oldest unenabled births leave (never while a take records)
+    ...(newBirths.length
+      ? { stageBirths: capStageBirths([...births, ...newBirths], enabled, { recording: isBirthTapLive() }) }
+      : {}),
     ...(bankChanged ? { constructRecords } : {}),
     ...(enabledChanged ? { enabledAssets: enabled } : {}),
   };
