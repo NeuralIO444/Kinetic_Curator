@@ -383,6 +383,7 @@ node src/gl/canvasSizes.selfcheck.mjs
 node src/gl/accumGuard.selfcheck.mjs
 node src/gl/accumFreezeClear.selfcheck.mjs
 node src/gl/pausedRecallPresent.selfcheck.mjs
+node src/gl/pausedStillCoalesce.selfcheck.mjs
 node src/gl/bgWhiteScene.selfcheck.mjs
 node src/gl/trailGrid.selfcheck.mjs
 node src/gl/atlasKeyGuard.selfcheck.mjs
