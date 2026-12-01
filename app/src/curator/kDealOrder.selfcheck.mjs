@@ -321,12 +321,14 @@ const shelf = VOCAB.slice(0, 2).map((asset) => ({ style: STYLE, asset }));
     assert.equal(rec.headKind, 'xgboost-trees', `${rec.id}: the stamp carries the head kind`);
   }
   assert.deepEqual(
-    ordered.stageBirths.map((b) => b.record.id),
+    ordered.stageBirths.filter((b) => b.record).map((b) => b.record.id),
     ordered.creatures.map((c) => c.id),
     'the births stand in the head’s order',
   );
-  const plainTiles = new Map(plain.stageBirths.map((b) => [b.record.id, JSON.stringify(b.tile)]));
-  for (const b of ordered.stageBirths)
+  const plainTiles = new Map(
+    plain.stageBirths.filter((b) => b.record).map((b) => [b.record.id, JSON.stringify(b.tile)]),
+  );
+  for (const b of ordered.stageBirths.filter((b) => b.record))
     assert.equal(
       JSON.stringify(b.tile),
       plainTiles.get(b.record.id),
@@ -374,7 +376,7 @@ const shelf = VOCAB.slice(0, 2).map((asset) => ({ style: STYLE, asset }));
     enabledAssets: {},
   });
   useStore.getState().kineticLookPass();
-  const births = useStore.getState().stageBirths || [];
+  const births = (useStore.getState().stageBirths || []).filter((b) => b.record); // #2613: beasts carry no record
   assert.equal(births.length, 6, `six dealt creatures stand (measured ${births.length})`);
   for (const b of births) {
     assert.ok(typeof b.record.xgbScore === 'number', `${b.record.id}: the standing birth carries its stamp`);

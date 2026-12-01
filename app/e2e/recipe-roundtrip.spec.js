@@ -6,20 +6,12 @@
 // will use. Then the seed is bumped away and the pasted recipe is applied
 // through PASTE RECIPE, and the footer seed proves the exact scene came back.
 import { test, expect } from '@playwright/test';
+import { bootFactory } from './helpers/boot.js';
 
 test.describe('readable recipes (#307)', () => {
   test('snapshot recipe copies as kc-recipe/3 and pastes back the exact scene', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.addInitScript(() => {
-      try {
-        localStorage.setItem('kc:first-run-seen', '1');
-      } catch {
-        /* ignore */
-      }
-    });
-
-    await page.goto('/?boot=factory');
-    await expect(page.locator('.app')).toBeVisible({ timeout: 30_000 });
+    await bootFactory(page); // #2627: paused stage — SNAP and the recipe text are store state
 
     const outputTab = page.getByRole('tab', { name: /pipeline|output/i });
     await outputTab.click();
@@ -56,24 +48,25 @@ test.describe('readable recipes (#307)', () => {
     // Paste the recipe back and apply: the exact scene returns.
     await page.getByRole('button', { name: /paste recipe/i }).click();
     await page.getByLabel(/recipe text or link to apply/i).fill(recipeText);
+    // 'Recipe applied' is a 2 s status line, and APPLY is a heavy synchronous scene swap: on a software-GL runner the
+    // click itself outlasts the line (seen: click returns 4.8 s in, line gone at 2.4 s). So record the line the moment it
+    // is drawn instead of polling for it afterwards. (#2627)
+    await page.evaluate(() => {
+      window.__sawRecipeApplied = false;
+      new MutationObserver(() => {
+        if (/recipe applied/i.test(document.querySelector('.panel-output')?.textContent ?? ''))
+          window.__sawRecipeApplied = true;
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
     await page.getByRole('button', { name: /^apply$/i }).click();
 
-    await expect(page.locator('.panel-output')).toContainText(/recipe applied/i);
+    await expect.poll(() => page.evaluate(() => window.__sawRecipeApplied), { timeout: 15_000 }).toBe(true);
     await expect(footer).toContainText(new RegExp(`seed:${seedHex}`, 'i'));
   });
 
   test('garbage in the paste box is rejected with a message, scene untouched', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.addInitScript(() => {
-      try {
-        localStorage.setItem('kc:first-run-seen', '1');
-      } catch {
-        /* ignore */
-      }
-    });
-
-    await page.goto('/?boot=factory');
-    await expect(page.locator('.app')).toBeVisible({ timeout: 30_000 });
+    await bootFactory(page); // #2627: paused stage — SNAP and the recipe text are store state
 
     const outputTab = page.getByRole('tab', { name: /pipeline|output/i });
     await outputTab.click();
@@ -94,16 +87,7 @@ test.describe('readable recipes (#307)', () => {
   // (the async boot path: bootFromHash awaits the decode before the autosave read). The footer seed proves the scene.
   test('COPY LINK writes a kc-r/3 link that boots a fresh page into the same scene', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.addInitScript(() => {
-      try {
-        localStorage.setItem('kc:first-run-seen', '1');
-      } catch {
-        /* ignore */
-      }
-    });
-
-    await page.goto('/?boot=factory');
-    await expect(page.locator('.app')).toBeVisible({ timeout: 30_000 });
+    await bootFactory(page); // #2627: paused stage — SNAP and the recipe text are store state
     await page.getByRole('tab', { name: /pipeline|output/i }).click();
     await expect(page.locator('.panel-output')).toBeVisible();
 
@@ -131,15 +115,7 @@ test.describe('readable recipes (#307)', () => {
     const link = await page.evaluate(() => navigator.clipboard.readText());
 
     const fresh = await context.newPage();
-    await fresh.addInitScript(() => {
-      try {
-        localStorage.setItem('kc:first-run-seen', '1');
-      } catch {
-        /* ignore */
-      }
-    });
-    await fresh.goto(link);
-    await expect(fresh.locator('.app')).toBeVisible({ timeout: 30_000 });
+    await bootFactory(fresh, { url: link });
     await expect(fresh.locator('.footer-bar')).toContainText(new RegExp(`seed:${seedHex}`, 'i'));
     expect(fresh.url()).not.toContain('#r='); // the fragment is consumed once applied (#534)
   });
