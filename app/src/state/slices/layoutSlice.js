@@ -619,7 +619,7 @@ function landBirth(state, commitEnabledAssets) {
     if (res.outcome !== 'born' || !res.record) return base;
     const record = res.record;
     const bodyAsset = pop.assetsById.get(record.body) || null;
-    const kin = [...(state.creatureRecords || []), ...(state.stageBirths || []).map((b) => b.record)];
+    const kin = [...(state.creatureRecords || []), ...(state.stageBirths || []).map((b) => b.record).filter(Boolean)];
     const tile = creatureTile(record, bodyAsset, skeletonFounder(record, kin));
     if (!tile) return base; // the gate read the child drawable on this same body — a tile that still cannot build is a no-birth
     const enabledAssets = { ...(commitEnabledAssets || state.enabledAssets || {}), [tile.id]: true };
@@ -661,7 +661,9 @@ function landStageDeal(state, commitEnabledAssets) {
     const r = resolveStageDeal(state, press, commitEnabledAssets, { orderScorers: makeKDealScorers(getTaste()) });
     if (!r) return base;
     for (const rec of r.creatures) noteBirth({ press, via: 'deal', outcome: 'born', record: rec });
-    const { creatures: _creatures, constructs: _constructs, ...fields } = r; // eslint-disable-line no-unused-vars
+    // #2613 — a dealt beast is noted to the take too (no creature record: banking a kept take skips it)
+    for (const b of r.beasts || []) noteBirth({ press, via: 'deal', outcome: 'born', record: { kind: 'beast', ...b } });
+    const { creatures: _creatures, constructs: _constructs, beasts: _beasts, ...fields } = r; // eslint-disable-line no-unused-vars
     return { ...base, ...fields };
   } catch {
     return base;
