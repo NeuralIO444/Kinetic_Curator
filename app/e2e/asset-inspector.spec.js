@@ -1,23 +1,23 @@
 // #1943 — the asset pool's inspector: tag an asset, filter to it, bulk-tag a selection, reload and it is all still there;
 // no page errors; no horizontal scroll at phone width.
 import { test, expect } from '@playwright/test';
+import { bootFactory, reloadFactory } from './helpers/boot.js';
 
 async function boot(page, size) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.setViewportSize(size);
+  // wipe the store once per tab session (this init script runs before the helper's, on every navigation)
   await page.addInitScript(() => {
-    window.__KC_EXPOSE_STORE = true;
     try {
       if (!sessionStorage.getItem('kc:e2e-booted')) localStorage.clear();
       sessionStorage.setItem('kc:e2e-booted', '1');
-      localStorage.setItem('kc:first-run-seen', '1');
     } catch {
       /* ignore */
     }
   });
-  await page.goto('/?boot=factory');
-  await expect(page.locator('.app')).toBeVisible({ timeout: 30_000 });
+  // #2627 — the pool never needs the stage: boot it paused so the starved loop cannot eat the locator waits
+  await bootFactory(page);
   await page.getByRole('tab', { name: /assets/i }).click();
   await expect(page.locator('.panel-pool')).toBeVisible();
   return errors;
@@ -77,8 +77,7 @@ test('tag one asset, filter to it, bulk-tag three, reload: all still there', asy
   await page.waitForTimeout(1500);
   const saved = await page.evaluate(() => Object.keys(window.__kcStore.getState().assetTags).length);
   expect(saved).toBe(4);
-  await page.reload();
-  await expect(page.locator('.app')).toBeVisible({ timeout: 30_000 });
+  await reloadFactory(page);
   await page.getByRole('tab', { name: /assets/i }).click();
   expect(await page.evaluate(() => Object.keys(window.__kcStore.getState().assetTags).length)).toBe(4);
   await page.getByPlaceholder(/filter/i).fill('zebra');
