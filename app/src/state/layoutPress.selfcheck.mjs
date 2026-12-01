@@ -292,7 +292,10 @@ ok('chip wiring: pressed ⟺ committed layoutParams.mode, and the press path is 
   const build = read('../panels/BuildPanel.jsx');
   assert.ok(build.includes('mode={layoutParams.mode}'), 'BuildPanel feeds the tiles the committed mode');
   const tiles = read('../panels/layout/CompositionTiles.jsx');
-  assert.ok(tiles.includes('value={mode}'), 'CompositionTiles pass the committed mode as the matrix value');
+  assert.ok(
+    tiles.includes('value={tileValueFor(mode)}'),
+    'CompositionTiles pass the committed mode as the matrix value (#2608: its tile, or MORE ▸ for a hidden mode)',
+  );
   assert.ok(tiles.includes('emit(Events.MODE_LOAD, { id })'), 'a tile press emits MODE_LOAD');
   const tea = read('../panels/build/te/TeaMatrix.jsx');
   assert.ok(tea.includes('const selected = id === value;'), 'a tile is selected iff its id is the value');

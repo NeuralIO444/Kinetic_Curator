@@ -2,7 +2,7 @@ import { doctrineMode, isDoctrine } from '../../curator/doctrines.mjs';
 import { hybridAxes } from '../../curator/hybrid.mjs'; // #2385 P5: HYBRID's call names its move in the record
 import { layoutAxes } from '../../curator/doctrineLayout.mjs'; // #2386 P6: a doctrine's layout call (off by default)
 import { doctrineLayoutOn, layoutStanceNow } from '../../curator/doctrineLayoutLive.js';
-import { DEFAULT_LAYOUT_PARAMS, validateLayoutParams, BLEND_MODES } from '../../data/layout-modes.js';
+import { DEFAULT_LAYOUT_PARAMS, validateLayoutParams, BLEND_MODES, LAYOUT_MODES } from '../../data/layout-modes.js';
 import { createGrid, stepGrid } from '../../engine/ca-engine.js';
 import {
   pushToUndo,
@@ -1351,10 +1351,12 @@ export const createLayoutSlice = (set) => ({
       return openParamsMix(state, merged, { name: preset.name || preset.id });
     }),
 
-  /** #517 — a stub chip (a layout mode) rides the same MIX road as a preset. Layout axis only (#555): never touches motion, assets or palette. */
+  /** #517 — a stub chip (a layout mode) rides the same MIX road as a preset. Layout axis only (#555): never touches motion, assets or palette.
+   *  #2608 — the MORE ▸ matrix's modes (LAYOUT_MODES beyond the 15 tiles) ride the same road; an id that is neither a
+   *  tile nor a layout mode is still refused. */
   loadStubMode: (id) =>
     set((state) => {
-      const stub = STUB_VOICES.find((v) => v.id === id);
+      const stub = STUB_VOICES.find((v) => v.id === id) || LAYOUT_MODES.find((m) => m.id === id);
       if (!stub) return {};
       const merged = { ...state.layoutParams };
       let changed = false;
