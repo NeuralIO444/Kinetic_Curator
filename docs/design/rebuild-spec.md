@@ -62,13 +62,13 @@ cap (the creature/construct cap). At rest the mark draws as its tile — byte-id
 
 ## 5. Phases
 
-| # | Slice | Model | Depends |
-|---|---|---|---|
-| B0 | `kc-rebuild/1` record + `sanitizeRebuild` + kit renderer (pieces → SVG fragment), pure | haiku | — |
-| B1 | Port the decomposer into the app tree (pure module), with the IoU scorer behind a dev-only dependency | sonnet | B0 |
-| B2 | Kit additions: `petal`, `arc`; dashes on lines and paths — cut piece counts and the dashed gap | sonnet | B1 |
-| B3 | The bake: script + committed `data/rebuilds/*.json` at the 0.90 gate + drift selfcheck | sonnet | B1 (B2 optional) |
-| B4 | Break-up reads rebuild pieces (gait M4 / fragment channel), shared piece cap, rest = tile | sonnet (Opus builds) | B3 |
+| # | Issue | Slice | Model | Depends |
+|---|---|---|---|---|
+| B0 | #2629 | `kc-rebuild/1` record + `sanitizeRebuild` + kit renderer (pieces → SVG fragment), pure | haiku | — |
+| B1 | #2630 | Port the decomposer into the app tree (pure module), with the IoU scorer behind a dev-only dependency | sonnet | B0 |
+| B2 | #2631 | Kit additions: `petal`, `arc`; dashes on lines and paths — cut piece counts and the dashed gap | sonnet | B1 |
+| B3 | #2632 | The bake: script + committed `data/rebuilds/*.json` at the 0.90 gate + drift selfcheck | sonnet | B1 (B2 optional) |
+| B4 | #2633 | Break-up reads rebuild pieces (gait M4 / fragment channel), shared piece cap, rest = tile | sonnet (Opus builds) | B3 |
 
 House rules for every slice: one PR per issue, CI green, a selfcheck per behaviour, literal `Closes #N`, default
 behaviour byte-identical (nothing changes on stage until B4, and at rest after it), builder and QA on different
