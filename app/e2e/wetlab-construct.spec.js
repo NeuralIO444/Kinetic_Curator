@@ -26,6 +26,10 @@ async function boot(page, size, { reducedMotion = 'no-preference' } = {}) {
   });
   await page.goto('/?boot=factory');
   await expect(page.locator('.app')).toBeVisible({ timeout: 30_000 });
+  // This suite drives the WetLab ladder, not the stage. Under software GL the factory stage can starve the main thread
+  // (measured: 2 rAF/s, a single click ~10 s — Playwright's stability wait times out), so the stage is paused for the
+  // suite. The WetLab's own strips draw from the store and do not need the live loop.
+  await page.evaluate(() => window.__kcStore.getState().setRunning(false));
   await page.getByRole('tab', { name: /assets/i }).click();
   await expect(page.locator('.panel-pool')).toBeVisible();
   return errors;
@@ -115,6 +119,7 @@ test('kept shapes build constructs; three keeps open CREATURE; the bank survives
 
   await page.reload();
   await expect(page.locator('.app')).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => window.__kcStore.getState().setRunning(false)); // the stage stays paused after the reload too
   await page.getByRole('tab', { name: /assets/i }).click();
   await openLab(page);
   await page.getByTestId('rung-construct').click();
