@@ -34,8 +34,9 @@ export function heroKindOf(asset) {
   if (!asset || typeof asset !== 'object') return null;
   const id = typeof asset.id === 'string' ? asset.id : '';
   if (isConstructTile(asset) || isConstructTileId(id) || asset.category === 'construct') return 'construct';
-  if (isCreatureTile(asset) || isCreatureTileId(id)) return 'creature';
+  // A beast tile is minted with the creature category + wetlab source, so test its id first (C2 QA finding).
   if (isBeastTileId(id)) return 'beast';
+  if (isCreatureTile(asset) || isCreatureTileId(id)) return 'creature';
   return null;
 }
 
