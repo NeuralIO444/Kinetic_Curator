@@ -54,3 +54,9 @@ This worktree initially had **no `app/node_modules` of its own**; module resolut
 - The trio conducting note sites are covered by wiring pins, not by a driven leg in the new suite: driving `trioLive` needs the bus/clock/mind harness (its own suite, 37 checks, passes and pins the announce path the notes ride beside). In a session where no proposal lands, the record is honestly absent for that path.
 - The record covers the four executing paths above. If a future slice wires another persona act (e.g. the band's movers), it notes through the same tap — the record's shape does not change.
 - Frames in rows come from the take's own frame counter via the section factory, like every sibling record.
+
+## Coordinator QA-loop addendum (2026-12-02)
+
+- QA Review (static) found no blocking code issues; its run-based half was execution-blocked, so the coordinator ran the owed verifications firsthand on this head: `personaActionRecord.selfcheck` 9/9 (byte-identity leg included), `npm run lint` 0 errors, `npm run format:check` clean.
+- QA note 3 fixed by the coordinator: at the `layoutSlice.runRound` note site, a layout parameter that appears (or is removed) across the cut's re-deal was passed as `undefined` and dropped by the recorder, contradicting the module's documented contract (before null for an appearance, after null for a removal). The site now normalizes both sides with `?? null`. Suite re-run after the fix: 9/9; prettier clean on the touched file. (Unreachable with today's fixed-shape layoutParams; fixed so the record cannot silently miss a parameter's first appearance.)
+- QA note 2 fixed in the PR body: the suite has 9 checks, not 8.

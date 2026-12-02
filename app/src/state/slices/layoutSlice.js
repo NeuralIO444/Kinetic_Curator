@@ -299,8 +299,8 @@ function runRound(state, r) {
         notePersonaAction({
           persona: 'lois',
           parameter: k,
-          before: r.layoutParams?.[k],
-          after: redeal.layoutParams[k],
+          before: r.layoutParams?.[k] ?? null,
+          after: redeal.layoutParams[k] ?? null,
         });
       }
       return {
