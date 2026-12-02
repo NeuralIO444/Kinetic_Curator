@@ -13,11 +13,11 @@ GitHub Wiki can mirror these pages if enabled. Canonical docs live under `/docs`
 | Task board | [task.md](task.md) |
 | Manifesto | [manifesto.md](manifesto.md) |
 | MegaMind (local model link) | [MEGAMIND.md](MEGAMIND.md) |
-| Next-gen map (shipped) | [NEXT_ISSUES](../NEXT_ISSUES.md) |
+| Next-gen map + live queue status | [NEXT_ISSUES](../NEXT_ISSUES.md) |
 
 ## MegaMind — a model of your own
 
-S1 (#1525) is built: point KC-1 at your own local Ollama (DEV → MEGAMIND) and KC-1 measures what you connected — cadence tier, badges, context. The persona wiring is a later stage; the trio still runs on rules. Full page: [MEGAMIND.md](MEGAMIND.md). KC-1 supports ONE configuration; everything outside it is *may work, unsupported*:
+MegaMind is complete (S1–S3, embeddings, recaps; #1525 closed): point KC-1 at your own local Ollama (DEV → MEGAMIND) and KC-1 measures what you connected — cadence tier, badges, context — then runs the personas over it: LOIS judges renders and pre-judges offspring, the embeddings slot adds semantic search, and replay recaps retell a take from its own log. Unplugged, the trio falls back silently to Apple Intelligence where present, else to rules. The Persona Kernel now carries the band on kc-persona/1 records, and MegaMind retrieval feeds the Persona Archive. Full page: [MEGAMIND.md](MEGAMIND.md). KC-1 supports ONE configuration; everything outside it is *may work, unsupported*:
 
 ```
 MegaMind — the House configuration (the one supported setup)
@@ -38,14 +38,18 @@ cd app && npm install && npm run dev
 ## Current highlights
 
 - WebGL2 finals engine: GPU FX library (10 effects), GPU accumulation + bloom, 4K/8K stills via GPU readback, pixel-parity harness in `npm run selfcheck`
-- Showrunner governor retuned: resolution sheds before effects; shed states are reported, never silent
+- **Never pause** — the perf trip is abolished: the Governor sheds and the directors restage lighter, the show keeps moving; shed states are reported, never silent
+- **CULTURE** — the dish ecology is live: fluid, culture and swarm kernels, Life as invisible ground, citizens that feed, starve, breed and decay
+- **Persona Kernel + Adapters** — kc-persona/1 records, callsigns on every performed surface, and heads that learn from Matt's keeps behind an earn-in gate (the CULTURE dieOff head has earned in)
+- Motion Core complete: one motion API for kinemes, creatures, beasts and figures
 - Shipped presets: KILN COLUMNS, VORTEX RWB
 - Render quality pillars: one kernel, one seed; finals off-store; sidecar honesty
 - Organism contacts (bounce / swap / breed), moth-body ladders, overlay QA
+- In flight: Casting (heroes, a lead and room on the stage) and Rebuild (kc-rebuild/1)
 
 ## Since 0.9.0 (2026-10-01)
 
-Pipeline SETUP/STAGE with an authored canvas, assignable audio routes, the Director panel, the CHIAROSCURO sun, kinemes, per-node uniqueness. See [CHANGELOG](../CHANGELOG.md).
+Pipeline SETUP/STAGE with an authored canvas, assignable audio routes, the Director panel, the CHIAROSCURO sun, kinemes, per-node uniqueness. Since the 2026-11-11 sync: CULTURE, the Persona Kernel, never-pause, Motion Core complete, the WetLab ladder + Constructs, scene recipes, projects as folders, and the Full WebGL kernels built behind flags. See [CHANGELOG](../CHANGELOG.md).
 
 ## Earlier (0.8.0)
 
@@ -53,4 +57,4 @@ Pipeline SETUP/STAGE with an authored canvas, assignable audio routes, the Direc
 - Setlist morph, weight mix, gloss LOD
 - CI: `npm run selfcheck` + Playwright smoke
 
-*Version: 0.9.0 · 2026-10-01*
+*Version: 0.9.0 · synced 2026-12-01*

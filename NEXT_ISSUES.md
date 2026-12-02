@@ -94,6 +94,30 @@ This file remains history. The ledger is GitHub's open-issue list — **36 open*
 - **FIELD neighbour** — #2100: kc-neighbor is built and tested but FIELD still runs the JS loop; Matt ruled 2026-11-11 — wire it only if `applyField` measures ≥1 ms/frame in a two-swarm scene.
 - **Standing / deferred / hardware** — #608 (Syphon, deferred by Matt), #617 (MIDI hardware acceptance), #1183 (one petri dish — FX-as-weather slices stacked locally), #1298 (WebGPU path, deferred by design), #1312 (iPad WebView worker verification), #1479 (loot folder pipeline tail), #1598 (dish shapes), #1710 / #1711 (projects as folders), #1719 (real-hardware performance numbers), #1796 (pattern × dish), #1863 (Strandbeest epic — open thread: mass-based push between beasts).
 
+## Status 2026-12-01 — the live queue, grouped
+
+Still history below the line; the ledger is GitHub's open-issue list — **57 open** at this sync, with **7 PRs in flight**. Closed since the last sync: the Motion Core epic (#2109 — P2/P4–P7 all landed), the Strandbeest epic (#1863), MegaMind (#1525 — device acceptance done), the embeddings cache policy (#2086 — fixed, PR #2164), the Canon world record (#2104), the chapterless styles (#2107), projects as folders (#1710, #1711).
+
+In flight (open PRs at this sync):
+
+- **Casting C0–C2** — PRs #2620, #2639, #2636: the cast record + hero role, the CAST toggle, castStage.
+- **#2608** — PR #2622: MORE ▸ opens the layout modes that have no tile.
+- **Rebuild B2** — PR #2643: petal and arc pieces, dashes on lines and paths.
+- **#2638 fix** — PR #2644: a paused stage presents one still per change and skips no-op rebakes.
+- **Docs** — PR #2592: the K1 S3 / #2178 fine-field draw marked superseded by the clump retirement.
+
+The open queue, in groups:
+
+- **Casting (epic #2594, C0–C14)** — heroes, a lead and room on the stage. C0–C2 in PR (above); C3–C13 filed and unbuilt (#2598–#2606): placement integration, the live wire, type as hero, the take stamp, Book → Look → Voice, per-chapter cast stock (data drafts wait on Matt's yes), QUEEN recasts, the TASTE hierarchy judge, the cast list, the MORE ▸ tile.
+- **Rebuild (#2617 program)** — B0/B1 landed 2026-12-01; B2 in PR; B3 the bake at the IoU gate (#2632) and B4 the break-up release (#2633) filed; hardening filed (#2646 finite-magnitude clamp, near-full arcs, zero-dash cap; #2647 a dash field on ring and arc). The record itself is a **needs-call** — #2617 waits on Matt.
+- **Paused-stage cost** — #2638 (fix in PR #2644) and #2645 (a paused still of the boot population is one expensive frame; the roll-flash specs can't move to the paused boot yet). Standing suspect on the runner: #2591 (wetlab-construct hangs after reload on a crawling stage).
+- **Full WebGL program (#2180)** — the kernels are built behind flags; the epics stay open for live wiring: K1 fluid (#2186), K2 culture (#2187), K3 swarm (#2188), WS2 GPU presentation simulation (#2181), the ferrofluid fine-field remainder (#2178). Plus the rig spawning remainder (#2168 — the moth and the dish creature as pure rig).
+- **CULTURE remainder** — #2473 (Strandbeest S5: trails + family signature curves), #2474 (one dish remainder: MATH as forces/tone, the rift, FX as weather). PATTERN × dish (#1796) — slices 1–4 landed (the disturbance ledger, the hand dents the ground); the epic stays open as the roadmap.
+- **Persona interface** — #2461: the registries slice landed (PR #2471); the rest of the surface is unbuilt.
+- **Loot pile (specced, waiting)** — per-persona gradient-boosted heads (#2362), Astryx (#2444), Slicer (#2466), the trend family (#2408 with #2412–#2417), Spectral.js pigment mixing (#2361), scanography (#2252), finger painting / hand tracking (#2153).
+- **Stage / panel builds filed** — constructs stage mapper + gated liveResolve hook (#2373), asset panel redesign (#2543), TEST DRIVE T1–T3 (#2342–#2344).
+- **Held / parked / hardware** — #2069 (STIMULI conducting — Matt's ears), #2156 (parked: engineering diagnostics handoff), #608 (Syphon), #617 (MIDI hardware acceptance), #1312 (iPad WebView worker verification).
+
 ## Possible follow-ups (not filed)
 
 - WEBM recorder sampling the ACCUM canvas (capture graph)
