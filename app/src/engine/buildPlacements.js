@@ -69,6 +69,7 @@ import { stampWidthEm } from '../poets/placement.js'; // #2005 — the plate zon
 import { pickWeightedIndexStable } from './kernel/rng.js';
 import { dealRisoField, createBreathState, stepBreath, breatheFieldAt, RISO_FIELD_LOOK_ID } from './risoField.mjs'; // #2008 — the Riso field Look's dealer + cluster breathing
 import { risoIconId, RISO_CANON_SEED } from './risoGrammar.mjs'; // #2008 — the riso catalogue's address space (the canon seed)
+import { sanitizeCast, heroRoleOf } from './cast.js'; // Casting C3 (#2598) — the cast record's door + the hero role
 
 /** Authored per-asset weight → selection frequency. */
 export const SELECTION_WEIGHT = { heavy: 4, medium: 2, light: 1 };
@@ -132,6 +133,33 @@ export const WHISPER_ALPHA = 0.35;
  */
 export const PLATE_ROOM_ALPHA = 0.15;
 export const PLATE_ZONE_PAD_EM = 0.75;
+
+/**
+ * Casting C3 (#2598; docs/design/casting-spec.md §4) — a cast hero's item index: a base no mark (≤ MAX_ABSOLUTE_COUNT)
+ * or FIELD stamp index can reach, plus the hero's slot number. The colour draw rides it, so a hero's colour is its
+ * slot's, steady across recasts of the same slot.
+ */
+export const CAST_HERO_INDEX_BASE = 0x5000000;
+/**
+ * A cast hero stands upright (rotation 0) — the figure reads as a figure, not a scattered mark. Choice for Matt.
+ */
+export const CAST_HERO_ROTATION = 0;
+
+/**
+ * Casting C3 — the keep-out zones the ordinary marks are dealt around: each cast zone, plus its reflections under the
+ * layer's mirror state. A source point whose REFLECTION would land in a zone stands in that zone's reflection, so
+ * rejecting against the reflected circles keeps every mirrored copy's centre out too. Pure.
+ */
+export function castKeepOutZones(zones, mirrorState, W, H) {
+  const out = [];
+  for (const z of zones) {
+    out.push(z);
+    if (mirrorState === 'x' || mirrorState === 'xy') out.push({ x: W - z.x, y: z.y, r: z.r });
+    if (mirrorState === 'y' || mirrorState === 'xy') out.push({ x: z.x, y: H - z.y, r: z.r });
+    if (mirrorState === 'xy') out.push({ x: W - z.x, y: H - z.y, r: z.r });
+  }
+  return out;
+}
 
 /**
  * A form's room zone in canvas pixels: the ink bounding box of its
@@ -359,6 +387,11 @@ export function buildPlacements({
   // (stills, bakes, suites) deals the field at its anchored rest and no
   // state is ever touched. null = anchored.
   risoBreath = null,
+  // Casting C3 (#2598) — the cast record (castStage's output, engine/cast.js shape) or null. null — CAST off, the
+  // default, and every caller until C4 wires the live resolver — runs today's pipeline exactly. A standing cast:
+  // hero-role assets leave the ordinary pool, ordinary points inside its zones are rejected, and its heroes join the
+  // list after the marks (keys `h<n>-<assetId>`, reflected by no mirror).
+  cast = null,
   // Kineme living-motion drivers (slice 2). Ephemeral per-frame input —
   // NEVER in geometrySignature (same deal as audioEnergy): a living canvas
   // must not bust the geometry cache. kineme = {
@@ -371,6 +404,8 @@ export function buildPlacements({
 }) {
   const caps = capsIn || getQualityCaps('balanced');
   const preset = getPreset(layoutParams.composition);
+  // Casting C3 — the door. Anything that is not a cast record reads as CAST off.
+  const castRec = cast == null ? null : sanitizeCast(cast);
 
   if (!activeAssets || activeAssets.length === 0) {
     return { preset, items: [], safeCount: 0 };
@@ -392,9 +427,12 @@ export function buildPlacements({
   const scale = { x: xRange, y: yRange };
   const alpha = alphaOverride ?? layoutParams.alpha;
 
+  // Casting C3 — while a cast stands, the hero-role assets (constructs, creatures, beasts) are placed only as heroes:
+  // the ordinary pool is the rest. A pool of heroes only deals no ordinary marks at all (count 0 below).
+  const markAssets = castRec ? markPoolOf(activeAssets, cache) : activeAssets;
   const geoParams = {
     mode: layoutParams.mode,
-    count: countInt,
+    count: castRec && markAssets.length === 0 ? 0 : countInt,
     layerId, // #1245 — unknown-sampler diagnostic key; not in geometrySignature
     seed,
     seedOffsets,
@@ -458,6 +496,13 @@ export function buildPlacements({
     // lands separately.
     attractorCount: layoutParams.attractorCount ?? 0,
     attractorRadius: layoutParams.attractorRadius,
+    // Casting C3 — the keep-out zones (and their mirror reflections). Absent when CAST is off: computeGeometrySoA's
+    // default null, and geometrySignature reads 0 — the pre-cast signature's value.
+    ...(castRec && castRec.zones.length
+      ? {
+          castZones: castKeepOutZones(castRec.zones, caps.allowMirror ? mirrorState : 'off', canvasW, canvasH),
+        }
+      : null),
   };
 
   const strategy = resolveStrategy(layoutParams, preset);
@@ -500,7 +545,17 @@ export function buildPlacements({
   // The sub-seed offsets ride as scalars (#305): a mutate changes a number,
   // never object identity, so Object.is comparison stays sound.
   const so = seedOffsets || {};
-  const bindSig = [activeAssets, palette, strategy, seed, so.spatial || 0, so.color || 0, so.asset || 0, so.noise || 0];
+  const bindSig = [
+    activeAssets,
+    palette,
+    strategy,
+    seed,
+    so.spatial || 0,
+    so.color || 0,
+    so.asset || 0,
+    so.noise || 0,
+    castRec ? 1 : 0, // Casting C3 — the ordinary pool differs while a cast stands
+  ];
   const bindHit = cache && geoHit && sameSignature(cache.bindSig, bindSig);
 
   let assetIds;
@@ -513,7 +568,7 @@ export function buildPlacements({
   } else {
     // #733 — a shape-mixer weight (already normalized) replaces the asset's
     // own heavy/medium/light when the resolver set one.
-    const weights = activeAssets.map((a) => (a.mixWeight > 0 ? a.mixWeight : SELECTION_WEIGHT[a.weight] || 1));
+    const weights = markAssets.map((a) => (a.mixWeight > 0 ? a.mixWeight : SELECTION_WEIGHT[a.weight] || 1));
     const totalWeight = weights.reduce((sum, w) => sum + w, 0);
     assetIds = new Array(soa.n);
     colors = new Array(soa.n);
@@ -522,7 +577,7 @@ export function buildPlacements({
     palSlots = new Array(soa.n);
     for (let k = 0; k < soa.n; k++) {
       const index = soa.index[k];
-      const asset = pickWeightedIndexStable(activeAssets, weights, totalWeight, seed, index, seedOffsets);
+      const asset = pickWeightedIndexStable(markAssets, weights, totalWeight, seed, index, seedOffsets);
       // K5 (#64): colour comes from the kernel's colour channel only.
       const { color, accent, slot } = assignColor({ seed, index, t: soa.t[k], seedOffsets }, palette, strategy);
       assetIds[k] = asset.id;
@@ -1071,6 +1126,14 @@ export function buildPlacements({
     mapped = [...mapped, ...fieldItems];
   }
 
+  // Casting C3 — the heroes join after the marks (and after an armed form's stamps). `pooled` is the list the item
+  // pool may keep: the hero items are never pooled, so the pool stays indexed by SoA slot.
+  const pooled = mapped;
+  const heroItems = castRec
+    ? castHeroItems(castRec, activeAssets, { seed, seedOffsets, palette, strategy, alpha })
+    : null;
+  if (heroItems && heroItems.length) mapped = [...mapped, ...heroItems];
+
   if (!layoutParams.overlap) {
     // `mapped` is already a fresh array we own — no defensive copy needed.
     // Never stash a sorted array into cache.itemPool: the pool is indexed by
@@ -1083,12 +1146,19 @@ export function buildPlacements({
     // #2008 — a riso field list is never the SoA's pool: its items are not
     // indexed by SoA slot, so a later pool-hit would mutate the wrong
     // items (the aliasing law the FIELD form's sort guard states above).
-    cache.itemPool = mapped;
+    cache.itemPool = pooled;
   }
 
   // #1202 — 4-state reflection via the shared helper (off/x/y/xy).
+  // Casting C3 (rule 6) — heroes never copy: only the ordinary items reflect. The originals keep their order (the
+  // overlap sort's), and the copies append exactly as mirrorItems would append them for the ordinary list alone.
   if (caps.allowMirror) {
-    mapped = mirrorItems(mapped, mirrorState, canvasW, canvasH);
+    if (heroItems && heroItems.length) {
+      const ordinary = mapped.filter((it) => it.castSlot === undefined);
+      mapped = [...mapped, ...mirrorItems(ordinary, mirrorState, canvasW, canvasH).slice(ordinary.length)];
+    } else {
+      mapped = mirrorItems(mapped, mirrorState, canvasW, canvasH);
+    }
   }
 
   // #1129 PR1 — translucent sort. Flag glass-type instances from the voice
@@ -1267,6 +1337,58 @@ export function buildPlacements({
   if (undoKineme) undoKineme();
   if (undoRhythm) undoRhythm(); // #1198 — reverse of application
   return { preset, items: mapped, safeCount };
+}
+
+/**
+ * Casting C3 — the ordinary pool while a cast stands: every asset whose role is 'mark'. Kept on the caller's cache by
+ * the pool's identity, so a still pool keeps one array (the bind cache compares the pool by identity).
+ */
+function markPoolOf(activeAssets, cache) {
+  if (cache && cache.castPoolSrc === activeAssets) return cache.castPool;
+  const pool = activeAssets.filter((a) => heroRoleOf(a) === 'mark');
+  if (cache) {
+    cache.castPoolSrc = activeAssets;
+    cache.castPool = pool;
+  }
+  return pool;
+}
+
+/**
+ * Casting C3 — the cast's heroes as items: one per hero whose asset is in the layer's pool, at the spot and scale the
+ * casting step gave it, upright (CAST_HERO_ROTATION), at the top of the layer's alpha range (a hero is present, like
+ * an armed form). Key `h<n>-<assetId>` — never `p…`, so the morph pairing of ordinary marks is untouched. The type
+ * hero is not drawn here: an armed poem is drawn by its own FIELD block (C5 makes it a hero item); its zone still
+ * keeps the marks out. `castSlot` marks a hero for the mirror (heroes never copy) and C4's no-double-scale rule;
+ * `castLead` rides the lead only.
+ */
+function castHeroItems(castRec, activeAssets, { seed, seedOffsets, palette, strategy, alpha }) {
+  const inPool = new Set(activeAssets.map((a) => a.id));
+  const heroAlpha = Array.isArray(alpha) ? alpha[1] : alpha;
+  const items = [];
+  for (const h of castRec.heroes) {
+    if (h.kind === 'type' || !inPool.has(h.assetId)) continue;
+    const slotN = Number(h.slot.slice(1));
+    const index = CAST_HERO_INDEX_BASE + slotN;
+    const { color, accent } = assignColor({ seed, index, t: 0.5, seedOffsets }, palette, strategy);
+    items.push({
+      x: h.x,
+      y: h.y,
+      scale: h.scale,
+      scaleY: h.scale,
+      rotation: CAST_HERO_ROTATION,
+      alpha: heroAlpha,
+      index,
+      t: 0.5,
+      zTier: 0,
+      assetId: h.assetId,
+      color,
+      accent,
+      key: `${h.slot}-${h.assetId}`,
+      castSlot: h.slot,
+      ...(castRec.lead === h.slot ? { castLead: true } : null),
+    });
+  }
+  return items;
 }
 
 // Re-export for tests that still use sequential streams

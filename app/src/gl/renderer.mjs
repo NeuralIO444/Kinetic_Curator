@@ -35,6 +35,9 @@
 import {
   QUAD_VS,
   QUAD_FS,
+  quadFsVariant,
+  QUAD_FEATURES,
+  QUAD_FEATURE_ALL,
   FIELD_VS,
   MESH_VS,
   FULL_VS,
@@ -896,6 +899,40 @@ export const INSTANCE_STRIDE = 51;
  */
 const effectiveInk = (it, frameInk) => (frameInk && isStrokeOnlyInkAsset(it.asset) ? frameInk : it.tint);
 
+/**
+ * #2645 — which optional QUAD_FS branches can this instanced draw enter?
+ * A bit per shaders.mjs QUAD_FEATURES, read from the same inputs the shader
+ * tests:
+ *   sun     u_sun.w > 0.5           ← sun truthy
+ *   hands   u_hands.y > 0.0         ← hands.open
+ *   plate / wash / stipple          ← some a_plate == 1 / 2 / 3 (QUAD_VS: v_plate = a_plate == 1.0, ...)
+ *   eng     v_engP.x > 1.5          ← some a_engP.x not <= 1
+ *   dist    v_dist.y + v_dist.z > 0 ← some a_dist.y or a_dist.z not <= 0
+ * A clear bit is a proof that no fragment of the draw enters that branch
+ * (NaN and any doubt set the bit), so the variant without it renders the
+ * full shader's output bit for bit. The test-only `__KC_QUAD_LEAN_OFF`
+ * (inert in production) returns every bit, so a probe can A/B the two.
+ */
+export const QUAD_LEAN_OFFSETS = Object.freeze({ plate: 24, engCount: 41, melt: 46, tear: 47 });
+const QBIT = Object.fromEntries(QUAD_FEATURES.map((f, i) => [f, 1 << i]));
+export function quadFeatureMask(data, sun, hands) {
+  if (typeof globalThis !== 'undefined' && globalThis.__KC_QUAD_LEAN_OFF === true) return QUAD_FEATURE_ALL;
+  let m = 0;
+  if (sun) m |= QBIT.sun;
+  const open = (hands && hands.open) || 0; // the uniform's own reading (u_hands.y = hands.open || 0)
+  if (!(open <= 0)) m |= QBIT.hands;
+  const { plate, engCount, melt, tear } = QUAD_LEAN_OFFSETS;
+  for (let o = 0; o + INSTANCE_STRIDE <= data.length; o += INSTANCE_STRIDE) {
+    const code = data[o + plate];
+    if (code === 1) m |= QBIT.plate;
+    else if (code === 2) m |= QBIT.wash;
+    else if (code === 3) m |= QBIT.stipple;
+    if (!(data[o + engCount] <= 1)) m |= QBIT.eng;
+    if (!(data[o + melt] <= 0) || !(data[o + tear] <= 0)) m |= QBIT.dist;
+  }
+  return m;
+}
+
 export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = null) {
   // Spine B (#388): skip instances whose cells[comboKey] is missing instead
   // of throwing. Do not invent UVs; new combos simply do not draw until baked.
@@ -1108,6 +1145,40 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     });
   }
   const quadProg = progs.quad;
+  const quadProgFull = quadProg; // #2645: drawInstances shadows quadProg with the variant it picks
+  // #2645 — the lean quad variants (shaders.mjs quadFsVariant): the same
+  // vertex stage, the optional fragment branches a draw cannot reach compiled
+  // out. Built on first use per feature mask and cached; not registry
+  // programs (each is quad minus code a draw has proved it cannot reach), so
+  // each carries quad's uniform list through the same build + audit. A failed
+  // build caches null and that mask draws with quad exactly as before.
+  const quadDef = RENDERER_PROGRAMS.find((d) => d.key === 'quad');
+  const quadVariants = new Map(); // feature mask -> program | null
+  function quadProgFor(mask) {
+    if (mask === QUAD_FEATURE_ALL) return quadProgFull;
+    if (quadVariants.has(mask)) return quadVariants.get(mask) || quadProgFull;
+    let p = null;
+    try {
+      p = buildProgramChecked(gl, quadDef.vs, quadFsVariant(mask), {
+        name: `quad~${mask}`,
+        vsFile: quadDef.vsFile,
+        fsFile: 'shaders.mjs:quadFsVariant',
+      });
+      // Branches compiled out take their uniforms with them: audit only what the variant still declares.
+      auditProgramChecked(
+        gl,
+        p,
+        quadDef.uniforms.filter((n) => gl.getUniformLocation(p, n) !== null),
+        { name: `quad~${mask}`, file: 'shaders.mjs' },
+      );
+    } catch (e) {
+      console.warn(`[gl] quad variant ${mask} unavailable — its draws use the full quad shader:`, e);
+      if (p) gl.deleteProgram(p);
+      p = null;
+    }
+    quadVariants.set(mask, p);
+    return p || quadProgFull;
+  }
   const fieldProg = progs.fieldBody; // #2178
   const compProg = progs.composite;
   const resProg = progs.resolve;
@@ -1349,7 +1420,6 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   let kinemeTable = null; // #781: the frame's kineme table (null = nothing moves)
   let kinemeTime = 0;
   let kinemeBreak = null; // #2116: the contract's assemble trigger stamps [tOut, tIn] (null = no trigger live)
-  let kinemeBreakWritten = false; // true while the GPU's u_break is armed, so a trigger-free frame disarms it once
   // #2104 step 4: the frame's standing world, set by renderFrameInto from the contract
   // (absent = no world: every world read below is its pre-world value). The boil binds the
   // pattern element kinemes and the cell library's line-boil; the finish is the final pass.
@@ -1364,8 +1434,11 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   const kinemeBuf = new Float32Array(16 * 3);
   const kinemeBufB = new Float32Array(16 * 3); // #2117: each slot's second member (a stack); zeros otherwise
   const kinemeBufF = new Float32Array(16); // #2118: each slot's phrase cross-fade weight; zeros otherwise
-  let kinemeFWritten = false; // true while the GPU's u_kinemeF holds a fade, so a fade-free scene re-zeroes it once
-  let kinemeBWritten = false; // true while the GPU's u_kinemeB holds a stack, so a stack-free scene re-zeroes it once
+  // #2116/#2117/#2118 lazy uploads — u_break armed, u_kinemeF holding a fade, u_kinemeB holding a stack — so a scene
+  // without them writes nothing and a scene losing them re-zeroes once. #2645: uniform values live PER PROGRAM and
+  // drawInstances now draws with one of several quad variants, so the written flags are kept per program too (a
+  // variant that never saw the clearing upload must still clear its own stale stack / fade / trigger).
+  const quadLazyWritten = new WeakMap(); // program -> { b, f, brk }
   let squash = 0; // #594 PR3: the frame's squash-and-stretch amount (0 = stretch only)
   let distortHeat = 1; // #2010 P3: the distortion channel's heat (1 = full; the tier-2 shed lowers it, never to 0)
   // #1482 P3: the frame's spectrum marks ({ map, scale, displace, colour, tex } or null = off, today's frame).
@@ -1648,6 +1721,9 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
     }
     uploadMeterNoteUpload(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)); // #533 PR1: measure-only
+    // #2645 — the variant without the branches this draw cannot enter (the
+    // full quad shader when it may enter all of them).
+    const quadProg = quadProgFor(quadFeatureMask(data, sun, hands));
     gl.useProgram(quadProg);
     gl.uniform2f(U(quadProg, 'u_canvas'), sceneW, sceneH);
     gl.uniform3f(U(quadProg, 'u_smear'), SMEAR_K, SMEAR_MAX, squash); // #594 PR3: z = squash
@@ -1675,8 +1751,10 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       });
     gl.uniform3fv(U(quadProg, 'u_kineme'), kinemeBuf);
     // #2117: the stack table uploads only while a stack exists (and once more to clear it); a scene with no stack never touches it.
+    let lazy = quadLazyWritten.get(quadProg);
+    if (!lazy) quadLazyWritten.set(quadProg, (lazy = { b: false, f: false, brk: false }));
     const hasStack = !!kinemeTable && kinemeTable.some((k) => k.b);
-    if (hasStack || kinemeBWritten) {
+    if (hasStack || lazy.b) {
       kinemeBufB.fill(0);
       if (hasStack)
         kinemeTable.slice(0, 16).forEach((k, i) => {
@@ -1686,25 +1764,25 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
           kinemeBufB[i * 3 + 2] = k.b.amp;
         });
       gl.uniform3fv(U(quadProg, 'u_kinemeB'), kinemeBufB);
-      kinemeBWritten = hasStack;
+      lazy.b = hasStack;
     }
     // #2118: the fade weights upload only while a phrase pair is fading (and once more to clear them).
     const hasFade = !!kinemeTable && kinemeTable.some((k) => k.f > 0);
-    if (hasFade || kinemeFWritten) {
+    if (hasFade || lazy.f) {
       kinemeBufF.fill(0);
       if (hasFade)
         kinemeTable.slice(0, 16).forEach((k, i) => {
           if (k.f > 0) kinemeBufF[i] = k.f;
         });
       gl.uniform1fv(U(quadProg, 'u_kinemeF'), kinemeBufF);
-      kinemeFWritten = hasFade;
+      lazy.f = hasFade;
     }
     gl.uniform1f(U(quadProg, 'u_kinemeTime'), kinemeTime);
     // #2116: the assemble trigger uploads only while one is live (and once more to disarm), so a scene with none writes nothing.
-    if (kinemeBreak || kinemeBreakWritten) {
+    if (kinemeBreak || lazy.brk) {
       if (kinemeBreak) gl.uniform3f(U(quadProg, 'u_break'), kinemeBreak[0], kinemeBreak[1], 1);
       else gl.uniform3f(U(quadProg, 'u_break'), 0, 0, 0);
-      kinemeBreakWritten = !!kinemeBreak;
+      lazy.brk = !!kinemeBreak;
     }
     gl.uniform2f(U(quadProg, 'u_hands'), hands.crooked || 0, hands.open || 0);
     gl.uniform1i(U(quadProg, 'u_atlas'), bindTex(0, atlasTex));
@@ -2522,6 +2600,8 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       }
     finScratch = null;
     for (const p of [quadProg, compProg, resProg, copyProg, rotcopyProg]) gl.deleteProgram(p);
+    for (const p of quadVariants.values()) if (p) gl.deleteProgram(p); // #2645
+    quadVariants.clear();
     gl.deleteBuffer(fullVbo);
     gl.deleteBuffer(cornerVbo);
     gl.deleteBuffer(instVbo);

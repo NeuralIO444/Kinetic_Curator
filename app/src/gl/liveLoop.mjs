@@ -403,6 +403,7 @@ export function createLiveLoop(
   // what renderFrameInto's instanceData reads.
   let cells = null;
   let atlasKey = null;
+  let atlasPool = null; // #2645: the svg pool Map the landed atlas was baked from
   let building = false;
   let buildToken = 0;
   let svgPool = null; // Map asset id -> svg fragment, rebuilt on customAssets change
@@ -435,6 +436,12 @@ export function createLiveLoop(
   // perfTier1, which is a signature field — belong to the running loop's
   // last frame, not to the hold, so they must not fire a still.
   let prevTickPaused = false;
+  // #2638: the paused still's coalescing state (pausedStillDue below) —
+  // the change that has not been presented yet, when it was first seen,
+  // and when its signature last moved.
+  let pausedPendingSig = null;
+  let pausedPendingSince = 0;
+  let pausedPendingMovedAt = 0;
   let lastAccumOn = false;
   // #1490 — the spectral feedback warp's driver: its per-bin attenuated state lives here, private to
   // the feedback pass (the spectrum core is never smoothed for anyone else's sake).
@@ -1538,7 +1545,12 @@ export function createLiveLoop(
     const regionAssets =
       contract.regionAnim && !contract.regionAnim.shed ? Object.keys(contract.regionAnim.assets || {}) : [];
     const aKey = atlasKeyFor(combos, fxLayerIds, regionAssets);
-    if (aKey !== atlasKey && !building && performance.now() >= bakeRetryAt) {
+    if (
+      aKey !== atlasKey &&
+      !building &&
+      performance.now() >= bakeRetryAt &&
+      !(s.running === false && pausedAtlasCovers(combos, fxLayerIds, regionAssets)) // #2638
+    ) {
       startStaticBuild(combos, aKey, regionAssets);
     }
     // Spine B (#388): never return null just because a bake is in flight.
@@ -1704,6 +1716,30 @@ export function createLiveLoop(
     };
   }
 
+  // #2638 — the atlas key is the frame's combo MULTISET (one entry per
+  // instance), so a population that changes size rebakes it even when no
+  // new asset appears. While paused that churned: the held tick's
+  // population alternated (336 <-> ~270 instances on the factory boot,
+  // the same assets) and every tick started a full bake — ~100 ms of
+  // main thread, a 12 MB atlas upload with mips, and a signature move the
+  // paused still then presented. Paused, a bake that adds nothing is
+  // skipped: when the landed atlas already holds a cell for every combo
+  // and was baked for the same FX/region demand, the bake would produce
+  // the same cells. RUN rebakes on the first live tick exactly as before;
+  // the live path never reaches this test (it is gated on running false).
+  function pausedAtlasCovers(combos, fxLayerIds, regionAssets) {
+    if (!cells || atlasKey === null) return false;
+    // #2645 (QA NIT on #2644): a same-id asset swap rides the pool, not the
+    // combo keys — the cells would read as covering while holding the old
+    // drawing. Live, the population change rebakes and picks the swap up;
+    // paused must too. The landed atlas covers only for the very pool it was
+    // baked from (getPool returns the same Map until the pool changes).
+    if (getPool(stagePool(getState())) !== atlasPool) return false;
+    if (!atlasKey.startsWith(atlasKeyFor([], fxLayerIds, regionAssets))) return false;
+    for (const c of combos) if (!cells[comboKey(c.asset, c.ink, c.accent)]) return false;
+    return true;
+  }
+
   async function startStaticBuild(combos, aKey, regionAssets = []) {
     building = true;
     const token = ++buildToken;
@@ -1723,6 +1759,7 @@ export function createLiveLoop(
         live.setAtlas(atlas.pixels, atlas.width, atlas.height, atlas.mipmaps);
         cells = Object.fromEntries(atlas.cells);
         atlasKey = aKey;
+        atlasPool = svgById; // #2645: the pool these cells were drawn from (pausedAtlasCovers)
       }
       if (token !== buildToken) return;
       bakeConsecFails = 0; // #266 — a good bake resets the failure streak
@@ -1831,6 +1868,38 @@ export function createLiveLoop(
     if (!a || !b || a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
     return true;
+  }
+
+  // #2638 — one paused still per change, not one per sub-commit. A scene
+  // write while paused rarely lands as one signature move: APPLY and a
+  // CURATOR roll commit in steps, and each atlas bake that lands moves
+  // the signature again (a roll chained five bakes in ~1.5 s). #2486
+  // presented a full frame at every move. Under software GL a paused
+  // stage still holds its boot population (the life clock is held; a
+  // live stage has thinned it by the time anyone pauses), so each of
+  // those frames cost ~2.7 s of GPU against ~0.25 s live; the stack of
+  // them queued ~13 s of GPU work, rAF starved, and the next atlas
+  // upload blocked the main thread for 5+ s inside texImage2D. The
+  // still now waits until the change has stood unchanged for
+  // PAUSED_STILL_QUIET_MS with no atlas bake in flight (presenting
+  // mid-bake draws without the new cells, and the landing moves the
+  // signature again anyway), then presents once. PAUSED_STILL_MAX_WAIT_MS
+  // bounds the wait from the first unpresented change, so a scene that
+  // never settles (a paused slider drag) or a bake that never lands still
+  // shows. Paused ticks only — the live path never calls this.
+  const PAUSED_STILL_QUIET_MS = 100;
+  const PAUSED_STILL_MAX_WAIT_MS = 2000;
+  function pausedStillDue(sig, now) {
+    if (!sameSceneSignature(sig, pausedPendingSig)) {
+      if (!pausedPendingSig) pausedPendingSince = now;
+      pausedPendingSig = sig;
+      pausedPendingMovedAt = now;
+    }
+    const due =
+      now - pausedPendingSince >= PAUSED_STILL_MAX_WAIT_MS ||
+      (!building && now - pausedPendingMovedAt >= PAUSED_STILL_QUIET_MS);
+    if (due) pausedPendingSig = null;
+    return due;
   }
 
   function tick() {
@@ -1969,9 +2038,17 @@ export function createLiveLoop(
         // a present, so only writes made DURING the hold fire a still.
         if (pauseEntry) {
           lastPresentedSig = sig;
+          pausedPendingSig = null; // #2638: no change carries across a pause entry
           return;
         }
-        if (sameSceneSignature(sig, lastPresentedSig)) return;
+        if (sameSceneSignature(sig, lastPresentedSig)) {
+          // #2645 (QA NIT on #2644): a change that came back to the presented
+          // scene before its still was due owes nothing — drop it, so its
+          // pending clock cannot shorten the wait of the next real change.
+          pausedPendingSig = null;
+          return;
+        }
+        if (!pausedStillDue(sig, now)) return; // #2638: one still per change, once it settles
         // Paused AND frozen with ACCUM on, the frozen branch would
         // present the buffer's pre-change texture — the recall could
         // never show. Ask A2's reseed law for the one render + step

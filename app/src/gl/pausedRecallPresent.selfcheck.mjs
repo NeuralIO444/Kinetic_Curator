@@ -115,9 +115,11 @@ const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..
   ok('the paused branch presents on change and otherwise holds as before', () => {
     const at = src.indexOf('if (paused) {');
     assert.ok(at >= 0, 'paused branch located');
-    const branch = src.slice(at, at + 2600);
+    const branch = src.slice(at, at + 3000);
+    // #2645: the unchanged-scene return is a block now (it also clears a pending #2638 still); it must still return
+    const same = branch.indexOf('if (sameSceneSignature(sig, lastPresentedSig)) {');
     assert.ok(
-      branch.includes('if (sameSceneSignature(sig, lastPresentedSig)) return;'),
+      same >= 0 && /^\{[^}]*\breturn;\s*\}/.test(branch.slice(branch.indexOf('{', same))),
       'unchanged scene must still return in the paused branch',
     );
     assert.ok(

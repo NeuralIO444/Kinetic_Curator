@@ -265,10 +265,11 @@ test('the row reads START, KIN, L, T, CUR, B left to right; CURATOR is in capita
 });
 
 test('a K press flashes KINETIC in full and cools it down, with the pointer nowhere near', async ({ page }) => {
-  // #2627 — LIVE on purpose. A roll on a PAUSED stage costs more than one on a running stage (measured here: the CURATOR
-  // click returns 7.2 s after the flash opened, past the 4x hold's 6 s window, so the flash is gone before the spec can
-  // read it). The flash window is a timer, but the roll that opens it is stage work, so this spec keeps the loop running.
-  await boot(page, { hold: 4, stage: 'live' });
+  // #2645 — back on the paused boot. The one still a roll owes is a frame of the boot population; under SwiftShader it
+  // cost ~2.3 s (5+ s with two workers) and held the next frame commit, so the width glide stalled inside the flash
+  // window (paused 2/10 vs live 10/10). The quad draw now compiles out the shader branches no mark can enter
+  // (quadLean.selfcheck), and the still costs well under half of that.
+  await boot(page, { hold: 4, stage: 'paused' });
   await page.mouse.move(600, 600);
   const kin = group(page).locator('.kinetic-btn');
   const rest = await width(kin);
@@ -280,10 +281,11 @@ test('a K press flashes KINETIC in full and cools it down, with the pointer nowh
 });
 
 test('a CURATOR roll flashes CURATOR in full and cools it down, even when the pointer has left', async ({ page }) => {
-  // #2627 — LIVE on purpose. A roll on a PAUSED stage costs more than one on a running stage (measured here: the CURATOR
-  // click returns 7.2 s after the flash opened, past the 4x hold's 6 s window, so the flash is gone before the spec can
-  // read it). The flash window is a timer, but the roll that opens it is stage work, so this spec keeps the loop running.
-  await boot(page, { hold: 4, stage: 'live' });
+  // #2645 — back on the paused boot. The one still a roll owes is a frame of the boot population; under SwiftShader it
+  // cost ~2.3 s (5+ s with two workers) and held the next frame commit, so the width glide stalled inside the flash
+  // window (paused 2/10 vs live 10/10). The quad draw now compiles out the shader branches no mark can enter
+  // (quadLean.selfcheck), and the still costs well under half of that.
+  await boot(page, { hold: 4, stage: 'paused' });
   const cur = group(page).locator('.randomize-btn');
   await expect(cur).not.toHaveAttribute('data-open', 'true', { timeout: 6000 * 4 });
   const rest = await settledWidth(page, cur);
