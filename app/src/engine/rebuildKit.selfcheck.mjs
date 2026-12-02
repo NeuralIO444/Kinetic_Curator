@@ -117,12 +117,16 @@ ok(() => {
         out.push({ k: 'bar', x1: 5, y1: 5, x2: 95, y2: 95.5, w: 3, cap, ...t });
       out.push({ k: 'tri', p: [10, 90, 30, 70.25, 20, 95], ...t });
     }
-  const svg = renderRebuild(out);
-  assert.equal(svg.length, 6867);
+  // 72 pieces, and renderRebuild draws at most 64 a call: render in chunks of REBUILD_MAX_PIECES so every piece is in the hash
+  assert.equal(out.length, 72);
+  let svg = '';
+  for (let i = 0; i < out.length; i += REBUILD_MAX_PIECES) svg += renderRebuild(out.slice(i, i + REBUILD_MAX_PIECES));
+  assert.equal(svg.split('<').length - 1, 72, 'all 72 pieces render');
+  assert.equal(svg.length, 7776);
   assert.equal(
     crypto.createHash('sha256').update(svg).digest('hex'),
-    'f86c6cd14f2af68f0777add0052d35cdbd6bd989df293ea666f9d16f049fd408',
-    'the eight original kinds are byte-identical to origin/main',
+    '2465d472d351f4dfcb23db5f3423435f0643c8149153109b0852a1877d583d30',
+    'the eight original kinds are byte-identical to origin/main (all 72 pieces, #2646)',
   );
 });
 
@@ -158,7 +162,7 @@ ok(() => {
   assert.equal(
     renderRebuild([arc({ a0: 0, a1: 360, dash: [5] })]),
     '<circle cx="50" cy="50" r="30" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="butt" stroke-dasharray="5"/>',
-    'a full-turn arc is a circle and dashes from 3 o clock',
+    'a dashed full-turn arc from a0 = 0 is the plain dashed circle (#2646: other a0 rotate it, see rebuildHarden)',
   );
   assert.deepEqual(clean(ring({ dash: [4, 3] })), ring({ dash: [4, 3] }));
   assert.deepEqual(clean(arc({ dash: [0, 5] })), arc({ dash: [0, 5] }), 'a zero entry is fine beside a real one');

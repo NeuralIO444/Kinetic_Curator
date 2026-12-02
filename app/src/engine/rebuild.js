@@ -40,10 +40,13 @@ const REQUIRED = new Map([
   //
   // ring and arc also take an optional `dash`: [on, off, ...] in box units, drawn as stroke-dasharray. A dashed ring
   // starts at 3 o'clock and runs clockwise (SVG's own circle phase). A dashed arc starts at a0 and runs toward a1,
-  // except a full-turn arc (|a1 - a0| >= 359.99), which draws as a circle and so starts at 3 o'clock whatever a0 is.
+  // and a full-turn arc (|a1 - a0| >= 359.99) draws as two half-arcs from a0, so it keeps its direction and its phase.
   ['arc', ['x', 'y', 'r', 'a0', 'a1', 'w']],
 ]);
 export const REBUILD_DASH_MAX_ENTRIES = 8;
+// Every numeric field is clamped to ±REBUILD_MAX_MAG, so no piece can push an Infinity (or an overflowing product)
+// into the markup. The 100-unit box never needs more than a few hundred; 1e4 is far outside it and still tame.
+export const REBUILD_MAX_MAG = 1e4;
 export const REBUILD_DASH_MAX_VALUE = 100;
 const CAPS = new Set(['butt', 'round', 'square']);
 const HEX = /^#[0-9a-fA-F]{3,8}$/;
@@ -52,12 +55,30 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const r2 = (n) => Math.round(n * 100) / 100;
 
+const clampMag = (v) => (v > REBUILD_MAX_MAG ? REBUILD_MAX_MAG : v < -REBUILD_MAX_MAG ? -REBUILD_MAX_MAG : v);
+
+// Copy an array-like once into a plain array (one read of `length`, one read per index) so a getter, a Proxy or a
+// sparse array can never show the validator one thing and the renderer another. null when it is not an array or reading throws.
+function plainCopy(a, maxLen) {
+  try {
+    if (!Array.isArray(a)) return null;
+    const n = a.length;
+    if (!(n <= maxLen)) return null;
+    const out = [];
+    for (let i = 0; i < n; i++) out.push(a[i]);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 // A dash pattern: 1–8 finite numbers, each 0–100, at least one above 0.01 (else nothing would draw). Anything else is
-// dropped whole, never repaired, so a bad pattern leaves a solid stroke.
+// dropped whole, never repaired, so a bad pattern leaves a solid stroke. Validates a plain copy, never the original.
 function sanitizeDash(d) {
-  if (!Array.isArray(d) || d.length < 1 || d.length > REBUILD_DASH_MAX_ENTRIES) return null;
-  if (!d.every((v) => isNum(v) && v >= 0 && v <= REBUILD_DASH_MAX_VALUE)) return null;
-  return d.some((v) => v > 0.01) ? d.slice() : null;
+  const c = plainCopy(d, REBUILD_DASH_MAX_ENTRIES);
+  if (!c || c.length < 1) return null;
+  for (let i = 0; i < c.length; i++) if (!isNum(c[i]) || c[i] < 0 || c[i] > REBUILD_DASH_MAX_VALUE) return null;
+  return c.some((v) => v > 0.01) ? c : null;
 }
 
 function sanitizeInk(ink) {
@@ -65,30 +86,49 @@ function sanitizeInk(ink) {
 }
 
 // One piece: a known kind with every required field finite, or null. Optional fields are kept only when valid.
+// Each field is read from the raw piece exactly once, so a getter cannot answer differently the second time.
 function sanitizePiece(p) {
-  if (!isObj(p) || !REQUIRED.has(p.k)) return null;
-  const out = { k: p.k };
-  if (p.k === 'tri') {
-    if (!Array.isArray(p.p) || p.p.length !== 6 || !p.p.every(isNum)) return null;
-    out.p = p.p.slice();
+  if (!isObj(p)) return null;
+  let k;
+  try {
+    k = p.k;
+    if (!REQUIRED.has(k)) return null;
+    return sanitizeKnown(p, k);
+  } catch {
+    return null;
+  }
+}
+
+function sanitizeKnown(p, k) {
+  const out = { k };
+  if (k === 'tri') {
+    const tri = plainCopy(p.p, 6);
+    if (!tri || tri.length !== 6 || !tri.every(isNum)) return null;
+    out.p = tri.map(clampMag);
   } else {
-    for (const f of REQUIRED.get(p.k)) {
-      if (!isNum(p[f])) return null;
-      out[f] = p[f];
+    for (const f of REQUIRED.get(k)) {
+      const v = p[f];
+      if (!isNum(v)) return null;
+      out[f] = clampMag(v);
     }
   }
-  if ((p.k === 'block' || p.k === 'frame') && isNum(p.rr) && p.rr > 0) out.rr = p.rr;
-  if (p.k === 'arc' && !(p.r > 0)) return null; // a zero or negative radius is no arc
-  if (p.k === 'arc') {
+  const rr = p.rr;
+  if ((k === 'block' || k === 'frame') && isNum(rr) && rr > 0) out.rr = clampMag(rr);
+  if (k === 'arc') {
+    if (!(out.r > 0)) return null; // a zero or negative radius is no arc
     if (Math.abs(out.a1 - out.a0) > 360) out.a1 = out.a0 + (out.a1 > out.a0 ? 360 : -360);
   }
-  if (p.k === 'ring' || p.k === 'arc') {
+  if (k === 'ring' || k === 'arc') {
     const dash = sanitizeDash(p.dash);
     if (dash) out.dash = dash;
   }
-  if (p.k === 'bar' || p.k === 'arc') out.cap = CAPS.has(p.cap) ? p.cap : 'butt';
+  if (k === 'bar' || k === 'arc') {
+    const cap = p.cap;
+    out.cap = CAPS.has(cap) ? cap : 'butt';
+  }
   out.ink = sanitizeInk(p.ink);
-  if (isNum(p.o)) out.o = Math.min(1, Math.max(0, p.o));
+  const o = p.o;
+  if (isNum(o)) out.o = Math.min(1, Math.max(0, o));
   return out;
 }
 
@@ -161,18 +201,61 @@ function renderPetal(p, c, o) {
   return `<path d="${d}" fill="${c}"${o}/>`;
 }
 
+const FULL_TURN = 359.99; // degrees: a sweep this big or more is a full turn
+const CENTRE_TOL = 0.02; // box units: how far rounding an arc's ends may move the circle's centre
+// How far the centre of the circle an SVG arc draws (radius r, the large-arc and sweep flags, these endpoints) is from
+// (p.x, p.y). Infinity when the endpoints coincide or sit too far apart for radius r.
+function centreOff(p, sx, sy, ex, ey) {
+  const dx = ex - sx;
+  const dy = ey - sy;
+  const d = Math.hypot(dx, dy);
+  if (!(d > 0) || d > 2 * p.r) return Infinity;
+  const h = Math.sqrt(p.r * p.r - (d * d) / 4);
+  const large = Math.abs(p.a1 - p.a0) > 180 ? 1 : 0;
+  const side = large === (p.a1 > p.a0 ? 1 : 0) ? 1 : -1; // the centre is left of travel when large === sweep
+  const cx = (sx + ex) / 2 + (side * h * dy) / d;
+  const cy = (sy + ey) / 2 - (side * h * dx) / d;
+  return Math.hypot(cx - p.x, cy - p.y);
+}
+const r6 = (n) => Math.round(n * 1e6) / 1e6;
+
+// A full turn as a circle that starts at a0 and runs the way the sweep runs. SVG dashes a circle from 3 o'clock
+// clockwise, so rotating it by a0 moves the start there, and a negative sweep mirrors it first (about the horizontal
+// through the centre), so the dashes run counterclockwise. It is one true circle (no endpoints to round, so nothing
+// can pinch) and the dash phase needs no offset. A solid full turn from a0 = 0 is the plain circle.
+function renderFullTurn(p, c, o) {
+  const back = p.a1 < p.a0;
+  const rot = p.a0 % 360;
+  let t = '';
+  if (back) t = `rotate(${rot} ${p.x} ${p.y}) translate(${p.x} ${p.y}) scale(1 -1) translate(${-p.x} ${-p.y})`;
+  else if (rot) t = `rotate(${rot} ${p.x} ${p.y})`;
+  return `<circle cx="${p.x}" cy="${p.y}" r="${p.r}"${t ? ` transform="${t}"` : ''} fill="none" stroke="${c}" stroke-width="${p.w}" stroke-linecap="${p.cap}"${dashAttr(p)}${o}/>`;
+}
+
 function renderArc(p, c, o) {
   const sweep = p.a1 - p.a0;
   const cap = ` stroke-linecap="${p.cap}"${dashAttr(p)}`;
   const head = `fill="none" stroke="${c}" stroke-width="${p.w}"${cap}${o}/>`;
-  if (Math.abs(sweep) >= 359.99) return `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" ${head}`;
-  const rad = Math.PI / 180;
-  const sx = r2(p.x + p.r * Math.cos(p.a0 * rad));
-  const sy = r2(p.y + p.r * Math.sin(p.a0 * rad));
-  const ex = r2(p.x + p.r * Math.cos(p.a1 * rad));
-  const ey = r2(p.y + p.r * Math.sin(p.a1 * rad));
+  if (Math.abs(sweep) >= FULL_TURN) {
+    // a solid full turn is the plain circle, whatever a0 is; a dashed one needs its start and direction
+    return p.dash ? renderFullTurn(p, c, o) : `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" ${head}`;
+  }
   if (!(Math.abs(sweep) > 1e-4)) return '';
-  return `<path d="M${sx} ${sy}A${p.r} ${p.r} 0 ${Math.abs(sweep) > 180 ? 1 : 0} ${sweep > 0 ? 1 : 0} ${ex} ${ey}" ${head}`;
+  const rad = Math.PI / 180;
+  const ex0 = p.x + p.r * Math.cos(p.a1 * rad);
+  const ey0 = p.y + p.r * Math.sin(p.a1 * rad);
+  const sx0 = p.x + p.r * Math.cos(p.a0 * rad);
+  const sy0 = p.y + p.r * Math.sin(p.a0 * rad);
+  // a near-full arc has its endpoints close together. Rounded to 0.01 they can coincide (the arc vanishes) or tilt the
+  // chord so the centre the renderer derives slides off (x, y) and the circle pinches. Where the rounded ends would
+  // move the centre more than CENTRE_TOL, the endpoints keep six decimals instead; every other arc keeps its bytes.
+  const sx = r2(sx0);
+  const sy = r2(sy0);
+  const ex = r2(ex0);
+  const ey = r2(ey0);
+  const fine = Math.abs(sweep) > 180 && centreOff(p, sx, sy, ex, ey) > CENTRE_TOL;
+  const q = fine ? r6 : r2;
+  return `<path d="M${q(sx0)} ${q(sy0)}A${p.r} ${p.r} 0 ${Math.abs(sweep) > 180 ? 1 : 0} ${sweep > 0 ? 1 : 0} ${q(ex0)} ${q(ey0)}" ${head}`;
 }
 
 /**
