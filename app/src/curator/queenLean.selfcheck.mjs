@@ -271,7 +271,15 @@ ok('no UI-surface file references her identifiers', () => {
   // #2461 slice 3: the persona surface registry and its drift pin name her modules as DATA
   // (source pointers in a descriptive registry) — they import neither hidden module, are imported
   // by nothing live, and never reach a surface. Deliberately excepted, like the hosts above.
-  const excepted = new Set(['personas/surfaceRegistry.mjs', 'personas/surfaceRegistry.selfcheck.mjs']);
+  // #2461 slice 4: the manifest generator and its drift pin are excepted on the same terms —
+  // local agent/tooling surface (Matt's 2026-11-25 deniability exemption), naming her modules
+  // as data only, never imported by anything live, never rendered.
+  const excepted = new Set([
+    'personas/surfaceRegistry.mjs',
+    'personas/surfaceRegistry.selfcheck.mjs',
+    'personas/personaManifest.mjs',
+    'personas/personaManifest.selfcheck.mjs',
+  ]);
   const hits = [];
   const walk = (dir) => {
     for (const e of readdirSync(dir)) {

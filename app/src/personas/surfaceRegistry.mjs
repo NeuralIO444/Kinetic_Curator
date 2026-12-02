@@ -2,10 +2,12 @@
 //
 // Spec: persona-interface spec 2026-11-23, Q1–Q7 ruled by Matt.
 //   Q1  ONE REGISTRY, BOTH SURFACES — this file is the one in-code source both later surfaces are
-//       generated from (the manifest is slice 4; the standalone MCP bridge is slice 5 — neither is built here).
+//       generated from (the manifest is slice 4 — personas/personaManifest.mjs generates it from
+//       this file; the standalone MCP bridge is slice 5 — not built yet).
 //   Q2  v1 coverage is the TRIO ONLY: Davis, LOIS, Queen.
 //   Q3  Tiers are adopted as shaped; Tier 2 and Tier 3 are side quests, each only when ordered. This
-//       registry notes the tiers exist (SURFACE_TIERS) and ships NO Tier 2 / Tier 3 entries.
+//       registry notes the tiers exist (SURFACE_TIERS) and ships NO Tier 2 / Tier 3 entries — only
+//       the documented roster (SURFACE_ROSTER, slice 4) naming who sits at each tier.
 //   Q6  Heads are REGISTRY ONLY in v1: HEAD_CONSUMPTION states who consumes which EXISTING head.
 //       No new head is created and no head's behaviour changes.
 //
@@ -22,7 +24,7 @@
 // Persona copy law: entries carry ids and source pointers only — no persona lines, no new copy.
 
 import { getPersona } from './registry.mjs';
-import { PERSONAS as MIND_PERSONAS, CANONICAL_STATES, MOODS, MAX_LINE, MAX_DECAY_BARS } from '../curator/mindContract.js';
+import { PERSONAS as MIND_PERSONAS, CANONICAL_STATES, MOODS, MAX_LINE, MAX_DECAY_BARS, MAX_CRITIQUE_DELTA } from '../curator/mindContract.js';
 import { PERSONA_VOICES } from '../curator/megamindVoice.mjs';
 import {
   ROUTE_OPS,
@@ -197,7 +199,7 @@ export const PERSONA_SURFACE = Object.freeze([
       canonicalStates: CANONICAL_STATES.lois,
       // mindContract's lois() validator refuses |delta| above this literal; the selfcheck pins
       // this number against that source text (there is no exported constant to import).
-      critiqueDeltaMax: 0.25,
+      critiqueDeltaMax: MAX_CRITIQUE_DELTA,
       brakeAt: BRAKE_AT,
       brakeMax: BRAKE_MAX,
       judgeId: LOIS_JUDGE_ID,
@@ -325,6 +327,48 @@ export const HEAD_EARN_IN = Object.freeze({
 });
 
 export const headConsumptionFor = (persona) => HEAD_CONSUMPTION.filter((e) => e.persona === persona);
+
+// ── the documented roster (Q3: everyone is in the manifest from day one, tier-marked) ────────────
+//
+// PERSONA_SURFACE above ships Tier 1 ENTRIES only — Tiers 2 and 3 are side quests and ship no
+// entries (slice 3 law, unchanged). The manifest (slice 4) still has to DOCUMENT every persona,
+// tier-marked, served or not, so who sits at which tier lives here as data: the roster. Tier 1 is
+// derived from PERSONA_SURFACE so the two cannot diverge. Tier 2 ids are kc-persona/1 records
+// (governor / taste / reas). Tier 3 names the two verb surfaces Q3 shapes as later side quests
+// (curator / kinetic): they hold no persona record and no surface entry, and the roster claims
+// nothing for them beyond their tier.
+export const SURFACE_ROSTER = Object.freeze([
+  ...PERSONA_SURFACE.map((e) => Object.freeze({ id: e.id, tier: e.tier, served: true })),
+  Object.freeze({ id: 'governor', tier: 2, served: false }),
+  Object.freeze({ id: 'taste', tier: 2, served: false }),
+  Object.freeze({ id: 'reas', tier: 2, served: false }),
+  Object.freeze({ id: 'curator', tier: 3, served: false }),
+  Object.freeze({ id: 'kinetic', tier: 3, served: false }),
+]);
+
+/** Problems with the roster as data (empty = valid). Pure; surfaceRegistry.selfcheck pins this empty. */
+export function validateSurfaceRoster() {
+  const problems = [];
+  const ids = SURFACE_ROSTER.map((r) => r.id);
+  if (new Set(ids).size !== ids.length) problems.push('roster ids are not unique');
+  const tierOf = (t) => SURFACE_TIERS.find((x) => x.tier === t);
+  for (const r of SURFACE_ROSTER) {
+    if (!tierOf(r.tier)) problems.push(`${r.id}: tier ${r.tier} is not a ruled tier`);
+    else if (r.served !== tierOf(r.tier).served) problems.push(`${r.id}: served flag disagrees with its tier`);
+  }
+  const t1 = SURFACE_ROSTER.filter((r) => r.tier === 1).map((r) => r.id).sort();
+  const entries = PERSONA_SURFACE.map((e) => e.id).sort();
+  if (JSON.stringify(t1) !== JSON.stringify(entries)) problems.push(`roster Tier 1 ${t1} != surface entries ${entries}`);
+  for (const r of SURFACE_ROSTER.filter((x) => x.tier === 2))
+    if (!getPersona(r.id)) problems.push(`${r.id}: Tier 2 roster id has no kc-persona/1 record`);
+  for (const r of SURFACE_ROSTER.filter((x) => x.tier === 3)) {
+    if (getPersona(r.id)) problems.push(`${r.id}: Tier 3 is documented only — it must hold no persona record`);
+    if (surfaceById(r.id)) problems.push(`${r.id}: Tier 3 is documented only — it must hold no surface entry`);
+  }
+  return problems;
+}
+
+export const SURFACE_ROSTER_PROBLEMS = Object.freeze(validateSurfaceRoster());
 
 /** Problems with the registries as data (empty = valid). Pure; the selfcheck pins this empty. */
 export function validateSurfaceRegistry() {

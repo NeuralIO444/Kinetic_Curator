@@ -1,0 +1,1371 @@
+{
+  "format": "kc-surface-contract/1",
+  "surface": {
+    "id": "persona-surface",
+    "version": "kc-persona-surface/1",
+    "registry": "kc-persona-surface/1",
+    "headRegistry": "kc-head-consumption/1",
+    "descriptionOnly": true,
+    "effect": "none — a manifest states what a surface can do and grants nothing; acting follows the standing authority rules (#2444 ruling 3)"
+  },
+  "tiers": [
+    {
+      "tier": 1,
+      "served": true,
+      "note": "v1 live model surface — the trio (Q2)",
+      "personas": [
+        "davis",
+        "lois",
+        "queen"
+      ]
+    },
+    {
+      "tier": 2,
+      "served": false,
+      "note": "side quests, each only when ordered (Q3); no entries ship in v1",
+      "personas": [
+        "governor",
+        "taste",
+        "reas"
+      ]
+    },
+    {
+      "tier": 3,
+      "served": false,
+      "note": "side quests, later, verbs-as-tools (Q3); no entries ship in v1",
+      "personas": [
+        "curator",
+        "kinetic"
+      ]
+    }
+  ],
+  "earnIn": {
+    "minLabeledTurns": 200,
+    "minFidelity": 0.3,
+    "personaHeadIds": [
+      "governor",
+      "davis",
+      "lois",
+      "carson",
+      "greiman",
+      "ashworth"
+    ],
+    "personaHeadStructure": {
+      "solo": [
+        "davis",
+        "carson",
+        "greiman",
+        "ashworth"
+      ],
+      "trade": [
+        "davis",
+        "lois",
+        "carson",
+        "greiman",
+        "ashworth"
+      ],
+      "cut": [
+        "governor"
+      ]
+    },
+    "decisionKinds": [
+      "solo",
+      "trade",
+      "cut"
+    ],
+    "queenTimingFeaturesVersion": 1
+  },
+  "surfaces": [
+    {
+      "id": "davis",
+      "tier": 1,
+      "served": true,
+      "kind": "director",
+      "callsign": "OVERLAP",
+      "record": "kc-persona/1",
+      "discover": {
+        "capabilities": [
+          "room-context",
+          "show-block",
+          "spectrum-marks"
+        ],
+        "commands": [
+          "propose-asset",
+          "route-edit"
+        ],
+        "subSurfaces": [
+          {
+            "id": "heads",
+            "schema": "kc-head-consumption/1",
+            "note": "the head-consumption registry (Q6)"
+          }
+        ],
+        "channels": [
+          {
+            "name": "mind:req",
+            "kind": "bus",
+            "source": {
+              "module": "composition/eventBus.js",
+              "export": "Events"
+            }
+          },
+          {
+            "name": "mind:reply",
+            "kind": "bus",
+            "source": {
+              "module": "composition/eventBus.js",
+              "export": "Events"
+            }
+          },
+          {
+            "name": "mind:decision",
+            "kind": "bus",
+            "source": {
+              "module": "composition/eventBus.js",
+              "export": "Events"
+            }
+          },
+          {
+            "name": "mind:request",
+            "kind": "bus",
+            "source": {
+              "module": "composition/eventBus.js",
+              "export": "Events"
+            }
+          },
+          {
+            "name": "ollama:/api/chat",
+            "kind": "model",
+            "source": {
+              "module": "curator/megamindVoice.mjs",
+              "export": "askPersonaReply"
+            }
+          }
+        ]
+      },
+      "query": [
+        {
+          "id": "room-context",
+          "source": {
+            "module": "curator/mindContext.js",
+            "export": "buildContext"
+          },
+          "note": "the compact room summary every trio persona is asked against",
+          "output": {
+            "type": "object",
+            "description": "the compact room summary every trio persona is asked against (per-persona blocks, incl. the show block)"
+          }
+        },
+        {
+          "id": "show-block",
+          "source": {
+            "module": "curator/mindContext.js",
+            "export": "showOf"
+          },
+          "note": "energy level, routes, artist-owned targets, flat bars, brake state, spectrum summary",
+          "output": {
+            "type": "object",
+            "description": "the standing show as the personas hear it",
+            "properties": {
+              "energy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bpm": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "onsets": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "silent": {
+                "type": "boolean"
+              },
+              "sinceBars": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "flatBars": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "brake": {
+                "type": "boolean",
+                "description": "present only while LOIS's brake stands on Davis"
+              },
+              "routes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "input": {
+                      "type": "string"
+                    },
+                    "target": {
+                      "type": "string"
+                    },
+                    "depth": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "input",
+                    "target",
+                    "depth"
+                  ]
+                }
+              },
+              "owned": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "artist-owned targets"
+              },
+              "spectrum": {
+                "type": "object",
+                "description": "the spectrum summary, when the trail holds a reading"
+              },
+              "marks": {
+                "type": "object",
+                "description": "how the stage marks listen, when present"
+              }
+            }
+          }
+        },
+        {
+          "id": "spectrum-marks",
+          "source": {
+            "module": "curator/mindConduct.js",
+            "export": "SPECTRUM_PARAMS"
+          },
+          "note": "how the stage marks listen to the spectrum (map / scale / displace / colour)",
+          "output": {
+            "type": "object",
+            "description": "how the stage marks listen to the spectrum, per parameter",
+            "properties": {
+              "map": {
+                "type": "object",
+                "description": "the mark mapping for this parameter (map / scale / displace / colour)"
+              },
+              "scale": {
+                "type": "object",
+                "description": "the mark mapping for this parameter (map / scale / displace / colour)"
+              },
+              "displace": {
+                "type": "object",
+                "description": "the mark mapping for this parameter (map / scale / displace / colour)"
+              },
+              "colour": {
+                "type": "object",
+                "description": "the mark mapping for this parameter (map / scale / displace / colour)"
+              }
+            }
+          }
+        }
+      ],
+      "act": [
+        {
+          "id": "propose-asset",
+          "source": {
+            "module": "curator/mindContract.js",
+            "export": "validateReply"
+          },
+          "note": "reply.propose: add one cast asset, or nothing",
+          "invocation": "reply",
+          "input": {
+            "type": "object",
+            "properties": {
+              "propose": {
+                "description": "add one cast asset, or nothing",
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "assetId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "assetId"
+                    ]
+                  }
+                ]
+              },
+              "state": {
+                "description": "a face state: a canonical code as a bare string, or an invented state object (shape-validated, never membership-validated)",
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "FLOW",
+                      "SEEDLING",
+                      "UGLY",
+                      "STUCK",
+                      "BLOOM",
+                      "TIGHT"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "canonical code (upper-cased) or an invented id, kept as spelled"
+                      },
+                      "intensity": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "decay": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 64,
+                        "description": "decay in bars; 0 = hold"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "intensity"
+                    ]
+                  }
+                ]
+              },
+              "line": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 140
+              }
+            }
+          },
+          "output": {
+            "description": "propose one asset or nothing, with an optional face state and line — the validated reply as a clean object (unknown keys dropped), or null: a null reply is dropped by the thinker and never reaches the stage",
+            "oneOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failureModes": [
+            "a malformed reply fails validation (validateReply returns null) and is dropped — it never reaches the stage",
+            "a proposal names an asset the cast cannot take: nothing is added"
+          ]
+        },
+        {
+          "id": "route-edit",
+          "source": {
+            "module": "curator/mindConduct.js",
+            "export": "validateRouteOp"
+          },
+          "note": "reply.route: one route-table edit per reply, landing on a phrase boundary",
+          "invocation": "reply",
+          "input": {
+            "type": "object",
+            "properties": {
+              "route": {
+                "description": "one route-table edit, carried on the same reply as the proposal",
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "enum": [
+                      "add",
+                      "remove",
+                      "retarget",
+                      "depth",
+                      "spectrum"
+                    ]
+                  },
+                  "input": {
+                    "type": "string",
+                    "description": "the route input the edit touches"
+                  },
+                  "target": {
+                    "type": "string",
+                    "description": "the route target (add / remove / depth)"
+                  },
+                  "from": {
+                    "type": "string",
+                    "description": "retarget: the target moved away from"
+                  },
+                  "to": {
+                    "type": "string",
+                    "description": "retarget: the target moved to (must differ from `from`)"
+                  },
+                  "depth": {
+                    "type": "number",
+                    "description": "add / depth: the route depth, bounded per target tier"
+                  },
+                  "key": {
+                    "enum": [
+                      "map",
+                      "scale",
+                      "displace",
+                      "colour"
+                    ],
+                    "description": "spectrum: which mark parameter moves"
+                  },
+                  "value": {
+                    "type": "number",
+                    "description": "spectrum: the parameter value, bounded per key"
+                  }
+                },
+                "required": [
+                  "op"
+                ]
+              }
+            }
+          },
+          "output": {
+            "description": "the validated edit (a clean op object), or no edit: an explicit null route is \"no edit\", never malformed",
+            "oneOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failureModes": [
+            "a malformed route op fails the WHOLE reply (validateRouteOp returns false) — the reply is dropped",
+            "the edit lands only on a phrase boundary, and only while audio is live",
+            "an edit that cannot apply (missing or duplicate pair, table at maxRoutes) changes nothing"
+          ]
+        }
+      ],
+      "verify": [
+        {
+          "id": "decision-publication",
+          "source": {
+            "module": "composition/eventBus.js",
+            "export": "Events"
+          },
+          "note": "every decision is published on mind:decision — the readback that an ask was answered and what was decided"
+        },
+        {
+          "id": "show-block-reread",
+          "source": {
+            "module": "curator/mindContext.js",
+            "export": "showOf"
+          },
+          "note": "a landed route edit is visible in the show block's routes on the next read"
+        },
+        {
+          "id": "persona-action-record",
+          "source": {
+            "module": "personas/personaActionRecord.mjs",
+            "export": "checkPersonaActionRecord"
+          },
+          "note": "landed adjustments are written into the take record with persona, parameter, before → after (#2362 slice 1)"
+        }
+      ],
+      "limits": {
+        "maxLine": 140,
+        "maxDecayBars": 64,
+        "canonicalStates": [
+          "FLOW",
+          "SEEDLING",
+          "UGLY",
+          "STUCK",
+          "BLOOM",
+          "TIGHT"
+        ],
+        "routeOps": [
+          "add",
+          "remove",
+          "retarget",
+          "depth",
+          "spectrum"
+        ],
+        "tierOps": {
+          "t1": [],
+          "t2": [
+            "depth"
+          ],
+          "t3": [
+            "depth",
+            "add",
+            "retarget",
+            "spectrum"
+          ],
+          "t4": [
+            "depth",
+            "add",
+            "retarget",
+            "remove",
+            "spectrum"
+          ]
+        },
+        "energyLevels": [
+          "low",
+          "mid",
+          "high"
+        ],
+        "spectrumParams": [
+          "map",
+          "scale",
+          "displace",
+          "colour"
+        ],
+        "maxRoutes": 16,
+        "davisMaxRoutes": 3,
+        "phraseBars": 4
+      },
+      "heads": [
+        {
+          "head": "persona-head",
+          "kind": "solo",
+          "consumer": {
+            "module": "personas/band.mjs",
+            "export": "stepBand"
+          },
+          "via": {
+            "module": "curator/tasteHead.js",
+            "export": "steeringHeads"
+          },
+          "note": "an earned-in solo head’s keep-probability weighs the soloist pick"
+        },
+        {
+          "head": "persona-head",
+          "kind": "trade",
+          "consumer": {
+            "module": "personas/band.mjs",
+            "export": "stepBand"
+          },
+          "via": {
+            "module": "curator/tasteHead.js",
+            "export": "steeringHeads"
+          },
+          "note": "an earned-in trade head’s probabilities become the answerer’s odds"
+        }
+      ]
+    },
+    {
+      "id": "lois",
+      "tier": 1,
+      "served": true,
+      "kind": "director",
+      "callsign": "COVER",
+      "record": "kc-persona/1",
+      "discover": {
+        "capabilities": [
+          "room-context",
+          "show-block",
+          "render-features",
+          "vision-readings",
+          "grudges"
+        ],
+        "commands": [
+          "critique",
+          "brake",
+          "judge-deal",
+          "poem-revision-request"
+        ],
+        "subSurfaces": [
+          {
+            "id": "heads",
+            "schema": "kc-head-consumption/1",
+            "note": "the head-consumption registry (Q6)"
+          }
+        ],
+        "channels": [
+          {
+            "name": "mind:req",
+            "kind": "bus",
+            "source": {
+              "module": "composition/eventBus.js",
+              "export": "Events"
+            }
+          },
+          {
+            "name": "mind:reply",
+            "kind": "bus",
+            "source": {
+              "module": "composition/eventBus.js",
+              "export": "Events"
+            }
+          },
+          {
+            "name": "mind:decision",
+            "kind": "bus",
+            "source": {
+              "module": "composition/eventBus.js",
+              "export": "Events"
+            }
+          },
+          {
+            "name": "mind:request",
+            "kind": "bus",
+            "source": {
+              "module": "composition/eventBus.js",
+              "export": "Events"
+            }
+          },
+          {
+            "name": "ollama:/api/chat",
+            "kind": "model",
+            "source": {
+              "module": "curator/megamindVoice.mjs",
+              "export": "askPersonaReply"
+            }
+          }
+        ]
+      },
+      "query": [
+        {
+          "id": "room-context",
+          "source": {
+            "module": "curator/mindContext.js",
+            "export": "buildContext"
+          },
+          "note": "the compact room summary every trio persona is asked against",
+          "output": {
+            "type": "object",
+            "description": "the compact room summary every trio persona is asked against (per-persona blocks, incl. the show block)"
+          }
+        },
+        {
+          "id": "show-block",
+          "source": {
+            "module": "curator/mindContext.js",
+            "export": "showOf"
+          },
+          "note": "flat bars and the standing show, for the flat read",
+          "output": {
+            "type": "object",
+            "description": "the standing show as the personas hear it",
+            "properties": {
+              "energy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bpm": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "onsets": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "silent": {
+                "type": "boolean"
+              },
+              "sinceBars": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "flatBars": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "brake": {
+                "type": "boolean",
+                "description": "present only while LOIS's brake stands on Davis"
+              },
+              "routes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "input": {
+                      "type": "string"
+                    },
+                    "target": {
+                      "type": "string"
+                    },
+                    "depth": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "input",
+                    "target",
+                    "depth"
+                  ]
+                }
+              },
+              "owned": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "artist-owned targets"
+              },
+              "spectrum": {
+                "type": "object",
+                "description": "the spectrum summary, when the trail holds a reading"
+              },
+              "marks": {
+                "type": "object",
+                "description": "how the stage marks listen, when present"
+              }
+            }
+          }
+        },
+        {
+          "id": "render-features",
+          "source": {
+            "module": "curator/loisJudge.mjs",
+            "export": "judgeRender"
+          },
+          "note": "render features / stats judged under LOIS_JUDGE_ID",
+          "output": {
+            "type": "object",
+            "description": "render features / stats for the render judge (the judge id is stated in limits)"
+          }
+        },
+        {
+          "id": "vision-readings",
+          "source": {
+            "module": "curator/megamindVision.mjs",
+            "export": "buildRenderJudgeRequest"
+          },
+          "note": "vision readings judged under VISION_JUDGE_ID (a judge id, not a decision head)",
+          "output": {
+            "type": "object",
+            "description": "vision readings for the vision judge (a judge id, not a decision head — stated in limits)"
+          }
+        },
+        {
+          "id": "grudges",
+          "source": {
+            "module": "curator/loisGrudge.mjs",
+            "export": "getLoisGrudges"
+          },
+          "note": "standings / grudges tallied from cuts",
+          "output": {
+            "type": "object",
+            "description": "the standings / grudges tallied from cuts"
+          }
+        }
+      ],
+      "act": [
+        {
+          "id": "critique",
+          "source": {
+            "module": "curator/mindContract.js",
+            "export": "validateReply"
+          },
+          "note": "reply.critique: one target with a small signed nudge, or none",
+          "invocation": "reply",
+          "input": {
+            "type": "object",
+            "properties": {
+              "critique": {
+                "description": "one target with a small signed nudge, or none",
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "target": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "delta": {
+                        "type": "number",
+                        "minimum": -0.25,
+                        "maximum": 0.25,
+                        "description": "the signed nudge; |delta| above the cap is malformed, never clamped"
+                      }
+                    },
+                    "required": [
+                      "target",
+                      "delta"
+                    ]
+                  }
+                ]
+              },
+              "state": {
+                "description": "a face state: a canonical code as a bare string, or an invented state object (shape-validated, never membership-validated)",
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "NOD",
+                      "VIBE",
+                      "BURN",
+                      "AWAY",
+                      "CUT"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "canonical code (upper-cased) or an invented id, kept as spelled"
+                      },
+                      "intensity": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "decay": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 64,
+                        "description": "decay in bars; 0 = hold"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "intensity"
+                    ]
+                  }
+                ]
+              },
+              "line": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 140
+              }
+            }
+          },
+          "output": {
+            "description": "one critique or none, with an optional face state and line — the validated reply as a clean object (unknown keys dropped), or null: a null reply is dropped by the thinker and never reaches the stage",
+            "oneOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failureModes": [
+            "a malformed reply fails validation (validateReply returns null) and is dropped — it never reaches the stage"
+          ]
+        },
+        {
+          "id": "brake",
+          "source": {
+            "module": "curator/mindConduct.js",
+            "export": "BRAKE_AT"
+          },
+          "note": "the brake on Davis: at BRAKE_AT he holds Davis to bold at most BRAKE_MAX, plus the one bolder reply (#2159)",
+          "invocation": "standing",
+          "input": {
+            "type": "object",
+            "description": "not an invoked command: the standing brake the conductor applies to Davis's replies under LOIS's flat call — this schema states what it acts on, and the bounds live in limits (brakeAt / brakeMax)",
+            "properties": {
+              "reply": {
+                "type": "object",
+                "description": "a Davis reply whose boldness is read against brakeAt"
+              }
+            }
+          },
+          "output": {
+            "type": "object",
+            "description": "the reply held to bold at most brakeMax — plus the one bolder reply the brake allows (#2159, reach fix 2)"
+          },
+          "failureModes": [
+            "the brake never widens a reply; beyond the one allowed bolder reply, boldness is held"
+          ]
+        },
+        {
+          "id": "judge-deal",
+          "source": {
+            "module": "curator/loisCut.mjs",
+            "export": "judgeDeal"
+          },
+          "note": "keep / pass judgment and the cut in the review loop (ranking: loisRank.rankLois)",
+          "invocation": "standing",
+          "input": {
+            "type": "object",
+            "description": "the dealt round under review in the review loop (the standing deal and its layout)"
+          },
+          "output": {
+            "type": "object",
+            "description": "a keep / pass judgment; a pass cuts the deal in the review loop"
+          },
+          "failureModes": [
+            "the judgment ranks and cuts deals; it never deals one itself"
+          ]
+        },
+        {
+          "id": "poem-revision-request",
+          "source": {
+            "module": "curator/fieldRevision.mjs",
+            "export": "judgeStandingPoem"
+          },
+          "note": "a revision REQUEST on a standing poem — LOIS requests, never writes",
+          "invocation": "standing",
+          "input": {
+            "type": "object",
+            "description": "a standing poem and the render read against it (empty-vs-crowded registers)"
+          },
+          "output": {
+            "type": "object",
+            "description": "a revision REQUEST on the standing poem — LOIS requests, never writes"
+          },
+          "failureModes": [
+            "a request is advisory only: the poem stands until its owner revises it — on type the personas only ever request (#2150/#2151 law)"
+          ]
+        }
+      ],
+      "verify": [
+        {
+          "id": "decision-publication",
+          "source": {
+            "module": "composition/eventBus.js",
+            "export": "Events"
+          },
+          "note": "every decision is published on mind:decision — the readback that an ask was answered and what was decided"
+        },
+        {
+          "id": "grudges-reread",
+          "source": {
+            "module": "curator/loisGrudge.mjs",
+            "export": "getLoisGrudges"
+          },
+          "note": "a landed cut moves the standings the grudges are tallied from"
+        },
+        {
+          "id": "persona-action-record",
+          "source": {
+            "module": "personas/personaActionRecord.mjs",
+            "export": "checkPersonaActionRecord"
+          },
+          "note": "landed adjustments are written into the take record with persona, parameter, before → after (#2362 slice 1)"
+        }
+      ],
+      "limits": {
+        "maxLine": 140,
+        "maxDecayBars": 64,
+        "canonicalStates": [
+          "NOD",
+          "VIBE",
+          "BURN",
+          "AWAY",
+          "CUT"
+        ],
+        "critiqueDeltaMax": 0.25,
+        "brakeAt": 0.5,
+        "brakeMax": 0.4,
+        "judgeId": "lois-render-v1",
+        "visionJudgeId": "lois-vision-v1"
+      },
+      "heads": [
+        {
+          "head": "persona-head",
+          "kind": "trade",
+          "consumer": {
+            "module": "personas/band.mjs",
+            "export": "stepBand"
+          },
+          "via": {
+            "module": "curator/tasteHead.js",
+            "export": "steeringHeads"
+          },
+          "note": "LOIS holds a trade head only — no solo, and her cut is a trade answer, not a cut head"
+        }
+      ]
+    },
+    {
+      "id": "queen",
+      "tier": 1,
+      "served": true,
+      "kind": "listener",
+      "callsign": null,
+      "record": "kc-persona/1",
+      "discover": {
+        "capabilities": [
+          "room-context",
+          "queen-head",
+          "queen-timing-features",
+          "keeps"
+        ],
+        "commands": [
+          "mood-reply",
+          "sway"
+        ],
+        "subSurfaces": [
+          {
+            "id": "heads",
+            "schema": "kc-head-consumption/1",
+            "note": "the head-consumption registry (Q6)"
+          }
+        ],
+        "channels": [
+          {
+            "name": "mind:req",
+            "kind": "bus",
+            "source": {
+              "module": "composition/eventBus.js",
+              "export": "Events"
+            }
+          },
+          {
+            "name": "mind:reply",
+            "kind": "bus",
+            "source": {
+              "module": "composition/eventBus.js",
+              "export": "Events"
+            }
+          },
+          {
+            "name": "mind:decision",
+            "kind": "bus",
+            "source": {
+              "module": "composition/eventBus.js",
+              "export": "Events"
+            }
+          },
+          {
+            "name": "ollama:/api/chat",
+            "kind": "model",
+            "source": {
+              "module": "curator/megamindVoice.mjs",
+              "export": "askPersonaReply"
+            }
+          }
+        ]
+      },
+      "query": [
+        {
+          "id": "room-context",
+          "source": {
+            "module": "curator/mindContext.js",
+            "export": "buildContext"
+          },
+          "note": "the mood heard in the room, from the same room summary",
+          "output": {
+            "type": "object",
+            "description": "the compact room summary every trio persona is asked against (per-persona blocks, incl. the show block)"
+          }
+        },
+        {
+          "id": "queen-head",
+          "source": {
+            "module": "curator/queenChannel.js",
+            "export": "readQueenHead"
+          },
+          "note": "the taste file’s queen head, read through the deniable channel — hidden bias only",
+          "output": {
+            "type": "object",
+            "description": "the taste file's queen head, read through the deniable channel — hidden bias only, never surfaced"
+          }
+        },
+        {
+          "id": "queen-timing-features",
+          "source": {
+            "module": "curator/queenTimingFeatures.mjs",
+            "export": "queenTimingFeatures"
+          },
+          "note": "timing features for her timing-inclination head",
+          "output": {
+            "type": "object",
+            "description": "timing features for her timing-inclination head (features version stated in the earn-in law)"
+          }
+        },
+        {
+          "id": "keeps",
+          "source": {
+            "module": "curator/queenLean.mjs",
+            "export": "swayBiases"
+          },
+          "note": "keep counts — no sway below MIN_KEEPS keeps",
+          "output": {
+            "type": "object",
+            "description": "keep counts — the standings her sway is tallied from (no sway below limits.minKeeps)"
+          }
+        }
+      ],
+      "act": [
+        {
+          "id": "mood-reply",
+          "source": {
+            "module": "curator/mindContract.js",
+            "export": "validateReply"
+          },
+          "note": "reply: one mood, plus optional gentle leans (wetness / evolve) — she never speaks, never sets a face, never asks the stage",
+          "invocation": "reply",
+          "input": {
+            "type": "object",
+            "properties": {
+              "mood": {
+                "enum": [
+                  "calm",
+                  "drive",
+                  "lift",
+                  "sparse",
+                  "shift",
+                  "weird"
+                ],
+                "description": "the mood heard in the room"
+              },
+              "lean": {
+                "type": "object",
+                "description": "optional gentle leans; only the listed keys are accepted",
+                "properties": {
+                  "wetness": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "evolve": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              }
+            },
+            "required": [
+              "mood"
+            ]
+          },
+          "output": {
+            "description": "one mood, plus the accepted leans — the validated reply as a clean object (unknown keys dropped), or null: a null reply is dropped by the thinker and never reaches the stage",
+            "oneOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failureModes": [
+            "a malformed reply fails validation (validateReply returns null) and is dropped — it never reaches the stage",
+            "she never speaks, never sets a face, never asks the stage — a reply shape that tries is malformed by construction"
+          ]
+        },
+        {
+          "id": "sway",
+          "source": {
+            "module": "curator/queenLean.mjs",
+            "export": "swayBiases"
+          },
+          "note": "bounded sways delivered as hidden bias only, never surfaced",
+          "invocation": "standing",
+          "input": {
+            "type": "object",
+            "description": "not an invoked command: the keep standings her leans are tallied from",
+            "properties": {
+              "keeps": {
+                "type": "object",
+                "description": "keep counts — no sway below limits.minKeeps keeps"
+              }
+            }
+          },
+          "output": {
+            "type": "object",
+            "description": "bounded sways delivered as hidden bias only, never surfaced"
+          },
+          "failureModes": [
+            "below minKeeps keeps there is no sway: the bias stays neutral"
+          ]
+        }
+      ],
+      "verify": [
+        {
+          "id": "decision-publication",
+          "source": {
+            "module": "composition/eventBus.js",
+            "export": "Events"
+          },
+          "note": "every decision is published on mind:decision — the readback that an ask was answered and what was decided"
+        },
+        {
+          "id": "queen-head-reread",
+          "source": {
+            "module": "curator/queenChannel.js",
+            "export": "readQueenHead"
+          },
+          "note": "the only readback she has: her head re-read through the deniable channel — she is never surfaced, so no surface-facing readback exists"
+        }
+      ],
+      "limits": {
+        "moods": [
+          "calm",
+          "drive",
+          "lift",
+          "sparse",
+          "shift",
+          "weird"
+        ],
+        "leanKeys": [
+          "wetness",
+          "evolve"
+        ],
+        "minKeeps": 8,
+        "canonicalStates": [],
+        "surfaceFacing": false
+      },
+      "heads": [
+        {
+          "head": "queen-timing",
+          "kind": "timing",
+          "consumer": {
+            "module": "curator/director.js",
+            "export": "bandTimingStep"
+          },
+          "via": {
+            "module": "curator/tasteHead.js",
+            "export": "queenTimingInclination"
+          },
+          "note": "her earned-in timing inclination scales the band-timing lean’s size, never its content"
+        },
+        {
+          "head": "queen-head",
+          "kind": "inclination",
+          "consumer": {
+            "module": "curator/queenChannel.js",
+            "export": "readQueenHead"
+          },
+          "via": {
+            "module": "curator/queenChannel.js",
+            "export": "isLive"
+          },
+          "note": "the third head, read only through the deniable channel; hidden bias only, never surfaced"
+        },
+        {
+          "head": "shared-taste",
+          "kind": "ranking",
+          "consumer": {
+            "module": "state/slices/davisSlice.js",
+            "export": "fillStage"
+          },
+          "via": {
+            "module": "curator/tasteHead.js",
+            "export": "scoreLayout"
+          },
+          "note": "the Queen’s ranking door in the shelf fill (the code’s own words): a usable main head orders the fill’s keeps — scores order, they never gate or deal"
+        }
+      ]
+    },
+    {
+      "id": "governor",
+      "tier": 2,
+      "served": false,
+      "documented": true,
+      "kind": "governor",
+      "callsign": null,
+      "record": "kc-persona/1",
+      "discover": {
+        "capabilities": [],
+        "commands": [],
+        "subSurfaces": [],
+        "channels": []
+      },
+      "query": [],
+      "act": [],
+      "verify": [],
+      "heads": [],
+      "note": "side quest, only when ordered (Q3) — documented here, not served"
+    },
+    {
+      "id": "taste",
+      "tier": 2,
+      "served": false,
+      "documented": true,
+      "kind": "judge",
+      "callsign": "TASTE",
+      "record": "kc-persona/1",
+      "discover": {
+        "capabilities": [],
+        "commands": [],
+        "subSurfaces": [],
+        "channels": []
+      },
+      "query": [],
+      "act": [],
+      "verify": [],
+      "heads": [],
+      "note": "side quest, only when ordered (Q3) — documented here, not served"
+    },
+    {
+      "id": "reas",
+      "tier": 2,
+      "served": false,
+      "documented": true,
+      "kind": "voice",
+      "callsign": "PROCESS FIELD",
+      "record": "kc-persona/1",
+      "discover": {
+        "capabilities": [],
+        "commands": [],
+        "subSurfaces": [],
+        "channels": []
+      },
+      "query": [],
+      "act": [],
+      "verify": [],
+      "heads": [],
+      "note": "side quest, only when ordered (Q3) — documented here, not served"
+    },
+    {
+      "id": "curator",
+      "tier": 3,
+      "served": false,
+      "documented": true,
+      "kind": null,
+      "callsign": null,
+      "record": null,
+      "discover": {
+        "capabilities": [],
+        "commands": [],
+        "subSurfaces": [],
+        "channels": []
+      },
+      "query": [],
+      "act": [],
+      "verify": [],
+      "heads": [],
+      "note": "side quest, later, verbs-as-tools not chat (Q3) — documented here, not served"
+    },
+    {
+      "id": "kinetic",
+      "tier": 3,
+      "served": false,
+      "documented": true,
+      "kind": null,
+      "callsign": null,
+      "record": null,
+      "discover": {
+        "capabilities": [],
+        "commands": [],
+        "subSurfaces": [],
+        "channels": []
+      },
+      "query": [],
+      "act": [],
+      "verify": [],
+      "heads": [],
+      "note": "side quest, later, verbs-as-tools not chat (Q3) — documented here, not served"
+    }
+  ]
+}
