@@ -75,13 +75,9 @@ ok(() => {
 // 2. a near-full arc whose rounded endpoints coincide is not lost: r = 1, a1 = 359.9 used to draw nothing
 ok(() => {
   const svg = renderRebuild([arc({ r: 1, a0: 0, a1: 359.9, w: 1 })]);
-  assert.equal(svg.split('<path').length - 1, 2, 'two half-arcs');
-  assert.match(svg, /d="M51 50A1 1 0 0 1 49 50"/);
-  assert.match(svg, /d="M49 50A1 1 0 0 1 51 50"/);
-  const rev = renderRebuild([arc({ r: 1, a0: 0, a1: -359.9, w: 1 })]);
-  assert.match(rev, /d="M51 50A1 1 0 0 0 49 50"/, 'a negative sweep keeps its direction');
-  // the same with a start that is not on an axis, and with a dash
-  assert.equal(renderRebuild([arc({ r: 1, a0: 33, a1: 33 + 359.5, w: 1 })]).split('<path').length - 1, 2);
+  assert.equal(svg.split('<path').length - 1, 1, 'one path, with endpoints that do not coincide');
+  const g = arcGeometry(svg);
+  assert.ok(Math.hypot(g.ex - g.sx, g.ey - g.sy) > 1e-4, 'the endpoints are told apart');
   // an ordinary arc, even a big one, is still a single path with the large-arc flag, byte for byte
   assert.equal(
     renderRebuild([arc({ a0: 0, a1: 270 })]),
@@ -155,6 +151,27 @@ ok(() => {
     'translucent (stroke-opacity): tight',
   );
   assert.equal(kinds(octagon(`${S} fill-opacity="0.5"`)).includes('dot'), false, 'translucent (fill-opacity): tight');
+  // strict: a real dash that only overflows the cap is still dashed; alpha in the colour and percentages count
+  const longDash = 'stroke-dasharray="0.001 0.001"';
+  assert.equal(kinds(octagon(`${S} ${longDash}`)).includes('dot'), false, 'an overflowing dash is not solid');
+  for (const alpha of [
+    'stroke="#0008" stroke-width="6"',
+    'stroke="#00000080" stroke-width="6"',
+    'stroke="rgba(0,0,0,0.5)" stroke-width="6"',
+    'stroke="rgb(0 0 0 / 50%)" stroke-width="6"',
+    'stroke="transparent" stroke-width="6"',
+  ])
+    assert.equal(kinds(octagon(alpha)).includes('dot'), false, alpha);
+  for (const pct of ['stroke-opacity="50%"', 'opacity="50%"', 'fill-opacity="50%"', 'stroke-opacity="0.5"'])
+    assert.equal(kinds(octagon(`${S} ${pct}`)).includes('dot'), false, pct);
+  for (const solid of [
+    'stroke="#000" stroke-width="6"',
+    'stroke="#000f" stroke-width="6"',
+    'stroke="#000000ff" stroke-width="6"',
+    'stroke="rgba(0,0,0,1)" stroke-width="6"',
+    'stroke="red" stroke-width="6" stroke-opacity="100%"',
+  ])
+    assert.equal(kinds(octagon(solid)).includes('dot'), true, solid);
   assert.equal(kinds(octagon(`${S} stroke-dasharray="none"`)).includes('dot'), true, 'dasharray none is solid');
   assert.equal(kinds(octagon(`${S} stroke-dasharray="0 0"`)).includes('dot'), true, 'an all-zero dasharray is solid');
 });
@@ -296,38 +313,71 @@ ok(() => {
   }
 });
 
-// 9. a full-turn dashed arc is two half-arcs from a0; its direction and phase are kept
+// 9. a full-turn dashed arc is one circle rotated to start at a0 (mirrored for a negative sweep): direction and phase kept
 ok(() => {
   const full = (over) => renderRebuild([arc({ a0: 0, a1: 360, dash: [5], ...over })]);
-  const a = full({});
-  assert.equal(a.split('<path').length - 1, 2);
-  assert.match(a, /d="M80 50A30 30 0 0 1 20 50"/, 'first half runs from a0 clockwise');
-  assert.match(a, /d="M20 50A30 30 0 0 1 80 50"[^>]*stroke-dashoffset="4\.248"/, 'second half carries on the phase');
-  // reversed: counterclockwise from a0
-  const b = full({ a1: -360 });
-  assert.match(b, /d="M80 50A30 30 0 0 0 20 50"/);
-  assert.match(b, /d="M20 50A30 30 0 0 0 80 50"/);
-  // from another a0: the dashes start there, not at 3 o'clock
-  const c = full({ a0: 90, a1: 450 });
-  assert.match(c, /d="M50 80A30 30 0 0 1 50 20"/);
-  assert.match(c, /d="M50 20A30 30 0 0 1 50 80"/);
-  // the phase: half = 94.248 along; pattern [5,3] repeats at 8, so the offset is 94.248 mod 8 = 6.248
-  assert.match(full({ dash: [5, 3] }), /stroke-dashoffset="6\.248"/);
-  // [5] is odd, so it repeats at 10: 94.248 mod 10 = 4.248 (the first case above)
-  // opacity sits on a group, once, so the halves do not double up
-  const d = full({ o: 0.5, cap: 'round' });
-  assert.match(d, /^<g opacity="0.5"><path .*<\/path>|^<g opacity="0.5"><path .*\/><path .*\/><\/g>$/);
-  assert.equal(d.split('opacity').length - 1, 1);
-  // a solid full turn is unchanged: one circle
   assert.equal(
-    renderRebuild([arc({ a0: 0, a1: 360 })]),
-    '<circle cx="50" cy="50" r="30" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="butt"/>',
+    full({}),
+    '<circle cx="50" cy="50" r="30" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="butt" stroke-dasharray="5"/>',
+    'a0 = 0 clockwise: SVG already dashes a circle that way',
   );
-  // a dashed arc that is not a full turn is unchanged
+  assert.match(full({ a0: 37, a1: 397 }), /^<circle [^>]*transform="rotate\(37 50 50\)"/, 'starts at a0');
+  assert.match(
+    full({ a0: 37, a1: -323 }),
+    /transform="rotate\(37 50 50\) translate\(50 50\) scale\(1 -1\) translate\(-50 -50\)"/,
+    'a negative sweep mirrors it first, then starts at a0',
+  );
+  assert.match(full({ a0: 0, a1: -360 }), /scale\(1 -1\)/);
+  assert.equal(full({ o: 0.5 }).split('opacity').length - 1, 1);
+  assert.equal(
+    renderRebuild([arc({ a0: 37, a1: 397 })]),
+    '<circle cx="50" cy="50" r="30" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="butt"/>',
+    'a solid full turn is the plain circle whatever a0 is',
+  );
   assert.equal(
     renderRebuild([arc({ dash: [2.5, 1] })]),
     '<path d="M80 50A30 30 0 0 1 50 80" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="butt" stroke-dasharray="2.5 1"/>',
+    'a dashed arc that is not a full turn is unchanged',
   );
+});
+
+// B1 (QA): near-full and full-turn arcs are true circles. Read the geometry back out of the markup: every SVG arc's
+// radius is r and its implied centre is (x, y), for off-axis starts and both directions.
+function arcGeometry(svg) {
+  const m = /M(-?[\d.e-]+) (-?[\d.e-]+)A([\d.e-]+) ([\d.e-]+) 0 ([01]) ([01]) (-?[\d.e-]+) (-?[\d.e-]+)/.exec(svg);
+  const [sx, sy, rx, , large, sweep, ex, ey] = m.slice(1).map(Number);
+  // the centre of the circle of radius rx through both endpoints on the side the flags pick
+  const dx = ex - sx;
+  const dy = ey - sy;
+  const d = Math.hypot(dx, dy);
+  const h = Math.sqrt(Math.max(0, rx * rx - (d / 2) ** 2));
+  const side = large === sweep ? 1 : -1; // SVG: the centre is to the left of travel when large === sweep
+  const cx = (sx + ex) / 2 + (side * h * dy) / d;
+  const cy = (sy + ey) / 2 - (side * h * dx) / d;
+  return { sx, sy, ex, ey, rx, cx, cy };
+}
+ok(() => {
+  for (const r of [1, 10, 30, 100])
+    for (const a0 of [37, 123, 271, -45])
+      for (const dir of [1, -1])
+        for (const turn of [359.9, 359.5, 350, 335, 300, 270]) {
+          const svg = renderRebuild([arc({ x: 50, y: 50, r, a0, a1: a0 + dir * turn, w: 1 })]);
+          assert.equal(svg.split('<path').length - 1, 1, `r${r} a0 ${a0} ${dir * turn}`);
+          const g = arcGeometry(svg);
+          assert.ok(Math.abs(g.rx - r) < 1e-9, 'radius');
+          assert.ok(
+            Math.hypot(g.cx - 50, g.cy - 50) < 0.02,
+            `r${r} a0 ${a0} sweep ${dir * turn}: centre (${g.cx}, ${g.cy}) is not (50, 50)`,
+          );
+        }
+  // full turns: a circle element at (x, y, r) under a rotation about the centre, so it cannot pinch
+  for (const r of [1, 10, 30, 100])
+    for (const a0 of [37, 123, 271, -45])
+      for (const dir of [1, -1]) {
+        const svg = renderRebuild([arc({ x: 50, y: 50, r, a0, a1: a0 + dir * 360, w: 1, dash: [5, 3] })]);
+        assert.match(svg, new RegExp(`^<circle cx="50" cy="50" r="${r}" transform="rotate\\(${a0} 50 50\\)`));
+        assert.equal(svg.includes('<path'), false);
+      }
 });
 
 // 10. dashPlan: no Math.min(...spread), so a 200k-entry dasharray no longer overflows the stack

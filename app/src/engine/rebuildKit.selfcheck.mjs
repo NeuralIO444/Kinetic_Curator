@@ -161,9 +161,8 @@ ok(() => {
   );
   assert.equal(
     renderRebuild([arc({ a0: 0, a1: 360, dash: [5] })]),
-    '<path d="M80 50A30 30 0 0 1 20 50" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="butt" stroke-dasharray="5"/>' +
-      '<path d="M20 50A30 30 0 0 1 80 50" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="butt" stroke-dasharray="5" stroke-dashoffset="4.248"/>',
-    'a dashed full-turn arc is two half-arcs from a0 (#2646)',
+    '<circle cx="50" cy="50" r="30" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="butt" stroke-dasharray="5"/>',
+    'a dashed full-turn arc from a0 = 0 is the plain dashed circle (#2646: other a0 rotate it, see rebuildHarden)',
   );
   assert.deepEqual(clean(ring({ dash: [4, 3] })), ring({ dash: [4, 3] }));
   assert.deepEqual(clean(arc({ dash: [0, 5] })), arc({ dash: [0, 5] }), 'a zero entry is fine beside a real one');

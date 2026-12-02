@@ -798,6 +798,43 @@ const pathLength = (pts) => {
   for (let i = 0; i + 1 < pts.length; i++) L += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
   return L;
 };
+
+// A stroke that hides a fill deviation under it: solid (no dasharray that could draw, however many dashes it needs) and
+// fully opaque (opacity, fill-opacity, stroke-opacity all exactly 1, as numbers or percentages, and a colour with no alpha).
+const alphaOf = (v) => {
+  if (v === undefined) return 1;
+  const t = String(v).trim();
+  const n = parseFloat(t);
+  return /^[+-]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?%$/i.test(t)
+    ? n / 100
+    : /^[+-]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t)
+      ? n
+      : NaN;
+};
+const opaqueColour = (v) => {
+  const t = String(v ?? '').trim();
+  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t) || /^#[0-9a-f]{3}f$/i.test(t) || /^#[0-9a-f]{6}ff$/i.test(t)) return true;
+  if (/^(rgb|hsl)a?\(/i.test(t))
+    return !/[/]/.test(t) && (/^(rgb|hsl)\(/i.test(t) ? t.split(',').length <= 3 : /,\s*1(\.0*)?\s*\)$/.test(t));
+  return /^(var\(--[\w-]+\)|[a-z]+)$/i.test(t) && !/^(transparent|none)$/i.test(t);
+};
+function solidOpaqueStroke(st) {
+  const raw = (st['stroke-dasharray'] ?? '').trim();
+  const dash =
+    raw === '' || raw === 'none'
+      ? []
+      : raw
+          .split(/[\s,]+/)
+          .filter(Boolean)
+          .map(Number);
+  // SVG draws a list solid when it is empty or sums to zero; an invalid one is ignored (also solid)
+  const solid = !dash.length || dash.some((d) => !Number.isFinite(d) || d < 0) || dash.every((d) => d === 0);
+  return (
+    solid &&
+    opaqueColour(st.stroke) &&
+    [st.opacity, st['fill-opacity'], st['stroke-opacity']].every((v) => alphaOf(v) === 1)
+  );
+}
 export function decomposeSvg(svg, { tol = 0.6 } = {}) {
   const pieces = [];
   if (typeof svg !== 'string') return pieces;
@@ -977,11 +1014,7 @@ export function decomposeSvg(svg, { tol = 0.6 } = {}) {
           const oldTris = triangulate(simplify(triPts, tol * 0.5));
           // a stroke over the outline hides a fill deviation up to half its width, but only a solid, opaque one:
           // a dashed or translucent stroke lets the deviation show through its gaps
-          const hidden =
-            stroke &&
-            op >= 1 &&
-            num(st['stroke-opacity'], 1) >= 1 &&
-            !dashPlan(st['stroke-dasharray'], sc, pathLength(pts), room);
+          const hidden = stroke && solidOpaqueStroke(st);
           const fit = fitFill(
             poly,
             fill,

@@ -202,30 +202,34 @@ function renderPetal(p, c, o) {
 }
 
 const FULL_TURN = 359.99; // degrees: a sweep this big or more is a full turn
-const NEAR_FULL_CHORD = 0.05; // box units: past 180 degrees, endpoints this close (after rounding) cannot define an arc
+const CENTRE_TOL = 0.02; // box units: how far rounding an arc's ends may move the circle's centre
+// How far the centre of the circle an SVG arc draws (radius r, the large-arc and sweep flags, these endpoints) is from
+// (p.x, p.y). Infinity when the endpoints coincide or sit too far apart for radius r.
+function centreOff(p, sx, sy, ex, ey) {
+  const dx = ex - sx;
+  const dy = ey - sy;
+  const d = Math.hypot(dx, dy);
+  if (!(d > 0) || d > 2 * p.r) return Infinity;
+  const h = Math.sqrt(p.r * p.r - (d * d) / 4);
+  const large = Math.abs(p.a1 - p.a0) > 180 ? 1 : 0;
+  const side = large === (p.a1 > p.a0 ? 1 : 0) ? 1 : -1; // the centre is left of travel when large === sweep
+  const cx = (sx + ex) / 2 + (side * h * dy) / d;
+  const cy = (sy + ey) / 2 - (side * h * dx) / d;
+  return Math.hypot(cx - p.x, cy - p.y);
+}
+const r6 = (n) => Math.round(n * 1e6) / 1e6;
 
-// A dash pattern's repeat length: an odd-length list is drawn twice over, so it repeats at double its sum.
-const dashPeriod = (dash) => dash.reduce((a, b) => a + b, 0) * (dash.length % 2 ? 2 : 1);
-
-// A near-full or full-turn arc as two half-arcs from a0, each at most 180 degrees, so each one's endpoints are far
-// apart and the circle cannot vanish. Direction follows the sign of the sweep. The second half starts its dash pattern
-// where the first left off (stroke-dashoffset), so the phase runs on unbroken from a0. Opacity sits on a group so the
-// two halves never double up where their caps meet.
-function renderArcHalves(p, c, o) {
-  const rad = Math.PI / 180;
-  const sweep = p.a1 - p.a0;
-  const at = (a) => [r2(p.x + p.r * Math.cos(a * rad)), r2(p.y + p.r * Math.sin(a * rad))];
-  const [sx, sy] = at(p.a0);
-  const [mx, my] = at(p.a0 + sweep / 2);
-  const [ex, ey] = at(p.a1);
-  const f = sweep > 0 ? 1 : 0;
-  const head = (extra) =>
-    `fill="none" stroke="${c}" stroke-width="${p.w}" stroke-linecap="${p.cap}"${dashAttr(p)}${extra}/>`;
-  const half = Math.round((((Math.abs(sweep) / 2) * rad * p.r) % (p.dash ? dashPeriod(p.dash) : 1)) * 1000) / 1000;
-  const off = p.dash && half ? ` stroke-dashoffset="${half}"` : '';
-  const a = `<path d="M${sx} ${sy}A${p.r} ${p.r} 0 0 ${f} ${mx} ${my}" ${head('')}`;
-  const b = `<path d="M${mx} ${my}A${p.r} ${p.r} 0 0 ${f} ${ex} ${ey}" ${head(off)}`;
-  return o ? `<g${o}>${a}${b}</g>` : a + b;
+// A full turn as a circle that starts at a0 and runs the way the sweep runs. SVG dashes a circle from 3 o'clock
+// clockwise, so rotating it by a0 moves the start there, and a negative sweep mirrors it first (about the horizontal
+// through the centre), so the dashes run counterclockwise. It is one true circle (no endpoints to round, so nothing
+// can pinch) and the dash phase needs no offset. A solid full turn from a0 = 0 is the plain circle.
+function renderFullTurn(p, c, o) {
+  const back = p.a1 < p.a0;
+  const rot = p.a0 % 360;
+  let t = '';
+  if (back) t = `rotate(${rot} ${p.x} ${p.y}) translate(${p.x} ${p.y}) scale(1 -1) translate(${-p.x} ${-p.y})`;
+  else if (rot) t = `rotate(${rot} ${p.x} ${p.y})`;
+  return `<circle cx="${p.x}" cy="${p.y}" r="${p.r}"${t ? ` transform="${t}"` : ''} fill="none" stroke="${c}" stroke-width="${p.w}" stroke-linecap="${p.cap}"${dashAttr(p)}${o}/>`;
 }
 
 function renderArc(p, c, o) {
@@ -233,18 +237,25 @@ function renderArc(p, c, o) {
   const cap = ` stroke-linecap="${p.cap}"${dashAttr(p)}`;
   const head = `fill="none" stroke="${c}" stroke-width="${p.w}"${cap}${o}/>`;
   if (Math.abs(sweep) >= FULL_TURN) {
-    // solid: a circle. dashed: two half-arcs, so the dashes start at a0 and run the way the sweep runs
-    return p.dash ? renderArcHalves(p, c, o) : `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" ${head}`;
+    // a solid full turn is the plain circle, whatever a0 is; a dashed one needs its start and direction
+    return p.dash ? renderFullTurn(p, c, o) : `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" ${head}`;
   }
-  const rad = Math.PI / 180;
-  const sx = r2(p.x + p.r * Math.cos(p.a0 * rad));
-  const sy = r2(p.y + p.r * Math.sin(p.a0 * rad));
-  const ex = r2(p.x + p.r * Math.cos(p.a1 * rad));
-  const ey = r2(p.y + p.r * Math.sin(p.a1 * rad));
   if (!(Math.abs(sweep) > 1e-4)) return '';
-  // a near-full arc whose rounded endpoints (almost) coincide draws nothing as one SVG arc: split it in two
-  if (Math.abs(sweep) > 180 && Math.hypot(ex - sx, ey - sy) < NEAR_FULL_CHORD) return renderArcHalves(p, c, o);
-  return `<path d="M${sx} ${sy}A${p.r} ${p.r} 0 ${Math.abs(sweep) > 180 ? 1 : 0} ${sweep > 0 ? 1 : 0} ${ex} ${ey}" ${head}`;
+  const rad = Math.PI / 180;
+  const ex0 = p.x + p.r * Math.cos(p.a1 * rad);
+  const ey0 = p.y + p.r * Math.sin(p.a1 * rad);
+  const sx0 = p.x + p.r * Math.cos(p.a0 * rad);
+  const sy0 = p.y + p.r * Math.sin(p.a0 * rad);
+  // a near-full arc has its endpoints close together. Rounded to 0.01 they can coincide (the arc vanishes) or tilt the
+  // chord so the centre the renderer derives slides off (x, y) and the circle pinches. Where the rounded ends would
+  // move the centre more than CENTRE_TOL, the endpoints keep six decimals instead; every other arc keeps its bytes.
+  const sx = r2(sx0);
+  const sy = r2(sy0);
+  const ex = r2(ex0);
+  const ey = r2(ey0);
+  const fine = Math.abs(sweep) > 180 && centreOff(p, sx, sy, ex, ey) > CENTRE_TOL;
+  const q = fine ? r6 : r2;
+  return `<path d="M${q(sx0)} ${q(sy0)}A${p.r} ${p.r} 0 ${Math.abs(sweep) > 180 ? 1 : 0} ${sweep > 0 ? 1 : 0} ${q(ex0)} ${q(ey0)}" ${head}`;
 }
 
 /**
