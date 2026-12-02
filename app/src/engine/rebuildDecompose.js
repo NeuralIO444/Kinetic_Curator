@@ -88,7 +88,11 @@ const paintOf = (v) =>
 const num = (v, d = 0) => (v === undefined ? d : parseFloat(v));
 
 // ---------- path flattening ----------
-function flattenPath(d) {
+// Elliptical-arc flattening step. The fits (dot / oval / petal / arc) want a fine outline, 5 degrees; the triangle
+// fallback does not, and gets 15 degrees (what B1 used) so a curvy fill is not triangulated into more pieces.
+const ARC_STEP_FIT = Math.PI / 36;
+const ARC_STEP_TRI = Math.PI / 12;
+function flattenPath(d, arcStep = ARC_STEP_FIT) {
   const toks = [...d.matchAll(/[A-Za-z]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi)].map((m) => m[0]);
   let i = 0,
     cmd = null,
@@ -211,7 +215,7 @@ function flattenPath(d) {
         sweep = nx(),
         x2 = nx() + ox,
         y2 = nx() + oy;
-      for (const [px, py] of arcPoints(x, y, rx0, ry0, rot, large, sweep, x2, y2)) push(px, py);
+      for (const [px, py] of arcPoints(x, y, rx0, ry0, rot, large, sweep, x2, y2, arcStep)) push(px, py);
       x = x2;
       y = y2;
       lcx = lqx = null;
@@ -221,7 +225,7 @@ function flattenPath(d) {
   }
   return subs.filter((s) => s.pts.length >= 2);
 }
-function arcPoints(x1, y1, rx, ry, phi, fa, fs, x2, y2) {
+function arcPoints(x1, y1, rx, ry, phi, fa, fs, x2, y2, step) {
   if (!rx || !ry) return [[x2, y2]];
   const p = (phi * Math.PI) / 180,
     cp = Math.cos(p),
@@ -250,7 +254,7 @@ function arcPoints(x1, y1, rx, ry, phi, fa, fs, x2, y2) {
   let dt = ang((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
   if (!fs && dt > 0) dt -= 2 * Math.PI;
   if (fs && dt < 0) dt += 2 * Math.PI;
-  const n = Math.max(4, Math.ceil(Math.abs(dt) / (Math.PI / 36))),
+  const n = Math.max(4, Math.ceil(Math.abs(dt) / step)),
     out = [];
   for (let k = 1; k <= n; k++) {
     const t = t1 + (dt * k) / n;
@@ -342,6 +346,7 @@ const r2 = (n) => Math.round(n * 100) / 100;
 // the dash bounds sanitizeRebuild accepts (REBUILD_DASH_MAX_* in ./rebuild.js; this module stays import-free)
 const DASH_MAX_ENTRIES = 8;
 const DASH_MAX_VALUE = 100;
+const DASH_MIN_ON = 0.01; // sanitizeRebuild keeps a dash only when at least one entry is above this
 const r3 = (n) => Math.round(n * 1000) / 1000; // arc angles, in degrees
 
 // ---------- B2 (#2631): fits. Everything below is bounded: a work budget per decomposeSvg call, a point cap per
@@ -353,6 +358,7 @@ const FIT = {
   maxPts: 1500, // subpaths with more points keep the B1 path (no fit)
   ops: 2e7, // distance-test budget per call
   maxDashes: 4096, // dash pieces per element; past it the stroke draws solid
+  maxPieces: 1024, // pieces per decomposeSvg call; past it the rest of the mark is dropped
 };
 const D2R = Math.PI / 180;
 
@@ -743,8 +749,17 @@ function dashPlan(raw, sc, length, room) {
     .map(Number);
   if (!dash.length || !dash.every((d) => Number.isFinite(d) && d >= 0) || !dash.some((d) => d * sc > 1e-3)) return null;
   if (!Number.isFinite(length) || !(sc > 0)) return null;
-  const minOn = Math.min(...dash.filter((d) => d > 0)) * sc;
-  if (!(length / minOn <= room)) return null;
+  let minOn = Infinity; // a loop, not Math.min(...spread): a 200k-entry list overflows the stack
+  let sum = 0;
+  for (const d of dash) {
+    if (d > 0 && d < minOn) minOn = d;
+    sum += d;
+  }
+  if (!(length / (minOn * sc) <= room)) return null;
+  // Every entry is a step of the walk, a zero-length one included: `0 0 0 0 0 0 0 0 0 1` costs ten steps a period. The
+  // walk takes length / period periods, so its step count is bounded here, not only its count of non-zero dashes.
+  const period = (dash.length % 2 ? 2 : 1) * sum * sc;
+  if (!((length / period) * dash.length <= room)) return null;
   return dash.map((d) => d * sc);
 }
 // Walk a polyline laying out the pattern; each "on" stretch comes back as its own polyline. Bounded by `room`.
@@ -788,6 +803,7 @@ export function decomposeSvg(svg, { tol = 0.6 } = {}) {
   if (typeof svg !== 'string') return pieces;
   const budget = { ops: FIT.ops };
   for (const { tag, a, st, m } of elements(svg)) {
+    if (pieces.length >= FIT.maxPieces) break;
     let room = FIT.maxDashes; // dash pieces this element may still draw
     const fill = paintOf(st.fill),
       stroke = paintOf(st.stroke),
@@ -810,7 +826,11 @@ export function decomposeSvg(svg, { tol = 0.6 } = {}) {
       // a dash pattern only draws when it is finite, non-negative and not tiny, and the ring is finite and would
       // need at most FIT.maxDashes dashes — anything else (negative, NaN, a huge r) would never finish walking it
       const dashes = stroke && round ? dashPlan(st['stroke-dasharray'], sc, 2 * Math.PI * rx, room) : null;
-      if (dashes && dashes.length <= DASH_MAX_ENTRIES && dashes.every((d) => d <= DASH_MAX_VALUE)) {
+      const ringDash = dashes ? dashes.map(r3) : null; // what the record would hold, rounded
+      // one ring piece when the field fits: at most 8 entries, each 0-100. The sanitizer also wants one entry above 0.01;
+      // a pattern finer than that is sub-pixel (it reads as a solid stroke), so the ring is emitted solid, as the
+      // sanitizer would leave it, rather than as thousands of specks.
+      if (ringDash && ringDash.length <= DASH_MAX_ENTRIES && ringDash.every((d) => d <= DASH_MAX_VALUE)) {
         // one dashed ring: SVG dashes a circle from 3 o'clock clockwise, which is where the kit's dashed ring starts,
         // so the pattern needs no offset (no asset sets stroke-dashoffset). Butt caps, as the per-dash arcs had.
         pieces.push({
@@ -819,7 +839,7 @@ export function decomposeSvg(svg, { tol = 0.6 } = {}) {
           y: r2(cy),
           r: r2(rx),
           w: r2(w),
-          dash: dashes.map(r3),
+          ...(ringDash.some((d) => d > DASH_MIN_ON) ? { dash: ringDash } : {}),
           ink: stroke,
           ...base,
         });
@@ -929,8 +949,11 @@ export function decomposeSvg(svg, { tol = 0.6 } = {}) {
       }
     } else if (tag === 'path' || tag === 'polygon' || tag === 'polyline') {
       let subs;
-      if (tag === 'path') subs = flattenPath(a.d || '');
-      else {
+      let subsTri; // the same subpaths flattened coarsely, for the triangle fallback only
+      if (tag === 'path') {
+        subs = flattenPath(a.d || '');
+        subsTri = /[Aa]/.test(a.d || '') ? flattenPath(a.d || '', ARC_STEP_TRI) : subs;
+      } else {
         const n = (a.points || '')
           .split(/[\s,]+/)
           .filter(Boolean)
@@ -938,22 +961,33 @@ export function decomposeSvg(svg, { tol = 0.6 } = {}) {
         const pts = [];
         for (let i = 0; i + 1 < n.length; i += 2) pts.push([n[i], n[i + 1]]);
         if (tag === 'polygon' && pts.length) pts.push(pts[0]);
-        subs = [{ pts, closed: tag === 'polygon' }];
+        subs = subsTri = [{ pts, closed: tag === 'polygon' }];
       }
-      for (const s of subs) {
+      for (let si = 0; si < subs.length; si++) {
+        if (pieces.length >= FIT.maxPieces) break;
+        const s = subs[si];
         const pts = s.pts.map(([x, y]) => ap(m, x, y));
         if (fill && pts.length >= 3) {
           const poly =
             pts.length > 3 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 1e-6
               ? pts.slice(0, -1)
               : pts;
-          const oldTris = triangulate(simplify(pts, tol * 0.5));
+          // the triangle fallback (and the count a fit must beat) comes from the coarse outline: 15 degree arcs
+          const triPts = subsTri === subs ? pts : subsTri[si].pts.map(([x, y]) => ap(m, x, y));
+          const oldTris = triangulate(simplify(triPts, tol * 0.5));
+          // a stroke over the outline hides a fill deviation up to half its width, but only a solid, opaque one:
+          // a dashed or translucent stroke lets the deviation show through its gaps
+          const hidden =
+            stroke &&
+            op >= 1 &&
+            num(st['stroke-opacity'], 1) >= 1 &&
+            !dashPlan(st['stroke-dasharray'], sc, pathLength(pts), room);
           const fit = fitFill(
             poly,
             fill,
             base,
             budget,
-            stroke ? Math.max(FIT.fillTol, w / 2 - 0.05) : FIT.fillTol,
+            hidden ? Math.max(FIT.fillTol, w / 2 - 0.05) : FIT.fillTol,
             oldTris.length,
           );
           if (fit) pieces.push(...fit);
@@ -971,5 +1005,6 @@ export function decomposeSvg(svg, { tol = 0.6 } = {}) {
       }
     }
   }
+  if (pieces.length > FIT.maxPieces) pieces.length = FIT.maxPieces;
   return pieces;
 }
