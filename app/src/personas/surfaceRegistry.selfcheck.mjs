@@ -3,8 +3,9 @@
 // Pins the slice's contract (spec Q1–Q3, Q6, ruled 2026-11-23):
 //   A  the surface registry is exactly the Tier 1 trio, every entry sourced against the real module
 //      it describes (a named export that no longer exists is drift, and fails here)
-//   B  the limits are the code's own values — imported constants match, and the two validator
-//      literals (critique delta cap, Queen lean keys) match mindContract's source text
+//   B  the limits are the code's own values — imported constants match (the critique delta cap
+//      joined them in slice 4's QA loop: exported by mindContract, imported here), and the one
+//      remaining validator literal (Queen lean keys) matches mindContract's source text
 //   C  Tier 2 / Tier 3 ship NO entries; the tiers exist as a shape only
 //   D  the head-consumption registry states only consumption that exists today, under the standing
 //      structure / earn-in law — no new head, no impossible head, no Queen personas-section entry
@@ -28,7 +29,7 @@ import {
   surfaceById,
   headConsumptionFor,
 } from './surfaceRegistry.mjs';
-import { PERSONAS as MIND_PERSONAS, CANONICAL_STATES, MOODS, MAX_LINE, MAX_DECAY_BARS, wantsStage } from '../curator/mindContract.js';
+import { PERSONAS as MIND_PERSONAS, CANONICAL_STATES, MOODS, MAX_LINE, MAX_DECAY_BARS, MAX_CRITIQUE_DELTA, wantsStage } from '../curator/mindContract.js';
 import { PERSONA_VOICES } from '../curator/megamindVoice.mjs';
 import { ROUTE_OPS, TIER_OPS, ENERGY_LEVELS, BRAKE_AT, BRAKE_MAX } from '../curator/mindConduct.js';
 import { MAX_ROUTES } from '../gl/audioRoutes.mjs';
@@ -119,10 +120,11 @@ ok('B1 imported limits match the enforcing modules, entry by entry', () => {
   assert.equal(q.surfaceFacing, false, 'she is never surfaced');
 });
 
-ok('B2 the two validator literals match mindContract source text', () => {
+ok('B2 the critique cap is the validator’s exported constant; the lean keys literal matches mindContract source text', () => {
   const contract = srcText('curator/mindContract.js');
-  assert.ok(contract.includes('Math.abs(delta) > 0.25'), 'the critique delta cap literal is in the validator');
-  assert.equal(surfaceById('lois').limits.critiqueDeltaMax, 0.25);
+  assert.ok(contract.includes('export const MAX_CRITIQUE_DELTA = 0.25'), 'the critique delta cap is exported by the validator');
+  assert.ok(contract.includes('Math.abs(delta) > MAX_CRITIQUE_DELTA'), 'the validator enforces the exported cap');
+  assert.equal(surfaceById('lois').limits.critiqueDeltaMax, MAX_CRITIQUE_DELTA);
   assert.ok(contract.includes("['wetness', 'evolve']"), 'the lean keys literal is in the validator');
   assert.deepEqual([...surfaceById('queen').limits.leanKeys], ['wetness', 'evolve']);
 });

@@ -21,6 +21,8 @@ export const CANONICAL_STATES = Object.freeze({
 export const MAX_DECAY_BARS = 64;
 /** The longest line a persona may return. */
 export const MAX_LINE = 140;
+/** The largest critique nudge LOIS may return; above it the reply is malformed, never clamped. */
+export const MAX_CRITIQUE_DELTA = 0.25;
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const str = (v, max = 64) => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null);
@@ -88,7 +90,7 @@ function lois(r) {
     if (!isObj(r.critique)) return null;
     const target = str(r.critique.target, 40);
     const delta = Number(r.critique.delta);
-    if (!target || !Number.isFinite(delta) || Math.abs(delta) > 0.25) return null;
+    if (!target || !Number.isFinite(delta) || Math.abs(delta) > MAX_CRITIQUE_DELTA) return null;
     critique = { target, delta };
   }
   const extra = faceExtras('lois', r);

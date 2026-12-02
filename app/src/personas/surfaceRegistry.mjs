@@ -24,7 +24,7 @@
 // Persona copy law: entries carry ids and source pointers only — no persona lines, no new copy.
 
 import { getPersona } from './registry.mjs';
-import { PERSONAS as MIND_PERSONAS, CANONICAL_STATES, MOODS, MAX_LINE, MAX_DECAY_BARS } from '../curator/mindContract.js';
+import { PERSONAS as MIND_PERSONAS, CANONICAL_STATES, MOODS, MAX_LINE, MAX_DECAY_BARS, MAX_CRITIQUE_DELTA } from '../curator/mindContract.js';
 import { PERSONA_VOICES } from '../curator/megamindVoice.mjs';
 import {
   ROUTE_OPS,
@@ -199,7 +199,7 @@ export const PERSONA_SURFACE = Object.freeze([
       canonicalStates: CANONICAL_STATES.lois,
       // mindContract's lois() validator refuses |delta| above this literal; the selfcheck pins
       // this number against that source text (there is no exported constant to import).
-      critiqueDeltaMax: 0.25,
+      critiqueDeltaMax: MAX_CRITIQUE_DELTA,
       brakeAt: BRAKE_AT,
       brakeMax: BRAKE_MAX,
       judgeId: LOIS_JUDGE_ID,
