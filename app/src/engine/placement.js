@@ -82,6 +82,36 @@ function allocSoA(capacity) {
 // (20k items top out near 60k; the base clears 67M).
 const Y_SCALE_INDEX_BASE = 0x4000000;
 
+/** Casting C3 — usable keep-out circles as a flat [x, y, r², …] array, or null when none stand. */
+function flattenZones(zones) {
+  if (!Array.isArray(zones) || zones.length === 0) return null;
+  const flat = [];
+  for (const z of zones) {
+    if (!z || !Number.isFinite(z.x) || !Number.isFinite(z.y) || !(z.r > 0) || !Number.isFinite(z.r)) continue;
+    flat.push(z.x, z.y, z.r * z.r);
+  }
+  return flat.length ? flat : null;
+}
+
+/** Strictly inside any flattened zone (a centre exactly on the rim stands). */
+function insideAnyZone(flat, x, y) {
+  for (let j = 0; j < flat.length; j += 3) {
+    const dx = x - flat[j];
+    const dy = y - flat[j + 1];
+    if (dx * dx + dy * dy < flat[j + 2]) return true;
+  }
+  return false;
+}
+
+/**
+ * Casting C3 — the keep-out zones as one comparable scalar for geometrySignature (the cache compares by value, and a
+ * fresh cast record each frame must not bust it while its zones sit still). 0 when none stand.
+ */
+export function castZonesKey(zones) {
+  const flat = flattenZones(zones);
+  return flat ? flat.join(',') : 0;
+}
+
 /**
  * Stage A + B — everything that does NOT depend on the scale/rotate/alpha
  * ranges: density rejection, position sampling, fBm displacement, bleed,
@@ -163,6 +193,10 @@ export function computeGeometrySoA(
     streamlineTraces = STREAMLINE_TRACES,
     streamlineSteps = STREAMLINE_STEPS,
     streamlineStep = STREAMLINE_STEP,
+    // Casting C3 (#2598; docs/design/casting-spec.md §4) — the cast's keep-out circles ([{ x, y, r }], canvas px):
+    // an ordinary point whose final centre falls inside any of them is rejected, index-stable. null (CAST off, the
+    // default) never runs the test, so output is byte-identical.
+    castZones = null,
   },
   out,
 ) {
@@ -201,6 +235,8 @@ export function computeGeometrySoA(
     attractorCount > 0
       ? createAttractorField(seed, null, attractorCount, { radius: attractorRadius, seedOffsets })
       : null;
+  // Casting C3 — the keep-out circles flattened once per call ([x, y, r², …]); null when no zone stands.
+  const keepOut = flattenZones(castZones);
   const ctx = {
     i: 0,
     count,
@@ -315,6 +351,11 @@ export function computeGeometrySoA(
       px -= bx;
       py -= by;
     }
+
+    // Casting C3 — keep-out: a point whose final centre stands inside a cast zone leaves no row. The attractor
+    // pooling's `continue` above: no draw is spent and the index is dropped, so every other index keeps exactly its
+    // own position and draws (index-stable).
+    if (keepOut && insideAnyZone(keepOut, px, py)) continue;
 
     const zTier = i % tiers;
 
@@ -479,6 +520,8 @@ export function geometrySignature(p) {
     p.streamlineTraces || 0,
     p.streamlineSteps || 0,
     p.streamlineStep || 0,
+    // Casting C3 — the keep-out zones are read in stage A (0 when CAST is off).
+    castZonesKey(p.castZones),
     o.spatial || 0,
     o.color || 0,
     o.asset || 0,
