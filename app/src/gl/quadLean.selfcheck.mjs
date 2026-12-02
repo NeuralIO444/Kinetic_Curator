@@ -22,6 +22,14 @@
 //               same uniforms, and the two float readbacks must match bit for bit — live frames and a paused CURATOR
 //               roll. Then the paused still's cost is measured with the variants on and off (the test-only
 //               __KC_QUAD_LEAN_OFF), and the variant must be the cheaper one.
+//   C forced    (same skip) hand-made contracts through the real renderer (the parity harness), two pages — variants vs
+//               the full QUAD_FS — with each optional effect forced ON: sun (bevel + specular, bevel + pool),
+//               engraving, melt, tear, Open Hand, plate / wash / stipple populations, a mixed two-mask frame; then the
+//               multi-program uniform-state law: a kineme stack + phrase fade + armed assemble trigger frame drawn by
+//               two layers of different masks, followed by the same scene clean. Bytes must match page to page (stills
+//               renderer, and the live renderer where the plate/wash ramps paint), the per-draw float A/B must hold,
+//               and every forced case must actually change the frame. (Reintroducing renderer-wide lazy-upload flags
+//               fails the clean frame: 3433 bytes differ — measured when this section was written.)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -163,7 +171,7 @@ function installQuadAb() {
   // The full quad program is the one linked from the SAME vertex stage as a variant with the untouched QUAD_FS
   // fragment stage (the mesh and field-body programs share QUAD_FS but not its vertex stage).
   const vsOf = new WeakMap();
-  const fulls = []; // [program, vs source]
+  const fulls = []; // [program, vs source, context]
   const link = P.linkProgram;
   P.linkProgram = function (p) {
     const r = link.call(this, p);
@@ -176,7 +184,8 @@ function installQuadAb() {
     }
     vsOf.set(p, vs);
     if (fs.includes('uniform float u_liveTint;') && fs.includes('out vec4 o;')) {
-      if (fs.includes('if (u_sun.w > 0.5) {') && fs.includes('if (v_dist.y + v_dist.z > 0.0) {')) fulls.push([p, vs]);
+      if (fs.includes('if (u_sun.w > 0.5) {') && fs.includes('if (v_dist.y + v_dist.z > 0.0) {'))
+        fulls.push([p, vs, this]);
       else if (fs.includes('if (false) {')) kind.set(p, 'variant');
     }
     return r;
@@ -193,8 +202,10 @@ function installQuadAb() {
     return px;
   };
   P.drawArraysInstanced = function (...a) {
-    if (!fullProg && kind.get(cur) === 'variant') {
-      const hit = fulls.find(([, vs]) => vs === vsOf.get(cur));
+    // the full program of THIS context (the live probe opens a context per frame)
+    fullProg = null;
+    if (kind.get(cur) === 'variant') {
+      const hit = fulls.find(([, vs, ctx]) => ctx === this && vs === vsOf.get(cur));
       if (hit) {
         fullProg = hit[0];
         kind.set(fullProg, 'full');
@@ -427,6 +438,173 @@ if (!skipped) {
   } finally {
     await browser.close();
     server.close();
+  }
+}
+
+// ---- C: forced effects through the real renderer (the parity harness, skipped when no Playwright browser)
+// Section B only ever sees the factory boot, which reaches none of the optional branches. Here hand-made contracts
+// force each one ON, on two harness pages: page L draws with the variants (and runs the per-draw float A/B above),
+// page F draws everything with the full QUAD_FS (__KC_QUAD_LEAN_OFF). Each frame's bytes must match across the pages.
+// The last case is the multi-program uniform-state law (#2116/#2117/#2118 lazy uploads): a frame with a kineme stack,
+// a phrase fade and an armed assemble trigger drawn by two layers of DIFFERENT masks, then the same scene clean — a
+// variant that missed the clearing upload would draw the second frame with a stale stack / fade / trigger.
+if (!skipped) {
+  const { openHarnessPage, buildRenderPayload, evaluateChunked, closeGlDriver } = await import('./parity/glDriver.mjs');
+  const { buildSceneContract } = await import('./sceneContract.js');
+  const { ASSETS } = await import('../data/assets/index.js');
+  // Marks painted with the ink and accent channels (var(--ink) / var(--accent)), so the material ramps have ink to
+  // re-paint; region-free, so no region expansion enters.
+  const ids = ASSETS.filter(
+    (a) => (!a.regions || !a.regions.length) && /var\(--ink\)/.test(a.svg || '') && /var\(--accent\)/.test(a.svg || ''),
+  )
+    .slice(0, 3)
+    .map((a) => a.id);
+  assert.equal(ids.length, 3, 'three ink + accent marks in the catalogue');
+  const item = (assetId, key, x, y, scale = 2.2) => ({
+    assetId,
+    x,
+    y,
+    scale,
+    rotation: 15,
+    color: '#203040',
+    accent: '#ff4444',
+    alpha: 100,
+    key,
+    seedOffset: 0,
+  });
+  // Layer A: two marks; layer B: one — two instanced draws per frame, so two masks can meet in one frame.
+  const base = () =>
+    buildSceneContract({
+      doc: { seed: 1 },
+      resolvedLayers: [
+        { id: 'A', isFx: false, items: [item(ids[0], 'a', 300, 300), item(ids[1], 'b', 480, 360)] },
+        { id: 'B', isFx: false, items: [item(ids[2], 'c', 660, 380)] },
+      ],
+    });
+  const inA = (c) => c.instances.filter((it) => it.layer === 'A');
+  const inB = (c) => c.instances.filter((it) => it.layer === 'B');
+  const ENG = [-30, 0, -10, 0, 10, 0, 30, 0, 0, 0, 0, 0, 4, 9, 2.5, 0.8]; // 4 joints, spacing 9, width 2.5, strength 0.8
+  const SUN = {
+    x: 200,
+    y: 120,
+    height: 260,
+    color: [1, 0.92, 0.8],
+    intensity: 1.2,
+    ambient: 0.45,
+    bevel: 0.9,
+    spec: 0.7,
+  };
+  const cases = [
+    ['nothing forced (the lean floor)', (c) => c],
+    ['sun on: bevel + specular', (c) => ({ ...c, light: { ...SUN, pool: 0 } })],
+    ['sun on: bevel + pool', (c) => ({ ...c, light: { ...SUN, pool: 0.8 } })],
+    ['engraving', (c) => (inA(c).forEach((it) => (it.engrave = ENG)), c)],
+    ['melt', (c) => (inA(c).forEach((it) => (it.distort = [0, 0.8, 0, 0.37])), c)],
+    ['tear', (c) => (inA(c).forEach((it) => (it.distort = [0, 0, 0.9, 0.61])), c)],
+    ['Open Hand (hands.open > 0)', (c) => ({ ...c, hands: { crooked: 0, open: 0.7 } })],
+    ['plate population', (c) => (c.instances.forEach((it) => (it.plate = true)), c)],
+    ['wash population', (c) => (c.instances.forEach((it) => (it.wash = true)), c)],
+    ['stipple population', (c) => (c.instances.forEach((it) => (it.stipple = true)), c)],
+    [
+      'mixed: plate layer + stipple layer, sun on',
+      (c) => (
+        inA(c).forEach((it) => (it.plate = true)),
+        inB(c).forEach((it) => (it.stipple = true)),
+        { ...c, light: { ...SUN, pool: 0.3 } }
+      ),
+    ],
+  ];
+  // The uniform-state sequence: frame 1 dirty (stack + fade + armed trigger) with layer A plate and layer B wash —
+  // two masks — then frame 2 the same marks and masks, clean.
+  const kinemed = (dirty) => (c) => {
+    c.instances.forEach((it, i) => {
+      it.kineme = i === 0 ? 2 : 1;
+      it.kinemePhase = 0.25 * i;
+      it.brk = [60, 0];
+    });
+    inA(c).forEach((it) => (it.plate = true));
+    inB(c).forEach((it) => (it.wash = true));
+    const osc = { kind: 2, period: 2, amp: 25 };
+    const asm = { kind: 8, period: 1.6, amp: 0.3 };
+    return dirty
+      ? {
+          ...c,
+          kinemeTime: 0.7,
+          kinemeBreak: [1e9, 0.5],
+          kinemes: [{ ...osc, b: { kind: 5, period: 1.3, amp: 40 }, f: 0.6 }, asm],
+        }
+      : { ...c, kinemeTime: 0.7, kinemes: [osc, asm] };
+  };
+  const OPTS = { width: 400, height: 280, bg: '#e8e4dc' };
+  const L = await openHarnessPage('/parity/glHarness.html');
+  const F = await openHarnessPage('/parity/glHarness.html');
+  try {
+    await L.page.evaluate(installQuadAb); // before the harness's lazily created renderer links its programs
+    await L.page.evaluate(() => (window.__quadAb.on = true));
+    await F.page.evaluate(() => (window.__KC_QUAD_LEAN_OFF = true));
+    // The stills renderer (__kcRender: one renderer for the page's life, so the multi-frame uniform state carries)
+    // and, for the single-frame cases, the LIVE renderer (__kcPresentProbe: live tint on — the only path where the
+    // plate and wash ramps paint) — both frames' bytes, concatenated.
+    const render = async (pg, contract, liveToo) => {
+      const payload = buildRenderPayload(contract, OPTS);
+      const r = await evaluateChunked(pg, '__kcRender', payload);
+      const still = Buffer.from(r.pixelsB64, 'base64');
+      if (!liveToo) return still;
+      const p = await evaluateChunked(pg, '__kcPresentProbe', payload);
+      return Buffer.concat([still, Buffer.from(p.readbackB64, 'base64')]);
+    };
+    const results = [];
+    const frames = [
+      ...cases.map(([name, f]) => [name, f]),
+      ['stack/fade/trigger frame, layers plate + wash', kinemed(true)],
+      ['the same scene clean, next frame (stale-uniform check)', kinemed(false)],
+    ];
+    let restDiffers = 0;
+    let floor = null;
+    let dirty = null;
+    const inert = [];
+    for (const [name, f] of frames) {
+      const c = f(base());
+      const liveToo = !/^(stack|the same)/.test(name);
+      const lb = await render(L.page, c, liveToo);
+      const fb = await render(F.page, c, liveToo);
+      let d = 0;
+      for (let i = 0; i < lb.length; i++) if (lb[i] !== fb[i]) d++;
+      const ab = await L.page.evaluate(() => ({ ...window.__quadAb, fullOnly: undefined }));
+      results.push({ name, bytesDiffer: d, mism: ab.mismatched, cmp: ab.compared });
+      if (name.startsWith('the same scene clean')) {
+        restDiffers = d;
+        if (dirty && Buffer.compare(dirty, lb) === 0) inert.push('stack/fade/trigger (dirty == clean)');
+      } else if (name.startsWith('stack/fade')) dirty = lb;
+      else if (!floor) floor = lb;
+      else if (Buffer.compare(floor, lb) === 0) inert.push(name);
+      console.log(
+        `  forced: ${name} — L vs F ${d} bytes differ; float A/B ${ab.compared} draws, ${ab.mismatched} mismatched`,
+      );
+    }
+    const ab = await L.page.evaluate(() => ({
+      errors: window.__quadAb.errors,
+      variantDraws: window.__quadAb.variantDraws,
+    }));
+    ok('every forced effect actually changes the frame (the case reaches its branch)', () => {
+      assert.deepEqual(inert, [], `inert cases: ${inert.join('; ')}`);
+    });
+    ok('every forced effect renders the same bytes with the variants as with the full QUAD_FS', () => {
+      for (const r of results) assert.equal(r.bytesDiffer, 0, `${r.name}: ${r.bytesDiffer} bytes differ`);
+    });
+    ok('the per-draw float A/B holds on every forced frame (no mismatch, no harness error)', () => {
+      assert.deepEqual(ab.errors, []);
+      const last = results[results.length - 1];
+      assert.ok(last.cmp >= frames.length, `only ${last.cmp} draws compared`);
+      assert.equal(last.mism, 0);
+    });
+    ok('a stack/fade/trigger frame then a clean frame across two masks: no variant keeps a stale lazy uniform', () => {
+      assert.equal(restDiffers, 0, 'the clean frame differs from the full shader — a lazy uniform went stale');
+    });
+  } finally {
+    await L.close();
+    await F.close();
+    await closeGlDriver();
   }
 }
 
