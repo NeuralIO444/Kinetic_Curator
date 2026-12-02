@@ -8,10 +8,12 @@
 //   C  Tier 2 / Tier 3 ship NO entries; the tiers exist as a shape only
 //   D  the head-consumption registry states only consumption that exists today, under the standing
 //      structure / earn-in law — no new head, no impossible head, no Queen personas-section entry
-//   E  descriptive only: nothing in src imports the registry, so it cannot change runtime behaviour
+//   E  descriptive only: nothing in the live instrument imports the registry, so it cannot change
+//      runtime behaviour — since slice 4 the ONLY importers are the manifest tooling (the
+//      generator + the two drift pins), pinned as an exact set so the exception cannot widen
 import assert from 'node:assert';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   PERSONA_SURFACE,
@@ -21,6 +23,8 @@ import {
   HEAD_EARN_IN,
   SURFACE_TIERS,
   SURFACE_PROBLEMS,
+  SURFACE_ROSTER,
+  SURFACE_ROSTER_PROBLEMS,
   surfaceById,
   headConsumptionFor,
 } from './surfaceRegistry.mjs';
@@ -131,6 +135,25 @@ ok('C1 tiers exist as a shape; only Tier 1 is served and only Tier 1 has entries
   assert.ok(HEAD_CONSUMPTION.every((e) => PERSONA_SURFACE.some((s) => s.id === e.persona)));
 });
 
+ok('C2 the documented roster (slice 4) validates clean: everyone tier-marked, Tier 1 = the entries', () => {
+  assert.deepEqual([...SURFACE_ROSTER_PROBLEMS], []);
+  assert.deepEqual(SURFACE_ROSTER.map((r) => r.id), [
+    'davis',
+    'lois',
+    'queen',
+    'governor',
+    'taste',
+    'reas',
+    'curator',
+    'kinetic',
+  ]);
+  assert.deepEqual(
+    SURFACE_ROSTER.filter((r) => r.served).map((r) => r.id).sort(),
+    PERSONA_SURFACE.map((e) => e.id).sort(),
+    'the served roster is exactly the shipped entries — the roster adds documentation, never entries',
+  );
+});
+
 // ── D · head consumption ─────────────────────────────────────────────────────────
 ok('D1 consumption entries: 6, Tier 1 only, each consumer a real module member', () => {
   assert.equal(HEAD_CONSUMPTION.length, 6);
@@ -183,7 +206,7 @@ ok('D4 the earn-in law stated is the imported law', () => {
 });
 
 // ── E · descriptive only ─────────────────────────────────────────────────────────
-ok('E1 nothing in src imports the registry — it is not a call path and changes no behaviour', () => {
+ok('E1 the registry’s only importers are its drift pins and the slice-4 manifest tooling — never the live instrument', () => {
   const walk = (d) =>
     readdirSync(d).flatMap((name) => {
       const p = join(d, name);
@@ -195,11 +218,22 @@ ok('E1 nothing in src imports the registry — it is not a call path and changes
   // a bare side-effect `import '...'`, and a dynamic `import('...')` in any quote style.
   const importOf =
     /\bfrom\s+['"][^'"]*surfaceRegistry(?:\.mjs)?['"]|\bimport\s*['"][^'"]*surfaceRegistry(?:\.mjs)?['"]|\bimport\s*\(\s*['"`][^'"`]*surfaceRegistry(?:\.mjs)?['"`]/;
-  const offenders = walk(SRC)
+  const importers = walk(SRC)
     .filter((p) => /\.(mjs|js|jsx)$/.test(p))
-    .filter((p) => !p.endsWith('surfaceRegistry.mjs') && !p.endsWith('surfaceRegistry.selfcheck.mjs'))
-    .filter((p) => importOf.test(readFileSync(p, 'utf8')));
-  assert.deepEqual(offenders, []);
+    .filter((p) => !p.endsWith('surfaceRegistry.mjs'))
+    .filter((p) => importOf.test(readFileSync(p, 'utf8')))
+    .map((p) => relative(SRC, p))
+    .sort();
+  // Slice 3's law was "nothing imports the registry". Slice 4 (Q1: one registry generates the
+  // manifest) lawfully adds the generator and its drift pin as importers — tooling, not the live
+  // instrument: neither file is imported by anything live, and personaManifest.selfcheck F3 pins
+  // the generator to reading the registries only. The set is EXACT: a new importer fails here,
+  // and so does a vanished one — the exception cannot widen or narrow silently.
+  assert.deepEqual(importers, [
+    'personas/personaManifest.mjs',
+    'personas/personaManifest.selfcheck.mjs',
+    'personas/surfaceRegistry.selfcheck.mjs',
+  ]);
 });
 
 console.log(`surfaceRegistry.selfcheck: ${passed} checks passed`);

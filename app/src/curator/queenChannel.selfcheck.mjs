@@ -153,6 +153,12 @@ ok('no UI-surface file references the channel', () => {
     // never rendered and never saved — the deniability law guards surfaces, and this is not one.
     'personas/surfaceRegistry.mjs',
     'personas/surfaceRegistry.selfcheck.mjs', // the registry's drift pin names the modules it pins
+    // #2461 slice 4: the manifest generator and its drift pin name the channel as DATA (the
+    // head-consumption registry's source pointers, restated in the generated manifest). The
+    // manifest is Matt's local agent/tooling surface — exempt from deniability by his
+    // 2026-11-25 ruling — and is never rendered or saved by the instrument.
+    'personas/personaManifest.mjs',
+    'personas/personaManifest.selfcheck.mjs',
   ]);
   const hits = [];
   const walk = (dir) => {
