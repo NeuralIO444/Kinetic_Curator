@@ -71,10 +71,8 @@ ok(() => {
   const p = decomposeSvg(
     '<circle cx="50" cy="50" r="20" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="10 10"/>',
   );
-  assert.ok(
-    p.length > 1 && p.every((q) => q.k === 'arc' && q.cap === 'butt'),
-    'a dashed ring becomes one butt arc per dash',
-  );
+  // #2647: a dashed circle is ONE ring piece carrying the pattern (it was one butt arc per dash)
+  assert.deepEqual(p, [{ k: 'ring', x: 50, y: 50, r: 20, w: 2, dash: [10, 10], ink: 'ink' }]);
 });
 ok(() => {
   const p = decomposeSvg('<path d="M10 10L50 10L50 50L10 50Z" fill="var(--ink)"/>');
@@ -85,7 +83,8 @@ ok(() => assert.deepEqual(decomposeSvg(''), [], 'empty fragment → no pieces'))
 ok(() => assert.deepEqual(decomposeSvg('<text x="1" y="2">A</text>'), [], '<text> is out of scope'));
 
 // A mark with more than 64 pieces decomposes in full; the record door keeps the first 64. (B2 brought every library mark
-// but two under the cap, so the fixture is a literal 70-dot fragment; rad_rings_02, 81 pieces, is the real one.)
+// but two under the cap, so the fixture is a literal 70-dot fragment. #2647 brought rad_rings_02 (was 81) under it too;
+// bio01 (73, authored polylines) is the one real mark left over the cap.)
 ok(() => {
   const svg = Array.from({ length: 70 }, (_, i) => `<circle cx="${i + 1}" cy="5" r="0.4" fill="var(--ink)"/>`).join('');
   const pieces = decomposeSvg(svg);
@@ -93,10 +92,27 @@ ok(() => {
   const rec = sanitizeRebuild({ kind: REBUILD_KIND, of: 'org_blob_01', pieces }, isAsset);
   assert.equal(rec.pieces.length, REBUILD_MAX_PIECES);
   assert.deepEqual(rec.pieces, pieces.slice(0, REBUILD_MAX_PIECES));
-  assert.ok(
-    decomposeSvg(byId.get('rad_rings_02').svg).length > REBUILD_MAX_PIECES,
-    'rad_rings_02 is still over the cap',
+  assert.ok(decomposeSvg(byId.get('bio01').svg).length > REBUILD_MAX_PIECES, 'bio01 is still over the cap');
+});
+
+// #2647: rad_rings_02 is three dashed rings and a dot, four pieces (was 80 arcs and a dot, 81). The capped IoU
+// (0.627 -> 1.000) is asserted by `node scripts/scoreRebuilds.mjs complex`, which needs resvg; the PR pastes its report.
+ok(() => {
+  const p = decomposeSvg(byId.get('rad_rings_02').svg);
+  assert.equal(p.length, 4, 'three dashed rings and the centre dot');
+  assert.ok(p.length <= REBUILD_MAX_PIECES);
+  assert.deepEqual(
+    p.map((q) => [q.k, q.r, q.dash?.join(' ')]),
+    [
+      ['ring', 42, '4 3'],
+      ['ring', 30, '6 4'],
+      ['ring', 18, '3 2'],
+      ['dot', 8, undefined],
+    ],
   );
+  assert.ok(sanitizeRebuild({ kind: REBUILD_KIND, of: 'rad_rings_02', pieces: p }, () => true).pieces.length === 4);
+  // the dash survives the door and reaches the markup
+  assert.ok(renderRebuild(p).includes('stroke-dasharray="4 3"'));
 });
 
 // The five marks Matt named as over the cap (#2631): three now fit, two cannot (dashed rings / authored polylines).

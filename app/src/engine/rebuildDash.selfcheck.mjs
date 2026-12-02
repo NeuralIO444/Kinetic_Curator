@@ -138,12 +138,19 @@ ok(() => {
   assert.equal(rec.pieces.length, p.length, 'the record door keeps every piece');
   assert.ok(renderRebuild(rec.pieces).length > 0);
 });
-// 9. B1's dashed rings are unchanged in count behaviour: still bounded, arcs per dash
+// 9. #2647: a dashed ring is one ring piece with a dash field (it was ~13 arcs); a pattern the field cannot hold
+// (more than 8 entries, or an entry over 100) still falls back to bounded per-dash arcs, never to a wrong ring
 ok(() => {
-  const p = decomposeSvg(
-    '<circle cx="50" cy="50" r="40" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="10 10"/>',
-  );
-  assert.ok(p.length >= 12 && p.length <= 14 && p.every((q) => q.k === 'arc'));
+  const c = (d) =>
+    decomposeSvg(
+      `<circle cx="50" cy="50" r="40" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="${d}"/>`,
+    );
+  assert.deepEqual(c('10 10'), [{ k: 'ring', x: 50, y: 50, r: 40, w: 2, dash: [10, 10], ink: 'ink' }]);
+  assert.deepEqual(c('8')[0].dash, [8], 'an odd pattern is passed through; SVG and the renderer both repeat it');
+  const nine = c('3 1 3 1 3 1 3 1 3 1');
+  assert.ok(nine.length > 1 && nine.every((q) => q.k === 'arc'), 'ten entries do not fit the field');
+  const huge = c('120 40');
+  assert.ok(huge.length >= 1 && huge.every((q) => q.k === 'arc'), 'an entry over 100 does not fit the field');
 });
 
 console.log(`rebuildDash.selfcheck: OK (${checks} checks)`);
