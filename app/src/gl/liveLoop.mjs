@@ -403,6 +403,7 @@ export function createLiveLoop(
   // what renderFrameInto's instanceData reads.
   let cells = null;
   let atlasKey = null;
+  let atlasPool = null; // #2645: the svg pool Map the landed atlas was baked from
   let building = false;
   let buildToken = 0;
   let svgPool = null; // Map asset id -> svg fragment, rebuilt on customAssets change
@@ -1728,6 +1729,12 @@ export function createLiveLoop(
   // the live path never reaches this test (it is gated on running false).
   function pausedAtlasCovers(combos, fxLayerIds, regionAssets) {
     if (!cells || atlasKey === null) return false;
+    // #2645 (QA NIT on #2644): a same-id asset swap rides the pool, not the
+    // combo keys — the cells would read as covering while holding the old
+    // drawing. Live, the population change rebakes and picks the swap up;
+    // paused must too. The landed atlas covers only for the very pool it was
+    // baked from (getPool returns the same Map until the pool changes).
+    if (getPool(stagePool(getState())) !== atlasPool) return false;
     if (!atlasKey.startsWith(atlasKeyFor([], fxLayerIds, regionAssets))) return false;
     for (const c of combos) if (!cells[comboKey(c.asset, c.ink, c.accent)]) return false;
     return true;
@@ -1752,6 +1759,7 @@ export function createLiveLoop(
         live.setAtlas(atlas.pixels, atlas.width, atlas.height, atlas.mipmaps);
         cells = Object.fromEntries(atlas.cells);
         atlasKey = aKey;
+        atlasPool = svgById; // #2645: the pool these cells were drawn from (pausedAtlasCovers)
       }
       if (token !== buildToken) return;
       bakeConsecFails = 0; // #266 — a good bake resets the failure streak
@@ -2033,7 +2041,13 @@ export function createLiveLoop(
           pausedPendingSig = null; // #2638: no change carries across a pause entry
           return;
         }
-        if (sameSceneSignature(sig, lastPresentedSig)) return;
+        if (sameSceneSignature(sig, lastPresentedSig)) {
+          // #2645 (QA NIT on #2644): a change that came back to the presented
+          // scene before its still was due owes nothing — drop it, so its
+          // pending clock cannot shorten the wait of the next real change.
+          pausedPendingSig = null;
+          return;
+        }
         if (!pausedStillDue(sig, now)) return; // #2638: one still per change, once it settles
         // Paused AND frozen with ACCUM on, the frozen branch would
         // present the buffer's pre-change texture — the recall could
