@@ -634,6 +634,49 @@ void main() {
 // unaffected — see glassCaustic.selfcheck.mjs.
 export const QUAD_FS = injectCommon(QUAD_FS_SRC);
 
+// #2645 — LEAN quad fragment stages: QUAD_FS with the optional branches a
+// draw cannot reach compiled out (each branch test replaced by a constant
+// `false`, so the compiler drops the body). Why: software GL (SwiftShader,
+// every CI runner) runs a fragment shader as masked SIMD and executes EVERY
+// branch body for every fragment, taken or not. On the factory boot (~470-840
+// plate-material instances, ~5-8 M fragments of quad area) the one instanced
+// mark draw cost ~2-5 s per frame, most of it in branches the frame never
+// enters (sun bevel taps + value noise, engraving, melt/tear, Open Hand, the
+// wash/stipple ramps). The renderer picks the variant per draw from the
+// uniforms and the packed instance data (renderer.mjs quadFeatureMask): a
+// branch is dropped only when it is proved that no fragment of the draw could
+// enter it, so a variant's output is QUAD_FS's output bit for bit. A draw
+// that needs every branch uses QUAD_FS itself. Each test must be found
+// exactly as listed, or the variant refuses to build: a QUAD_FS edit that
+// moves a branch test has to be mirrored here, never silently skipped.
+// Order matters: the stipple else-if is replaced before the bare stipple test.
+// Every branch listed here is A/B'd pixel-exact against QUAD_FS on the same
+// held frame (src/gl/quadLean.selfcheck.mjs).
+export const QUAD_FEATURES = Object.freeze(['dist', 'hands', 'plate', 'wash', 'stipple', 'eng', 'sun']);
+export const QUAD_FEATURE_ALL = (1 << QUAD_FEATURES.length) - 1;
+const QUAD_FEATURE_TESTS = Object.freeze({
+  dist: ['if (v_dist.y + v_dist.z > 0.0) {'], // melt / tear (a_dist.y, a_dist.z)
+  hands: ['if (u_hands.y > 0.0) {'], // Open Hand (u_hands.y)
+  plate: ['if (v_plate > 0.5) {'], // plate ramp (a_plate == 1)
+  wash: ['else if (v_wash > 0.5) {'], // wash ramp (a_plate == 2)
+  stipple: ['else if (v_stipple > 0.5) {', 'if (v_stipple > 0.5) {'], // stipple, live-tint path then baked path (a_plate == 3)
+  eng: ['if (v_engP.x > 1.5) {'], // engraving (a_engP.x)
+  sun: ['if (u_sun.w > 0.5) {'], // the sun (u_sun.w)
+});
+/** QUAD_FS with every branch whose feature bit is clear in `mask` compiled out. */
+export function quadFsVariant(mask) {
+  let out = QUAD_FS;
+  QUAD_FEATURES.forEach((f, bit) => {
+    if (mask & (1 << bit)) return;
+    for (const test of QUAD_FEATURE_TESTS[f]) {
+      const got = out.split(test).length - 1;
+      if (got !== 1) throw new Error(`[gl] quadFsVariant: "${test}" found ${got}x, expected once`);
+      out = out.split(test).join(test.startsWith('else') ? 'else if (false) {' : 'if (false) {');
+    }
+  });
+  return out;
+}
+
 // #2178 — the ferrofluid's field-body vertex shader (the GPU seating channel,
 // engine/dishFluidChannel.mjs). Pairs with QUAD_FS: it fills every varying QUAD_FS reads,
 // so the pooled body shades exactly like an ordinary item — same live tint, same sun, same
