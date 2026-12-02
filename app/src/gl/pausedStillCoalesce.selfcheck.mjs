@@ -39,8 +39,10 @@ const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..
   ok('the paused branch asks pausedStillDue after the unchanged-scene return', () => {
     const at = src.indexOf('if (paused) {');
     assert.ok(at >= 0, 'paused branch located');
-    const branch = src.slice(at, at + 2600);
-    const same = branch.indexOf('if (sameSceneSignature(sig, lastPresentedSig)) return;');
+    const branch = src.slice(at, at + 3000);
+    // #2645: the unchanged-scene return is a block (it also clears the pending still); it must still return
+    const same = branch.indexOf('if (sameSceneSignature(sig, lastPresentedSig)) {');
+    assert.ok(/^\{[^}]*\breturn;\s*\}/.test(branch.slice(branch.indexOf('{', same))), 'the block must return');
     const due = branch.indexOf('if (!pausedStillDue(sig, now)) return;');
     assert.ok(same >= 0 && due > same, 'pausedStillDue must gate the paused fall-through, after the unchanged return');
     assert.ok(branch.includes('pausedPendingSig = null;'), 'pause entry must clear a pending change');

@@ -35,6 +35,9 @@
 import {
   QUAD_VS,
   QUAD_FS,
+  quadFsVariant,
+  QUAD_FEATURES,
+  QUAD_FEATURE_ALL,
   FIELD_VS,
   MESH_VS,
   FULL_VS,
@@ -896,6 +899,40 @@ export const INSTANCE_STRIDE = 51;
  */
 const effectiveInk = (it, frameInk) => (frameInk && isStrokeOnlyInkAsset(it.asset) ? frameInk : it.tint);
 
+/**
+ * #2645 — which optional QUAD_FS branches can this instanced draw enter?
+ * A bit per shaders.mjs QUAD_FEATURES, read from the same inputs the shader
+ * tests:
+ *   sun     u_sun.w > 0.5           ← sun truthy
+ *   hands   u_hands.y > 0.0         ← hands.open
+ *   plate / wash / stipple          ← some a_plate == 1 / 2 / 3 (QUAD_VS: v_plate = a_plate == 1.0, ...)
+ *   eng     v_engP.x > 1.5          ← some a_engP.x not <= 1
+ *   dist    v_dist.y + v_dist.z > 0 ← some a_dist.y or a_dist.z not <= 0
+ * A clear bit is a proof that no fragment of the draw enters that branch
+ * (NaN and any doubt set the bit), so the variant without it renders the
+ * full shader's output bit for bit. The test-only `__KC_QUAD_LEAN_OFF`
+ * (inert in production) returns every bit, so a probe can A/B the two.
+ */
+export const QUAD_LEAN_OFFSETS = Object.freeze({ plate: 24, engCount: 41, melt: 46, tear: 47 });
+const QBIT = Object.fromEntries(QUAD_FEATURES.map((f, i) => [f, 1 << i]));
+export function quadFeatureMask(data, sun, hands) {
+  if (typeof globalThis !== 'undefined' && globalThis.__KC_QUAD_LEAN_OFF === true) return QUAD_FEATURE_ALL;
+  let m = 0;
+  if (sun) m |= QBIT.sun;
+  const open = (hands && hands.open) || 0; // the uniform's own reading (u_hands.y = hands.open || 0)
+  if (!(open <= 0)) m |= QBIT.hands;
+  const { plate, engCount, melt, tear } = QUAD_LEAN_OFFSETS;
+  for (let o = 0; o + INSTANCE_STRIDE <= data.length; o += INSTANCE_STRIDE) {
+    const code = data[o + plate];
+    if (code === 1) m |= QBIT.plate;
+    else if (code === 2) m |= QBIT.wash;
+    else if (code === 3) m |= QBIT.stipple;
+    if (!(data[o + engCount] <= 1)) m |= QBIT.eng;
+    if (!(data[o + melt] <= 0) || !(data[o + tear] <= 0)) m |= QBIT.dist;
+  }
+  return m;
+}
+
 export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = null) {
   // Spine B (#388): skip instances whose cells[comboKey] is missing instead
   // of throwing. Do not invent UVs; new combos simply do not draw until baked.
@@ -1108,6 +1145,40 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     });
   }
   const quadProg = progs.quad;
+  const quadProgFull = quadProg; // #2645: drawInstances shadows quadProg with the variant it picks
+  // #2645 — the lean quad variants (shaders.mjs quadFsVariant): the same
+  // vertex stage, the optional fragment branches a draw cannot reach compiled
+  // out. Built on first use per feature mask and cached; not registry
+  // programs (each is quad minus code a draw has proved it cannot reach), so
+  // each carries quad's uniform list through the same build + audit. A failed
+  // build caches null and that mask draws with quad exactly as before.
+  const quadDef = RENDERER_PROGRAMS.find((d) => d.key === 'quad');
+  const quadVariants = new Map(); // feature mask -> program | null
+  function quadProgFor(mask) {
+    if (mask === QUAD_FEATURE_ALL) return quadProgFull;
+    if (quadVariants.has(mask)) return quadVariants.get(mask) || quadProgFull;
+    let p = null;
+    try {
+      p = buildProgramChecked(gl, quadDef.vs, quadFsVariant(mask), {
+        name: `quad~${mask}`,
+        vsFile: quadDef.vsFile,
+        fsFile: 'shaders.mjs:quadFsVariant',
+      });
+      // Branches compiled out take their uniforms with them: audit only what the variant still declares.
+      auditProgramChecked(
+        gl,
+        p,
+        quadDef.uniforms.filter((n) => gl.getUniformLocation(p, n) !== null),
+        { name: `quad~${mask}`, file: 'shaders.mjs' },
+      );
+    } catch (e) {
+      console.warn(`[gl] quad variant ${mask} unavailable — its draws use the full quad shader:`, e);
+      if (p) gl.deleteProgram(p);
+      p = null;
+    }
+    quadVariants.set(mask, p);
+    return p || quadProgFull;
+  }
   const fieldProg = progs.fieldBody; // #2178
   const compProg = progs.composite;
   const resProg = progs.resolve;
@@ -1648,6 +1719,9 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
     }
     uploadMeterNoteUpload(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)); // #533 PR1: measure-only
+    // #2645 — the variant without the branches this draw cannot enter (the
+    // full quad shader when it may enter all of them).
+    const quadProg = quadProgFor(quadFeatureMask(data, sun, hands));
     gl.useProgram(quadProg);
     gl.uniform2f(U(quadProg, 'u_canvas'), sceneW, sceneH);
     gl.uniform3f(U(quadProg, 'u_smear'), SMEAR_K, SMEAR_MAX, squash); // #594 PR3: z = squash
@@ -2522,6 +2596,8 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       }
     finScratch = null;
     for (const p of [quadProg, compProg, resProg, copyProg, rotcopyProg]) gl.deleteProgram(p);
+    for (const p of quadVariants.values()) if (p) gl.deleteProgram(p); // #2645
+    quadVariants.clear();
     gl.deleteBuffer(fullVbo);
     gl.deleteBuffer(cornerVbo);
     gl.deleteBuffer(instVbo);
