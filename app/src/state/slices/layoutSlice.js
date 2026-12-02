@@ -1,4 +1,5 @@
 import { doctrineMode, isDoctrine } from '../../curator/doctrines.mjs';
+import { notePersonaAction } from '../../personas/personaActionRecord.mjs'; // #2362 slice 1 — the attributed action record
 import { hybridAxes } from '../../curator/hybrid.mjs'; // #2385 P5: HYBRID's call names its move in the record
 import { layoutAxes } from '../../curator/doctrineLayout.mjs'; // #2386 P6: a doctrine's layout call (off by default)
 import { doctrineLayoutOn, layoutStanceNow } from '../../curator/doctrineLayoutLive.js';
@@ -292,6 +293,16 @@ function runRound(state, r) {
           deal: after,
         }),
       );
+      // #2362 slice 1 — the cut's re-deal moves the layout parameters key by key: each scalar that
+      // actually changed is LOIS's adjustment, noted with the dealt hand's value → the re-dealt value.
+      for (const k of new Set([...Object.keys(r.layoutParams ?? {}), ...Object.keys(redeal.layoutParams)])) {
+        notePersonaAction({
+          persona: 'lois',
+          parameter: k,
+          before: r.layoutParams?.[k] ?? null,
+          after: redeal.layoutParams[k] ?? null,
+        });
+      }
       return {
         kineticRound: round,
         layoutParams: redeal.layoutParams,
@@ -436,6 +447,54 @@ function bankLadder(state, landingParams, record, opts) {
 }
 
 /**
+ * #2362 slice 1 — the ladder's acts, noted to the take's attributed action record as LOIS's
+ * adjustments: each review-transform step diffed field by field against the transform standing
+ * before it (a fresh landing stands at the identity transform), a re-deal as the standing piece
+ * changing, a cut as the standing piece removed. Records only — the note never feeds the act.
+ */
+const REVIEW_TRANSFORM_KEYS = ['scale', 'dx', 'dy', 'quietZone'];
+function noteLadderActions(form, acted) {
+  const adjustment = acted?.record?.adjustment;
+  if (!adjustment) return;
+  const standingOf = (t) => ({
+    scale: t?.scale ?? 1,
+    dx: t?.dx ?? 0,
+    dy: t?.dy ?? 0,
+    quietZone: t?.quietZone === true,
+  });
+  let prev = standingOf(form?.review);
+  for (const step of adjustment.steps ?? []) {
+    if (!step?.review) {
+      prev = standingOf(null); // across a re-deal or the cut, no transform stands
+      continue;
+    }
+    const cur = standingOf(step.review);
+    for (const k of REVIEW_TRANSFORM_KEYS) {
+      if (cur[k] !== prev[k]) {
+        notePersonaAction({ persona: 'lois', parameter: `review.${k}`, before: prev[k], after: cur[k] });
+      }
+    }
+    prev = cur;
+  }
+  if (acted.redealt) {
+    notePersonaAction({
+      persona: 'lois',
+      parameter: 'fieldForm.piece',
+      before: form?.pieceId ?? null,
+      after: acted.form?.pieceId ?? null,
+    });
+  }
+  if (acted.cut) {
+    notePersonaAction({
+      persona: 'lois',
+      parameter: 'fieldForm.piece',
+      before: form?.pieceId ?? null,
+      after: null,
+    });
+  }
+}
+
+/**
  * #2010 P5 — the Director's call: a standing DOCTRINE (state.poemDoctrine: 'carson' | 'ashworth' | null) arms the
  * ray gun on a fresh landing at deal time. Returns the armed form, or null when the doctrine stands down: none
  * standing, a plate (never treated), or the treated landing fails the SAME shadow review the plain landing faces
@@ -575,6 +634,7 @@ function landPoem(
     });
     if (acted) {
       fieldReview = acted.record;
+      noteLadderActions(form, acted); // #2362 slice 1 — LOIS's ladder acts, into the take's action record
       // A landed re-deal advances the counter WHATEVER the outcome —
       // even a cut one: the deal happened, and its stream is named in
       // the record; leaving the counter behind would let the next deal
@@ -2021,6 +2081,7 @@ export const createLayoutSlice = (set) => ({
         });
         if (acted) {
           pressReview = acted.record;
+          noteLadderActions(fieldDeal, acted); // #2362 slice 1 — LOIS's ladder acts, into the take's action record
           if (acted.redealt) pressPoemDeal = (state.poemDeal | 0) + 1; // a landed re-deal counts, even a cut one
           if (acted.cut) delete landed.fieldForm;
           else if (acted.form) {

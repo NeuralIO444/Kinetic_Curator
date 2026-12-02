@@ -22,6 +22,7 @@ import {
   ownableTargets,
 } from './mindConduct.js';
 import { personaTuning } from '../personas/tuning.mjs';
+import { notePersonaAction } from '../personas/personaActionRecord.mjs'; // #2362 slice 1 — the attributed action record
 import { DEFAULT_ROUTES } from '../gl/audioRoutes.mjs';
 
 /** Which dial of the artist's belongs to which route target: moving it by hand owns the target (decision 3). */
@@ -280,6 +281,32 @@ export function startTrio({
       bar: p.bar,
       landBar,
     });
+    // #2362 slice 1 — the landed mark move is DAVIS's adjustment of a standing parameter.
+    notePersonaAction({ persona: 'davis', parameter: param, before, after: p.op.value });
+  };
+
+  // #2362 slice 1 — an applied route op is DAVIS's adjustment of a standing route, noted off the
+  // op's own delta: a depth moved, a route added (before null) or removed (after null), a retarget.
+  const noteRouteAction = (d) => {
+    if (!d) return;
+    if (d.op === 'retarget') {
+      notePersonaAction({
+        persona: 'davis',
+        parameter: `route:${d.before?.input}>target`,
+        before: d.before?.target ?? null,
+        after: d.after?.target ?? null,
+      });
+      return;
+    }
+    const r = d.after ?? d.before;
+    if (r) {
+      notePersonaAction({
+        persona: 'davis',
+        parameter: `route:${r.input}>${r.target}`,
+        before: d.before?.depth ?? null,
+        after: d.after?.depth ?? null,
+      });
+    }
   };
 
   const land = (landBar) => {
@@ -309,6 +336,7 @@ export function startTrio({
     }
     conductor.commit(landBar);
     announce({ status: 'applied', op: p.op, delta: res.delta, bar: p.bar, landBar });
+    noteRouteAction(res.delta); // #2362 slice 1 — the landed route op, into the take's action record
   };
 
   stops.push(

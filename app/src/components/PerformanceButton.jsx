@@ -31,6 +31,7 @@ import { createGestureRecorder } from '../gl/gestureRecord.mjs';
 import { createBirthRecorder, setBirthTap, birthRecordsFromSection } from '../curator/birthRecord.mjs';
 import { createGaitRecorder, setGaitTap } from '../curator/gaitRecord.mjs'; // #2329: the take logs every GAIT_ASSIGN
 import { createBandRecorder, setBandTap, setBandHeadsTap, BAND_RECORD_VERSION } from '../personas/bandRecord.mjs'; // #2387: the take logs every band turn; #2394: and stamps the heads that steered
+import { createPersonaActionRecorder, setPersonaActionTap } from '../personas/personaActionRecord.mjs'; // #2362 slice 1: the take logs every persona adjustment that executed, attributed
 import { bandOn } from '../personas/bandLive.js';
 import { wireSection } from '../personas/wireLive.js'; // #2390: the take's `wire` section (declines while the Wire is off)
 import { createRhythmRecorder, setRhythmTap } from '../personas/rhythmRecord.mjs'; // #2389: the rhythm section's timing + looks ride band.rhythm
@@ -249,6 +250,21 @@ const bandSection = (getFrame) => {
   };
 };
 
+// #2362 slice 1 — the take carries its attributed action record (every LOIS/DAVIS stage adjustment that
+// actually executed: persona, parameter, before → after), stored as `actions`: accountability only, like
+// treatments — playback never consults it. A take in which no persona adjustment executed has no section
+// (the recorder finishes undefined) and is byte-identical to before.
+const actionsSection = (getFrame) => {
+  const rec = createPersonaActionRecorder({ getFrame });
+  setPersonaActionTap((a) => rec.update(a));
+  return {
+    stop() {
+      setPersonaActionTap(null);
+      return rec.finish();
+    },
+  };
+};
+
 // #1938 — saving a take is platform-specific (the desktop webview swallows the browser's <a download>): platform/saveTake.mjs
 export function PerformanceButton() {
   const { glLoopRef } = useApp();
@@ -326,6 +342,7 @@ export function PerformanceButton() {
             gaits: gaitsSection,
             band: bandSection,
             wire: wireSection,
+            actions: actionsSection,
           },
         })
       ) {

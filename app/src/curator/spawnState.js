@@ -29,6 +29,7 @@ import { chooseHomes, marksOf, sanitizeCount } from './spawn.js';
 import { creatureEnabled, CREATURE_ASSET_ID } from './creatureCitizen.js';
 import { birthCentre } from './director.js'; // the nudge toward the recent keeps (hosted there, never a surface)
 import { TRAIT_DEFAULTS } from '../engine/creature.js';
+import { notePersonaAction } from '../personas/personaActionRecord.mjs'; // #2362 slice 1 — the attributed action record
 import { genomeFromTraits, traitsOf, sanitizeGenome } from '../engine/creatureGenome.js'; // #1734: genomes at birth
 import { breedFor } from './creatureBreeding.js'; // #1738: children of kept creatures
 
@@ -200,6 +201,23 @@ export function createCreatureSpawnState() {
     alifeOn = !!(input && input.creatureAlife);
     if (alifeOn) observeGenomes(input, shifted.born);
     else genomes = [];
+    if (shifted.born.length) {
+      // #2362 slice 1 — a birth shift is DAVIS's adjustment of a moth's traits off their defaults:
+      // each trait she actually moved is noted into the take's action record, beside the shift log.
+      for (const e of shifted.born) {
+        if (!e?.traits) continue;
+        for (const k of Object.keys(TRAIT_DEFAULTS)) {
+          if (e.traits[k] !== undefined && e.traits[k] !== TRAIT_DEFAULTS[k]) {
+            notePersonaAction({
+              persona: 'davis',
+              parameter: `trait.${k}`,
+              before: TRAIT_DEFAULTS[k],
+              after: e.traits[k],
+            });
+          }
+        }
+      }
+    }
     if (shifted.born.length && shiftTap) {
       try {
         shiftTap(shifted.born);
