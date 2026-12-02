@@ -276,9 +276,12 @@ export function capStageBirths(births, enabled, { recording = false, held = null
  * stay allocation-free while nothing has changed.
  */
 let poolMemo = { overlay: null, births: null, out: null };
+// #2645: one empty pool for a null overlay, so the identity callers key on (liveLoop getPool, pausedAtlasCovers)
+// stays put instead of reading every call as a new pool.
+const EMPTY_POOL = Object.freeze([]);
 export function poolWithBirths(overlay, stageBirths) {
   const births = stageBirths || [];
-  if (!births.length) return overlay || [];
+  if (!births.length) return overlay || EMPTY_POOL;
   if (poolMemo.overlay === overlay && poolMemo.births === stageBirths) return poolMemo.out;
   const out = [...(overlay || []), ...births.map((b) => b && b.tile).filter(Boolean)];
   poolMemo = { overlay, births: stageBirths, out };
