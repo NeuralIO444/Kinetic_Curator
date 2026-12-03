@@ -1,60 +1,75 @@
-# STAGING REPORT — #2461 slice 4: the manifest (generated from the registry) + the one contract format (#2444)
+# STAGING REPORT — #2461 slice 5: the standalone MCP server (the persona-surface bridge)
 
-Branch `feat/2461-s4-manifest`, based on origin/main `101c8712`. The parent issues (2461) and (2444) stay open — this is slice 4 of the persona-interface program, and it makes the persona surface the Astryx contract law's first full citizen. Description only: the manifest grants nothing, wires no acting, changes no behaviour anywhere. No MCP server (that is slice 5).
+Branch `feat/2461-s5-mcp`, based on origin/main `1a30a065` (slice 4 merged). The parent issue (2461) stays open — this is slice 5, the last slice of the persona-interface program as ruled; the side quests (Tier 2 surfaces, Tier 3 verbs-as-tools, new heads) remain separate, each only when ordered. No behaviour change anywhere in the live instrument: the server is standalone tooling that nothing in the app imports.
 
-Note: this file replaces the previous slice's staging report (#2362 slice 1), which was still tracked at the repo root on main — the same replacement the last slice made, flagged here so the reviewer sees it is deliberate.
+Note: this file replaces the previous slice's staging report (#2461 slice 4), which was still tracked at the repo root on main — the same replacement the last slices made, flagged here so the reviewer sees it is deliberate.
 
 ## Survey (against this tree, current main)
 
-- The slice-3 registry (`app/src/personas/surfaceRegistry.mjs`, PR #2471) holds: `PERSONA_SURFACE` — Tier 1 trio entries (davis/lois/queen) with reads, verbs, channels, limits, every entry carrying a `source` pointer (module + export) to the real code; `HEAD_CONSUMPTION` (6 entries) + `HEAD_EARN_IN`; `SURFACE_TIERS` (tiers as a shape). Limits are IMPORTED from the enforcing modules (mindContract, mindConduct, audioRoutes, tasteHead…), never copied.
-- Gap to the contract minimum, and how it closed: the registry had **no tier roster** — SURFACE_TIERS names tiers but not who sits at Tier 2/3, and the contract (Q3) requires every persona in the manifest from day one, tier-marked. Closed additively: `SURFACE_ROSTER` + `validateSurfaceRoster()` + `SURFACE_ROSTER_PROBLEMS` in surfaceRegistry.mjs. Tier 1 is derived from PERSONA_SURFACE (cannot diverge); Tier 2 = governor/taste/reas (all kc-persona/1 records); Tier 3 = curator/kinetic (no persona record exists for either — verified against registry.mjs's 18 records — so they are documented with null kind/callsign/record, nothing invented). PERSONA_SURFACE itself is unchanged: Tier 2/3 still ship no surface entries.
-- The personas' actual channels, verified on this tree: replies are validated by `curator/mindContract.js validateReply` (davis: propose {assetId} | null + optional route/state/line; lois: critique {target ≤40 chars, |delta| ≤ 0.25} | null; queen: mood enum + optional lean {wetness, evolve} 0..1; face states canonical-or-invented, line ≤ MAX_LINE 140, decay ≤ MAX_DECAY_BARS 64 bars) and `curator/mindConduct.js validateRouteOp` (ops add/remove/retarget/depth/spectrum). Decisions publish on the `mind:decision` bus event; landed adjustments are readable in the take's persona action record (#2362 slice 1, lois/davis only — the Queen has none, she never acts on the stage).
-- Precedent followed for the generated artifact: `src/engine/kernel/version.manifest.json` — a committed generated file pinned by a selfcheck that recomputes and compares.
-
-## The format (defined once, here)
-
-`kc-surface-contract/1` — defined in `app/src/personas/personaManifest.mjs`. A manifest states:
-
-- `format` — the format version (`kc-surface-contract/1`).
-- `surface` — `{ id, version, registry, headRegistry, descriptionOnly, effect }`; the surface's own version is its registry schema (`kc-persona-surface/1` for this citizen).
-- `tiers` — each tier's served flag + roster.
-- `earnIn` — the head earn-in law, stated once (this surface's judgment layer).
-- `surfaces[]` — one entry per roster persona, in roster order. A served entry states:
-  - **Discover** — `capabilities` (read ids), `commands` (verb ids), `subSurfaces` (the heads registry), `channels` (bus/model channels with source pointers).
-  - **Query** — one entry per registry read: `{ id, source, note, output }` with a typed output schema.
-  - **Act** — one entry per registry verb: `{ id, source, note, invocation, input, output, failureModes }`. `invocation` is `reply` for verbs a persona invokes through its reply, `standing` for standing rules (LOIS's brake, the Queen's sway) — stated honestly instead of inventing a call shape. Schemas are JSON-Schema-shaped; every enum/bound is taken from the registry limits at generation time, never re-typed (the selfcheck pins this).
-  - **Verify** — readback sufficient to confirm a result: the `mind:decision` publication, plus per-persona readbacks (show-block re-read + the take's action record for Davis; grudges re-read + action record for LOIS; the deniable-channel head re-read for the Queen — her only readback, stated as such).
-  - `limits` (the registry's own, verbatim) and `heads` (head consumption as registered, Q6).
-- An unserved (Tier 2/3) entry is documentation only: identity from its kc-persona/1 record where one exists, empty Discover/Query/Act/Verify/heads — nothing claimed for a surface that does not exist yet.
+- Slice 4 shipped the generation the bridge must serve: `app/src/personas/personaManifest.mjs` builds the `kc-surface-contract/1` manifest from the two registries only; `app/src/personas/personaSurface.manifest.json` is its committed bytes, drift-pinned. Q1's own words in the generator's header: the manifest file "and what the slice-5 bridge will serve both come from this one generation."
+- The personas' channels, verified on this tree (same ground slice 4 surveyed): a persona reply is validated by `curator/mindContract.js validateReply` (pure, fail-closed; returns a clean copy or null, and a null never reaches the stage) with route edits inside it gated by `curator/mindConduct.js validateRouteOp`. Decisions publish on the in-app `mind:decision` bus. There is NO external endpoint into a running instrument, and Q4 forbids growing one ("the app itself grows no server and no new endpoint") — so the bridge's act path is the channel's validation machinery itself, not a wire into a live performance (see "How act works").
+- The constraint web around the Queen and the registry, verified before choosing the server's home: `surfaceRegistry.selfcheck` E1 pins the registry's importers **inside `app/src`** to an exact set; the queen deniability suites (`queenChannel`, `queenLean`, `queenDeniability`) likewise walk `app/src` only. The established tooling home outside `app/src` is `app/scripts/` — where slice 4's regeneration script (`writePersonaManifest.mjs`) already imports the generator. The bridge lives there: it is invisible to the src-scanning pins by construction, and it imports the generator (never the registry directly), so E1's exact set is untouched and needs no re-pin.
+- Dependencies: the repo's tooling is plain Node with no MCP SDK among `app/package.json`'s deps. The bridge adds **no dependency** — MCP over stdio is newline-delimited JSON-RPC 2.0, implemented directly (~40 lines of dispatch).
 
 ## What was built
 
-- `app/src/personas/surfaceRegistry.mjs` — additive: `SURFACE_ROSTER`, `validateSurfaceRoster()`, `SURFACE_ROSTER_PROBLEMS`; header comments updated for slice 4. No existing export changed.
-- `app/src/personas/personaManifest.mjs` (new) — the format definition + the generator. Imports ONLY the two registries (pinned by its selfcheck, F3).
-- `app/src/personas/personaSurface.manifest.json` (new, generated, 41,557 bytes) — regenerate with `node app/scripts/writePersonaManifest.mjs`; never hand-edit.
-- `app/scripts/writePersonaManifest.mjs` (new) — the regeneration entry point.
-- `app/src/personas/personaManifest.selfcheck.mjs` (new, 11 checks) — format + versions; **byte-identical drift pin** (committed file vs fresh generation); roster coverage; contract minimum per served surface; schema-vs-limits pins; description-only pins (no grant-shaped key anywhere; unserved tiers empty); head-consumption fidelity. Added to `app/selfcheck.manifest` after the surfaceRegistry line.
-- Re-pins (the new law reconciled at full strength, each commented in place):
-  - `surfaceRegistry.selfcheck.mjs` — new C2 pins the roster; E1 rewritten: the registry's importers in src must be EXACTLY {surfaceRegistry.selfcheck, personaManifest, personaManifest.selfcheck} — slice 3's "nothing imports it" becomes "nothing live imports it; the tooling exception is an exact set that fails on any widening or narrowing". Suite now 13 checks (was 12).
-  - `curator/queenChannel.selfcheck.mjs` + `curator/queenLean.selfcheck.mjs` — the two manifest tooling files join the deniability allowlists on the slice-3 terms (they name her modules as DATA only; the manifest is Matt's local agent/tooling surface, exempt per his 2026-11-25 ruling; never rendered, never saved).
+- `app/scripts/personaMcpServer.mjs` (new) — the standalone MCP server. Run it with `node app/scripts/personaMcpServer.mjs`; it speaks newline-delimited JSON-RPC 2.0 on stdio (initialize / ping / tools/list / tools/call; notifications unanswered; unknown methods −32601, unknown tools −32602, unparseable lines −32700). At startup it builds the manifest from the registries via slice 4's generator — it never reads the committed JSON file, so the served surface and the file are one generation by construction. Server identity: `kc-persona-bridge`, version = the surface's own version (`kc-persona-surface/1`).
+- `app/scripts/personaMcpServer.selfcheck.mjs` (new, 19 checks) — protocol shape, tool-surface pins (the tools' persona enums are derived from the manifest and pinned against it), read fidelity, the happy-path act matrix, the fail-closed refusal matrix, an import-reach pin, and a spawned-stdio end-to-end round trip. Added to `app/selfcheck.manifest` immediately after the personaManifest line, keeping the #2461 family together.
+
+## The tool surface
+
+Reads (the surface itself — Q5's "reads the surface"):
+
+| Tool | What it serves |
+| --- | --- |
+| `list_personas` | Discover: the roster, tier-marked, with served flags, kinds, callsigns, read ids and verb ids per persona |
+| `get_manifest` | Query: the full `kc-surface-contract/1` manifest, generated live from the registries |
+| `get_persona_surface` | Query: one roster persona's full manifest entry (Discover / Query / Act / Verify / limits / heads). Unserved tiers return their documented entry (served: false, empty surface) — documentation is a lawful read |
+| `get_verb` | Query: one registered verb's Act entry for a served persona — invocation kind, typed input/output schemas, failure modes |
+
+Act (one tool):
+
+| Tool | What it does |
+| --- | --- |
+| `invoke_verb` | Act: invoke one of a served persona's **reply** verbs with a candidate reply; returns the validated decision (see below) or a refusal |
+
+Per persona, the invocable reply verbs are: **davis** — propose-asset, route-edit; **lois** — critique; **queen** — mood-reply. The standing verbs (lois: brake, judge-deal, poem-revision-request; queen: sway) are described by `get_verb` and refused by `invoke_verb`: they are rules the instrument applies, not calls anyone makes, and the manifest states their invocation as `standing` honestly rather than inventing a call shape.
+
+## How act works — fail-closed validation
+
+`invoke_verb {persona, verb, reply}` passes five gates, in order; any failure is a refusal (`isError` tool result carrying `{refused: true, reason, failureModes}`), never a partial decision:
+
+1. **Served persona** — the persona must be on the roster and served. Tier 2/3 personas (governor, taste, reas, curator, kinetic) are refused: documented is not served (Q2/Q3).
+2. **Registered verb** — the verb must be registered for that persona in the manifest. A persona holds only its own verbs.
+3. **Invocable kind** — the verb's manifest invocation must be `reply`; `standing` verbs are refused as rules, not calls.
+4. **The manifest's Act schema** — the candidate reply is checked against the verb's typed input schema from the manifest (a JSON-Schema subset checker: type / properties / required / enum / bounds / lengths / oneOf / items; an unknown type name fails closed). This gate catches e.g. a critique delta above the 0.25 cap, a mood outside the enum, a lean above 1, an empty assetId, a non-canonical bare-string face state.
+5. **The persona's own channel validation** — the reply then runs through `curator/mindContract.js validateReply`, the exact fail-closed gate every persona reply passes in the instrument (route edits inside it are gated by `validateRouteOp`). This gate catches what the descriptive schema cannot: a LOIS reply with no critique key, a route input that doesn't exist, a depth outside the target's own range, a retarget onto itself.
+
+On success the tool returns `{persona, verb, decision, invented}` where `decision` is **exactly** the clean object `validateReply` returns (the selfcheck pins byte-equality of outcome against the validator for every reply verb, including the null-proposal, spectrum-op, null-critique and lean cases) and `invented` is the channel's own `isInvented` flag, so an invented face state is never passed off as canonical.
+
+What act does NOT do: deliver into a live performance. The validated decision is the object the persona's channel would carry; publication (`mind:decision`) and the Verify readbacks the manifest states remain the instrument's own, inside the app. Q4 forbids the app growing an endpoint for the bridge to deliver through, and the bridge invents none — no files written, no bus reached into, no Tauri command added. This is stated plainly so nobody reads the bridge as a remote control for a running show: it is the surface's contract, speakable and enforceable from outside the app, with the personas' own validation as the only authority it exercises.
+
+## Deliberately NOT built
+
+- **No live-state reads.** The manifest's Query section describes what the *personas* read inside the instrument (room-context, show-block, grudges…); those need a running instrument's state. The bridge serves the surface (the contract), not the stage, and fabricates no stage state.
+- **No Tier 2/3 serving** (Q3 side quests, only when ordered) and **no head wiring** (Q6: heads are served as registered data inside each persona's entry, nothing more).
+- **No new endpoint, server, or channel in the app** (Q4); no change to any existing file in `app/src`; no new dependency.
+- **Protocol subset:** the bridge implements the MCP tools surface (initialize / ping / tools/list / tools/call over stdio). Resources and prompts are not part of the rulings and are not served; unknown methods get a protocol error, fail-closed.
 
 ## Verification
 
-- New suite `personaManifest.selfcheck`: **11 checks passed**.
-- Affected suites re-run: surfaceRegistry **13**, queenChannel **13**, queenLean **30**, queenDeniability **15** — all pass.
-- `npm run lint`: **0 errors** (11 warnings, all pre-existing, none in touched files).
-- `npm run format:check`: **clean** (the generated JSON is prettier-stable as generated).
-- Full selfcheck sweep (continue-on-error manifest loop, 885 suites): **882 pass, 3 fail** — all 3 failures A/B-proven against a detached clean-main worktree at the branch's base (`101c8712`), where each fails identically, so none is this slice's: `swarmWasm` (same AssertionError: checked-in kernel wasm does not reproduce bit-for-bit in this sandbox), `accum` (SIGABRT, exit 134, same native crash), `rollSafety` (same Playwright "Target crashed"). This is the same trio the #2362 slice-1 sweep recorded on its base. (The sweep shell was OOM-killed by the VM at teardown after printing its final tally; the per-suite tally log survived.)
-- Build: not a behaviour change — nothing in the live instrument imports the generator or the registry (pinned), so no build/runtime surface moves. (`npm run build` not part of this slice's claims.)
+- New suite `personaMcpServer.selfcheck`: **19 checks passed** (protocol, tool pins, read fidelity, 8 happy-path acts pinned against `validateReply`, the refusal matrix across all five gates, import reach, spawned-stdio end-to-end).
+- Neighbouring suites re-run: personaManifest **11**, surfaceRegistry **13**, queenChannel **13**, queenLean **30**, queenDeniability **15**, runSelfcheck **OK** — all pass, no re-pins needed anywhere (the bridge is outside every src-scanning pin by construction).
+- `npm run lint`: **0 errors** (11 warnings, all pre-existing, none in the touched files).
+- `npm run format:check`: **clean**.
+- Full selfcheck sweep (continue-on-error manifest loop, 886 suites incl. the new one): **881 pass, 5 fail**. None of the five is this slice's — the branch changes no file under `app/src` at all:
+  - `swarmWasm`, `rollSafety`, `accum` — the known sandbox trio, A/B-proven repeatedly on clean main; `accum` re-proven for this slice against a fresh detached checkout of origin/main `1a30a065`, where it fails identically (SIGABRT, node exit 134, same native stack).
+  - `pausedStillCoalesce` — failed inside the sweep on a frame-throughput assertion (111 rAF in 8000 ms, minimum 120) while a second Chromium workload (the accum A/B) shared this 1.5-CPU sandbox; **passes standalone on the idle machine** (ok, 7 groups). A starvation artifact of the parallel run, not a code failure — its sibling `pausedRecallPresent` passed inside the same sweep.
+  - `bgWhiteScene` — the sweep's SwiftShader crawl slowed this presented-frame suite to a standstill (~15 min without a new verdict, GPU process spinning); the builder killed it so the remaining ~500 suites could run, and the loop recorded the kill as a failure. **Passes standalone** (ok, 11 groups, 165 s). Sandbox rendering speed, not a defect.
+  - The new suite passed inside the sweep as well as standalone. (The sweep shell was OOM-killed by the VM at teardown after printing its final tally — the same artifact slice 4's sweep recorded; the per-suite log and tally survived.)
+- A manual stdio smoke from a foreign cwd returned a correct initialize + a validated Queen mood-reply decision.
 
 ## Honest gaps
 
-- The Act schemas for the standing verbs (brake, judge-deal, poem-revision-request, sway) are typed at the level the code pins — object inputs/outputs with stated descriptions — because those paths carry no single validated message shape the way the reply verbs do. Field-level schemas for them would be invention; the reply verbs (propose-asset, route-edit, critique, mood-reply) carry full field schemas from the validators themselves.
-- Tier 3's curator/kinetic hold no persona record and no channels in the code today; the manifest documents their tier and nothing else, per Q3. Their verbs-as-tools shape is their own side-quest slice, only when ordered.
-- The whole-instrument migration (#2444 ruling 2: every other surface onto this format, inventory first) is NOT in this slice — this slice defines the format and lands its first full citizen, as charged.
-
-## Coordinator QA-loop addendum (2026-12-02)
-
-- QA Review verdict: CLEAN, 3 notes. Note 1 fixed by the coordinator: `critiqueDeltaMax` in the surface registry was a re-typed literal (0.25), the one exception to this report's "imported, never copied" claim. `mindContract.js` now exports `MAX_CRITIQUE_DELTA` and enforces it; the registry imports it. The registry suite's B2 pin — which existed precisely because the value was literal-only — was re-pinned at full strength to the new shape (exported constant, enforced, registry value identical to it), and its header comment updated. Verified after the fix: surfaceRegistry 13/13, personaManifest 11/11 (the generated manifest is byte-unchanged — the value never moved, only its source), mind 16/16, mindConduct 31/31, prettier clean on all touched files.
-- Notes 2 (no dedicated exact-set pin on the generator's own importers) and 3 (one failure-mode phrase partially traced) accepted as notes: the claim they touch is true on this tree and protected by review plus the Queen allowlist suites.
-- Coordinator's firsthand runs on the pre-fix head matched the builder's: personaManifest 11/11, surfaceRegistry 13/13, lint 0 errors, format:check clean.
+- The Act-schema checker implements the JSON-Schema subset the manifest's Act schemas actually use; it is pinned by exercising every reply verb and the refusal matrix, not by a general JSON-Schema conformance claim. A future manifest schema using new keywords would need the checker extended — unknown *type names* fail closed, but unknown *keywords* are ignored (matching how the channel treats unknown reply keys: the validator, gate 5, remains the authority).
+- `initialize` echoes the client's requested protocol version (or defaults to 2025-03-26); the bridge speaks the tools subset identically across those versions.
