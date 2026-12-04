@@ -597,6 +597,7 @@ node src/state/pendingMark.selfcheck.mjs
 node src/state/shapeMix.selfcheck.mjs
 node src/state/shapeMixRefusal.selfcheck.mjs
 node scripts/runSelfcheck.selfcheck.mjs
+node scripts/selfcheckManifest.selfcheck.mjs
 node qa/report.selfcheck.mjs
 node qa/review.selfcheck.mjs
 node qa/board.selfcheck.mjs
