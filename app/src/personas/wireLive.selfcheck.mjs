@@ -665,7 +665,10 @@ const walk = (dir) => {
 const WIRE_FILES = ['personas/wireFeed.mjs', 'personas/wireRecord.mjs', 'personas/wireLive.js'];
 
 await ok('NOTHING RENDERS: only the engine side imports the Wire — no component, panel, hook or style file does', () => {
-  const allowed = new Set(['App.jsx', 'components/PerformanceButton.jsx', 'curator/mindLive.js', 'personas/queenView.mjs', 'personas/wireLive.js', 'personas/wireRecord.mjs', 'personas/wireFeed.mjs']);
+  // gl/takeManifest.mjs (#2444 step 3): the take contract generator — node tooling, engine side,
+  // renders nothing; it imports only wireRecord's version constant to state the wire section's
+  // record version in the contract. Named here like every importer: a new one fails until it is.
+  const allowed = new Set(['App.jsx', 'components/PerformanceButton.jsx', 'curator/mindLive.js', 'gl/takeManifest.mjs', 'personas/queenView.mjs', 'personas/wireLive.js', 'personas/wireRecord.mjs', 'personas/wireFeed.mjs']);
   const importers = [];
   for (const f of walk(SRC)) {
     const rel = path.relative(SRC, f).split(path.sep).join('/');
