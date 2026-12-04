@@ -1,0 +1,1443 @@
+{
+  "format": "kc-surface-contract/1",
+  "surface": {
+    "id": "kc-record-index",
+    "version": "kc-record-index/1",
+    "descriptionOnly": true,
+    "effect": "none — a manifest states what a surface can do and grants nothing; acting follows the standing authority rules (#2444 ruling 3)"
+  },
+  "discover": {
+    "capabilities": [
+      "records.list",
+      "record.entry"
+    ],
+    "commands": [
+      "regenerate-index"
+    ],
+    "subSurfaces": [
+      {
+        "id": "kc-agent-stress-baseline",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-agent-stress",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-agent-ui",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-assembled",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-audio-envelope",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-band",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-beat",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-construct",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-cost-measurement",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-cost-model",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-creature",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-declared-cost-tiers",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-feat",
+        "versions": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "kc-gait",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-golden-embeddings",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-governor-event-log",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-head-consumption",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-head-family",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-look",
+        "versions": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "kc-native-error-log",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-pack",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-performance",
+        "versions": [
+          4
+        ]
+      },
+      {
+        "id": "kc-persona-surface",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-persona-tuning",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-persona",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-queen-view",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-r",
+        "versions": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "kc-rebuild",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-recipe",
+        "versions": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "kc-record-index",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-selfcheck-system",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-surface-contract",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-sweep-failure",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-taste",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-test-render-manifest",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-voice",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-wire-feeds",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-wire-item",
+        "versions": [
+          1
+        ]
+      },
+      {
+        "id": "kc-wire",
+        "versions": [
+          0,
+          1
+        ]
+      }
+    ],
+    "scan": {
+      "roots": [
+        "app/src",
+        "app/scripts",
+        "studio",
+        "app/qa",
+        "app/e2e",
+        "scripts"
+      ],
+      "extensions": [
+        ".mjs",
+        ".js",
+        ".jsx",
+        ".py",
+        ".json"
+      ],
+      "exclusions": [
+        "*.selfcheck.* files — a suite’s negative examples are refused shapes, not schemas",
+        "*.manifest.json files — the generated contracts of the earlier migration steps restate schemas other modules define"
+      ],
+      "note": "every schema string the scan finds appears under discover.records — completeness by construction, pinned by the drift selfcheck’s independent re-scan"
+    },
+    "records": [
+      {
+        "schema": "kc-agent-stress-baseline/1",
+        "name": "kc-agent-stress-baseline",
+        "version": 1,
+        "definingModule": {
+          "module": "app/e2e/agent-stress.mjs",
+          "how": "field"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [],
+        "selfcheckNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/e2e/agent-stress.baseline.json",
+          "app/e2e/agent-stress.mjs"
+        ]
+      },
+      {
+        "schema": "kc-agent-stress/1",
+        "name": "kc-agent-stress",
+        "version": 1,
+        "definingModule": {
+          "module": "app/e2e/agent-stress.mjs",
+          "how": "field"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [],
+        "selfcheckNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/e2e/agent-stress.mjs"
+        ]
+      },
+      {
+        "schema": "kc-agent-ui/1",
+        "name": "kc-agent-ui",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/agentUi/uiRegistry.mjs",
+          "how": "const"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "app/src/agentUi/uiRegistry.selfcheck.mjs",
+          "app/src/agentUi/uiManifest.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/agentUi/uiManifest.mjs",
+          "app/src/agentUi/uiRegistry.mjs",
+          "app/scripts/selfcheckManifest.mjs"
+        ]
+      },
+      {
+        "schema": "kc-assembled/1",
+        "name": "kc-assembled",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/engine/creatureAssembler.js",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/engine/creatureAssembler.js",
+          "exports": [
+            "isLookId",
+            "isVoiceId",
+            "sanitizeKeptWarnings",
+            "sanitizeCultivation",
+            "sanitizeCreatureRecord",
+            "sanitizeCreatureRecords",
+            "isMobileTileId"
+          ]
+        },
+        "selfchecks": [
+          "app/src/components/strandBank.selfcheck.mjs",
+          "app/src/components/cultivate.selfcheck.mjs",
+          "app/src/engine/creatureAssembler.selfcheck.mjs",
+          "app/src/engine/constructBank.selfcheck.mjs",
+          "app/src/engine/creatureBreed.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/components/genomeTimeline.model.mjs",
+          "app/src/components/lineageTree.model.mjs",
+          "app/src/engine/creatureAssembler.js",
+          "app/src/engine/creatureBreed.js"
+        ]
+      },
+      {
+        "schema": "kc-audio-envelope/1",
+        "name": "kc-audio-envelope",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/gl/audioEnvelopeCore.mjs",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/gl/audioEnvelopeCore.mjs",
+          "exports": [
+            "parseAudioEnvelope"
+          ]
+        },
+        "selfchecks": [
+          "app/src/gl/accum.selfcheck.mjs",
+          "app/src/gl/audioSidecar.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/gl/accumStill.mjs",
+          "app/src/gl/audioEnvelope.mjs",
+          "app/src/gl/audioEnvelopeCore.mjs",
+          "app/src/gl/sourceStatus.mjs",
+          "app/src/hooks/useAudioInput.js",
+          "app/src/panels/stimulus/SourceControls.jsx",
+          "app/src/state/slices/audioSlice.js",
+          "studio/audio_envelope.py",
+          "studio/run_manifest_selfcheck.py",
+          "studio/runlog.py",
+          "studio/studio.py",
+          "app/e2e/audio-sidecar.spec.js"
+        ]
+      },
+      {
+        "schema": "kc-band/1",
+        "name": "kc-band",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/personas/band.mjs",
+          "how": "const"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "app/src/personas/band.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/personas/band.mjs"
+        ]
+      },
+      {
+        "schema": "kc-beat/1",
+        "name": "kc-beat",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/curator/beatLibrary.js",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/curator/beatLibrary.js",
+          "exports": [
+            "sanitizePattern"
+          ]
+        },
+        "selfchecks": [
+          "app/src/curator/beatLibrary.selfcheck.mjs",
+          "app/src/curator/beatSynth.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/curator/beatLibrary.js",
+          "app/src/curator/beatPlayer.mjs",
+          "app/src/curator/beatSynth.mjs",
+          "app/src/curator/beatSynthLive.js"
+        ]
+      },
+      {
+        "schema": "kc-construct/1",
+        "name": "kc-construct",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/engine/constructAssembler.js",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/engine/constructAssembler.js",
+          "exports": [
+            "isConstructTileId",
+            "isConstructTile",
+            "sanitizeConstructRecord",
+            "sanitizeConstructRecords"
+          ]
+        },
+        "selfchecks": [
+          "app/src/engine/constructAssembler.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/engine/constructAssembler.js"
+        ]
+      },
+      {
+        "schema": "kc-cost-measurement/1",
+        "name": "kc-cost-measurement",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/gl/mlx/schemas.mjs",
+          "how": "field"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [],
+        "selfcheckNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/src/gl/mlx/exportCostMeasurements.mjs",
+          "app/src/gl/mlx/schemas.mjs"
+        ]
+      },
+      {
+        "schema": "kc-cost-model/1",
+        "name": "kc-cost-model",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/gl/mlx/schemas.mjs",
+          "how": "override",
+          "note": "the MLX schema catalogue (SCHEMAS.costModel) defines this schema; the same literal in app/scripts/predictCostTier.mjs is that gate’s EXPECTED_SCHEMA — a consumer’s expectation, not the definition"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "app/scripts/kcRecordIndex.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/gl/mlx/schemas.mjs",
+          "app/scripts/kcRecordIndex.mjs",
+          "app/scripts/predictCostTier.mjs",
+          "studio/harness_intel.py",
+          "studio/headManifest.mjs"
+        ]
+      },
+      {
+        "schema": "kc-creature/1",
+        "name": "kc-creature",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/engine/creatureDream.js",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/engine/creatureDream.js",
+          "exports": [
+            "parseCreatureRecord"
+          ]
+        },
+        "selfchecks": [
+          "app/src/engine/creatureAssembler.selfcheck.mjs",
+          "app/src/engine/creatureDream.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/engine/creatureDream.js",
+          "app/src/engine/dishCreature.js"
+        ]
+      },
+      {
+        "schema": "kc-declared-cost-tiers/1",
+        "name": "kc-declared-cost-tiers",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/gl/mlx/declaredCostTiers.json",
+          "how": "override",
+          "note": "this data file is the definition: its own header calls it the canonical source of truth for the declared side of the cost-tier gate"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "app/scripts/kcRecordIndex.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/gl/mlx/declaredCostTiers.json",
+          "app/scripts/kcRecordIndex.mjs",
+          "studio/harness_intel.py"
+        ]
+      },
+      {
+        "schema": "kc-feat/1",
+        "name": "kc-feat",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/gl/mlx/extractFeatures.mjs",
+          "how": "const"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "app/src/gl/mlx/mlxExport.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/gl/mlx/extractFeatures.mjs",
+          "app/scripts/predictCostTier.mjs",
+          "studio/harness_intel.py"
+        ]
+      },
+      {
+        "schema": "kc-feat/2",
+        "name": "kc-feat",
+        "version": 2,
+        "definingModule": {
+          "module": "app/src/gl/mlx/extractFeatures.mjs",
+          "how": "most-occurrences"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [],
+        "selfcheckNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/src/gl/mlx/extractFeatures.mjs"
+        ]
+      },
+      {
+        "schema": "kc-gait/1",
+        "name": "kc-gait",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/engine/gait.js",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/engine/gait.js",
+          "exports": [
+            "sanitizeGait",
+            "sanitizeGaitRecords"
+          ]
+        },
+        "selfchecks": [
+          "app/src/engine/cultureGait.selfcheck.mjs",
+          "app/src/engine/gait.selfcheck.mjs",
+          "app/src/engine/gaitAssign.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/engine/gait.js",
+          "app/src/state/slices/globalSlice.js"
+        ]
+      },
+      {
+        "schema": "kc-golden-embeddings/1",
+        "name": "kc-golden-embeddings",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/gl/mlx/schemas.mjs",
+          "how": "override",
+          "note": "the MLX schema catalogue (SCHEMAS.goldenEmbeddings) defines this schema; the same literal in app/scripts/checkSemanticGoldens.mjs is that checker’s EXPECTED_SCHEMA — a consumer’s expectation, not the definition"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "app/scripts/kcRecordIndex.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/gl/mlx/schemas.mjs",
+          "app/scripts/checkSemanticGoldens.mjs",
+          "app/scripts/kcRecordIndex.mjs",
+          "studio/harness_intel.py"
+        ]
+      },
+      {
+        "schema": "kc-governor-event-log/1",
+        "name": "kc-governor-event-log",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/gl/governorEventLog.mjs",
+          "how": "const"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "app/src/gl/governorEventLog.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/gl/governorEventLog.mjs"
+        ]
+      },
+      {
+        "schema": "kc-head-consumption/1",
+        "name": "kc-head-consumption",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/personas/surfaceRegistry.mjs",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/personas/surfaceRegistry.mjs",
+          "exports": [
+            "validateSurfaceRoster",
+            "validateSurfaceRegistry"
+          ]
+        },
+        "selfchecks": [
+          "app/src/personas/surfaceRegistry.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/personas/surfaceRegistry.mjs"
+        ]
+      },
+      {
+        "schema": "kc-head-family/1",
+        "name": "kc-head-family",
+        "version": 1,
+        "definingModule": {
+          "module": "studio/headManifest.mjs",
+          "how": "const"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "studio/headManifest.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "studio/headManifest.mjs"
+        ]
+      },
+      {
+        "schema": "kc-look/1",
+        "name": "kc-look",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/data/lookPreset.mjs",
+          "how": "field"
+        },
+        "validator": {
+          "module": "app/src/data/lookPreset.mjs",
+          "exports": [
+            "sniffLookFormat",
+            "parseLookPreset"
+          ]
+        },
+        "selfchecks": [
+          "app/src/loot/lootLooks.selfcheck.mjs",
+          "app/src/data/lookPreset.selfcheck.mjs",
+          "app/src/data/lookPack.selfcheck.mjs",
+          "app/src/panels/layout/lookLibraryRows.selfcheck.mjs",
+          "app/src/curator/lookSlot.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/curator/lookSlot.mjs",
+          "app/src/data/lookPack.mjs",
+          "app/src/data/lookPreset.mjs",
+          "app/src/loot/lootLooks.mjs",
+          "app/src/panels/pipeline/DataExportRow.jsx",
+          "app/src/state/slices/lookLibrarySlice.js"
+        ]
+      },
+      {
+        "schema": "kc-look/2",
+        "name": "kc-look",
+        "version": 2,
+        "definingModule": {
+          "module": "app/src/data/lookPreset.mjs",
+          "how": "most-occurrences"
+        },
+        "validator": {
+          "module": "app/src/data/lookPreset.mjs",
+          "exports": [
+            "sniffLookFormat",
+            "parseLookPreset"
+          ]
+        },
+        "selfchecks": [
+          "app/src/data/lookPreset.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/data/lookPreset.mjs"
+        ]
+      },
+      {
+        "schema": "kc-native-error-log/1",
+        "name": "kc-native-error-log",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/panels/pipeline/nativeLab.mjs",
+          "how": "const"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "app/src/panels/pipeline/nativeLab.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/panels/pipeline/nativeLab.mjs"
+        ]
+      },
+      {
+        "schema": "kc-pack/1",
+        "name": "kc-pack",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/data/lookPack.mjs",
+          "how": "field"
+        },
+        "validator": {
+          "module": "app/src/data/lookPack.mjs",
+          "exports": [
+            "sniffPackFormat",
+            "sniffLookFile",
+            "parseLookFile",
+            "sanitizeLookLibrary"
+          ]
+        },
+        "selfchecks": [
+          "app/src/loot/lootLooks.selfcheck.mjs",
+          "app/src/data/lookPack.selfcheck.mjs",
+          "app/src/panels/layout/lookLibraryRows.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/data/lookPack.mjs",
+          "app/src/loot/lootLooks.mjs",
+          "app/src/panels/layout/LookLibrarySection.jsx",
+          "app/src/panels/pipeline/DataExportRow.jsx",
+          "app/src/state/bundle.js",
+          "app/src/state/slices/lookLibrarySlice.js"
+        ]
+      },
+      {
+        "schema": "kc-performance/4",
+        "name": "kc-performance",
+        "version": 4,
+        "definingModule": {
+          "module": "app/src/gl/performanceFile.mjs",
+          "how": "override",
+          "note": "the take format: PERFORMANCE_FORMAT + PERFORMANCE_VERSION in the format module compose the schema string; takeManifest.mjs (step 3) restates it as a literal, which is where the scan finds it"
+        },
+        "validator": {
+          "module": "app/src/gl/performanceFile.mjs",
+          "exports": [
+            "checkPerformance",
+            "verifyPerformance"
+          ]
+        },
+        "selfchecks": [
+          "app/src/gl/performanceFile.selfcheck.mjs",
+          "app/src/gl/takeManifest.selfcheck.mjs",
+          "app/scripts/kcRecordIndex.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/gl/takeManifest.mjs",
+          "app/scripts/kcRecordIndex.mjs"
+        ]
+      },
+      {
+        "schema": "kc-persona-surface/1",
+        "name": "kc-persona-surface",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/personas/surfaceRegistry.mjs",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/personas/surfaceRegistry.mjs",
+          "exports": [
+            "validateSurfaceRoster",
+            "validateSurfaceRegistry"
+          ]
+        },
+        "selfchecks": [
+          "app/src/personas/surfaceRegistry.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/personas/surfaceRegistry.mjs",
+          "app/scripts/selfcheckManifest.mjs"
+        ]
+      },
+      {
+        "schema": "kc-persona-tuning/1",
+        "name": "kc-persona-tuning",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/personas/tuning.mjs",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/personas/tuning.mjs",
+          "exports": [
+            "validateTuning"
+          ]
+        },
+        "selfchecks": [
+          "app/src/personas/personaTuning.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/curator/loisCut.mjs",
+          "app/src/curator/loisRank.js",
+          "app/src/curator/mindConduct.js",
+          "app/src/curator/queenLean.mjs",
+          "app/src/panels/PersonaTunePanel.jsx",
+          "app/src/panels/devTabs.mjs",
+          "app/src/personas/surfaceRegistry.mjs",
+          "app/src/personas/tuning.json",
+          "app/src/personas/tuning.mjs"
+        ]
+      },
+      {
+        "schema": "kc-persona/1",
+        "name": "kc-persona",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/personas/registry.mjs",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/personas/registry.mjs",
+          "exports": [
+            "validatePersonaRecord",
+            "validatePersonaRegistry"
+          ]
+        },
+        "selfchecks": [
+          "app/src/personas/personaKernel.selfcheck.mjs",
+          "app/src/personas/surfaceRegistry.selfcheck.mjs",
+          "app/src/personas/personaManifest.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/curator/doctrines.mjs",
+          "app/src/curator/personaTastes.js",
+          "app/src/personas/anadol.mjs",
+          "app/src/personas/ashworth.mjs",
+          "app/src/personas/benjamin.mjs",
+          "app/src/personas/carson.mjs",
+          "app/src/personas/davis.mjs",
+          "app/src/personas/governor.mjs",
+          "app/src/personas/greiman.mjs",
+          "app/src/personas/haeckel.mjs",
+          "app/src/personas/lois.mjs",
+          "app/src/personas/menkman.mjs",
+          "app/src/personas/mohr.mjs",
+          "app/src/personas/molnar.mjs",
+          "app/src/personas/oxman.mjs",
+          "app/src/personas/queen.mjs",
+          "app/src/personas/reas.mjs",
+          "app/src/personas/registry.mjs",
+          "app/src/personas/stock.mjs",
+          "app/src/personas/surfaceRegistry.mjs",
+          "app/src/personas/taste.mjs",
+          "app/src/personas/te.mjs"
+        ]
+      },
+      {
+        "schema": "kc-queen-view/1",
+        "name": "kc-queen-view",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/personas/queenView.mjs",
+          "how": "const"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "app/src/personas/queenView.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/personas/queenView.mjs"
+        ]
+      },
+      {
+        "schema": "kc-r/1",
+        "name": "kc-r",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/state/recipeUrls.js",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/state/recipeUrls.js",
+          "exports": [
+            "parseBootHash"
+          ]
+        },
+        "selfchecks": [
+          "app/src/state/recipeUrls.selfcheck.mjs",
+          "app/src/state/recipeUrls.v3.selfcheck.mjs",
+          "app/src/state/recipeStack.selfcheck.mjs",
+          "app/src/state/patternShuffle.selfcheck.mjs",
+          "app/src/gl/livingMotion.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/hooks/useProjectAutosave.js",
+          "app/src/panels/pipeline/RecipeRow.jsx",
+          "app/src/state/recipeLinks.v12.fixtures.json",
+          "app/src/state/recipeUrls.js",
+          "app/src/state/sceneApply.js"
+        ]
+      },
+      {
+        "schema": "kc-r/2",
+        "name": "kc-r",
+        "version": 2,
+        "definingModule": {
+          "module": "app/src/state/recipeUrls.js",
+          "how": "most-occurrences"
+        },
+        "validator": {
+          "module": "app/src/state/recipeUrls.js",
+          "exports": [
+            "parseBootHash"
+          ]
+        },
+        "selfchecks": [
+          "app/src/state/recipeUrls.selfcheck.mjs",
+          "app/src/state/recipeUrls.v3.selfcheck.mjs",
+          "app/src/state/recipeStack.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/state/recipeLinks.v12.fixtures.json",
+          "app/src/state/recipeStack.js",
+          "app/src/state/recipeUrls.js"
+        ]
+      },
+      {
+        "schema": "kc-r/3",
+        "name": "kc-r",
+        "version": 3,
+        "definingModule": {
+          "module": "app/src/state/recipeUrls.js",
+          "how": "most-occurrences"
+        },
+        "validator": {
+          "module": "app/src/state/recipeUrls.js",
+          "exports": [
+            "parseBootHash"
+          ]
+        },
+        "selfchecks": [
+          "app/src/state/sceneApply.selfcheck.mjs",
+          "app/src/state/recipeUrls.selfcheck.mjs",
+          "app/src/state/recipeUrls.v3.selfcheck.mjs",
+          "app/src/state/recipeFidelity.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/panels/pipeline/RecipeRow.jsx",
+          "app/src/state/recipeFidelity.js",
+          "app/src/state/recipeStack.js",
+          "app/src/state/recipeUrls.js",
+          "app/src/state/recipes.js",
+          "app/src/state/sceneApply.js",
+          "app/src/state/slices/globalSlice.js",
+          "app/e2e/recipe-roundtrip.spec.js"
+        ]
+      },
+      {
+        "schema": "kc-rebuild/1",
+        "name": "kc-rebuild",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/engine/rebuild.js",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/engine/rebuild.js",
+          "exports": [
+            "sanitizeRebuild"
+          ]
+        },
+        "selfchecks": [
+          "app/src/engine/rebuild.selfcheck.mjs",
+          "app/src/engine/rebuildDecompose.selfcheck.mjs",
+          "app/src/engine/rebuildKit.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/engine/rebuild.js",
+          "app/src/engine/rebuildDecompose.js",
+          "app/scripts/scoreRebuilds.mjs"
+        ]
+      },
+      {
+        "schema": "kc-recipe/1",
+        "name": "kc-recipe",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/state/recipes.js",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/state/recipes.js",
+          "exports": [
+            "isWholeSceneRecipe",
+            "parseRecipe"
+          ]
+        },
+        "selfchecks": [
+          "app/src/state/recipes.selfcheck.mjs",
+          "app/src/state/recipeUrls.selfcheck.mjs",
+          "app/src/state/recipeUrls.v3.selfcheck.mjs",
+          "app/src/state/recipeStack.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/panels/pipeline/RecipeRow.jsx",
+          "app/src/panels/pipeline/SnapshotGallery.jsx",
+          "app/src/state/recipeLinks.v12.fixtures.json",
+          "app/src/state/recipes.js",
+          "app/src/state/sceneApply.js"
+        ]
+      },
+      {
+        "schema": "kc-recipe/2",
+        "name": "kc-recipe",
+        "version": 2,
+        "definingModule": {
+          "module": "app/src/state/recipes.js",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/state/recipes.js",
+          "exports": [
+            "isWholeSceneRecipe",
+            "parseRecipe"
+          ]
+        },
+        "selfchecks": [
+          "app/src/state/recipes.selfcheck.mjs",
+          "app/src/state/recipeUrls.v3.selfcheck.mjs",
+          "app/src/state/recipeStack.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/state/recipeLinks.v12.fixtures.json",
+          "app/src/state/recipeStack.js",
+          "app/src/state/recipes.js"
+        ]
+      },
+      {
+        "schema": "kc-recipe/3",
+        "name": "kc-recipe",
+        "version": 3,
+        "definingModule": {
+          "module": "app/src/state/recipes.js",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/state/recipes.js",
+          "exports": [
+            "isWholeSceneRecipe",
+            "parseRecipe"
+          ]
+        },
+        "selfchecks": [
+          "app/src/state/recipes.selfcheck.mjs",
+          "app/src/state/recipeUrls.v3.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/panels/pipeline/RecipeRow.jsx",
+          "app/src/state/recipes.js",
+          "app/e2e/recipe-roundtrip.spec.js"
+        ]
+      },
+      {
+        "schema": "kc-record-index/1",
+        "name": "kc-record-index",
+        "version": 1,
+        "definingModule": {
+          "module": "app/scripts/kcRecordIndex.mjs",
+          "how": "const"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "app/scripts/kcRecordIndex.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/scripts/kcRecordIndex.mjs"
+        ]
+      },
+      {
+        "schema": "kc-selfcheck-system/1",
+        "name": "kc-selfcheck-system",
+        "version": 1,
+        "definingModule": {
+          "module": "app/scripts/selfcheckManifest.mjs",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/scripts/selfcheckManifest.mjs",
+          "exports": [
+            "parseSuiteCommands"
+          ]
+        },
+        "selfchecks": [
+          "app/scripts/selfcheckManifest.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/scripts/selfcheckManifest.mjs"
+        ]
+      },
+      {
+        "schema": "kc-surface-contract/1",
+        "name": "kc-surface-contract",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/personas/personaManifest.mjs",
+          "how": "const"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "studio/headManifest.selfcheck.mjs",
+          "app/src/gl/takeManifest.selfcheck.mjs",
+          "app/scripts/selfcheckManifest.selfcheck.mjs",
+          "app/scripts/kcRecordIndex.selfcheck.mjs",
+          "app/src/personas/personaManifest.selfcheck.mjs",
+          "app/scripts/personaMcpServer.selfcheck.mjs",
+          "app/src/agentUi/uiManifest.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/agentUi/uiManifest.mjs",
+          "app/src/gl/takeManifest.mjs",
+          "app/src/personas/personaManifest.mjs",
+          "app/scripts/kcRecordIndex.mjs",
+          "app/scripts/personaMcpServer.mjs",
+          "app/scripts/selfcheckManifest.mjs",
+          "studio/headManifest.mjs"
+        ]
+      },
+      {
+        "schema": "kc-sweep-failure/1",
+        "name": "kc-sweep-failure",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/gl/mlx/schemas.mjs",
+          "how": "field"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [],
+        "selfcheckNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/src/gl/mlx/exportSweepFailures.mjs",
+          "app/src/gl/mlx/guidedFuzz.mjs",
+          "app/src/gl/mlx/schemas.mjs"
+        ]
+      },
+      {
+        "schema": "kc-taste/1",
+        "name": "kc-taste",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/curator/tasteHead.js",
+          "how": "override",
+          "note": "the taste file: TASTE_KIND + TASTE_VERSION in the taste gate compose the schema string; headManifest.mjs (step 4) restates it as a literal, which is where the scan finds it"
+        },
+        "validator": {
+          "module": "app/src/curator/tasteHead.js",
+          "exports": [
+            "validateTaste",
+            "validatePersonasSection",
+            "validateQueenTimingSection",
+            "validateVoiceSection",
+            "validateKDealSection",
+            "validatePoemFitSection",
+            "validateTreeHeadFor"
+          ]
+        },
+        "selfchecks": [
+          "app/src/curator/tasteHead.selfcheck.mjs",
+          "app/src/curator/personaRollback.selfcheck.mjs",
+          "app/scripts/kcRecordIndex.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/scripts/kcRecordIndex.mjs",
+          "studio/headManifest.mjs"
+        ]
+      },
+      {
+        "schema": "kc-test-render-manifest/1",
+        "name": "kc-test-render-manifest",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/gl/mlx/schemas.mjs",
+          "how": "field"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [],
+        "selfcheckNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/src/gl/mlx/schemas.mjs"
+        ]
+      },
+      {
+        "schema": "kc-voice/1",
+        "name": "kc-voice",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/curator/megamindVoice.mjs",
+          "how": "most-occurrences"
+        },
+        "validator": {
+          "module": "app/src/curator/megamindVoice.mjs",
+          "exports": [
+            "parseJsonText"
+          ],
+          "also": [
+            {
+              "module": "app/src/curator/mindContract.js",
+              "export": "validateReply",
+              "note": "the kc-voice/1 reply shape is validated by the mind contract; the defining module named in the entry grades replies through it"
+            }
+          ]
+        },
+        "selfchecks": [
+          "app/src/curator/megamindVoice.selfcheck.mjs",
+          "app/src/data/lookPack.selfcheck.mjs",
+          "app/src/data/voiceDeck.selfcheck.mjs",
+          "app/src/panels/directors/hornStrip.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/curator/megamindLink.mjs",
+          "app/src/curator/megamindVoice.mjs",
+          "app/src/curator/roomFeed.js",
+          "app/src/curator/storyLive.js",
+          "app/src/curator/storyState.js",
+          "app/src/data/voiceDeck.js",
+          "app/src/panels/directors/HornStrip.jsx",
+          "app/src/panels/directors/RoomCodec.jsx",
+          "app/scripts/kcRecordIndex.mjs",
+          "app/e2e/room-codec.spec.js"
+        ]
+      },
+      {
+        "schema": "kc-wire-feeds/1",
+        "name": "kc-wire-feeds",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/personas/wireFeeds.json",
+          "how": "most-occurrences"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [],
+        "selfcheckNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/src/personas/wireFeeds.json"
+        ]
+      },
+      {
+        "schema": "kc-wire-item/1",
+        "name": "kc-wire-item",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/personas/wireFeed.mjs",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/personas/wireFeed.mjs",
+          "exports": [
+            "parseFeed",
+            "checkWireItems"
+          ]
+        },
+        "selfchecks": [
+          "app/src/personas/wireFeed.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/personas/wireFeed.mjs"
+        ]
+      },
+      {
+        "schema": "kc-wire/0",
+        "name": "kc-wire",
+        "version": 0,
+        "definingModule": {
+          "module": "app/src/personas/queenView.mjs",
+          "how": "field"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "app/src/personas/queenView.selfcheck.mjs",
+          "app/src/personas/wireLive.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/personas/queenView.mjs"
+        ]
+      },
+      {
+        "schema": "kc-wire/1",
+        "name": "kc-wire",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/personas/wireRecord.mjs",
+          "how": "field"
+        },
+        "validator": {
+          "module": "app/src/personas/wireRecord.mjs",
+          "exports": [
+            "checkWireRecord"
+          ]
+        },
+        "selfchecks": [
+          "app/src/personas/wireLive.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/personas/wireRecord.mjs"
+        ]
+      }
+    ]
+  },
+  "query": [
+    {
+      "id": "records.list",
+      "source": "this contract (discover.records), generated from the source-tree scan",
+      "note": "every kc-<name>/<version> schema in the instrument: its defining module, its validator/sanitizer where one exists, its registered selfchecks where any name it, and every scanned file that carries it",
+      "output": {
+        "type": "array",
+        "description": "one entry per schema, sorted by schema string",
+        "items": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "id": "record.entry",
+      "source": "this contract (discover.records), by schema string",
+      "note": "one schema’s entry: the mapping the inventory’s §3.3 calls for (schema → module → validator → selfcheck), with absences stated in the entry itself (validatorNote / selfcheckNote) rather than filled in",
+      "output": {
+        "type": "object",
+        "description": "the entry for the named schema"
+      }
+    }
+  ],
+  "act": [
+    {
+      "id": "regenerate-index",
+      "description": "regenerate this index from the source tree: re-scan, re-derive, and rewrite the committed contract file. This is the index’s only verb, and it is a tooling verb — it changes no record, validator or behaviour in the instrument",
+      "via": "node scripts/writeKcRecordIndex.mjs (from app/)",
+      "command": "node scripts/writeKcRecordIndex.mjs",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the process result: an exit code and the streamed output",
+        "properties": {
+          "exitCode": {
+            "type": "integer",
+            "description": "0 = the contract file was rewritten from a fresh scan"
+          },
+          "stdout": {
+            "type": "string",
+            "description": "the writer’s own line, naming the file and its size"
+          },
+          "stderr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "exitCode"
+        ]
+      },
+      "failureModes": [
+        "a scanned file that cannot be read, or a defining module that disappears between scan and derivation, throws and nothing is written — generation fails loudly, never with a partial index"
+      ]
+    }
+  ],
+  "verify": [
+    {
+      "id": "drift-and-completeness",
+      "source": {
+        "module": "scripts/kcRecordIndex.selfcheck.mjs"
+      },
+      "note": "the drift pin (#2444 ruling 4): the committed contract is byte-identical to a fresh generation, and an independent re-scan of the source tree finds no schema the index omits and none it invents — a new schema without regeneration fails the build here"
+    },
+    {
+      "id": "per-record-selfchecks",
+      "source": "the registered suites named in each entry’s selfchecks list",
+      "note": "each record’s own proof, where one exists: the entry names the suites; the suites themselves are the readback, run through app/selfcheck.manifest like every other suite"
+    }
+  ]
+}
