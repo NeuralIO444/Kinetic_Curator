@@ -1,0 +1,708 @@
+{
+  "format": "kc-surface-contract/1",
+  "surface": {
+    "id": "take",
+    "version": "kc-performance/4",
+    "file": {
+      "extension": ".kcperf",
+      "storedForm": "gzip of JSON text, through the Web Streams API — the same code in the browser and in Node",
+      "module": "gl/performanceFile.mjs"
+    },
+    "versions": {
+      "format": {
+        "name": "kc-performance",
+        "version": 4
+      },
+      "kernel": "kernel.v2",
+      "inputs": 1
+    },
+    "registry": {
+      "module": "components/PerformanceButton.jsx",
+      "note": "the sections registry is an inline literal in the take button; this contract parses it from the source text (see the header note)"
+    },
+    "descriptionOnly": true,
+    "effect": "none — a manifest states what a surface can do and grants nothing; acting follows the standing authority rules (#2444 ruling 3)"
+  },
+  "discover": {
+    "capabilities": [
+      "unpack-take",
+      "check-take",
+      "capture-state",
+      "playback-state"
+    ],
+    "commands": [
+      "record-take",
+      "save-retro",
+      "play-take",
+      "seek-take",
+      "pack-take"
+    ],
+    "header": {
+      "format": "kc-performance",
+      "version": 4,
+      "kernelVersion": "kernel.v2",
+      "checkpointEvery": 60,
+      "maxFrames": 72000,
+      "machineKeys": [
+        "quality",
+        "perfTier1",
+        "assetThin",
+        "perfClampOverride",
+        "slowRender",
+        "reducedMotion",
+        "canvasW",
+        "canvasH",
+        "travelIpadClass"
+      ],
+      "simStamp": {
+        "kernels": [
+          "fluid",
+          "culture",
+          "swarm"
+        ],
+        "optionalKernels": [
+          "contacts"
+        ],
+        "knownBackends": {
+          "fluid": [
+            "js.gs.v1",
+            "gpu.gs.v1"
+          ],
+          "culture": [
+            "js.life.v1",
+            "gpu.life.v1"
+          ],
+          "swarm": [
+            "js.swarm.v1",
+            "gpu.swarm.v1"
+          ],
+          "contacts": [
+            "js.contacts.v1",
+            "gpu.contacts.v1"
+          ]
+        },
+        "runnableBackends": {
+          "fluid": [
+            "js.gs.v1",
+            "gpu.gs.v1"
+          ],
+          "culture": [
+            "js.life.v1",
+            "gpu.life.v1"
+          ],
+          "swarm": [
+            "js.swarm.v1",
+            "gpu.swarm.v1"
+          ],
+          "contacts": [
+            "js.contacts.v1",
+            "gpu.contacts.v1"
+          ]
+        },
+        "defaults": {
+          "fluid": "js.gs.v1",
+          "culture": "js.life.v1",
+          "swarm": "js.swarm.v1"
+        },
+        "note": "a take stamps which implementation ran each sim kernel, versioned like the kernel version, so a changed kernel is detectable; a kernel the stamp names only when it ran on the GPU (contacts) is omitted from an all-JS header, byte for byte"
+      },
+      "fields": [
+        {
+          "key": "format",
+          "presence": "always",
+          "source": "gl/performanceFile.mjs",
+          "note": "the format stamp; checkPerformance refuses any other value, fail-closed"
+        },
+        {
+          "key": "version",
+          "presence": "always",
+          "source": "gl/performanceFile.mjs",
+          "note": "the take format version; parse is fail-closed on a mismatch — a version retires with no legacy replay path (the clean-break discipline recorded where the version lives)"
+        },
+        {
+          "key": "kernelVersion",
+          "presence": "always",
+          "source": "gl/performanceFile.mjs",
+          "note": "the resolver kernel that recorded the take; verification reports a mismatch, never fails on it"
+        },
+        {
+          "key": "simLaw",
+          "presence": "always",
+          "source": "gl/performanceFile.mjs + engine/kernel/simBackends.js",
+          "note": "which law the take's sims ran under (K0 R1, as built): 'js-exact' — every sim kernel ran in JS; 'decisions-exact' — at least one ran on the GPU. Absent on takes recorded before the stamp existed, and read as all-JS"
+        },
+        {
+          "key": "simBackends",
+          "presence": "always",
+          "source": "gl/performanceFile.mjs + engine/kernel/simBackends.js",
+          "note": "the versioned backend id per sim kernel (see discover.header.simStamp); absent together with simLaw, and malformed stamps are refused fail-closed"
+        },
+        {
+          "key": "frames",
+          "presence": "always",
+          "source": "gl/performanceFile.mjs",
+          "note": "the frame count — the take ends on its last checkpoint, so this is that checkpoint’s frame + 1; frames after it were never hashed and are not in the file"
+        },
+        {
+          "key": "truncated",
+          "presence": "always",
+          "source": "gl/performanceFile.mjs",
+          "note": "true when recording stopped at MAX_FRAMES (20 minutes at 60 fps); a longer take is a new file"
+        },
+        {
+          "key": "machineKeys",
+          "presence": "always",
+          "source": "gl/performanceFile.mjs",
+          "note": "the names of the input keys that describe the recording MACHINE, not the performance (MACHINE_KEYS) — a note, never an instruction: verification replays them as recorded, because that is the only way to prove the replay exact; playback takes them from the machine doing the playing"
+        },
+        {
+          "key": "checkpointEvery",
+          "presence": "always",
+          "source": "gl/performanceFile.mjs",
+          "note": "a checkpoint is stored every this many frames"
+        },
+        {
+          "key": "checkpoints",
+          "presence": "always",
+          "source": "gl/performanceFile.mjs",
+          "note": "[{ frame, hash }] — the running hash chain’s value at each checkpoint frame; every frame’s output is folded into the chain, so one differing frame anywhere before a checkpoint changes it"
+        },
+        {
+          "key": "inputs",
+          "presence": "always",
+          "source": "gl/performanceFile.mjs + engine/kernel/replay/inputLog.js",
+          "note": "the input log — the resolver’s input sequence, diffed per frame; replaying it through a fresh resolver and landing on every checkpoint is the verification"
+        },
+        {
+          "key": "initialState",
+          "presence": "optional",
+          "source": "gl/performanceFile.mjs",
+          "note": "the mid-session start (#1367): the resolver snapshot, the chain seed and the session frame at the boundary the input log begins, so the take verifies from the snapshot instead of from launch; validated fail-closed, shared by the recorder and the checker"
+        },
+        {
+          "key": "world",
+          "presence": "optional",
+          "source": "gl/performanceFile.mjs",
+          "note": "the world the take was dealt under (#2104), stamped at its start in its door’s own shape — a stored world must be a fixed point of sanitizeWorld; a note, like the machine keys: verification does not consume it and the frame hash never sees it"
+        }
+      ],
+      "law": [
+        "three tiers (K0 §1, as built): Tier D — decisions (the input log, deals, seeds, performer acts, stamped sim state, persona outputs) are exact on every device and are what the checkpoint chain proves; Tier S — sim outcomes (fluid, culture, swarm fields) are the recording device’s, and a GPU kernel’s field rides the take as recorded inputs, so replay re-derives from the recording itself; Tier P — presentation (FX, ACCUM, display fields) is never verified",
+        "the decision chain: every frame's resolver output is folded into a running hash chain; the chain's value is stored every 60 frames and the take ends on its last checkpoint — a checkpoint is a hash, not a snapshot, so seeking re-simulates from frame 0",
+        "a checkpoint mismatch is a failure; a kernel-version mismatch and a sim kernel this build cannot run are REPORTED (kernelMismatch, simUnrunnable), never failures and never silently re-run on another backend — the player honours the recorded backend",
+        "the decision seam (K0 §3): a Tier S field never writes resolver-owned state; a discrete decision derived from one is stamped as a recorded input at the moment it is made; continuous sim-driven visuals act downstream of the contract, on presentation",
+        "nothing on the replay path reads a wall clock (K0 §6): anything wall-clock-derived is recorded as a decision at the moment it is made",
+        "the machine keys are a note, never an instruction: verification replays them as recorded; playback must take them from the machine doing the playing",
+        "the door is fail-closed: an unknown format, an unsupported version, a malformed sim stamp, a malformed initialState or a world that is not its door’s fixed point refuses the file; the side sections are validated by their own record doors at read time, not by the file door"
+      ]
+    },
+    "subSurfaces": [
+      {
+        "name": "stress",
+        "kind": "section",
+        "factory": "stressSection",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "curator/stressRecord.js",
+          "versionExport": "STRESS_RECORD_VERSION",
+          "version": 1
+        },
+        "note": "the stress signals and band changes, from the live tracker's state (#1354)"
+      },
+      {
+        "name": "formation",
+        "kind": "section",
+        "factory": "formationSection",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "curator/formation.js",
+          "versionExport": "FORMATION_RECORD_VERSION",
+          "version": 1
+        },
+        "note": "the formation rule's signals and every hierarchy-form event (#1355)"
+      },
+      {
+        "name": "davis",
+        "kind": "section",
+        "factory": "davisSection",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "curator/davisShift.js",
+          "versionExport": "SHIFT_RECORD_VERSION",
+          "version": 2
+        },
+        "note": "every davis-shift — a moth's traits, made once at birth (#1356)"
+      },
+      {
+        "name": "clock",
+        "kind": "section",
+        "factory": "clockSection",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "curator/clockRecord.js",
+          "versionExport": "CLOCK_RECORD_VERSION",
+          "version": 1
+        },
+        "note": "the BEAT BPM sequence — the start value and every change, by frame; with the loop time of each frame that rebuilds every bar on playback (#1461)"
+      },
+      {
+        "name": "mind",
+        "kind": "section",
+        "factory": "mindSection",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "curator/mindRecord.js",
+          "versionExport": "MIND_RECORD_VERSION",
+          "version": 2
+        },
+        "note": "every persona decision verbatim (backend, seed, invented, the reply, whether it asked the stage) — playback re-publishes these and never asks a backend (#1462)"
+      },
+      {
+        "name": "spectrum",
+        "kind": "section",
+        "factory": "spectrumSection",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "curator/spectrumRecord.js",
+          "versionExport": "SPECTRUM_RECORD_VERSION",
+          "version": 1
+        },
+        "note": "the live spectrum steps' smoothed bins by frame — recorded only when the marks were up for at least one frame; dials at 0 for the whole take, no section (#1534)"
+      },
+      {
+        "name": "routes",
+        "kind": "section",
+        "factory": "routesSection",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "gl/routeRecord.mjs",
+          "versionExport": "ROUTE_RECORD_VERSION",
+          "version": 1
+        },
+        "note": "the audio route table — the start table and every change by frame; playback hears through the take's routes (#1483)"
+      },
+      {
+        "name": "gestures",
+        "kind": "section",
+        "factory": "gesturesSectionForTake",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "gl/gestureRecord.mjs",
+          "versionExport": "GESTURE_RECORD_VERSION",
+          "version": 1
+        },
+        "note": "the ACCUM gestures (FREEZE / CLEAR / SWELL off the bus) by frame — playback re-fires them through the same bus (#1802)"
+      },
+      {
+        "name": "births",
+        "kind": "section",
+        "factory": "birthsSection",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "curator/birthRecord.mjs",
+          "versionExport": "BIRTH_RECORD_VERSION",
+          "version": 1
+        },
+        "note": "every resolved KINETIC birth roll — the attempt, and the child whole when one was born; keeping the take banks its children through this section (#2037)"
+      },
+      {
+        "name": "treatments",
+        "kind": "section",
+        "factory": "treatmentsSection",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "curator/treatmentRecord.mjs",
+          "versionExport": "TREATMENT_RECORD_VERSION",
+          "version": 1
+        },
+        "note": "the treatment acts (RAY GUN arm / disarm / verdict off the bus) by frame, with their cause — accountability only; playback never consults it (#2010)"
+      },
+      {
+        "name": "gaits",
+        "kind": "section",
+        "factory": "gaitsSection",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "curator/gaitRecord.mjs",
+          "versionExport": "GAIT_RECORD_VERSION",
+          "version": 1
+        },
+        "note": "every GAIT_ASSIGN that landed — the per-phrase picks, the user’s picks and locks (#2329)"
+      },
+      {
+        "name": "band",
+        "kind": "section",
+        "factory": "bandSection",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "personas/bandRecord.mjs",
+          "versionExport": "BAND_RECORD_VERSION",
+          "version": 1
+        },
+        "note": "the band's conversation — who played, who answered, the verdict — plus the heads that steered and the rhythm leans, riding inside it; the factory declines while the band is off (#2387, #2389, #2394)"
+      },
+      {
+        "name": "wire",
+        "kind": "section",
+        "factory": "wireSection",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "personas/wireRecord.mjs",
+          "versionExport": "WIRE_RECORD_VERSION",
+          "version": 1
+        },
+        "note": "the Wire shelf as it stood when the take began; the factory declines while the Wire is off (#2390)"
+      },
+      {
+        "name": "actions",
+        "kind": "section",
+        "factory": "actionsSection",
+        "presence": "optional — the section rides only when its maker starts and finishes with data; a maker that declines, or a track that stays empty, leaves the file exactly as it was without it",
+        "record": {
+          "module": "personas/personaActionRecord.mjs",
+          "versionExport": "PERSONA_ACTION_RECORD_VERSION",
+          "version": 1
+        },
+        "note": "the attributed action record — every persona stage adjustment that actually executed (persona, parameter, before → after); accountability only, playback never consults it (#2362 slice 1)"
+      },
+      {
+        "name": "summary",
+        "kind": "attached",
+        "presence": "optional — attached after capture, never by the recorder",
+        "record": {
+          "module": "curator/megamindRecap.mjs",
+          "versionExport": "RECAP_VERSION",
+          "version": 1
+        },
+        "note": "the capture's own “what just happened” summary, built from the take's log alone and attached to a retro save before packing (#1529); its door is the module's checkRecapRecord, fail-closed"
+      }
+    ],
+    "fixtures": [
+      {
+        "file": "gl/fixtures/creatureRepipe.kcperf"
+      },
+      {
+        "file": "gl/fixtures/replayGate.kcperf"
+      }
+    ]
+  },
+  "query": [
+    {
+      "id": "unpack-take",
+      "source": {
+        "module": "gl/performanceFile.mjs",
+        "export": "unpackPerformance"
+      },
+      "note": "gzipped .kcperf bytes → the validated performance object (gunzip, JSON parse, then the same fail-closed check as check-take)",
+      "output": {
+        "type": "object",
+        "description": "the performance object: the header and sections stated under discover — validated fail-closed by checkPerformance"
+      }
+    },
+    {
+      "id": "check-take",
+      "source": {
+        "module": "gl/performanceFile.mjs",
+        "export": "checkPerformance"
+      },
+      "note": "the door: a parsed object → itself, validated fail-closed (format, version, frame/step agreement, checkpoints inside the take, kernel version a string, the sim stamp well formed, initialState and world in their doors’ shapes)",
+      "output": {
+        "type": "object",
+        "description": "the performance object: the header and sections stated under discover — validated fail-closed by checkPerformance"
+      }
+    },
+    {
+      "id": "capture-state",
+      "source": {
+        "module": "gl/performanceCapture.mjs",
+        "export": "isRecordingPerformance"
+      },
+      "note": "the capture state, read live: isRecordingPerformance(), performanceFrames() (frames captured so far, 0 when idle), isRetroCapturing() and retroCaptureStats() (the ring’s frames held and snapshots retained, or null)",
+      "output": {
+        "type": "object",
+        "properties": {
+          "recording": {
+            "type": "boolean"
+          },
+          "frames": {
+            "type": "integer"
+          },
+          "retro": {
+            "description": "the retro ring’s window state, or null when it is not running"
+          }
+        },
+        "required": [
+          "recording",
+          "frames"
+        ]
+      }
+    },
+    {
+      "id": "playback-state",
+      "source": {
+        "module": "gl/playback.mjs",
+        "export": "getPlayback"
+      },
+      "note": "the playback state, read live: isPlaybackActive() and getPlayback() — { frame, total, ended, perf } or null when no take is playing",
+      "output": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "frame": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "ended": {
+            "type": "boolean"
+          },
+          "perf": {
+            "type": "object",
+            "description": "the performance object: the header and sections stated under discover — validated fail-closed by checkPerformance"
+          }
+        },
+        "required": [
+          "frame",
+          "total",
+          "ended"
+        ]
+      }
+    }
+  ],
+  "act": [
+    {
+      "id": "record-take",
+      "description": "record a take of the live instrument: the recorder attaches to the two resolver taps and the scene restarts on a fresh resolver (a take that began mid-session could not replay); stop detaches and finishes the file",
+      "via": "the footer ● rec control (components/PerformanceButton.jsx) over gl/performanceCapture.mjs",
+      "source": {
+        "module": "gl/performanceCapture.mjs",
+        "export": "startPerformance"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "sections": {
+            "type": "object",
+            "description": "the section makers, name → (getFrame) => ({ stop() => data }): the registry stated under discover.subSurfaces; each is started with the take and its data is stored on the performance under its name at stop"
+          },
+          "world": {
+            "description": "the world standing at the take’s start, stamped through its door; null stamps nothing"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "the finished take { perf, bytes, filename }, or null when there is nothing to finish (see failure modes)",
+        "properties": {
+          "perf": {
+            "type": "object",
+            "description": "the performance object: the header and sections stated under discover — validated fail-closed by checkPerformance"
+          },
+          "bytes": {
+            "description": "the packed .kcperf bytes (gzip of the JSON text)"
+          },
+          "filename": {
+            "type": "string"
+          }
+        }
+      },
+      "filename": "kc-performance-<seed hex>-<frames>f.kcperf",
+      "failureModes": [
+        "startPerformance answers false when a take is already recording — one take at a time",
+        "stopPerformance answers null when nothing was recording, or when no frame has resolved yet: an empty take is not a performance",
+        "a section that cannot start or cannot finish is simply absent — its failure never fails the take",
+        "recording stops at MAX_FRAMES and says so (truncated): a longer take is a new file"
+      ]
+    },
+    {
+      "id": "save-retro",
+      "description": "save the last minutes of the always-on retro ring as a take that begins mid-session (its initialState section carries the snapshot and chain seed it verifies from); a deliberate take pre-empts the ring, which restarts fresh on the new scene when the take stops",
+      "via": "the footer ↺ last 3m control (components/PerformanceButton.jsx) over gl/performanceCapture.mjs",
+      "source": {
+        "module": "gl/performanceCapture.mjs",
+        "export": "saveRetroPerformance"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "number",
+            "description": "the window to save, nominal at 60 fps — frames are the ring’s currency. Default 3"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "the finished take { perf, bytes, filename }, or null when there is nothing to finish (see failure modes)",
+        "properties": {
+          "perf": {
+            "type": "object",
+            "description": "the performance object: the header and sections stated under discover — validated fail-closed by checkPerformance"
+          },
+          "bytes": {
+            "description": "the packed .kcperf bytes (gzip of the JSON text)"
+          },
+          "filename": {
+            "type": "string"
+          }
+        }
+      },
+      "filename": "kc-performance-retro-<frames>f.kcperf",
+      "failureModes": [
+        "answers null when the ring is not running, or holds nothing takeable yet",
+        "startRetroCapture answers false when the ring or a take is already running"
+      ]
+    },
+    {
+      "id": "play-take",
+      "description": "play a take back through the live instrument: the recorded inputs are handed to the loop’s resolver one per resolved frame, the recorded scene is laid over the store view, the personas are muted and the recorded decisions ride the inputs exactly as they did live; stop returns the live instrument on the next frame",
+      "via": "the footer ▶ take control (components/PerformanceButton.jsx) over gl/playback.mjs",
+      "source": {
+        "module": "gl/playback.mjs",
+        "export": "startPlayback"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "perf": {
+            "type": "object",
+            "description": "the performance object: the header and sections stated under discover — validated fail-closed by checkPerformance"
+          }
+        },
+        "required": [
+          "perf"
+        ]
+      },
+      "output": {
+        "type": "boolean",
+        "description": "true when the take loaded and plays from frame 0; stopPlayback() ends it"
+      },
+      "failureModes": [
+        "answers false for anything that is not a valid performance (the door refuses it), or whose replayed input count disagrees with its header",
+        "the loop’s own pause holds the cursor and the picture — a held take does not advance"
+      ]
+    },
+    {
+      "id": "seek-take",
+      "description": "jump a playing take to a frame: a fresh resolver replays the frames before the target without presenting (a checkpoint is a hash, not a snapshot — there is no shortcut)",
+      "via": "gl/playback.mjs (the scrub strip is its caller)",
+      "source": {
+        "module": "gl/playback.mjs",
+        "export": "seekPlayback"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "frame": {
+            "type": "number",
+            "description": "the target frame, clamped into the take’s range"
+          }
+        },
+        "required": [
+          "frame"
+        ]
+      },
+      "output": {
+        "type": "boolean",
+        "description": "true when a take is playing and the seek is queued"
+      },
+      "failureModes": [
+        "answers false when no take is playing"
+      ]
+    },
+    {
+      "id": "pack-take",
+      "description": "the performance object → the .kcperf bytes that go in the file (the object is checked by the door first, then JSON, then gzip)",
+      "via": "gl/performanceFile.mjs (the save path of every capture verb)",
+      "source": {
+        "module": "gl/performanceFile.mjs",
+        "export": "packPerformance"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "perf": {
+            "type": "object",
+            "description": "the performance object: the header and sections stated under discover — validated fail-closed by checkPerformance"
+          }
+        },
+        "required": [
+          "perf"
+        ]
+      },
+      "output": {
+        "description": "the gzipped bytes (a Uint8Array)"
+      },
+      "failureModes": [
+        "throws PerformanceFileError when the object is not a performance the door accepts — an invalid take is never packed"
+      ]
+    }
+  ],
+  "verify": [
+    {
+      "id": "verify-take",
+      "source": {
+        "module": "gl/performanceFile.mjs",
+        "export": "verifyPerformance"
+      },
+      "returns": [
+        "ok",
+        "frames",
+        "checked",
+        "firstMismatchFrame",
+        "kernelMismatch",
+        "simLaw",
+        "simBackends",
+        "simUnrunnable"
+      ],
+      "cli": {
+        "via": "npm run verify:take",
+        "command": "node scripts/verifyPerformance.mjs <take.kcperf> [--json]",
+        "exitCodes": {
+          "0": "the take replays exactly — every checkpoint landed",
+          "1": "it does not: the first mismatching checkpoint frame is named (firstMismatchFrame)",
+          "2": "the file is not a performance (or the usage is wrong)"
+        },
+        "jsonSummary": [
+          "ok",
+          "file",
+          "format",
+          "version",
+          "kernelVersion",
+          "frames",
+          "minutes",
+          "checkpoints",
+          "firstMismatchFrame",
+          "kernelMismatch"
+        ]
+      },
+      "note": "the standalone verifier: replay the take’s inputs through a FRESH resolver and compare every checkpoint. The function answers { ok, frames, checked, firstMismatchFrame, kernelMismatch, simLaw, simBackends, simUnrunnable } — ok is every checkpoint landed; a snapshot the resolver refuses makes a mid-session take unverifiable, fail-closed"
+    },
+    {
+      "id": "checkpoint-chain",
+      "source": {
+        "module": "gl/performanceFile.mjs",
+        "export": "createHashChain"
+      },
+      "note": "the proof itself: a running chain over EVERY frame's resolver output (a hash of the output's exact bits and key order — it guards against drift, not forgery, and is identical in the browser and in Node), stored every 60 frames; a chain value is also a chain seed, which is what lets a take begin mid-session"
+    },
+    {
+      "id": "replay-gate",
+      "source": {
+        "module": "gl/replayGate.selfcheck.mjs"
+      },
+      "note": "the standing CI proof over the fixtures stated under discover.fixtures: the gate take replays exactly in Node, and the creature take re-pipes — the fixtures are re-recorded once per format bump, never edited to fit"
+    }
+  ]
+}
