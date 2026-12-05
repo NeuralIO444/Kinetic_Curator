@@ -18,6 +18,68 @@
       "loot.stage",
       "loot.records"
     ],
+    "subSurfaces": [
+      {
+        "id": "tauri-commands",
+        "entries": [
+          "write_batch_frame",
+          "syphon_status",
+          "metal_init",
+          "metal_step_boids",
+          "metal_step_accum",
+          "metal_get_stats",
+          "metal_read_particles",
+          "curator_evaluate_frame",
+          "curator_get_status",
+          "start_media_engine_export",
+          "dump_image_batch",
+          "media_engine_get_status",
+          "mind_status",
+          "mind_ask",
+          "loot_scan",
+          "loot_hash",
+          "loot_read",
+          "loot_write",
+          "project_list_names",
+          "project_make_folder",
+          "project_reachable",
+          "project_list",
+          "project_read",
+          "project_write",
+          "project_make_subfolder",
+          "project_rename",
+          "project_rename_folder"
+        ]
+      },
+      {
+        "id": "loot-pipeline",
+        "entries": [
+          "backend-select",
+          "backend-native",
+          "backend-web",
+          "backend-session",
+          "scan-run",
+          "scan-plan",
+          "classify",
+          "index",
+          "take-in-images",
+          "take-in-audio",
+          "take-in-palettes",
+          "take-in-looks",
+          "operator-copy",
+          "starter-folder",
+          "shelf-disk-run",
+          "shelf-disk-port",
+          "shelf-prefs"
+        ]
+      }
+    ],
+    "sources": [
+      "src-tauri/src/main.rs (the handler registration — the command census)",
+      "src-tauri/src/ (the command definitions and serde structs the entries are parsed from)",
+      "app/src/loot/ (the pipeline stage modules — the stage census is the directory itself)",
+      "docs/design/contract-surface-inventory.md sections 4.1 and 7.4 (the family this contract covers)"
+    ],
     "commands": [
       {
         "name": "write_batch_frame",
@@ -1271,68 +1333,6 @@
           "rustTestModule": true
         }
       }
-    ],
-    "subSurfaces": [
-      {
-        "id": "tauri-commands",
-        "entries": [
-          "write_batch_frame",
-          "syphon_status",
-          "metal_init",
-          "metal_step_boids",
-          "metal_step_accum",
-          "metal_get_stats",
-          "metal_read_particles",
-          "curator_evaluate_frame",
-          "curator_get_status",
-          "start_media_engine_export",
-          "dump_image_batch",
-          "media_engine_get_status",
-          "mind_status",
-          "mind_ask",
-          "loot_scan",
-          "loot_hash",
-          "loot_read",
-          "loot_write",
-          "project_list_names",
-          "project_make_folder",
-          "project_reachable",
-          "project_list",
-          "project_read",
-          "project_write",
-          "project_make_subfolder",
-          "project_rename",
-          "project_rename_folder"
-        ]
-      },
-      {
-        "id": "loot-pipeline",
-        "entries": [
-          "backend-select",
-          "backend-native",
-          "backend-web",
-          "backend-session",
-          "scan-run",
-          "scan-plan",
-          "classify",
-          "index",
-          "take-in-images",
-          "take-in-audio",
-          "take-in-palettes",
-          "take-in-looks",
-          "operator-copy",
-          "starter-folder",
-          "shelf-disk-run",
-          "shelf-disk-port",
-          "shelf-prefs"
-        ]
-      }
-    ],
-    "sources": [
-      "src-tauri/src/main.rs (the handler registration — the command census)",
-      "src-tauri/src/ (the command definitions and serde structs the entries are parsed from)",
-      "app/src/loot/ (the pipeline stage modules — the stage census is the directory itself)",
-      "docs/design/contract-surface-inventory.md sections 4.1 and 7.4 (the family this contract covers)"
     ],
     "stages": [
       {

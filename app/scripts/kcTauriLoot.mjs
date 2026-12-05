@@ -1151,7 +1151,6 @@ export function buildTauriLoot() {
     },
     discover: {
       capabilities: ['tauri.commands', 'tauri.command', 'loot.stages', 'loot.stage', 'loot.records'],
-      commands: [],
       subSurfaces: groups,
       sources: [
         'src-tauri/src/main.rs (the handler registration — the command census)',
