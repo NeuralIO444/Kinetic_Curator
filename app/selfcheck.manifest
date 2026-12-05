@@ -601,6 +601,7 @@ node src/state/shapeMixRefusal.selfcheck.mjs
 node scripts/runSelfcheck.selfcheck.mjs
 node scripts/selfcheckManifest.selfcheck.mjs
 node scripts/kcRecordIndex.selfcheck.mjs
+node scripts/kcRecordContracts.selfcheck.mjs
 node qa/report.selfcheck.mjs
 node qa/review.selfcheck.mjs
 node qa/board.selfcheck.mjs
