@@ -1,0 +1,4311 @@
+{
+  "format": "kc-surface-contract/1",
+  "surface": {
+    "id": "kc-record-contracts",
+    "version": "kc-record-contracts/1",
+    "descriptionOnly": true,
+    "effect": "none — a manifest states what a surface can do and grants nothing; acting follows the standing authority rules (#2444 ruling 3)"
+  },
+  "discover": {
+    "capabilities": [
+      "records.list",
+      "record.entry",
+      "record.fields",
+      "record.paths"
+    ],
+    "commands": [
+      "regenerate-records"
+    ],
+    "subSurfaces": [
+      {
+        "id": "persona-voice-look",
+        "families": [
+          "kc-band",
+          "kc-head-consumption",
+          "kc-look",
+          "kc-persona",
+          "kc-persona-surface",
+          "kc-persona-tuning",
+          "kc-queen-view",
+          "kc-r",
+          "kc-voice"
+        ],
+        "records": [
+          "kc-band/1",
+          "kc-head-consumption/1",
+          "kc-look/1",
+          "kc-look/2",
+          "kc-persona-surface/1",
+          "kc-persona-tuning/1",
+          "kc-persona/1",
+          "kc-queen-view/1",
+          "kc-r/1",
+          "kc-r/2",
+          "kc-r/3",
+          "kc-voice/1"
+        ]
+      },
+      {
+        "id": "stage-records",
+        "families": [
+          "kc-assembled",
+          "kc-audio-envelope",
+          "kc-beat",
+          "kc-construct",
+          "kc-creature",
+          "kc-feat",
+          "kc-gait",
+          "kc-pack",
+          "kc-rebuild",
+          "kc-wire",
+          "kc-wire-feeds",
+          "kc-wire-item"
+        ],
+        "records": [
+          "kc-assembled/1",
+          "kc-audio-envelope/1",
+          "kc-beat/1",
+          "kc-construct/1",
+          "kc-creature/1",
+          "kc-feat/1",
+          "kc-feat/2",
+          "kc-gait/1",
+          "kc-pack/1",
+          "kc-rebuild/1",
+          "kc-wire-feeds/1",
+          "kc-wire-item/1",
+          "kc-wire/0",
+          "kc-wire/1"
+        ]
+      },
+      {
+        "id": "measurement-records",
+        "families": [
+          "kc-cost-measurement",
+          "kc-cost-model",
+          "kc-declared-cost-tiers",
+          "kc-golden-embeddings",
+          "kc-sweep-failure",
+          "kc-taste",
+          "kc-test-render-manifest"
+        ],
+        "records": [
+          "kc-cost-measurement/1",
+          "kc-cost-model/1",
+          "kc-declared-cost-tiers/1",
+          "kc-golden-embeddings/1",
+          "kc-sweep-failure/1",
+          "kc-taste/1",
+          "kc-test-render-manifest/1"
+        ]
+      },
+      {
+        "id": "instrument-contracts",
+        "families": [
+          "kc-agent-ui",
+          "kc-head-family",
+          "kc-performance",
+          "kc-record-contracts",
+          "kc-record-index",
+          "kc-selfcheck-system",
+          "kc-surface-contract"
+        ],
+        "records": [
+          "kc-agent-ui/1",
+          "kc-head-family/1",
+          "kc-performance/4",
+          "kc-record-contracts/1",
+          "kc-record-index/1",
+          "kc-selfcheck-system/1",
+          "kc-surface-contract/1"
+        ]
+      },
+      {
+        "id": "tooling-and-logs",
+        "families": [
+          "kc-agent-stress",
+          "kc-agent-stress-baseline",
+          "kc-governor-event-log",
+          "kc-native-error-log"
+        ],
+        "records": [
+          "kc-agent-stress-baseline/1",
+          "kc-agent-stress/1",
+          "kc-governor-event-log/1",
+          "kc-native-error-log/1"
+        ]
+      }
+    ],
+    "sources": {
+      "index": {
+        "module": "scripts/kcRecordIndex.mjs",
+        "contract": "scripts/kcRecordIndex.manifest.json",
+        "note": "the step-5 index is this contract's input: each entry's schema, defining module, door and selfchecks are the index's, carried verbatim; this contract adds the fields, the load/save paths and the era, derived from each record's own code by the rules stated under derivation"
+      },
+      "derivation": {
+        "door": "the index's validator entry, verbatim — the defining module's exported door-vocabulary names, plus any cross-module door the index pins",
+        "fields": "extracted from the defining module: a stamped literal's declared fields array, else the stamped literal's own keys, else the properties the door functions read off their record argument (nested reads, parsed payloads, and same-module calls followed two hops), else the top-level keys of a JSON file carrying the schema in a stamp position; the entry names its sources, and states the absence where no source yields a field",
+        "paths": "the defining module’s exported names classified by the stated verb vocabulary (read-shaped → query, write-shaped → act, the rest → otherExports); a door export with a read-shaped name is a query path too, flagged as the door",
+        "era": "written when a scanned file carries the schema in a stamp position (const assignment, object field, prefix const, or name + version composition), load-only when nothing stamps it but code still compares for the literal, declared-only otherwise — read in comment-stripped source, so prose-only survivals are never misread as written",
+        "group": "the inventory's §3.3 grouping, extended by two groups for the families §3.3 does not name; the map is a stated constant of the generator, pinned by the drift selfcheck"
+      }
+    },
+    "records": [
+      {
+        "schema": "kc-agent-stress-baseline/1",
+        "name": "kc-agent-stress-baseline",
+        "version": 1,
+        "group": "tooling-and-logs",
+        "definingModule": {
+          "module": "app/e2e/agent-stress.mjs",
+          "how": "field"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "build",
+            "consoleErrors",
+            "results",
+            "schema"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/e2e/agent-stress.mjs"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/e2e/agent-stress.baseline.json"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/e2e/agent-stress.mjs",
+            "app/e2e/agent-stress.baseline.json"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": []
+        },
+        "verifyNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/e2e/agent-stress.baseline.json",
+          "app/e2e/agent-stress.mjs"
+        ],
+        "dataFiles": [
+          "app/e2e/agent-stress.baseline.json"
+        ]
+      },
+      {
+        "schema": "kc-agent-stress/1",
+        "name": "kc-agent-stress",
+        "version": 1,
+        "group": "tooling-and-logs",
+        "definingModule": {
+          "module": "app/e2e/agent-stress.mjs",
+          "how": "field"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "baseUrl",
+            "baselineDiff",
+            "bootStage",
+            "build",
+            "consoleErrors",
+            "endStage",
+            "manifestCounts",
+            "results",
+            "schema",
+            "serveFrom",
+            "startedAt",
+            "summary"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/e2e/agent-stress.mjs"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/e2e/agent-stress.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": []
+        },
+        "verifyNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/e2e/agent-stress.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-agent-ui/1",
+        "name": "kc-agent-ui",
+        "version": 1,
+        "group": "instrument-contracts",
+        "definingModule": {
+          "module": "app/src/agentUi/uiRegistry.mjs",
+          "how": "const"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "controls",
+            "counts",
+            "panels",
+            "schema"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/agentUi/uiRegistry.mjs"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [
+          {
+            "source": {
+              "module": "app/src/agentUi/uiRegistry.mjs",
+              "export": "buildManifest"
+            },
+            "params": []
+          }
+        ],
+        "otherExports": [
+          "AGENT_UI_SCHEMA",
+          "PANELS",
+          "UI_CONTROLS_2",
+          "UI_CONTROLS_3",
+          "UI_CONTROLS_4",
+          "UI_CONTROLS_5",
+          "UI_CONTROLS_6",
+          "UI_CONTROLS",
+          "controlById",
+          "UI_PROBLEMS"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/agentUi/uiRegistry.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/agentUi/uiRegistry.selfcheck.mjs",
+            "app/src/agentUi/uiManifest.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/agentUi/uiManifest.mjs",
+          "app/src/agentUi/uiRegistry.mjs",
+          "app/scripts/selfcheckManifest.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-assembled/1",
+        "name": "kc-assembled",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/engine/creatureAssembler.js",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/engine/creatureAssembler.js",
+          "exports": [
+            "isLookId",
+            "isVoiceId",
+            "sanitizeKeptWarnings",
+            "sanitizeCultivation",
+            "sanitizeCreatureRecord",
+            "sanitizeCreatureRecords",
+            "isMobileTileId"
+          ]
+        },
+        "fields": {
+          "names": [
+            "ancestry",
+            "ancestry.genes",
+            "ancestry.genes.family",
+            "ancestry.genes.id",
+            "ancestry.genes.source",
+            "ancestry.genes.value",
+            "ancestry.id",
+            "ancestry.parents",
+            "body",
+            "cost",
+            "cost.score",
+            "cost.threshold",
+            "cultivated",
+            "drives",
+            "genome",
+            "genome.family",
+            "genome.id",
+            "genome.source",
+            "genome.value",
+            "head",
+            "id",
+            "joints",
+            "kept",
+            "kind",
+            "limbs",
+            "lineage",
+            "lineage.mutations",
+            "lineage.mutations.from",
+            "lineage.mutations.gene",
+            "lineage.mutations.kind",
+            "lineage.mutations.to",
+            "lineage.mutations.value",
+            "lineage.parents",
+            "lineage.seed",
+            "look",
+            "mutations",
+            "mutations.gene",
+            "mutations.kind",
+            "mutations.to",
+            "mutations.value",
+            "outcome",
+            "parents",
+            "seed",
+            "voice",
+            "warnings",
+            "warnings.cost",
+            "warnings.id",
+            "warnings.kind"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/engine/creatureAssembler.js"
+            },
+            {
+              "kind": "door",
+              "module": "app/src/engine/creatureAssembler.js"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [
+          {
+            "source": {
+              "module": "app/src/engine/creatureAssembler.js",
+              "export": "recordIdOfTile"
+            },
+            "params": null
+          },
+          {
+            "source": {
+              "module": "app/src/engine/creatureAssembler.js",
+              "export": "buildRig"
+            },
+            "params": null
+          }
+        ],
+        "otherExports": [
+          "CREATURE_ASSEMBLY_KIND",
+          "GENE_FAMILIES",
+          "MAX_CREATURE_RECORDS",
+          "DRIVE_NORM",
+          "DRIVE_RANGE",
+          "BIRTH_DRIVES",
+          "MAX_RECORD_GENES",
+          "MAX_ANCESTRY_ENTRIES",
+          "MAX_KEPT_WARNINGS",
+          "lookName",
+          "voiceName",
+          "assembleCreature",
+          "keptWarningHolds",
+          "CULTIVATION_OUTCOMES",
+          "withCultivation",
+          "creatureTileId",
+          "isCreatureTileId",
+          "isCreatureTile",
+          "TILE_BODY_SCALE",
+          "creatureTileSvg",
+          "skeletonFounder",
+          "creatureTile",
+          "mobileTile"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/engine/creatureAssembler.js"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/components/strandBank.selfcheck.mjs",
+            "app/src/components/cultivate.selfcheck.mjs",
+            "app/src/engine/creatureAssembler.selfcheck.mjs",
+            "app/src/engine/constructBank.selfcheck.mjs",
+            "app/src/engine/creatureBreed.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/components/genomeTimeline.model.mjs",
+          "app/src/components/lineageTree.model.mjs",
+          "app/src/engine/creatureAssembler.js",
+          "app/src/engine/creatureBreed.js"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-audio-envelope/1",
+        "name": "kc-audio-envelope",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/gl/audioEnvelopeCore.mjs",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/gl/audioEnvelopeCore.mjs",
+          "exports": [
+            "parseAudioEnvelope"
+          ]
+        },
+        "fields": {
+          "names": [
+            "envelope",
+            "frames",
+            "schema",
+            "tempo_bpm"
+          ],
+          "sources": [
+            {
+              "kind": "door",
+              "module": "app/src/gl/audioEnvelopeCore.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/gl/audioEnvelopeCore.mjs",
+              "export": "parseAudioEnvelope"
+            },
+            "params": [
+              "raw"
+            ],
+            "door": true
+          }
+        ],
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "AUDIO_SCHEMA",
+          "sampleEnvelope",
+          "envelopeTick"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/gl/audioEnvelopeCore.mjs",
+            "studio/audio_envelope.py",
+            "studio/run_manifest_selfcheck.py",
+            "app/e2e/audio-sidecar.spec.js"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/gl/accum.selfcheck.mjs",
+            "app/src/gl/audioSidecar.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/gl/accumStill.mjs",
+          "app/src/gl/audioEnvelope.mjs",
+          "app/src/gl/audioEnvelopeCore.mjs",
+          "app/src/gl/sourceStatus.mjs",
+          "app/src/hooks/useAudioInput.js",
+          "app/src/panels/stimulus/SourceControls.jsx",
+          "app/src/state/slices/audioSlice.js",
+          "studio/audio_envelope.py",
+          "studio/run_manifest_selfcheck.py",
+          "studio/runlog.py",
+          "studio/studio.py",
+          "app/e2e/audio-sidecar.spec.js"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-band/1",
+        "name": "kc-band",
+        "version": 1,
+        "group": "persona-voice-look",
+        "definingModule": {
+          "module": "app/src/personas/band.mjs",
+          "how": "const"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "caller",
+            "heat",
+            "move",
+            "phrase",
+            "schema",
+            "solo",
+            "soloAge",
+            "started",
+            "target",
+            "verdict"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/personas/band.mjs"
+            },
+            {
+              "kind": "catalogue-fields",
+              "module": "app/src/personas/band.mjs"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [
+          {
+            "source": {
+              "module": "app/src/personas/band.mjs",
+              "export": "createBandState"
+            },
+            "params": []
+          }
+        ],
+        "otherExports": [
+          "BAND_SCHEMA",
+          "BAND_CHANNEL",
+          "BAND_SLOTS",
+          "BAND_SEATS",
+          "BAND_SOLOISTS",
+          "BAND_ANSWERERS",
+          "BAND_HORNS",
+          "BAND_VERDICTS",
+          "BAND_MOVES",
+          "BAND_TURN_KINDS",
+          "bandRequirements",
+          "bandReadiness",
+          "standingSolo",
+          "applyTurn",
+          "foldTurns",
+          "ownerAt",
+          "shiftedOdds",
+          "verdictOf",
+          "stepBand"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/personas/band.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/personas/band.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/personas/band.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-beat/1",
+        "name": "kc-beat",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/curator/beatLibrary.js",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/curator/beatLibrary.js",
+          "exports": [
+            "sanitizePattern"
+          ]
+        },
+        "fields": {
+          "names": [
+            "bed",
+            "bpm",
+            "id",
+            "intensity",
+            "lanes",
+            "name",
+            "swing",
+            "vibes"
+          ],
+          "sources": [
+            {
+              "kind": "door",
+              "module": "app/src/curator/beatLibrary.js"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/curator/beatLibrary.js",
+              "export": "findBeat"
+            },
+            "params": [
+              "id"
+            ]
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/curator/beatLibrary.js",
+              "export": "composePattern"
+            },
+            "params": [
+              "base",
+              "seed",
+              "slot"
+            ]
+          }
+        ],
+        "otherExports": [
+          "BEAT_VERSION",
+          "STEPS",
+          "LANES",
+          "VIBES",
+          "BEATS",
+          "BEAT_CRATE",
+          "COMPOSE_STEPS"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/curator/beatLibrary.js"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/curator/beatLibrary.selfcheck.mjs",
+            "app/src/curator/beatSynth.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/curator/beatLibrary.js",
+          "app/src/curator/beatPlayer.mjs",
+          "app/src/curator/beatSynth.mjs",
+          "app/src/curator/beatSynthLive.js"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-construct/1",
+        "name": "kc-construct",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/engine/constructAssembler.js",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/engine/constructAssembler.js",
+          "exports": [
+            "isConstructTileId",
+            "isConstructTile",
+            "sanitizeConstructRecord",
+            "sanitizeConstructRecords"
+          ]
+        },
+        "fields": {
+          "names": [
+            "id",
+            "kind",
+            "parts",
+            "parts.asset",
+            "parts.own",
+            "parts.r",
+            "parts.role",
+            "parts.s",
+            "parts.x",
+            "parts.y",
+            "points",
+            "points.asset",
+            "points.own",
+            "points.r",
+            "points.role",
+            "points.s",
+            "points.x",
+            "points.y",
+            "seed",
+            "style"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/engine/constructAssembler.js"
+            },
+            {
+              "kind": "door",
+              "module": "app/src/engine/constructAssembler.js"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "CONSTRUCT_KIND",
+          "CONSTRUCT_CHANNEL",
+          "CONSTRUCT_MIN_PARTS",
+          "CONSTRUCT_MAX_PARTS",
+          "MAX_VOCABULARY",
+          "PART_SCALE",
+          "DEFAULT_ROTATIONS",
+          "CONSTRUCT_MARGIN",
+          "constructTileId",
+          "assembleConstruct",
+          "constructPartPoint",
+          "CONSTRUCT_CATEGORY",
+          "CONSTRUCT_SOURCE",
+          "constructTileSvg",
+          "constructCost",
+          "constructTile",
+          "MAX_CONSTRUCT_RECORDS",
+          "bankConstructRecord"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/engine/constructAssembler.js"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/engine/constructAssembler.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/engine/constructAssembler.js"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-cost-measurement/1",
+        "name": "kc-cost-measurement",
+        "version": 1,
+        "group": "measurement-records",
+        "definingModule": {
+          "module": "app/src/gl/mlx/schemas.mjs",
+          "how": "field"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "disjoint_discarded",
+            "dpr",
+            "effect_kind",
+            "gpu_renderer",
+            "harness_commit",
+            "harness_run_id",
+            "ms_mean",
+            "ms_p50",
+            "params",
+            "resolution",
+            "samples",
+            "schema",
+            "shader",
+            "timestamp"
+          ],
+          "sources": [
+            {
+              "kind": "catalogue-fields",
+              "module": "app/src/gl/mlx/schemas.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/gl/mlx/schemas.mjs",
+              "export": "describeSchemas"
+            },
+            "params": []
+          }
+        ],
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "SCHEMAS",
+          "schemaId"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/gl/mlx/schemas.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": []
+        },
+        "verifyNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/src/gl/mlx/exportCostMeasurements.mjs",
+          "app/src/gl/mlx/schemas.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-cost-model/1",
+        "name": "kc-cost-model",
+        "version": 1,
+        "group": "measurement-records",
+        "definingModule": {
+          "module": "app/src/gl/mlx/schemas.mjs",
+          "how": "override",
+          "note": "the MLX schema catalogue (SCHEMAS.costModel) defines this schema; the same literal in app/scripts/predictCostTier.mjs is that gate’s EXPECTED_SCHEMA — a consumer’s expectation, not the definition"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "declared_tiers_schema",
+            "feature_extractor",
+            "feature_mean",
+            "feature_spec",
+            "feature_std",
+            "intercept",
+            "measurement_count",
+            "model",
+            "schema",
+            "tier_boundaries",
+            "trained_at",
+            "weights"
+          ],
+          "sources": [
+            {
+              "kind": "catalogue-fields",
+              "module": "app/src/gl/mlx/schemas.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/gl/mlx/schemas.mjs",
+              "export": "describeSchemas"
+            },
+            "params": []
+          }
+        ],
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "SCHEMAS",
+          "schemaId"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/gl/mlx/schemas.mjs",
+            "app/scripts/predictCostTier.mjs",
+            "studio/harness_intel.py"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/scripts/kcRecordIndex.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/gl/mlx/schemas.mjs",
+          "app/scripts/kcRecordIndex.mjs",
+          "app/scripts/predictCostTier.mjs",
+          "studio/harness_intel.py",
+          "studio/headManifest.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-creature/1",
+        "name": "kc-creature",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/engine/creatureDream.js",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/engine/creatureDream.js",
+          "exports": [
+            "parseCreatureRecord"
+          ]
+        },
+        "fields": {
+          "names": [
+            "genome",
+            "kind",
+            "ltw"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/engine/creatureDream.js"
+            },
+            {
+              "kind": "door",
+              "module": "app/src/engine/creatureDream.js"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/engine/creatureDream.js",
+              "export": "parseCreatureRecord"
+            },
+            "params": [
+              "raw"
+            ],
+            "door": true
+          }
+        ],
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "HATCH_FRAMES",
+          "HATCH_PASSES",
+          "CREATURE_RECORD_KIND",
+          "rehearseInstincts",
+          "consolidate",
+          "creatureRecord"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/engine/creatureDream.js"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/engine/creatureAssembler.selfcheck.mjs",
+            "app/src/engine/creatureDream.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/engine/creatureDream.js",
+          "app/src/engine/dishCreature.js"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-declared-cost-tiers/1",
+        "name": "kc-declared-cost-tiers",
+        "version": 1,
+        "group": "measurement-records",
+        "definingModule": {
+          "module": "app/src/gl/mlx/declaredCostTiers.json",
+          "how": "override",
+          "note": "this data file is the definition: its own header calls it the canonical source of truth for the declared side of the cost-tier gate"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "_comment",
+            "effects",
+            "schema",
+            "tiers"
+          ],
+          "sources": [
+            {
+              "kind": "data-file",
+              "module": "app/src/gl/mlx/declaredCostTiers.json"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/gl/mlx/declaredCostTiers.json",
+            "studio/harness_intel.py"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/scripts/kcRecordIndex.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/gl/mlx/declaredCostTiers.json",
+          "app/scripts/kcRecordIndex.mjs",
+          "studio/harness_intel.py"
+        ],
+        "dataFiles": [
+          "app/src/gl/mlx/declaredCostTiers.json"
+        ]
+      },
+      {
+        "schema": "kc-feat/1",
+        "name": "kc-feat",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/gl/mlx/extractFeatures.mjs",
+          "how": "const"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "branch_count",
+            "loop_count",
+            "param_count",
+            "pass_count",
+            "src_chars",
+            "texture_reads",
+            "vec_math"
+          ],
+          "sources": [
+            {
+              "kind": "catalogue-fields",
+              "module": "app/src/gl/mlx/extractFeatures.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/gl/mlx/extractFeatures.mjs",
+              "export": "extractFeaturesFor"
+            },
+            "params": [
+              "spec"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/gl/mlx/extractFeatures.mjs",
+              "export": "extractAllFeatures"
+            },
+            "params": []
+          }
+        ],
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "FEATURE_EXTRACTOR_VERSION",
+          "FEATURE_NAMES",
+          "linearScore",
+          "scoreToTier"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/gl/mlx/extractFeatures.mjs",
+            "studio/harness_intel.py"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/gl/mlx/mlxExport.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/gl/mlx/extractFeatures.mjs",
+          "app/scripts/predictCostTier.mjs",
+          "studio/harness_intel.py"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-feat/2",
+        "name": "kc-feat",
+        "version": 2,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/gl/mlx/extractFeatures.mjs",
+          "how": "most-occurrences"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "branch_count",
+            "loop_count",
+            "param_count",
+            "pass_count",
+            "src_chars",
+            "texture_reads",
+            "vec_math"
+          ],
+          "sources": [
+            {
+              "kind": "catalogue-fields",
+              "module": "app/src/gl/mlx/extractFeatures.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/gl/mlx/extractFeatures.mjs",
+              "export": "extractFeaturesFor"
+            },
+            "params": [
+              "spec"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/gl/mlx/extractFeatures.mjs",
+              "export": "extractAllFeatures"
+            },
+            "params": []
+          }
+        ],
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "FEATURE_EXTRACTOR_VERSION",
+          "FEATURE_NAMES",
+          "linearScore",
+          "scoreToTier"
+        ],
+        "era": {
+          "state": "declared-only",
+          "producedBy": [],
+          "recognizedBy": [],
+          "note": "no code stamps this schema and no code compares for it: it survives as data or declaration — stated as derived, never assumed"
+        },
+        "verify": {
+          "selfchecks": []
+        },
+        "verifyNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/src/gl/mlx/extractFeatures.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-gait/1",
+        "name": "kc-gait",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/engine/gait.js",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/engine/gait.js",
+          "exports": [
+            "sanitizeGait",
+            "sanitizeGaitRecords"
+          ]
+        },
+        "fields": {
+          "names": [
+            "canon",
+            "cascade",
+            "kind",
+            "name",
+            "parent",
+            "rejoin",
+            "release",
+            "roles",
+            "roles.drivers",
+            "roles.rhythm",
+            "roles.transport"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/engine/gait.js"
+            },
+            {
+              "kind": "door",
+              "module": "app/src/engine/gait.js"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "GAIT_KIND",
+          "GAIT_CHANNEL",
+          "GAIT_ROLES",
+          "MAX_GAIT_RECORDS",
+          "MAX_DRIVERS_PER_ROLE",
+          "GAIT_DEFAULT_BPM",
+          "GAIT_CASCADE_MAX",
+          "GAIT_RELEASE_ORDERS",
+          "GAIT_SCATTERS",
+          "GAIT_PATHS",
+          "GAIT_EASES",
+          "GAIT_STAGGER_MAX",
+          "GAIT_REJOIN_BEATS",
+          "JOIN_EPS",
+          "canonicalJson",
+          "gaitIdFor",
+          "bankGaitRecord",
+          "roleOfDepth",
+          "treeOf",
+          "gaitBeatTime",
+          "gaitPhase",
+          "evaluateGait"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/engine/gait.js"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/engine/cultureGait.selfcheck.mjs",
+            "app/src/engine/gait.selfcheck.mjs",
+            "app/src/engine/gaitAssign.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/engine/gait.js",
+          "app/src/state/slices/globalSlice.js"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-golden-embeddings/1",
+        "name": "kc-golden-embeddings",
+        "version": 1,
+        "group": "measurement-records",
+        "definingModule": {
+          "module": "app/src/gl/mlx/schemas.mjs",
+          "how": "override",
+          "note": "the MLX schema catalogue (SCHEMAS.goldenEmbeddings) defines this schema; the same literal in app/scripts/checkSemanticGoldens.mjs is that checker’s EXPECTED_SCHEMA — a consumer’s expectation, not the definition"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "default_threshold",
+            "effects",
+            "generated_at",
+            "harness_commit",
+            "model",
+            "schema"
+          ],
+          "sources": [
+            {
+              "kind": "catalogue-fields",
+              "module": "app/src/gl/mlx/schemas.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/gl/mlx/schemas.mjs",
+              "export": "describeSchemas"
+            },
+            "params": []
+          }
+        ],
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "SCHEMAS",
+          "schemaId"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/gl/mlx/schemas.mjs",
+            "app/scripts/checkSemanticGoldens.mjs",
+            "studio/harness_intel.py"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/scripts/kcRecordIndex.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/gl/mlx/schemas.mjs",
+          "app/scripts/checkSemanticGoldens.mjs",
+          "app/scripts/kcRecordIndex.mjs",
+          "studio/harness_intel.py"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-governor-event-log/1",
+        "name": "kc-governor-event-log",
+        "version": 1,
+        "group": "tooling-and-logs",
+        "definingModule": {
+          "module": "app/src/gl/governorEventLog.mjs",
+          "how": "const"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "capacity",
+            "count",
+            "events",
+            "exportedAt",
+            "schema"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/gl/governorEventLog.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/gl/governorEventLog.mjs",
+              "export": "getGovernorEvents"
+            },
+            "params": []
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/gl/governorEventLog.mjs",
+              "export": "recordGovernorEvent"
+            },
+            "params": [
+              "e"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/gl/governorEventLog.mjs",
+              "export": "exportGovernorLogJSON"
+            },
+            "params": []
+          }
+        ],
+        "otherExports": [
+          "LOG_SCHEMA",
+          "MAX_EVENTS",
+          "SHED_STEPS",
+          "CUT_KINDS",
+          "clearGovernorEvents",
+          "governorEventLogSize"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/gl/governorEventLog.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/gl/governorEventLog.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/gl/governorEventLog.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-head-consumption/1",
+        "name": "kc-head-consumption",
+        "version": 1,
+        "group": "persona-voice-look",
+        "definingModule": {
+          "module": "app/src/personas/surfaceRegistry.mjs",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/personas/surfaceRegistry.mjs",
+          "exports": [
+            "validateSurfaceRoster",
+            "validateSurfaceRegistry"
+          ]
+        },
+        "fields": {
+          "names": [
+            "consumer",
+            "head",
+            "kind",
+            "persona",
+            "schema"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/personas/surfaceRegistry.mjs"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "PERSONA_SURFACE_SCHEMA",
+          "HEAD_CONSUMPTION_SCHEMA",
+          "SURFACE_TIERS",
+          "PERSONA_SURFACE",
+          "surfaceById",
+          "HEAD_CONSUMPTION",
+          "HEAD_EARN_IN",
+          "headConsumptionFor",
+          "SURFACE_ROSTER",
+          "SURFACE_ROSTER_PROBLEMS",
+          "SURFACE_PROBLEMS"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/personas/surfaceRegistry.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/personas/surfaceRegistry.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/personas/surfaceRegistry.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-head-family/1",
+        "name": "kc-head-family",
+        "version": 1,
+        "group": "instrument-contracts",
+        "definingModule": {
+          "module": "studio/headManifest.mjs",
+          "how": "const"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "descriptionOnly",
+            "effect",
+            "id",
+            "version"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "studio/headManifest.mjs"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [
+          {
+            "source": {
+              "module": "studio/headManifest.mjs",
+              "export": "buildHeadManifest"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "studio/headManifest.mjs",
+              "export": "serializeHeadManifest"
+            },
+            "params": []
+          }
+        ],
+        "otherExports": [
+          "HEAD_MANIFEST_SURFACE_ID",
+          "HEAD_FAMILY_SCHEMA",
+          "HEAD_CONTRACT_FILE"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "studio/headManifest.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "studio/headManifest.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "studio/headManifest.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-look/1",
+        "name": "kc-look",
+        "version": 1,
+        "group": "persona-voice-look",
+        "definingModule": {
+          "module": "app/src/data/lookPreset.mjs",
+          "how": "field"
+        },
+        "door": {
+          "module": "app/src/data/lookPreset.mjs",
+          "exports": [
+            "sniffLookFormat",
+            "parseLookPreset"
+          ]
+        },
+        "fields": {
+          "names": [
+            "format",
+            "layoutParams",
+            "layoutParams.mode",
+            "mode",
+            "paletteId",
+            "seed"
+          ],
+          "sources": [
+            {
+              "kind": "door",
+              "module": "app/src/data/lookPreset.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/data/lookPreset.mjs",
+              "export": "sniffLookFormat"
+            },
+            "params": [
+              "value"
+            ],
+            "door": true
+          },
+          {
+            "source": {
+              "module": "app/src/data/lookPreset.mjs",
+              "export": "parseLookPreset"
+            },
+            "params": [
+              "input"
+            ],
+            "door": true
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/data/lookPreset.mjs",
+              "export": "writeLookPreset"
+            },
+            "params": [
+              "look"
+            ]
+          }
+        ],
+        "otherExports": [
+          "KC_LOOK_FORMAT",
+          "KC_LOOK_VERSION"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/data/lookPreset.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootLooks.selfcheck.mjs",
+            "app/src/data/lookPreset.selfcheck.mjs",
+            "app/src/data/lookPack.selfcheck.mjs",
+            "app/src/panels/layout/lookLibraryRows.selfcheck.mjs",
+            "app/src/curator/lookSlot.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/curator/lookSlot.mjs",
+          "app/src/data/lookPack.mjs",
+          "app/src/data/lookPreset.mjs",
+          "app/src/loot/lootLooks.mjs",
+          "app/src/panels/pipeline/DataExportRow.jsx",
+          "app/src/state/slices/lookLibrarySlice.js"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-look/2",
+        "name": "kc-look",
+        "version": 2,
+        "group": "persona-voice-look",
+        "definingModule": {
+          "module": "app/src/data/lookPreset.mjs",
+          "how": "most-occurrences"
+        },
+        "door": {
+          "module": "app/src/data/lookPreset.mjs",
+          "exports": [
+            "sniffLookFormat",
+            "parseLookPreset"
+          ]
+        },
+        "fields": {
+          "names": [
+            "format",
+            "layoutParams",
+            "layoutParams.mode",
+            "mode",
+            "paletteId",
+            "seed"
+          ],
+          "sources": [
+            {
+              "kind": "door",
+              "module": "app/src/data/lookPreset.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/data/lookPreset.mjs",
+              "export": "sniffLookFormat"
+            },
+            "params": [
+              "value"
+            ],
+            "door": true
+          },
+          {
+            "source": {
+              "module": "app/src/data/lookPreset.mjs",
+              "export": "parseLookPreset"
+            },
+            "params": [
+              "input"
+            ],
+            "door": true
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/data/lookPreset.mjs",
+              "export": "writeLookPreset"
+            },
+            "params": [
+              "look"
+            ]
+          }
+        ],
+        "otherExports": [
+          "KC_LOOK_FORMAT",
+          "KC_LOOK_VERSION"
+        ],
+        "era": {
+          "state": "declared-only",
+          "producedBy": [],
+          "recognizedBy": [],
+          "note": "no code stamps this schema and no code compares for it: it survives as data or declaration — stated as derived, never assumed"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/data/lookPreset.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/data/lookPreset.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-native-error-log/1",
+        "name": "kc-native-error-log",
+        "version": 1,
+        "group": "tooling-and-logs",
+        "definingModule": {
+          "module": "app/src/panels/pipeline/nativeLab.mjs",
+          "how": "const"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "capacity",
+            "count",
+            "errors",
+            "exportedAt",
+            "schema"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/panels/pipeline/nativeLab.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/panels/pipeline/nativeLab.mjs",
+              "export": "getNativeErrors"
+            },
+            "params": []
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/panels/pipeline/nativeLab.mjs",
+              "export": "recordNativeError"
+            },
+            "params": [
+              "{…}"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/panels/pipeline/nativeLab.mjs",
+              "export": "exportNativeErrorLogJSON"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/src/panels/pipeline/nativeLab.mjs",
+              "export": "createNativeLab"
+            },
+            "params": [
+              "{…}"
+            ]
+          }
+        ],
+        "otherExports": [
+          "NATIVE_APP_ONLY_LABEL",
+          "NATIVE_PLAIN_FAILURES",
+          "NATIVE_ERROR_LOG_SCHEMA",
+          "MAX_NATIVE_ERRORS",
+          "rawErrorText",
+          "clearNativeErrors",
+          "nativeErrorLogSize"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/panels/pipeline/nativeLab.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/panels/pipeline/nativeLab.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/panels/pipeline/nativeLab.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-pack/1",
+        "name": "kc-pack",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/data/lookPack.mjs",
+          "how": "field"
+        },
+        "door": {
+          "module": "app/src/data/lookPack.mjs",
+          "exports": [
+            "sniffPackFormat",
+            "sniffLookFile",
+            "parseLookFile",
+            "sanitizeLookLibrary"
+          ]
+        },
+        "fields": {
+          "names": [
+            "author",
+            "format",
+            "items",
+            "kind",
+            "look",
+            "look.layoutParams",
+            "name"
+          ],
+          "sources": [
+            {
+              "kind": "door",
+              "module": "app/src/data/lookPack.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/data/lookPack.mjs",
+              "export": "sniffPackFormat"
+            },
+            "params": [
+              "value"
+            ],
+            "door": true
+          },
+          {
+            "source": {
+              "module": "app/src/data/lookPack.mjs",
+              "export": "sniffLookFile"
+            },
+            "params": [
+              "value"
+            ],
+            "door": true
+          },
+          {
+            "source": {
+              "module": "app/src/data/lookPack.mjs",
+              "export": "parseLookFile"
+            },
+            "params": [
+              "input"
+            ],
+            "door": true
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/data/lookPack.mjs",
+              "export": "buildLookPack"
+            },
+            "params": [
+              "entries",
+              "{…}"
+            ]
+          }
+        ],
+        "otherExports": [
+          "KC_PACK_FORMAT",
+          "KC_PACK_VERSION",
+          "PACK_KIND_LOOKS",
+          "MAX_PACK_ITEMS",
+          "LOOK_LIBRARY_MAX",
+          "MAX_NAME",
+          "MAX_PACK_BYTES",
+          "lookId",
+          "installLooks",
+          "lookReceipt",
+          "lookPackFilename"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/data/lookPack.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootLooks.selfcheck.mjs",
+            "app/src/data/lookPack.selfcheck.mjs",
+            "app/src/panels/layout/lookLibraryRows.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/data/lookPack.mjs",
+          "app/src/loot/lootLooks.mjs",
+          "app/src/panels/layout/LookLibrarySection.jsx",
+          "app/src/panels/pipeline/DataExportRow.jsx",
+          "app/src/state/bundle.js",
+          "app/src/state/slices/lookLibrarySlice.js"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-performance/4",
+        "name": "kc-performance",
+        "version": 4,
+        "group": "instrument-contracts",
+        "definingModule": {
+          "module": "app/src/gl/performanceFile.mjs",
+          "how": "override",
+          "note": "the take format: PERFORMANCE_FORMAT + PERFORMANCE_VERSION in the format module compose the schema string; takeManifest.mjs (step 3) restates it as a literal, which is where the scan finds it"
+        },
+        "door": {
+          "module": "app/src/gl/performanceFile.mjs",
+          "exports": [
+            "checkPerformance",
+            "verifyPerformance"
+          ]
+        },
+        "fields": {
+          "names": [
+            "checkpoints",
+            "checkpoints.frame",
+            "checkpoints.hash",
+            "format",
+            "frames",
+            "initialState",
+            "initialState.atFrame",
+            "initialState.chainSeed",
+            "initialState.snapshot",
+            "inputs",
+            "kernelVersion",
+            "simBackends",
+            "simLaw",
+            "version",
+            "world",
+            "world.boilFps",
+            "world.chapter",
+            "world.finish",
+            "world.finish.grain",
+            "world.ground",
+            "world.ink"
+          ],
+          "sources": [
+            {
+              "kind": "door",
+              "module": "app/src/gl/performanceFile.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/gl/performanceFile.mjs",
+              "export": "unpackPerformance"
+            },
+            "params": [
+              "bytes"
+            ]
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/gl/performanceFile.mjs",
+              "export": "createHashChain"
+            },
+            "params": [
+              "seedValue"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/gl/performanceFile.mjs",
+              "export": "createPerformanceRecorder"
+            },
+            "params": [
+              "{…}"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/gl/performanceFile.mjs",
+              "export": "packPerformance"
+            },
+            "params": [
+              "perf"
+            ]
+          }
+        ],
+        "otherExports": [
+          "PERFORMANCE_FORMAT",
+          "PERFORMANCE_VERSION",
+          "CHECKPOINT_EVERY",
+          "MAX_FRAMES",
+          "MACHINE_KEYS",
+          "PerformanceFileError",
+          "frameHash"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/gl/performanceFile.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/gl/performanceFile.selfcheck.mjs",
+            "app/src/gl/takeManifest.selfcheck.mjs",
+            "app/scripts/kcRecordIndex.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/gl/takeManifest.mjs",
+          "app/scripts/kcRecordIndex.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-persona-surface/1",
+        "name": "kc-persona-surface",
+        "version": 1,
+        "group": "persona-voice-look",
+        "definingModule": {
+          "module": "app/src/personas/surfaceRegistry.mjs",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/personas/surfaceRegistry.mjs",
+          "exports": [
+            "validateSurfaceRoster",
+            "validateSurfaceRegistry"
+          ]
+        },
+        "fields": {
+          "names": [
+            "callsign",
+            "id",
+            "kind",
+            "schema",
+            "tier"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/personas/surfaceRegistry.mjs"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "PERSONA_SURFACE_SCHEMA",
+          "HEAD_CONSUMPTION_SCHEMA",
+          "SURFACE_TIERS",
+          "PERSONA_SURFACE",
+          "surfaceById",
+          "HEAD_CONSUMPTION",
+          "HEAD_EARN_IN",
+          "headConsumptionFor",
+          "SURFACE_ROSTER",
+          "SURFACE_ROSTER_PROBLEMS",
+          "SURFACE_PROBLEMS"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/personas/surfaceRegistry.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/personas/surfaceRegistry.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/personas/surfaceRegistry.mjs",
+          "app/scripts/selfcheckManifest.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-persona-tuning/1",
+        "name": "kc-persona-tuning",
+        "version": 1,
+        "group": "persona-voice-look",
+        "definingModule": {
+          "module": "app/src/personas/tuning.mjs",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/personas/tuning.mjs",
+          "exports": [
+            "validateTuning"
+          ]
+        },
+        "fields": {
+          "names": [
+            "answersFirst",
+            "band",
+            "band.bandleaderCut",
+            "band.maxHornsPerCall",
+            "band.tradeRate",
+            "heat",
+            "odds",
+            "personas",
+            "relations",
+            "schema",
+            "soloLengthPhrases",
+            "stepCap"
+          ],
+          "sources": [
+            {
+              "kind": "catalogue-fields",
+              "module": "app/src/personas/tuning.mjs"
+            },
+            {
+              "kind": "door",
+              "module": "app/src/personas/tuning.mjs"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/personas/tuning.json"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [
+          {
+            "source": {
+              "module": "app/src/personas/tuning.mjs",
+              "export": "setTuningValue"
+            },
+            "params": [
+              "path",
+              "value"
+            ]
+          }
+        ],
+        "otherExports": [
+          "TUNING_SCHEMA",
+          "TUNING_SEATS",
+          "TUNING_SEAT_ROLES",
+          "TUNING_DEFAULTS",
+          "TUNING_PROBLEMS",
+          "personaTuning",
+          "tuningValue",
+          "tuningDefault",
+          "tuningOverrides",
+          "resetTuning",
+          "onTuningChange"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/personas/tuning.mjs",
+            "app/src/personas/tuning.json"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/personas/personaTuning.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/curator/loisCut.mjs",
+          "app/src/curator/loisRank.js",
+          "app/src/curator/mindConduct.js",
+          "app/src/curator/queenLean.mjs",
+          "app/src/panels/PersonaTunePanel.jsx",
+          "app/src/panels/devTabs.mjs",
+          "app/src/personas/surfaceRegistry.mjs",
+          "app/src/personas/tuning.json",
+          "app/src/personas/tuning.mjs"
+        ],
+        "dataFiles": [
+          "app/src/personas/tuning.json"
+        ]
+      },
+      {
+        "schema": "kc-persona/1",
+        "name": "kc-persona",
+        "version": 1,
+        "group": "persona-voice-look",
+        "definingModule": {
+          "module": "app/src/personas/registry.mjs",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/personas/registry.mjs",
+          "exports": [
+            "validatePersonaRecord",
+            "validatePersonaRegistry"
+          ]
+        },
+        "fields": {
+          "names": [
+            "doctrine",
+            "doctrine.modes",
+            "doctrine.name",
+            "doctrine.owns",
+            "doctrine.title",
+            "id",
+            "identity",
+            "identity.born",
+            "identity.callsign",
+            "identity.died",
+            "identity.name",
+            "identity.provenance",
+            "kind",
+            "lens",
+            "lexicon",
+            "principle",
+            "relations",
+            "relations.note",
+            "relations.to",
+            "schema",
+            "states",
+            "states.id",
+            "states.signal",
+            "taste",
+            "taste.canonStyle",
+            "taste.rationale",
+            "taste.weights"
+          ],
+          "sources": [
+            {
+              "kind": "door",
+              "module": "app/src/personas/registry.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/personas/registry.mjs",
+              "export": "getPersona"
+            },
+            "params": [
+              "id"
+            ]
+          }
+        ],
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "PERSONA_SCHEMA",
+          "PERSONA_KINDS",
+          "PERSONAS",
+          "personaIds",
+          "PERSONA_PROBLEMS"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/personas/registry.mjs",
+            "app/src/personas/anadol.mjs",
+            "app/src/personas/ashworth.mjs",
+            "app/src/personas/benjamin.mjs",
+            "app/src/personas/carson.mjs",
+            "app/src/personas/davis.mjs",
+            "app/src/personas/governor.mjs",
+            "app/src/personas/greiman.mjs",
+            "app/src/personas/haeckel.mjs",
+            "app/src/personas/lois.mjs",
+            "app/src/personas/menkman.mjs",
+            "app/src/personas/mohr.mjs",
+            "app/src/personas/molnar.mjs",
+            "app/src/personas/oxman.mjs",
+            "app/src/personas/queen.mjs",
+            "app/src/personas/reas.mjs",
+            "app/src/personas/stock.mjs",
+            "app/src/personas/taste.mjs",
+            "app/src/personas/te.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/personas/personaKernel.selfcheck.mjs",
+            "app/src/personas/surfaceRegistry.selfcheck.mjs",
+            "app/src/personas/personaManifest.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/curator/doctrines.mjs",
+          "app/src/curator/personaTastes.js",
+          "app/src/personas/anadol.mjs",
+          "app/src/personas/ashworth.mjs",
+          "app/src/personas/benjamin.mjs",
+          "app/src/personas/carson.mjs",
+          "app/src/personas/davis.mjs",
+          "app/src/personas/governor.mjs",
+          "app/src/personas/greiman.mjs",
+          "app/src/personas/haeckel.mjs",
+          "app/src/personas/lois.mjs",
+          "app/src/personas/menkman.mjs",
+          "app/src/personas/mohr.mjs",
+          "app/src/personas/molnar.mjs",
+          "app/src/personas/oxman.mjs",
+          "app/src/personas/queen.mjs",
+          "app/src/personas/reas.mjs",
+          "app/src/personas/registry.mjs",
+          "app/src/personas/stock.mjs",
+          "app/src/personas/surfaceRegistry.mjs",
+          "app/src/personas/taste.mjs",
+          "app/src/personas/te.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-queen-view/1",
+        "name": "kc-queen-view",
+        "version": 1,
+        "group": "persona-voice-look",
+        "definingModule": {
+          "module": "app/src/personas/queenView.mjs",
+          "how": "const"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "archive",
+            "cover",
+            "governor",
+            "horns",
+            "ledgers",
+            "looks",
+            "overlap",
+            "room",
+            "schema",
+            "wire"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/personas/queenView.mjs"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "QUEEN_VIEW_SCHEMA",
+          "WIRE_SLOT",
+          "QUEEN_VIEW_SECTIONS",
+          "timeOfNight",
+          "queenView"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/personas/queenView.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/personas/queenView.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/personas/queenView.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-r/1",
+        "name": "kc-r",
+        "version": 1,
+        "group": "persona-voice-look",
+        "definingModule": {
+          "module": "app/src/state/recipeUrls.js",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/state/recipeUrls.js",
+          "exports": [
+            "parseBootHash"
+          ]
+        },
+        "fields": {
+          "names": [
+            "b",
+            "d",
+            "f",
+            "k",
+            "l",
+            "linkDecoded",
+            "links",
+            "n",
+            "o",
+            "p",
+            "po",
+            "s",
+            "textParsed",
+            "texts",
+            "v",
+            "x"
+          ],
+          "sources": [
+            {
+              "kind": "door",
+              "module": "app/src/state/recipeUrls.js"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/state/recipeLinks.v12.fixtures.json"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "extractRecipePayload"
+            },
+            "params": [
+              "text"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "parseBootHash"
+            },
+            "params": [
+              "hash"
+            ],
+            "door": true
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "describePaletteFallback"
+            },
+            "params": [
+              "paletteId",
+              "userPalettes"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "describeDroppedAssets"
+            },
+            "params": [
+              "n"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "decodeRecipeUrl"
+            },
+            "params": [
+              "str"
+            ]
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "buildShareHref"
+            },
+            "params": [
+              "payload",
+              "baseUrl"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "encodeRecipeUrlV12"
+            },
+            "params": [
+              "fields"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "encodeRecipeUrl"
+            },
+            "params": [
+              "fields",
+              "opts"
+            ]
+          }
+        ],
+        "otherExports": [
+          "RECIPE_URL_VERSION",
+          "RECIPE_URL_PREFIX",
+          "RECIPE_URL_PREFIX_2",
+          "RECIPE_URL_PREFIX_3",
+          "RECIPE_CUSTOM_ASSET_BUDGET",
+          "RECIPE_MAX_INFLATED_BYTES",
+          "RECIPE_URL_HASH_KEY",
+          "defaultBuildId",
+          "fitCustomAssets"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/state/recipeUrls.js",
+            "app/src/state/recipeLinks.v12.fixtures.json"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/state/recipeUrls.selfcheck.mjs",
+            "app/src/state/recipeUrls.v3.selfcheck.mjs",
+            "app/src/state/recipeStack.selfcheck.mjs",
+            "app/src/state/patternShuffle.selfcheck.mjs",
+            "app/src/gl/livingMotion.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/hooks/useProjectAutosave.js",
+          "app/src/panels/pipeline/RecipeRow.jsx",
+          "app/src/state/recipeLinks.v12.fixtures.json",
+          "app/src/state/recipeUrls.js",
+          "app/src/state/sceneApply.js"
+        ],
+        "dataFiles": [
+          "app/src/state/recipeLinks.v12.fixtures.json"
+        ]
+      },
+      {
+        "schema": "kc-r/2",
+        "name": "kc-r",
+        "version": 2,
+        "group": "persona-voice-look",
+        "definingModule": {
+          "module": "app/src/state/recipeUrls.js",
+          "how": "most-occurrences"
+        },
+        "door": {
+          "module": "app/src/state/recipeUrls.js",
+          "exports": [
+            "parseBootHash"
+          ]
+        },
+        "fields": {
+          "names": [
+            "b",
+            "d",
+            "f",
+            "k",
+            "l",
+            "linkDecoded",
+            "links",
+            "n",
+            "o",
+            "p",
+            "po",
+            "s",
+            "textParsed",
+            "texts",
+            "v",
+            "x"
+          ],
+          "sources": [
+            {
+              "kind": "door",
+              "module": "app/src/state/recipeUrls.js"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/state/recipeLinks.v12.fixtures.json"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "extractRecipePayload"
+            },
+            "params": [
+              "text"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "parseBootHash"
+            },
+            "params": [
+              "hash"
+            ],
+            "door": true
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "describePaletteFallback"
+            },
+            "params": [
+              "paletteId",
+              "userPalettes"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "describeDroppedAssets"
+            },
+            "params": [
+              "n"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "decodeRecipeUrl"
+            },
+            "params": [
+              "str"
+            ]
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "buildShareHref"
+            },
+            "params": [
+              "payload",
+              "baseUrl"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "encodeRecipeUrlV12"
+            },
+            "params": [
+              "fields"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "encodeRecipeUrl"
+            },
+            "params": [
+              "fields",
+              "opts"
+            ]
+          }
+        ],
+        "otherExports": [
+          "RECIPE_URL_VERSION",
+          "RECIPE_URL_PREFIX",
+          "RECIPE_URL_PREFIX_2",
+          "RECIPE_URL_PREFIX_3",
+          "RECIPE_CUSTOM_ASSET_BUDGET",
+          "RECIPE_MAX_INFLATED_BYTES",
+          "RECIPE_URL_HASH_KEY",
+          "defaultBuildId",
+          "fitCustomAssets"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/state/recipeUrls.js",
+            "app/src/state/recipeLinks.v12.fixtures.json"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/state/recipeUrls.selfcheck.mjs",
+            "app/src/state/recipeUrls.v3.selfcheck.mjs",
+            "app/src/state/recipeStack.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/state/recipeLinks.v12.fixtures.json",
+          "app/src/state/recipeStack.js",
+          "app/src/state/recipeUrls.js"
+        ],
+        "dataFiles": [
+          "app/src/state/recipeLinks.v12.fixtures.json"
+        ]
+      },
+      {
+        "schema": "kc-r/3",
+        "name": "kc-r",
+        "version": 3,
+        "group": "persona-voice-look",
+        "definingModule": {
+          "module": "app/src/state/recipeUrls.js",
+          "how": "most-occurrences"
+        },
+        "door": {
+          "module": "app/src/state/recipeUrls.js",
+          "exports": [
+            "parseBootHash"
+          ]
+        },
+        "fields": {
+          "names": [
+            "b",
+            "buildId",
+            "d",
+            "droppedCustomAssets",
+            "f",
+            "k",
+            "l",
+            "layoutEpoch",
+            "layoutParams",
+            "n",
+            "o",
+            "p",
+            "paletteId",
+            "paletteOverrides",
+            "po",
+            "s",
+            "scene",
+            "seed",
+            "seedOffsets",
+            "v",
+            "version",
+            "x"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/state/recipeUrls.js"
+            },
+            {
+              "kind": "door",
+              "module": "app/src/state/recipeUrls.js"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "extractRecipePayload"
+            },
+            "params": [
+              "text"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "parseBootHash"
+            },
+            "params": [
+              "hash"
+            ],
+            "door": true
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "describePaletteFallback"
+            },
+            "params": [
+              "paletteId",
+              "userPalettes"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "describeDroppedAssets"
+            },
+            "params": [
+              "n"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "decodeRecipeUrl"
+            },
+            "params": [
+              "str"
+            ]
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "buildShareHref"
+            },
+            "params": [
+              "payload",
+              "baseUrl"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "encodeRecipeUrlV12"
+            },
+            "params": [
+              "fields"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipeUrls.js",
+              "export": "encodeRecipeUrl"
+            },
+            "params": [
+              "fields",
+              "opts"
+            ]
+          }
+        ],
+        "otherExports": [
+          "RECIPE_URL_VERSION",
+          "RECIPE_URL_PREFIX",
+          "RECIPE_URL_PREFIX_2",
+          "RECIPE_URL_PREFIX_3",
+          "RECIPE_CUSTOM_ASSET_BUDGET",
+          "RECIPE_MAX_INFLATED_BYTES",
+          "RECIPE_URL_HASH_KEY",
+          "defaultBuildId",
+          "fitCustomAssets"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/state/recipeUrls.js"
+          ],
+          "recognizedBy": [
+            "app/src/state/recipes.js"
+          ],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/state/sceneApply.selfcheck.mjs",
+            "app/src/state/recipeUrls.selfcheck.mjs",
+            "app/src/state/recipeUrls.v3.selfcheck.mjs",
+            "app/src/state/recipeFidelity.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/panels/pipeline/RecipeRow.jsx",
+          "app/src/state/recipeFidelity.js",
+          "app/src/state/recipeStack.js",
+          "app/src/state/recipeUrls.js",
+          "app/src/state/recipes.js",
+          "app/src/state/sceneApply.js",
+          "app/src/state/slices/globalSlice.js",
+          "app/e2e/recipe-roundtrip.spec.js"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-rebuild/1",
+        "name": "kc-rebuild",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/engine/rebuild.js",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/engine/rebuild.js",
+          "exports": [
+            "sanitizeRebuild"
+          ]
+        },
+        "fields": {
+          "names": [
+            "iou",
+            "kind",
+            "of",
+            "pieces",
+            "pieces.cap",
+            "pieces.dash",
+            "pieces.ink",
+            "pieces.k",
+            "pieces.o",
+            "pieces.p",
+            "pieces.rr"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/engine/rebuild.js"
+            },
+            {
+              "kind": "door",
+              "module": "app/src/engine/rebuild.js"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "REBUILD_KIND",
+          "REBUILD_MAX_PIECES",
+          "REBUILD_PIECE_KINDS",
+          "REBUILD_DASH_MAX_ENTRIES",
+          "REBUILD_MAX_MAG",
+          "REBUILD_DASH_MAX_VALUE",
+          "renderRebuild"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/engine/rebuild.js"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/engine/rebuild.selfcheck.mjs",
+            "app/src/engine/rebuildDecompose.selfcheck.mjs",
+            "app/src/engine/rebuildKit.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/engine/rebuild.js",
+          "app/src/engine/rebuildDecompose.js",
+          "app/scripts/scoreRebuilds.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-record-contracts/1",
+        "name": "kc-record-contracts",
+        "version": 1,
+        "group": "instrument-contracts",
+        "definingModule": {
+          "module": "app/scripts/kcRecordContracts.mjs",
+          "how": "const"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "descriptionOnly",
+            "effect",
+            "id",
+            "version"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/scripts/kcRecordContracts.mjs"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [
+          {
+            "source": {
+              "module": "app/scripts/kcRecordContracts.mjs",
+              "export": "exportSignature"
+            },
+            "params": [
+              "text",
+              "name"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/scripts/kcRecordContracts.mjs",
+              "export": "buildRecordContracts"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/scripts/kcRecordContracts.mjs",
+              "export": "serializeRecordContracts"
+            },
+            "params": []
+          }
+        ],
+        "otherExports": [
+          "RECORD_CONTRACTS_SURFACE_ID",
+          "RECORD_CONTRACTS_SCHEMA",
+          "RECORD_CONTRACTS_FILE",
+          "RECORD_GROUPS",
+          "DEFERRED_FAMILIES",
+          "READ_PREFIXES",
+          "WRITE_PREFIXES",
+          "DOOR_READ_PREFIXES",
+          "stripComments",
+          "moduleExports"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/scripts/kcRecordContracts.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/scripts/kcRecordContracts.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/scripts/kcRecordContracts.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-record-index/1",
+        "name": "kc-record-index",
+        "version": 1,
+        "group": "instrument-contracts",
+        "definingModule": {
+          "module": "app/scripts/kcRecordIndex.mjs",
+          "how": "const"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "descriptionOnly",
+            "effect",
+            "id",
+            "version"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/scripts/kcRecordIndex.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/scripts/kcRecordIndex.mjs",
+              "export": "scanFiles"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/scripts/kcRecordIndex.mjs",
+              "export": "scanRecordSchemas"
+            },
+            "params": []
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/scripts/kcRecordIndex.mjs",
+              "export": "recordEntry"
+            },
+            "params": [
+              "schema",
+              "files",
+              "suites"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/scripts/kcRecordIndex.mjs",
+              "export": "buildRecordIndex"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/scripts/kcRecordIndex.mjs",
+              "export": "serializeRecordIndex"
+            },
+            "params": []
+          }
+        ],
+        "otherExports": [
+          "RECORD_INDEX_SURFACE_ID",
+          "RECORD_INDEX_SCHEMA",
+          "RECORD_INDEX_FILE",
+          "SELFCHECK_LIST_FILE",
+          "SCAN_ROOTS",
+          "SCHEMA_RE",
+          "RECORD_SOURCE_OVERRIDES",
+          "VALIDATOR_OVERRIDES",
+          "definingTier",
+          "validatorExportsOf",
+          "registeredSuites"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/scripts/kcRecordIndex.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/scripts/kcRecordIndex.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/scripts/kcRecordIndex.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-selfcheck-system/1",
+        "name": "kc-selfcheck-system",
+        "version": 1,
+        "group": "instrument-contracts",
+        "definingModule": {
+          "module": "app/scripts/selfcheckManifest.mjs",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/scripts/selfcheckManifest.mjs",
+          "exports": [
+            "parseSuiteCommands"
+          ]
+        },
+        "fields": {
+          "names": [
+            "descriptionOnly",
+            "effect",
+            "id",
+            "manifest",
+            "runner",
+            "version"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/scripts/selfcheckManifest.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/scripts/selfcheckManifest.mjs",
+              "export": "parseSuiteCommands"
+            },
+            "params": [
+              "text"
+            ],
+            "door": true
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/scripts/selfcheckManifest.mjs",
+              "export": "buildSelfcheckManifest"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/scripts/selfcheckManifest.mjs",
+              "export": "serializeSelfcheckManifest"
+            },
+            "params": []
+          }
+        ],
+        "otherExports": [
+          "SELFCHECK_MANIFEST_SURFACE_ID",
+          "SELFCHECK_SYSTEM_SCHEMA",
+          "SELFCHECK_CONTRACT_FILE",
+          "SELFCHECK_LIST_FILE",
+          "familyOf"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/scripts/selfcheckManifest.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/scripts/selfcheckManifest.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/scripts/selfcheckManifest.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-surface-contract/1",
+        "name": "kc-surface-contract",
+        "version": 1,
+        "group": "instrument-contracts",
+        "definingModule": {
+          "module": "app/src/personas/personaManifest.mjs",
+          "how": "const"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "earnIn",
+            "format",
+            "surface",
+            "surfaces",
+            "tiers"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/personas/personaManifest.mjs"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [
+          {
+            "source": {
+              "module": "app/src/personas/personaManifest.mjs",
+              "export": "buildPersonaManifest"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/src/personas/personaManifest.mjs",
+              "export": "serializePersonaManifest"
+            },
+            "params": []
+          }
+        ],
+        "otherExports": [
+          "SURFACE_CONTRACT_FORMAT",
+          "PERSONA_MANIFEST_SURFACE_ID",
+          "PERSONA_MANIFEST_FILE"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/personas/personaManifest.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "studio/headManifest.selfcheck.mjs",
+            "app/src/gl/takeManifest.selfcheck.mjs",
+            "app/scripts/selfcheckManifest.selfcheck.mjs",
+            "app/scripts/kcRecordIndex.selfcheck.mjs",
+            "app/src/personas/personaManifest.selfcheck.mjs",
+            "app/scripts/personaMcpServer.selfcheck.mjs",
+            "app/src/agentUi/uiManifest.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/agentUi/uiManifest.mjs",
+          "app/src/gl/takeManifest.mjs",
+          "app/src/personas/personaManifest.mjs",
+          "app/scripts/kcRecordIndex.mjs",
+          "app/scripts/personaMcpServer.mjs",
+          "app/scripts/selfcheckManifest.mjs",
+          "studio/headManifest.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-sweep-failure/1",
+        "name": "kc-sweep-failure",
+        "version": 1,
+        "group": "measurement-records",
+        "definingModule": {
+          "module": "app/src/gl/mlx/schemas.mjs",
+          "how": "field"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "check",
+            "effect",
+            "harness_commit",
+            "harness_run_id",
+            "message",
+            "param_swept",
+            "params",
+            "schema",
+            "severity",
+            "shader",
+            "timestamp"
+          ],
+          "sources": [
+            {
+              "kind": "catalogue-fields",
+              "module": "app/src/gl/mlx/schemas.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/gl/mlx/schemas.mjs",
+              "export": "describeSchemas"
+            },
+            "params": []
+          }
+        ],
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "SCHEMAS",
+          "schemaId"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/gl/mlx/schemas.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": []
+        },
+        "verifyNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/src/gl/mlx/exportSweepFailures.mjs",
+          "app/src/gl/mlx/guidedFuzz.mjs",
+          "app/src/gl/mlx/schemas.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-taste/1",
+        "name": "kc-taste",
+        "version": 1,
+        "group": "measurement-records",
+        "definingModule": {
+          "module": "app/src/curator/tasteHead.js",
+          "how": "override",
+          "note": "the taste file: TASTE_KIND + TASTE_VERSION in the taste gate compose the schema string; headManifest.mjs (step 4) restates it as a literal, which is where the scan finds it"
+        },
+        "door": {
+          "module": "app/src/curator/tasteHead.js",
+          "exports": [
+            "validateTaste",
+            "validatePersonasSection",
+            "validateQueenTimingSection",
+            "validateVoiceSection",
+            "validateKDealSection",
+            "validatePoemFitSection",
+            "validateTreeHeadFor"
+          ]
+        },
+        "fields": {
+          "names": [
+            "bands",
+            "bands.high",
+            "bands.low",
+            "baseScore",
+            "chapters",
+            "dims",
+            "features",
+            "featuresVersion",
+            "fidelity",
+            "fitOn",
+            "head",
+            "head.bias",
+            "head.fidelity",
+            "head.fitOn",
+            "head.kind",
+            "head.num",
+            "head.terms",
+            "heldOut",
+            "kdeal",
+            "kind",
+            "labeledRows",
+            "labeledTakes",
+            "labels",
+            "labels.likes",
+            "labels.passes",
+            "lois",
+            "lois.bias",
+            "lois.favorites",
+            "lois.fidelity",
+            "lois.fitOn",
+            "lois.keeps",
+            "lois.num",
+            "lois.terms",
+            "model",
+            "objective",
+            "personas",
+            "poemfit",
+            "queen",
+            "queenTiming",
+            "relations",
+            "trainedAt",
+            "trees",
+            "trees.f",
+            "trees.gain",
+            "trees.leaf",
+            "trees.n",
+            "trees.op",
+            "trees.v",
+            "trees.y",
+            "version",
+            "voice"
+          ],
+          "sources": [
+            {
+              "kind": "door",
+              "module": "app/src/curator/tasteHead.js"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/curator/tasteHead.js",
+              "export": "describeFeatureValue"
+            },
+            "params": [
+              "name",
+              "value"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/curator/tasteHead.js",
+              "export": "getDavisCitation"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/src/curator/tasteHead.js",
+              "export": "getDavisReasonProse"
+            },
+            "params": [
+              "clause"
+            ]
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/curator/tasteHead.js",
+              "export": "makeKDealScorer"
+            },
+            "params": [
+              "taste",
+              "stratum"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/curator/tasteHead.js",
+              "export": "makeKDealScorers"
+            },
+            "params": [
+              "taste"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/curator/tasteHead.js",
+              "export": "makePoemFitScorer"
+            },
+            "params": [
+              "taste"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/curator/tasteHead.js",
+              "export": "setDavisReasonProse"
+            },
+            "params": [
+              "clause",
+              "line"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/curator/tasteHead.js",
+              "export": "makeXgbScorer"
+            },
+            "params": [
+              "taste",
+              "{…}"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/curator/tasteHead.js",
+              "export": "makeMlxCurator"
+            },
+            "params": [
+              "taste",
+              "{…}"
+            ]
+          }
+        ],
+        "otherExports": [
+          "TASTE_KIND",
+          "TASTE_VERSION",
+          "HEAD_MIN_FIDELITY",
+          "XGB_HEAD_KIND",
+          "treeFeatureNames",
+          "featureTerms",
+          "PERSONA_HEAD_IDS",
+          "PERSONA_HEAD_STRUCTURE",
+          "EARN_IN_MIN_LABELED_TURNS",
+          "QUEEN_TIMING_MIN_TAKES",
+          "queenTimingEarnedIn",
+          "queenTimingInclination",
+          "VOICE_HORN_IDS",
+          "voiceHeadEarnedIn",
+          "voiceHeads",
+          "KDEAL_MIN_LABELED_ROWS",
+          "kDealHeadEarnedIn",
+          "POEMFIT_MIN_LABELED_ROWS",
+          "poemFitHeadEarnedIn",
+          "poemFitBandRead",
+          "poemFitRequest",
+          "personaHeadEarnedIn",
+          "steeringHeads",
+          "headUsable",
+          "scoreLayout",
+          "scoreTreeHeadWith",
+          "scoreTreeHead",
+          "CITATION_MAX_FACTS",
+          "explainTreeScore",
+          "tasteSummary",
+          "scoreBoldness",
+          "loisSummary",
+          "RETRAIN_NUDGE_THRESHOLD",
+          "RETRAIN_NUDGE_KEY",
+          "retrainNudge",
+          "dismissRetrainNudge",
+          "clearRetrainNudge",
+          "tasteAgreement"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/curator/tasteHead.js"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/curator/tasteHead.selfcheck.mjs",
+            "app/src/curator/personaRollback.selfcheck.mjs",
+            "app/scripts/kcRecordIndex.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/scripts/kcRecordIndex.mjs",
+          "studio/headManifest.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-test-render-manifest/1",
+        "name": "kc-test-render-manifest",
+        "version": 1,
+        "group": "measurement-records",
+        "definingModule": {
+          "module": "app/src/gl/mlx/schemas.mjs",
+          "how": "field"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "generated_at",
+            "harness_commit",
+            "png_dir",
+            "renders",
+            "schema"
+          ],
+          "sources": [
+            {
+              "kind": "catalogue-fields",
+              "module": "app/src/gl/mlx/schemas.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/gl/mlx/schemas.mjs",
+              "export": "describeSchemas"
+            },
+            "params": []
+          }
+        ],
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "SCHEMAS",
+          "schemaId"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/gl/mlx/schemas.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": []
+        },
+        "verifyNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/src/gl/mlx/schemas.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-voice/1",
+        "name": "kc-voice",
+        "version": 1,
+        "group": "persona-voice-look",
+        "definingModule": {
+          "module": "app/src/curator/megamindVoice.mjs",
+          "how": "most-occurrences"
+        },
+        "door": {
+          "module": "app/src/curator/megamindVoice.mjs",
+          "exports": [
+            "parseJsonText"
+          ],
+          "also": [
+            {
+              "module": "app/src/curator/mindContract.js",
+              "export": "validateReply",
+              "note": "the kc-voice/1 reply shape is validated by the mind contract; the defining module named in the entry grades replies through it"
+            }
+          ]
+        },
+        "fields": null,
+        "fieldsNote": "no field set is derivable from the defining module's door, a stamped literal, or a data file — stated as-is",
+        "query": [
+          {
+            "source": {
+              "module": "app/src/curator/megamindVoice.mjs",
+              "export": "parseJsonText"
+            },
+            "params": [
+              "text"
+            ],
+            "door": true
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/curator/megamindVoice.mjs",
+              "export": "createFormatLadder"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/src/curator/megamindVoice.mjs",
+              "export": "buildChatBody"
+            },
+            "params": [
+              "record",
+              "persona",
+              "context",
+              "rung",
+              "{…}"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/curator/megamindVoice.mjs",
+              "export": "buildSurfaceBody"
+            },
+            "params": [
+              "record",
+              "messages",
+              "{…}"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/curator/megamindVoice.mjs",
+              "export": "createCadencePolicy"
+            },
+            "params": []
+          }
+        ],
+        "otherExports": [
+          "PERSONA_VOICES",
+          "REPLY_SHAPES",
+          "personaSystem",
+          "FORMAT_RUNGS",
+          "PERSONA_FORMATS",
+          "CJK_RE",
+          "hasCjk",
+          "stripThink",
+          "gradePersonaReply",
+          "adapterError",
+          "CHAT_TIMEOUT_MS",
+          "SURFACE_TIMEOUT_MS",
+          "surfaceRecord",
+          "askPersonaReply",
+          "askSurfaceText",
+          "localRecord",
+          "stateRoomKey",
+          "sectionKey",
+          "CACHE_MAX_SERVES",
+          "DEEP_MAX_LATE_BARS",
+          "tierRank"
+        ],
+        "era": {
+          "state": "declared-only",
+          "producedBy": [],
+          "recognizedBy": [],
+          "note": "no code stamps this schema and no code compares for it: it survives as data or declaration — stated as derived, never assumed"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/curator/megamindVoice.selfcheck.mjs",
+            "app/src/data/lookPack.selfcheck.mjs",
+            "app/src/data/voiceDeck.selfcheck.mjs",
+            "app/src/panels/directors/hornStrip.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/curator/megamindLink.mjs",
+          "app/src/curator/megamindVoice.mjs",
+          "app/src/curator/roomFeed.js",
+          "app/src/curator/storyLive.js",
+          "app/src/curator/storyState.js",
+          "app/src/data/voiceDeck.js",
+          "app/src/panels/directors/HornStrip.jsx",
+          "app/src/panels/directors/RoomCodec.jsx",
+          "app/scripts/kcRecordIndex.mjs",
+          "app/e2e/room-codec.spec.js"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-wire-feeds/1",
+        "name": "kc-wire-feeds",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/personas/wireFeeds.json",
+          "how": "most-occurrences"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "feeds",
+            "note",
+            "schema"
+          ],
+          "sources": [
+            {
+              "kind": "data-file",
+              "module": "app/src/personas/wireFeeds.json"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/personas/wireFeeds.json"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": []
+        },
+        "verifyNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/src/personas/wireFeeds.json"
+        ],
+        "dataFiles": [
+          "app/src/personas/wireFeeds.json"
+        ]
+      },
+      {
+        "schema": "kc-wire-item/1",
+        "name": "kc-wire-item",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/personas/wireFeed.mjs",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/personas/wireFeed.mjs",
+          "exports": [
+            "parseFeed",
+            "checkWireItems"
+          ]
+        },
+        "fields": {
+          "names": [
+            "date",
+            "feed",
+            "id",
+            "link",
+            "summary",
+            "title"
+          ],
+          "sources": [
+            {
+              "kind": "door",
+              "module": "app/src/personas/wireFeed.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/personas/wireFeed.mjs",
+              "export": "decodeEntities"
+            },
+            "params": [
+              "s"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/personas/wireFeed.mjs",
+              "export": "parseFeed"
+            },
+            "params": [
+              "text"
+            ],
+            "door": true
+          }
+        ],
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "WIRE_ITEM_SCHEMA",
+          "WIRE_MAX_FEED_CHARS",
+          "WIRE_PARSE_MAX_ITEMS",
+          "WIRE_ITEMS_PER_FEED",
+          "WIRE_SHELF_MAX",
+          "WIRE_FEEDS_MAX",
+          "WIRE_TITLE_MAX",
+          "WIRE_SUMMARY_MAX",
+          "WIRE_LINK_MAX",
+          "WIRE_FIELD_RAW_MAX",
+          "WIRE_ASK_MAX_ITEMS",
+          "WIRE_ASK_MAX_TOKENS",
+          "cleanText",
+          "clip",
+          "stripMarkup",
+          "textOfField",
+          "cleanLink",
+          "cleanDate",
+          "fnv1a",
+          "canonicalLink",
+          "cleanFeed",
+          "cleanFeeds",
+          "normalizeItems",
+          "mergeShelf",
+          "cleanItem",
+          "wireItemText",
+          "wireCite",
+          "selectWireItems",
+          "withWireItems"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/personas/wireFeed.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/personas/wireFeed.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/personas/wireFeed.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-wire/0",
+        "name": "kc-wire",
+        "version": 0,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/personas/queenView.mjs",
+          "how": "field"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "built",
+            "items",
+            "schema"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/personas/queenView.mjs"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "QUEEN_VIEW_SCHEMA",
+          "WIRE_SLOT",
+          "QUEEN_VIEW_SECTIONS",
+          "timeOfNight",
+          "queenView"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/personas/queenView.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/personas/queenView.selfcheck.mjs",
+            "app/src/personas/wireLive.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/personas/queenView.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-wire/1",
+        "name": "kc-wire",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/personas/wireRecord.mjs",
+          "how": "field"
+        },
+        "door": {
+          "module": "app/src/personas/wireRecord.mjs",
+          "exports": [
+            "checkWireRecord"
+          ]
+        },
+        "fields": {
+          "names": [
+            "built",
+            "items",
+            "schema",
+            "version"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/personas/wireRecord.mjs"
+            },
+            {
+              "kind": "door",
+              "module": "app/src/personas/wireRecord.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/personas/wireRecord.mjs",
+              "export": "getWireItems"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/src/personas/wireRecord.mjs",
+              "export": "getWireView"
+            },
+            "params": []
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/personas/wireRecord.mjs",
+              "export": "setWireShelf"
+            },
+            "params": [
+              "items"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/personas/wireRecord.mjs",
+              "export": "createWireRecorder"
+            },
+            "params": [
+              "{…}"
+            ]
+          }
+        ],
+        "otherExports": [
+          "WIRE_RECORD_VERSION",
+          "wireHeld",
+          "holdWireShelf",
+          "clearWireShelf",
+          "replayWireFrame",
+          "endWireReplay"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/personas/wireRecord.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/personas/wireLive.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/personas/wireRecord.mjs"
+        ],
+        "dataFiles": []
+      }
+    ],
+    "deferred": [
+      {
+        "schema": "kc-recipe/1",
+        "name": "kc-recipe",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/state/recipes.js",
+          "how": "const"
+        },
+        "reason": "the project and recipe formats are step 5's last slice (inventory §3.2): their entries are generated from the format validators and doors there, not in this slice — named here so this contract's coverage of the index stays exact"
+      },
+      {
+        "schema": "kc-recipe/2",
+        "name": "kc-recipe",
+        "version": 2,
+        "definingModule": {
+          "module": "app/src/state/recipes.js",
+          "how": "const"
+        },
+        "reason": "the project and recipe formats are step 5's last slice (inventory §3.2): their entries are generated from the format validators and doors there, not in this slice — named here so this contract's coverage of the index stays exact"
+      },
+      {
+        "schema": "kc-recipe/3",
+        "name": "kc-recipe",
+        "version": 3,
+        "definingModule": {
+          "module": "app/src/state/recipes.js",
+          "how": "const"
+        },
+        "reason": "the project and recipe formats are step 5's last slice (inventory §3.2): their entries are generated from the format validators and doors there, not in this slice — named here so this contract's coverage of the index stays exact"
+      }
+    ]
+  },
+  "query": [
+    {
+      "id": "records.list",
+      "source": "this contract (discover.records), generated from the record index and each record’s own code",
+      "note": "every entered record: its door, its fields where derivable, its load/save paths in code, its era, and its verifying suites — with absences stated in the entry itself rather than filled in",
+      "output": {
+        "type": "array",
+        "description": "one entry per entered record, sorted by schema string",
+        "items": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "id": "record.entry",
+      "source": "this contract (discover.records), by schema string",
+      "note": "one record’s full contract entry: the index mapping (schema → module → validator → selfcheck) plus the fields, paths and era this slice derives from the record’s own code",
+      "output": {
+        "type": "object",
+        "description": "the entry for the named schema"
+      }
+    },
+    {
+      "id": "record.fields",
+      "source": "this contract (discover.records), by schema string",
+      "note": "one record’s field names and the sources they were extracted from — the validator-and-door extraction the inventory’s §1.3 pattern names; null in the entry, with the absence stated, where no source yields a field set",
+      "output": {
+        "type": "object",
+        "description": "the entry’s fields object ({ names, sources }), or null with a fieldsNote"
+      }
+    },
+    {
+      "id": "record.paths",
+      "source": "this contract (discover.records), by schema string",
+      "note": "one record’s load/save paths in code: the query and act lists of its entry — exported names of the defining module, classified by the stated verb vocabulary, each with the parameter names its own signature declares",
+      "output": {
+        "type": "object",
+        "description": "the entry’s query and act lists ({ source, params } items)"
+      }
+    }
+  ],
+  "act": [
+    {
+      "id": "regenerate-records",
+      "description": "regenerate these per-record contracts from the index and the records’ own code: re-derive every entry and rewrite the committed contract file. This is the contract’s only verb of its own, and it is a tooling verb — the per-record act lists are descriptions of verbs the records’ own modules already expose, not wiring added here",
+      "via": "node scripts/writeKcRecordContracts.mjs (from app/)",
+      "command": "node scripts/writeKcRecordContracts.mjs",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the process result: an exit code and the streamed output",
+        "properties": {
+          "exitCode": {
+            "type": "integer",
+            "description": "0 = the contract file was rewritten from a fresh derivation"
+          },
+          "stdout": {
+            "type": "string",
+            "description": "the writer’s own line, naming the file and its size"
+          },
+          "stderr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "exitCode"
+        ]
+      },
+      "failureModes": [
+        "an indexed family with no group and no deferral, a defining module that disappears, or a data file that cannot be read throws and nothing is written — generation fails loudly, never with partial contracts"
+      ]
+    }
+  ],
+  "verify": [
+    {
+      "id": "drift",
+      "source": {
+        "module": "scripts/kcRecordContracts.selfcheck.mjs"
+      },
+      "note": "the drift pin (#2444 ruling 4): the committed contract is byte-identical to a fresh generation, and every derived fact (exports, classification, fields, era, groups) is re-derived independently in the suite — a record change, a moved door or a new family without regeneration fails the build here"
+    },
+    {
+      "id": "index-pin",
+      "source": {
+        "module": "scripts/kcRecordIndex.selfcheck.mjs"
+      },
+      "note": "the input's own pin: the index this contract is generated from is itself byte-identical to a fresh scan, so the entries rest on a verified census, not a stale one"
+    },
+    {
+      "id": "per-record-selfchecks",
+      "source": "the registered suites named in each entry’s verify.selfchecks",
+      "note": "each record’s own proof, where one exists: the entry names the suites; the suites themselves are the readback, run through app/selfcheck.manifest like every other suite"
+    }
+  ]
+}
