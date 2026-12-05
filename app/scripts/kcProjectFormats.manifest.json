@@ -1,0 +1,1230 @@
+{
+  "format": "kc-surface-contract/1",
+  "surface": {
+    "id": "kc-project-formats/1",
+    "version": 1,
+    "descriptionOnly": true,
+    "effect": "none — this contract describes the project and recipe formats; it grants nothing and no code path in the app reads it"
+  },
+  "discover": {
+    "capabilities": [
+      "project-formats.list",
+      "project-formats.entry"
+    ],
+    "commands": [],
+    "subSurfaces": [
+      {
+        "id": "recipe-formats",
+        "entries": [
+          "kc-recipe/1",
+          "kc-recipe/2",
+          "kc-recipe/3"
+        ]
+      },
+      {
+        "id": "project-formats",
+        "entries": [
+          "project-document/1",
+          "project-document/legacy",
+          "kcproject/1",
+          "kcproject/0",
+          "project-manifest/1",
+          "project-lock/1",
+          "project-recents"
+        ]
+      }
+    ],
+    "sources": [
+      "app/scripts/kcProjectFormats.mjs (generator — the formats are derived from the defining modules and the record index, never hand-listed)",
+      "docs/design/contract-surface-inventory.md section 3.2 (the family this contract covers)"
+    ],
+    "records": [
+      {
+        "schema": "kc-recipe/1",
+        "name": "kc-recipe",
+        "version": 1,
+        "group": "recipe-formats",
+        "definingModule": {
+          "module": "app/src/state/recipes.js",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/state/recipes.js",
+          "exports": [
+            "isWholeSceneRecipe",
+            "parseRecipe"
+          ]
+        },
+        "fields": {
+          "names": [
+            "version",
+            "seed",
+            "seedOffsets",
+            "paletteId",
+            "layoutParams"
+          ],
+          "sources": [
+            "the record literal the door builds in app/src/state/recipes.js"
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/state/recipes.js",
+              "export": "parseRecipe"
+            },
+            "params": [
+              "text"
+            ],
+            "door": true
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipes.js",
+              "export": "readSeedOffsets"
+            },
+            "params": [
+              "source"
+            ]
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/state/recipes.js",
+              "export": "encodeRecipe"
+            },
+            "params": [
+              "fields",
+              "opts = {}"
+            ]
+          }
+        ],
+        "otherExports": [
+          "RECIPE_OFFSET_CHANNELS",
+          "RECIPE_VERSION",
+          "RECIPE_VERSION_2",
+          "RECIPE_VERSION_3",
+          "copyTextToClipboard",
+          "recipeApplyOptions",
+          "recipeFieldsFromKept",
+          "recipeToProjectDoc"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/state/recipes.js"
+          ],
+          "recognizedBy": [
+            "app/src/state/recipes.js"
+          ],
+          "note": "Written, legacy path only: the writer can still emit this version (the legacy emission without a stack), but no live caller passes the legacy opt — the live callers (app/src/panels/pipeline/SnapshotGallery.jsx) all take the default emission. The era survives in link compatibility, pinned by the recipe suites; it is NOT load-only, because the writer's legacy branch still produces it."
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/state/recipes.selfcheck.mjs",
+            "app/src/state/recipeUrls.selfcheck.mjs",
+            "app/src/state/recipeUrls.v3.selfcheck.mjs",
+            "app/src/state/recipeStack.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/panels/pipeline/RecipeRow.jsx",
+          "app/src/panels/pipeline/SnapshotGallery.jsx",
+          "app/src/state/recipeLinks.v12.fixtures.json",
+          "app/src/state/recipes.js",
+          "app/src/state/sceneApply.js"
+        ],
+        "dataFiles": [
+          "app/src/state/recipeLinks.v12.fixtures.json"
+        ]
+      },
+      {
+        "schema": "kc-recipe/2",
+        "name": "kc-recipe",
+        "version": 2,
+        "group": "recipe-formats",
+        "definingModule": {
+          "module": "app/src/state/recipes.js",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/state/recipes.js",
+          "exports": [
+            "isWholeSceneRecipe",
+            "parseRecipe"
+          ]
+        },
+        "fields": {
+          "names": [
+            "version",
+            "seed",
+            "seedOffsets",
+            "paletteId",
+            "layoutParams",
+            "stack"
+          ],
+          "sources": [
+            "the record literal the door builds in app/src/state/recipes.js"
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/state/recipes.js",
+              "export": "parseRecipe"
+            },
+            "params": [
+              "text"
+            ],
+            "door": true
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipes.js",
+              "export": "readSeedOffsets"
+            },
+            "params": [
+              "source"
+            ]
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/state/recipes.js",
+              "export": "encodeRecipe"
+            },
+            "params": [
+              "fields",
+              "opts = {}"
+            ]
+          }
+        ],
+        "otherExports": [
+          "RECIPE_OFFSET_CHANNELS",
+          "RECIPE_VERSION",
+          "RECIPE_VERSION_2",
+          "RECIPE_VERSION_3",
+          "copyTextToClipboard",
+          "recipeApplyOptions",
+          "recipeFieldsFromKept",
+          "recipeToProjectDoc"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/state/recipes.js"
+          ],
+          "recognizedBy": [
+            "app/src/state/recipes.js"
+          ],
+          "note": "Written, legacy path only: the writer can still emit this version (the legacy emission when a stack rides), but no live caller passes the legacy opt — the live callers (app/src/panels/pipeline/SnapshotGallery.jsx) all take the default emission. The era survives in link compatibility, pinned by the recipe suites; it is NOT load-only, because the writer's legacy branch still produces it."
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/state/recipes.selfcheck.mjs",
+            "app/src/state/recipeUrls.v3.selfcheck.mjs",
+            "app/src/state/recipeStack.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/state/recipeLinks.v12.fixtures.json",
+          "app/src/state/recipeStack.js",
+          "app/src/state/recipes.js"
+        ],
+        "dataFiles": [
+          "app/src/state/recipeLinks.v12.fixtures.json"
+        ]
+      },
+      {
+        "schema": "kc-recipe/3",
+        "name": "kc-recipe",
+        "version": 3,
+        "group": "recipe-formats",
+        "definingModule": {
+          "module": "app/src/state/recipes.js",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/state/recipes.js",
+          "exports": [
+            "isWholeSceneRecipe",
+            "parseRecipe"
+          ]
+        },
+        "fields": {
+          "names": [
+            "version",
+            "seed",
+            "seedOffsets",
+            "paletteId",
+            "layoutParams",
+            "stack",
+            "paletteOverrides",
+            "scene"
+          ],
+          "sources": [
+            "the record literal the door builds in app/src/state/recipes.js"
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/state/recipes.js",
+              "export": "parseRecipe"
+            },
+            "params": [
+              "text"
+            ],
+            "door": true
+          },
+          {
+            "source": {
+              "module": "app/src/state/recipes.js",
+              "export": "readSeedOffsets"
+            },
+            "params": [
+              "source"
+            ]
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/state/recipes.js",
+              "export": "encodeRecipe"
+            },
+            "params": [
+              "fields",
+              "opts = {}"
+            ]
+          }
+        ],
+        "otherExports": [
+          "RECIPE_OFFSET_CHANNELS",
+          "RECIPE_VERSION",
+          "RECIPE_VERSION_2",
+          "RECIPE_VERSION_3",
+          "copyTextToClipboard",
+          "recipeApplyOptions",
+          "recipeFieldsFromKept",
+          "recipeToProjectDoc"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/state/recipes.js"
+          ],
+          "recognizedBy": [
+            "app/src/state/recipes.js"
+          ],
+          "note": "Written today: the writer's default emission stamps this version, and its live callers (app/src/panels/pipeline/SnapshotGallery.jsx) pass no legacy opt. The door reads it back."
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/state/recipes.selfcheck.mjs",
+            "app/src/state/recipeUrls.v3.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/panels/pipeline/RecipeRow.jsx",
+          "app/src/state/recipes.js",
+          "app/e2e/recipe-roundtrip.spec.js"
+        ],
+        "dataFiles": []
+      },
+      {
+        "group": "project-formats",
+        "definingModule": {
+          "module": "app/src/state/projectDocument.js",
+          "how": "spec"
+        },
+        "door": {
+          "module": "app/src/state/projectDocument.js",
+          "exports": [
+            "parseProject"
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "parseProject"
+            },
+            "params": [
+              "raw"
+            ],
+            "door": true
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "readAutosave"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "readPipelineAutosave"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "readQuarantine"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "readQuarantineAll"
+            },
+            "params": [
+              "storage = globalThis.localStorage"
+            ]
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "serializeProject"
+            },
+            "params": [
+              "state"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "writeAutosave"
+            },
+            "params": [
+              "doc"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "writePipelineAutosave"
+            },
+            "params": [
+              "doc"
+            ]
+          }
+        ],
+        "otherExports": [
+          "AUTOSAVE_KEY",
+          "DOC_FIELD_CLASS",
+          "PIPELINE_BACKUP_KEY",
+          "PIPELINE_KEY",
+          "PROJECT_VERSION",
+          "QUARANTINE_CAP",
+          "QUARANTINE_KEY",
+          "countRepairedFields",
+          "downloadProject",
+          "normalizeLayers",
+          "normalizeSnapshots",
+          "sceneOf"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/state/projectDocument.selfcheck.mjs",
+            "app/src/state/projectDocument.fields.selfcheck.mjs",
+            "app/src/state/allEraGolden.selfcheck.mjs",
+            "app/scripts/kcProjectFormats.selfcheck.mjs",
+            "app/src/state/projectDocument.fuzz.selfcheck.mjs"
+          ]
+        },
+        "operatedBy": [
+          "app/src/hooks/useProjectAutosave.js",
+          "app/src/hooks/useProjectPayload.js",
+          "app/src/hooks/useProjectWizard.js",
+          "app/src/panels/pipeline/DataExportRow.jsx",
+          "app/src/panels/pipeline/RecipeRow.jsx",
+          "app/src/panels/pipeline/bundleFile.js",
+          "app/src/project/projectFolderLive.mjs",
+          "app/src/state/bundleParts.js",
+          "app/src/state/projectFile.mjs",
+          "app/src/state/recipeLive.js",
+          "app/src/state/sceneApply.js"
+        ],
+        "id": "project-document/1",
+        "version": 1,
+        "identification": {
+          "how": "a numeric version field on the document, stamped by the writer from the module version const and checked by the door",
+          "versionConst": "PROJECT_VERSION",
+          "versionValue": 1
+        },
+        "fields": {
+          "names": [
+            "version",
+            "seed",
+            "seedOffsets",
+            "paletteId",
+            "paletteOverrides",
+            "layoutParams",
+            "enabledAssets",
+            "assetWeightOverrides",
+            "customAssets",
+            "light",
+            "world",
+            "assetKineme",
+            "regionKinemes",
+            "assetStill",
+            "assetOptions",
+            "assetAttach",
+            "creatureRecords",
+            "shapeShelf",
+            "constructRecords",
+            "constructLead",
+            "castOn",
+            "cultureDish",
+            "gaitRecords",
+            "gaitLocks",
+            "kitTriad",
+            "canvasW",
+            "canvasH",
+            "canvasPresetId",
+            "layers",
+            "activeLayerId",
+            "layerSnapshots",
+            "title",
+            "quality",
+            "autoQuality",
+            "paletteLocks",
+            "kits",
+            "assetTags",
+            "audioRoutes",
+            "canvasFps",
+            "stageMode",
+            "midiMap",
+            "midiBanks",
+            "midiActiveBank",
+            "mathMacros"
+          ],
+          "sources": [
+            "the frozen field catalogue DOC_FIELD_CLASS in app/src/state/projectDocument.js"
+          ]
+        },
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/state/projectDocument.js"
+          ],
+          "recognizedBy": [
+            "app/src/state/projectDocument.js"
+          ],
+          "note": "Written today: the writer stamps the current version on every document it serialises, and the door refuses any other version. The checked-in all-era fixture is a document of this version (the pre-flagship-maps era shape the golden suite keeps byte-identical), not a separate era."
+        }
+      },
+      {
+        "group": "project-formats",
+        "definingModule": {
+          "module": "app/src/state/projectDocument.js",
+          "how": "spec"
+        },
+        "door": {
+          "module": "app/src/state/projectDocument.js",
+          "exports": [
+            "parseProject"
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "parseProject"
+            },
+            "params": [
+              "raw"
+            ],
+            "door": true
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "readAutosave"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "readPipelineAutosave"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "readQuarantine"
+            },
+            "params": []
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "readQuarantineAll"
+            },
+            "params": [
+              "storage = globalThis.localStorage"
+            ]
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "serializeProject"
+            },
+            "params": [
+              "state"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "writeAutosave"
+            },
+            "params": [
+              "doc"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectDocument.js",
+              "export": "writePipelineAutosave"
+            },
+            "params": [
+              "doc"
+            ]
+          }
+        ],
+        "otherExports": [
+          "AUTOSAVE_KEY",
+          "DOC_FIELD_CLASS",
+          "PIPELINE_BACKUP_KEY",
+          "PIPELINE_KEY",
+          "PROJECT_VERSION",
+          "QUARANTINE_CAP",
+          "QUARANTINE_KEY",
+          "countRepairedFields",
+          "downloadProject",
+          "normalizeLayers",
+          "normalizeSnapshots",
+          "sceneOf"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/state/projectDocument.selfcheck.mjs",
+            "app/src/state/projectDocument.fields.selfcheck.mjs",
+            "app/src/state/allEraGolden.selfcheck.mjs",
+            "app/scripts/kcProjectFormats.selfcheck.mjs",
+            "app/src/state/projectDocument.fuzz.selfcheck.mjs"
+          ]
+        },
+        "operatedBy": [
+          "app/src/hooks/useProjectAutosave.js",
+          "app/src/hooks/useProjectPayload.js",
+          "app/src/hooks/useProjectWizard.js",
+          "app/src/panels/pipeline/DataExportRow.jsx",
+          "app/src/panels/pipeline/RecipeRow.jsx",
+          "app/src/panels/pipeline/bundleFile.js",
+          "app/src/project/projectFolderLive.mjs",
+          "app/src/state/bundleParts.js",
+          "app/src/state/projectFile.mjs",
+          "app/src/state/recipeLive.js",
+          "app/src/state/sceneApply.js"
+        ],
+        "id": "project-document/legacy",
+        "version": "legacy",
+        "identification": {
+          "how": "the ABSENCE of the version field, with at least one of layout, palette or seed present — the door’s isLegacy test; the door normalises it to the current version on load"
+        },
+        "fields": {
+          "names": [
+            "activeLayerId",
+            "assetAttach",
+            "assetKineme",
+            "assetOptions",
+            "assetStill",
+            "assetTags",
+            "assetWeightOverrides",
+            "audioRoutes",
+            "autoQuality",
+            "castOn",
+            "constructLead",
+            "constructRecords",
+            "creatureCount",
+            "creatureRecords",
+            "cultureDish",
+            "customAssets",
+            "enabledAssets",
+            "gaitLocks",
+            "gaitRecords",
+            "kitTriad",
+            "kits",
+            "layerSnapshots",
+            "layers",
+            "layout",
+            "layoutParams",
+            "light",
+            "mathMacros",
+            "midiActiveBank",
+            "midiBanks",
+            "midiMap",
+            "palette",
+            "paletteId",
+            "paletteLocks",
+            "paletteOverrides",
+            "quality",
+            "regionKinemes",
+            "seed",
+            "seedOffsets",
+            "shapeShelf",
+            "world"
+          ],
+          "sources": [
+            "the reads of the door's legacy branch in app/src/state/projectDocument.js, including its one-hop helpers"
+          ]
+        },
+        "era": {
+          "state": "load-only",
+          "producedBy": [],
+          "recognizedBy": [
+            "app/src/state/projectDocument.js"
+          ],
+          "note": "Load-only: no writer in the tree emits a version-less document — the one writer stamps the version field unconditionally — while the door still recognises the shape and normalises it forward. This is the inventory’s era hazard, and here it is real."
+        }
+      },
+      {
+        "group": "project-formats",
+        "definingModule": {
+          "module": "app/src/state/projectFile.mjs",
+          "how": "spec"
+        },
+        "door": {
+          "module": "app/src/state/projectFile.mjs",
+          "exports": [
+            "isProjectId",
+            "readSessionFile"
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/state/projectFile.mjs",
+              "export": "readManifest"
+            },
+            "params": [
+              "text"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectFile.mjs",
+              "export": "readSessionFile"
+            },
+            "params": [
+              "text"
+            ],
+            "door": true
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/state/projectFile.mjs",
+              "export": "writeManifest"
+            },
+            "params": [
+              "{ projectId, name, createdAt }"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectFile.mjs",
+              "export": "writeSessionFile"
+            },
+            "params": [
+              "{ doc, projectId, session, savedAt, appVersion = null }"
+            ]
+          }
+        ],
+        "otherExports": [
+          "KCPROJECT_FORMAT",
+          "KCPROJECT_VERSION",
+          "MANIFEST_FILE",
+          "MANIFEST_KIND",
+          "MANIFEST_VERSION",
+          "MIGRATIONS"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/state/projectNaming.selfcheck.mjs",
+            "app/src/state/projectFile.selfcheck.mjs",
+            "app/src/state/projectSession.selfcheck.mjs",
+            "app/src/state/projectTauri.selfcheck.mjs",
+            "app/src/project/projectFolderLive.selfcheck.mjs",
+            "app/src/project/projectWizard.selfcheck.mjs",
+            "app/src/state/projectRename.selfcheck.mjs"
+          ]
+        },
+        "operatedBy": [
+          "app/src/state/projectSession.mjs"
+        ],
+        "id": "kcproject/1",
+        "version": 1,
+        "identification": {
+          "how": "the file opens with a tag line the writer composes from the name const and the version const (the joined literal never appears in the code) and the door matches with its format regex",
+          "nameConst": "KCPROJECT_FORMAT",
+          "nameValue": "kcproject",
+          "versionConst": "KCPROJECT_VERSION",
+          "versionValue": 1
+        },
+        "fields": {
+          "names": [
+            "format",
+            "savedAt",
+            "projectId",
+            "session",
+            "app",
+            "doc"
+          ],
+          "sources": [
+            "the envelope literal the writer builds in app/src/state/projectFile.mjs"
+          ]
+        },
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/state/projectFile.mjs"
+          ],
+          "recognizedBy": [
+            "app/src/state/projectFile.mjs"
+          ],
+          "note": "Written today: the writer stamps the current composed tag on every session file; the door refuses a newer version plainly rather than guessing."
+        }
+      },
+      {
+        "group": "project-formats",
+        "definingModule": {
+          "module": "app/src/state/projectFile.mjs",
+          "how": "spec"
+        },
+        "door": {
+          "module": "app/src/state/projectFile.mjs",
+          "exports": [
+            "readSessionFile"
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/state/projectFile.mjs",
+              "export": "readManifest"
+            },
+            "params": [
+              "text"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectFile.mjs",
+              "export": "readSessionFile"
+            },
+            "params": [
+              "text"
+            ],
+            "door": true
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/state/projectFile.mjs",
+              "export": "writeManifest"
+            },
+            "params": [
+              "{ projectId, name, createdAt }"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectFile.mjs",
+              "export": "writeSessionFile"
+            },
+            "params": [
+              "{ doc, projectId, session, savedAt, appVersion = null }"
+            ]
+          }
+        ],
+        "otherExports": [
+          "KCPROJECT_FORMAT",
+          "KCPROJECT_VERSION",
+          "MANIFEST_FILE",
+          "MANIFEST_KIND",
+          "MANIFEST_VERSION",
+          "MIGRATIONS",
+          "isProjectId"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/state/projectNaming.selfcheck.mjs",
+            "app/src/state/projectFile.selfcheck.mjs",
+            "app/src/state/projectSession.selfcheck.mjs",
+            "app/src/state/projectTauri.selfcheck.mjs",
+            "app/src/project/projectFolderLive.selfcheck.mjs",
+            "app/src/project/projectWizard.selfcheck.mjs",
+            "app/src/state/projectRename.selfcheck.mjs"
+          ]
+        },
+        "operatedBy": [
+          "app/src/state/projectSession.mjs"
+        ],
+        "id": "kcproject/0",
+        "version": 0,
+        "identification": {
+          "how": "any parsed object WITHOUT the format tag is version 0 to the door’s classifier; the migrations table carries exactly one key, 0, which lifts the shape forward on open",
+          "migrationKeys": [
+            0
+          ]
+        },
+        "fields": {
+          "names": [
+            "version",
+            "savedAt",
+            "doc"
+          ],
+          "sources": [
+            "the browser-autosave envelope literal writeAutosave builds in app/src/state/projectDocument.js"
+          ]
+        },
+        "era": {
+          "state": "load-only",
+          "producedBy": [],
+          "recognizedBy": [
+            "app/src/state/projectFile.mjs"
+          ],
+          "note": "Load-only as a session file: the writer always stamps the composed tag, so no session file is ever written tag-less; the tag-less envelope survives as the browser autosave (a different surface, written by writeAutosave and read back by readAutosave) and as pre-format files the migration still lifts."
+        }
+      },
+      {
+        "group": "project-formats",
+        "definingModule": {
+          "module": "app/src/state/projectFile.mjs",
+          "how": "spec"
+        },
+        "door": {
+          "module": "app/src/state/projectFile.mjs",
+          "exports": [
+            "isProjectId",
+            "readManifest"
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/state/projectFile.mjs",
+              "export": "readManifest"
+            },
+            "params": [
+              "text"
+            ],
+            "door": true
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectFile.mjs",
+              "export": "readSessionFile"
+            },
+            "params": [
+              "text"
+            ]
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/state/projectFile.mjs",
+              "export": "writeManifest"
+            },
+            "params": [
+              "{ projectId, name, createdAt }"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/state/projectFile.mjs",
+              "export": "writeSessionFile"
+            },
+            "params": [
+              "{ doc, projectId, session, savedAt, appVersion = null }"
+            ]
+          }
+        ],
+        "otherExports": [
+          "KCPROJECT_FORMAT",
+          "KCPROJECT_VERSION",
+          "MANIFEST_FILE",
+          "MANIFEST_KIND",
+          "MANIFEST_VERSION",
+          "MIGRATIONS"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/state/projectFile.selfcheck.mjs",
+            "app/src/state/projectSession.selfcheck.mjs"
+          ]
+        },
+        "operatedBy": [
+          "app/src/state/projectSession.mjs"
+        ],
+        "id": "project-manifest/1",
+        "version": 1,
+        "identification": {
+          "how": "a kind string field plus a numeric v field, both stamped from the module consts",
+          "kindConst": "MANIFEST_KIND",
+          "kindValue": "kc-project",
+          "versionConst": "MANIFEST_VERSION",
+          "versionValue": 1,
+          "file": "project.kc.json"
+        },
+        "fields": {
+          "names": [
+            "kind",
+            "v",
+            "projectId",
+            "name",
+            "createdAt"
+          ],
+          "sources": [
+            "the literal the writer hands to JSON.stringify in app/src/state/projectFile.mjs"
+          ]
+        },
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/state/projectFile.mjs"
+          ],
+          "recognizedBy": [
+            "app/src/state/projectFile.mjs"
+          ],
+          "note": "Written today: the writer stamps kind and v on every manifest, and the door checks both on read."
+        }
+      },
+      {
+        "group": "project-formats",
+        "definingModule": {
+          "module": "app/src/project/projectLock.mjs",
+          "how": "spec"
+        },
+        "door": {
+          "module": "app/src/project/projectLock.mjs",
+          "exports": [
+            "readLock"
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/project/projectLock.mjs",
+              "export": "readLock"
+            },
+            "params": [
+              "text"
+            ],
+            "door": true
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/project/projectLock.mjs",
+              "export": "writeLock"
+            },
+            "params": [
+              "{ projectId, owner, at, released = false }"
+            ]
+          }
+        ],
+        "otherExports": [
+          "LOCK_DIR",
+          "LOCK_FILE",
+          "LOCK_KIND",
+          "LOCK_STALE_MS",
+          "LOCK_VERSION",
+          "lockHeldByOther",
+          "lockIsStale"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/state/projectOwnership.selfcheck.mjs"
+          ]
+        },
+        "operatedBy": [
+          "app/src/state/projectSession.mjs"
+        ],
+        "id": "project-lock/1",
+        "version": 1,
+        "identification": {
+          "how": "a kind string field plus a numeric v field, both stamped from the module consts",
+          "kindConst": "LOCK_KIND",
+          "kindValue": "kc-project-lock",
+          "versionConst": "LOCK_VERSION",
+          "versionValue": 1,
+          "file": ".kc/lock.json"
+        },
+        "fields": {
+          "names": [
+            "kind",
+            "v",
+            "projectId",
+            "owner",
+            "at",
+            "released"
+          ],
+          "sources": [
+            "the literal the writer hands to JSON.stringify in app/src/project/projectLock.mjs"
+          ]
+        },
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/project/projectLock.mjs"
+          ],
+          "recognizedBy": [
+            "app/src/project/projectLock.mjs"
+          ],
+          "note": "Written today: the writer stamps kind and v on every lock. Stated as found: the door checks the kind, the owner and the timestamp — it does NOT check the v field."
+        }
+      },
+      {
+        "group": "project-formats",
+        "definingModule": {
+          "module": "app/src/project/projectRecents.mjs",
+          "how": "spec"
+        },
+        "door": {
+          "module": "app/src/project/projectRecents.mjs",
+          "exports": [
+            "parseRecents",
+            "sanitizeRecents"
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/project/projectRecents.mjs",
+              "export": "parseRecents"
+            },
+            "params": [
+              "text"
+            ],
+            "door": true
+          }
+        ],
+        "act": [],
+        "otherExports": [
+          "RECENTS_CAP",
+          "removeRecent",
+          "renameRecent",
+          "touchRecents"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/project/projectRecents.selfcheck.mjs"
+          ]
+        },
+        "operatedBy": [
+          "app/src/project/projectFolderLive.mjs"
+        ],
+        "id": "project-recents",
+        "version": null,
+        "identification": {
+          "how": "unversioned: the entries carry no version stamp at all; the list lives in browser storage under a stated key and the sanitizer is the whole contract",
+          "storageKeyConst": "RECENTS_KEY in app/src/project/projectFolderLive.mjs",
+          "storageKey": "kc:project-folder:recents"
+        },
+        "fields": {
+          "names": [
+            "name",
+            "root",
+            "at"
+          ],
+          "sources": [
+            "the entry literal the sanitizer pushes in app/src/project/projectRecents.mjs"
+          ]
+        },
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/project/projectRecents.mjs"
+          ],
+          "recognizedBy": [
+            "app/src/project/projectRecents.mjs"
+          ],
+          "note": "Written today and unversioned: the writer-side touch and the sanitizer produce exactly this shape; with no version field there is no older era for the door to be load-only against."
+        }
+      }
+    ],
+    "deferred": [],
+    "discharges": {
+      "contract": "scripts/kcRecordContracts.manifest.json",
+      "schemas": [
+        "kc-recipe/1",
+        "kc-recipe/2",
+        "kc-recipe/3"
+      ],
+      "statement": "The record contract carries the recipe schemas as deferred, pointing at this slice. This contract enters them in full (the recipe-formats group above, derived from the record index mapping verbatim); the deferred entries stand as pointers to this contract and are not modified."
+    }
+  },
+  "query": [
+    {
+      "name": "formats.list",
+      "input": {},
+      "output": {
+        "entries": "array of the family contract entries (recipes, then project formats)"
+      },
+      "failureModes": []
+    },
+    {
+      "name": "format.entry",
+      "input": {
+        "id": "string — an entry schema (recipes) or id (project formats)"
+      },
+      "output": {
+        "entry": "the one contract entry"
+      },
+      "failureModes": [
+        "unknown id: no entry is returned"
+      ]
+    }
+  ],
+  "act": [
+    {
+      "name": "regenerate-project-formats",
+      "command": "node scripts/writeKcProjectFormats.mjs",
+      "cwd": "app",
+      "input": {},
+      "output": {
+        "file": "scripts/kcProjectFormats.manifest.json"
+      },
+      "effect": "rewrites the generated contract from the defining modules and the record index",
+      "failureModes": [
+        "a defining module that no longer parses fails the regeneration loudly"
+      ]
+    }
+  ],
+  "verify": {
+    "readback": "re-running the generator reproduces the committed contract byte for byte; the drift selfcheck re-derives the fields, eras, paths and discharge independently",
+    "selfchecks": [
+      "scripts/kcProjectFormats.selfcheck.mjs"
+    ]
+  }
+}
