@@ -39,10 +39,13 @@
 //             before reading, a read the code immediately invokes is a call not a
 //             field, and built-in member names (an array's length, a map's size) are
 //             not reported as fields;
-//           · data files — the top-level keys of a JSON file that carries the schema
-//             in a stamp position (the defining module itself when it is data, or a
-//             data file the index lists among the schema's appearances — a fixture
-//             that merely embeds the schema string is not a field source).
+//           · data files — the top-level keys of a JSON file that IS a record of the
+//             schema: its own top-level stamp field names the schema (the defining
+//             module itself when it is data, or a data file the index lists among
+//             the schema's appearances). A file that merely contains the schema
+//             inside nested data — a test fixture's expected values, an example —
+//             is a container about records, not a record: its container keys are
+//             not the record's fields.
 //         The entry names each source it drew from; where no source yields a field,
 //         the entry states the absence instead of inventing a shape.
 //       PATHS (Query / Act) — the defining module's exported names, classified by a
@@ -687,6 +690,29 @@ function jsonFields(text) {
   return [];
 }
 
+/**
+ * Whether a JSON file is itself a record of the schema: its own stamp — a
+ * top-level stamp field (schema / format / kind / id / version, the stamp
+ * vocabulary) naming the schema. A top-level array of records is judged by its
+ * first record element, the same element jsonFields reads. A file that carries
+ * the schema only inside nested data is not itself a record of it.
+ */
+function isRecordFile(text, schema) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  const stampOf = (o) =>
+    o && typeof o === 'object' && !Array.isArray(o) ? (o.schema ?? o.format ?? o.kind ?? o.id ?? o.version) : undefined;
+  if (Array.isArray(data)) {
+    const firstObj = data.find((x) => x && typeof x === 'object' && !Array.isArray(x));
+    return firstObj !== undefined && stampOf(firstObj) === schema;
+  }
+  return stampOf(data) === schema;
+}
+
 /** One record's fields, from the stated sources (see the header rules). */
 function recordFields(idxEntry) {
   const names = new Set();
@@ -768,14 +794,16 @@ function recordFields(idxEntry) {
       for (const extra of idxEntry.validator.also) walkDoorModule(extra.module, [extra.export]);
   }
   for (const file of idxEntry.appearsIn) {
-    // a data file counts as a field source only when it carries the schema in a
-    // stamp position — a fixture that merely embeds the schema string does not,
-    // and a contract manifest ABOUT a record is not the record's data
+    // a data file counts as a field source only when it IS a record of the
+    // schema — its own top-level stamp names it. A file that merely contains
+    // the schema inside nested data (a fixture's expected decodes, an example)
+    // is a container about records, not a record, and a contract manifest
+    // ABOUT a record is not the record's data either.
     if (
       file.endsWith('.json') &&
       !file.endsWith('.manifest.json') &&
       file !== module &&
-      stampsSchema(readRepo(file), idxEntry.schema, idxEntry.name, idxEntry.version)
+      isRecordFile(readRepo(file), idxEntry.schema)
     )
       addSource('data-file', file, jsonFields(readRepo(file)));
   }
@@ -961,7 +989,7 @@ export function buildRecordContracts() {
         derivation: {
           door: "the index's validator entry, verbatim — the defining module's exported door-vocabulary names, plus any cross-module door the index pins",
           fields:
-            "extracted from the defining module: a stamped literal's declared fields array, else the stamped literal's own keys, else the properties the door functions read off their record argument (nested reads, parsed payloads, and same-module calls followed two hops), else the top-level keys of a JSON file carrying the schema in a stamp position; the entry names its sources, and states the absence where no source yields a field",
+            "extracted from the defining module: a stamped literal's declared fields array, else the stamped literal's own keys, else the properties the door functions read off their record argument (nested reads, parsed payloads, and same-module calls followed two hops), else the top-level keys of a JSON file that is itself a record of the schema (its own top-level stamp names it — a file merely containing the schema inside nested data is a container about records, not a record); the entry names its sources, and states the absence where no source yields a field",
           paths:
             'the defining module’s exported names classified by the stated verb vocabulary (read-shaped → query, write-shaped → act, the rest → otherExports); a door export with a read-shaped name is a query path too, flagged as the door',
           era: 'written when a scanned file carries the schema in a stamp position (const assignment, object field, prefix const, or name + version composition), load-only when nothing stamps it but code still compares for the literal, declared-only otherwise — read in comment-stripped source, so prose-only survivals are never misread as written',

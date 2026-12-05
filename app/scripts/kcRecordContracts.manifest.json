@@ -144,7 +144,7 @@
       },
       "derivation": {
         "door": "the index's validator entry, verbatim — the defining module's exported door-vocabulary names, plus any cross-module door the index pins",
-        "fields": "extracted from the defining module: a stamped literal's declared fields array, else the stamped literal's own keys, else the properties the door functions read off their record argument (nested reads, parsed payloads, and same-module calls followed two hops), else the top-level keys of a JSON file carrying the schema in a stamp position; the entry names its sources, and states the absence where no source yields a field",
+        "fields": "extracted from the defining module: a stamped literal's declared fields array, else the stamped literal's own keys, else the properties the door functions read off their record argument (nested reads, parsed payloads, and same-module calls followed two hops), else the top-level keys of a JSON file that is itself a record of the schema (its own top-level stamp names it — a file merely containing the schema inside nested data is a container about records, not a record); the entry names its sources, and states the absence where no source yields a field",
         "paths": "the defining module’s exported names classified by the stated verb vocabulary (read-shaped → query, write-shaped → act, the rest → otherExports); a door export with a read-shaped name is a query path too, flagged as the door",
         "era": "written when a scanned file carries the schema in a stamp position (const assignment, object field, prefix const, or name + version composition), load-only when nothing stamps it but code still compares for the literal, declared-only otherwise — read in comment-stripped source, so prose-only survivals are never misread as written",
         "group": "the inventory's §3.3 grouping, extended by two groups for the families §3.3 does not name; the map is a stated constant of the generator, pinned by the drift selfcheck"
@@ -2496,15 +2496,11 @@
             "f",
             "k",
             "l",
-            "linkDecoded",
-            "links",
             "n",
             "o",
             "p",
             "po",
             "s",
-            "textParsed",
-            "texts",
             "v",
             "x"
           ],
@@ -2512,10 +2508,6 @@
             {
               "kind": "door",
               "module": "app/src/state/recipeUrls.js"
-            },
-            {
-              "kind": "data-file",
-              "module": "app/src/state/recipeLinks.v12.fixtures.json"
             }
           ]
         },
@@ -2661,15 +2653,11 @@
             "f",
             "k",
             "l",
-            "linkDecoded",
-            "links",
             "n",
             "o",
             "p",
             "po",
             "s",
-            "textParsed",
-            "texts",
             "v",
             "x"
           ],
@@ -2677,10 +2665,6 @@
             {
               "kind": "door",
               "module": "app/src/state/recipeUrls.js"
-            },
-            {
-              "kind": "data-file",
-              "module": "app/src/state/recipeLinks.v12.fixtures.json"
             }
           ]
         },

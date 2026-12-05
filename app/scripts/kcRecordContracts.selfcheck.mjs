@@ -17,7 +17,8 @@
 //      door/query/act/other partition, and each path's declared parameters.
 //   E. every entry's fields and era are re-derived independently (own stripper, own
 //      readers): catalogue fields, stamped-literal keys, door reads (nested, parsed
-//      payloads, loop variables, two hops), data files in stamp position; era from
+//      payloads, loop variables, two hops), data files that are themselves records
+//      of the schema (their own top-level stamp names it); era from
 //      stamp vs recogniser positions over the defining module + appearances. Absences
 //      are stated wherever a fact is absent — an entry with no fields carries the note.
 //   F. the contract minimum: the surface's Act carries an invocation, a typed
@@ -443,6 +444,27 @@ function jsonKeys(text) {
   return [];
 }
 
+/** A JSON file is a field source only when it IS a record of the schema: its own
+ *  top-level stamp field (schema / format / kind / id / version) names the schema —
+ *  an array of records is judged by its first record element. A file carrying the
+ *  schema only inside nested data (a fixture's expected values) is a container
+ *  about records, not a record, and contributes no fields. */
+function isOwnRecord(text, schema) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  const stampOf = (o) =>
+    o && typeof o === 'object' && !Array.isArray(o) ? (o.schema ?? o.format ?? o.kind ?? o.id ?? o.version) : undefined;
+  if (Array.isArray(data)) {
+    const firstObj = data.find((x) => x && typeof x === 'object' && !Array.isArray(x));
+    return firstObj !== undefined && stampOf(firstObj) === schema;
+  }
+  return stampOf(data) === schema;
+}
+
 function stampsIt(text, schema, name, version) {
   const src = strip(text);
   const lit = esc(schema);
@@ -552,7 +574,7 @@ function fieldsOf(idxEntry) {
       file.endsWith('.json') &&
       !file.endsWith('.manifest.json') &&
       file !== module &&
-      stampsIt(readRepo(file), idxEntry.schema, idxEntry.name, idxEntry.version)
+      isOwnRecord(readRepo(file), idxEntry.schema)
     )
       add('data-file', file, jsonKeys(readRepo(file)));
   }
