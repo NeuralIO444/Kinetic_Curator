@@ -1,0 +1,2182 @@
+{
+  "format": "kc-surface-contract/1",
+  "surface": {
+    "id": "kc-tauri-loot/1",
+    "version": 1,
+    "descriptionOnly": true,
+    "effect": "none — this contract describes the Tauri command surface and the loot pipeline; it grants nothing, no code path in the app or the shell reads it, and no command becomes callable by being listed here",
+    "nativeAppVersion": {
+      "value": "0.9.0",
+      "source": "src-tauri/tauri.conf.json (package.version) — the shell’s own version, the closest thing the command surface has to a surface version; the commands themselves carry no version stamp"
+    }
+  },
+  "discover": {
+    "capabilities": [
+      "tauri.commands",
+      "tauri.command",
+      "loot.stages",
+      "loot.stage",
+      "loot.records"
+    ],
+    "commands": [
+      {
+        "name": "write_batch_frame",
+        "group": "tauri-commands",
+        "family": "shell",
+        "definingModule": {
+          "module": "src-tauri/src/main.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": false,
+        "params": [
+          {
+            "name": "data",
+            "type": "Vec<u8>"
+          },
+          {
+            "name": "path",
+            "type": "String"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<usize, String>",
+          "okType": "usize",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/panels/pipeline/nativeLab.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/panels/pipeline/nativeLab.selfcheck.mjs"
+          ],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "syphon_status",
+        "group": "tauri-commands",
+        "family": "shell",
+        "definingModule": {
+          "module": "src-tauri/src/main.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": false,
+        "params": [],
+        "injected": [],
+        "returns": {
+          "type": "serde_json::Value",
+          "okType": "serde_json::Value",
+          "fields": [
+            "available",
+            "reason"
+          ],
+          "fieldsSource": "the json! literal that is the command’s whole body"
+        },
+        "events": [],
+        "failureModes": [],
+        "jsCallers": [
+          "app/src/panels/pipeline/stageWindow.js"
+        ],
+        "verify": {
+          "selfchecks": [],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "metal_init",
+        "group": "tauri-commands",
+        "family": "metal",
+        "definingModule": {
+          "module": "src-tauri/src/metal/mod.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": false,
+        "params": [
+          {
+            "name": "width",
+            "type": "u32"
+          },
+          {
+            "name": "height",
+            "type": "u32"
+          },
+          {
+            "name": "particle_count",
+            "type": "u32"
+          }
+        ],
+        "injected": [
+          {
+            "name": "state",
+            "type": "State<'_, MetalAppState>"
+          }
+        ],
+        "returns": {
+          "type": "Result<MetalStats, String>",
+          "okType": "MetalStats",
+          "fields": [
+            "device_name",
+            "has_unified_memory",
+            "accum_buffer_ptr",
+            "boids_buffer_ptr",
+            "accum_buffer_bytes",
+            "boids_buffer_bytes",
+            "width",
+            "height",
+            "particle_count",
+            "frame_counter"
+          ],
+          "fieldsSource": "the serde struct MetalStats in src-tauri/src/metal/state.rs"
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/panels/pipeline/nativeLab.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/panels/pipeline/nativeLab.selfcheck.mjs"
+          ],
+          "rustTestModule": false
+        }
+      },
+      {
+        "name": "metal_step_boids",
+        "group": "tauri-commands",
+        "family": "metal",
+        "definingModule": {
+          "module": "src-tauri/src/metal/mod.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": false,
+        "params": [
+          {
+            "name": "delta_time",
+            "type": "f32"
+          },
+          {
+            "name": "max_speed",
+            "type": "f32"
+          },
+          {
+            "name": "attractor_x",
+            "type": "f32"
+          },
+          {
+            "name": "attractor_y",
+            "type": "f32"
+          },
+          {
+            "name": "strength",
+            "type": "f32"
+          }
+        ],
+        "injected": [
+          {
+            "name": "state",
+            "type": "State<'_, MetalAppState>"
+          }
+        ],
+        "returns": {
+          "type": "Result<(), String>",
+          "okType": "()",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/panels/pipeline/nativeLab.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/panels/pipeline/nativeLab.selfcheck.mjs"
+          ],
+          "rustTestModule": false
+        }
+      },
+      {
+        "name": "metal_step_accum",
+        "group": "tauri-commands",
+        "family": "metal",
+        "definingModule": {
+          "module": "src-tauri/src/metal/mod.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": false,
+        "params": [
+          {
+            "name": "fade",
+            "type": "f32"
+          },
+          {
+            "name": "bg_r",
+            "type": "f32"
+          },
+          {
+            "name": "bg_g",
+            "type": "f32"
+          },
+          {
+            "name": "bg_b",
+            "type": "f32"
+          },
+          {
+            "name": "bg_a",
+            "type": "f32"
+          }
+        ],
+        "injected": [
+          {
+            "name": "state",
+            "type": "State<'_, MetalAppState>"
+          }
+        ],
+        "returns": {
+          "type": "Result<MetalStats, String>",
+          "okType": "MetalStats",
+          "fields": [
+            "device_name",
+            "has_unified_memory",
+            "accum_buffer_ptr",
+            "boids_buffer_ptr",
+            "accum_buffer_bytes",
+            "boids_buffer_bytes",
+            "width",
+            "height",
+            "particle_count",
+            "frame_counter"
+          ],
+          "fieldsSource": "the serde struct MetalStats in src-tauri/src/metal/state.rs"
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/panels/pipeline/nativeLab.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/panels/pipeline/nativeLab.selfcheck.mjs"
+          ],
+          "rustTestModule": false
+        }
+      },
+      {
+        "name": "metal_get_stats",
+        "group": "tauri-commands",
+        "family": "metal",
+        "definingModule": {
+          "module": "src-tauri/src/metal/mod.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": false,
+        "params": [],
+        "injected": [
+          {
+            "name": "state",
+            "type": "State<'_, MetalAppState>"
+          }
+        ],
+        "returns": {
+          "type": "Result<MetalStats, String>",
+          "okType": "MetalStats",
+          "fields": [
+            "device_name",
+            "has_unified_memory",
+            "accum_buffer_ptr",
+            "boids_buffer_ptr",
+            "accum_buffer_bytes",
+            "boids_buffer_bytes",
+            "width",
+            "height",
+            "particle_count",
+            "frame_counter"
+          ],
+          "fieldsSource": "the serde struct MetalStats in src-tauri/src/metal/state.rs"
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [],
+        "verify": {
+          "selfchecks": [],
+          "rustTestModule": false
+        }
+      },
+      {
+        "name": "metal_read_particles",
+        "group": "tauri-commands",
+        "family": "metal",
+        "definingModule": {
+          "module": "src-tauri/src/metal/mod.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": false,
+        "params": [
+          {
+            "name": "limit",
+            "type": "usize"
+          }
+        ],
+        "injected": [
+          {
+            "name": "state",
+            "type": "State<'_, MetalAppState>"
+          }
+        ],
+        "returns": {
+          "type": "Result<Vec<ParticleSnapshot>, String>",
+          "okType": "Vec<ParticleSnapshot>",
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy"
+          ],
+          "fieldsSource": "the serde struct ParticleSnapshot in src-tauri/src/metal/mod.rs"
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [],
+        "verify": {
+          "selfchecks": [],
+          "rustTestModule": false
+        }
+      },
+      {
+        "name": "curator_evaluate_frame",
+        "group": "tauri-commands",
+        "family": "curator",
+        "definingModule": {
+          "module": "src-tauri/src/curator/mod.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": false,
+        "params": [],
+        "injected": [
+          {
+            "name": "app",
+            "type": "AppHandle"
+          },
+          {
+            "name": "metal_state",
+            "type": "State<'_, MetalAppState>"
+          },
+          {
+            "name": "curator_state",
+            "type": "State<'_, CuratorAppState>"
+          }
+        ],
+        "returns": {
+          "type": "Result<CuratorConfidencePayload, String>",
+          "okType": "CuratorConfidencePayload",
+          "fields": [
+            "score",
+            "active",
+            "latency_ms",
+            "compute_units",
+            "frame_counter"
+          ],
+          "fieldsSource": "the serde struct CuratorConfidencePayload in src-tauri/src/curator/mod.rs"
+        },
+        "events": [
+          {
+            "name": "curator-confidence",
+            "payload": "CuratorConfidencePayload",
+            "payloadFields": [
+              "score",
+              "active",
+              "latency_ms",
+              "compute_units",
+              "frame_counter"
+            ]
+          }
+        ],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/panels/pipeline/nativeLab.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/panels/pipeline/nativeLab.selfcheck.mjs"
+          ],
+          "rustTestModule": false
+        }
+      },
+      {
+        "name": "curator_get_status",
+        "group": "tauri-commands",
+        "family": "curator",
+        "definingModule": {
+          "module": "src-tauri/src/curator/mod.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": false,
+        "params": [],
+        "injected": [
+          {
+            "name": "curator_state",
+            "type": "State<'_, CuratorAppState>"
+          }
+        ],
+        "returns": {
+          "type": "Result<CuratorStatus, String>",
+          "okType": "CuratorStatus",
+          "fields": [
+            "model_ready",
+            "compute_units",
+            "target_device",
+            "last_score",
+            "total_evaluations"
+          ],
+          "fieldsSource": "the serde struct CuratorStatus in src-tauri/src/curator/mod.rs"
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [],
+        "verify": {
+          "selfchecks": [],
+          "rustTestModule": false
+        }
+      },
+      {
+        "name": "start_media_engine_export",
+        "group": "tauri-commands",
+        "family": "media",
+        "definingModule": {
+          "module": "src-tauri/src/media/mod.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "path",
+            "type": "String"
+          },
+          {
+            "name": "frame_count",
+            "type": "u32"
+          },
+          {
+            "name": "fps",
+            "type": "u32"
+          },
+          {
+            "name": "codec",
+            "type": "String"
+          }
+        ],
+        "injected": [
+          {
+            "name": "app",
+            "type": "AppHandle"
+          }
+        ],
+        "returns": {
+          "type": "Result<String, String>",
+          "okType": "String",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [
+          {
+            "name": "media-export-progress",
+            "payload": "MediaExportProgress",
+            "payloadFields": [
+              "completed",
+              "total",
+              "current_file",
+              "fps",
+              "qos_core",
+              "codec",
+              "finished"
+            ]
+          }
+        ],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/panels/pipeline/nativeLab.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/panels/pipeline/nativeLab.selfcheck.mjs"
+          ],
+          "rustTestModule": false
+        }
+      },
+      {
+        "name": "dump_image_batch",
+        "group": "tauri-commands",
+        "family": "media",
+        "definingModule": {
+          "module": "src-tauri/src/media/mod.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "target_dir",
+            "type": "String"
+          },
+          {
+            "name": "count",
+            "type": "u32"
+          },
+          {
+            "name": "format",
+            "type": "String"
+          }
+        ],
+        "injected": [
+          {
+            "name": "app",
+            "type": "AppHandle"
+          }
+        ],
+        "returns": {
+          "type": "Result<String, String>",
+          "okType": "String",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [
+          {
+            "name": "media-export-progress",
+            "payload": "MediaExportProgress",
+            "payloadFields": [
+              "completed",
+              "total",
+              "current_file",
+              "fps",
+              "qos_core",
+              "codec",
+              "finished"
+            ]
+          }
+        ],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/panels/pipeline/nativeLab.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/panels/pipeline/nativeLab.selfcheck.mjs"
+          ],
+          "rustTestModule": false
+        }
+      },
+      {
+        "name": "media_engine_get_status",
+        "group": "tauri-commands",
+        "family": "media",
+        "definingModule": {
+          "module": "src-tauri/src/media/mod.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": false,
+        "params": [],
+        "injected": [
+          {
+            "name": "state",
+            "type": "tauri::State<'_, MediaAppState>"
+          }
+        ],
+        "returns": {
+          "type": "Result<MediaEngineStatus, String>",
+          "okType": "MediaEngineStatus",
+          "fields": [
+            "hardware_encoder_ready",
+            "supported_codecs",
+            "e_core_qos_enabled",
+            "active_export"
+          ],
+          "fieldsSource": "the serde struct MediaEngineStatus in src-tauri/src/media/mod.rs"
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [],
+        "verify": {
+          "selfchecks": [],
+          "rustTestModule": false
+        }
+      },
+      {
+        "name": "mind_status",
+        "group": "tauri-commands",
+        "family": "mind",
+        "definingModule": {
+          "module": "src-tauri/src/mind/mod.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [],
+        "injected": [
+          {
+            "name": "state",
+            "type": "tauri::State<'_, MindAppState>"
+          }
+        ],
+        "returns": {
+          "type": "Result<Value, String>",
+          "okType": "Value",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/curator/mindApple.js"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/curator/mindApple.selfcheck.mjs",
+            "app/src/curator/mindConduct.apple.selfcheck.mjs"
+          ],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "mind_ask",
+        "group": "tauri-commands",
+        "family": "mind",
+        "definingModule": {
+          "module": "src-tauri/src/mind/mod.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "persona",
+            "type": "String"
+          },
+          {
+            "name": "context",
+            "type": "Value"
+          },
+          {
+            "name": "seed",
+            "type": "u64"
+          },
+          {
+            "name": "bar",
+            "type": "i64"
+          },
+          {
+            "name": "timeout_ms",
+            "type": "Option<u64>"
+          }
+        ],
+        "injected": [
+          {
+            "name": "state",
+            "type": "tauri::State<'_, MindAppState>"
+          }
+        ],
+        "returns": {
+          "type": "Result<Value, String>",
+          "okType": "Value",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/curator/mindApple.js"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/curator/mindApple.selfcheck.mjs",
+            "app/src/curator/mindConduct.apple.selfcheck.mjs"
+          ],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "loot_scan",
+        "group": "tauri-commands",
+        "family": "loot",
+        "definingModule": {
+          "module": "src-tauri/src/loot.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "root",
+            "type": "String"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<LootScan, String>",
+          "okType": "LootScan",
+          "fields": [
+            "reachable",
+            "entries",
+            "skipped",
+            "truncated"
+          ],
+          "fieldsSource": "the serde struct LootScan in src-tauri/src/loot.rs"
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/loot/lootNative.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootRun.selfcheck.mjs"
+          ],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "loot_hash",
+        "group": "tauri-commands",
+        "family": "loot",
+        "definingModule": {
+          "module": "src-tauri/src/loot.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "root",
+            "type": "String"
+          },
+          {
+            "name": "rel",
+            "type": "String"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<String, String>",
+          "okType": "String",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/loot/lootNative.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootRun.selfcheck.mjs"
+          ],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "loot_read",
+        "group": "tauri-commands",
+        "family": "loot",
+        "definingModule": {
+          "module": "src-tauri/src/loot.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "root",
+            "type": "String"
+          },
+          {
+            "name": "rel",
+            "type": "String"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<String, String>",
+          "okType": "String",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/loot/lootNative.mjs"
+        ],
+        "verify": {
+          "selfchecks": [],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "loot_write",
+        "group": "tauri-commands",
+        "family": "loot",
+        "definingModule": {
+          "module": "src-tauri/src/loot.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "root",
+            "type": "String"
+          },
+          {
+            "name": "rel",
+            "type": "String"
+          },
+          {
+            "name": "data",
+            "type": "String"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<(), String>",
+          "okType": "()",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/loot/lootNative.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootWrite.selfcheck.mjs"
+          ],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "project_list_names",
+        "group": "tauri-commands",
+        "family": "project",
+        "definingModule": {
+          "module": "src-tauri/src/project.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "dir",
+            "type": "String"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<Vec<Name>, String>",
+          "okType": "Vec<Name>",
+          "fields": [
+            "name",
+            "dir"
+          ],
+          "fieldsSource": "the serde struct Name in src-tauri/src/project.rs"
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/state/projectTauri.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/state/projectTauri.selfcheck.mjs"
+          ],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "project_make_folder",
+        "group": "tauri-commands",
+        "family": "project",
+        "definingModule": {
+          "module": "src-tauri/src/project.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "parent",
+            "type": "String"
+          },
+          {
+            "name": "name",
+            "type": "String"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<String, String>",
+          "okType": "String",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/state/projectTauri.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/state/projectTauri.selfcheck.mjs"
+          ],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "project_reachable",
+        "group": "tauri-commands",
+        "family": "project",
+        "definingModule": {
+          "module": "src-tauri/src/project.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "root",
+            "type": "String"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<bool, String>",
+          "okType": "bool",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/state/projectTauri.mjs"
+        ],
+        "verify": {
+          "selfchecks": [],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "project_list",
+        "group": "tauri-commands",
+        "family": "project",
+        "definingModule": {
+          "module": "src-tauri/src/project.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "root",
+            "type": "String"
+          },
+          {
+            "name": "rel",
+            "type": "String"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<Vec<Name>, String>",
+          "okType": "Vec<Name>",
+          "fields": [
+            "name",
+            "dir"
+          ],
+          "fieldsSource": "the serde struct Name in src-tauri/src/project.rs"
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/state/projectTauri.mjs"
+        ],
+        "verify": {
+          "selfchecks": [],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "project_read",
+        "group": "tauri-commands",
+        "family": "project",
+        "definingModule": {
+          "module": "src-tauri/src/project.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "root",
+            "type": "String"
+          },
+          {
+            "name": "rel",
+            "type": "String"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<String, String>",
+          "okType": "String",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/state/projectTauri.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/state/projectTauri.selfcheck.mjs"
+          ],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "project_write",
+        "group": "tauri-commands",
+        "family": "project",
+        "definingModule": {
+          "module": "src-tauri/src/project.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "root",
+            "type": "String"
+          },
+          {
+            "name": "rel",
+            "type": "String"
+          },
+          {
+            "name": "text",
+            "type": "String"
+          },
+          {
+            "name": "create",
+            "type": "bool"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<(), String>",
+          "okType": "()",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/state/projectTauri.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/state/projectTauri.selfcheck.mjs"
+          ],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "project_make_subfolder",
+        "group": "tauri-commands",
+        "family": "project",
+        "definingModule": {
+          "module": "src-tauri/src/project.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "root",
+            "type": "String"
+          },
+          {
+            "name": "rel",
+            "type": "String"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<(), String>",
+          "okType": "()",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/state/projectTauri.mjs"
+        ],
+        "verify": {
+          "selfchecks": [],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "project_rename",
+        "group": "tauri-commands",
+        "family": "project",
+        "definingModule": {
+          "module": "src-tauri/src/project.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "root",
+            "type": "String"
+          },
+          {
+            "name": "from",
+            "type": "String"
+          },
+          {
+            "name": "to",
+            "type": "String"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<(), String>",
+          "okType": "()",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/state/projectTauri.mjs"
+        ],
+        "verify": {
+          "selfchecks": [],
+          "rustTestModule": true
+        }
+      },
+      {
+        "name": "project_rename_folder",
+        "group": "tauri-commands",
+        "family": "project",
+        "definingModule": {
+          "module": "src-tauri/src/project.rs",
+          "how": "handler-registration"
+        },
+        "registeredIn": "src-tauri/src/main.rs",
+        "async": true,
+        "params": [
+          {
+            "name": "root",
+            "type": "String"
+          },
+          {
+            "name": "new_name",
+            "type": "String"
+          }
+        ],
+        "injected": [],
+        "returns": {
+          "type": "Result<String, String>",
+          "okType": "String",
+          "fields": null,
+          "fieldsSource": null
+        },
+        "events": [],
+        "failureModes": [
+          "rejects with the Rust side’s error string (the Result’s String arm), which the JS wrapper surfaces as a reason"
+        ],
+        "jsCallers": [
+          "app/src/state/projectTauri.mjs"
+        ],
+        "verify": {
+          "selfchecks": [],
+          "rustTestModule": true
+        }
+      }
+    ],
+    "subSurfaces": [
+      {
+        "id": "tauri-commands",
+        "entries": [
+          "write_batch_frame",
+          "syphon_status",
+          "metal_init",
+          "metal_step_boids",
+          "metal_step_accum",
+          "metal_get_stats",
+          "metal_read_particles",
+          "curator_evaluate_frame",
+          "curator_get_status",
+          "start_media_engine_export",
+          "dump_image_batch",
+          "media_engine_get_status",
+          "mind_status",
+          "mind_ask",
+          "loot_scan",
+          "loot_hash",
+          "loot_read",
+          "loot_write",
+          "project_list_names",
+          "project_make_folder",
+          "project_reachable",
+          "project_list",
+          "project_read",
+          "project_write",
+          "project_make_subfolder",
+          "project_rename",
+          "project_rename_folder"
+        ]
+      },
+      {
+        "id": "loot-pipeline",
+        "entries": [
+          "backend-select",
+          "backend-native",
+          "backend-web",
+          "backend-session",
+          "scan-run",
+          "scan-plan",
+          "classify",
+          "index",
+          "take-in-images",
+          "take-in-audio",
+          "take-in-palettes",
+          "take-in-looks",
+          "operator-copy",
+          "starter-folder",
+          "shelf-disk-run",
+          "shelf-disk-port",
+          "shelf-prefs"
+        ]
+      }
+    ],
+    "sources": [
+      "src-tauri/src/main.rs (the handler registration — the command census)",
+      "src-tauri/src/ (the command definitions and serde structs the entries are parsed from)",
+      "app/src/loot/ (the pipeline stage modules — the stage census is the directory itself)",
+      "docs/design/contract-surface-inventory.md sections 4.1 and 7.4 (the family this contract covers)"
+    ],
+    "stages": [
+      {
+        "id": "backend-select",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootBackend.mjs",
+        "role": "chooses the folder backend for this window: native in the desktop shell, the web backend where the browser has folder handles, the session backend otherwise",
+        "query": [],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/loot/lootBackend.mjs",
+              "export": "createLootBackend"
+            },
+            "params": [
+              "{\n  isDesktop = isTauriRuntime,\n  native = null,\n  web = null,\n  session = null,\n  supportsWeb = () => webFolderSupport() === null,\n} = {}"
+            ]
+          }
+        ],
+        "otherExports": [],
+        "caps": [],
+        "imports": [
+          "app/src/loot/lootNative.mjs",
+          "app/src/loot/lootSession.mjs",
+          "app/src/loot/lootWeb.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootWeb.selfcheck.mjs",
+            "app/src/loot/lootSession.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "backend-native",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootNative.mjs",
+        "role": "the desktop backend: the JS side of the native loot commands — every reply shaped here, every call gated on the desktop check",
+        "query": [],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/loot/lootNative.mjs",
+              "export": "createLootNative"
+            },
+            "params": [
+              "{\n  invoke = null,\n  pick = null,\n  isDesktop = isTauriRuntime,\n  confirmed = DESKTOP_CHECK_CONFIRMED,\n} = {}"
+            ]
+          }
+        ],
+        "otherExports": [
+          "MAX_ENTRIES",
+          "MAX_WRITE_BYTES",
+          "seenLine",
+          "shapeScan"
+        ],
+        "caps": [
+          {
+            "name": "MAX_ENTRIES",
+            "value": 20000
+          },
+          {
+            "name": "MAX_WRITE_BYTES",
+            "value": 16777216
+          }
+        ],
+        "imports": [
+          "app/src/loot/lootCopy.mjs"
+        ],
+        "verbs": [
+          "unavailable",
+          "pickFolder",
+          "scan",
+          "hash",
+          "read",
+          "write"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootNative.selfcheck.mjs",
+            "app/src/loot/lootRun.selfcheck.mjs",
+            "app/src/loot/lootWrite.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "backend-web",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootWeb.mjs",
+        "role": "the browser backend over the File System Access API: the folder is chosen once, its handle kept in IndexedDB",
+        "query": [],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/loot/lootWeb.mjs",
+              "export": "createIdbHandleStore"
+            },
+            "params": [
+              "w = win()"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/loot/lootWeb.mjs",
+              "export": "createLootWeb"
+            },
+            "params": [
+              "{ w = win(), store = null, digest = null } = {}"
+            ]
+          }
+        ],
+        "otherExports": [
+          "FOLDER_NAME",
+          "MAX_BYTES",
+          "SUBFOLDERS",
+          "WEB_PREFIX",
+          "webFolderSupport"
+        ],
+        "caps": [
+          {
+            "name": "MAX_BYTES",
+            "value": 67108864
+          }
+        ],
+        "imports": [
+          "app/src/loot/lootClassify.mjs",
+          "app/src/loot/lootCopy.mjs",
+          "app/src/loot/lootNative.mjs"
+        ],
+        "verbs": [
+          "unavailable",
+          "pickFolder",
+          "scan",
+          "hash",
+          "read",
+          "write",
+          "forget"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootWeb.selfcheck.mjs",
+            "app/src/loot/lootStarter.selfcheck.mjs",
+            "app/src/loot/lootSession.selfcheck.mjs",
+            "app/src/loot/lootWrite.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "backend-session",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootSession.mjs",
+        "role": "the visit-only backend for browsers with no folder-handle API: files are handed over for this visit and nothing is ever written",
+        "query": [],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/loot/lootSession.mjs",
+              "export": "createLootSession"
+            },
+            "params": [
+              "{ w = win(), makeInput = null, digest = null } = {}"
+            ]
+          }
+        ],
+        "otherExports": [
+          "SESSION_PREFIX",
+          "lootRelOf",
+          "sessionFolderSupport"
+        ],
+        "caps": [],
+        "imports": [
+          "app/src/loot/lootClassify.mjs",
+          "app/src/loot/lootCopy.mjs",
+          "app/src/loot/lootNative.mjs",
+          "app/src/loot/lootWeb.mjs"
+        ],
+        "verbs": [
+          "unavailable",
+          "pickFolder",
+          "scan",
+          "hash",
+          "read",
+          "forget"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootSession.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "scan-run",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootRun.mjs",
+        "role": "one scan end to end: list, plan, hash only what changed, plan again, fold into the index",
+        "query": [],
+        "act": [],
+        "otherExports": [
+          "runScan"
+        ],
+        "caps": [],
+        "imports": [
+          "app/src/loot/lootIndex.mjs",
+          "app/src/loot/lootScan.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootRun.selfcheck.mjs",
+            "app/src/loot/lootWeb.selfcheck.mjs",
+            "app/src/loot/lootSession.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "scan-plan",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootScan.mjs",
+        "role": "the plan for one scan: what to add, what duplicates, what changed, what was renamed, what is missing, what still needs hashing",
+        "query": [],
+        "act": [],
+        "otherExports": [
+          "SETTLE_MS",
+          "planScan",
+          "summarize"
+        ],
+        "caps": [],
+        "imports": [
+          "app/src/loot/lootClassify.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootScan.selfcheck.mjs",
+            "app/src/loot/lootIndex.selfcheck.mjs",
+            "app/src/loot/lootIngest.selfcheck.mjs",
+            "app/src/loot/lootAudio.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "classify",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootClassify.mjs",
+        "role": "what a file in the loot folder is, from its path alone: the folder contract, the per-kind extension table, the loot id",
+        "query": [],
+        "act": [],
+        "otherExports": [
+          "LOOT_STEM_MAX",
+          "LOOT_SUBFOLDERS",
+          "MAX_REL_LENGTH",
+          "classify",
+          "lootHint",
+          "lootId",
+          "relSegments",
+          "slug"
+        ],
+        "caps": [
+          {
+            "name": "MAX_REL_LENGTH",
+            "value": 512
+          },
+          {
+            "name": "LOOT_STEM_MAX",
+            "value": 28
+          }
+        ],
+        "imports": [],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootScan.selfcheck.mjs",
+            "app/src/loot/lootIngest.selfcheck.mjs",
+            "app/src/loot/lootStarter.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "index",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootIndex.mjs",
+        "role": "the per-device loot index and its log: the sanitizer (its door), the plan reducers, the guarded storage read and write",
+        "query": [
+          {
+            "source": {
+              "module": "app/src/loot/lootIndex.mjs",
+              "export": "loadIndex"
+            },
+            "params": [
+              "storage"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/loot/lootIndex.mjs",
+              "export": "loadIndexDetailed"
+            },
+            "params": [
+              "storage"
+            ]
+          }
+        ],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/loot/lootIndex.mjs",
+              "export": "addRows"
+            },
+            "params": [
+              "index",
+              "rows"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/loot/lootIndex.mjs",
+              "export": "saveIndex"
+            },
+            "params": [
+              "storage",
+              "index"
+            ]
+          }
+        ],
+        "otherExports": [
+          "ITEMS_MAX",
+          "LOG_MAX",
+          "LOOT_KEY",
+          "applyPlan",
+          "asPrev",
+          "countItems",
+          "emptyIndex",
+          "markTaken",
+          "sanitizeIndex",
+          "sanitizeIndexCounted",
+          "withRoot"
+        ],
+        "caps": [
+          {
+            "name": "LOG_MAX",
+            "value": 200
+          },
+          {
+            "name": "ITEMS_MAX",
+            "value": 5000
+          }
+        ],
+        "imports": [
+          "app/src/loot/lootClassify.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootIndex.selfcheck.mjs",
+            "app/src/loot/lootRun.selfcheck.mjs",
+            "app/src/loot/lootIngest.selfcheck.mjs",
+            "app/src/loot/lootWeb.selfcheck.mjs",
+            "app/src/loot/lootSession.selfcheck.mjs",
+            "app/src/loot/lootAudio.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "take-in-images",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootIngest.mjs",
+        "role": "takes the folder’s SVGs into the asset pool, through the app’s own ingest trust boundary",
+        "query": [],
+        "act": [],
+        "otherExports": [
+          "MAX_SVG_BYTES",
+          "ingestVia",
+          "takeInImages"
+        ],
+        "caps": [
+          {
+            "name": "MAX_SVG_BYTES",
+            "value": 524288
+          }
+        ],
+        "imports": [
+          "app/src/loot/lootClassify.mjs",
+          "app/src/loot/lootIndex.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootIngest.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "take-in-audio",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootAudio.mjs",
+        "role": "takes the folder’s audio in and loads it back for the stage",
+        "query": [
+          {
+            "source": {
+              "module": "app/src/loot/lootAudio.mjs",
+              "export": "loadAudio"
+            },
+            "params": [
+              "{ native, index, id, makeUrl }"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/loot/lootAudio.mjs",
+              "export": "sniffAudio"
+            },
+            "params": [
+              "bytes"
+            ]
+          }
+        ],
+        "act": [],
+        "otherExports": [
+          "MAX_AUDIO_BYTES",
+          "audioChoices",
+          "checkAudio",
+          "takeInAudio"
+        ],
+        "caps": [
+          {
+            "name": "MAX_AUDIO_BYTES",
+            "value": 67108864
+          }
+        ],
+        "imports": [
+          "app/src/loot/lootIndex.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootAudio.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "take-in-palettes",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootPalettes.mjs",
+        "role": "parses palette files and takes the palettes into the pool",
+        "query": [],
+        "act": [],
+        "otherExports": [
+          "MAX_PALETTES_PER_FILE",
+          "MAX_PALETTE_BYTES",
+          "MAX_SWATCHES",
+          "entriesOf",
+          "lootPalette",
+          "palettesFromText",
+          "takeInPalettes"
+        ],
+        "caps": [
+          {
+            "name": "MAX_PALETTE_BYTES",
+            "value": 262144
+          },
+          {
+            "name": "MAX_PALETTES_PER_FILE",
+            "value": 64
+          },
+          {
+            "name": "MAX_SWATCHES",
+            "value": 32
+          }
+        ],
+        "imports": [
+          "app/src/loot/lootClassify.mjs",
+          "app/src/loot/lootIndex.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootPalettes.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "take-in-looks",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootLooks.mjs",
+        "role": "takes look files into the Look Library through the same validation as a Pipeline import",
+        "query": [],
+        "act": [],
+        "otherExports": [
+          "isLookFileRel",
+          "takeInLookFiles"
+        ],
+        "caps": [],
+        "imports": [
+          "app/src/loot/lootIndex.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootLooks.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "operator-copy",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootCopy.mjs",
+        "role": "the operator-facing words of the loot surface: status lines, refusal reasons, labels",
+        "query": [],
+        "act": [
+          {
+            "source": {
+              "module": "app/src/loot/lootCopy.mjs",
+              "export": "logLine"
+            },
+            "params": [
+              "r"
+            ]
+          }
+        ],
+        "otherExports": [
+          "ALLOW_AGAIN",
+          "DESKTOP_ONLY",
+          "LABELS",
+          "LINK_LOST",
+          "NOT_BROWSER_FOLDER",
+          "NOT_CONFIRMED",
+          "NOT_REACHABLE",
+          "SESSION_GONE",
+          "WEB_INSECURE",
+          "WEB_UNSUPPORTED",
+          "confirmForgetMessage",
+          "missingLines",
+          "rootLabel",
+          "statusLine"
+        ],
+        "caps": [],
+        "imports": [],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootIndex.selfcheck.mjs",
+            "app/src/loot/lootWeb.selfcheck.mjs",
+            "app/src/loot/lootSession.selfcheck.mjs",
+            "app/src/loot/lootCopy.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "starter-folder",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/lootStarter.mjs",
+        "role": "the starter loot folder as a store-only zip, for browsers that cannot create folders",
+        "query": [],
+        "act": [],
+        "otherExports": [
+          "STARTER_NOTE",
+          "STARTER_ZIP_NAME",
+          "crc32",
+          "starterFiles",
+          "starterZip",
+          "zipStore"
+        ],
+        "caps": [],
+        "imports": [
+          "app/src/loot/lootWeb.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/lootStarter.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "shelf-disk-run",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/shelfDiskRun.mjs",
+        "role": "the keeps shelf disk tier’s IO glue: take in keep files, fold one scan’s verdict into the store, run verified exports",
+        "query": [],
+        "act": [],
+        "otherExports": [
+          "applyShelfDiskScan",
+          "runShelfExports",
+          "takeInLooks"
+        ],
+        "caps": [],
+        "imports": [
+          "app/src/loot/lootIndex.mjs",
+          "app/src/loot/lootLooks.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/shelfDiskRun.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "shelf-disk-port",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/shelfDiskPort.mjs",
+        "role": "the live wire between the store and the disk tier’s export runner: LootRow registers the connected folder’s backend here",
+        "query": [],
+        "act": [],
+        "otherExports": [
+          "SHELF_SESSION_START_MS",
+          "clearShelfDiskPort",
+          "kickShelfExports",
+          "registerShelfDiskPort"
+        ],
+        "caps": [],
+        "imports": [
+          "app/src/loot/shelfDiskRun.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/loot/shelfDiskPort.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "shelf-prefs",
+        "group": "loot-pipeline",
+        "module": "app/src/loot/shelfPrefsLoad.mjs",
+        "role": "reads the folder’s preferences.json through the loot backend and hands the text to the pure shelf parser",
+        "query": [
+          {
+            "source": {
+              "module": "app/src/loot/shelfPrefsLoad.mjs",
+              "export": "loadShelfPrefs"
+            },
+            "params": [
+              "{ backend, root, rels = [] } = {}"
+            ]
+          }
+        ],
+        "act": [],
+        "otherExports": [
+          "PREFERENCES_REL"
+        ],
+        "caps": [],
+        "imports": [],
+        "verify": {
+          "selfchecks": [],
+          "selfcheckNote": "no registered selfcheck owns or imports this module — stated as-is"
+        }
+      }
+    ],
+    "records": [
+      {
+        "id": "loot-folder",
+        "group": "loot-pipeline",
+        "kind": "folder-contract",
+        "subfolders": [
+          "images",
+          "audio",
+          "palettes",
+          "looks"
+        ],
+        "kinds": {
+          "images": "image",
+          "audio": "audio",
+          "palettes": "palette",
+          "looks": "look"
+        },
+        "caps": {
+          "maxFileBytes": 67108864,
+          "maxWriteBytes": 16777216,
+          "maxEntries": 20000,
+          "maxDepth": 12
+        },
+        "sources": [
+          "src-tauri/src/loot.rs (the native side: the only subfolders it resolves, the caps it enforces)",
+          "app/src/loot/lootClassify.mjs (the classifier’s subfolder-to-kind map, the same four names)",
+          "app/src/loot/lootWeb.mjs (the web backend’s subfolder list, the same four names)"
+        ],
+        "note": "the folder contract is stated three times in the tree — the Rust const, the classifier’s map keys and the web backend’s list — and this entry carries the Rust statement; the drift selfcheck pins the three equal"
+      },
+      {
+        "id": "loot-scan-listing",
+        "group": "loot-pipeline",
+        "kind": "record",
+        "fields": {
+          "envelope": [
+            "reachable",
+            "entries",
+            "skipped",
+            "truncated"
+          ],
+          "entry": [
+            "rel",
+            "size",
+            "mtimeMs"
+          ],
+          "skipped": [
+            "rel",
+            "reason"
+          ],
+          "sources": [
+            "the literals the scan shaper builds in app/src/loot/lootNative.mjs (shapeScan) — the JS face of the listing",
+            "the serde structs LootScan / LootEntry / LootSkip in src-tauri/src/loot.rs — the native face"
+          ]
+        },
+        "rustStruct": {
+          "name": "LootScan",
+          "module": "src-tauri/src/loot.rs",
+          "fields": [
+            "reachable",
+            "entries",
+            "skipped",
+            "truncated"
+          ]
+        },
+        "note": "one listing, two faces: the Rust struct the command returns and the shaper that re-states it on the JS side; the drift selfcheck pins the envelope equal on both faces"
+      },
+      {
+        "id": "loot-scan-plan",
+        "group": "loot-pipeline",
+        "kind": "record",
+        "fields": {
+          "names": [
+            "add",
+            "dup",
+            "changed",
+            "renamed",
+            "unchanged",
+            "missing",
+            "skipped",
+            "needHash",
+            "collisions",
+            "unreachable"
+          ],
+          "sources": [
+            "the plan literal planScan builds in app/src/loot/lootScan.mjs"
+          ]
+        },
+        "note": "the plan is an in-memory record: computed by the planner, consumed by the scan run and the index reducers; it is never written to disk"
+      },
+      {
+        "id": "loot-index",
+        "group": "loot-pipeline",
+        "kind": "record",
+        "identification": {
+          "how": "a browser-storage key in a colon shape (name, then v and a number) plus a numeric v field on the record itself; the sanitizer refuses any other v by returning the empty index. NOT the schema shape the record index censuses — no loot schema stands in that index, stated as found",
+          "storageKeyConst": "LOOT_KEY in app/src/loot/lootIndex.mjs",
+          "storageKey": "kc:loot:v1",
+          "version": 1,
+          "refusedVersion": 1
+        },
+        "fields": {
+          "envelope": [
+            "v",
+            "root",
+            "scannedAt",
+            "items",
+            "log"
+          ],
+          "item": [
+            "kind",
+            "rel",
+            "size",
+            "mtimeMs",
+            "hash",
+            "state",
+            "ingested",
+            "hold",
+            "assetId"
+          ],
+          "log": [
+            "rel",
+            "kind",
+            "outcome",
+            "reason"
+          ],
+          "sources": [
+            "the empty-index literal, the sanitizer’s item literal and its log literal in app/src/loot/lootIndex.mjs"
+          ]
+        },
+        "caps": {
+          "itemsMax": 5000,
+          "logMax": 200
+        },
+        "note": "the index is this machine’s only: an absolute folder path and a hash per item, kept out of projects, bundles and share links by the storage key’s listing among the bundle’s left-out keys (the module’s own header states it)"
+      }
+    ]
+  },
+  "query": [
+    {
+      "name": "commands.list",
+      "input": {},
+      "output": {
+        "entries": "array of the command entries, in handler registration order"
+      },
+      "failureModes": []
+    },
+    {
+      "name": "command.entry",
+      "input": {
+        "name": "string — a command name from the handler registration"
+      },
+      "output": {
+        "entry": "the one command entry"
+      },
+      "failureModes": [
+        "unknown name: no entry is returned"
+      ]
+    },
+    {
+      "name": "stages.list",
+      "input": {},
+      "output": {
+        "entries": "array of the loot pipeline stage entries"
+      },
+      "failureModes": []
+    },
+    {
+      "name": "stage.entry",
+      "input": {
+        "id": "string — a pipeline stage id"
+      },
+      "output": {
+        "entry": "the one stage entry"
+      },
+      "failureModes": [
+        "unknown id: no entry is returned"
+      ]
+    },
+    {
+      "name": "records.list",
+      "input": {},
+      "output": {
+        "entries": "array of the pipeline record entries (folder contract, listing, plan, index)"
+      },
+      "failureModes": []
+    }
+  ],
+  "act": [
+    {
+      "name": "regenerate-tauri-loot",
+      "command": "node scripts/writeKcTauriLoot.mjs",
+      "cwd": "app",
+      "input": {},
+      "output": {
+        "file": "scripts/kcTauriLoot.manifest.json"
+      },
+      "effect": "rewrites the generated contract from the Rust sources and the pipeline modules",
+      "failureModes": [
+        "a defining source that no longer parses fails the regeneration loudly"
+      ]
+    }
+  ],
+  "verify": {
+    "readback": "re-running the generator reproduces the committed contract byte for byte; the drift selfcheck re-derives the handler census, every signature, the stage census, the records and the folder contract’s three statements independently",
+    "selfchecks": [
+      "scripts/kcTauriLoot.selfcheck.mjs"
+    ]
+  }
+}
