@@ -1,89 +1,51 @@
-# STAGING REPORT — #2444 step 11: the full-instrument pin (§10 step 11, closing step)
+# STAGING REPORT — #2591: wetlab-construct hang — hold the stage still for the WetLab steps
 
-Scope, from `docs/design/contract-surface-inventory.md` §10, step 11, verbatim: "11. **The full-instrument pin (ruling 4, closing step).** As each step lands, that surface joins the manifest selfcheck; when steps 1–10 are in, the pin covers the instrument and a surface without a contract fails the build. This is not a separate build so much as the migration's definition of done — listed so it is planned, staffed and not left as a convention." And §0, on what a pin is: "every surface's contract is byte-pinned by its own selfcheck, so a change to any surface or its census fails the build until the contract is regenerated and reviewed."
+Branch `fix/2591-kc-still`, built on origin/main `52e0bf6f` (step 10, PR #2669). The change: `app/e2e/wetlab-construct.spec.js` (+13 lines, insertions only) plus one regenerated contract artifact (below). No production code, no timeouts raised, no assertion changed. PR body line for the publisher: `Closes #2591` (the coordinator's call at publication).
 
-This slice stacks on origin/main (steps 1–9 merged; step 10 is PR #2669, in QA/CI). It was built and verified twice: on this base, where the pin fails on exactly the one absence it exists to catch (step 10's contract, not yet landed), and on a composed scratch tree (step 10's branch + this slice, composed the way publication will compose it), where the pin passes in full. **When this slice merges, the migration is complete and the parent issue (2444) completes with it — the publisher's PR body will carry the closing line.**
+## The ruling
+
+Matt, 2026-12-02 (issue comment 7352234199): **hold the stage still** — the test-only `__kcStill` hook for the WetLab steps, following the settle-switch precedent from the never-pause work (test-only; the performed design is unchanged). The longer-timeout option is rejected.
+
+## The failure
+
+`wetlab-construct.spec.js` — "kept shapes build constructs; three keeps open CREATURE; the bank survives a reload" — hung intermittently in CI: after `page.reload()`, `openLab()`'s click on the USER `.cat-chip` stalled at "done scrolling" until the 60 s test timeout, on a stage first seen crawling (`Perf tier1 … FPS below 16`, restage governor levels 1 → 3/4, `fps-crawl`). The spec already paused the run flag (`setRunning(false)`), but that pause lands only once the boot evaluate runs — the factory stage crawls, and the governor restages against the crawl, in the window before it, and again after the reload. Locally in a slow sandbox the same starvation failed an earlier step (`keepShapesOfOneStyle`).
 
 ## What was built
 
-- `app/scripts/kcContractPin.mjs` — the pin's generator. It reads the inventory doc and the landed contracts and emits the family's completeness contract: one record per surface section the inventory names, each mapped to its contract(s), plus the reverse view (one entry per contract, the sections it covers). Its own surface in the family — the pin is a surface too, and describes itself like one.
-- `app/scripts/kcContractPin.manifest.json` — the generated contract (`kc-contract-pin/1`): 22 section records (21 covered, 1 excluded) and 14 contract entries (the family's 13 + this pin).
-- `app/scripts/writeKcContractPin.mjs` — the regenerate script, house shape.
-- `app/scripts/kcContractPin.selfcheck.mjs` — the pin suite, 21 checks, registered in `app/selfcheck.manifest` after step 10's suite. Registration mechanically regenerated step 2's contract (the suite joins its census: 898 → 899 suites on the composed tree) and step 8's tooling-belt contract (the app-scripts census counts the four new files: 67 → 71 on the composed tree); both regenerated artifacts are committed with the slice, as in every step before it. `.prettierignore` gains the generated manifest, house treatment.
+The spec's shared `boot()` init script now sets the settle switch before any app code runs, in the exact shape of the precedent (PR #2583, Matt's 2026-11-30 ruling; already wired in `wetlab-ladder-e2e`, `fx-editor-size`, `fx-row-opens-editor`, `room-codec`, `topbar-expand`):
 
-## The shape — a new small suite, not an extension of step 2's (flagged call)
+- `window.__KC_TEST_SETTLE = true` — the render loop keeps its rAF cadence but does no frame work (`app/src/gl/liveLoop.mjs`, tick): the last presented frame holds, the sim clock stands still, the main thread belongs to the spec.
+- `window.__KC_GOVERNOR_OFF = true` — the governor cannot shed or restage against the held loop (`app/src/hooks/usePerformanceGovernor.js:145`, the #655 gate).
 
-The brief allowed either shape. Extending step 2's selfcheck-system generator was considered and rejected on that surface's own law: its suite pins (check F2) that the generator imports exactly four modules and reads only the one suite list — the selfcheck system describes the selfcheck system. The pin is a different claim — a cross-surface completeness law over the inventory and thirteen contracts — so it is its own small surface in the established slice pattern, and step 2's contract joins the pin's census like every other. The cost is one more contract in the family; the gain is that no existing suite's stated reading rules had to bend.
+Because the flags ride `page.addInitScript`, they are in force on every navigation in the page — including the bank test's `page.reload()`, which is precisely where the hang lived. All five tests in the file drive WetLab steps, so the hold is wired once in `boot()` rather than per test. The existing run-flag pauses stay (they document intent and cost nothing). Nothing this suite asserts needs the live loop: the WetLab strips draw from the store, and the construct tiles settle on the panel's own React rAF (`WetLabConstructStrip.jsx`'s `animate()`), which the hold does not touch — the two settle assertions pass under it (see evidence).
 
-## The derivation rule (stated in the generator, pinned by the suite)
+**Regenerated mechanical consequence, committed with the slice:** the step-9 panels/hooks contract censuses every window-hook setter site in the tree, and this slice adds one — so `app/scripts/kcPanelsHooks.manifest.json` was regenerated with its own write script (+2 lines: `app/e2e/wetlab-construct.spec.js` recorded as a setter of each flag). Every other contract artifact regenerates byte-identical (all nine family write scripts re-run). This is the same consequence pattern the migration slices applied to each other; the panels suite passes on the regenerated artifact (see Verification).
 
-Nothing about the coverage is asserted; it is derived three ways and the three readings must agree:
+### Flagged call for QA — the name
 
-1. **Sections** are parsed from the inventory itself: every `### N.M` heading under parts 1–7, plus the part-level headings `## 8.` and `## 9.` — 22 sections. A new heading added to the inventory without a contract fails loudly (negative test B).
-2. **Step assignments** are parsed from §10's numbered steps' bold titles only (their `(§…)` references, intersected with the surface set — body-text references and §10 self-references never parse). §1.2 is assigned by §10's own header exception ("for everything except §1.2, in flight") to the persona-interface program. A covered section must be assigned; an assigned section must be covered by the mapping; the generator throws on any disagreement.
-3. **The stated mapping** (below) names, per section, the contract file, generator and drift suite. The ids the pin carries are read from the contract files themselves, never restated. As an independent second reading, the suite re-derives each contract's sections from its generator's own header comment and requires agreement with the mapping (the persona generator, whose header predates the inventory's numbering and declares no sections, is the one stated exception — asserted empty, so a future header edit there fails loudly rather than silently corroborating nothing).
+The ruling names the hook `__kcStill`. In the tree, the literal `window.__kcStill` is already taken: it is the #2477 still-capture **function** (`liveLoop.mjs`, gated on `__KC_EXPOSE_STORE`), which runs the clock *forward* a fixed number of frames to a checksum frame and then freezes — the opposite of a hold, and relied on as a function by `recipe-fidelity.spec.js`, `accumFreezeClear.selfcheck.mjs` and `bgWhiteScene.selfcheck.mjs`. A boolean hold under that exact name would be overwritten by the app at loop start and could not work; renaming the #2477 function would be a production-code change beyond the precedent's shape. So the hold is delivered by the mechanism the ruling itself points to — "following the settle-switch precedent" — and the spec's comment states the mapping in the open. If Matt wants the literal name moved, that is a separate rename slice across the #2477 consumers, not this fix.
 
-The reverse direction is a census, not a list: the suite scans every JSON under `app/` and `studio/` for the one format stamp, and every source file for a suite importing the format constant, and requires both sets to equal the mapped sets plus this pin — an orphan contract (a file in the format that no surface claims) or an unregistered drift suite fails the build (negative test A).
+## Evidence — the spec, repeatedly
 
-## Coverage — every surface §1.1–§9
+Local runs (Playwright's bundled Chromium, `--project=app --workers=1`, against the worktree's own `vite preview` build):
 
-| Section | Step | Contract (file) |
-| --- | --- | --- |
-| §1.1 Agent UI registry and bridge | 1 | `app/src/agentUi/agentUi.manifest.json` |
-| §1.2 Persona manifest and surface | persona program (§10 header exception) | `app/src/personas/personaSurface.manifest.json` |
-| §1.3 MegaMind / Mind model surface | — | **excluded** (below) |
-| §2.1 The selfcheck system itself | 2 | `app/scripts/selfcheckSystem.manifest.json` |
-| §2.2 E2E (Playwright) | 8 | `app/scripts/kcToolingBelt.manifest.json` |
-| §2.3 The QA harness | 8 | `app/scripts/kcToolingBelt.manifest.json` |
-| §3.1 Take contract — `.kcperf` | 3 | `app/src/gl/take.manifest.json` |
-| §3.2 Project and recipe file formats | 5 | `app/scripts/kcProjectFormats.manifest.json` |
-| §3.3 The `kc-*` record family | 5 | `app/scripts/kcRecordIndex.manifest.json` + `app/scripts/kcRecordContracts.manifest.json` |
-| §4.1 Tauri command surface | 6 | `app/scripts/kcTauriLoot.manifest.json` |
-| §4.2 Kernel and WASM build manifests | 7 | `app/scripts/kcKernelHosted.manifest.json` |
-| §4.3 Hosted build (Vercel static) | 7 | `app/scripts/kcKernelHosted.manifest.json` |
-| §5.1 Head artifacts and the training pipeline | 4 | `studio/heads.manifest.json` |
-| §5.2 Persona nightly | 4 | `studio/heads.manifest.json` |
-| §6.1 Panels-as-units | 9 | `app/scripts/kcPanelsHooks.manifest.json` |
-| §6.2 Window hooks (test + debug surface) | 9 | `app/scripts/kcPanelsHooks.manifest.json` |
-| §7.1 App scripts | 8 | `app/scripts/kcToolingBelt.manifest.json` |
-| §7.2 Root scripts | 8 | `app/scripts/kcToolingBelt.manifest.json` |
-| §7.3 Studio CLIs (the Python belt) | 8 | `app/scripts/kcToolingBelt.manifest.json` |
-| §7.4 The loot pipeline modules | 6 | `app/scripts/kcTauriLoot.manifest.json` |
-| §8 Documentation contracts | 10 | `app/scripts/kcDocsBorderline.manifest.json` |
-| §9 Borderline | 10 | `app/scripts/kcDocsBorderline.manifest.json` |
+- Baseline, unmodified spec: 1 run, 5/5 passed (35.1 s) — a single pass, proving nothing either way for an intermittent hang.
+- With the hold wired: **10 consecutive full runs, 10/10 passed (50/50 tests)**, each ~17 s — about half the baseline's wall time, the held loop no longer competing for the main thread.
+- Under deliberate CPU saturation (one `yes` burner per core, 4 cores): **2 more full runs, 2/2 passed** (1.6 m and 1.8 m) — the condition closest to the saturated CI runner where the hang was seen.
+- Total: **12/12 consecutive full passes** with the fix.
 
-Plus the pin itself (`app/scripts/kcContractPin.manifest.json`, role: pin, covers no section — it covers the family).
+## Collateral
 
-## §1.3 stands excluded — on record, not silent (flagged call)
-
-§1.3 (the MegaMind / Mind model surface) is assigned to **no** step in §10's migration order — verified three ways: it appears in no step's bold title, §10's header excepts only §1.2, and no landed contract's generator header declares it (the MegaMind mentions inside landed contracts are content, not coverage — the DEV panel's tab census, the persona program's surface). So the pin carries §1.3 as an explicit exclusion with its reason stated in the contract, and the exclusion is itself pinned: the generator throws if §1.3 ever gains a step assignment while excluded, and the suite fails if the excluded set is anything but this one section today. If a §1.3 contract is ever built, the pin goes red until the mapping is reconciled deliberately — the exclusion cannot quietly become a hole.
-
-## The composed stamp — seventh slice running (flagged call)
-
-This surface's stamp is composed of two constants, not a literal, so — like steps 5-final, 6, 7, 8, 9 and 10 before it — it stands outside step 5a's schema census. The suite additionally pins that neither of this slice's scanned sources matches that census's schema pattern, so the exclusion is verified, not assumed. The recorded follow-up stands (the census learns the composed-pair rule, or the literals get typed, as one deliberate slice); this closing slice covers the composed-stamp surfaces by their composed ids as they stand, per the brief.
+- Governor-sensitive presented-frame suites the hold pattern touches, run standalone: `bgWhiteScene.selfcheck` **ok (11 groups, exit 0)**; `pausedRecallPresent.selfcheck` **ok (18 groups, exit 0)**. (Both gate the governor off in their own harnesses already; unchanged by this slice, which touches no shared code.)
+- The already-wired sibling `wetlab-ladder-e2e.spec.js` passes (in the family run below).
+- Neighboring WetLab family (one run each, same session): descriptors, kin, paint, paint-genome, rail, shape and ladder-e2e passed. `wetlab-beast` and `wetlab-ladder-creatures` — the two family specs **not** wired with the settle switch — failed intermittently with the same main-thread-starvation signature (visibility/click timeouts), worsening as the sandbox's load average climbed past 6: across three attempts they went 2 failed → 6 failed. They execute none of this slice's files and the app build they run against is byte-identical with or without it (the diff is one e2e spec plus a regenerated contract JSON under `app/scripts/`; no `src/` file changed), so this is the #2591 disease still present in two unwired specs in a loaded sandbox — **not** collateral from this change. Wiring them is the same one-comment change whenever Matt wants it; it is outside #2591's scope as ruled. CI on the Mac runner is the authority for those two.
 
 ## Verification
 
-**On this base (steps 1–9 + this slice)** — the pin working as designed:
-
-- `kcContractPin` standalone: 17 of 21 checks pass; the 4 failures (C3, C4, C5, D1) trace to exactly one cause, stated in their output: step 10's contract (`kcDocsBorderline`) is absent from this base — its file, generator and suite missing, its suite unregistered, its carried id therefore null. Every other check — derivation, header corroboration for all 12 landed contracts, both reverse censuses, byte-identity of all 12 other artifacts — passes.
-- All precedent contract suites standalone pass: selfcheckManifest 11 · kcRecordIndex 13 · kcRecordContracts 14 · kcProjectFormats 16 · kcTauriLoot 27 · kcKernelHosted 24 · kcToolingBelt 25 (app-scripts census 67 on this base) · kcPanelsHooks 25 · uiManifest 11 · personaManifest 11 · takeManifest 11 · headManifest 11.
-- Lint: 0 errors (11 pre-existing warnings, none in this slice's files). format:check clean. Build succeeds.
-
-**On the composed tree (step 10's branch + this slice)** — the pin in its published shape:
-
-- `kcContractPin` standalone: **21/21 checks pass** — "22 sections (21 covered, 1 excluded), 14 contracts pinned, byte-pinned to a fresh generation."
-- Precedent spot-checks on the composed tree pass: kcDocsBorderline 29 · kcToolingBelt 25 (app-scripts census 71) · selfcheckManifest 11 (899 suites) · kcPanelsHooks 25.
-
-**Negative tests (composed tree)** — the pin fails when it should:
-
-- **A — a registration removed.** The `kcTauriLoot` line deleted from `app/selfcheck.manifest`: the suite fails 3 checks (B1 byte-drift — a fresh generation records the suite unregistered; C3 "drift suite not registered in the one list"; C7 collateral — the system and belt artifacts no longer match the changed list). Registration restored: suite passes in full.
-- **B — a phantom surface.** A `### 7.5 Phantom surface` heading inserted into the inventory: generation throws `inventory section 7.5 has no stated coverage mapping` and the suite exits 1 — a future surface added to the inventory without a contract fails loudly, by construction. Heading removed: suite passes in full.
-
-**Full sweep (this base):** 894 pass / 4 fail across all 898 suites (continue-on-error manifest loop; two segments — a sandbox runtime restart killed segment 1 at suite 834, resumed from a 6-suite overlap, union complete, overlap agrees; durable records `~/workspace/.sweep-m11/results.txt` + `results2.txt`). The 4 failures are the A/B-proven sandbox-environmental trio (swarmWasm, rollSafety, accum SIGABRT — identical signatures on clean main) plus this slice's own pin, failing in-sweep for the stated §8/§9 reason above. bgWhiteScene and pausedRecallPresent passed in-sweep.
-
-**Coordinator verification after rebase onto step 10's merge (the published tree):** the rebase conflicts were exactly the predicted mechanical ones (`app/selfcheck.manifest` auto-merged with the pin line after step 10's; `STAGING-REPORT.md` took this slice's; `app/.prettierignore` resolved as the union of both slices' entries; the two generated manifests regenerated). On the composed tree: the pin suite passes **21/21** in-manifest as well as standalone; kcDocsBorderline, kcToolingBelt (71 app scripts) and selfcheckManifest (899 suites) all pass; the three regenerated artifacts (pin, tooling-belt, selfcheck-system manifests) are committed with the slice. Lint 0 errors, format:check clean. **Full sweep on the composed tree: 895 pass / 4 fail across all 899 suites** (durable record `~/workspace/.sweep-m11r/results.txt`) — the environmental trio plus `bgWhiteScene` in-sweep only; bgWhiteScene passes standalone on this tree (11 groups, exit 0), the standing governor-sensitive signature. No other suite failed.
+- The spec itself: 12/12 consecutive full passes (above).
+- **Lint:** 0 errors (11 warnings, all pre-existing; the edited spec is clean under `npx eslint e2e/wetlab-construct.spec.js`). **format:check:** clean. **Build:** succeeds (`vite build`, ✓ built in 4.92 s).
+- **Full selfcheck sweep:** 893 pass / 5 fail across all 898 suites (continue-on-error manifest loop, durable record `/tmp/sweep2591-results.txt` in the builder session). The 5 failures: the sandbox-environmental trio — `swarmWasm`, `rollSafety`, `accum` (SIGABRT), A/B-proven on clean main — plus `kcPanelsHooks` and `kcDocsBorderline`, which were this slice's own census consequence (above): the panels suite's hook census re-derives setter sites and found the new one unrecorded, and the docs suite's precedent pin cascaded from it. After the regeneration, both pass standalone (kcPanelsHooks OK, byte-pinned; kcDocsBorderline OK, byte-pinned), as do kcToolingBelt and selfcheckManifest (11 checks). No other suite failed; `bgWhiteScene` and `pausedRecallPresent` passed in-sweep as well as standalone.
 
 ## Next level
 
-The pin turns "every surface has a contract" from a migration outcome into a standing law: the next surface anyone adds to the inventory breaks the build until it has a contract, a generator and a registered drift suite — which is the whole point of ruling 4. Two follow-ons already on record: the composed-stamp census resolution (kc1-followups.md), and §1.3 — when MegaMind's surface is built, its contract lands by reconciling this pin's exclusion, in the open.
+The two unwired WetLab specs (`wetlab-beast`, `wetlab-ladder-creatures`) show the same starvation signature locally; the settle wiring is a copy of this slice's init-script block. And if the `__kcStill` name should ever be literal, the rename slice is small: the #2477 function has exactly three consumers.

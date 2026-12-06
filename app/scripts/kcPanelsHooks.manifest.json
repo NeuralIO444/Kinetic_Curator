@@ -1195,6 +1195,7 @@
               "app/e2e/fx-row-opens-editor.spec.js",
               "app/e2e/room-codec.spec.js",
               "app/e2e/topbar-expand.spec.js",
+              "app/e2e/wetlab-construct.spec.js",
               "app/e2e/wetlab-ladder-e2e.spec.js"
             ],
             "devSwitchRow": null,
@@ -1405,6 +1406,7 @@
               "app/e2e/fx-row-opens-editor.spec.js",
               "app/e2e/room-codec.spec.js",
               "app/e2e/topbar-expand.spec.js",
+              "app/e2e/wetlab-construct.spec.js",
               "app/e2e/wetlab-ladder-e2e.spec.js"
             ],
             "devSwitchRow": null,
