@@ -618,6 +618,68 @@
   color: #000;
   font-weight: 700;
 }
+/* #2153 — the HAND block: the camera hand's dial under the audio row. */
+.stim-hand {
+  margin: 0 0 8px;
+}
+.stim-hand .stim-toggle-row {
+  margin: 0;
+}
+.stim-modes {
+  display: flex;
+  gap: 4px;
+  flex: 2;
+}
+.stim-modes .stim-toggle {
+  flex: 1;
+}
+.stim-toggle:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.stim-toggle:disabled:hover {
+  color: var(--dim);
+  border-color: var(--line-2);
+}
+.stim-hand-status {
+  margin-top: 5px;
+  font: 10px var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--dim);
+}
+.stim-hand-note {
+  margin-top: 2px;
+  font: 9px var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--faint, var(--dim));
+  opacity: 0.75;
+}
+/* #2153 — the fingertip ring on the stage: a DOM marker over the canvas,
+   shown only while the hand input is live and a hand is in the room. */
+.hand-ring {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border: 1.5px solid rgba(0, 217, 255, 0.9);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 6;
+}
+.hand-ring::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: rgba(0, 217, 255, 0.9);
+}
+.hand-ring.pen-down {
+  background: rgba(0, 217, 255, 0.16);
+}
 /* Matt 2026-10-04: the AUDIO toggle shimmers while off — a slow sheen sweep
    so it reads as the button you have to click. Subtle: 14% white, 3.2s. */
 .stim-toggle.invite {

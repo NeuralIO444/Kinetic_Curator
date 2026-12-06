@@ -144,6 +144,16 @@ export function applyAction(action, store = useStore.getState()) {
       return store.setRegionKineme(action.id, action.regionId, action.value); // #1434
     case A.SET_WEBCAM_ENABLED:
       return store.setWebcamEnabled(payload);
+    case A.SET_HAND_ENABLED:
+      return store.setHandEnabled(payload);
+    case A.SET_HAND_DENIED:
+      return store.setHandDenied(payload);
+    case A.SET_HAND_LOST:
+      return store.setHandLost(payload);
+    case A.SET_HAND_MODE:
+      return store.setHandMode(payload);
+    case A.SET_HAND_PRESENT:
+      return store.setHandPresent(payload);
     case A.SET_AUDIO_ENABLED:
       return store.setAudioEnabled(payload);
     case A.SET_AUDIO_DENIED:

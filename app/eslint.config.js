@@ -11,7 +11,10 @@ import {
 } from './eslint-rules/determinism-allowlist.mjs';
 
 export default defineConfig([
-  globalIgnores(['dist', 'eslint-rules/fixtures']),
+  // 'public/mediapipe' is the vendored MediaPipe runtime (#2153): generated
+  // third-party glue shipped verbatim so hand tracking runs fully offline —
+  // not this repo's code, ignored like the build output beside it.
+  globalIgnores(['dist', 'eslint-rules/fixtures', 'public/mediapipe']),
   {
     // Tooling configs run in Node, not the browser.
     files: ['vite.config.js', 'eslint.config.js', 'playwright.config.js'],

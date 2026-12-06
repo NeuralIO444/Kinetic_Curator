@@ -71,7 +71,9 @@ import { packCultureCells } from '../engine/dishCultureCells.mjs';
 import { STAGE_COLS, STAGE_ROWS } from '../engine/dishLifeStage.mjs';
 import { fluidStamp } from '../engine/dishFluid.mjs'; // #1997: the ferrofluid's cycle stamp (the loop only stamps; since #2178 the resolver publishes the plan and the renderer seats the body)
 import { installDishFluidMagnets } from './dishFluidMagnetsDom.mjs'; // #1997: the magnet placement gesture (armed by the chip)
-import { consumeTouch, clearTouch } from '../engine/dishLifeTouch.mjs';
+import { consumeTouch, clearTouch, noteTouch } from '../engine/dishLifeTouch.mjs';
+import { consumeHandSample, clearHandSample } from '../engine/handBus.mjs'; // #2153: the performer's hand (camera), consumed per frame like the touch
+import { HAND_WET_AMOUNT } from '../engine/handTrack.mjs'; // #2153: one wet stamp's amount, on the field's own scale
 import { quietStamp, DEFAULT_STRENGTH } from '../engine/dishLifeQuiet.mjs'; // #1923: the secondary read's cycle stamp
 import { fieldStamp, clampCycleGens } from '../engine/dishLifeField.mjs'; // #1923 Phase 2: the field culture's cycle stamp (produced while the coupling dial is up); Phase 4: the re-seed interval's detent clamp
 import { installDishLifeTouch } from './dishLifeTouchDom.mjs';
@@ -1096,6 +1098,26 @@ export function createLiveLoop(
       gpuContactsHost.dispose();
       gpuContactsHost = null;
     }
+    // #2153 — the performer's hand, consumed once per frame like the touch bus:
+    // the camera hook publishes samples to the hand bus and the loop stamps the
+    // recorded input from the latest one, so the log stays the authority. A
+    // present hand IS the frame's attractor — it conducts, a hand in the room
+    // with LOIS and DAVIS, and the pointer hover yields while it is in the
+    // room. Pen down (pinch lifts the pen), it paints in the dial's mode
+    // (state.handMode): a scent deposit and a marks press ride the input into
+    // the resolver; a wet stamp rides it too and joins the wet-frame request
+    // from the frame's effective input below — the same path live and
+    // replayed, so a take renders its painting exactly. Every hand key rides
+    // only on a frame the hand actually paints, so a hand-less frame — and
+    // any take recorded without a hand — carries exactly the older input
+    // shape. HAND off, nothing is consumed and nothing changes.
+    const handSample = s.handEnabled ? consumeHandSample() : null;
+    const handPresent = !!(handSample && handSample.present);
+    const handX = handPresent ? handSample.nx * canvasW : 0;
+    const handY = handPresent ? handSample.ny * canvasH : 0;
+    const handPen = handPresent && handSample.penDown;
+    if (handPen) noteTouch('hand', 1); // the performer touched the instrument (#1923's bus, the pointer's parity)
+    const handMode = handPen ? s.handMode : null;
     const resolved = resolver.resolveLayers({
       ...(worldNow ? { world: worldNow } : {}),
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
@@ -1224,7 +1246,13 @@ export function createLiveLoop(
       effectiveAlpha,
       motionSmoothing: s.motionSmoothing,
       phraseWrapGen: s.phraseWrapGen || 0,
-      attractor: viewRef.current?.attractor?.current ?? null,
+      attractor: handPresent ? { x: handX, y: handY } : (viewRef.current?.attractor?.current ?? null), // #2153: the hand conducts while it is in the room
+      // #2153 — the stroke's writing, one key per mode, only on a painted frame (see the hand block above).
+      ...(handMode === 'scent' ? { handScent: { x: handSample.nx, y: handSample.ny } } : {}),
+      ...(handMode === 'marks'
+        ? { handPress: { x: handX, y: handY, vx: handSample.vx * canvasW, vy: handSample.vy * canvasH } }
+        : {}),
+      ...(handMode === 'wet' ? { handWet: [{ x: handX, y: handY, amount: HAND_WET_AMOUNT }] } : {}),
       // Spine A (#387): dt clock — loop-owned time, not Date.now().
       dtSec,
       loopTimeMs,
@@ -1515,7 +1543,11 @@ export function createLiveLoop(
       instances: contract.instances,
       behave: layoutParams.behave,
       motion: motionAmount(layoutParams),
-      stamps: dishWet.stamps,
+      // #2153 — the hand's wet stamps join the dish's own contact stamps on the
+      // same request, read from the frame's EFFECTIVE input (lastResolvedInput,
+      // the #1949 seam): live, that is the input just stamped above; while a
+      // take plays, it is the take's own — one path, so the painting replays.
+      stamps: [...dishWet.stamps, ...(lastResolvedInput()?.handWet ?? [])],
     });
     publishWetMode(wet.wetMode, wet.wetShed);
 
@@ -2539,6 +2571,7 @@ export function createLiveLoop(
     disposeDishLifeTouch(); // #1923
     disposeDishFluidMagnets(); // #1997
     clearTouch();
+    clearHandSample(); // #2153: a pending hand sample dies with the loop that would have stamped it
     setLiveWetSampler(null); // #1841: the dish's read dies with the loop that served it
     if (gpuContactsHost) {
       gpuContactsHost.dispose();

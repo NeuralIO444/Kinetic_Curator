@@ -4,5 +4,7 @@
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Kinetic Curator listens to live audio through the microphone to drive the instrument and its conducting.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Kinetic Curator watches your hand through the camera so your fingertip can paint into the dish. The video is tracked on this machine and never leaves it.</string>
 </dict>
 </plist>

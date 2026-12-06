@@ -24,7 +24,9 @@ export const MAX_GENS = 60;
 /** Audio input at or above this level (0..1) counts as a touch; below it the room is quiet. */
 export const AUDIO_TOUCH_LEVEL = 0.25;
 
-export const TOUCH_SOURCES = Object.freeze(['pointer', 'key', 'midi', 'audio']);
+// #2153 adds 'hand': the camera hand's pen-down is a touch like any other —
+// the performer touched the instrument, through the air.
+export const TOUCH_SOURCES = Object.freeze(['pointer', 'key', 'midi', 'audio', 'hand']);
 
 const finite = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
 

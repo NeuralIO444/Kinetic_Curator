@@ -7,6 +7,7 @@ import {
   fieldRoomZonePx,
 } from '../engine/buildPlacements.js';
 import { createBreathState, RISO_FIELD_LOOK_ID } from '../engine/risoField.mjs'; // #2008 — the Riso field Look's breath state
+import { applyHandPress, HAND_SCENT_AMOUNT } from '../engine/handTrack.mjs'; // #2153 — the performer's hand: the marks press + the scent amount
 import { getPreset } from '../data/presets.js'; // #2008 — the layer's resolved Look gates its breath channel
 import {
   createDriverClock,
@@ -919,6 +920,16 @@ export function createLiveResolver() {
         ctx.dtSec,
       );
       if (shadowTok) swarmShadow.post(shadowTok, st.system);
+      // #2153 — the hand pushes this system's marks: a pen-down frame in
+      // marks mode deals its stroke as a current over the bodies (velocity
+      // along the stroke's flow, gaussian falloff — engine/handTrack.mjs,
+      // the culture hand's law on the live stage). Applied after the
+      // update, outside the force loop, so the JS step and the GPU seam
+      // receive it identically; a pure function of the recorded input and
+      // the system's own state, so a take replays the push exactly. Inside
+      // the !slowRender block: a held frame is a frozen picture and pushes
+      // nothing.
+      if (ctx.handPress) applyHandPress(st.system, ctx.handPress, ctx.dtSec);
     }
     let items = st.system.getItems(ctx.activeAssets).map((item) => {
       const swatches = ctx.palette.swatches || [];
@@ -1427,6 +1438,10 @@ export function createLiveResolver() {
           // #1412 — the tier-2 pigment shed, from this frame's governor
           // state (doc.perfTier1 + quality, sceneContract's predicate).
           pigmentShed: dishPigmentShed({ perfTier1: !!input.perfTier1, quality: input.quality || 'balanced' }),
+          // #2153 — the hand's marks press, forwarded from the recorded
+          // input (the scent deposit reads input directly at its own seam;
+          // the press acts inside the swarm update, which sees only ctx).
+          handPress: input.handPress ?? null,
           // Spine F (#392): shared world noise + domain offset from seedOffsets.noise
           noise: worldNoise,
           noiseDomainOffset: (seedOffsets?.noise || 0) * 100,
@@ -1940,6 +1955,13 @@ export function createLiveResolver() {
     // per layer per frame). Bit-identical; see feedLive.pushSourceItems.
     content.forEach((e) => feedLive.pushSourceItems(slotFor(e.id), e.items || [], W, H));
     feedLive.commit();
+    // #2153 — the hand lays scent: a pen-down frame in scent mode deposits
+    // at the fingertip into the one shared field, with the organisms' own
+    // deposits, before the step — a pure function of the recorded input,
+    // so a take replays the laying exactly.
+    if (!input.slowRender && input.handScent) {
+      sharedScent.deposit(input.handScent.x, input.handScent.y, HAND_SCENT_AMOUNT);
+    }
     // #509 phase 2 — step the shared scent ONCE per tick, after every
     // layer's deposits landed. Skipped under slowRender (no updates ran, so
     // no deposits — stepping would decay a frozen field, same honesty as
