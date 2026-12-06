@@ -1,0 +1,633 @@
+{
+  "format": "kc-surface-contract/1",
+  "surface": {
+    "id": "kc-contract-pin/1",
+    "version": 1,
+    "descriptionOnly": true,
+    "effect": "none — this contract states the migration’s coverage and grants nothing; acting follows the standing authority rules (#2444 ruling 3)"
+  },
+  "discover": {
+    "capabilities": [
+      "coverage.list",
+      "coverage.get"
+    ],
+    "commands": [
+      "regenerate-contract-pin"
+    ],
+    "subSurfaces": [
+      {
+        "id": "covered",
+        "sections": 21
+      },
+      {
+        "id": "excluded",
+        "sections": 1
+      }
+    ],
+    "sources": [
+      "docs/design/contract-surface-inventory.md (the surface enumeration and the migration order are parsed from it, never hand-listed)",
+      "the stated mapping in app/scripts/kcContractPin.mjs (section → contract file, generator, drift suite — the one hand-stated data in this contract)",
+      "each contract file itself (its surface id and format are read from it, never restated)",
+      "app/selfcheck.manifest via the record index’s registeredSuites (a contract’s registration is read from the one list)"
+    ],
+    "records": [
+      {
+        "section": "1.1",
+        "title": "Agent UI registry + bridge — `window.__KC_UI__`",
+        "step": 1,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "agent-ui",
+            "file": "app/src/agentUi/agentUi.manifest.json",
+            "generator": "app/src/agentUi/uiManifest.mjs",
+            "suite": "app/src/agentUi/uiManifest.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "1.2",
+        "title": "Persona surface — FIRST / IN FLIGHT",
+        "step": "persona-program",
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "persona-surface",
+            "file": "app/src/personas/personaSurface.manifest.json",
+            "generator": "app/src/personas/personaManifest.mjs",
+            "suite": "app/src/personas/personaManifest.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "1.3",
+        "title": "MegaMind / Mind model surface",
+        "step": null,
+        "status": "excluded",
+        "contracts": [],
+        "reason": "assigned to no step of the migration order in section 10 of the inventory: the ten steps enumerate the other sections, and the order’s header excepts only the persona section as in flight under its own program. No contract in the one format covers this surface and none was ordered. The pin carries the section as an explicit exclusion so the gap stays on record rather than silent — if a contract for it ever lands, the reverse checks fail until this mapping is reconciled by a deliberate edit."
+      },
+      {
+        "section": "2.1",
+        "title": "The selfcheck system",
+        "step": 2,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "selfcheck-system",
+            "file": "app/scripts/selfcheckSystem.manifest.json",
+            "generator": "app/scripts/selfcheckManifest.mjs",
+            "suite": "app/scripts/selfcheckManifest.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "2.2",
+        "title": "Browser e2e + the agent stress walk",
+        "step": 8,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-tooling-belt/1",
+            "file": "app/scripts/kcToolingBelt.manifest.json",
+            "generator": "app/scripts/kcToolingBelt.mjs",
+            "suite": "app/scripts/kcToolingBelt.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "2.3",
+        "title": "The QA harness",
+        "step": 8,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-tooling-belt/1",
+            "file": "app/scripts/kcToolingBelt.manifest.json",
+            "generator": "app/scripts/kcToolingBelt.mjs",
+            "suite": "app/scripts/kcToolingBelt.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "3.1",
+        "title": "The take contract — `.kcperf`",
+        "step": 3,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "take",
+            "file": "app/src/gl/take.manifest.json",
+            "generator": "app/src/gl/takeManifest.mjs",
+            "suite": "app/src/gl/takeManifest.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "3.2",
+        "title": "Project and recipe formats",
+        "step": 5,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-project-formats/1",
+            "file": "app/scripts/kcProjectFormats.manifest.json",
+            "generator": "app/scripts/kcProjectFormats.mjs",
+            "suite": "app/scripts/kcProjectFormats.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "3.3",
+        "title": "The remaining `kc-*` records (grouped)",
+        "step": 5,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-record-index",
+            "file": "app/scripts/kcRecordIndex.manifest.json",
+            "generator": "app/scripts/kcRecordIndex.mjs",
+            "suite": "app/scripts/kcRecordIndex.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          },
+          {
+            "id": "kc-record-contracts",
+            "file": "app/scripts/kcRecordContracts.manifest.json",
+            "generator": "app/scripts/kcRecordContracts.mjs",
+            "suite": "app/scripts/kcRecordContracts.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "4.1",
+        "title": "The Tauri command surface",
+        "step": 6,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-tauri-loot/1",
+            "file": "app/scripts/kcTauriLoot.manifest.json",
+            "generator": "app/scripts/kcTauriLoot.mjs",
+            "suite": "app/scripts/kcTauriLoot.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "4.2",
+        "title": "Rust crates, WASM and kernel manifests",
+        "step": 7,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-kernel-hosted/1",
+            "file": "app/scripts/kcKernelHosted.manifest.json",
+            "generator": "app/scripts/kcKernelHosted.mjs",
+            "suite": "app/scripts/kcKernelHosted.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "4.3",
+        "title": "The hosted web build (Vercel)",
+        "step": 7,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-kernel-hosted/1",
+            "file": "app/scripts/kcKernelHosted.manifest.json",
+            "generator": "app/scripts/kcKernelHosted.mjs",
+            "suite": "app/scripts/kcKernelHosted.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "5.1",
+        "title": "The XGBoost head family + training pipeline",
+        "step": 4,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "head-family",
+            "file": "studio/heads.manifest.json",
+            "generator": "studio/headManifest.mjs",
+            "suite": "studio/headManifest.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "5.2",
+        "title": "Persona nightly / label capture",
+        "step": 4,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "head-family",
+            "file": "studio/heads.manifest.json",
+            "generator": "studio/headManifest.mjs",
+            "suite": "studio/headManifest.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "6.1",
+        "title": "The panels and the DevPanel",
+        "step": 9,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-panels-hooks/1",
+            "file": "app/scripts/kcPanelsHooks.manifest.json",
+            "generator": "app/scripts/kcPanelsHooks.mjs",
+            "suite": "app/scripts/kcPanelsHooks.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "6.2",
+        "title": "Window dev/test hooks — `window.__KC_*`",
+        "step": 9,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-panels-hooks/1",
+            "file": "app/scripts/kcPanelsHooks.manifest.json",
+            "generator": "app/scripts/kcPanelsHooks.mjs",
+            "suite": "app/scripts/kcPanelsHooks.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "7.1",
+        "title": "`app/scripts/` — probes, bakes, evidence",
+        "step": 8,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-tooling-belt/1",
+            "file": "app/scripts/kcToolingBelt.manifest.json",
+            "generator": "app/scripts/kcToolingBelt.mjs",
+            "suite": "app/scripts/kcToolingBelt.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "7.2",
+        "title": "Root `scripts/` — generators and legacy patches",
+        "step": 8,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-tooling-belt/1",
+            "file": "app/scripts/kcToolingBelt.manifest.json",
+            "generator": "app/scripts/kcToolingBelt.mjs",
+            "suite": "app/scripts/kcToolingBelt.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "7.3",
+        "title": "Studio CLIs and the render manifest",
+        "step": 8,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-tooling-belt/1",
+            "file": "app/scripts/kcToolingBelt.manifest.json",
+            "generator": "app/scripts/kcToolingBelt.mjs",
+            "suite": "app/scripts/kcToolingBelt.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "7.4",
+        "title": "The loot pipeline",
+        "step": 6,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-tauri-loot/1",
+            "file": "app/scripts/kcTauriLoot.manifest.json",
+            "generator": "app/scripts/kcTauriLoot.mjs",
+            "suite": "app/scripts/kcTauriLoot.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "8",
+        "title": "Documentation contracts",
+        "step": 10,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-docs-borderline/1",
+            "file": "app/scripts/kcDocsBorderline.manifest.json",
+            "generator": "app/scripts/kcDocsBorderline.mjs",
+            "suite": "app/scripts/kcDocsBorderline.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      },
+      {
+        "section": "9",
+        "title": "Borderline — included, with reasoning",
+        "step": 10,
+        "status": "covered",
+        "contracts": [
+          {
+            "id": "kc-docs-borderline/1",
+            "file": "app/scripts/kcDocsBorderline.manifest.json",
+            "generator": "app/scripts/kcDocsBorderline.mjs",
+            "suite": "app/scripts/kcDocsBorderline.selfcheck.mjs",
+            "present": true,
+            "format": "kc-surface-contract/1",
+            "registered": true
+          }
+        ]
+      }
+    ],
+    "contracts": [
+      {
+        "id": "agent-ui",
+        "file": "app/src/agentUi/agentUi.manifest.json",
+        "generator": "app/src/agentUi/uiManifest.mjs",
+        "suite": "app/src/agentUi/uiManifest.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [
+          "1.1"
+        ]
+      },
+      {
+        "id": "persona-surface",
+        "file": "app/src/personas/personaSurface.manifest.json",
+        "generator": "app/src/personas/personaManifest.mjs",
+        "suite": "app/src/personas/personaManifest.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [
+          "1.2"
+        ]
+      },
+      {
+        "id": "selfcheck-system",
+        "file": "app/scripts/selfcheckSystem.manifest.json",
+        "generator": "app/scripts/selfcheckManifest.mjs",
+        "suite": "app/scripts/selfcheckManifest.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [
+          "2.1"
+        ]
+      },
+      {
+        "id": "kc-tooling-belt/1",
+        "file": "app/scripts/kcToolingBelt.manifest.json",
+        "generator": "app/scripts/kcToolingBelt.mjs",
+        "suite": "app/scripts/kcToolingBelt.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [
+          "2.2",
+          "2.3",
+          "7.1",
+          "7.2",
+          "7.3"
+        ]
+      },
+      {
+        "id": "take",
+        "file": "app/src/gl/take.manifest.json",
+        "generator": "app/src/gl/takeManifest.mjs",
+        "suite": "app/src/gl/takeManifest.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [
+          "3.1"
+        ]
+      },
+      {
+        "id": "kc-project-formats/1",
+        "file": "app/scripts/kcProjectFormats.manifest.json",
+        "generator": "app/scripts/kcProjectFormats.mjs",
+        "suite": "app/scripts/kcProjectFormats.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [
+          "3.2"
+        ]
+      },
+      {
+        "id": "kc-record-index",
+        "file": "app/scripts/kcRecordIndex.manifest.json",
+        "generator": "app/scripts/kcRecordIndex.mjs",
+        "suite": "app/scripts/kcRecordIndex.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [
+          "3.3"
+        ]
+      },
+      {
+        "id": "kc-record-contracts",
+        "file": "app/scripts/kcRecordContracts.manifest.json",
+        "generator": "app/scripts/kcRecordContracts.mjs",
+        "suite": "app/scripts/kcRecordContracts.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [
+          "3.3"
+        ]
+      },
+      {
+        "id": "kc-tauri-loot/1",
+        "file": "app/scripts/kcTauriLoot.manifest.json",
+        "generator": "app/scripts/kcTauriLoot.mjs",
+        "suite": "app/scripts/kcTauriLoot.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [
+          "4.1",
+          "7.4"
+        ]
+      },
+      {
+        "id": "kc-kernel-hosted/1",
+        "file": "app/scripts/kcKernelHosted.manifest.json",
+        "generator": "app/scripts/kcKernelHosted.mjs",
+        "suite": "app/scripts/kcKernelHosted.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [
+          "4.2",
+          "4.3"
+        ]
+      },
+      {
+        "id": "head-family",
+        "file": "studio/heads.manifest.json",
+        "generator": "studio/headManifest.mjs",
+        "suite": "studio/headManifest.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [
+          "5.1",
+          "5.2"
+        ]
+      },
+      {
+        "id": "kc-panels-hooks/1",
+        "file": "app/scripts/kcPanelsHooks.manifest.json",
+        "generator": "app/scripts/kcPanelsHooks.mjs",
+        "suite": "app/scripts/kcPanelsHooks.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [
+          "6.1",
+          "6.2"
+        ]
+      },
+      {
+        "id": "kc-docs-borderline/1",
+        "file": "app/scripts/kcDocsBorderline.manifest.json",
+        "generator": "app/scripts/kcDocsBorderline.mjs",
+        "suite": "app/scripts/kcDocsBorderline.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [
+          "8",
+          "9"
+        ]
+      },
+      {
+        "id": "kc-contract-pin/1",
+        "file": "app/scripts/kcContractPin.manifest.json",
+        "generator": "app/scripts/kcContractPin.mjs",
+        "suite": "app/scripts/kcContractPin.selfcheck.mjs",
+        "present": true,
+        "format": "kc-surface-contract/1",
+        "registered": true,
+        "covers": [],
+        "role": "pin"
+      }
+    ],
+    "deferred": []
+  },
+  "query": [
+    {
+      "name": "coverage.list",
+      "input": {},
+      "output": {
+        "entries": "array of the per-section coverage records (inventory order), then the per-contract reverse view"
+      },
+      "failureModes": []
+    },
+    {
+      "name": "coverage.get",
+      "input": {
+        "section": "string — an inventory section (e.g. its number as the inventory prints it)"
+      },
+      "output": {
+        "entry": "the one coverage record for that section"
+      },
+      "failureModes": [
+        "unknown section: no entry is returned"
+      ]
+    }
+  ],
+  "act": [
+    {
+      "name": "regenerate-contract-pin",
+      "command": "node scripts/writeKcContractPin.mjs",
+      "cwd": "app",
+      "input": {},
+      "output": {
+        "file": "scripts/kcContractPin.manifest.json"
+      },
+      "effect": "rewrites the generated contract from the inventory, the stated mapping and the contract files on disk",
+      "failureModes": [
+        "the inventory or a contract file that no longer parses fails the regeneration loudly",
+        "a mapping that disagrees with the inventory (an unmapped section, an exclusion the order assigns, a covered section it does not) throws — the mapping must be reconciled deliberately"
+      ]
+    }
+  ],
+  "verify": {
+    "readback": "re-running the generator reproduces the committed contract byte for byte; the drift selfcheck re-derives the enumeration, the step assignments, every contract’s presence, format, id and registration, and both reverse censuses (contract files on disk, contract suites on disk) independently",
+    "selfchecks": [
+      "scripts/kcContractPin.selfcheck.mjs"
+    ]
+  }
+}

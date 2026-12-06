@@ -1378,6 +1378,40 @@
             }
           },
           {
+            "file": "app/scripts/kcContractPin.manifest.json",
+            "kind": "generated-contract",
+            "role": null,
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcContractPin.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcContractPin.mjs",
+            "kind": "contract-generator",
+            "role": "kcContractPin.mjs — the full-instrument pin contract generator",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcContractPin.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcContractPin.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "kcContractPin.selfcheck.mjs — the drift selfcheck for the",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
             "file": "app/scripts/kcDocsBorderline.manifest.json",
             "kind": "generated-contract",
             "role": null,
@@ -1862,6 +1896,19 @@
             }
           },
           {
+            "file": "app/scripts/writeKcContractPin.mjs",
+            "kind": "regenerate-script",
+            "role": "writeKcContractPin.mjs — regenerate the full-instrument pin",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcContractPin.selfcheck.mjs"
+              ],
+              "registered": false,
+              "via": "the selfcheck of the generator it regenerates"
+            }
+          },
+          {
             "file": "app/scripts/writeKcDocsBorderline.mjs",
             "kind": "regenerate-script",
             "role": "writeKcDocsBorderline.mjs — regenerate the documentation contracts +",
@@ -2009,9 +2056,10 @@
             }
           }
         ],
-        "fileCount": 67,
+        "fileCount": 71,
         "verify": {
           "selfchecks": [
+            "app/scripts/kcContractPin.selfcheck.mjs",
             "app/scripts/kcDocsBorderline.selfcheck.mjs",
             "app/scripts/kcKernelHosted.selfcheck.mjs",
             "app/scripts/kcPanelsHooks.selfcheck.mjs",
