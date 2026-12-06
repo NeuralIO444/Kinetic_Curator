@@ -194,6 +194,7 @@ node src/curator/recipeFeatures.selfcheck.mjs
 node src/curator/tasteHead.selfcheck.mjs
 node src/curator/kDealOrder.selfcheck.mjs
 node src/curator/poemFit.selfcheck.mjs
+node src/curator/personaAdjustHeads.selfcheck.mjs
 node src/curator/restageHead.selfcheck.mjs
 node src/curator/cultureForecast.selfcheck.mjs
 node src/curator/personaHeadsBridge.selfcheck.mjs

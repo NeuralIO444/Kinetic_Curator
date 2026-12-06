@@ -1242,6 +1242,8 @@
             "validateVoiceSection",
             "validateKDealSection",
             "validatePoemFitSection",
+            "validateAdjustSection",
+            "validatePersonaAdjustRow",
             "validateTreeHeadFor"
           ]
         },

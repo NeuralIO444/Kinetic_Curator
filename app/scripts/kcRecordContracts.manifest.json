@@ -3461,11 +3461,14 @@
             "validateVoiceSection",
             "validateKDealSection",
             "validatePoemFitSection",
+            "validateAdjustSection",
+            "validatePersonaAdjustRow",
             "validateTreeHeadFor"
           ]
         },
         "fields": {
           "names": [
+            "adjust",
             "bands",
             "bands.high",
             "bands.low",
@@ -3473,6 +3476,7 @@
             "chapters",
             "dims",
             "features",
+            "features.num",
             "featuresVersion",
             "fidelity",
             "fitOn",
@@ -3486,11 +3490,13 @@
             "heldOut",
             "kdeal",
             "kind",
+            "label",
             "labeledRows",
             "labeledTakes",
             "labels",
             "labels.likes",
             "labels.passes",
+            "liveTrue",
             "lois",
             "lois.bias",
             "lois.favorites",
@@ -3501,11 +3507,15 @@
             "lois.terms",
             "model",
             "objective",
+            "persona",
             "personas",
             "poemfit",
             "queen",
             "queenTiming",
             "relations",
+            "ruling",
+            "source",
+            "takeSeed",
             "trainedAt",
             "trees",
             "trees.f",
@@ -3585,6 +3595,16 @@
           {
             "source": {
               "module": "app/src/curator/tasteHead.js",
+              "export": "makePersonaAdjustScorer"
+            },
+            "params": [
+              "taste",
+              "persona"
+            ]
+          },
+          {
+            "source": {
+              "module": "app/src/curator/tasteHead.js",
               "export": "setDavisReasonProse"
             },
             "params": [
@@ -3635,6 +3655,15 @@
           "poemFitHeadEarnedIn",
           "poemFitBandRead",
           "poemFitRequest",
+          "ADJUST_MIN_LABELED_ROWS",
+          "adjustHeadEarnedIn",
+          "personaAdjustGateState",
+          "rankPersonaAdjustments",
+          "PERSONA_ADJUST_ROW_KIND",
+          "PERSONA_ADJUST_ROW_VERSION",
+          "PERSONA_ADJUST_RULINGS",
+          "personaAdjustRowFromAction",
+          "collectPersonaAdjustRow",
           "personaHeadEarnedIn",
           "steeringHeads",
           "headUsable",

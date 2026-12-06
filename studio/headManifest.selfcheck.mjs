@@ -79,6 +79,7 @@ check('C1 every trainer, extractor, evidence file and verifier on disk is entere
     'train_poem_fit_head.py',
     'train_restage_head.py',
     'train_culture_forecast_head.py',
+    'train_persona_adjust_head.py',
   ]) {
     assert.ok(count(`studio/${trainer}`) >= 1, `${trainer} is entered`);
   }
@@ -92,6 +93,7 @@ check('C1 every trainer, extractor, evidence file and verifier on disk is entere
     'poem-fit': 'studio/train_poem_fit_head.py',
     restage: 'studio/train_restage_head.py',
     'culture-forecast': 'studio/train_culture_forecast_head.py',
+    'persona-adjust': 'studio/train_persona_adjust_head.py',
   });
   for (const file of [
     'cost-head-model.json',
@@ -219,7 +221,7 @@ check('E2 the absences are stated as-is, against the disk', () => {
   const costModel = readJson('studio/cost-head-model.json');
   assert.equal('version' in costModel, false, 'the cost artifact carries no version field');
   assert.equal(byId.cost.artifact.version, null, 'and the entry states the null');
-  for (const id of ['persona', 'queen-timing', 'voice', 'poem-fit']) {
+  for (const id of ['persona', 'queen-timing', 'voice', 'poem-fit', 'persona-adjust']) {
     assert.equal(byId[id].artifact.presentInRepo, false, `${id} states no in-repo artifact`);
     assert.equal(byId[id].earnIn.state, 'no-artifact-on-disk', `${id} claims no earn-in`);
   }
@@ -251,6 +253,7 @@ check("F2 the generator imports the one format constant and only its named sourc
     '../app/src/curator/cultureForecastFeatures.mjs',
     '../app/src/curator/cultureForecastHead.mjs',
     '../app/src/curator/decisionFeatures.mjs',
+    '../app/src/curator/personaAdjustFeatures.mjs',
     '../app/src/curator/poemFitFeatures.mjs',
     '../app/src/curator/queenTimingFeatures.mjs',
     '../app/src/curator/restageFeatures.mjs',

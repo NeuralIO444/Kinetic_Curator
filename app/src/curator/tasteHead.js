@@ -29,6 +29,14 @@ import {
   constructFeatures,
 } from './kDealFeatures.mjs';
 import { POEMFIT_FEATURES_VERSION, poemFitFeatureNames, poemFitFeatures } from './poemFitFeatures.mjs';
+import {
+  PERSONA_ADJUST_FEATURES_VERSION,
+  PERSONA_ADJUST_IDS,
+  loisAdjustFeatureNames,
+  davisAdjustFeatureNames,
+  personaAdjustFeatures,
+  personaAdjustCanScore,
+} from './personaAdjustFeatures.mjs';
 
 export const TASTE_KIND = 'kc-taste';
 export const TASTE_VERSION = 1;
@@ -225,6 +233,17 @@ export function validateTaste(raw) {
   if (raw.poemfit != null) {
     const poemfit = validatePoemFitSection(raw.poemfit);
     if (poemfit) taste.poemfit = poemfit;
+  }
+  // #2362 slice 2 — the optional adjust section: one stage-adjustment head per director
+  // (LOIS, DAVIS), each bound to its own feature universe (ruling 5's domain law). Same
+  // neutralization law as the kdeal and poemfit sections: additive learning over a working
+  // instrument, so an unreadable section neutralizes — both personas work their adjustments
+  // in rules order, exactly as they do today. Absent (every pre-#2362-slice-2 file, and
+  // every file until a head is trained) stays absent, and a taste with no adjust section
+  // validates to exactly the object it always did.
+  if (raw.adjust != null) {
+    const adjust = validateAdjustSection(raw.adjust);
+    if (adjust) taste.adjust = adjust;
   }
   return { ok: true, taste };
 }
@@ -653,6 +672,279 @@ export function poemFitRequest(taste, pairing) {
   const { score, read } = scorer.read(pairing);
   if (!read) return null;
   return { score, read, doctrine: read === 'empty' ? 'carson' : 'ashworth' };
+}
+
+// ─── #2362 slice 2: the adjust section — per-persona stage-adjustment heads ──
+//
+// Artifact shape:  adjust: { <persona>: { version, kind, head, labeledRows, heldOut,
+// trainedAt, featuresVersion } } — one entry per director ('lois' | 'davis'), keyed by the
+// persona whose candidate stage adjustments it ranks (spec #2362, Matt's five rulings,
+// 2026-11-29). This is NOT the A1 `personas` section: those heads steer the band's
+// decisions (solo / trade / cut) over the DECISION universe; these rank the directors'
+// stage adjustments (slice 1's attributed action record is their label stream's source)
+// over the ADJUSTMENT universes (personaAdjustFeatures.mjs) — LOIS's discrete domain
+// (density, composition, type crowding), DAVIS's continuous domain (motion, decay,
+// shimmer), disjoint by ruling 5. `version` is the head's own version. `heldOut` is the
+// head's held-out Spearman against Matt's label weights from its training run (the A2
+// earn-in score); `labeledRows` counts the kept/overridden ruling rows it trained on
+// (ruling 2: labels are Matt's rulings on the personas' actual moves).
+//
+// THE GATE IS CLOSED. Zero labeled rows exist (the ruling join — kept vs overridden —
+// has no extractor yet; slice 1 built the record it will join against), no artifact is
+// shipped or fabricated, and nothing in the live app calls the ranker below: with the
+// gate closed — no section, or an entry below the earn-in bar — the only door returns
+// the candidates in rules order, so both personas' adjustment behavior stays exactly
+// today's. The rails are the whole slice: artifact format, loading (validateTaste's
+// dispatch above), the gate-state read, and the binding-order ranker a future wiring
+// calls when a head has earned in.
+
+/** Earn-in, counted in labeled ruling rows: a persona's adjustment head ranks only with
+ * at least this many of Matt's kept/overridden rows behind it — the one earn-in law's
+ * count, read from its doctrine source (EARN_IN_MIN_LABELED_TURNS is the personas
+ * section's name for the same 200), never re-typed here. Per head, separately (ruling 1):
+ * one director may earn in while the other stays shut. */
+export const ADJUST_MIN_LABELED_ROWS = EARN_IN_MIN_LABELED_TURNS;
+
+/**
+ * Validate a taste.json `adjust` section. Returns the cleaned section — entries rebuilt
+ * from known fields only, each head validated against ITS OWN persona's universe
+ * (personaAdjustFeatures.mjs): domain law is enforced at this boundary, so a LOIS head
+ * declaring a DAVIS feature (or the reverse) refuses the section — or null when the
+ * section is unreadable (the caller then neutralizes it: validateTaste keeps the file,
+ * drops the section). All-or-nothing, as for the personas and kdeal sections: a
+ * half-valid section never ranks half a persona's adjustments.
+ */
+export function validateAdjustSection(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const universes = { lois: loisAdjustFeatureNames(), davis: davisAdjustFeatureNames() };
+  const out = {};
+  for (const [id, e] of Object.entries(raw)) {
+    if (!PERSONA_ADJUST_IDS.includes(id)) return null; // only the two directors hold an adjustment head
+    if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
+    if (!Number.isInteger(e.version) || e.version < 1) return null;
+    if (e.kind !== id) return null; // the entry's kind is its key (one vocabulary)
+    if (!Number.isInteger(e.labeledRows) || e.labeledRows < 0) return null;
+    if (!finite(e.heldOut)) return null;
+    const heldOut = clampedScore(e.heldOut);
+    if (heldOut < -1 || heldOut > 1) return null;
+    // The universe version is REQUIRED, as for persona entries: an unstamped entry is not
+    // silently re-stamped as current.
+    if (e.featuresVersion !== PERSONA_ADJUST_FEATURES_VERSION) return null;
+    const v = validateTreeHeadFor(e.head, universes[id]);
+    if (!v.ok) return null;
+    out[id] = {
+      version: e.version,
+      kind: id,
+      head: v.head,
+      labeledRows: e.labeledRows,
+      heldOut,
+      trainedAt: String(e.trainedAt || ''),
+      featuresVersion: PERSONA_ADJUST_FEATURES_VERSION,
+    };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** Has this persona's adjustment head earned in? The one earn-in law (A2), per head
+ * separately (ruling 1): ≥200 labeled ruling rows AND held-out Spearman ≥
+ * HEAD_MIN_FIDELITY (0.3). No experimental switch applies — a below-gate head never
+ * ranks, so the persona works its adjustments in rules order, exactly as today. */
+export function adjustHeadEarnedIn(entry) {
+  return (
+    !!entry &&
+    Number.isInteger(entry.labeledRows) &&
+    entry.labeledRows >= ADJUST_MIN_LABELED_ROWS &&
+    finite(entry.heldOut) &&
+    entry.heldOut >= HEAD_MIN_FIDELITY
+  );
+}
+
+/**
+ * The gate state of both adjustment heads, as the rails report it: per persona, whether
+ * an entry is loaded, its stamps, and whether it has earned in. With no section (today)
+ * both read loaded: false, earnedIn: false — the state every consumer of the ranker
+ * below already behaves under.
+ */
+export function personaAdjustGateState(taste) {
+  const out = {};
+  for (const id of PERSONA_ADJUST_IDS) {
+    const e = taste && taste.adjust && taste.adjust[id];
+    out[id] = e
+      ? {
+          loaded: true,
+          version: e.version,
+          labeledRows: e.labeledRows,
+          heldOut: e.heldOut,
+          earnedIn: adjustHeadEarnedIn(e),
+        }
+      : { loaded: false, version: null, labeledRows: 0, heldOut: null, earnedIn: false };
+  }
+  return out;
+}
+
+/**
+ * The scorer for one persona's adjustment head, or null when the taste carries no
+ * earned-in head for that persona — the caller then works the adjustments in rules
+ * order, exactly as today. score(candidate) is the head's keep-probability over the
+ * candidate's own features (personaAdjustFeatures.mjs), in [0, 1] — or null when the
+ * candidate is outside the persona's domain (personaAdjustCanScore): ruling 5 leaves
+ * those to the rules, and the ranker below needs the distinction a bare number cannot
+ * carry. `meta` carries the stamp provenance — { tasteVersion, headKind } in the T2
+ * idiom.
+ */
+export function makePersonaAdjustScorer(taste, persona) {
+  const entry = taste && taste.adjust && taste.adjust[persona];
+  if (!adjustHeadEarnedIn(entry)) return null;
+  return {
+    id: `xgb-adjust-${persona}-v${entry.version}`,
+    meta: { tasteVersion: taste.version, headKind: entry.head.kind },
+    score(candidate) {
+      if (!personaAdjustCanScore(persona, candidate)) return null;
+      const p = scoreTreeHeadWith(entry.head, personaAdjustFeatures(persona, candidate));
+      return Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : null;
+    },
+  };
+}
+
+/**
+ * THE BINDING ORDER (ruling 4) — the one door a persona's adjustment walk calls: the
+ * candidates in the order they are to be worked. Below the earn-in bar the head does
+ * not exist: the candidates come back in rules order, untouched — the persona works
+ * them exactly as it does today. At or above the bar, the scorable candidates are
+ * worked in the head's ranked order (score descending); ties keep the rules order
+ * (the sort is stable and the rules break ties), and anything the head cannot score
+ * (outside its domain, ruling 5) is covered by the rules — worked after the ranked
+ * candidates, in its own rules order. The head ranks its own persona's adjustments
+ * only: it never gates, vetoes or drops a candidate — every candidate handed in is
+ * handed back, and Matt's hand still overrides (the caller's law, untouched here).
+ * Pure: the input array is never mutated, and the returned array is new.
+ */
+export function rankPersonaAdjustments(taste, persona, candidates) {
+  const list = Array.isArray(candidates) ? [...candidates] : [];
+  const scorer = makePersonaAdjustScorer(taste, persona);
+  if (!scorer) return list;
+  const scored = [];
+  const covered = [];
+  list.forEach((candidate, i) => {
+    const s = scorer.score(candidate);
+    if (s === null) covered.push(candidate);
+    else scored.push({ candidate, s, i });
+  });
+  scored.sort((a, b) => b.s - a.s || a.i - b.i);
+  return [...scored.map((x) => x.candidate), ...covered];
+}
+
+// ─── #2362 slice 2: the labeled-row contract (the trainer's file shape) ─────
+//
+// One row = one executed persona adjustment (slice 1's record shape) joined to Matt's
+// ruling on it (ruling 2): kept (label 1) or overridden (label 0). The row is the
+// trainer's input — features encoded through personaAdjustFeatures.mjs, so a row can
+// never drift from the vector the live walk computes.
+//
+// HONEST GAP (2026-12-06): the ruling itself has no extractor yet. Slice 1 records WHAT
+// each persona did; nothing yet joins a later artist move into a kept/overridden ruling
+// on it, and no rows artifact exists. So the builder below takes the ruling as ASSERTED
+// by its caller and refuses to invent one: no asserted ruling, or a take not asserted
+// live-true (A2 trains on the live-true set only), no row. Rows accrue in trainable
+// shape from the day the ruling join lands. The trainer (studio/train_persona_adjust_head.py)
+// ships in this slice gate-closed like the rest of the rails: with zero rows in the
+// corpus it refuses honestly and writes nothing — the machinery is pinned end-to-end
+// now so the day rows exist, only the corpus is new.
+
+/** The labeled-row kind and version (the trainer's file contract). */
+export const PERSONA_ADJUST_ROW_KIND = 'kc-persona-adjust-row';
+export const PERSONA_ADJUST_ROW_VERSION = 1;
+
+/** Matt's two rulings on a persona's move, and the label each trains as. */
+export const PERSONA_ADJUST_RULINGS = Object.freeze({ kept: 1, overridden: 0 });
+
+/**
+ * Build one labeled row from an executed adjustment and Matt's asserted ruling on it.
+ * Returns the cleaned row, or null when the ruling is not asserted ('kept' |
+ * 'overridden'), the take is not asserted live-true, or the adjustment carries no
+ * parameter — a row is never fabricated.
+ */
+export function personaAdjustRowFromAction({
+  persona,
+  parameter,
+  before,
+  after,
+  context,
+  ruling,
+  liveTrue = false,
+  source = 'live-take',
+  takeSeed = null,
+} = {}) {
+  if (!PERSONA_ADJUST_IDS.includes(persona)) return null;
+  if (!Object.prototype.hasOwnProperty.call(PERSONA_ADJUST_RULINGS, ruling)) return null;
+  if (liveTrue !== true) return null;
+  return validatePersonaAdjustRow({
+    kind: PERSONA_ADJUST_ROW_KIND,
+    version: PERSONA_ADJUST_ROW_VERSION,
+    persona,
+    featuresVersion: PERSONA_ADJUST_FEATURES_VERSION,
+    features: personaAdjustFeatures(persona, { parameter, before, after, context }),
+    ruling,
+    label: PERSONA_ADJUST_RULINGS[ruling],
+    source,
+    liveTrue: true,
+    takeSeed,
+  });
+}
+
+/**
+ * Validate + clean one labeled row. Returns the row rebuilt from known fields only, or
+ * null: the persona must be a director, the ruling must be one of the two, the label
+ * must be the ruling's own, the row must be live-true (A2), and its features must speak
+ * only the persona's declared universe (a foreign feature would teach the trainer a
+ * world the live walk cannot see — domain law on the row side too).
+ */
+export function validatePersonaAdjustRow(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (raw.kind !== PERSONA_ADJUST_ROW_KIND || raw.version !== PERSONA_ADJUST_ROW_VERSION) return null;
+  if (!PERSONA_ADJUST_IDS.includes(raw.persona)) return null;
+  if (raw.featuresVersion !== PERSONA_ADJUST_FEATURES_VERSION) return null;
+  if (raw.liveTrue !== true) return null;
+  if (!Object.prototype.hasOwnProperty.call(PERSONA_ADJUST_RULINGS, raw.ruling)) return null;
+  if (raw.label !== PERSONA_ADJUST_RULINGS[raw.ruling]) return null;
+  const f = raw.features;
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+  const names = new Set(raw.persona === 'lois' ? loisAdjustFeatureNames() : davisAdjustFeatureNames());
+  const features = { num: {} };
+  for (const [k, v] of Object.entries(f)) {
+    if (k === 'num') continue;
+    if (!names.has(k) || typeof v !== 'string') return null;
+    features[k] = v;
+  }
+  const num = f.num && typeof f.num === 'object' && !Array.isArray(f.num) ? f.num : null;
+  if (!num) return null;
+  for (const [k, v] of Object.entries(num)) {
+    if (!names.has(`num.${k}`) || !finite(v)) return null;
+    features.num[k] = v;
+  }
+  return {
+    kind: PERSONA_ADJUST_ROW_KIND,
+    version: PERSONA_ADJUST_ROW_VERSION,
+    persona: raw.persona,
+    featuresVersion: PERSONA_ADJUST_FEATURES_VERSION,
+    features,
+    ruling: raw.ruling,
+    label: raw.label,
+    source: typeof raw.source === 'string' && raw.source ? raw.source : 'live-take',
+    liveTrue: true,
+    // The take the adjustment played in, when the caller knows it (the A2 split unit:
+    // the trainer's held-out split is by take, so rulings from one take are never
+    // counted as independent evidence). Absent stays null, never invented.
+    takeSeed: Number.isInteger(raw.takeSeed) && raw.takeSeed >= 0 ? raw.takeSeed >>> 0 : null,
+  };
+}
+
+/** Append a candidate row to a collection, keeping only rows that validate. Returns the
+ * collection (the same array) — invalid candidates are dropped, never repaired. */
+export function collectPersonaAdjustRow(collection, candidate) {
+  const row = validatePersonaAdjustRow(candidate);
+  if (row && Array.isArray(collection)) collection.push(row);
+  return collection;
 }
 
 /** Has this personas entry earned in? ≥200 labeled turns AND held-out ≥ HEAD_MIN_FIDELITY (0.3).

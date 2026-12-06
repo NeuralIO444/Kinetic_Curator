@@ -29,7 +29,9 @@
 //       (its labels are null by design and the artifact carries no entry for it); the
 //       restage head untrained (no artifact exists and none is fabricated — its consumer
 //       states the gate is closed); the taste-family heads (persona / queen / voice /
-//       poem-fit) carry NO shipped artifact or report on disk in the repo — they ship
+//       poem-fit / persona-adjust — the #2362 slice 2 rails, gate-closed: zero labeled
+//       rows exist and the ruling join that would label them is unbuilt) carry NO
+//       shipped artifact or report on disk in the repo — they ship
 //       into the adapters data home's taste.json under the nightly, outside the repo —
 //       so their entries state that absence and claim no earn-in. The cost head predates
 //       the A2 earn-in law; its entry states its own ship gate (the report's calibration
@@ -69,8 +71,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SURFACE_CONTRACT_FORMAT } from '../app/src/personas/personaManifest.mjs';
 import {
+  ADJUST_MIN_LABELED_ROWS,
   EARN_IN_MIN_LABELED_TURNS,
   HEAD_MIN_FIDELITY,
+  PERSONA_ADJUST_ROW_KIND,
+  PERSONA_ADJUST_ROW_VERSION,
   PERSONA_HEAD_IDS,
   PERSONA_HEAD_STRUCTURE,
   POEMFIT_MIN_LABELED_ROWS,
@@ -80,6 +85,12 @@ import {
   VOICE_HORN_IDS,
   XGB_HEAD_KIND,
 } from '../app/src/curator/tasteHead.js';
+import {
+  PERSONA_ADJUST_FEATURES_VERSION,
+  davisAdjustFeatureNames,
+  loisAdjustFeatureNames,
+  personaAdjustFeatureNames,
+} from '../app/src/curator/personaAdjustFeatures.mjs';
 import { DECISION_FEATURES_VERSION, decisionFeatureNames } from '../app/src/curator/decisionFeatures.mjs';
 import { QUEEN_TIMING_FEATURES_VERSION, queenTimingFeatureNames } from '../app/src/curator/queenTimingFeatures.mjs';
 import { VOICE_FEATURES_VERSION, voiceFeatureNames } from '../app/src/curator/voiceFeatures.mjs';
@@ -229,6 +240,11 @@ export function buildHeadManifest() {
     version: pyIntConst(poemFitTrainerSrc, 'REPORT_VERSION', 'train_poem_fit_head.py'),
   };
   const poemFitSubcommands = pySubcommands(poemFitTrainerSrc, 'train_poem_fit_head.py');
+  const adjustTrainerSrc = readRepo('studio/train_persona_adjust_head.py');
+  const adjustReportFormat = {
+    format: pyStringConst(adjustTrainerSrc, 'REPORT_FORMAT', 'train_persona_adjust_head.py'),
+    version: pyIntConst(adjustTrainerSrc, 'REPORT_VERSION', 'train_persona_adjust_head.py'),
+  };
   const restageRowKind = pyStringConst(restageTrainerSrc, 'RESTAGE_ROW_KIND', 'train_restage_head.py');
 
   // §5.2's sources: the plist template + the nightly script
@@ -612,6 +628,56 @@ export function buildHeadManifest() {
         gate: { minLabeledRows: FORECAST_MIN_LABELED_ROWS, minHeldOut: FORECAST_MIN_HELD_OUT },
         evidence:
           'dieOff earned in (1,167 rows, held-out Spearman 0.339505 ≥ 0.3); deadGround trained and not earned in (−0.055531); dishCost untrained (0 usable rows — its labels are null by design on headless corpora). The per-output states ride outputs[] above, from the report as it stands',
+      },
+    },
+    {
+      id: 'persona-adjust',
+      name: 'Per-persona stage-adjustment heads (#2362 slice 2 — LOIS discrete, DAVIS continuous)',
+      artifact: tasteArtifact(
+        'adjust',
+        '<taste dir>/adjust-heads/<persona>/v<n>.json — every shipped version’s entry artifact per persona, plus history.jsonl logging every attempt (the trainer’s store)',
+      ),
+      heads: { ids: ['lois', 'davis'], kinds: ['lois', 'davis'], headKind: XGB_HEAD_KIND },
+      features: [
+        ...loisAdjustFeatureNames(),
+        ...davisAdjustFeatureNames().filter((n) => !loisAdjustFeatureNames().includes(n)),
+      ],
+      featuresByPersona: { lois: loisAdjustFeatureNames(), davis: davisAdjustFeatureNames() },
+      featuresVersion: PERSONA_ADJUST_FEATURES_VERSION,
+      featuresSource:
+        "app/src/curator/personaAdjustFeatures.mjs — TWO universes, one per persona (featuresByPersona states each exactly), disjoint in their context domains (ruling 5: LOIS density / composition pressure / type crowding; DAVIS motion continuity / decay / shimmer); tasteHead.js validates each entry's head against its own persona's universe only, so a cross-domain head refuses the section",
+      rows: {
+        kind: PERSONA_ADJUST_ROW_KIND,
+        version: PERSONA_ADJUST_ROW_VERSION,
+        artifactFormat: pyStringConst(adjustTrainerSrc, 'ROWS_FORMAT', 'train_persona_adjust_head.py'),
+        source:
+          "the app's labeled-row contract (app/src/curator/tasteHead.js: personaAdjustRowFromAction / validatePersonaAdjustRow): one row per executed adjustment from slice 1's attributed action record (app/src/personas/personaActionRecord.mjs) joined to Matt's asserted ruling (kept → label 1, overridden → label 0); only live-true rows validate, and a row is never fabricated — no asserted ruling, no row",
+        state:
+          'zero labeled rows exist — the ruling join (kept vs overridden, ruling 2) has no extractor yet; slice 1 built the record it will join against. No rows artifact exists and none is fabricated',
+      },
+      train: {
+        trainer: 'studio/train_persona_adjust_head.py',
+        subcommand: 'train',
+        command:
+          'python3 studio/train_persona_adjust_head.py train --rows <persona-adjust-rows.json> --taste <taste.json> [--store <dir>] [--force] [--report <report.json>]',
+        reportFormat: adjustReportFormat,
+        selfcheck: 'studio/train_persona_adjust_head_selfcheck.py',
+        note: 'one independent pass per persona (ruling 1: separate fits, held-out scores, watermarks and store versions); the held-out split is by take (Q3), a first head ships only at held-out Spearman ≥ 0.3 and a challenger only on a strict beat (Q4). Retraining law: on new ruling corpora only, and every retrained artifact re-earns-in from scratch (the spec’s doctrine defaults)',
+      },
+      verify: [
+        {
+          command: 'node src/curator/personaAdjustHeads.selfcheck.mjs (from app/, via app/selfcheck.manifest)',
+          note: 'the readback is the app-side rails themselves: validateAdjustSection at the taste-file trust boundary + adjustHeadEarnedIn + rankPersonaAdjustments (the binding-order door), pinned by the suite — format, domain law, gate edges, gate-closed rules-order identity. The whole-taste verifier (verify_persona_heads) also covers the section, since validateTaste dispatches it',
+        },
+      ],
+      consumers: [
+        'app/src/curator/tasteHead.js (makePersonaAdjustScorer / rankPersonaAdjustments / personaAdjustGateState — rails only in this slice: nothing in the live app calls the ranker, and with the gate closed the ranker returns candidates in rules order untouched)',
+      ],
+      earnIn: {
+        state: 'no-artifact-on-disk',
+        gate: { minLabeledRows: ADJUST_MIN_LABELED_ROWS, ...spearmanGate },
+        evidence:
+          "no taste.json adjust section and no train report on disk in the repo — zero labeled rows exist (the ruling join is unbuilt), so both heads stand shut, each on its own gate (ruling 1), and persona behavior is exactly today's rules; no earn-in is claimed here",
       },
     },
   ];
