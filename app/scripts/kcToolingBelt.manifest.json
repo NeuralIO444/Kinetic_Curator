@@ -1412,6 +1412,40 @@
             }
           },
           {
+            "file": "app/scripts/kcPanelsHooks.manifest.json",
+            "kind": "generated-contract",
+            "role": null,
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcPanelsHooks.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcPanelsHooks.mjs",
+            "kind": "contract-generator",
+            "role": "kcPanelsHooks.mjs — the panels + window hooks contract generator",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcPanelsHooks.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcPanelsHooks.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "kcPanelsHooks.selfcheck.mjs — the drift selfcheck for the panels +",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
             "file": "app/scripts/kcProjectFormats.manifest.json",
             "kind": "generated-contract",
             "role": null,
@@ -1807,6 +1841,19 @@
             }
           },
           {
+            "file": "app/scripts/writeKcPanelsHooks.mjs",
+            "kind": "regenerate-script",
+            "role": "writeKcPanelsHooks.mjs — regenerate the panels + window hooks",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcPanelsHooks.selfcheck.mjs"
+              ],
+              "registered": false,
+              "via": "the selfcheck of the generator it regenerates"
+            }
+          },
+          {
             "file": "app/scripts/writeKcProjectFormats.mjs",
             "kind": "regenerate-script",
             "role": "writeKcProjectFormats.mjs — regenerate the project/recipe formats",
@@ -1915,10 +1962,11 @@
             }
           }
         ],
-        "fileCount": 59,
+        "fileCount": 63,
         "verify": {
           "selfchecks": [
             "app/scripts/kcKernelHosted.selfcheck.mjs",
+            "app/scripts/kcPanelsHooks.selfcheck.mjs",
             "app/scripts/kcProjectFormats.selfcheck.mjs",
             "app/scripts/kcRecordContracts.selfcheck.mjs",
             "app/scripts/kcRecordIndex.selfcheck.mjs",
