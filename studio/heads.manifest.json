@@ -29,6 +29,7 @@
       "poem-fit",
       "restage",
       "culture-forecast",
+      "persona-adjust",
       "persona-nightly"
     ],
     "heads": [
@@ -767,6 +768,110 @@
           },
           "evidence": "dieOff earned in (1,167 rows, held-out Spearman 0.339505 ≥ 0.3); deadGround trained and not earned in (−0.055531); dishCost untrained (0 usable rows — its labels are null by design on headless corpora). The per-output states ride outputs[] above, from the report as it stands"
         }
+      },
+      {
+        "id": "persona-adjust",
+        "name": "Per-persona stage-adjustment heads (#2362 slice 2 — LOIS discrete, DAVIS continuous)",
+        "artifact": {
+          "location": "the adapters data home (outside the repo)",
+          "file": "taste.json",
+          "section": "adjust",
+          "presentInRepo": false,
+          "format": "kc-taste",
+          "formatVersion": 1,
+          "store": "<taste dir>/adjust-heads/<persona>/v<n>.json — every shipped version’s entry artifact per persona, plus history.jsonl logging every attempt (the trainer’s store)"
+        },
+        "heads": {
+          "ids": [
+            "lois",
+            "davis"
+          ],
+          "kinds": [
+            "lois",
+            "davis"
+          ],
+          "headKind": "xgboost-trees"
+        },
+        "features": [
+          "parameter",
+          "family",
+          "direction",
+          "num.before",
+          "num.after",
+          "num.delta",
+          "num.absDelta",
+          "num.density",
+          "num.compositionPressure",
+          "num.typeCrowding",
+          "num.population",
+          "num.motionContinuity",
+          "num.decay",
+          "num.shimmer"
+        ],
+        "featuresByPersona": {
+          "lois": [
+            "parameter",
+            "family",
+            "direction",
+            "num.before",
+            "num.after",
+            "num.delta",
+            "num.absDelta",
+            "num.density",
+            "num.compositionPressure",
+            "num.typeCrowding",
+            "num.population"
+          ],
+          "davis": [
+            "parameter",
+            "family",
+            "direction",
+            "num.before",
+            "num.after",
+            "num.delta",
+            "num.absDelta",
+            "num.motionContinuity",
+            "num.decay",
+            "num.shimmer"
+          ]
+        },
+        "featuresVersion": 1,
+        "featuresSource": "app/src/curator/personaAdjustFeatures.mjs — TWO universes, one per persona (featuresByPersona states each exactly), disjoint in their context domains (ruling 5: LOIS density / composition pressure / type crowding; DAVIS motion continuity / decay / shimmer); tasteHead.js validates each entry's head against its own persona's universe only, so a cross-domain head refuses the section",
+        "rows": {
+          "kind": "kc-persona-adjust-row",
+          "version": 1,
+          "artifactFormat": "kc-persona-adjust-rows",
+          "source": "the app's labeled-row contract (app/src/curator/tasteHead.js: personaAdjustRowFromAction / validatePersonaAdjustRow): one row per executed adjustment from slice 1's attributed action record (app/src/personas/personaActionRecord.mjs) joined to Matt's asserted ruling (kept → label 1, overridden → label 0); only live-true rows validate, and a row is never fabricated — no asserted ruling, no row",
+          "state": "zero labeled rows exist — the ruling join (kept vs overridden, ruling 2) has no extractor yet; slice 1 built the record it will join against. No rows artifact exists and none is fabricated"
+        },
+        "train": {
+          "trainer": "studio/train_persona_adjust_head.py",
+          "subcommand": "train",
+          "command": "python3 studio/train_persona_adjust_head.py train --rows <persona-adjust-rows.json> --taste <taste.json> [--store <dir>] [--force] [--report <report.json>]",
+          "reportFormat": {
+            "format": "kc-persona-adjust-train-report",
+            "version": 1
+          },
+          "selfcheck": "studio/train_persona_adjust_head_selfcheck.py",
+          "note": "one independent pass per persona (ruling 1: separate fits, held-out scores, watermarks and store versions); the held-out split is by take (Q3), a first head ships only at held-out Spearman ≥ 0.3 and a challenger only on a strict beat (Q4). Retraining law: on new ruling corpora only, and every retrained artifact re-earns-in from scratch (the spec’s doctrine defaults)"
+        },
+        "verify": [
+          {
+            "command": "node src/curator/personaAdjustHeads.selfcheck.mjs (from app/, via app/selfcheck.manifest)",
+            "note": "the readback is the app-side rails themselves: validateAdjustSection at the taste-file trust boundary + adjustHeadEarnedIn + rankPersonaAdjustments (the binding-order door), pinned by the suite — format, domain law, gate edges, gate-closed rules-order identity. The whole-taste verifier (verify_persona_heads) also covers the section, since validateTaste dispatches it"
+          }
+        ],
+        "consumers": [
+          "app/src/curator/tasteHead.js (makePersonaAdjustScorer / rankPersonaAdjustments / personaAdjustGateState — rails only in this slice: nothing in the live app calls the ranker, and with the gate closed the ranker returns candidates in rules order untouched)"
+        ],
+        "earnIn": {
+          "state": "no-artifact-on-disk",
+          "gate": {
+            "minLabeledRows": 200,
+            "minHeldOut": 0.3
+          },
+          "evidence": "no taste.json adjust section and no train report on disk in the repo — zero labeled rows exist (the ruling join is unbuilt), so both heads stand shut, each on its own gate (ruling 1), and persona behavior is exactly today's rules; no earn-in is claimed here"
+        }
       }
     ],
     "nightly": {
@@ -899,7 +1004,8 @@
               "voice",
               "poem-fit",
               "restage",
-              "culture-forecast"
+              "culture-forecast",
+              "persona-adjust"
             ],
             "description": "the head to train"
           },
@@ -1008,7 +1114,8 @@
               "voice",
               "poem-fit",
               "restage",
-              "culture-forecast"
+              "culture-forecast",
+              "persona-adjust"
             ],
             "description": "the head to verify"
           }
