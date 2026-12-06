@@ -607,6 +607,7 @@ node scripts/kcTauriLoot.selfcheck.mjs
 node scripts/kcKernelHosted.selfcheck.mjs
 node scripts/kcToolingBelt.selfcheck.mjs
 node scripts/kcPanelsHooks.selfcheck.mjs
+node scripts/kcDocsBorderline.selfcheck.mjs
 node qa/report.selfcheck.mjs
 node qa/review.selfcheck.mjs
 node qa/board.selfcheck.mjs

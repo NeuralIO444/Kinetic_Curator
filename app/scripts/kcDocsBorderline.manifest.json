@@ -1,0 +1,795 @@
+{
+  "format": "kc-surface-contract/1",
+  "surface": {
+    "id": "kc-docs-borderline/1",
+    "version": 1,
+    "descriptionOnly": true,
+    "effect": "none — this contract indexes the prose law and describes the borderline set thinly; it grants nothing, schema-ifies no ruling, and no code path in the app reads it"
+  },
+  "discover": {
+    "capabilities": [
+      "docs-borderline.list",
+      "docs-borderline.entry"
+    ],
+    "commands": [],
+    "subSurfaces": [
+      {
+        "id": "documentation",
+        "entries": [
+          "agent-sop",
+          "agents-md",
+          "claude-md",
+          "gl-contract",
+          "k0-take-semantics",
+          "k1-resolver-seam",
+          "k2-culture-coupling",
+          "k3-swarm-costing",
+          "failure-history-schema",
+          "design-system",
+          "asset-categories",
+          "design-spec-library"
+        ]
+      },
+      {
+        "id": "borderline",
+        "entries": [
+          "midi-surface",
+          "dlc-pack-01",
+          "governor-instrument-face"
+        ]
+      }
+    ],
+    "sources": [
+      "app/scripts/kcDocsBorderline.mjs (generator — every fact is derived from the defining files themselves: the docs’ own titles, openings and stated versions, their counterparts in the tree, the MIDI directory census, the DLC pack JSON, never hand-listed beyond the inventory’s own naming of the normative set)",
+      "docs/design/contract-surface-inventory.md sections 8 and 9 (the family this contract covers)"
+    ],
+    "records": [
+      {
+        "id": "agent-sop",
+        "group": "documentation",
+        "file": "docs/AGENT_SOP.md",
+        "identification": {
+          "how": "a prose contract — the doc is the law’s text and this entry only points at it (inventory section 8: the contract points at the doc; the doc stays the law’s text)",
+          "stampShape": "absent — the doc carries no version; it is identified by its file and title"
+        },
+        "title": "KC-1 Agent SOP",
+        "opening": "How agents work on this repo. Read this before you touch anything.",
+        "lineCount": 102,
+        "version": null,
+        "governs": "the agent operating contract — lanes, merge rules, the publish ritual; the surface every agent reads first",
+        "executableCounterpart": null,
+        "verify": {
+          "selfchecks": [],
+          "note": "no executable counterpart stands in the tree — the prose is the whole contract, verified by reading it"
+        }
+      },
+      {
+        "id": "agents-md",
+        "group": "documentation",
+        "file": "AGENTS.md",
+        "identification": {
+          "how": "a prose contract — the doc is the law’s text and this entry only points at it (inventory section 8: the contract points at the doc; the doc stays the law’s text)",
+          "stampShape": "absent — the doc carries no version; it is identified by its file and title"
+        },
+        "title": "Agent contract — Kinetic Curator",
+        "opening": "> **SOP:** all agents follow [`docs/AGENT_SOP.md`](docs/AGENT_SOP.md) — roles, lanes, reporting, localhost review, merging. It wins if a chat prompt disagrees.",
+        "lineCount": 88,
+        "version": null,
+        "governs": "the repo-root agent contract — roles, the shipped-work ledger, PR rules; it names the SOP as the document that wins on disagreement",
+        "executableCounterpart": null,
+        "verify": {
+          "selfchecks": [],
+          "note": "no executable counterpart stands in the tree — the prose is the whole contract, verified by reading it"
+        }
+      },
+      {
+        "id": "claude-md",
+        "group": "documentation",
+        "file": "CLAUDE.md",
+        "identification": {
+          "how": "a prose contract — the doc is the law’s text and this entry only points at it (inventory section 8: the contract points at the doc; the doc stays the law’s text)",
+          "stampShape": "absent — the doc carries no version; it is identified by its file and title"
+        },
+        "title": "Claude — read this first",
+        "opening": "This repo's coding-agent contract is [`AGENTS.md`](AGENTS.md). The engine plan [`docs/archive/ENGINE_PLAN.md`](docs/archive/ENGINE_PLAN.md) is **closed** (spines A–G shipped — do not reopen or re-derive). The release ordering surface is [`docs/ROADMAP_V1.md`](docs/ROADMAP_V1.md) — Matt orders every stage; nothing there is assigned until he says so.",
+        "lineCount": 9,
+        "version": null,
+        "governs": "the Claude-facing pointer doc — it directs the reader to AGENTS.md as this repo’s coding-agent contract",
+        "executableCounterpart": null,
+        "verify": {
+          "selfchecks": [],
+          "note": "no executable counterpart stands in the tree — the prose is the whole contract, verified by reading it"
+        }
+      },
+      {
+        "id": "gl-contract",
+        "group": "documentation",
+        "file": "docs/GL_CONTRACT.md",
+        "identification": {
+          "how": "a prose contract — the doc is the law’s text and this entry only points at it (inventory section 8: the contract points at the doc; the doc stays the law’s text)",
+          "stampShape": "a version stated by the doc itself (in its prose, or as the version const of its executable counterpart) — stated here, never assigned by this contract"
+        },
+        "title": "GL Scene Contract (Phase 0, #186)",
+        "opening": "The exact data interface the WebGL backend consumes. This document is the",
+        "lineCount": 166,
+        "version": "1",
+        "governs": "the exact data interface the WebGL backend consumes — the normative spec for the scene contract",
+        "executableCounterpart": {
+          "file": "app/src/gl/sceneContract.js",
+          "versionConst": 1,
+          "selfcheck": "app/src/gl/sceneContract.selfcheck.mjs",
+          "selfcheckRegistered": true
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/gl/sceneContract.selfcheck.mjs"
+          ],
+          "note": "the executable counterpart’s own registered suite pins the implementation the doc specifies (where the counterpart has no sibling suite, the registered suites that name it are listed); the prose itself is verified by reading it"
+        }
+      },
+      {
+        "id": "k0-take-semantics",
+        "group": "documentation",
+        "file": "docs/K0_TAKE_SEMANTICS.md",
+        "identification": {
+          "how": "a prose contract — the doc is the law’s text and this entry only points at it (inventory section 8: the contract points at the doc; the doc stays the law’s text)",
+          "stampShape": "absent — the doc carries no version; it is identified by its file and title"
+        },
+        "title": "K0 — Take semantics under GPU simulation (spec)",
+        "opening": "**Status:** SPEC for Matt's rulings. No build, no code. Issue #2185; program #2180 (the Full WebGL engine program); kernel slices K1 #2186, K2 #2187, K3 #2188.",
+        "lineCount": 123,
+        "version": null,
+        "governs": "take semantics under GPU simulation — the semantics the step-3 take contract restates in the one format",
+        "executableCounterpart": null,
+        "verify": {
+          "selfchecks": [],
+          "note": "no executable counterpart stands in the tree — the prose is the whole contract, verified by reading it"
+        }
+      },
+      {
+        "id": "k1-resolver-seam",
+        "group": "documentation",
+        "file": "docs/K1_RESOLVER_SEAM.md",
+        "identification": {
+          "how": "a prose contract — the doc is the law’s text and this entry only points at it (inventory section 8: the contract points at the doc; the doc stays the law’s text)",
+          "stampShape": "absent — the doc carries no version; it is identified by its file and title"
+        },
+        "title": "K1 — the resolver seam for a GPU dish fluid",
+        "opening": "Status: **shipped OFF by default (slices 3a–4c, #2186); rulings below adopted 2026-11-15.** Section 4 records what actually landed and what did not. The text below is the original proposal. Follows K0 (`K0_TAKE_SEMANTICS.md`, ruled 2026-11-15) and K1 stage 1 (#2195: the GPU Gray-Scott kernel exists, wired to nothing, matches the JS kernel to float noise). Wiring it in crosses the K0 R3 decision seam, so this names every reader of the fluid and what each must become. Verified against main by grep, not memory.",
+        "lineCount": 52,
+        "version": null,
+        "governs": "the resolver seam for a GPU dish fluid — who reads the fluid and what each reader must become",
+        "executableCounterpart": null,
+        "verify": {
+          "selfchecks": [],
+          "note": "no executable counterpart stands in the tree — the prose is the whole contract, verified by reading it"
+        }
+      },
+      {
+        "id": "k2-culture-coupling",
+        "group": "documentation",
+        "file": "docs/K2_CULTURE_COUPLING.md",
+        "identification": {
+          "how": "a prose contract — the doc is the law’s text and this entry only points at it (inventory section 8: the contract points at the doc; the doc stays the law’s text)",
+          "stampShape": "absent — the doc carries no version; it is identified by its file and title"
+        },
+        "title": "K2 — culture ↔ fluid coupling in shader space",
+        "opening": "Status: slice 1 shipped (#2206, GPU culture kernel, parity-exact vs JS). Slice 2 design below.",
+        "lineCount": 28,
+        "version": null,
+        "governs": "culture ↔ fluid coupling in shader space",
+        "executableCounterpart": null,
+        "verify": {
+          "selfchecks": [],
+          "note": "no executable counterpart stands in the tree — the prose is the whole contract, verified by reading it"
+        }
+      },
+      {
+        "id": "k3-swarm-costing",
+        "group": "documentation",
+        "file": "docs/K3_SWARM_COSTING.md",
+        "identification": {
+          "how": "a prose contract — the doc is the law’s text and this entry only points at it (inventory section 8: the contract points at the doc; the doc stays the law’s text)",
+          "stampShape": "absent — the doc carries no version; it is identified by its file and title"
+        },
+        "title": "K3 — costing the GPU swarm (#2188)",
+        "opening": "Status: **costing pass for Matt's review** (no code). K3's own issue and K0 §K both say this comes before any build: the integration scheme, the neighbour search, the cap, and what happens to the three selfchecks K0 left for it. Facts below were read from `engine/particles.js` and K0, not remembered. Anything I could not measure here is marked **unmeasured**.",
+        "lineCount": 125,
+        "version": null,
+        "governs": "costing the GPU swarm — the integration scheme, neighbour search and cap, decided before any build",
+        "executableCounterpart": null,
+        "verify": {
+          "selfchecks": [],
+          "note": "no executable counterpart stands in the tree — the prose is the whole contract, verified by reading it"
+        }
+      },
+      {
+        "id": "failure-history-schema",
+        "group": "documentation",
+        "file": "docs/FAILURE_HISTORY_SCHEMA.md",
+        "identification": {
+          "how": "a prose contract — the doc is the law’s text and this entry only points at it (inventory section 8: the contract points at the doc; the doc stays the law’s text)",
+          "stampShape": "absent — the doc carries no version; it is identified by its file and title"
+        },
+        "title": "Sweep failure history — schema + guided fuzzing",
+        "opening": "**In plain language:** when the harness sweeps an effect's parameters and a",
+        "lineCount": 62,
+        "version": null,
+        "governs": "the sweep failure history schema — the record family’s one fully prose-documented member; its schema and validating writers live in the MLX modules named as the counterpart",
+        "executableCounterpart": {
+          "file": "app/src/gl/mlx/schemas.mjs",
+          "versionConst": null,
+          "selfcheck": null,
+          "selfcheckRegistered": false
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/gl/mlx/mlxExport.selfcheck.mjs"
+          ],
+          "note": "the executable counterpart’s own registered suite pins the implementation the doc specifies (where the counterpart has no sibling suite, the registered suites that name it are listed); the prose itself is verified by reading it"
+        }
+      },
+      {
+        "id": "design-system",
+        "group": "documentation",
+        "file": "docs/DESIGN_SYSTEM.md",
+        "identification": {
+          "how": "a prose contract — the doc is the law’s text and this entry only points at it (inventory section 8: the contract points at the doc; the doc stays the law’s text)",
+          "stampShape": "a version stated by the doc itself (in its prose, or as the version const of its executable counterpart) — stated here, never assigned by this contract"
+        },
+        "title": "KC-1 Design System — \"The Machine\"",
+        "opening": "**Version 1.0 · 2026-10-05.** One system for one instrument. Built for a dark room,",
+        "lineCount": 279,
+        "version": "1.0",
+        "governs": "the KC-1 design system — one system for one instrument: a dark room, a touchscreen, hands that should never look down",
+        "executableCounterpart": null,
+        "verify": {
+          "selfchecks": [],
+          "note": "no executable counterpart stands in the tree — the prose is the whole contract, verified by reading it"
+        }
+      },
+      {
+        "id": "asset-categories",
+        "group": "documentation",
+        "file": "ASSET_CATEGORIES.md",
+        "identification": {
+          "how": "a prose contract — the doc is the law’s text and this entry only points at it (inventory section 8: the contract points at the doc; the doc stays the law’s text)",
+          "stampShape": "absent — the doc carries no version; it is identified by its file and title"
+        },
+        "title": "KineticCurator Asset Categories",
+        "opening": "This document describes the visual asset categories used in the KineticCurator system. Categories are used to filter and weight assets during composition generation, enabling different aesthetic modes.",
+        "lineCount": 133,
+        "version": null,
+        "governs": "the visual asset categories used to filter and weight assets during composition generation",
+        "executableCounterpart": null,
+        "verify": {
+          "selfchecks": [],
+          "note": "no executable counterpart stands in the tree — the prose is the whole contract, verified by reading it"
+        }
+      },
+      {
+        "id": "design-spec-library",
+        "group": "documentation",
+        "definingDirectory": "docs/design",
+        "identification": {
+          "how": "the spec library this inventory itself joins — each spec is a prose document, indexed here by its own title; the library is identified by its directory and its files",
+          "stampShape": "absent — the library carries no version; each spec is identified by its file and title"
+        },
+        "docs": [
+          {
+            "file": "docs/design/00-index.md",
+            "title": "Deferred kernel upgrades — build order"
+          },
+          {
+            "file": "docs/design/canon-world-record-spec.md",
+            "title": "Canon — a world record: ground, ink, boil clock and finish that every style stands in (#2104)"
+          },
+          {
+            "file": "docs/design/casting-spec.md",
+            "title": "Casting — heroes, a lead and room on the KC-1 stage"
+          },
+          {
+            "file": "docs/design/chapter-voices-drafts-2107.md",
+            "title": "Chapter voices — drafts for techno, pixel and organic (#2107)"
+          },
+          {
+            "file": "docs/design/constructs-spec.md",
+            "title": "Constructs: new design shapes composed from simple shapes"
+          },
+          {
+            "file": "docs/design/contact-shadow.md",
+            "title": "Contact shadow: design (#1183, effect 2)"
+          },
+          {
+            "file": "docs/design/contract-surface-inventory.md",
+            "title": "Contract surface inventory — every surface the Astryx law will cover"
+          },
+          {
+            "file": "docs/design/creature-paint-drive-spec.md",
+            "title": "Creature PAINT and TEST DRIVE (spec)"
+          },
+          {
+            "file": "docs/design/creatures-spec.md",
+            "title": "Creatures: the as-built spec (Phases 3 and 4)"
+          },
+          {
+            "file": "docs/design/culture-phasing.md",
+            "title": "CULTURE — build phasing (2026-11-22)"
+          },
+          {
+            "file": "docs/design/deterministic-replay.md",
+            "title": "DESIGN (deferred) — Deterministic replay"
+          },
+          {
+            "file": "docs/design/dish-life-on-assets.md",
+            "title": "DISH LIFE on the assets — spec (#2152)"
+          },
+          {
+            "file": "docs/design/dish-spine-plan.md",
+            "title": "Phase 1 plan: the dish spine (#1353)"
+          },
+          {
+            "file": "docs/design/dish-strata-sketch.md",
+            "title": "The dish as source of truth: architecture sketch (#1183, dish spine step 5)"
+          },
+          {
+            "file": "docs/design/field-eval-loop-2026-10-31.md",
+            "title": "FIELD Eval Loop (pure functional core)"
+          },
+          {
+            "file": "docs/design/field-poets-spec-2026-10-31.md",
+            "title": "FIELD — Poetic Type System (KC-1)"
+          },
+          {
+            "file": "docs/design/figures-spec.md",
+            "title": "Figures — per-bone motion sources on one skeleton (Motion Core P7, #2119, step 2)"
+          },
+          {
+            "file": "docs/design/gait-spec.md",
+            "title": "GAIT — motion records for kineme (spec)"
+          },
+          {
+            "file": "docs/design/gpu-field-eval.md",
+            "title": "DESIGN (deferred) — GPU field evaluation"
+          },
+          {
+            "file": "docs/design/influences-plan.md",
+            "title": "Phase 4 plan: influences (#1356, #1145, #1173)"
+          },
+          {
+            "file": "docs/design/kineme-breakup-spec.md",
+            "title": "Kineme break-up — regions that leave home and come back (Motion Core P4, #2116, step 1)"
+          },
+          {
+            "file": "docs/design/kineme-phrases-spec.md",
+            "title": "Kineme phrases — motion sequenced on the bar (Motion Core P6, #2118, step 1)"
+          },
+          {
+            "file": "docs/design/kineme-stacking-spec.md",
+            "title": "Kineme stacking — a compound kineme of two kinds on one mark (#2117, Motion Core P5)"
+          },
+          {
+            "file": "docs/design/loot-folder.md",
+            "title": "Loot folder (#1479): research and build plan"
+          },
+          {
+            "file": "docs/design/motion-map.md",
+            "title": "Motion map (Motion Core P0, #2110)"
+          },
+          {
+            "file": "docs/design/one-force-seam.md",
+            "title": "One force seam — fields move the assets, nothing else is drawn (spec)"
+          },
+          {
+            "file": "docs/design/parked-directions.md",
+            "title": "Parked directions: clock, audio, replay, mind (reviewed against the repo)"
+          },
+          {
+            "file": "docs/design/pattern-dish-spec-2026-11-29.md",
+            "title": "PATTERN × dish — two-way interaction (#1796)"
+          },
+          {
+            "file": "docs/design/persona-adapters-spec.md",
+            "title": "PERSONA ADAPTERS — the band learns from Matt (spec draft)"
+          },
+          {
+            "file": "docs/design/persona-kernel-spec.md",
+            "title": "PERSONA KERNEL — one record for every persona (spec draft)"
+          },
+          {
+            "file": "docs/design/physics-creature-foundation-spec.md",
+            "title": "CULTURE — a physics-creature foundation for KC-1 (draft spec)"
+          },
+          {
+            "file": "docs/design/project-folders.md",
+            "title": "Projects as folders (#1567): research and build plan"
+          },
+          {
+            "file": "docs/design/raygun-headroom-2026-11-06.md",
+            "title": "RAY GUN HEADROOM — what else the illegible pole can be, and what a shared treatment engine means for the whole system"
+          },
+          {
+            "file": "docs/design/rebuild-spec.md",
+            "title": "Rebuilds — library marks rebuilt from simple shapes (`kc-rebuild/1`)"
+          },
+          {
+            "file": "docs/design/recipes-v3-spec.md",
+            "title": "RECIPES_V3 — scene recipe audit + upgrade spec"
+          },
+          {
+            "file": "docs/design/rust-core-expansion.md",
+            "title": "DESIGN (deferred) — Rust core expansion"
+          },
+          {
+            "file": "docs/design/soa-hot-paths.md",
+            "title": "DESIGN (deferred) — Struct-of-arrays hot paths"
+          },
+          {
+            "file": "docs/design/spectral-path.md",
+            "title": "The spectral path: how #1482 lands in this codebase"
+          },
+          {
+            "file": "docs/design/stage-reachability-audit-2026-11-30.md",
+            "title": "Stage reachability audit — creatures, beasts, constructs, type and the asset library (2026-11-30)"
+          },
+          {
+            "file": "docs/design/stage-strata-in-the-world.md",
+            "title": "Stage strata in the world (#2103)"
+          },
+          {
+            "file": "docs/design/strandbeest-epic-spec-2026-10-29.md",
+            "title": "The Strandbeest Epic — assembled graphic structures that walk their geometry"
+          },
+          {
+            "file": "docs/design/strandbeest-linkage-research-2026-10-29.md",
+            "title": "Strandbeest / Jansen Linkage — Research for the Creature Epic"
+          },
+          {
+            "file": "docs/design/strandbeest-substrate-audit-2026-10-29.md",
+            "title": "Strandbeest epic — code substrate audit (2026-10-29)"
+          },
+          {
+            "file": "docs/design/studio-assistant-spec-2026-11-09.md",
+            "title": "Studio Assistant — scoping note (Matt, 2026-11-09, voice)"
+          },
+          {
+            "file": "docs/design/topbar-legibility-spec-2026-11-09.md",
+            "title": "Top bar legibility — scoping note (Matt, 2026-11-09)"
+          },
+          {
+            "file": "docs/design/topbar-ux-map-2026-11-09.md",
+            "title": "Top-bar UX map — what the top buttons actually do (probed at main 6d37f9b0, 2026-11-09)"
+          },
+          {
+            "file": "docs/design/unified-style-database-audit-2026-11-09.md",
+            "title": "Unified style database — research + audit (2026-11-09)"
+          },
+          {
+            "file": "docs/design/wet-lab-plan.md",
+            "title": "Phase 3 plan: wet lab and hierarchy (#1355, #1206)"
+          },
+          {
+            "file": "docs/design/wetlab-deal-engines-spec.md",
+            "title": "WetLab — KINETIC and CURATOR as shared deal engines; auto-generate creatures (#2232)"
+          },
+          {
+            "file": "docs/design/wetlab-ladder-spec.md",
+            "title": "WetLab ladder: from shape to living rig (spec)"
+          },
+          {
+            "file": "docs/design/wire-starter-feeds.md",
+            "title": "The Wire — proposed starter feeds (P10, #2390)"
+          },
+          {
+            "file": "docs/design/worker-thread-kernel.md",
+            "title": "DESIGN (deferred) — Worker-thread kernel"
+          }
+        ],
+        "docCount": 52,
+        "subdirectoryFiles": [
+          "docs/design/assets-rebuild/score-complex.json"
+        ],
+        "subdirectoryFileCount": 1,
+        "verify": {
+          "selfchecks": [],
+          "note": "specs are verified by reading them and by the builds they govern; this contract’s own suite pins this census"
+        }
+      },
+      {
+        "id": "midi-surface",
+        "group": "borderline",
+        "definingDirectory": "app/src/midi",
+        "identification": {
+          "how": "an operator surface described thinly, as the inventory directs: banks + learn are typed data workflows over the mapping table; the hardware session itself is out of scope — no agent operates it and its state is a hardware session",
+          "stampShape": "absent — the MIDI modules carry no version; the surface is identified by its directory and modules",
+          "sessionScope": "out of scope — the live hardware session (devices, connection state) is not described; the data workflows (banks, the mapping table, learn, targets, status) are"
+        },
+        "modules": [
+          {
+            "file": "app/src/midi/banks.mjs",
+            "role": "banks.mjs — MIDI banks (#1720): named sets of bindings, one active at a time.",
+            "exports": [
+              "DEFAULT_BANK_NAME",
+              "MAX_BANKS",
+              "MAX_BANK_NAME",
+              "sanitizeBankName",
+              "sanitizeMidiBanks",
+              "sanitizeMidiActiveBank",
+              "activeBankMap",
+              "nextBankName",
+              "addBank",
+              "removeBank",
+              "renameBank",
+              "withBankMap",
+              "legendEntries"
+            ]
+          },
+          {
+            "file": "app/src/midi/engine.mjs",
+            "role": "engine.mjs — Web MIDI in, honest about every way it can fail (#617).",
+            "exports": [
+              "dispatchMidi",
+              "releaseHolds",
+              "createMidiEngine"
+            ]
+          },
+          {
+            "file": "app/src/midi/learn.mjs",
+            "role": "learn.mjs — #617 MIDI learn: the learn-as-mode (Ableton pattern). Pure.",
+            "exports": [
+              "createLearnState",
+              "armLearn",
+              "cancelLearn",
+              "learnMessage",
+              "isLearnArmed",
+              "learnPrompt",
+              "routeLearnMessage"
+            ]
+          },
+          {
+            "file": "app/src/midi/map.mjs",
+            "role": "map.mjs — the MIDI mapping table: sanitizer + binding edits (#617). Pure.",
+            "exports": [
+              "MAX_BINDINGS",
+              "canBind",
+              "sanitizeMidiMap",
+              "bindTarget",
+              "unbindTarget",
+              "keyFor"
+            ]
+          },
+          {
+            "file": "app/src/midi/message.mjs",
+            "role": "message.mjs — MIDI bytes → a tiny message (#617). Pure.",
+            "exports": [
+              "parseMidi",
+              "bindKey",
+              "isBindKey",
+              "describeKey"
+            ]
+          },
+          {
+            "file": "app/src/midi/status.mjs",
+            "role": "status.mjs — the one honest line the MIDI section shows (#617). Pure.",
+            "exports": [
+              "midiStatusView",
+              "describeMessage"
+            ]
+          },
+          {
+            "file": "app/src/midi/targets.mjs",
+            "role": "targets.mjs — what a MIDI control can drive (#617). The registry is the ONE list:",
+            "exports": [
+              "MIDI_TARGETS",
+              "getMidiTarget"
+            ]
+          }
+        ],
+        "moduleCount": 7,
+        "targets": {
+          "file": "app/src/midi/targets.mjs",
+          "ids": [
+            "evolve.toggle",
+            "seed.new",
+            "favorite.keep",
+            "taste.keep",
+            "taste.pass",
+            "phrase.reset",
+            "accum.swell",
+            "accum.clear",
+            "accum.freeze",
+            "voice.mix",
+            "evolve.interval",
+            "bank.next"
+          ],
+          "targetCount": 12
+        },
+        "verify": {
+          "selfchecks": [
+            {
+              "file": "app/src/midi/banks.selfcheck.mjs",
+              "registered": true
+            },
+            {
+              "file": "app/src/midi/midi.selfcheck.mjs",
+              "registered": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "dlc-pack-01",
+        "group": "borderline",
+        "definingDirectory": "dlc/pack-01-the-cuts",
+        "identification": {
+          "how": "a file format in embryo — one pack exists; described here on its own, as the inventory’s step-10 text directs thin descriptions for the borderline set (its section 9 note suggested describing it with the recipe formats when those migrated; step 5 has landed and the pack is carried here instead, stated so the deferral is visible rather than silent)",
+          "stampShape": "absent — the pack carries no version field; it is identified by its pack name and source issue"
+        },
+        "pack": {
+          "file": "dlc/pack-01-the-cuts/presets.json",
+          "name": "pack-01-the-cuts",
+          "sourceIssue": 311,
+          "schema": "COMPOSITION_PRESETS entry",
+          "presets": [
+            {
+              "id": "dripfield",
+              "name": "DRIP FIELD",
+              "group": "classic"
+            },
+            {
+              "id": "halftime-glitch",
+              "name": "HALFTIME GLITCH",
+              "group": "rendah"
+            },
+            {
+              "id": "eyearchipelago",
+              "name": "EYE ARCHIPELAGO",
+              "group": "classic"
+            },
+            {
+              "id": "meinesz-bloom",
+              "name": "MEINESZ BLOOM",
+              "group": "rendah"
+            },
+            {
+              "id": "knotgrid",
+              "name": "KNOT GRID",
+              "group": "classic"
+            },
+            {
+              "id": "bitshifter-chaos",
+              "name": "BITSHIFTER CHAOS",
+              "group": "ca"
+            },
+            {
+              "id": "ca-growth",
+              "name": "CA GROWTH",
+              "group": "ca"
+            },
+            {
+              "id": "orbit-influence",
+              "name": "ORBIT OF INFLUENCE",
+              "group": "davis"
+            },
+            {
+              "id": "first-contact-europa",
+              "name": "FIRST CONTACT ON EUROPA",
+              "group": "davis"
+            },
+            {
+              "id": "conamara-chaos",
+              "name": "CONAMARA CHAOS",
+              "group": "davis"
+            },
+            {
+              "id": "kiln-columns",
+              "name": "KILN COLUMNS",
+              "group": "classic"
+            },
+            {
+              "id": "vortex-rwb",
+              "name": "VORTEX RWB",
+              "group": "classic"
+            },
+            {
+              "id": "tidepool",
+              "name": "TIDEPOOL",
+              "group": "showcase"
+            }
+          ],
+          "presetCount": 13
+        },
+        "readme": {
+          "file": "dlc/pack-01-the-cuts/README.md",
+          "title": "Pack 01 — The Cuts"
+        },
+        "referencedBy": [],
+        "status": "data only — the pack directory states in its own README that it is not imported, referenced or wired into any app code; the referencedBy census above is derived from the tree, not from that claim",
+        "verify": {
+          "selfchecks": [],
+          "note": "no suite pins the pack — it is inert data; this contract’s own suite pins this census"
+        }
+      },
+      {
+        "id": "governor-instrument-face",
+        "group": "borderline",
+        "identification": {
+          "how": "a cross-reference, not a separate surface — inventory section 9: its persona face belongs to the persona program, its instrument face (cost tiers, shed behaviour) is described under the head-artifact and panel steps; \"Not a separate migration step — flagged so it isn’t double-counted or lost between the two\"",
+          "stampShape": "absent — no stamp is stated here because no new surface is described here"
+        },
+        "status": "described elsewhere — carried in this contract only as the cross-reference section 9 asks for, so the governor is neither double-counted nor lost",
+        "log": {
+          "file": "docs/GOVERNOR_LOG.md",
+          "title": "Governor event log + X-ray guide view"
+        },
+        "record": {
+          "file": "app/src/personas/governor.mjs"
+        },
+        "panels": {
+          "governorTune": {
+            "file": "app/src/panels/GovernorTunePanel.jsx",
+            "exists": true,
+            "inDevTabs": true
+          },
+          "governorXray": {
+            "file": "app/src/panels/GovernorXrayPanel.jsx",
+            "exists": true,
+            "inDevTabs": true
+          },
+          "describedBy": "the step-9 panels + window hooks contract (the DEV tab registry entry)"
+        },
+        "costTiers": {
+          "describedBy": "the step-4 head artifacts contract (the governor cost head)"
+        },
+        "verify": {
+          "selfchecks": [],
+          "note": "the cross-reference is pinned by this contract’s own suite; the faces themselves are pinned by the suites of the contracts named above"
+        }
+      }
+    ],
+    "deferred": []
+  },
+  "query": [
+    {
+      "name": "entries.list",
+      "input": {},
+      "output": {
+        "entries": "array of the family contract entries (documentation, then borderline)"
+      },
+      "failureModes": []
+    },
+    {
+      "name": "entry.get",
+      "input": {
+        "id": "string — an entry id"
+      },
+      "output": {
+        "entry": "the one contract entry"
+      },
+      "failureModes": [
+        "unknown id: no entry is returned"
+      ]
+    }
+  ],
+  "act": [
+    {
+      "name": "regenerate-docs-borderline",
+      "command": "node scripts/writeKcDocsBorderline.mjs",
+      "cwd": "app",
+      "input": {},
+      "output": {
+        "file": "scripts/kcDocsBorderline.manifest.json"
+      },
+      "effect": "rewrites the generated contract from the docs, the MIDI directory and the DLC pack",
+      "failureModes": [
+        "a defining file that no longer parses fails the regeneration loudly"
+      ]
+    }
+  ],
+  "verify": {
+    "readback": "re-running the generator reproduces the committed contract byte for byte; the drift selfcheck re-derives every census from the defining files independently",
+    "selfchecks": [
+      "scripts/kcDocsBorderline.selfcheck.mjs"
+    ]
+  }
+}

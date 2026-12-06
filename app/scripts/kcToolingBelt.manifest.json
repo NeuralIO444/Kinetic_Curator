@@ -1378,6 +1378,40 @@
             }
           },
           {
+            "file": "app/scripts/kcDocsBorderline.manifest.json",
+            "kind": "generated-contract",
+            "role": null,
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcDocsBorderline.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcDocsBorderline.mjs",
+            "kind": "contract-generator",
+            "role": "kcDocsBorderline.mjs — the documentation contracts + borderline set",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcDocsBorderline.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcDocsBorderline.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "kcDocsBorderline.selfcheck.mjs — the drift selfcheck for the",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
             "file": "app/scripts/kcKernelHosted.manifest.json",
             "kind": "generated-contract",
             "role": null,
@@ -1828,6 +1862,19 @@
             }
           },
           {
+            "file": "app/scripts/writeKcDocsBorderline.mjs",
+            "kind": "regenerate-script",
+            "role": "writeKcDocsBorderline.mjs — regenerate the documentation contracts +",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcDocsBorderline.selfcheck.mjs"
+              ],
+              "registered": false,
+              "via": "the selfcheck of the generator it regenerates"
+            }
+          },
+          {
             "file": "app/scripts/writeKcKernelHosted.mjs",
             "kind": "regenerate-script",
             "role": "writeKcKernelHosted.mjs — regenerate the kernel/WASM manifests +",
@@ -1962,9 +2009,10 @@
             }
           }
         ],
-        "fileCount": 63,
+        "fileCount": 67,
         "verify": {
           "selfchecks": [
+            "app/scripts/kcDocsBorderline.selfcheck.mjs",
             "app/scripts/kcKernelHosted.selfcheck.mjs",
             "app/scripts/kcPanelsHooks.selfcheck.mjs",
             "app/scripts/kcProjectFormats.selfcheck.mjs",
