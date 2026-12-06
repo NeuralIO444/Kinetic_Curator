@@ -1,59 +1,89 @@
-# STAGING REPORT — #2444 migration step 10: documentation contracts (§8) + borderline set (§9)
+# STAGING REPORT — #2444 step 11: the full-instrument pin (§10 step 11, closing step)
 
-Branch `feat/2444-m10-docs-borderline`, built on origin/main `758c3f87` (steps 1–9 all merged; step 9 is PR #2668). This is step 10 of the inventory's migration order, following the persona surface (#2461), agent UI (step 1), selfcheck system (step 2), take contract (step 3), head artifacts (step 4), the record family (step 5, three slices), Tauri/loot (step 6, PR #2665), kernel/hosted (step 7, PR #2666), the tooling belt (step 8, PR #2667) and panels/hooks (step 9, PR #2668). The parent issue (2444) stays open across the migration slices; the full-instrument pin (step 11) is where it completes. **Nothing about any document, the MIDI surface, or the DLC pack changes:** every file named is byte-untouched. Nothing in the live instrument imports the new generator (tooling + its selfcheck only). PR body line for the publisher: `No issue`.
+Scope, from `docs/design/contract-surface-inventory.md` §10, step 11, verbatim: "11. **The full-instrument pin (ruling 4, closing step).** As each step lands, that surface joins the manifest selfcheck; when steps 1–10 are in, the pin covers the instrument and a surface without a contract fails the build. This is not a separate build so much as the migration's definition of done — listed so it is planned, staffed and not left as a convention." And §0, on what a pin is: "every surface's contract is byte-pinned by its own selfcheck, so a change to any surface or its census fails the build until the contract is regenerated and reviewed."
 
-Provenance note: this slice was recovered by the coordinator. A first builder attempt (worktree `kc-2444-m10`) timed out with the work uncommitted and no report; a second builder stopped on a runtime execution-risk flag before touching anything. The coordinator audited the uncommitted files against the tree (generator imports, composed stamp, no-grant walk, registration placement), ported them onto current main, re-derived every artifact on the composed tree, and ran the full verification below firsthand. The audit found the ported generator and suite sound as written; the census numbers in this report are the coordinator's own runs.
-
-Note: this file replaces the previous slice's staging report (step 9's), which was tracked at the repo root on main — the same replacement every slice makes, flagged here so the reviewer sees it is deliberate.
-
-## Scope — §8 + §9 only, the prose law and the borderline set
-
-Step 10 reads: "Documentation contracts (§8) + borderline set (§9). An index over the prose law, and thin descriptions (or explicit exclusions, e.g. the fossil `apply-*` scripts) for MIDI and DLC packs. Last because the prose churns with every ruling and the borderline calls deserve the format's mature form to judge against." This slice builds exactly that: **one contract with 15 entries** — 12 documentation entries (11 normative docs + the design-spec library) and 3 borderline entries (MIDI surface, DLC pack-01, the governor's instrument face as a cross-reference). Per §8's own migration note, the contract *points at* each doc — what it governs, its executable counterpart if any, its version where one exists — and does not schema-ify prose rulings. The full-instrument pin is step 11 — not this slice.
+This slice stacks on origin/main (steps 1–9 merged; step 10 is PR #2669, in QA/CI). It was built and verified twice: on this base, where the pin fails on exactly the one absence it exists to catch (step 10's contract, not yet landed), and on a composed scratch tree (step 10's branch + this slice, composed the way publication will compose it), where the pin passes in full. **When this slice merges, the migration is complete and the parent issue (2444) completes with it — the publisher's PR body will carry the closing line.**
 
 ## What was built
 
-- `app/scripts/kcDocsBorderline.mjs` — the generator. Imports the one format (`SURFACE_CONTRACT_FORMAT` from the persona manifest module, never re-typed) and `registeredSuites` from the record index. Every fact is derived from the defining files themselves: each doc's own title and stated version (in its prose, or as the version const of its executable counterpart), the design library's directory census, the MIDI directory's modules/targets/registered selfchecks, and the DLC pack's own `presets.json` + README.
-- `app/scripts/kcDocsBorderline.manifest.json` — the committed generated contract in the one format: surface stamp composed as `kc-docs-borderline` + version `1` (see the flagged call), `discover.records` (15 entries in 2 groups: `documentation` 12, `borderline` 3), Query (2) / Act (1 — regeneration itself) / Verify (this suite).
-- `app/scripts/writeKcDocsBorderline.mjs` — the regenerate script, homed with the other write scripts.
-- `app/scripts/kcDocsBorderline.selfcheck.mjs` — the 21-check drift pin (A format/composed-id + generator-imports pin + no-schema-literal pins · B byte-drift + determinism · C coverage: every census re-derived against its directory or defining file, the group partition, this suite registered and present in step 2's regenerated contract, **and all six on-base precedent artifacts regenerating byte-identical** · D doc facts re-derived — titles, stated versions, counterparts · E borderline facts — MIDI modules/targets/selfchecks, DLC pack contents and reference census, governor cross-reference targets · F contract minimum · G description-only: no-grant-key walk). Registered in `app/selfcheck.manifest` in the scripts/contract family block, immediately after `kcPanelsHooks.selfcheck.mjs`.
-- Regenerated mechanical consequences, committed with the slice: `app/scripts/selfcheckSystem.manifest.json` (step 2's contract; the system now counts **898 suites**, +1) and `app/scripts/kcToolingBelt.manifest.json` (step 8's contract — its app-scripts census grows by this slice's four files, 63 → **67 app scripts**; regenerated with its own write script and pinned by its own suite, which passes). All other precedent artifacts regenerate byte-identical; the record index does **not** regenerate — byte-identical by design (see the flagged call).
-- `app/.prettierignore` — one entry for the generated contract JSON, same treatment as the earlier slices' contracts.
+- `app/scripts/kcContractPin.mjs` — the pin's generator. It reads the inventory doc and the landed contracts and emits the family's completeness contract: one record per surface section the inventory names, each mapped to its contract(s), plus the reverse view (one entry per contract, the sections it covers). Its own surface in the family — the pin is a surface too, and describes itself like one.
+- `app/scripts/kcContractPin.manifest.json` — the generated contract (`kc-contract-pin/1`): 22 section records (21 covered, 1 excluded) and 14 contract entries (the family's 13 + this pin).
+- `app/scripts/writeKcContractPin.mjs` — the regenerate script, house shape.
+- `app/scripts/kcContractPin.selfcheck.mjs` — the pin suite, 21 checks, registered in `app/selfcheck.manifest` after step 10's suite. Registration mechanically regenerated step 2's contract (the suite joins its census: 898 → 899 suites on the composed tree) and step 8's tooling-belt contract (the app-scripts census counts the four new files: 67 → 71 on the composed tree); both regenerated artifacts are committed with the slice, as in every step before it. `.prettierignore` gains the generated manifest, house treatment.
 
-## Flagged call for QA — the surface stamp is composed, not a literal
+## The shape — a new small suite, not an extension of step 2's (flagged call)
 
-The same call the project-formats (step 5), tauri-loot (step 6), kernel-hosted (step 7), tooling-belt (step 8) and panels-hooks (step 9) slices made, for the same reason: a literal stamp in this generator would enter the record index census as a new schema, and the record contract's coverage pin would fail on a merged contract this slice has no authority to re-open. So the stamp is composed from a name const and a version const, the generator and selfcheck type no schema literal of any family anywhere, and this slice's selfcheck pins both halves. The consequence is stated plainly: the index census does not grow for this surface, the index JSON is byte-untouched, and the resolution is the follow-up already recorded in the goal's working files (`kc1-followups.md`), which covers this pattern for all six slices — not re-opened here.
+The brief allowed either shape. Extending step 2's selfcheck-system generator was considered and rejected on that surface's own law: its suite pins (check F2) that the generator imports exactly four modules and reads only the one suite list — the selfcheck system describes the selfcheck system. The pin is a different claim — a cross-surface completeness law over the inventory and thirteen contracts — so it is its own small surface in the established slice pattern, and step 2's contract joins the pin's census like every other. The cost is one more contract in the family; the gain is that no existing suite's stated reading rules had to bend.
 
-## Census (as generated, on this tree)
+## The derivation rule (stated in the generator, pinned by the suite)
 
-- **15 entries: 12 documentation + 3 borderline.**
-- **Normative docs (§8):** 11 entries — `docs/AGENT_SOP.md`, repo-root `AGENTS.md`, `CLAUDE.md`, `docs/GL_CONTRACT.md`, `docs/K0_TAKE_SEMANTICS.md`, `docs/K1_RESOLVER_SEAM.md`, `docs/K2_CULTURE_COUPLING.md`, `docs/K3_SWARM_COSTING.md`, `docs/FAILURE_HISTORY_SCHEMA.md`, `docs/DESIGN_SYSTEM.md`, repo-root `ASSET_CATEGORIES.md`. Each entry carries the doc's own title, what it governs, its executable counterpart where one exists (e.g. GL_CONTRACT ↔ `app/src/gl/sceneContract.js`), and its stamp shape: **absent** for nine docs (identified by file + title, as §8 states for AGENT_SOP by design) and **stated by the doc itself** for two (GL_CONTRACT, DESIGN_SYSTEM — in prose or as the counterpart's version const).
-- **Design-spec library (§8):** 1 entry over `docs/design/` — **52 spec documents** indexed by their own titles, plus the directory's subdirectory files counted separately.
-- **MIDI surface (§9, borderline):** described thinly, as the inventory directs — **7 modules** (`banks`, `engine`, `learn`, `map`, `message`, `status`, `targets`), the target-id table from `targets.mjs`, and its 2 registered selfchecks (`banks.selfcheck`, `midi.selfcheck`). The hardware session itself is out of scope, stated in the entry: no agent operates it and its state is a hardware session.
-- **DLC pack-01 (§9, borderline):** `dlc/pack-01-the-cuts/presets.json` — **13 presets**, schema stated as the COMPOSITION_PRESETS entry, source issue 311 named in the pack. Status stated as found: **data only** (see Differences).
-- **Governor instrument face (§9, borderline):** a **cross-reference entry, not a surface** — it points at the head-artifact contract (§5.1, step 4) and the panels contract (§6.1, step 9) where the instrument face is described, and at the persona program for the persona face. Entered so the surface is neither double-counted nor lost between the two programs, exactly as §9 flags.
+Nothing about the coverage is asserted; it is derived three ways and the three readings must agree:
 
-## Stamp-shape verdicts (per surface, derived)
+1. **Sections** are parsed from the inventory itself: every `### N.M` heading under parts 1–7, plus the part-level headings `## 8.` and `## 9.` — 22 sections. A new heading added to the inventory without a contract fails loudly (negative test B).
+2. **Step assignments** are parsed from §10's numbered steps' bold titles only (their `(§…)` references, intersected with the surface set — body-text references and §10 self-references never parse). §1.2 is assigned by §10's own header exception ("for everything except §1.2, in flight") to the persona-interface program. A covered section must be assigned; an assigned section must be covered by the mapping; the generator throws on any disagreement.
+3. **The stated mapping** (below) names, per section, the contract file, generator and drift suite. The ids the pin carries are read from the contract files themselves, never restated. As an independent second reading, the suite re-derives each contract's sections from its generator's own header comment and requires agreement with the mapping (the persona generator, whose header predates the inventory's numbering and declares no sections, is the one stated exception — asserted empty, so a future header edit there fails loudly rather than silently corroborating nothing).
 
-- **Normative docs — absent (9) / stated in prose (2).** No doc carries a machine-readable schema stamp; the contract states the identification (file + title, or the doc's own stated version) instead of inventing versions.
-- **Design library, MIDI, DLC — absent.** Identified by directory and files.
-- **This contract's own stamp — composed** (see the flagged call).
+The reverse direction is a census, not a list: the suite scans every JSON under `app/` and `studio/` for the one format stamp, and every source file for a suite importing the format constant, and requires both sets to equal the mapped sets plus this pin — an orphan contract (a file in the format that no surface claims) or an unregistered drift suite fails the build (negative test A).
 
-## Differences from the inventory
+## Coverage — every surface §1.1–§9
 
-The contract states the tree, never the inventory — and the §8/§9 sections are wrong or loose in four places:
+| Section | Step | Contract (file) |
+| --- | --- | --- |
+| §1.1 Agent UI registry and bridge | 1 | `app/src/agentUi/agentUi.manifest.json` |
+| §1.2 Persona manifest and surface | persona program (§10 header exception) | `app/src/personas/personaSurface.manifest.json` |
+| §1.3 MegaMind / Mind model surface | — | **excluded** (below) |
+| §2.1 The selfcheck system itself | 2 | `app/scripts/selfcheckSystem.manifest.json` |
+| §2.2 E2E (Playwright) | 8 | `app/scripts/kcToolingBelt.manifest.json` |
+| §2.3 The QA harness | 8 | `app/scripts/kcToolingBelt.manifest.json` |
+| §3.1 Take contract — `.kcperf` | 3 | `app/src/gl/take.manifest.json` |
+| §3.2 Project and recipe file formats | 5 | `app/scripts/kcProjectFormats.manifest.json` |
+| §3.3 The `kc-*` record family | 5 | `app/scripts/kcRecordIndex.manifest.json` + `app/scripts/kcRecordContracts.manifest.json` |
+| §4.1 Tauri command surface | 6 | `app/scripts/kcTauriLoot.manifest.json` |
+| §4.2 Kernel and WASM build manifests | 7 | `app/scripts/kcKernelHosted.manifest.json` |
+| §4.3 Hosted build (Vercel static) | 7 | `app/scripts/kcKernelHosted.manifest.json` |
+| §5.1 Head artifacts and the training pipeline | 4 | `studio/heads.manifest.json` |
+| §5.2 Persona nightly | 4 | `studio/heads.manifest.json` |
+| §6.1 Panels-as-units | 9 | `app/scripts/kcPanelsHooks.manifest.json` |
+| §6.2 Window hooks (test + debug surface) | 9 | `app/scripts/kcPanelsHooks.manifest.json` |
+| §7.1 App scripts | 8 | `app/scripts/kcToolingBelt.manifest.json` |
+| §7.2 Root scripts | 8 | `app/scripts/kcToolingBelt.manifest.json` |
+| §7.3 Studio CLIs (the Python belt) | 8 | `app/scripts/kcToolingBelt.manifest.json` |
+| §7.4 The loot pipeline modules | 6 | `app/scripts/kcTauriLoot.manifest.json` |
+| §8 Documentation contracts | 10 | `app/scripts/kcDocsBorderline.manifest.json` |
+| §9 Borderline | 10 | `app/scripts/kcDocsBorderline.manifest.json` |
 
-1. **§9's MIDI module list omits `engine.mjs`.** The inventory names banks, learn, map, message, targets, status + selfcheck; the directory holds **7 modules** — the six named plus `engine.mjs`, the module that runs the surface — and **2** registered selfchecks (banks + midi), not an undifferentiated "+ selfcheck".
-2. **§9 describes the DLC pack as "a file format an operator can author and the app can load".** In the tree the app does **not** load it: the pack's own README states it is not imported, referenced or wired into any app code, and the contract's referenced-by census (derived from the tree, not the README's claim) agrees. The pack is a format in embryo only — 13 presets of data with no loader. The contract states the data-only status.
-3. **§9 suggested the DLC pack be described "with the recipe formats (§3.2) when those migrate".** The recipe formats landed at step 5 and did not absorb the pack (its schema is the COMPOSITION_PRESETS entry, not a recipe schema), so — as §10's own step-10 sentence directs thin descriptions for the borderline set — the pack is described here on its own, with the §9 suggestion and its outcome both stated in the entry.
-4. **§9's governor paragraph says the instrument face "is described under §5.1/§6.1" — true, but nothing in either landed contract names the governor as the surface being described there** (the head contract describes the cost head; the panels contract describes GovernorTune/GovernorXray as components). Without this cross-reference the surface falls between the two programs exactly as §9 feared; the entry exists to close that gap without double-counting.
+Plus the pin itself (`app/scripts/kcContractPin.manifest.json`, role: pin, covers no section — it covers the family).
 
-## Verification (all run on this tree, by the coordinator)
+## §1.3 stands excluded — on record, not silent (flagged call)
 
-- **New drift selfcheck: 21/21**, standalone and in-manifest (`kcDocsBorderline selfcheck OK — 15 entries (11 normative docs, 52 design specs, 7 MIDI modules, 13 DLC presets, governor cross-referenced), byte-pinned to a fresh generation`).
-- **Precedent pins still green, standalone:** kcToolingBelt (25 checks; census updated to 67 app scripts by this slice's own files) · kcPanelsHooks (25) · kcKernelHosted (24) · kcTauriLoot (27) · kcProjectFormats (16) · kcRecordContracts (44 entries + 3 deferred) · kcRecordIndex (13) · selfcheckManifest (11) · takeManifest (11) · uiManifest (11) · personaManifest (11) · headManifest (11). **All write scripts were re-run: every precedent artifact regenerates byte-identical** except the two stated mechanical consequences (selfcheck-system + tooling-belt manifests).
-- **Lint:** 0 errors (11 warnings, all pre-existing in files this slice does not touch; none in the new files). **format:check: clean. Build:** succeeds.
-- **Full selfcheck sweep: 895 pass / 3 fail across all 898 suites** (continue-on-error manifest loop, durable records at `~/workspace/.sweep-m10r/results.txt` + `results2.txt`; run in two segments — a sandbox runtime restart killed the first segment's loop at suite 646 of 898, so the remainder was resumed from a 6-suite overlap into the second record; the union covers every suite with none unrecorded, and the overlap suites agree). The 3 failures are exactly the sandbox-environmental trio — `swarmWasm` (its rebuild gate needs cargo, absent here), `rollSafety` (browser harness), `accum` (its standing SIGABRT signature) — which the standing A/B record for this sandbox shows failing identically on clean main; they are not this slice's defects. `bgWhiteScene` and `pausedRecallPresent` both passed in-sweep this time. The new suite passes in-manifest as well as standalone.
+§1.3 (the MegaMind / Mind model surface) is assigned to **no** step in §10's migration order — verified three ways: it appears in no step's bold title, §10's header excepts only §1.2, and no landed contract's generator header declares it (the MegaMind mentions inside landed contracts are content, not coverage — the DEV panel's tab census, the persona program's surface). So the pin carries §1.3 as an explicit exclusion with its reason stated in the contract, and the exclusion is itself pinned: the generator throws if §1.3 ever gains a step assignment while excluded, and the suite fails if the excluded set is anything but this one section today. If a §1.3 contract is ever built, the pin goes red until the mapping is reconciled deliberately — the exclusion cannot quietly become a hole.
+
+## The composed stamp — seventh slice running (flagged call)
+
+This surface's stamp is composed of two constants, not a literal, so — like steps 5-final, 6, 7, 8, 9 and 10 before it — it stands outside step 5a's schema census. The suite additionally pins that neither of this slice's scanned sources matches that census's schema pattern, so the exclusion is verified, not assumed. The recorded follow-up stands (the census learns the composed-pair rule, or the literals get typed, as one deliberate slice); this closing slice covers the composed-stamp surfaces by their composed ids as they stand, per the brief.
+
+## Verification
+
+**On this base (steps 1–9 + this slice)** — the pin working as designed:
+
+- `kcContractPin` standalone: 17 of 21 checks pass; the 4 failures (C3, C4, C5, D1) trace to exactly one cause, stated in their output: step 10's contract (`kcDocsBorderline`) is absent from this base — its file, generator and suite missing, its suite unregistered, its carried id therefore null. Every other check — derivation, header corroboration for all 12 landed contracts, both reverse censuses, byte-identity of all 12 other artifacts — passes.
+- All precedent contract suites standalone pass: selfcheckManifest 11 · kcRecordIndex 13 · kcRecordContracts 14 · kcProjectFormats 16 · kcTauriLoot 27 · kcKernelHosted 24 · kcToolingBelt 25 (app-scripts census 67 on this base) · kcPanelsHooks 25 · uiManifest 11 · personaManifest 11 · takeManifest 11 · headManifest 11.
+- Lint: 0 errors (11 pre-existing warnings, none in this slice's files). format:check clean. Build succeeds.
+
+**On the composed tree (step 10's branch + this slice)** — the pin in its published shape:
+
+- `kcContractPin` standalone: **21/21 checks pass** — "22 sections (21 covered, 1 excluded), 14 contracts pinned, byte-pinned to a fresh generation."
+- Precedent spot-checks on the composed tree pass: kcDocsBorderline 29 · kcToolingBelt 25 (app-scripts census 71) · selfcheckManifest 11 (899 suites) · kcPanelsHooks 25.
+
+**Negative tests (composed tree)** — the pin fails when it should:
+
+- **A — a registration removed.** The `kcTauriLoot` line deleted from `app/selfcheck.manifest`: the suite fails 3 checks (B1 byte-drift — a fresh generation records the suite unregistered; C3 "drift suite not registered in the one list"; C7 collateral — the system and belt artifacts no longer match the changed list). Registration restored: suite passes in full.
+- **B — a phantom surface.** A `### 7.5 Phantom surface` heading inserted into the inventory: generation throws `inventory section 7.5 has no stated coverage mapping` and the suite exits 1 — a future surface added to the inventory without a contract fails loudly, by construction. Heading removed: suite passes in full.
+
+**Full sweep (this base):** 894 pass / 4 fail across all 898 suites (continue-on-error manifest loop; two segments — a sandbox runtime restart killed segment 1 at suite 834, resumed from a 6-suite overlap, union complete, overlap agrees; durable records `~/workspace/.sweep-m11/results.txt` + `results2.txt`). The 4 failures are the A/B-proven sandbox-environmental trio (swarmWasm, rollSafety, accum SIGABRT — identical signatures on clean main) plus this slice's own pin, failing in-sweep for the stated §8/§9 reason above. bgWhiteScene and pausedRecallPresent passed in-sweep.
+
+**Coordinator verification after rebase onto step 10's merge (the published tree):** the rebase conflicts were exactly the predicted mechanical ones (`app/selfcheck.manifest` auto-merged with the pin line after step 10's; `STAGING-REPORT.md` took this slice's; `app/.prettierignore` resolved as the union of both slices' entries; the two generated manifests regenerated). On the composed tree: the pin suite passes **21/21** in-manifest as well as standalone; kcDocsBorderline, kcToolingBelt (71 app scripts) and selfcheckManifest (899 suites) all pass; the three regenerated artifacts (pin, tooling-belt, selfcheck-system manifests) are committed with the slice. Lint 0 errors, format:check clean. **Full sweep on the composed tree: 895 pass / 4 fail across all 899 suites** (durable record `~/workspace/.sweep-m11r/results.txt`) — the environmental trio plus `bgWhiteScene` in-sweep only; bgWhiteScene passes standalone on this tree (11 groups, exit 0), the standing governor-sensitive signature. No other suite failed.
 
 ## Next level
 
-One migration step remains: step 11, the full-instrument pin — when it lands, a surface without a contract fails the build, and the parent issue (2444) completes. The judgment call a reviewer should carry forward remains the composed-stamp question — now shared by six slices (project formats, tauri/loot, kernel/hosted, tooling belt, panels/hooks, docs/borderline) with one recorded follow-up covering the pattern.
+The pin turns "every surface has a contract" from a migration outcome into a standing law: the next surface anyone adds to the inventory breaks the build until it has a contract, a generator and a registered drift suite — which is the whole point of ruling 4. Two follow-ons already on record: the composed-stamp census resolution (kc1-followups.md), and §1.3 — when MegaMind's surface is built, its contract lands by reconciling this pin's exclusion, in the open.
