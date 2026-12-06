@@ -1,0 +1,1610 @@
+{
+  "format": "kc-surface-contract/1",
+  "surface": {
+    "id": "kc-panels-hooks/1",
+    "version": 1,
+    "descriptionOnly": true,
+    "effect": "none — this contract indexes the panels as units and the window hooks as names; it grants nothing, restates no control description, and no code path in the app reads it"
+  },
+  "discover": {
+    "capabilities": [
+      "panels-hooks.list",
+      "panels-hooks.entry"
+    ],
+    "commands": [],
+    "subSurfaces": [
+      {
+        "id": "panels",
+        "entries": [
+          "panel-registry",
+          "dev-panel-tabs",
+          "panel-components"
+        ]
+      },
+      {
+        "id": "window-hooks",
+        "entries": [
+          "window-hooks"
+        ]
+      }
+    ],
+    "sources": [
+      "app/scripts/kcPanelsHooks.mjs (generator — every fact is derived from the two registries, the panels directory and a census of the hook names across app/src, never hand-listed)",
+      "docs/design/contract-surface-inventory.md sections 6.1 and 6.2 (the family this contract covers)"
+    ],
+    "records": [
+      {
+        "id": "panel-registry",
+        "group": "panels",
+        "definingFile": "app/src/composition/PanelRegistry.js",
+        "identification": {
+          "how": "a data registry in the app shell — panels are entries, not hard-coded imports; the Shell knows nothing about features and reachability is decided at read time by the zone reader below",
+          "stampShape": "absent — the registry carries no version field; it is identified by its entries"
+        },
+        "panels": [
+          {
+            "id": "canvas",
+            "title": "CANVAS",
+            "icon": "◆",
+            "component": "CanvasPanel",
+            "componentFile": "app/src/panels/CanvasPanel.jsx",
+            "lazy": false,
+            "zone": "primary",
+            "registeredVia": "registry literal"
+          },
+          {
+            "id": "assets",
+            "title": "ASSETS",
+            "icon": "◇",
+            "component": "AssetPoolPanel",
+            "componentFile": "app/src/panels/AssetPoolPanel.jsx",
+            "lazy": false,
+            "zone": "secondary",
+            "registeredVia": "registry literal"
+          },
+          {
+            "id": "build",
+            "title": "BUILD",
+            "icon": "■",
+            "component": "BuildPanel",
+            "componentFile": "app/src/panels/BuildPanel.jsx",
+            "lazy": false,
+            "zone": "secondary",
+            "registeredVia": "registry literal"
+          },
+          {
+            "id": "davis",
+            "title": "DIRECTORS",
+            "icon": "◎",
+            "component": "DavisPanel",
+            "componentFile": "app/src/panels/DavisPanel.jsx",
+            "lazy": false,
+            "zone": "secondary",
+            "registeredVia": "registry literal"
+          },
+          {
+            "id": "stimulus",
+            "title": "STIMULI",
+            "icon": "▸",
+            "component": "StimulusPanel",
+            "componentFile": "app/src/panels/StimulusPanel.jsx",
+            "lazy": false,
+            "zone": "secondary",
+            "registeredVia": "registry literal"
+          },
+          {
+            "id": "play",
+            "title": "PLAY",
+            "icon": "▶",
+            "component": "PlayPanel",
+            "componentFile": "app/src/panels/PlayPanel.jsx",
+            "lazy": false,
+            "zone": "secondary",
+            "registeredVia": "registry literal"
+          },
+          {
+            "id": "pipeline",
+            "title": "PIPELINE",
+            "icon": "⇌",
+            "component": "PipelinePanel",
+            "componentFile": "app/src/panels/PipelinePanel.jsx",
+            "lazy": false,
+            "zone": "secondary",
+            "registeredVia": "registry literal"
+          },
+          {
+            "id": "dev",
+            "title": "DEV",
+            "icon": "⬢",
+            "component": "DevPanel",
+            "componentFile": "app/src/panels/DevPanel.jsx",
+            "lazy": true,
+            "zone": "secondary",
+            "registeredVia": "push (runtime-gated)"
+          }
+        ],
+        "panelCount": 8,
+        "gate": {
+          "gatedPanel": "dev",
+          "availabilityFunction": "devPanelAvailable",
+          "terms": {
+            "devBuild": true,
+            "devModeOn": true
+          },
+          "devModeModule": "app/src/composition/devMode.mjs",
+          "zoneReader": {
+            "function": "panelsByZone",
+            "appliesDevGate": true
+          }
+        },
+        "controls": {
+          "describedBy": "app/src/agentUi/agentUi.manifest.json",
+          "note": "the controls inside these panels are described by the step-1 agent UI contract; this entry describes panels as units and points at that contract rather than restating control descriptions (the inventory section 6.1 instruction)"
+        },
+        "consumers": [
+          "app/src/components/BackendIndicator.jsx",
+          "app/src/composition/Shell.jsx",
+          "app/src/composition/devPanel.selfcheck.mjs",
+          "app/src/composition/panelGraph.selfcheck.mjs",
+          "app/src/data/helpCopy.selfcheck.mjs",
+          "app/src/data/labelCase.selfcheck.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/composition/devPanel.selfcheck.mjs",
+            "app/src/composition/panelGraph.selfcheck.mjs",
+            "app/src/data/helpCopy.selfcheck.mjs",
+            "app/src/data/labelCase.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "dev-panel-tabs",
+        "group": "panels",
+        "definingFile": "app/src/panels/devTabs.mjs",
+        "identification": {
+          "how": "the merged DEV panel’s tab registry — each entry a lazy() dynamic import, so each sub-panel loads as its own chunk only when its tab opens; reachable only through the registry’s gated dev registration",
+          "stampShape": "absent — the tab registry carries no version field; it is identified by its entries"
+        },
+        "tabs": [
+          {
+            "id": "xray",
+            "title": "X-RAY",
+            "icon": "◉",
+            "component": "GovernorXrayPanel",
+            "componentFile": "app/src/panels/GovernorXrayPanel.jsx",
+            "lazy": true
+          },
+          {
+            "id": "govtune",
+            "title": "GOV TUNE",
+            "icon": "◐",
+            "component": "GovernorTunePanel",
+            "componentFile": "app/src/panels/GovernorTunePanel.jsx",
+            "lazy": true
+          },
+          {
+            "id": "shaderlab",
+            "title": "SHADER LAB",
+            "icon": "◈",
+            "component": "ShaderLabPanel",
+            "componentFile": "app/src/panels/ShaderLabPanel.jsx",
+            "lazy": true
+          },
+          {
+            "id": "biology",
+            "title": "BIOLOGY",
+            "icon": "❋",
+            "component": "BiologyPanel",
+            "componentFile": "app/src/panels/BiologyPanel.jsx",
+            "lazy": true
+          },
+          {
+            "id": "units",
+            "title": "UNITS",
+            "icon": "✎",
+            "component": "UnitsPanel",
+            "componentFile": "app/src/panels/UnitsPanel.jsx",
+            "lazy": true
+          },
+          {
+            "id": "kernel",
+            "title": "KERNEL",
+            "icon": "▦",
+            "component": "KernelPanel",
+            "componentFile": "app/src/panels/KernelPanel.jsx",
+            "lazy": true
+          },
+          {
+            "id": "mind",
+            "title": "MIND",
+            "icon": "◌",
+            "component": "MindPanel",
+            "componentFile": "app/src/panels/MindPanel.jsx",
+            "lazy": true
+          },
+          {
+            "id": "census",
+            "title": "CENSUS",
+            "icon": "▤",
+            "component": "CensusPanel",
+            "componentFile": "app/src/panels/CensusPanel.jsx",
+            "lazy": true
+          },
+          {
+            "id": "taste",
+            "title": "TASTE",
+            "icon": "♣",
+            "component": "TasteTreePanel",
+            "componentFile": "app/src/panels/TasteTreePanel.jsx",
+            "lazy": true
+          },
+          {
+            "id": "shelf",
+            "title": "SHELF",
+            "icon": "▥",
+            "component": "ShelfDevPanel",
+            "componentFile": "app/src/panels/ShelfDevPanel.jsx",
+            "lazy": true
+          },
+          {
+            "id": "megamind",
+            "title": "MEGAMIND",
+            "icon": "⌬",
+            "component": "MegaMindPanel",
+            "componentFile": "app/src/panels/MegaMindPanel.jsx",
+            "lazy": true
+          },
+          {
+            "id": "personatune",
+            "title": "PERSONA TUNE",
+            "icon": "♠",
+            "component": "PersonaTunePanel",
+            "componentFile": "app/src/panels/PersonaTunePanel.jsx",
+            "lazy": true
+          },
+          {
+            "id": "heads",
+            "title": "HEADS",
+            "icon": "♟",
+            "component": "PersonaHeadsPanel",
+            "componentFile": "app/src/panels/PersonaHeadsPanel.jsx",
+            "lazy": true
+          }
+        ],
+        "tabCount": 13,
+        "host": "app/src/panels/DevPanel.jsx",
+        "exports": [
+          {
+            "name": "requestDevTab",
+            "kind": "function"
+          },
+          {
+            "name": "consumeDevTabRequest",
+            "kind": "function"
+          },
+          {
+            "name": "requestDevPanel",
+            "kind": "function"
+          },
+          {
+            "name": "onDevPanelRequest",
+            "kind": "function"
+          },
+          {
+            "name": "DEV_TABS",
+            "kind": "const"
+          },
+          {
+            "name": "devTabById",
+            "kind": "const"
+          }
+        ],
+        "requestChannel": {
+          "functions": [
+            "requestDevTab",
+            "consumeDevTabRequest",
+            "requestDevPanel",
+            "onDevPanelRequest"
+          ],
+          "how": "the pending-tab mechanism: a caller outside the Shell asks for the DEV panel at a tab; the Shell selects the panel and a mounted DevPanel consumes the pending request (derived from the module’s own exports — the request/consume/listen names)"
+        },
+        "consumers": [
+          "app/src/components/BackendIndicator.jsx",
+          "app/src/composition/Shell.jsx",
+          "app/src/composition/devPanel.selfcheck.mjs",
+          "app/src/composition/panelGraph.selfcheck.mjs",
+          "app/src/curator/backendIndicator.selfcheck.mjs",
+          "app/src/curator/megamindLink.selfcheck.mjs",
+          "app/src/curator/mindPresence.selfcheck.mjs",
+          "app/src/panels/DevPanel.jsx"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/composition/devPanel.selfcheck.mjs",
+            "app/src/composition/panelGraph.selfcheck.mjs",
+            "app/src/curator/backendIndicator.selfcheck.mjs",
+            "app/src/curator/megamindLink.selfcheck.mjs",
+            "app/src/curator/mindPresence.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "panel-components",
+        "group": "panels",
+        "definingDirectory": "app/src/panels",
+        "identification": {
+          "how": "the component files themselves, classified by membership in the two registries above: a top-level component is a registry panel, a DEV tab, or an unregistered component (strips, modals, overlays and hosted surfaces the registries do not name — each with its live importers, so nothing here is invisible)",
+          "stampShape": "absent — a directory census carries no version; it is identified by its files"
+        },
+        "topLevel": [
+          {
+            "file": "app/src/panels/AssetInspector.jsx",
+            "component": "AssetInspector",
+            "role": "unregistered component",
+            "registeredAs": null,
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/panels/AssetPoolPanel.jsx"
+            ]
+          },
+          {
+            "file": "app/src/panels/AssetPoolPanel.jsx",
+            "component": "AssetPoolPanel",
+            "role": "registry panel",
+            "registeredAs": "assets",
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/components/casingInCss.selfcheck.mjs",
+              "app/src/composition/PanelRegistry.js",
+              "app/src/curator/dishPins.selfcheck.mjs",
+              "app/src/engine/assetAttach.selfcheck.mjs",
+              "app/src/panels/assetPoolEmptyBulk.selfcheck.mjs",
+              "app/src/panels/loisLines.selfcheck.mjs",
+              "app/src/panels/wetLabDeal.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/AssetStudioModal.jsx",
+            "component": "AssetStudioModal",
+            "role": "unregistered component",
+            "registeredAs": null,
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/panels/AssetPoolPanel.jsx"
+            ]
+          },
+          {
+            "file": "app/src/panels/BiologyPanel.jsx",
+            "component": "BiologyPanel",
+            "role": "dev tab",
+            "registeredAs": "biology",
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/panels/devTabs.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/BuildPanel.jsx",
+            "component": "BuildPanel",
+            "role": "registry panel",
+            "registeredAs": "build",
+            "importers": [
+              "app/src/composition/PanelRegistry.js",
+              "app/src/data/taxonomy.selfcheck.mjs",
+              "app/src/panels/layout/chiaroscuro.selfcheck.mjs",
+              "app/src/panels/layout/foldInCensus.selfcheck.mjs",
+              "app/src/panels/layout/layerRows.selfcheck.mjs",
+              "app/src/panels/layout/lookLibraryRows.selfcheck.mjs",
+              "app/src/panels/layout/unlockTree.selfcheck.mjs",
+              "app/src/panels/loisLines.selfcheck.mjs",
+              "app/src/state/layoutPress.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/CanvasPanel.jsx",
+            "component": "CanvasPanel",
+            "role": "registry panel",
+            "registeredAs": "canvas",
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/components/casingInCss.selfcheck.mjs",
+              "app/src/composition/PanelRegistry.js",
+              "app/src/composition/eventRegistry.js",
+              "app/src/curator/dishPins.selfcheck.mjs",
+              "app/src/gl/gestureRecord.selfcheck.mjs",
+              "app/src/gl/playback.selfcheck.mjs",
+              "app/src/gl/routeRecord.selfcheck.mjs",
+              "app/src/panels/layout/foldInCensus.selfcheck.mjs",
+              "app/src/panels/loisLines.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/CensusPanel.jsx",
+            "component": "CensusPanel",
+            "role": "dev tab",
+            "registeredAs": "census",
+            "importers": [
+              "app/src/panels/devTabs.mjs",
+              "app/src/styles/truncationOverflow.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/DavisPanel.jsx",
+            "component": "DavisPanel",
+            "role": "registry panel",
+            "registeredAs": "davis",
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/components/colorTribes.selfcheck.mjs",
+              "app/src/composition/PanelRegistry.js",
+              "app/src/composition/eventRegistry.js",
+              "app/src/curator/davisSigil.selfcheck.mjs",
+              "app/src/curator/hybrid.selfcheck.mjs",
+              "app/src/curator/spawn.selfcheck.mjs",
+              "app/src/data/evolveProgress.selfcheck.mjs",
+              "app/src/data/helpCopy.selfcheck.mjs",
+              "app/src/data/taxonomy.selfcheck.mjs",
+              "app/src/midi/midi.selfcheck.mjs",
+              "app/src/panels/layout/foldInCensus.selfcheck.mjs",
+              "app/src/panels/loisLines.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/DevPanel.jsx",
+            "component": "DevPanel",
+            "role": "registry panel",
+            "registeredAs": "dev",
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/composition/PanelRegistry.js",
+              "app/src/composition/panelGraph.selfcheck.mjs",
+              "app/src/curator/backendIndicator.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/GovernorTunePanel.jsx",
+            "component": "GovernorTunePanel",
+            "role": "dev tab",
+            "registeredAs": "govtune",
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/panels/devTabs.mjs",
+              "app/src/state/governorThresholds.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/GovernorXrayPanel.jsx",
+            "component": "GovernorXrayPanel",
+            "role": "dev tab",
+            "registeredAs": "xray",
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/gl/governorXray.selfcheck.mjs",
+              "app/src/panels/devTabs.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/KernelPanel.jsx",
+            "component": "KernelPanel",
+            "role": "dev tab",
+            "registeredAs": "kernel",
+            "importers": [
+              "app/src/components/colorTribes.selfcheck.mjs",
+              "app/src/panels/devTabs.mjs",
+              "app/src/panels/kernelTiles.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/KitBar.jsx",
+            "component": "KitBar",
+            "role": "unregistered component",
+            "registeredAs": null,
+            "importers": [
+              "app/src/panels/AssetPoolPanel.jsx"
+            ]
+          },
+          {
+            "file": "app/src/panels/MegaMindPanel.jsx",
+            "component": "MegaMindPanel",
+            "role": "dev tab",
+            "registeredAs": "megamind",
+            "importers": [
+              "app/src/composition/panelGraph.selfcheck.mjs",
+              "app/src/curator/megamindLink.selfcheck.mjs",
+              "app/src/curator/megamindVision.selfcheck.mjs",
+              "app/src/panels/devTabs.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/MindPanel.jsx",
+            "component": "MindPanel",
+            "role": "dev tab",
+            "registeredAs": "mind",
+            "importers": [
+              "app/src/curator/mindPresence.selfcheck.mjs",
+              "app/src/curator/storyLive.selfcheck.mjs",
+              "app/src/panels/devTabs.mjs",
+              "app/src/styles/truncationOverflow.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/PersonaHeadsPanel.jsx",
+            "component": "PersonaHeadsPanel",
+            "role": "dev tab",
+            "registeredAs": "heads",
+            "importers": [
+              "app/src/curator/queenDeniability.selfcheck.mjs",
+              "app/src/panels/devTabs.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/PersonaTunePanel.jsx",
+            "component": "PersonaTunePanel",
+            "role": "dev tab",
+            "registeredAs": "personatune",
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/panels/devTabs.mjs",
+              "app/src/personas/devSwitches.selfcheck.mjs",
+              "app/src/styles/truncationOverflow.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/PipelinePanel.jsx",
+            "component": "PipelinePanel",
+            "role": "registry panel",
+            "registeredAs": "pipeline",
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/composition/PanelRegistry.js",
+              "app/src/data/audioRoutes.selfcheck.mjs",
+              "app/src/gl/exportStill.selfcheck.mjs",
+              "app/src/loot/lootRun.selfcheck.mjs",
+              "app/src/midi/midi.selfcheck.mjs",
+              "app/src/panels/loisLines.selfcheck.mjs",
+              "app/src/project/projectFolderLive.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/PlayPanel.jsx",
+            "component": "PlayPanel",
+            "role": "registry panel",
+            "registeredAs": "play",
+            "importers": [
+              "app/src/composition/PanelRegistry.js",
+              "app/src/panels/loisLines.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/RegionPicker.jsx",
+            "component": "RegionPicker",
+            "role": "unregistered component",
+            "registeredAs": null,
+            "importers": [
+              "app/src/panels/AssetPoolPanel.jsx"
+            ]
+          },
+          {
+            "file": "app/src/panels/ShaderLabPanel.jsx",
+            "component": "ShaderLabPanel",
+            "role": "dev tab",
+            "registeredAs": "shaderlab",
+            "importers": [
+              "app/src/panels/devTabs.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/ShelfDevPanel.jsx",
+            "component": "ShelfDevPanel",
+            "role": "dev tab",
+            "registeredAs": "shelf",
+            "importers": [
+              "app/src/curator/shelfSamePlate.selfcheck.mjs",
+              "app/src/panels/devTabs.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/ShelfView.jsx",
+            "component": "ShelfView",
+            "role": "unregistered component",
+            "registeredAs": null,
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/panels/AssetPoolPanel.jsx",
+              "app/src/panels/shelfView.selfcheck.mjs",
+              "app/src/styles/truncationOverflow.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/SkeletonOverlay.jsx",
+            "component": "SkeletonOverlay",
+            "role": "unregistered component",
+            "registeredAs": null,
+            "importers": [
+              "app/src/panels/CanvasPanel.jsx"
+            ]
+          },
+          {
+            "file": "app/src/panels/StimulusPanel.jsx",
+            "component": "StimulusPanel",
+            "role": "registry panel",
+            "registeredAs": "stimulus",
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/composition/PanelRegistry.js",
+              "app/src/data/audioRoutes.selfcheck.mjs",
+              "app/src/data/feels.selfcheck.mjs",
+              "app/src/gl/routesStartEmpty.selfcheck.mjs",
+              "app/src/gl/spectrumLive.selfcheck.mjs",
+              "app/src/gl/spectrumMarks.selfcheck.mjs",
+              "app/src/hooks/motionMeterTap.selfcheck.mjs",
+              "app/src/panels/loisLines.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/TasteTreePanel.jsx",
+            "component": "TasteTreePanel",
+            "role": "dev tab",
+            "registeredAs": "taste",
+            "importers": [
+              "app/src/panels/devTabs.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/UnitsPanel.jsx",
+            "component": "UnitsPanel",
+            "role": "dev tab",
+            "registeredAs": "units",
+            "importers": [
+              "app/src/dev/unitMadeLine.selfcheck.mjs",
+              "app/src/panels/devTabs.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/WetLab.jsx",
+            "component": "WetLab",
+            "role": "unregistered component",
+            "registeredAs": null,
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/components/cultivate.selfcheck.mjs",
+              "app/src/components/strandBank.selfcheck.mjs",
+              "app/src/curator/typeExclusivity.selfcheck.mjs",
+              "app/src/engine/assetAttach.selfcheck.mjs",
+              "app/src/engine/creatureAssembler.selfcheck.mjs",
+              "app/src/panels/AssetPoolPanel.jsx",
+              "app/src/panels/layout/foldInCensus.selfcheck.mjs",
+              "app/src/panels/wetLab.selfcheck.mjs",
+              "app/src/panels/wetLabBeast.selfcheck.mjs",
+              "app/src/panels/wetLabDeal.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/WetLabBeastStrip.jsx",
+            "component": "WetLabBeastStrip",
+            "role": "unregistered component",
+            "registeredAs": null,
+            "importers": [
+              "app/src/panels/WetLab.jsx",
+              "app/src/panels/wetLabBeast.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/WetLabConstructStrip.jsx",
+            "component": "WetLabConstructStrip",
+            "role": "unregistered component",
+            "registeredAs": null,
+            "importers": [
+              "app/src/panels/WetLab.jsx"
+            ]
+          },
+          {
+            "file": "app/src/panels/WetLabDealStrip.jsx",
+            "component": "WetLabDealStrip",
+            "role": "unregistered component",
+            "registeredAs": null,
+            "importers": [
+              "app/src/engine/creatureAssembler.selfcheck.mjs",
+              "app/src/panels/WetLab.jsx",
+              "app/src/panels/wetLabDeal.selfcheck.mjs"
+            ]
+          },
+          {
+            "file": "app/src/panels/WetLabRungRail.jsx",
+            "component": "WetLabRungRail",
+            "role": "unregistered component",
+            "registeredAs": null,
+            "importers": [
+              "app/src/panels/WetLab.jsx"
+            ]
+          },
+          {
+            "file": "app/src/panels/WetLabShapeStrip.jsx",
+            "component": "WetLabShapeStrip",
+            "role": "unregistered component",
+            "registeredAs": null,
+            "importers": [
+              "app/src/panels/WetLab.jsx"
+            ]
+          }
+        ],
+        "topLevelCount": 33,
+        "subdirectories": [
+          {
+            "dir": "app/src/panels/build",
+            "files": [
+              "app/src/panels/build/BuildSection.jsx",
+              "app/src/panels/build/LayerStack.jsx",
+              "app/src/panels/build/MathEffectEditor.jsx",
+              "app/src/panels/build/MathSection.jsx",
+              "app/src/panels/build/PatternEditor.jsx",
+              "app/src/panels/build/te/ModeRow.jsx",
+              "app/src/panels/build/te/TeaMatrix.jsx",
+              "app/src/panels/build/te/ValueButton.jsx",
+              "app/src/panels/build/te/ValueDock.jsx",
+              "app/src/panels/build/te/editors.jsx"
+            ],
+            "fileCount": 10
+          },
+          {
+            "dir": "app/src/panels/davis",
+            "files": [
+              "app/src/panels/davis/BeatRouter.jsx",
+              "app/src/panels/davis/BehaveReadout.jsx",
+              "app/src/panels/davis/CandidateTray.jsx",
+              "app/src/panels/davis/EvolveControls.jsx",
+              "app/src/panels/davis/EvolveProgress.jsx",
+              "app/src/panels/davis/FavoritesList.jsx",
+              "app/src/panels/davis/MidiSection.jsx",
+              "app/src/panels/davis/MorphControls.jsx",
+              "app/src/panels/davis/PhraseControls.jsx",
+              "app/src/panels/davis/QueueTransport.jsx",
+              "app/src/panels/davis/VoiceTiles.jsx"
+            ],
+            "fileCount": 11
+          },
+          {
+            "dir": "app/src/panels/directors",
+            "files": [
+              "app/src/panels/directors/HornStrip.jsx",
+              "app/src/panels/directors/RoomCodec.jsx",
+              "app/src/panels/directors/RoomFaces.jsx"
+            ],
+            "fileCount": 3
+          },
+          {
+            "dir": "app/src/panels/layout",
+            "files": [
+              "app/src/panels/layout/AccumFamily.jsx",
+              "app/src/panels/layout/AppearanceSliders.jsx",
+              "app/src/panels/layout/ChapterCard.jsx",
+              "app/src/panels/layout/ChiaroscuroSection.jsx",
+              "app/src/panels/layout/ChipRows.jsx",
+              "app/src/panels/layout/CompositionTiles.jsx",
+              "app/src/panels/layout/CuratorBar.jsx",
+              "app/src/panels/layout/DiceRoller.jsx",
+              "app/src/panels/layout/HypeSliders.jsx",
+              "app/src/panels/layout/KineticButton.jsx",
+              "app/src/panels/layout/LayerRows.jsx",
+              "app/src/panels/layout/LayoutSliders.jsx",
+              "app/src/panels/layout/LookLibrarySection.jsx",
+              "app/src/panels/layout/MapRow.jsx",
+              "app/src/panels/layout/MaterialSliders.jsx",
+              "app/src/panels/layout/MixBar.jsx",
+              "app/src/panels/layout/MotionShelf.jsx",
+              "app/src/panels/layout/ShapesShelf.jsx",
+              "app/src/panels/layout/ShiftRows.jsx",
+              "app/src/panels/layout/StructureToggles.jsx",
+              "app/src/panels/layout/SunControls.jsx",
+              "app/src/panels/layout/SwarmSliders.jsx",
+              "app/src/panels/layout/UnlockTreeSection.jsx",
+              "app/src/panels/layout/VoicesShelf.jsx"
+            ],
+            "fileCount": 24
+          },
+          {
+            "dir": "app/src/panels/pipeline",
+            "files": [
+              "app/src/panels/pipeline/BatchEditionBlock.jsx",
+              "app/src/panels/pipeline/DataExportRow.jsx",
+              "app/src/panels/pipeline/DisplayBlock.jsx",
+              "app/src/panels/pipeline/LatestCapture.jsx",
+              "app/src/panels/pipeline/LoopCaptureBlock.jsx",
+              "app/src/panels/pipeline/LootRow.jsx",
+              "app/src/panels/pipeline/NativeLabBlock.jsx",
+              "app/src/panels/pipeline/ProjectFolderRow.jsx",
+              "app/src/panels/pipeline/RecipeRow.jsx",
+              "app/src/panels/pipeline/RenderFinalBlock.jsx",
+              "app/src/panels/pipeline/SetupBlock.jsx",
+              "app/src/panels/pipeline/SnapRecordRow.jsx",
+              "app/src/panels/pipeline/SnapshotGallery.jsx",
+              "app/src/panels/pipeline/StageBlock.jsx",
+              "app/src/panels/pipeline/StageView.jsx",
+              "app/src/panels/pipeline/ds.jsx"
+            ],
+            "fileCount": 16
+          },
+          {
+            "dir": "app/src/panels/stimulus",
+            "files": [
+              "app/src/panels/stimulus/FeelPicker.jsx",
+              "app/src/panels/stimulus/MeterHero.jsx",
+              "app/src/panels/stimulus/ModMatrix.jsx",
+              "app/src/panels/stimulus/MotionMeter.jsx",
+              "app/src/panels/stimulus/ReactivityControls.jsx",
+              "app/src/panels/stimulus/SourceControls.jsx",
+              "app/src/panels/stimulus/SpectrumMarks.jsx",
+              "app/src/panels/stimulus/SpectrumStrip.jsx"
+            ],
+            "fileCount": 8
+          }
+        ],
+        "subdirectoryFileCount": 72,
+        "totalJsx": 105,
+        "verify": {
+          "selfchecks": [
+            "app/src/panels/assetPool.selfcheck.mjs",
+            "app/src/panels/assetPoolEmptyBulk.selfcheck.mjs",
+            "app/src/panels/beastReadout.selfcheck.mjs",
+            "app/src/panels/build/blockStops.selfcheck.mjs",
+            "app/src/panels/build/layerRows.selfcheck.mjs",
+            "app/src/panels/build/patchOneLiner.selfcheck.mjs",
+            "app/src/panels/build/patternEditor.selfcheck.mjs",
+            "app/src/panels/build/strataSummary.selfcheck.mjs",
+            "app/src/panels/build/te/modeStops.selfcheck.mjs",
+            "app/src/panels/build/trackNumeral.selfcheck.mjs",
+            "app/src/panels/constructDeal.selfcheck.mjs",
+            "app/src/panels/constructSettle.selfcheck.mjs",
+            "app/src/panels/directors/hornStrip.selfcheck.mjs",
+            "app/src/panels/kernelTiles.selfcheck.mjs",
+            "app/src/panels/ladderPools.selfcheck.mjs",
+            "app/src/panels/layout/chiaroscuro.selfcheck.mjs",
+            "app/src/panels/layout/foldInCensus.selfcheck.mjs",
+            "app/src/panels/layout/kineticHeat.selfcheck.mjs",
+            "app/src/panels/layout/layerRows.selfcheck.mjs",
+            "app/src/panels/layout/lookLibraryRows.selfcheck.mjs",
+            "app/src/panels/layout/moreModes.selfcheck.mjs",
+            "app/src/panels/layout/shiftLayer.selfcheck.mjs",
+            "app/src/panels/layout/structureToggles.selfcheck.mjs",
+            "app/src/panels/layout/topbarLegibility.selfcheck.mjs",
+            "app/src/panels/layout/unlockTree.selfcheck.mjs",
+            "app/src/panels/loisLines.selfcheck.mjs",
+            "app/src/panels/pipeline/SnapshotGallery.selfcheck.mjs",
+            "app/src/panels/pipeline/bundleFile.selfcheck.mjs",
+            "app/src/panels/pipeline/latestCapture.selfcheck.mjs",
+            "app/src/panels/pipeline/nativeLab.selfcheck.mjs",
+            "app/src/panels/pipeline/paletteImportCopy.selfcheck.mjs",
+            "app/src/panels/pipeline/pipelineNotices.selfcheck.mjs",
+            "app/src/panels/pipeline/stageChannel.selfcheck.mjs",
+            "app/src/panels/pipeline/stageDisplays.selfcheck.mjs",
+            "app/src/panels/pipeline/stageMapping.selfcheck.mjs",
+            "app/src/panels/pipeline/stageTestPattern.selfcheck.mjs",
+            "app/src/panels/pipeline/thumbnail.selfcheck.mjs",
+            "app/src/panels/shapeDeal.selfcheck.mjs",
+            "app/src/panels/shapeShelf.selfcheck.mjs",
+            "app/src/panels/shelfView.selfcheck.mjs",
+            "app/src/panels/stimulus/modMatrixDepth.selfcheck.mjs",
+            "app/src/panels/stimulus/routeDepthExplain.selfcheck.mjs",
+            "app/src/panels/wetLab.selfcheck.mjs",
+            "app/src/panels/wetLabBeast.selfcheck.mjs",
+            "app/src/panels/wetLabDeal.selfcheck.mjs",
+            "app/src/panels/wetLabLadder.selfcheck.mjs"
+          ],
+          "note": "the registered suites that live in the panels directory — they pin the panels’ logic; this contract’s own suite pins this census"
+        }
+      },
+      {
+        "id": "window-hooks",
+        "group": "window-hooks",
+        "definingScope": "app/src (the hook census) + app/src/personas/devSwitches.mjs (the in-app DEV switch rows)",
+        "identification": {
+          "how": "informal by design — test/settle switches, feature-off switches, trace and tuning values, set from the console or by e2e init scripts and read live across the app; no registry exists, so this index is generated by census (names, readers, writers, test setters) from the sources themselves",
+          "stampShape": "absent — the hooks carry no version; each is identified by its name",
+          "pinning": "described, unpinned (inventory section 6.2): the hooks themselves stay free to change — several are deliberately ephemeral — and being listed here freezes nothing; the drift pin covers this description, not any hook’s behaviour"
+        },
+        "hooks": [
+          {
+            "name": "__KC_BAND",
+            "files": [
+              "app/src/App.jsx",
+              "app/src/curator/doctrineLayout.mjs",
+              "app/src/personas/band.selfcheck.mjs",
+              "app/src/personas/bandLive.js",
+              "app/src/personas/devSwitches.selfcheck.mjs"
+            ],
+            "liveReaders": [
+              "app/src/personas/bandLive.js"
+            ],
+            "appWriters": [
+              "app/src/personas/bandLive.js"
+            ],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/personas/band.selfcheck.mjs",
+              "app/src/personas/devSwitches.selfcheck.mjs"
+            ],
+            "e2eFiles": [
+              "app/e2e/dev-switches.spec.js"
+            ],
+            "devSwitchRow": "band",
+            "class": "dev-switch flag"
+          },
+          {
+            "name": "__KC_BEAST_ROAM",
+            "files": [
+              "app/src/engine/beastRoam.js",
+              "app/src/gl/sceneContract.js"
+            ],
+            "liveReaders": [
+              "app/src/gl/sceneContract.js"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "console flag/value"
+          },
+          {
+            "name": "__KC_BEAST_ROAM_OFF",
+            "files": [
+              "app/src/gl/sceneContract.js"
+            ],
+            "liveReaders": [
+              "app/src/gl/sceneContract.js"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "feature-off switch"
+          },
+          {
+            "name": "__KC_BEAST_TRACE",
+            "files": [
+              "app/src/engine/beastTrace.js",
+              "app/src/gl/sceneContract.js"
+            ],
+            "liveReaders": [
+              "app/src/gl/sceneContract.js"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "console flag/value"
+          },
+          {
+            "name": "__KC_BEAST_TRACE_OFF",
+            "files": [
+              "app/src/gl/sceneContract.js"
+            ],
+            "liveReaders": [
+              "app/src/gl/sceneContract.js"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "feature-off switch"
+          },
+          {
+            "name": "__KC_CREATURE_HERO_OFF",
+            "files": [
+              "app/src/engine/creatureRig.selfcheck.mjs",
+              "app/src/gl/sceneContract.js"
+            ],
+            "liveReaders": [
+              "app/src/gl/sceneContract.js"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/engine/creatureRig.selfcheck.mjs"
+            ],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "feature-off switch"
+          },
+          {
+            "name": "__KC_DAVIS_ROLE_OFF",
+            "files": [
+              "app/src/engine/creatureRole.selfcheck.mjs",
+              "app/src/gl/sceneContract.js"
+            ],
+            "liveReaders": [
+              "app/src/gl/sceneContract.js"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/engine/creatureRole.selfcheck.mjs"
+            ],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "feature-off switch"
+          },
+          {
+            "name": "__KC_DISH_LIFE",
+            "files": [
+              "app/src/gl/liveLoop.mjs",
+              "app/src/state/slices/globalSlice.js"
+            ],
+            "liveReaders": [
+              "app/src/gl/liveLoop.mjs"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "console flag/value"
+          },
+          {
+            "name": "__KC_DOCTRINE_LAYOUT",
+            "files": [
+              "app/src/curator/doctrineLayout.mjs",
+              "app/src/curator/doctrineLayout.selfcheck.mjs",
+              "app/src/curator/doctrineLayoutLive.js",
+              "app/src/personas/devSwitches.selfcheck.mjs"
+            ],
+            "liveReaders": [
+              "app/src/curator/doctrineLayoutLive.js"
+            ],
+            "appWriters": [
+              "app/src/curator/doctrineLayoutLive.js"
+            ],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/curator/doctrineLayout.selfcheck.mjs",
+              "app/src/personas/devSwitches.selfcheck.mjs"
+            ],
+            "e2eFiles": [
+              "app/e2e/dev-switches.spec.js"
+            ],
+            "devSwitchRow": "doctrineLayout",
+            "class": "dev-switch flag"
+          },
+          {
+            "name": "__KC_EXPOSE_STORE",
+            "files": [
+              "app/src/agentUi/uiBridge.mjs",
+              "app/src/components/cultivatePress.selfcheck.mjs",
+              "app/src/gl/accumFreezeClear.selfcheck.mjs",
+              "app/src/gl/bgWhiteScene.selfcheck.mjs",
+              "app/src/gl/liveLoop.dishFluid.selfcheck.mjs",
+              "app/src/gl/liveLoop.mjs",
+              "app/src/gl/pausedRecallPresent.selfcheck.mjs",
+              "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
+              "app/src/gl/quadLean.selfcheck.mjs",
+              "app/src/hooks/useMetroPulse.js",
+              "app/src/state/recipeFidelity.js",
+              "app/src/state/store.js",
+              "app/src/styles/truncationOverflow.selfcheck.mjs"
+            ],
+            "liveReaders": [
+              "app/src/gl/liveLoop.mjs",
+              "app/src/hooks/useMetroPulse.js",
+              "app/src/state/recipeFidelity.js",
+              "app/src/state/store.js"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/components/cultivatePress.selfcheck.mjs",
+              "app/src/gl/accumFreezeClear.selfcheck.mjs",
+              "app/src/gl/bgWhiteScene.selfcheck.mjs",
+              "app/src/gl/liveLoop.dishFluid.selfcheck.mjs",
+              "app/src/gl/pausedRecallPresent.selfcheck.mjs",
+              "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
+              "app/src/gl/quadLean.selfcheck.mjs",
+              "app/src/styles/truncationOverflow.selfcheck.mjs"
+            ],
+            "e2eFiles": [
+              "app/e2e/asset-kits.spec.js",
+              "app/e2e/asset-still.spec.js",
+              "app/e2e/beast-assemble.spec.js",
+              "app/e2e/beat-metro.spec.js",
+              "app/e2e/construct-on-stage.spec.js",
+              "app/e2e/earned-voices.spec.js",
+              "app/e2e/grain-render.spec.js",
+              "app/e2e/helpers/boot.js",
+              "app/e2e/hits-pill.spec.js",
+              "app/e2e/layer-rows.spec.js",
+              "app/e2e/layout-more.spec.js",
+              "app/e2e/pattern-blocks.spec.js",
+              "app/e2e/pattern-controls.spec.js",
+              "app/e2e/pattern-picture.spec.js",
+              "app/e2e/pattern-rewrite.spec.js",
+              "app/e2e/pattern-tides.spec.js",
+              "app/e2e/raygun-wear.spec.js",
+              "app/e2e/recipe-fidelity.spec.js",
+              "app/e2e/roll-scope.spec.js",
+              "app/e2e/room-codec.spec.js",
+              "app/e2e/slider-dialog.spec.js",
+              "app/e2e/stage-creature-figures.spec.js",
+              "app/e2e/taste-experimental.spec.js",
+              "app/e2e/treatment-bus.spec.js",
+              "app/e2e/wetlab-beast.spec.js",
+              "app/e2e/wetlab-construct.spec.js",
+              "app/e2e/wetlab-descriptors.spec.js",
+              "app/e2e/wetlab-kin.spec.js",
+              "app/e2e/wetlab-ladder-creatures.spec.js",
+              "app/e2e/wetlab-ladder-e2e.spec.js",
+              "app/e2e/wetlab-paint-genome.spec.js",
+              "app/e2e/wetlab-paint.spec.js",
+              "app/e2e/wetlab-rail.spec.js",
+              "app/e2e/wetlab-shape.spec.js"
+            ],
+            "devSwitchRow": null,
+            "class": "test switch"
+          },
+          {
+            "name": "__KC_FERROFLUID",
+            "files": [
+              "app/src/gl/liveLoop.dishFluid.selfcheck.mjs",
+              "app/src/gl/liveLoop.mjs"
+            ],
+            "liveReaders": [
+              "app/src/gl/liveLoop.mjs"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/gl/liveLoop.dishFluid.selfcheck.mjs"
+            ],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "console flag/value"
+          },
+          {
+            "name": "__KC_GOVERNOR_OFF",
+            "files": [
+              "app/src/components/cultivatePress.selfcheck.mjs",
+              "app/src/gl/accumFreezeClear.selfcheck.mjs",
+              "app/src/gl/bgWhiteScene.selfcheck.mjs",
+              "app/src/gl/liveLoop.mjs",
+              "app/src/gl/pausedRecallPresent.selfcheck.mjs",
+              "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
+              "app/src/gl/quadLean.selfcheck.mjs",
+              "app/src/hooks/usePerformanceGovernor.js",
+              "app/src/state/store.js",
+              "app/src/styles/truncationOverflow.selfcheck.mjs"
+            ],
+            "liveReaders": [
+              "app/src/hooks/usePerformanceGovernor.js"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/components/cultivatePress.selfcheck.mjs",
+              "app/src/gl/accumFreezeClear.selfcheck.mjs",
+              "app/src/gl/bgWhiteScene.selfcheck.mjs",
+              "app/src/gl/pausedRecallPresent.selfcheck.mjs",
+              "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
+              "app/src/gl/quadLean.selfcheck.mjs",
+              "app/src/styles/truncationOverflow.selfcheck.mjs"
+            ],
+            "e2eFiles": [
+              "app/e2e/cache-verify.spec.js",
+              "app/e2e/fx-editor-size.spec.js",
+              "app/e2e/fx-row-opens-editor.spec.js",
+              "app/e2e/room-codec.spec.js",
+              "app/e2e/topbar-expand.spec.js",
+              "app/e2e/wetlab-ladder-e2e.spec.js"
+            ],
+            "devSwitchRow": null,
+            "class": "test switch"
+          },
+          {
+            "name": "__KC_GPU_CONTACTS",
+            "files": [
+              "app/src/gl/gpuContactsHost.mjs",
+              "app/src/gl/gpuContactsHost.selfcheck.mjs",
+              "app/src/gl/liveLoop.mjs"
+            ],
+            "liveReaders": [
+              "app/src/gl/gpuContactsHost.mjs"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/gl/gpuContactsHost.selfcheck.mjs"
+            ],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "gpu backend flag"
+          },
+          {
+            "name": "__KC_GPU_CULTURE",
+            "files": [
+              "app/src/gl/liveLoop.mjs"
+            ],
+            "liveReaders": [
+              "app/src/gl/liveLoop.mjs"
+            ],
+            "appWriters": [
+              "app/src/gl/liveLoop.mjs"
+            ],
+            "stringNamedIn": [],
+            "selfcheckFiles": [],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "app-written flag"
+          },
+          {
+            "name": "__KC_GPU_FLUID",
+            "files": [
+              "app/src/gl/liveLoop.mjs"
+            ],
+            "liveReaders": [
+              "app/src/gl/liveLoop.mjs"
+            ],
+            "appWriters": [
+              "app/src/gl/liveLoop.mjs"
+            ],
+            "stringNamedIn": [],
+            "selfcheckFiles": [],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "app-written flag"
+          },
+          {
+            "name": "__KC_GPU_SWARM",
+            "files": [
+              "app/src/gl/gpuSwarmHost.mjs",
+              "app/src/gl/liveResolve.mjs",
+              "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs"
+            ],
+            "liveReaders": [
+              "app/src/gl/gpuSwarmHost.mjs"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs"
+            ],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "gpu backend flag"
+          },
+          {
+            "name": "__KC_GPU_SWARM_LIVE",
+            "files": [
+              "app/src/gl/gpuSwarmHost.mjs",
+              "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs"
+            ],
+            "liveReaders": [
+              "app/src/gl/gpuSwarmHost.mjs"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs"
+            ],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "gpu backend flag"
+          },
+          {
+            "name": "__KC_HOLD_X",
+            "files": [
+              "app/src/hooks/coldOpen.mjs"
+            ],
+            "liveReaders": [
+              "app/src/hooks/coldOpen.mjs"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [],
+            "e2eFiles": [
+              "app/e2e/topbar-expand.spec.js"
+            ],
+            "devSwitchRow": null,
+            "class": "test switch"
+          },
+          {
+            "name": "__KC_QUAD_LEAN_OFF",
+            "files": [
+              "app/src/gl/quadLean.selfcheck.mjs",
+              "app/src/gl/renderer.mjs"
+            ],
+            "liveReaders": [
+              "app/src/gl/renderer.mjs"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/gl/quadLean.selfcheck.mjs"
+            ],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "feature-off switch"
+          },
+          {
+            "name": "__KC_QUEEN_AUDIBLE",
+            "files": [
+              "app/src/curator/beatSynth.selfcheck.mjs",
+              "app/src/curator/beatSynthLive.js",
+              "app/src/curator/queenDeniability.selfcheck.mjs",
+              "app/src/personas/devSwitches.selfcheck.mjs"
+            ],
+            "liveReaders": [
+              "app/src/curator/beatSynthLive.js"
+            ],
+            "appWriters": [
+              "app/src/curator/beatSynthLive.js"
+            ],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/curator/beatSynth.selfcheck.mjs",
+              "app/src/curator/queenDeniability.selfcheck.mjs",
+              "app/src/personas/devSwitches.selfcheck.mjs"
+            ],
+            "e2eFiles": [
+              "app/e2e/dev-switches.spec.js"
+            ],
+            "devSwitchRow": "audible",
+            "class": "dev-switch flag"
+          },
+          {
+            "name": "__KC_QUEEN_AUDIBLE_TONE",
+            "files": [
+              "app/src/curator/beatSynth.mjs",
+              "app/src/curator/beatSynth.selfcheck.mjs",
+              "app/src/curator/beatSynthLive.js"
+            ],
+            "liveReaders": [],
+            "appWriters": [],
+            "stringNamedIn": [
+              "app/src/curator/beatSynthLive.js"
+            ],
+            "selfcheckFiles": [
+              "app/src/curator/beatSynth.selfcheck.mjs"
+            ],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "console flag/value"
+          },
+          {
+            "name": "__KC_QUEEN_AUDIBLE_VOLUME",
+            "files": [
+              "app/src/curator/beatSynth.mjs",
+              "app/src/curator/beatSynth.selfcheck.mjs",
+              "app/src/curator/beatSynthLive.js"
+            ],
+            "liveReaders": [],
+            "appWriters": [],
+            "stringNamedIn": [
+              "app/src/curator/beatSynthLive.js"
+            ],
+            "selfcheckFiles": [
+              "app/src/curator/beatSynth.selfcheck.mjs"
+            ],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "console flag/value"
+          },
+          {
+            "name": "__KC_TEST_SETTLE",
+            "files": [
+              "app/src/gl/liveLoop.mjs"
+            ],
+            "liveReaders": [
+              "app/src/gl/liveLoop.mjs"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [],
+            "e2eFiles": [
+              "app/e2e/fx-editor-size.spec.js",
+              "app/e2e/fx-row-opens-editor.spec.js",
+              "app/e2e/room-codec.spec.js",
+              "app/e2e/topbar-expand.spec.js",
+              "app/e2e/wetlab-ladder-e2e.spec.js"
+            ],
+            "devSwitchRow": null,
+            "class": "test switch"
+          },
+          {
+            "name": "__KC_UI__",
+            "files": [
+              "app/src/agentUi/uiBridge.mjs",
+              "app/src/agentUi/uiManifest.mjs",
+              "app/src/agentUi/uiManifest.selfcheck.mjs",
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/components/cultivatePress.selfcheck.mjs",
+              "app/src/gl/accumFreezeClear.selfcheck.mjs",
+              "app/src/gl/bgWhiteScene.selfcheck.mjs",
+              "app/src/gl/pausedRecallPresent.selfcheck.mjs",
+              "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
+              "app/src/styles/truncationOverflow.selfcheck.mjs"
+            ],
+            "liveReaders": [
+              "app/src/agentUi/uiManifest.mjs"
+            ],
+            "appWriters": [
+              "app/src/agentUi/uiBridge.mjs"
+            ],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/agentUi/uiManifest.selfcheck.mjs",
+              "app/src/components/cultivatePress.selfcheck.mjs",
+              "app/src/gl/accumFreezeClear.selfcheck.mjs",
+              "app/src/gl/bgWhiteScene.selfcheck.mjs",
+              "app/src/gl/pausedRecallPresent.selfcheck.mjs",
+              "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
+              "app/src/styles/truncationOverflow.selfcheck.mjs"
+            ],
+            "e2eFiles": [
+              "app/e2e/agent-stress.mjs"
+            ],
+            "devSwitchRow": null,
+            "class": "agent bridge"
+          },
+          {
+            "name": "__KC_WIRE",
+            "files": [
+              "app/src/personas/devSwitches.mjs",
+              "app/src/personas/devSwitches.selfcheck.mjs",
+              "app/src/personas/wireLive.js",
+              "app/src/personas/wireLive.selfcheck.mjs"
+            ],
+            "liveReaders": [
+              "app/src/personas/wireLive.js"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/personas/devSwitches.selfcheck.mjs",
+              "app/src/personas/wireLive.selfcheck.mjs"
+            ],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "console flag/value"
+          },
+          {
+            "name": "__KC_WIRE_FEEDS",
+            "files": [
+              "app/src/personas/wireLive.js",
+              "app/src/personas/wireLive.selfcheck.mjs"
+            ],
+            "liveReaders": [
+              "app/src/personas/wireLive.js"
+            ],
+            "appWriters": [],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/personas/wireLive.selfcheck.mjs"
+            ],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "console flag/value"
+          },
+          {
+            "name": "__KC_WIRE_PROBE",
+            "files": [
+              "app/src/personas/wireLive.js",
+              "app/src/personas/wireLive.selfcheck.mjs"
+            ],
+            "liveReaders": [],
+            "appWriters": [
+              "app/src/personas/wireLive.js"
+            ],
+            "stringNamedIn": [],
+            "selfcheckFiles": [
+              "app/src/personas/wireLive.selfcheck.mjs"
+            ],
+            "e2eFiles": [],
+            "devSwitchRow": null,
+            "class": "exposed probe"
+          }
+        ],
+        "hookCount": 27,
+        "devSwitches": {
+          "module": "app/src/personas/devSwitches.mjs",
+          "rows": [
+            {
+              "id": "band",
+              "label": "band",
+              "read": "bandOn",
+              "write": "setBandOn",
+              "module": "app/src/personas/bandLive.js",
+              "flag": "__KC_BAND"
+            },
+            {
+              "id": "doctrineLayout",
+              "label": "doctrine layout",
+              "read": "doctrineLayoutOn",
+              "write": "setDoctrineLayoutOn",
+              "module": "app/src/curator/doctrineLayoutLive.js",
+              "flag": "__KC_DOCTRINE_LAYOUT"
+            },
+            {
+              "id": "audible",
+              "label": "audible beats",
+              "read": "audibleOn",
+              "write": "setAudibleOn",
+              "module": "app/src/curator/beatSynthLive.js",
+              "flag": "__KC_QUEEN_AUDIBLE"
+            }
+          ],
+          "rowCount": 3,
+          "how": "each row is the console flag it stands for — the row reads the feature’s own reader and writes through the feature’s own setter, so the switch and the console can never disagree; the flag per row is derived as the one hook name the row’s module assigns"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/agentUi/uiManifest.selfcheck.mjs",
+            "app/src/components/cultivatePress.selfcheck.mjs",
+            "app/src/curator/beatSynth.selfcheck.mjs",
+            "app/src/curator/doctrineLayout.selfcheck.mjs",
+            "app/src/curator/queenDeniability.selfcheck.mjs",
+            "app/src/engine/creatureRig.selfcheck.mjs",
+            "app/src/engine/creatureRole.selfcheck.mjs",
+            "app/src/gl/accumFreezeClear.selfcheck.mjs",
+            "app/src/gl/bgWhiteScene.selfcheck.mjs",
+            "app/src/gl/gpuContactsHost.selfcheck.mjs",
+            "app/src/gl/liveLoop.dishFluid.selfcheck.mjs",
+            "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs",
+            "app/src/gl/pausedRecallPresent.selfcheck.mjs",
+            "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
+            "app/src/gl/quadLean.selfcheck.mjs",
+            "app/src/personas/band.selfcheck.mjs",
+            "app/src/personas/devSwitches.selfcheck.mjs",
+            "app/src/personas/wireLive.selfcheck.mjs",
+            "app/src/styles/truncationOverflow.selfcheck.mjs"
+          ],
+          "note": "the registered suites that mention at least one hook — they exercise the hooks they name; this contract’s own suite pins this census"
+        }
+      }
+    ],
+    "deferred": []
+  },
+  "query": [
+    {
+      "name": "entries.list",
+      "input": {},
+      "output": {
+        "entries": "array of the family contract entries (panels, then window hooks)"
+      },
+      "failureModes": []
+    },
+    {
+      "name": "entry.get",
+      "input": {
+        "id": "string — an entry id"
+      },
+      "output": {
+        "entry": "the one contract entry"
+      },
+      "failureModes": [
+        "unknown id: no entry is returned"
+      ]
+    }
+  ],
+  "act": [
+    {
+      "name": "regenerate-panels-hooks",
+      "command": "node scripts/writeKcPanelsHooks.mjs",
+      "cwd": "app",
+      "input": {},
+      "output": {
+        "file": "scripts/kcPanelsHooks.manifest.json"
+      },
+      "effect": "rewrites the generated contract from the registries, the panels directory and the hook census",
+      "failureModes": [
+        "a registry or module that no longer parses fails the regeneration loudly"
+      ]
+    }
+  ],
+  "verify": {
+    "readback": "re-running the generator reproduces the committed contract byte for byte; the drift selfcheck re-derives every census from the defining files independently",
+    "selfchecks": [
+      "scripts/kcPanelsHooks.selfcheck.mjs"
+    ]
+  }
+}

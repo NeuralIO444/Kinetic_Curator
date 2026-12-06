@@ -3755,8 +3755,8 @@
       },
       {
         "order": 603,
-        "command": "node scripts/kcToolingBelt.selfcheck.mjs",
-        "file": "scripts/kcToolingBelt.selfcheck.mjs",
+        "command": "node scripts/kcPanelsHooks.selfcheck.mjs",
+        "file": "scripts/kcPanelsHooks.selfcheck.mjs",
         "family": "scripts"
       },
       {
@@ -6210,7 +6210,7 @@
               "scripts/kcProjectFormats.selfcheck.mjs",
               "scripts/kcTauriLoot.selfcheck.mjs",
               "scripts/kcKernelHosted.selfcheck.mjs",
-              "scripts/kcToolingBelt.selfcheck.mjs",
+              "scripts/kcPanelsHooks.selfcheck.mjs",
               "qa/report.selfcheck.mjs",
               "qa/review.selfcheck.mjs",
               "qa/board.selfcheck.mjs",
