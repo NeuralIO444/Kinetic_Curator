@@ -73,7 +73,7 @@ This surface's stamp is composed of two constants, not a literal, so — like st
 **On the composed tree (step 10's branch + this slice)** — the pin in its published shape:
 
 - `kcContractPin` standalone: **21/21 checks pass** — "22 sections (21 covered, 1 excluded), 14 contracts pinned, byte-pinned to a fresh generation."
-- Precedent spot-checks on the composed tree pass: kcDocsBorderline 21 · kcToolingBelt 25 (app-scripts census 71) · selfcheckManifest 11 (899 suites) · kcPanelsHooks 25.
+- Precedent spot-checks on the composed tree pass: kcDocsBorderline 29 · kcToolingBelt 25 (app-scripts census 71) · selfcheckManifest 11 (899 suites) · kcPanelsHooks 25.
 
 **Negative tests (composed tree)** — the pin fails when it should:
 
