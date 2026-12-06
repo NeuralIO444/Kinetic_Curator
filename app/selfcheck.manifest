@@ -605,6 +605,7 @@ node scripts/kcRecordContracts.selfcheck.mjs
 node scripts/kcProjectFormats.selfcheck.mjs
 node scripts/kcTauriLoot.selfcheck.mjs
 node scripts/kcKernelHosted.selfcheck.mjs
+node scripts/kcToolingBelt.selfcheck.mjs
 node qa/report.selfcheck.mjs
 node qa/review.selfcheck.mjs
 node qa/board.selfcheck.mjs

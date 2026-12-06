@@ -1,0 +1,2315 @@
+{
+  "format": "kc-surface-contract/1",
+  "surface": {
+    "id": "kc-tooling-belt/1",
+    "version": 1,
+    "descriptionOnly": true,
+    "effect": "none — this contract indexes the offline tooling belt (the studio CLIs and render manifest, the QA harness, the e2e surface and the two script directories); it grants nothing and no code path in the app, the studio or the harness reads it"
+  },
+  "discover": {
+    "capabilities": [
+      "tooling-belt.list",
+      "tooling-belt.entry"
+    ],
+    "commands": [],
+    "subSurfaces": [
+      {
+        "id": "offline-studio",
+        "entries": [
+          "studio-clis"
+        ]
+      },
+      {
+        "id": "verification",
+        "entries": [
+          "qa-harness",
+          "e2e-index"
+        ]
+      },
+      {
+        "id": "script-belts",
+        "entries": [
+          "app-scripts",
+          "root-scripts"
+        ]
+      }
+    ],
+    "sources": [
+      "app/scripts/kcToolingBelt.mjs (generator — every fact is derived from the defining files themselves: argparse definitions, manifest record builders, package.json scripts, spec titles, directory listings and file headers, never hand-listed)",
+      "docs/design/contract-surface-inventory.md sections 7.3, 2.3, 2.2, 7.1 and 7.2 (the family this contract covers)"
+    ],
+    "records": [
+      {
+        "id": "studio-clis",
+        "group": "offline-studio",
+        "definingFiles": [
+          "studio/studio.py",
+          "studio/curator.py",
+          "studio/runlog.py",
+          "studio/render.mjs"
+        ],
+        "identification": {
+          "how": "the studio render manifest carries a numeric version field stamped from a const in the manifest module; the CLIs themselves carry no stamp and are identified by their files",
+          "stampShape": "numeric version field (the render manifest); absent (the CLIs)",
+          "renderManifestVersion": {
+            "constModule": "studio/runlog.py",
+            "constName": "MANIFEST_VERSION",
+            "value": 2,
+            "field": "manifest_version"
+          }
+        },
+        "clis": [
+          {
+            "file": "studio/studio.py",
+            "role": "Kinetic Curator studio CLI — headless render farm (issue #74 / #90).\"\"\"",
+            "subcommands": [
+              {
+                "name": "render",
+                "help": "one project -> one PNG"
+              },
+              {
+                "name": "batch",
+                "help": "N seeds -> PNG + JSON sidecar each"
+              },
+              {
+                "name": "video",
+                "help": "fixed-timestep frame sequence -> MP4"
+              },
+              {
+                "name": "verify",
+                "help": "re-render from a run manifest v2 and prove byte-identical output"
+              }
+            ]
+          },
+          {
+            "file": "studio/curator.py",
+            "role": "studio/curator.py — the Curator (issue #75, docs/BACKEND_V2_PLAN.md §3.B).",
+            "subcommands": [
+              {
+                "name": "embed",
+                "help": "SigLIP/MLX-embed every PNG under a folder -> .npz index"
+              },
+              {
+                "name": "label",
+                "help": "flip through the index in Preview, y/n"
+              },
+              {
+                "name": "sheet",
+                "help": "numbered contact sheets — label many at a glance"
+              },
+              {
+                "name": "apply-sheet",
+                "help": "index numbers off a contact sheet -> labels"
+              },
+              {
+                "name": "train",
+                "help": "linear probe on likes vs passes + held-out accuracy"
+              },
+              {
+                "name": "inspect",
+                "help": "#762: describe a taste.json in human terms"
+              },
+              {
+                "name": "rank",
+                "help": "score the index, print a diversified top-K"
+              },
+              {
+                "name": "similar",
+                "help": "more like this — nearest neighbours in embedding space"
+              },
+              {
+                "name": "selfcheck",
+                "help": "assert the selection logic (no model needed)"
+              }
+            ]
+          },
+          {
+            "file": "studio/print_still.sh",
+            "role": "Print still: render at Nx then down-filter to 1000x700.",
+            "wraps": "studio/studio.py render"
+          }
+        ],
+        "renderManifest": {
+          "module": "studio/runlog.py",
+          "writtenBy": "studio/studio.py",
+          "format": {
+            "fields": {
+              "names": [
+                "manifest_version",
+                "run_id",
+                "kind",
+                "started_at",
+                "ended_at",
+                "git",
+                "command",
+                "flags",
+                "inputs",
+                "render",
+                "device",
+                "editions",
+                "run_status",
+                "run_error",
+                "summary"
+              ],
+              "sources": [
+                "the keys of the dict start_manifest returns in studio/runlog.py (the manifest skeleton, sealed by finish_manifest)"
+              ]
+            },
+            "editionFields": {
+              "names": [
+                "path",
+                "seed",
+                "hash",
+                "input_hash",
+                "status",
+                "duration_s",
+                "device",
+                "git_sha",
+                "output",
+                "png",
+                "sidecar",
+                "error"
+              ],
+              "sources": [
+                "the keys of the dict edition_record returns in studio/runlog.py (one record per rendered edition)"
+              ]
+            },
+            "errorFields": {
+              "names": [
+                "class",
+                "message",
+                "fix",
+                "stderr_tail"
+              ],
+              "sources": [
+                "the keys of the dict error_record returns in studio/runlog.py (the manifest/sidecar shape for a failure)"
+              ]
+            },
+            "failureClasses": [
+              "user-error",
+              "degradable",
+              "transient",
+              "bug"
+            ],
+            "runlog": "each run also appends a .jsonl runlog under human terminal lines (the RunLog of the manifest module): the terminal stays human, the log underneath stays parseable"
+          },
+          "verify": {
+            "command": "studio.py verify",
+            "reader": "read_manifest_v2 (in the manifest module)",
+            "readerRules": {
+              "versionMustEqualTheConst": true,
+              "kindsAccepted": [
+                "batch",
+                "render"
+              ],
+              "effect": "verify re-renders the batch from the manifest and compares the per-edition output hashes the manifest records — byte-identical output or the run fails"
+            }
+          }
+        },
+        "renderer": {
+          "file": "studio/render.mjs",
+          "role": "studio/render.mjs — project JSON -> standalone SVG, offline.",
+          "status": "dev-only parity reference: the SVG export role is retired (shipped output is raster via the GPU readback path); resolveLayers in this module remains shared plumbing the GL path uses",
+          "consumers": [
+            "app/src/engine/glassBody.selfcheck.mjs",
+            "app/src/engine/plateBody.selfcheck.mjs",
+            "app/src/engine/stippleBody.selfcheck.mjs",
+            "app/src/engine/washBody.selfcheck.mjs",
+            "app/src/gl/accum.selfcheck.mjs",
+            "app/src/gl/accumStill.mjs",
+            "app/src/gl/candidate.mjs",
+            "app/src/gl/exportPool.selfcheck.mjs",
+            "app/src/gl/exportStill.mjs",
+            "app/src/gl/itemDistort.selfcheck.mjs",
+            "app/src/gl/parity/costBench.mjs",
+            "app/src/gl/parity/instanceStreams.ab.mjs",
+            "app/src/gl/parity/perf.mjs",
+            "app/src/gl/parity/reference.mjs",
+            "app/src/gl/phase6.selfcheck.mjs",
+            "app/src/gl/sceneContract.selfcheck.mjs",
+            "app/src/pattern/patternRender.selfcheck.mjs",
+            "app/src/poets/poemLife.selfcheck.mjs",
+            "app/src/poets/rayGunDistort.selfcheck.mjs",
+            "app/src/poets/rayGunGrit.selfcheck.mjs",
+            "app/src/state/allEraGolden.selfcheck.mjs",
+            "app/src/state/stageKineticDeal.selfcheck.mjs",
+            "studio/selfcheck.mjs"
+          ]
+        },
+        "verify": {
+          "selfchecks": [
+            {
+              "file": "studio/run_manifest_selfcheck.py",
+              "registered": false,
+              "proves": "Selfcheck for studio/runlog.py + the studio.py manifest/verify wiring."
+            },
+            {
+              "file": "studio/selfcheck.mjs",
+              "registered": false,
+              "proves": "studio/selfcheck.mjs — asserts the SVG emitter agrees with the kernel and"
+            }
+          ]
+        }
+      },
+      {
+        "id": "qa-harness",
+        "group": "verification",
+        "definingDirectory": "app/qa",
+        "identification": {
+          "how": "no stamp of any kind: the harness is identified by its directory, its npm commands and its README; its reports are unversioned HTML files",
+          "stampShape": "absent"
+        },
+        "commands": [
+          {
+            "npm": "qa",
+            "command": "node qa/run.mjs",
+            "module": "app/qa/run.mjs"
+          },
+          {
+            "npm": "review",
+            "command": "node qa/review.mjs",
+            "module": "app/qa/review.mjs"
+          },
+          {
+            "npm": "units",
+            "command": "node qa/units.mjs",
+            "module": "app/qa/units.mjs"
+          },
+          {
+            "npm": "trio",
+            "command": "node qa/trio.mjs",
+            "module": "app/qa/trio.mjs"
+          },
+          {
+            "npm": "board",
+            "command": "node qa/board.mjs",
+            "module": "app/qa/board.mjs"
+          },
+          {
+            "npm": "diff",
+            "command": "node qa/diff.mjs",
+            "module": "app/qa/diff.mjs"
+          }
+        ],
+        "modules": [
+          {
+            "file": "app/qa/board.mjs",
+            "kind": "module",
+            "role": "node qa/board.mjs [--serve [port]] [--open]",
+            "npmCommand": "board",
+            "verify": {
+              "selfchecks": [
+                "app/qa/board.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/qa/board.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "node qa/board.selfcheck.mjs — pure logic of the build board: status words,",
+            "npmCommand": null,
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/qa/diff.mjs",
+            "kind": "module",
+            "role": "qa/diff.mjs — before/after visual diff for a PR.",
+            "npmCommand": "diff",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/qa/lib.mjs",
+            "kind": "module",
+            "role": "qa/lib.mjs — the QA harness kit (see qa/README.md). Not part of the e2e gate.",
+            "npmCommand": null,
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/qa/pipelineReview.mjs",
+            "kind": "module",
+            "role": "Review page for the pipeline stack. Writes qa-report/, never public/.",
+            "npmCommand": null,
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/qa/png.mjs",
+            "kind": "module",
+            "role": "#704 — a dependency-free PNG reader, so a QA scenario can measure what the",
+            "npmCommand": null,
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/qa/report.mjs",
+            "kind": "module",
+            "role": "qa/report.mjs — pure HTML for the QA report (unit-tested in report.selfcheck.mjs).",
+            "npmCommand": null,
+            "verify": {
+              "selfchecks": [
+                "app/qa/report.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/qa/report.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "node qa/report.selfcheck.mjs — the report renderer escapes everything and marks failures.",
+            "npmCommand": null,
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/qa/review.mjs",
+            "kind": "module",
+            "role": "node qa/review.mjs <pr-number> [--no-qa] [--headed]",
+            "npmCommand": "review",
+            "verify": {
+              "selfchecks": [
+                "app/qa/review.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/qa/review.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "node qa/review.selfcheck.mjs — the review cockpit's pure helpers stay honest.",
+            "npmCommand": null,
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/qa/run.mjs",
+            "kind": "module",
+            "role": "node qa/run.mjs [scenario ...] [--headed] [--open]",
+            "npmCommand": "qa",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/qa/trio.mjs",
+            "kind": "module",
+            "role": "The iteration gate is three of each, not the full suite.",
+            "npmCommand": "trio",
+            "verify": {
+              "selfchecks": [
+                "app/qa/trio.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/qa/trio.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": null,
+            "npmCommand": null,
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/qa/units.mjs",
+            "kind": "module",
+            "role": "qa/units.mjs — run only the selfchecks a change can break.",
+            "npmCommand": "units",
+            "verify": {
+              "selfchecks": [
+                "app/qa/units.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/qa/units.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": null,
+            "npmCommand": null,
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          }
+        ],
+        "lanes": {
+          "file": "app/qa/lanes.json",
+          "role": "PR number to lane name overrides for the build board; an override wins over the board’s built-in issue-number rules",
+          "overrideCount": 0,
+          "overrides": [],
+          "helpCarried": true
+        },
+        "scenarios": [
+          {
+            "name": "chiaroscuro-mode",
+            "file": "app/qa/scenarios/chiaroscuro-mode.mjs",
+            "describe": "Boot into CHIAROSCURO (palette + preset) and measure the rendered plate: it has to stay dark."
+          },
+          {
+            "name": "fx-finish-grain-rgb",
+            "file": "app/qa/scenarios/fx-finish-grain-rgb.mjs",
+            "describe": "FX-4 Grain and FX-1 RGB Split armed one at a time; screenshots for lift vs wipe."
+          },
+          {
+            "name": "inject-mode",
+            "file": "app/qa/scenarios/inject-mode.mjs",
+            "describe": "Switch to INJECT, tap palette chips 1–4, screenshot across the MIX window — the field should dye first and the swarm should catch up on visibly different schedules."
+          },
+          {
+            "name": "morph-joiners",
+            "file": "app/qa/scenarios/morph-joiners.mjs",
+            "describe": "Drag COUNT up then down and screenshot across both transitions — arrivals should punch in (pop/wave), departures should slip out quietly."
+          },
+          {
+            "name": "morph-moves",
+            "file": "app/qa/scenarios/morph-moves.mjs",
+            "describe": "Click a MODE chip and screenshot the page across the item-morph transition — the picture should ripple (per-node moves), not blink."
+          },
+          {
+            "name": "palette-import",
+            "file": "app/qa/scenarios/palette-import.mjs",
+            "describe": "Import palette JSON files through ↑ PALETTES and read the toast (the message sits near the bottom of the PIPELINE panel)."
+          },
+          {
+            "name": "studio-load-failure",
+            "file": "app/qa/scenarios/studio-load-failure.mjs",
+            "describe": "Block the AssetStudioModal chunk, click NEW, then retry and reload."
+          },
+          {
+            "name": "upload-measure",
+            "file": "app/qa/scenarios/upload-measure.mjs",
+            "describe": "Run the live canvas animated for 60s and read the #533 upload-byte meter (bufferSubData bytes vs byte-diffed changed bytes)."
+          },
+          {
+            "name": "wash-mode",
+            "file": "app/qa/scenarios/wash-mode.mjs",
+            "describe": "Switch to WASH, tap palette chips 1–4, screenshot across the MIX window — the dye front should chase through the marks, nothing should scale or blink."
+          }
+        ],
+        "scenarioCount": 9,
+        "unitsData": [
+          {
+            "file": "app/qa/units/748-fx-look.json"
+          }
+        ],
+        "reports": {
+          "outputDirectory": "app/qa-report",
+          "gitignored": true,
+          "shapes": "unversioned, self-contained HTML pages rendered from the harness’s own result records (the report module is pure and unit-tested by its selfcheck); the scenario report carries a pass/fail per step plus screenshots, the review report adds CI status and the PR checklist, the diff report puts base and head screenshots side by side",
+          "renderer": {
+            "module": "app/qa/report.mjs",
+            "exports": [
+              "esc",
+              "renderReport"
+            ]
+          }
+        },
+        "docs": {
+          "file": "app/qa/README.md",
+          "role": "the harness’s invocation contracts live here"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/qa/board.selfcheck.mjs",
+            "app/qa/report.selfcheck.mjs",
+            "app/qa/review.selfcheck.mjs",
+            "app/qa/trio.selfcheck.mjs",
+            "app/qa/units.selfcheck.mjs"
+          ],
+          "note": "the harness is not part of the e2e gate and never blocks a PR (its README says so); its own modules are pinned by the selfchecks above"
+        }
+      },
+      {
+        "id": "e2e-index",
+        "group": "verification",
+        "definingDirectory": "app/e2e",
+        "identification": {
+          "how": "no stamp of any kind: the surface is the spec directory plus the Playwright config; a spec is identified by its file and the titles it declares",
+          "stampShape": "absent"
+        },
+        "config": {
+          "file": "app/playwright.config.js",
+          "testDir": "./e2e",
+          "timeoutMs": 60000,
+          "baseURL": "http://127.0.0.1:4173",
+          "trace": "on-first-retry",
+          "retriesOnCi": true,
+          "projects": [
+            {
+              "name": "app",
+              "testMatch": null,
+              "testIgnore": "(accum-recording|loop-capture|midi)\\.spec\\.js",
+              "dependencies": []
+            },
+            {
+              "name": "midi",
+              "testMatch": "midi\\.spec\\.js",
+              "testIgnore": null,
+              "dependencies": [
+                "app"
+              ]
+            },
+            {
+              "name": "rec-accum",
+              "testMatch": "accum-recording\\.spec\\.js",
+              "testIgnore": null,
+              "dependencies": [
+                "midi"
+              ]
+            },
+            {
+              "name": "rec-loop",
+              "testMatch": "loop-capture\\.spec\\.js",
+              "testIgnore": null,
+              "dependencies": [
+                "rec-accum"
+              ]
+            }
+          ]
+        },
+        "commands": [
+          {
+            "npm": "test:e2e",
+            "command": "playwright test"
+          },
+          {
+            "npm": "test:e2e:install",
+            "command": "playwright install chromium"
+          }
+        ],
+        "specs": [
+          {
+            "file": "app/e2e/accum-recording.spec.js",
+            "describes": [],
+            "tests": [
+              "REC WebM records the ACCUM trail buffer (fade differential)"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/asset-inspector.spec.js",
+            "describes": [],
+            "tests": [
+              "tag one asset, filter to it, bulk-tag three, reload: all still there",
+              "solo, rename and delete are in-page (no browser dialogs); phone width does not scroll sideways"
+            ],
+            "testCount": 2
+          },
+          {
+            "file": "app/e2e/asset-kits.spec.js",
+            "describes": [],
+            "tests": [
+              "Kanji + Big Shapes + Botanica: all three slots set, a roll deals only from their pools",
+              "save the active filters as a kit, then it is in the slots list; phone width does not scroll sideways"
+            ],
+            "testCount": 2
+          },
+          {
+            "file": "app/e2e/asset-still.spec.js",
+            "describes": [],
+            "tests": [
+              "only assets in use have a STILL toggle; it is 44px tall and flips the project",
+              "DUP sits next to STILL on a tile in use; nothing depends on hover; a tile that is off is only a picture",
+              "pinning marks the picture too (a red corner), so a scan of the grid sees what is held still"
+            ],
+            "testCount": 3
+          },
+          {
+            "file": "app/e2e/audio-sidecar.spec.js",
+            "describes": [],
+            "tests": [
+              "FILE source: sidecar status, refusal reasons, and drop"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/autosave-quarantine.spec.js",
+            "describes": [],
+            "tests": [
+              "unreadable autosave is quarantined, defaults boot, MasterBar says so",
+              "a good autosave still restores and shows no warning"
+            ],
+            "testCount": 2
+          },
+          {
+            "file": "app/e2e/beast-assemble.spec.js",
+            "describes": [],
+            "tests": [
+              "ASSEMBLE A BEAST banks a linkage tile, a second press banks a different one, and it stands on the stage",
+              "the beast button holds at phone width: no horizontal scroll"
+            ],
+            "testCount": 2
+          },
+          {
+            "file": "app/e2e/beat-metro.spec.js",
+            "describes": [],
+            "tests": [
+              "on by default: real attacks and a live dot with no audio; the pulse switch stops them and starts them again",
+              "the pulse follows the dialed tempo: the timer it asks for is 60000 / BPM (read from the request, not from wall time, which a starved runner cannot keep)"
+            ],
+            "testCount": 2
+          },
+          {
+            "file": "app/e2e/cache-verify.spec.js",
+            "describes": [],
+            "tests": [
+              "staged-eval cache does not swallow geometry edits"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/construct-on-stage.spec.js",
+            "describes": [],
+            "tests": [
+              "a banked construct, enabled alone, is placed on the stage"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/dev-switches.spec.js",
+            "describes": [],
+            "tests": [
+              "each DEV switch row flips exactly its own console flag, and back off"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/director-regroup.spec.js",
+            "describes": [],
+            "tests": [
+              "DIRECTORS: VOICES / GENERATE / PERFORM sections, controls intact, EVOLVE progress"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/dock-hit-area.spec.js",
+            "describes": [],
+            "tests": [
+              "value dock open: swarm HIGH segments stay clickable, editor stays usable"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/earned-voices.spec.js",
+            "describes": [],
+            "tests": [
+              "a keep after a run of rolls mints an earned voice with the roll count; a keep with no run mints nothing",
+              "the find carries the tracks: a PATTERN track on the page comes back when the voice is loaded",
+              "the tiles: a find replaces the starter, reads as a roll count, loads on tap, and never shows on the BUILD shelf"
+            ],
+            "testCount": 3
+          },
+          {
+            "file": "app/e2e/export-key.spec.js",
+            "describes": [],
+            "tests": [
+              "X exports the one file, E still evolves"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/fx-editor-size.spec.js",
+            "describes": [],
+            "tests": [
+              "the FX editor is as tall as its controls, and an empty layer offers an action"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/fx-row-opens-editor.spec.js",
+            "describes": [],
+            "tests": [
+              "FX block header tap opens the effect editor; controls stay independent"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/gl-chunks.spec.js",
+            "describes": [
+              "GLSL chunk library"
+            ],
+            "tests": [
+              "library audit is clean (pure, prefixed, versioned)",
+              "every chunk renders like the CPU reference"
+            ],
+            "testCount": 2
+          },
+          {
+            "file": "app/e2e/gl-context-loss.spec.js",
+            "describes": [
+              "WebGL context loss (#263)"
+            ],
+            "tests": [
+              "canvas recovers after lose/restore with a visible fault pill"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/grain-render.spec.js",
+            "describes": [],
+            "tests": [
+              "adding GRAIN to an FX layer does not hang or fault the live canvas"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/help-modal.spec.js",
+            "describes": [],
+            "tests": [
+              "the card is ~70% of a ${w}x${h} viewport, fits, and every row and tab is 44px",
+              "type scales up with the card",
+              "the card has no shadow, no radius and no inline style; the scrim keeps its blur",
+              "About: exact name, mailto email and https links, a photo, no emoji",
+              "the open paths still work: ? toggles, the settings button opens settings, Escape closes"
+            ],
+            "testCount": 5
+          },
+          {
+            "file": "app/e2e/hits-pill.spec.js",
+            "describes": [],
+            "tests": [
+              "F adds a pill: a name, not hex, and four bands (3 palette colours + heat)",
+              "duplicate makes a setlist copy and no new keep; delete removes the pill and leaves the keep",
+              "hover shows the card: full name, seed, age, band legend and the three secondary actions",
+              "the keyboard moves a hit: Alt+Right puts the cursor hit later in the setlist",
+              "a long setlist scrolls inside the HITS row: the page never grows wider than the window"
+            ],
+            "testCount": 5
+          },
+          {
+            "file": "app/e2e/kernel-webview-probe.spec.js",
+            "describes": [
+              "kernel worker webview probe (#1312)"
+            ],
+            "tests": [
+              "Worker + transferable Float32Array columns pass on WebKit (iPad emulation)"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/layer-rows.spec.js",
+            "describes": [],
+            "tests": [
+              "GROUND · EDGE · SHADOW · SNAP appear with a PATTERN layer below, and not before"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/layout-more.spec.js",
+            "describes": [],
+            "tests": [
+              "MORE ▸ opens the hidden layout modes, loads one by hand and lights for a hidden mode"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/loop-capture.spec.js",
+            "describes": [],
+            "tests": [
+              "RENDER MOVIE exports a fixed-length seamless-loop WebM"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/midi.spec.js",
+            "describes": [],
+            "tests": [
+              "MIDI: enable, pad, knob, hold, unplug",
+              "MIDI: a refused permission says so",
+              "MIDI: a browser without Web MIDI says so"
+            ],
+            "testCount": 3
+          },
+          {
+            "file": "app/e2e/palette-controls-fit.spec.js",
+            "describes": [],
+            "tests": [
+              "palette controls stay on-screen with long palette names at ${w}px"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/patch-diag-interval.spec.js",
+            "describes": [],
+            "tests": [
+              "re-renders do not restart the PATCH diag interval"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/patch-row-single.spec.js",
+            "describes": [],
+            "tests": [
+              "PATCH row stays disabled — one content track only"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/patch-row.spec.js",
+            "describes": [],
+            "tests": [
+              "PATCH is honestly unavailable with one content stratum"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/pattern-blocks.spec.js",
+            "describes": [],
+            "tests": [
+              "BLOCKS: the mode tile writes through, opens at density 10, DRIFT is disabled with the reason, SHUFFLE re-deals"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/pattern-controls.spec.js",
+            "describes": [],
+            "tests": [
+              "+ pattern adds a PT-1 track, opens its editor, and leaves the KC track active",
+              "mode tiles, density, mix, drift and SHUFFLE write through to the track",
+              "honest UI: grout and hero are disabled outside QUILT, with the reason, and a disabled row cannot move the value",
+              "target sizes hold (buttons 44px, detent cells at the mode-row size); removing the track closes the editor and keeps the KC track",
+              "the last KC track cannot be removed even with a pattern track present, and patterns spend no content slot",
+              "DROP: the toggle writes through, an armed SHUFFLE shows it and lands later; with DROP off it lands at once"
+            ],
+            "testCount": 6
+          },
+          {
+            "file": "app/e2e/pattern-picture.spec.js",
+            "describes": [],
+            "tests": [
+              "PICTURE: the mode tile writes through, opens at density 10, DRIFT and element motion stay live, SHUFFLE re-deals"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/pattern-rewrite.spec.js",
+            "describes": [],
+            "tests": [
+              "REWRITE: the mode tile writes through, opens at density 10, and element motion is disabled with the reason"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/pattern-tides.spec.js",
+            "describes": [],
+            "tests": [
+              "TIDES: the mode tile writes through, opens at density 10, and element motion is disabled with the reason"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/pattern-track.spec.js",
+            "describes": [],
+            "tests": [
+              "a PATTERN track draws in every mode, still and drifting, without faulting the renderer"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/poisoned-project.spec.js",
+            "describes": [],
+            "tests": [
+              "poisoned project loads without killing the canvas",
+              "hostile 200-layer project boots capped and keeps rendering"
+            ],
+            "testCount": 2
+          },
+          {
+            "file": "app/e2e/raygun-wear.spec.js",
+            "describes": [],
+            "tests": [
+              "CARSON and SHOT draw torn / xerox letters on the stage (${vp.name})"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/recipe-fidelity.spec.js",
+            "describes": [],
+            "tests": [
+              "a dressed scene copied as a link opens in a NEW browser context on the same frame 0"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/recipe-roundtrip.spec.js",
+            "describes": [
+              "readable recipes (#307)"
+            ],
+            "tests": [
+              "snapshot recipe copies as kc-recipe/3 and pastes back the exact scene",
+              "garbage in the paste box is rejected with a message, scene untouched",
+              "COPY LINK writes a kc-r/3 link that boots a fresh page into the same scene"
+            ],
+            "testCount": 3
+          },
+          {
+            "file": "app/e2e/roll-scope.spec.js",
+            "describes": [
+              "UX-4 roll scope + BEAT master clock"
+            ],
+            "tests": [
+              "arming phi + FLOCK pins mode/motion across KINETIC rolls",
+              "BEAT 90 drives the phrase metro"
+            ],
+            "testCount": 2
+          },
+          {
+            "file": "app/e2e/room-codec.spec.js",
+            "describes": [],
+            "tests": [
+              "the room opens quiet: LOIS is VIBE, Davis has no state and is not turning, the bus window is empty",
+              "a keep makes LOIS nod and he holds it until the next roll",
+              "rolling at a clip puts Davis in FLOW, and the face turns at that tempo",
+              "a new seed is a new face (the rosette is drawn from the scene seed)",
+              "the codec is a readout only: nothing in it is a button",
+              "with less motion he does not turn, and the label still says what he is doing",
+              "the caption never sizes the frame: a 12-char state keeps the window on the face cell",
+              "LOIS’s face stays inside his window, tall windows and short ones",
+              "the panel scrolls: the room closes it and stays reachable at common window heights",
+              "the room forms: the footer names it with the matrix’s words; the transcript stays the bus’s business",
+              "with the room talking the panel still scrolls and the codec stays reachable",
+              "the horn strip sits under the channel: three tiles laid out at rest; a standing treatment or doctrine changes a face"
+            ],
+            "testCount": 12
+          },
+          {
+            "file": "app/e2e/routes-matrix.spec.js",
+            "describes": [],
+            "tests": [
+              "STIMULI matrix: edit, add, remove, reset, click-a-band"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/slider-dialog.spec.js",
+            "describes": [],
+            "tests": [
+              "tapping a value button opens the dock; Escape closes it",
+              "dock edits apply live to the store and persist across reload",
+              "the hard range is enforced by the editor: inputs carry the hard min/max and a backwards span clamps",
+              "ROTATE dock: the Spin matrix starts OFF; ON offers 0.05 rev/s and reveals the speed slider; OFF returns to 0",
+              "dock stays live while open: dock drag updates store and panel with no snap-back (#1272)"
+            ],
+            "testCount": 5
+          },
+          {
+            "file": "app/e2e/slider-tones.spec.js",
+            "describes": [],
+            "tests": [
+              "BUILD sliders are yellow, STIMULI cyan, PLAY ink; all with a 44px hit area"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/smoke.spec.js",
+            "describes": [
+              "Kinetic Curator smoke"
+            ],
+            "tests": [
+              "loads, live canvas renders, switches panels, toggles a layout param"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/stage-creature-figures.spec.js",
+            "describes": [],
+            "tests": [
+              "a CHAOS roll lands creatures that draw as figures (body + parts)"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/startup-chaos.spec.js",
+            "describes": [],
+            "tests": [
+              "fresh boot fires one full chaos roll and is alive",
+              "two cold launches open differently",
+              "?boot=factory keeps the deterministic factory start",
+              "START: FIXED boots the deterministic factory opener"
+            ],
+            "testCount": 4
+          },
+          {
+            "file": "app/e2e/taste-experimental.spec.js",
+            "describes": [],
+            "tests": [
+              "a below-bar taste is ignored by default; the switch lets it steer and says so; off puts the rule back"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/topbar-expand.spec.js",
+            "describes": [],
+            "tests": [
+              "LOOKS and TASTE rest as L and T, open to the full word on hover, then cool down to LOK and TAS",
+              "keyboard focus opens them; the accessible name is the full word at every size",
+              "a touch opens KIN, LOOKS and TASTE, and they close by themselves",
+              "opening and closing them never moves the rest of the bar",
+              "KIN still builds and sheds heat: rapid taps widen it, and it cools back",
+              "cold open: KINETIC and CURATOR show their full names, then cool down to KIN and CUR; L and T stay L and T",
+              "reduced motion: no cold open at all",
+              "the row reads START, KIN, L, T, CUR, B left to right; CURATOR is in capitals; BEAT is [•B] and opens to BEAT · 120",
+              "a K press flashes KINETIC in full and cools it down, with the pointer nowhere near",
+              "a CURATOR roll flashes CURATOR in full and cools it down, even when the pointer has left",
+              "the sheen: KINETIC and CURATOR shimmer at rest, go quiet in use, and come back never-pressed-style only after idle",
+              "no sheen with reduced motion",
+              "cooling is letter by letter, last letter first, and the width glides rather than stepping",
+              "KIN cools by gliding: its width passes through many in-between values, never jumping",
+              "TASTE: the readout names the standing taster, and DICE when off",
+              "KIN detent: the next pass stands at rest, steps with the run, and full heat promises CHAOS at MED too",
+              "KIN detent at KOZ: the same hammering does promise CHAOS"
+            ],
+            "testCount": 17
+          },
+          {
+            "file": "app/e2e/treatment-bus.spec.js",
+            "describes": [],
+            "tests": [
+              "the ray gun tap lands through the treatments surface: plain → carson → greiman → grit → shot → plain"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/voice-personas.spec.js",
+            "describes": [
+              "Mode personas"
+            ],
+            "tests": [
+              "the starter voice lives on DIRECTORS, not BUILD; the other three are gone from the picker",
+              "BUILD keeps the stub tiles, the header ROLL button, and the + cell",
+              "tapping Night Migration crossfades through MIX and lands the voice",
+              "stub tiles ride the MIX road and land the mode (#517)",
+              "+ captures a user voice, persists across reload",
+              "delete removes a user voice after confirm"
+            ],
+            "testCount": 6
+          },
+          {
+            "file": "app/e2e/wetlab-beast.spec.js",
+            "describes": [],
+            "tests": [
+              "KIN lands a beast in the pool and deals a walking hand; a tap banks another; clear unkept takes them back",
+              "CUR narrows from the beast last banked: close neighbours, one pick, a tap banks and walks on",
+              "the width pill steps TAME → LOOSE → WILD → FERAL and the hand follows it",
+              "phone width: the strip under the bank rail never scrolls the lab sideways"
+            ],
+            "testCount": 4
+          },
+          {
+            "file": "app/e2e/wetlab-construct.spec.js",
+            "describes": [],
+            "tests": [
+              "KIN is off with a line until two kept shapes share a style",
+              "kept shapes build constructs; three keeps open CREATURE; the bank survives a reload",
+              "tiles settle into place; under reduced motion they are drawn settled",
+              "reduced motion: tiles are settled from the start",
+              "phone width: the strip wraps and the lab never scrolls sideways"
+            ],
+            "testCount": 5
+          },
+          {
+            "file": "app/e2e/wetlab-descriptors.spec.js",
+            "describes": [],
+            "tests": [
+              "shape card, filtered breed parents, a kit source, and a part preview that follows the kit",
+              "the lab holds at phone width: no horizontal scroll"
+            ],
+            "testCount": 2
+          },
+          {
+            "file": "app/e2e/wetlab-kin.spec.js",
+            "describes": [],
+            "tests": [
+              "the empty lab opens from the USER section; KIN lands a creature on the stage and deals six; a tap banks another; clear unkept takes them back",
+              "CUR narrows from the creature on the stage: needs one, deals close neighbours, marks a pick, a tap banks and walks on",
+              "the width pill steps OFF → WEAK → MED → KOZ and the hand follows it",
+              "a lab opened on a shape keeps hand-picking and gains the strip",
+              "phone width: the empty lab and its strip never scroll sideways",
+              "a KIN hand tile draws the whole creature, body and parts, not just the body shape"
+            ],
+            "testCount": 6
+          },
+          {
+            "file": "app/e2e/wetlab-ladder-creatures.spec.js",
+            "describes": [],
+            "tests": [
+              "three banked constructs: every body KIN deals is one of them, and it banks and draws",
+              "two banked constructs: the library still fills in"
+            ],
+            "testCount": 2
+          },
+          {
+            "file": "app/e2e/wetlab-ladder-e2e.spec.js",
+            "describes": [],
+            "tests": [
+              "a fresh artist climbs SHAPE → CONSTRUCT → CREATURE, and it all survives a reload"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/wetlab-paint-genome.spec.js",
+            "describes": [],
+            "tests": [
+              "at ${size.width}: the MATERIAL card mutates, Paint Like copies a banked material, and both survive a reload"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/wetlab-paint.spec.js",
+            "describes": [],
+            "tests": [
+              "at ${size.width}: KIN deals painted and unpainted creatures; the paint is drawn in the room tokens and survives a reload"
+            ],
+            "testCount": 1
+          },
+          {
+            "file": "app/e2e/wetlab-rail.spec.js",
+            "describes": [],
+            "tests": [
+              "a brand-new artist: only SHAPE is open, the rest are locked and say what opens them",
+              "an artist with a creature banked starts with every rung open; one strip shows at a time",
+              "phone width: the rail wraps and the lab never scrolls sideways",
+              "keeps fill the pips: three creatures the artist taps open RIG; the lead a KIN press lands does not count",
+              "#2298: the bank rail shows under CREATURE and RIG only; ASSEMBLE A BEAST only under RIG"
+            ],
+            "testCount": 5
+          },
+          {
+            "file": "app/e2e/wetlab-shape.spec.js",
+            "describes": [],
+            "tests": [
+              "KIN deals one style, lands the lead on the stage, and a second press deals again",
+              "three keeps fill the pips and open CONSTRUCT; the shelf and the rung survive a reload",
+              "tiles breathe; under reduced motion they stand still",
+              "phone width: the strip wraps and the lab never scrolls sideways"
+            ],
+            "testCount": 4
+          }
+        ],
+        "specCount": 63,
+        "testCount": 152,
+        "support": [
+          {
+            "file": "app/e2e/agent-stress.baseline.json",
+            "kind": "baseline",
+            "keys": [
+              "build",
+              "consoleErrors",
+              "results",
+              "schema"
+            ]
+          },
+          {
+            "file": "app/e2e/agent-stress.mjs",
+            "kind": "tool",
+            "role": "e2e/agent-stress.mjs — issue 2509: the standing manifest-driven stress script."
+          },
+          {
+            "file": "app/e2e/gl-helpers.js",
+            "kind": "helper",
+            "role": "Shared helpers for the live WebGL canvas (issue #224 — the SVG tree is"
+          },
+          {
+            "file": "app/e2e/strata-add.mjs",
+            "kind": "tool",
+            "role": "#1203 — the block stack's add flow, shared by the BUILD specs."
+          },
+          {
+            "file": "app/e2e/helpers/boot.js",
+            "kind": "helper",
+            "role": "#2627 — the one boot for e2e specs that open the factory scene."
+          }
+        ],
+        "stressWalk": {
+          "file": "app/e2e/agent-stress.mjs",
+          "drives": "the shipped agent UI manifest (the step-1 surface) through the bridge, control by control",
+          "baseline": "app/e2e/agent-stress.baseline.json"
+        },
+        "verify": {
+          "readback": "pass/fail per spec, with traces on first retry (the config’s trace setting above)",
+          "selfchecks": []
+        }
+      },
+      {
+        "id": "app-scripts",
+        "group": "script-belts",
+        "definingDirectory": "app/scripts",
+        "identification": {
+          "how": "no stamp of any kind: a script is identified by its file; the sanctioned subset is named by the npm scripts of app/package.json, the rest are filename-plus-header only (as the inventory states)",
+          "stampShape": "absent"
+        },
+        "derivation": "the census is the directory itself. Kind by naming rule: a generated contract JSON, a selfcheck, a write* regenerate script, a contract generator (the kc* generators and the selfcheck-system generator), a probe, a python CLI, or a CLI. Role is the file’s own first header line. Verify by rule: a generated contract’s own verify block names its drift suite; a selfcheck’s verify is its registration in the selfcheck manifest; a sibling selfcheck where one exists; for a write script, the selfcheck of the generator it regenerates; a file the manifest itself runs as a suite is marked registered; otherwise none, stated.",
+        "files": [
+          {
+            "file": "app/scripts/accumRatchet.probe.mjs",
+            "kind": "probe",
+            "role": "Fast #361 harness — no browser.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/assetCounts.mjs",
+            "kind": "cli",
+            "role": "node scripts/assetCounts.mjs [--json]",
+            "npmScripts": [
+              "audit:assets"
+            ],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/bake-swatch-weights.mjs",
+            "kind": "cli",
+            "role": "bake-swatch-weights.mjs — write `weights` into src/data/palettes.js (#1049).",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/bakeAssetTraits.mjs",
+            "kind": "cli",
+            "role": "node scripts/bakeAssetTraits.mjs [--check] — #1942: bake the library's measured traits into",
+            "npmScripts": [
+              "bake:traits"
+            ],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/bakeRegionMattes.mjs",
+            "kind": "cli",
+            "role": "node scripts/bakeRegionMattes.mjs [--check]",
+            "npmScripts": [
+              "bake:regions"
+            ],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/censusSnapshot.mjs",
+            "kind": "cli",
+            "role": "censusSnapshot.mjs — #1507: write the census artifacts the dev-panel",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/checkSemanticGoldens.mjs",
+            "kind": "cli",
+            "role": "check_semantic_goldens — CI gate, MLX harness intelligence (backend hardening 6/6).",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/scripts/costBudgetReport.mjs",
+            "kind": "cli",
+            "role": "costBudgetReport.mjs — #1639: the corpus-vs-budget report.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/dishLifeSpike.mjs",
+            "kind": "cli",
+            "role": "dishLifeSpike.mjs — DISH LIFE slice 2 evidence spike (#1923).",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/exploreRun.mjs",
+            "kind": "cli",
+            "role": "exploreRun.mjs — #1506 (Look Explorer E2): run the miner and write",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/gen-picture-seed.py",
+            "kind": "python-cli",
+            "role": "gen-picture-seed.py — authoring-time generator for src/pattern/pictureSeed.js (#1795).",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcKernelHosted.manifest.json",
+            "kind": "generated-contract",
+            "role": null,
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcKernelHosted.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcKernelHosted.mjs",
+            "kind": "contract-generator",
+            "role": "kcKernelHosted.mjs — the kernel/WASM manifests + hosted build contract",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcKernelHosted.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcKernelHosted.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "kcKernelHosted.selfcheck.mjs — the drift selfcheck for the",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/scripts/kcProjectFormats.manifest.json",
+            "kind": "generated-contract",
+            "role": null,
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcProjectFormats.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcProjectFormats.mjs",
+            "kind": "contract-generator",
+            "role": "kcProjectFormats.mjs — the project/recipe formats contract generator",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcProjectFormats.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcProjectFormats.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "kcProjectFormats.selfcheck.mjs — the drift selfcheck for the",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/scripts/kcRecordContracts.manifest.json",
+            "kind": "generated-contract",
+            "role": null,
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcRecordContracts.mjs",
+            "kind": "contract-generator",
+            "role": "scripts/kcRecordContracts.mjs — #2444 migration step 5, SECOND slice (§3.3 + §10 step 5 of",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcRecordContracts.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcRecordContracts.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "kcRecordContracts.selfcheck.mjs — #2444 migration step 5, second slice: the drift pin for",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/scripts/kcRecordIndex.manifest.json",
+            "kind": "generated-contract",
+            "role": null,
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcRecordIndex.mjs",
+            "kind": "contract-generator",
+            "role": "scripts/kcRecordIndex.mjs — #2444 migration step 5, FIRST slice (§3.3 + §10 step 5 of the",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcRecordIndex.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcRecordIndex.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "scripts/kcRecordIndex.selfcheck.mjs — #2444 migration step 5 (first slice): the kc-*",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/scripts/kcTauriLoot.manifest.json",
+            "kind": "generated-contract",
+            "role": null,
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcTauriLoot.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcTauriLoot.mjs",
+            "kind": "contract-generator",
+            "role": "kcTauriLoot.mjs — the Tauri command surface + loot pipeline contract",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcTauriLoot.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcTauriLoot.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "kcTauriLoot.selfcheck.mjs — the drift selfcheck for the Tauri",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/scripts/kcToolingBelt.manifest.json",
+            "kind": "generated-contract",
+            "role": null,
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcToolingBelt.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcToolingBelt.mjs",
+            "kind": "contract-generator",
+            "role": "kcToolingBelt.mjs — the offline tooling belt contract generator",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcToolingBelt.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/kcToolingBelt.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "kcToolingBelt.selfcheck.mjs — the drift selfcheck for the offline",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/scripts/measureStressTelemetry.mjs",
+            "kind": "cli",
+            "role": "measureStressTelemetry — #1635's kill-criteria measurement: what does the per-frame stress logging cost?",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/personaMcpServer.mjs",
+            "kind": "cli",
+            "role": "scripts/personaMcpServer.mjs — #2461 slice 5: the standalone MCP server for the persona surface.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/personaMcpServer.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/personaMcpServer.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "personaMcpServer.selfcheck.mjs — #2461 slice 5: the standalone MCP bridge over the persona surface.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/scripts/predictCostTier.mjs",
+            "kind": "cli",
+            "role": "predict_cost_tier — CI gate, MLX harness intelligence (backend hardening 6/6).",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/scripts/queenEvidence.mjs",
+            "kind": "cli",
+            "role": "queenEvidence.mjs — #1508 (Look Explorer E4): the Queen's evidence",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/recordCreatureRepipeFixture.mjs",
+            "kind": "cli",
+            "role": "recordCreatureRepipeFixture.mjs — #1694 slice 1, STEP 0: record the creature-bearing replay gate's fixture take.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/recordReplayGateFixture.mjs",
+            "kind": "cli",
+            "role": "recordReplayGateFixture.mjs — #1638: record the CI replay gate's fixture take.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/refreshFixtureCheckpoints.mjs",
+            "kind": "cli",
+            "role": "node scripts/refreshFixtureCheckpoints.mjs <take.kcperf> [--write] [--strip key1,key2,...] [--json]",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/refreshFixtureCheckpoints.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/refreshFixtureCheckpoints.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "node scripts/refreshFixtureCheckpoints.selfcheck.mjs",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/scripts/runSelfcheck.mjs",
+            "kind": "cli",
+            "role": "runSelfcheck.mjs — run the selfcheck manifest (#620).",
+            "npmScripts": [
+              "selfcheck"
+            ],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/runSelfcheck.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/runSelfcheck.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "runSelfcheck.selfcheck.mjs — the manifest runner keeps the old `&&` chain's semantics (#620).",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/scripts/scoreRebuilds.mjs",
+            "kind": "cli",
+            "role": "node scripts/scoreRebuilds.mjs [complex|simple|all] [--json out.json]",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/selfcheckManifest.mjs",
+            "kind": "contract-generator",
+            "role": "scripts/selfcheckManifest.mjs — #2444 migration step 2 (§2.1 of the contract surface",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/selfcheckManifest.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/selfcheckManifest.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "scripts/selfcheckManifest.selfcheck.mjs — #2444 migration step 2: the selfcheck-system",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/scripts/selfcheckSystem.manifest.json",
+            "kind": "generated-contract",
+            "role": null,
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/stressEvidence.mjs",
+            "kind": "cli",
+            "role": "node scripts/stressEvidence.mjs <take.kcperf> [more.kcperf …] [--json]",
+            "npmScripts": [
+              "evidence:stress"
+            ],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/validate-taste.mjs",
+            "kind": "cli",
+            "role": "#762 — validate a Mac Studio taste.json without importing it into the app.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/verifyPerformance.mjs",
+            "kind": "cli",
+            "role": "node scripts/verifyPerformance.mjs <take.kcperf> [--json]",
+            "npmScripts": [
+              "verify:take"
+            ],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/verifyPerformance.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/verifyPerformance.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "node scripts/verifyPerformance.selfcheck.mjs",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
+            "file": "app/scripts/writeHeadManifest.mjs",
+            "kind": "regenerate-script",
+            "role": "app/scripts/writeHeadManifest.mjs — regenerate the committed head-family contract",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/writeKcKernelHosted.mjs",
+            "kind": "regenerate-script",
+            "role": "writeKcKernelHosted.mjs — regenerate the kernel/WASM manifests +",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcKernelHosted.selfcheck.mjs"
+              ],
+              "registered": false,
+              "via": "the selfcheck of the generator it regenerates"
+            }
+          },
+          {
+            "file": "app/scripts/writeKcProjectFormats.mjs",
+            "kind": "regenerate-script",
+            "role": "writeKcProjectFormats.mjs — regenerate the project/recipe formats",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcProjectFormats.selfcheck.mjs"
+              ],
+              "registered": false,
+              "via": "the selfcheck of the generator it regenerates"
+            }
+          },
+          {
+            "file": "app/scripts/writeKcRecordContracts.mjs",
+            "kind": "regenerate-script",
+            "role": "scripts/writeKcRecordContracts.mjs — #2444 migration step 5 (second slice): regenerate",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcRecordContracts.selfcheck.mjs"
+              ],
+              "registered": false,
+              "via": "the selfcheck of the generator it regenerates"
+            }
+          },
+          {
+            "file": "app/scripts/writeKcRecordIndex.mjs",
+            "kind": "regenerate-script",
+            "role": "scripts/writeKcRecordIndex.mjs — #2444 migration step 5 (first slice): regenerate the",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcRecordIndex.selfcheck.mjs"
+              ],
+              "registered": false,
+              "via": "the selfcheck of the generator it regenerates"
+            }
+          },
+          {
+            "file": "app/scripts/writeKcTauriLoot.mjs",
+            "kind": "regenerate-script",
+            "role": "writeKcTauriLoot.mjs — regenerate the Tauri command surface + loot",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcTauriLoot.selfcheck.mjs"
+              ],
+              "registered": false,
+              "via": "the selfcheck of the generator it regenerates"
+            }
+          },
+          {
+            "file": "app/scripts/writeKcToolingBelt.mjs",
+            "kind": "regenerate-script",
+            "role": "writeKcToolingBelt.mjs — regenerate the offline tooling belt",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/kcToolingBelt.selfcheck.mjs"
+              ],
+              "registered": false,
+              "via": "the selfcheck of the generator it regenerates"
+            }
+          },
+          {
+            "file": "app/scripts/writePersonaManifest.mjs",
+            "kind": "regenerate-script",
+            "role": "scripts/writePersonaManifest.mjs — #2461 slice 4: regenerate the persona-surface manifest.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/writeSelfcheckManifest.mjs",
+            "kind": "regenerate-script",
+            "role": "scripts/writeSelfcheckManifest.mjs — #2444 migration step 2: regenerate the selfcheck-system",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/selfcheckManifest.selfcheck.mjs"
+              ],
+              "registered": false,
+              "via": "the selfcheck of the generator it regenerates"
+            }
+          },
+          {
+            "file": "app/scripts/writeTakeManifest.mjs",
+            "kind": "regenerate-script",
+            "role": "scripts/writeTakeManifest.mjs — #2444 migration step 3: regenerate the take contract manifest.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/writeUiManifest.mjs",
+            "kind": "regenerate-script",
+            "role": "scripts/writeUiManifest.mjs — #2444 migration step 1: regenerate the agent-UI contract manifest.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          }
+        ],
+        "fileCount": 59,
+        "verify": {
+          "selfchecks": [
+            "app/scripts/kcKernelHosted.selfcheck.mjs",
+            "app/scripts/kcProjectFormats.selfcheck.mjs",
+            "app/scripts/kcRecordContracts.selfcheck.mjs",
+            "app/scripts/kcRecordIndex.selfcheck.mjs",
+            "app/scripts/kcTauriLoot.selfcheck.mjs",
+            "app/scripts/kcToolingBelt.selfcheck.mjs",
+            "app/scripts/personaMcpServer.selfcheck.mjs",
+            "app/scripts/refreshFixtureCheckpoints.selfcheck.mjs",
+            "app/scripts/runSelfcheck.selfcheck.mjs",
+            "app/scripts/selfcheckManifest.selfcheck.mjs",
+            "app/scripts/verifyPerformance.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "root-scripts",
+        "group": "script-belts",
+        "definingDirectory": "scripts",
+        "identification": {
+          "how": "no stamp of any kind: a script is identified by its file and its own header",
+          "stampShape": "absent"
+        },
+        "derivation": "the census is the directory itself. Kind by prefix: gen-* generators, build-* build scripts, apply-* legacy patches. Every apply-* file is entered with its legacy/excluded status stated; none is presented as a live surface.",
+        "files": [
+          {
+            "file": "scripts/apply-361-glow-ceiling.sh",
+            "kind": "legacy-patch",
+            "role": null,
+            "issueRefs": [],
+            "status": "legacy/excluded — a spent one-shot patch from a 2025-era issue: it patched the tree once and is not a runnable surface anymore; stated here explicitly rather than silently omitted (the inventory’s ruling for this set)",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/apply-532-pr2-smear.sh",
+            "kind": "legacy-patch",
+            "role": "Idempotent patch for accum.selfcheck smear ratio under ACES.",
+            "issueRefs": [],
+            "status": "legacy/excluded — a spent one-shot patch from a 2025-era issue: it patched the tree once and is not a runnable surface anymore; stated here explicitly rather than silently omitted (the inventory’s ruling for this set)",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/apply-532-renderer-wire.sh",
+            "kind": "legacy-patch",
+            "role": "Apply #532 PR1 renderer wire on a local checkout of feat/532-resolve-probe.",
+            "issueRefs": [
+              532
+            ],
+            "status": "legacy/excluded — a spent one-shot patch from a 2025-era issue: it patched the tree once and is not a runnable surface anymore; stated here explicitly rather than silently omitted (the inventory’s ruling for this set)",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/apply-732-fx-on-top.sh",
+            "kind": "legacy-patch",
+            "role": null,
+            "issueRefs": [],
+            "status": "legacy/excluded — a spent one-shot patch from a 2025-era issue: it patched the tree once and is not a runnable surface anymore; stated here explicitly rather than silently omitted (the inventory’s ruling for this set)",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/apply-732-one-family.sh",
+            "kind": "legacy-patch",
+            "role": null,
+            "issueRefs": [],
+            "status": "legacy/excluded — a spent one-shot patch from a 2025-era issue: it patched the tree once and is not a runnable surface anymore; stated here explicitly rather than silently omitted (the inventory’s ruling for this set)",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/apply-744-745-fx.sh",
+            "kind": "legacy-patch",
+            "role": null,
+            "issueRefs": [],
+            "status": "legacy/excluded — a spent one-shot patch from a 2025-era issue: it patched the tree once and is not a runnable surface anymore; stated here explicitly rather than silently omitted (the inventory’s ruling for this set)",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/apply-744-grain-alpha.sh",
+            "kind": "legacy-patch",
+            "role": null,
+            "issueRefs": [],
+            "status": "legacy/excluded — a spent one-shot patch from a 2025-era issue: it patched the tree once and is not a runnable surface anymore; stated here explicitly rather than silently omitted (the inventory’s ruling for this set)",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/apply-744-grain-film.sh",
+            "kind": "legacy-patch",
+            "role": null,
+            "issueRefs": [],
+            "status": "legacy/excluded — a spent one-shot patch from a 2025-era issue: it patched the tree once and is not a runnable surface anymore; stated here explicitly rather than silently omitted (the inventory’s ruling for this set)",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/apply-744-grain-overlay.sh",
+            "kind": "legacy-patch",
+            "role": null,
+            "issueRefs": [],
+            "status": "legacy/excluded — a spent one-shot patch from a 2025-era issue: it patched the tree once and is not a runnable surface anymore; stated here explicitly rather than silently omitted (the inventory’s ruling for this set)",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/apply-745-rgb-soften.sh",
+            "kind": "legacy-patch",
+            "role": null,
+            "issueRefs": [
+              745
+            ],
+            "status": "legacy/excluded — a spent one-shot patch from a 2025-era issue: it patched the tree once and is not a runnable surface anymore; stated here explicitly rather than silently omitted (the inventory’s ruling for this set)",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/apply-748-mix.sh",
+            "kind": "legacy-patch",
+            "role": null,
+            "issueRefs": [],
+            "status": "legacy/excluded — a spent one-shot patch from a 2025-era issue: it patched the tree once and is not a runnable surface anymore; stated here explicitly rather than silently omitted (the inventory’s ruling for this set)",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/apply-748-up-split.sh",
+            "kind": "legacy-patch",
+            "role": null,
+            "issueRefs": [],
+            "status": "legacy/excluded — a spent one-shot patch from a 2025-era issue: it patched the tree once and is not a runnable surface anymore; stated here explicitly rather than silently omitted (the inventory’s ruling for this set)",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/apply-749-grain-lut-guard.sh",
+            "kind": "legacy-patch",
+            "role": null,
+            "issueRefs": [],
+            "status": "legacy/excluded — a spent one-shot patch from a 2025-era issue: it patched the tree once and is not a runnable surface anymore; stated here explicitly rather than silently omitted (the inventory’s ruling for this set)",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/build-swarm-wasm.sh",
+            "kind": "build-script",
+            "role": "DEPRECATED (#1317): scripts/build-wasm.sh is the canonical workspace builder",
+            "issueRefs": [
+              1317
+            ],
+            "status": "live tooling — also described, from its own argument parser, in the step-7 kernel/hosted contract’s wasm entry",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/build-wasm.sh",
+            "kind": "build-script",
+            "role": "scripts/build-wasm.sh — reproducible wasm builds for the KC-1 kernel (#1317).",
+            "issueRefs": [
+              1317
+            ],
+            "status": "live tooling — also described, from its own argument parser, in the step-7 kernel/hosted contract’s wasm entry",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/gen-bitmap.mjs",
+            "kind": "generator",
+            "role": "Bitmap stamp pack generator — Persona Kernel P5 · HYBRID's bitmap type (#2385): one coarse-pixel variant of every",
+            "issueRefs": [
+              2385
+            ],
+            "status": "live tooling — an asset-pipeline generator whose output is committed data in the app",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/gen-kana.mjs",
+            "kind": "generator",
+            "role": "Kana stamp pack generator — hiragana + katakana as SVG stamp assets (#1982, FIELD stamps slice 1).",
+            "issueRefs": [
+              1982
+            ],
+            "status": "live tooling — an asset-pipeline generator whose output is committed data in the app",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/gen-kanji.mjs",
+            "kind": "generator",
+            "role": "Kanji stamp pack generator — a CURATED kanji set as SVG stamp assets (#1998, FIELD stamps",
+            "issueRefs": [
+              1998
+            ],
+            "status": "live tooling — an asset-pipeline generator whose output is committed data in the app",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/gen-latin.mjs",
+            "kind": "generator",
+            "role": "Latin lowercase + punctuation stamp pack generator — Anton a–z and the punctuation set",
+            "issueRefs": [
+              2002
+            ],
+            "status": "live tooling — an asset-pipeline generator whose output is committed data in the app",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/gen-letterforms.mjs",
+            "kind": "generator",
+            "role": "Letterform pack generator — A–Z 0–9 as SVG stamp assets.",
+            "issueRefs": [],
+            "status": "live tooling — an asset-pipeline generator whose output is committed data in the app",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/gen-micro-hud.mjs",
+            "kind": "generator",
+            "role": "Micro-HUD ornament pack generator — tiny technical detail clusters in the",
+            "issueRefs": [],
+            "status": "live tooling — an asset-pipeline generator whose output is committed data in the app",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/gen-ornaments.mjs",
+            "kind": "generator",
+            "role": "Ornament stamp pack generator — plate-break ornaments as SVG stamp assets",
+            "issueRefs": [
+              2002
+            ],
+            "status": "live tooling — an asset-pipeline generator whose output is committed data in the app",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/gen-pixel-glyphs.mjs",
+            "kind": "generator",
+            "role": "Pixel glyph pack — #702. The grids live in",
+            "issueRefs": [
+              702
+            ],
+            "status": "live tooling — an asset-pipeline generator whose output is committed data in the app",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/gen-plate.mjs",
+            "kind": "generator",
+            "role": "Plate letter stamp pack generator — A–Z + a–z in Fraunces, instanced for",
+            "issueRefs": [
+              2005
+            ],
+            "status": "live tooling — an asset-pipeline generator whose output is committed data in the app",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/gen-serif.mjs",
+            "kind": "generator",
+            "role": "Serif letter stamp pack generator — A–Z + a–z in PT Serif Bold as SVG stamp assets",
+            "issueRefs": [
+              2002
+            ],
+            "status": "live tooling — an asset-pipeline generator whose output is committed data in the app",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
+            "file": "scripts/gen-wear.mjs",
+            "kind": "generator",
+            "role": "Wear stamp pack generator — RAY GUN P1 · TORN & XEROXED (#2010).",
+            "issueRefs": [
+              2010,
+              2005
+            ],
+            "status": "live tooling — an asset-pipeline generator whose output is committed data in the app",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          }
+        ],
+        "fileCount": 26,
+        "counts": {
+          "generators": 11,
+          "buildScripts": 2,
+          "legacyPatches": 13
+        },
+        "verify": {
+          "selfchecks": []
+        }
+      }
+    ],
+    "deferred": []
+  },
+  "query": [
+    {
+      "name": "entries.list",
+      "input": {},
+      "output": {
+        "entries": "array of the family contract entries (studio, QA harness, e2e, then the two script indexes)"
+      },
+      "failureModes": []
+    },
+    {
+      "name": "entry.get",
+      "input": {
+        "id": "string — an entry id"
+      },
+      "output": {
+        "entry": "the one contract entry"
+      },
+      "failureModes": [
+        "unknown id: no entry is returned"
+      ]
+    }
+  ],
+  "act": [
+    {
+      "name": "regenerate-tooling-belt",
+      "command": "node scripts/writeKcToolingBelt.mjs",
+      "cwd": "app",
+      "input": {},
+      "output": {
+        "file": "scripts/kcToolingBelt.manifest.json"
+      },
+      "effect": "rewrites the generated contract from the belt’s defining files",
+      "failureModes": [
+        "a defining file that no longer parses fails the regeneration loudly"
+      ]
+    }
+  ],
+  "verify": {
+    "readback": "re-running the generator reproduces the committed contract byte for byte; the drift selfcheck re-derives the belt’s facts from the defining files independently",
+    "selfchecks": [
+      "scripts/kcToolingBelt.selfcheck.mjs"
+    ]
+  }
+}
