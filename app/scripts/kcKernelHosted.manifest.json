@@ -1,0 +1,440 @@
+{
+  "format": "kc-surface-contract/1",
+  "surface": {
+    "id": "kc-kernel-hosted/1",
+    "version": 1,
+    "descriptionOnly": true,
+    "effect": "none — this contract restates the kernel/WASM manifests and describes the hosted build; it grants nothing and no code path in the app, the kernel or the shell reads it"
+  },
+  "discover": {
+    "capabilities": [
+      "kernel-hosted.list",
+      "kernel-hosted.entry"
+    ],
+    "commands": [],
+    "subSurfaces": [
+      {
+        "id": "kernel-manifests",
+        "entries": [
+          "kernel-version-manifest",
+          "wasm-build-manifest",
+          "replay-goldens"
+        ]
+      },
+      {
+        "id": "hosted-build",
+        "entries": [
+          "hosted-web-build"
+        ]
+      }
+    ],
+    "sources": [
+      "app/scripts/kcKernelHosted.mjs (generator — every fact is derived from the source manifests, the crates’ own metadata, the build scripts and the deploy/build config, never hand-listed)",
+      "docs/design/contract-surface-inventory.md sections 4.2 and 4.3 (the family this contract covers)"
+    ],
+    "records": [
+      {
+        "id": "kernel-version-manifest",
+        "group": "kernel-manifests",
+        "definingFile": "app/src/engine/kernel/version.manifest.json",
+        "identification": {
+          "how": "a JSON fixture manifest with no format stamp of its own; it carries the kernel version as a plain string field whose value must equal the version const in the defining module",
+          "stampShape": "bare literal string (name.vN) — not the schema shape the record index censuses",
+          "kernelVersion": {
+            "manifestField": "kernelVersion",
+            "manifestValue": "kernel.v2",
+            "constModule": "app/src/engine/kernel/version.js",
+            "constName": "KERNEL_VERSION",
+            "constValue": "kernel.v2",
+            "agrees": true
+          }
+        },
+        "fields": {
+          "names": [
+            "_comment",
+            "fixtures",
+            "kernelVersion"
+          ],
+          "sources": [
+            "the top-level keys of app/src/engine/kernel/version.manifest.json itself"
+          ]
+        },
+        "fixtures": [
+          {
+            "name": "goldenPlacement.displacement",
+            "sha256": "7dae61d14441b3aca6bae359c1941c66851f85954ecf518bba2dbae9344eb85c",
+            "pinnedBy": "src/engine/kernel/version.selfcheck.mjs (fixture inputs mirror src/engine/goldenPlacement.selfcheck.mjs)"
+          },
+          {
+            "name": "goldenPlacement.noiseOffset",
+            "sha256": "11d512c4b8c6020727090a792c2f7acfdde8f9afdec1f48563bd328b9cd8b8a4",
+            "pinnedBy": "src/engine/kernel/version.selfcheck.mjs (fixture inputs mirror src/engine/goldenPlacement.selfcheck.mjs)"
+          },
+          {
+            "name": "goldenPlacement.primary",
+            "sha256": "e892d112b20d92b6611c0619cb6b6e2bbddb52a179d1c9dc38d3b8185690a9a2",
+            "pinnedBy": "src/engine/kernel/version.selfcheck.mjs (fixture inputs mirror src/engine/goldenPlacement.selfcheck.mjs)"
+          },
+          {
+            "name": "goldenPlacement.stratified",
+            "sha256": "95612a6179201f9a898ab5141b0cd13b3af804bdba8a46d895bd6692be00cf63",
+            "pinnedBy": "src/engine/kernel/version.selfcheck.mjs (fixture inputs mirror src/engine/goldenPlacement.selfcheck.mjs)"
+          }
+        ],
+        "fixtureCount": 4,
+        "consumers": [
+          "app/src/engine/kernel/version.selfcheck.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/engine/kernel/version.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "wasm-build-manifest",
+        "group": "kernel-manifests",
+        "definingFile": "app/src/engine/kernel/wasm/MANIFEST.json",
+        "identification": {
+          "how": "a numeric schema field plus a generatedBy string naming the build script that writes the manifest — no schema literal",
+          "stampShape": "numeric schema field + generatedBy string",
+          "schema": 1,
+          "generatedBy": "scripts/build-wasm.sh"
+        },
+        "fields": {
+          "names": [
+            "artifact",
+            "artifactHash",
+            "builtAt",
+            "crate",
+            "rustcVersion",
+            "simd128",
+            "sourceHash"
+          ],
+          "sources": [
+            "the per-crate record keys of app/src/engine/kernel/wasm/MANIFEST.json itself (every crate record carries the same keys)"
+          ]
+        },
+        "toolchain": {
+          "file": "rust/rust-toolchain.toml",
+          "channel": "1.98.1",
+          "targets": [
+            "wasm32-unknown-unknown"
+          ],
+          "profile": "minimal"
+        },
+        "workspace": {
+          "file": "rust/Cargo.toml",
+          "members": [
+            "swarm-bake",
+            "kc-fields",
+            "kc-neighbor"
+          ],
+          "releaseProfile": {
+            "opt-level": 3,
+            "lto": true,
+            "codegen-units": 1,
+            "panic": "abort",
+            "strip": "symbols"
+          }
+        },
+        "buildScript": {
+          "file": "scripts/build-wasm.sh",
+          "modes": [
+            {
+              "flag": null,
+              "effect": "build every workspace crate, install the artifacts, rewrite the manifest"
+            },
+            {
+              "flag": "--crate",
+              "effect": "build one named crate only"
+            },
+            {
+              "flag": "--verify",
+              "effect": "rebuild each crate to a temp dir and compare against the checked-in artifacts (the CI gate); changes nothing on disk"
+            },
+            {
+              "flag": "--hash-only",
+              "effect": "re-record the manifest from the current sources and artifacts without rebuilding (no toolchain needed)"
+            }
+          ],
+          "deprecatedShim": {
+            "file": "scripts/build-swarm-wasm.sh",
+            "deprecated": true,
+            "delegatesTo": "scripts/build-wasm.sh --crate swarm-bake"
+          }
+        },
+        "crates": [
+          {
+            "crate": "kc-fields",
+            "artifact": "kc_fields.wasm",
+            "rustcVersion": "1.98.1",
+            "sourceHash": "fcbe1cd68b5b3eac890091bec2c1b79c931b8f0b8fb621f80c6cab564747633a",
+            "artifactHash": "92c84f957f343dac5939af0684c5987f667d8c836a830a75138812ee629b948a",
+            "simd128": false,
+            "builtAt": "2026-10-11T02:54:45Z",
+            "package": {
+              "name": "kc-fields",
+              "version": "0.1.0",
+              "edition": "2021",
+              "description": "",
+              "crateType": [
+                "cdylib"
+              ],
+              "dependencies": []
+            },
+            "artifactFile": "app/src/engine/kernel/wasm/kc_fields.wasm",
+            "artifactSha256": "92c84f957f343dac5939af0684c5987f667d8c836a830a75138812ee629b948a",
+            "artifactBytes": 21064,
+            "loaders": [
+              "app/src/engine/kernel/field/fieldsWasm.mjs"
+            ]
+          },
+          {
+            "crate": "kc-neighbor",
+            "artifact": "kc_neighbor.wasm",
+            "rustcVersion": "1.98.1",
+            "sourceHash": "3551411c6d7b97d8310c126d6f53390614f035879cda88eb88d2046cde924c3b",
+            "artifactHash": "f58af2d3e9e01132a5a5efbd7a8de4b81a510c1d8ee1e662f95055ed36e8c8ae",
+            "simd128": false,
+            "builtAt": "2026-11-12T01:42:43Z",
+            "package": {
+              "name": "kc-neighbor",
+              "version": "0.1.0",
+              "edition": "2021",
+              "description": "",
+              "crateType": [
+                "cdylib"
+              ],
+              "dependencies": []
+            },
+            "artifactFile": "app/src/engine/kernel/wasm/kc_neighbor.wasm",
+            "artifactSha256": "f58af2d3e9e01132a5a5efbd7a8de4b81a510c1d8ee1e662f95055ed36e8c8ae",
+            "artifactBytes": 25924,
+            "loaders": [
+              "app/src/engine/kernel/tracks/neighborWasm.mjs"
+            ]
+          },
+          {
+            "crate": "swarm-bake",
+            "artifact": "swarm_bake.wasm",
+            "rustcVersion": "1.98.1",
+            "sourceHash": "c5956aa3ea32043f08f0d33ede3050454d94663fe761d7aaf83a92b2ac22d375",
+            "artifactHash": "7cf0e48d145aefa07bec484992af781955b6601f2947e6fcaebaa955f269b0f2",
+            "simd128": false,
+            "builtAt": "2026-10-11T02:54:45Z",
+            "package": {
+              "name": "swarm-bake",
+              "version": "0.1.0",
+              "edition": "2021",
+              "description": "",
+              "crateType": [
+                "cdylib"
+              ],
+              "dependencies": [
+                "libm"
+              ]
+            },
+            "artifactFile": "app/src/engine/kernel/wasm/swarm_bake.wasm",
+            "artifactSha256": "7cf0e48d145aefa07bec484992af781955b6601f2947e6fcaebaa955f269b0f2",
+            "artifactBytes": 36778,
+            "loaders": [
+              "app/src/engine/kernel/bake/swarmWasm.mjs"
+            ]
+          }
+        ],
+        "consumers": [
+          "app/src/engine/kernel/bake/swarmWasm.selfcheck.mjs",
+          "app/src/engine/kernel/field/fieldsWasm.selfcheck.mjs",
+          "app/src/engine/kernel/tracks/neighborWasm.selfcheck.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/engine/kernel/bake/swarmWasm.selfcheck.mjs",
+            "app/src/engine/kernel/field/fieldsWasm.selfcheck.mjs",
+            "app/src/engine/kernel/tracks/neighborWasm.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "replay-goldens",
+        "group": "kernel-manifests",
+        "definingDirectory": "app/src/engine/kernel/replay/goldens",
+        "identification": {
+          "how": "one JSON record per scenario; each record carries the kernel version as a plain string field and the architecture it was recorded on — no schema literal",
+          "stampShape": "bare literal string (name.vN), the same shape as the kernel version manifest"
+        },
+        "fields": {
+          "names": [
+            "name",
+            "description",
+            "kernelVersion",
+            "arch",
+            "seed",
+            "frameCount",
+            "recipe",
+            "eventLog",
+            "frameHashes"
+          ],
+          "sources": [
+            "the record keys of app/src/engine/kernel/replay/goldens/audio-driven.json (every golden carries the same keys; the drift selfcheck pins that)"
+          ]
+        },
+        "goldens": [
+          {
+            "file": "audio-driven.json",
+            "name": "audio-driven",
+            "kernelVersion": "kernel.v2",
+            "arch": "x64",
+            "seed": 9001,
+            "frameCount": 180,
+            "frameHashCount": 180
+          },
+          {
+            "file": "field-heavy.json",
+            "name": "field-heavy",
+            "kernelVersion": "kernel.v2",
+            "arch": "x64",
+            "seed": 4242,
+            "frameCount": 240,
+            "frameHashCount": 240
+          },
+          {
+            "file": "placement-heavy.json",
+            "name": "placement-heavy",
+            "kernelVersion": "kernel.v2",
+            "arch": "x64",
+            "seed": 1337,
+            "frameCount": 90,
+            "frameHashCount": 90
+          }
+        ],
+        "goldenCount": 3,
+        "runner": {
+          "module": "app/src/engine/kernel/replay/replayer.js",
+          "how": "the proving suite drives this replayer over each golden record and compares the frame hashes it returns against the recorded ones"
+        },
+        "consumers": [
+          "app/src/engine/kernel/replay/replay.selfcheck.mjs"
+        ],
+        "verify": {
+          "selfchecks": [
+            "app/src/engine/kernel/replay/replay.selfcheck.mjs"
+          ]
+        }
+      },
+      {
+        "id": "hosted-web-build",
+        "group": "hosted-build",
+        "definingFile": "vercel.json",
+        "identification": {
+          "how": "a deploy config, not a versioned record: no format stamp and no surface version of its own; the build it serves is identified by the build hash below",
+          "stampShape": "absent"
+        },
+        "serves": {
+          "buildCommand": "cd app && npm ci && VITE_BASE=/ npm run build",
+          "outputDirectory": "app/dist",
+          "framework": null,
+          "rewrites": [
+            {
+              "source": "/(.*)",
+              "destination": "/index.html"
+            }
+          ]
+        },
+        "build": {
+          "config": "app/vite.config.js",
+          "output": "app/dist (the vite build outDir, which the deploy config serves)",
+          "hostedBase": "/",
+          "hostedBaseVia": "VITE_BASE=/ in the deploy build command",
+          "defaultBase": "/Kinetic_Curator/",
+          "defaultBaseNote": "when VITE_BASE is unset (and this is not the Tauri shell), the vite config serves under this base — the path the Pages build below uses",
+          "alsoServedBy": {
+            "workflow": ".github/workflows/deploy-pages.yml",
+            "how": "the same app build, published to GitHub Pages on push to main",
+            "viteBase": "/Kinetic_Curator/"
+          }
+        },
+        "buildHash": {
+          "define": "import.meta.env.VITE_BUILD_ID (a vite define in the build config)",
+          "source": "the build config’s gitShortSha(): the VITE_BUILD_ID env var when set, else the short git sha of HEAD, else the literal dev",
+          "sourceDerivation": {
+            "envOverride": true,
+            "gitFallback": true,
+            "devFallback": true
+          },
+          "appVersion": {
+            "value": "0.9.0",
+            "define": "import.meta.env.VITE_APP_VERSION (the app package version, read by the build config)"
+          },
+          "shownIn": {
+            "module": "app/src/App.jsx",
+            "footer": "the app footer line: the app name and version, the kernel version, and the build hash — so an operator can name the exact hosted build from the page itself",
+            "showsBuildHash": true,
+            "showsKernelVersion": true,
+            "showsAppVersion": true
+          }
+        },
+        "bridge": {
+          "hook": "window.__KC_UI__",
+          "module": "app/src/agentUi/uiBridge.mjs",
+          "installedBy": "app/src/main.jsx imports the bridge module for its side effect, and the bridge module calls its installer at module scope — so the bridge is live on every hosted page load, with no operator step",
+          "installationDerivation": {
+            "mainImportsBridge": true,
+            "bridgeAssignsHook": true,
+            "installerCalledAtModuleScope": true
+          },
+          "describedBy": "the step-1 agent UI contract (app/src/agentUi/agentUi.manifest.json) describes the bridge itself; this entry only states where it lives on the hosted surface"
+        },
+        "verify": {
+          "readback": "the hosted footer names the served build hash, and the bridge’s manifest() readback carries the same hash — an operator confirms what is served from the page itself",
+          "selfchecks": []
+        }
+      }
+    ],
+    "deferred": []
+  },
+  "query": [
+    {
+      "name": "entries.list",
+      "input": {},
+      "output": {
+        "entries": "array of the family contract entries (kernel manifests, then the hosted build)"
+      },
+      "failureModes": []
+    },
+    {
+      "name": "entry.get",
+      "input": {
+        "id": "string — an entry id"
+      },
+      "output": {
+        "entry": "the one contract entry"
+      },
+      "failureModes": [
+        "unknown id: no entry is returned"
+      ]
+    }
+  ],
+  "act": [
+    {
+      "name": "regenerate-kernel-hosted",
+      "command": "node scripts/writeKcKernelHosted.mjs",
+      "cwd": "app",
+      "input": {},
+      "output": {
+        "file": "scripts/kcKernelHosted.manifest.json"
+      },
+      "effect": "rewrites the generated contract from the source manifests and configs",
+      "failureModes": [
+        "a source manifest or config that no longer parses fails the regeneration loudly"
+      ]
+    }
+  ],
+  "verify": {
+    "readback": "re-running the generator reproduces the committed contract byte for byte; the drift selfcheck re-derives the restated facts from the source manifests and configs independently — including recomputing the artifact and source hashes from the bytes on disk",
+    "selfchecks": [
+      "scripts/kcKernelHosted.selfcheck.mjs"
+    ]
+  }
+}
