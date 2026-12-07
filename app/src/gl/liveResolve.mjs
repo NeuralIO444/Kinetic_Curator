@@ -1,4 +1,5 @@
 /** liveResolve — FEED delay-1 + FIELD same-frame */
+import { castForLayer } from '../engine/castLive.js'; // Casting C4 (#2599) — the cast the layer deals around
 import {
   buildPlacements,
   clampCount,
@@ -1515,7 +1516,22 @@ export function createLiveResolver() {
         );
         if (frameWind === null && Number.isFinite(layoutParams.wind)) frameWind = layoutParams.wind;
         if (frameKineme === null && kineme !== null) frameKineme = kineme;
+        // Casting C4 (#2599) — CAST on: the layer's stage-A points → castStage → the cast buildPlacements deals around.
+        // Held per layer (the cast is a pure function of its inputs; the hold only saves the recompute). Off → null,
+        // and buildPlacements runs today's pipeline exactly.
+        const cast = castForLayer({
+          castOn: input.castOn === true,
+          layoutParams,
+          seed,
+          seedOffsets,
+          activeAssets,
+          caps,
+          canvasW: W,
+          canvasH: H,
+          hold: cacheFor(layer.id).castHold || (cacheFor(layer.id).castHold = {}),
+        });
         items = buildPlacements({
+          cast,
           layoutParams,
           seed,
           seedOffsets,

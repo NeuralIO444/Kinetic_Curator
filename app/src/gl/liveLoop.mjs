@@ -1263,6 +1263,8 @@ export function createLiveLoop(
       // collapsed them (cut 6.5). Stamped only when on, so a frame without it carries exactly the older input shape and a
       // take replays what the frame ran with.
       ...(s.constructLead === true && !s.constructCollapse ? { constructPieces: true } : {}),
+      // Casting C4 (#2599) — the CAST gate, stamped only when on, so a frame without it carries exactly the older input shape.
+      ...(s.castOn === true ? { castOn: true } : {}),
       // #2329 (gait M3) — the moving gaits the constructs wear, with the tempo: stamped only while pieces may deal and
       // some gait moves, so a frame without it carries the older input shape. A take replays the stamp; nothing re-picks.
       ...(s.constructLead === true && !s.constructCollapse && gaitStampOf(s.gaitAssignments, s.beatBpm)

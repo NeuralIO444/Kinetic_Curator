@@ -29,7 +29,7 @@
       },
       {
         "id": "src/engine",
-        "suites": 228
+        "suites": 229
       },
       {
         "id": "src/gl",
@@ -5543,36 +5543,42 @@
       },
       {
         "order": 901,
+        "command": "node src/engine/castLive.selfcheck.mjs",
+        "file": "src/engine/castLive.selfcheck.mjs",
+        "family": "src/engine"
+      },
+      {
+        "order": 902,
         "command": "node src/state/castToggle.selfcheck.mjs",
         "file": "src/state/castToggle.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 902,
+        "order": 903,
         "command": "node src/engine/stageBirthsCap.selfcheck.mjs",
         "file": "src/engine/stageBirthsCap.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 903,
+        "order": 904,
         "command": "node src/gl/stageCreatureFigures.selfcheck.mjs",
         "file": "src/gl/stageCreatureFigures.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 904,
+        "order": 905,
         "command": "node src/gl/exportPool.selfcheck.mjs",
         "file": "src/gl/exportPool.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 905,
+        "order": 906,
         "command": "node src/panels/layout/layerRows.selfcheck.mjs",
         "file": "src/panels/layout/layerRows.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 906,
+        "order": 907,
         "command": "node src/panels/layout/structureToggles.selfcheck.mjs",
         "file": "src/panels/layout/structureToggles.selfcheck.mjs",
         "family": "src/panels"
@@ -6568,6 +6574,7 @@
               "src/engine/cast.selfcheck.mjs",
               "src/engine/castStage.selfcheck.mjs",
               "src/engine/castPlacement.selfcheck.mjs",
+              "src/engine/castLive.selfcheck.mjs",
               "src/state/castToggle.selfcheck.mjs",
               "src/engine/stageBirthsCap.selfcheck.mjs",
               "src/gl/stageCreatureFigures.selfcheck.mjs",
