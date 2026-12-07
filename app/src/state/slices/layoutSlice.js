@@ -3,7 +3,13 @@ import { notePersonaAction } from '../../personas/personaActionRecord.mjs'; // #
 import { hybridAxes } from '../../curator/hybrid.mjs'; // #2385 P5: HYBRID's call names its move in the record
 import { layoutAxes } from '../../curator/doctrineLayout.mjs'; // #2386 P6: a doctrine's layout call (off by default)
 import { doctrineLayoutOn, layoutStanceNow } from '../../curator/doctrineLayoutLive.js';
-import { DEFAULT_LAYOUT_PARAMS, validateLayoutParams, BLEND_MODES, LAYOUT_MODES } from '../../data/layout-modes.js';
+import {
+  DEFAULT_LAYOUT_PARAMS,
+  validateLayoutParams,
+  BLEND_MODES,
+  LAYOUT_MODES,
+  SCANO_KEYS,
+} from '../../data/layout-modes.js';
 import { createGrid, stepGrid } from '../../engine/ca-engine.js';
 import {
   pushToUndo,
@@ -1402,6 +1408,15 @@ export const createLayoutSlice = (set) => ({
         if (motionSkip.has(k)) continue;
         if (!state.lockedParams[k] && merged[k] !== v) {
           merged[k] = v;
+          changed = true;
+        }
+      }
+      // #2252: the same reset for scanography — keys the Look does not declare are removed
+      // (they hold no default; absent is the unarmed state), so a Look that follows SLIT SCAN
+      // never inherits its ring. A locked key survives, as with the trail above.
+      for (const k of SCANO_KEYS) {
+        if (!(k in incoming) && !state.lockedParams[k] && k in merged) {
+          delete merged[k];
           changed = true;
         }
       }

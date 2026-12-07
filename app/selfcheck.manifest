@@ -385,6 +385,7 @@ node src/gl/bridge/fxUniforms.selfcheck.mjs
 node src/gl/effects/oklch.selfcheck.mjs
 node src/gl/composite.selfcheck.mjs
 node src/gl/accum.selfcheck.mjs
+node src/gl/scanography.selfcheck.mjs
 node src/gl/canvasSizes.selfcheck.mjs
 node src/gl/accumGuard.selfcheck.mjs
 node src/gl/accumFreezeClear.selfcheck.mjs

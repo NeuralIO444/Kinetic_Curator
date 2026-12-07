@@ -394,6 +394,17 @@ export const COMPOSITION_IDS = COMPOSITION_PRESETS.map((p) => p.id);
  * Keep in sync with the sliders — they are the UI half of the same contract.
  * A value the UI cannot produce should not survive a project load either.
  */
+
+/**
+ * #2252 — scanography's three knob keys, named once for the two reset
+ * sites (state/slices/layoutSlice.js applyPreset, state/kineticSweep.mjs
+ * lookPass): a Look that does not declare them removes them, so the
+ * standing Look alone ever arms the slit-scan (the #2102 law — a Look
+ * resets the trail — extended to the ring). The keys' PARAM_SPEC rows
+ * are below with the scanography comment.
+ */
+export const SCANO_KEYS = Object.freeze(['scanoSmear', 'scanoLength', 'scanoDisplace']);
+
 export const PARAM_SPEC = {
   count: { min: 10, max: 800, int: true },
   jitter: { min: 0, max: 200 },
@@ -511,6 +522,15 @@ export const PARAM_SPEC = {
   // means "not set": every reader says `?? CAST_COUNT_DEFAULT` / `?? CAST_ROOM_DEFAULT` (engine/cast.js).
   castCount: { min: 0, max: CAST_MAX, int: true }, // hero count, 0..12
   castRoom: { min: 0, max: 1 }, // the room a hero keeps clear
+  // Scanography (#2252, Matt's rulings 2026-11-22) — the slit-scan's three knobs. In this table (so they
+  // clamp / validate like any dial) but with NO DEFAULT_LAYOUT_PARAMS key (the Casting C1 pattern, for the
+  // #1804 reason: a new default key would move every recorded take's hash). Absent means "no Look armed
+  // scanography": every reader goes through gl/scanography.mjs's scanoKnobsFromLayout, which treats absent
+  // as unarmed. The knobs live ONLY in a Look's recipe — ruling 1: not DAVIS's, not performer controls, so
+  // there is no panel row and no PARAM_STOPS entry (that table governs hand input only).
+  scanoSmear: { min: 0, max: 1 }, // smear amount: how far back the scan's far edge reads, as a ring fraction
+  scanoLength: { min: 0, max: 24, int: true }, // feedback length: the ring depth in frames (0 = no ring; the recipe boundary enforces 2..24 when positive)
+  scanoDisplace: { min: 0, max: 1 }, // displacement strength: how hard the delay ramp bends
   accumulationOptics: { min: 0, max: 0.25 }, // #308 review: remapped — full slider travel is the usable range
   accumulationTunnel: { min: 0, max: 1 },
   accumulationPrism: { min: 0, max: 1 },

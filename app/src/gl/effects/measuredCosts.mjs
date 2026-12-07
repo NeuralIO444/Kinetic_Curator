@@ -45,6 +45,19 @@ export const MEASURED_COSTS = {
   'accum/feed': { ms: 0.3333, method: 'wall', draws: 90 },
   'accum/glow': { ms: 0.3333, method: 'wall', draws: 90 },
   'accum/over': { ms: 0.3, method: 'wall', draws: 90 },
+  // #2252 — added by hand, same precedent as #2443, but measured first:
+  // the wall method on the sandbox rig (SwiftShader) read scano/copy at
+  // 19.5 ms/draw and scano/composite at 19.6 against accum/fade's 19.8
+  // in the same run — the accum family's own level (copy is accum's
+  // resample verbatim; the composite is two taps + LUT reads), which
+  // supports this file's 0.3 floor, where fade sits on the reference
+  // rig. A full re-bless was NOT committed: the current sweep table
+  // produces no entries for six standing measurements (accum/leave,
+  // beast/trails, fx/dither, fx/riso, fx/stipple, gl/spectrum-marks),
+  // so a wholesale re-run would delete them. Re-bless with
+  // `npm run measure-costs` on a real GPU.
+  'scano/copy': { ms: 0.3, method: 'wall', draws: 90 },
+  'scano/composite': { ms: 0.3, method: 'wall', draws: 90 },
   'builtin/grain': { ms: 0.3, method: 'wall', draws: 90 },
   'builtin/invert': { ms: 0.3, method: 'wall', draws: 90 },
   'builtin/posterize': { ms: 0.3, method: 'wall', draws: 90 },

@@ -82,7 +82,7 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   assert.equal(canonStyle('nope'), null);
   // a style with no Look group or voice family is still a whole record (its members are honestly empty or paired)
   const techno = canonStyle('techno');
-  assert.deepEqual(techno.looks, ['rail-yard', 'readout', 'circuit', 'scan-sweep']); // #2107: techno has its four looks
+  assert.deepEqual(techno.looks, ['rail-yard', 'readout', 'circuit', 'scan-sweep', 'slit-scan']); // #2107: techno has its four looks; #2252: + SLIT SCAN
   assert.equal(techno.chapter, null);
   assert.ok(techno.voices.includes('dark-glass'), 'techno finds the flagship that pairs with it');
 }
@@ -130,7 +130,9 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
 
 // ── 3. the dealt catalogues are byte-identical to before the Canon (hashes taken on main @ 6d37f9b) ────────────
 {
-  assert.equal(COMPOSITION_PRESETS.length, 82); // #2107: + 12 looks, inserted before the Riso field Look
+  assert.equal(COMPOSITION_PRESETS.length, 83); // #2107: + 12 looks, inserted before the Riso field Look
+  // #2252: + SLIT SCAN, inserted in the techno run (inside the post-#2107 block) —
+  // the 70-look reconstruction below (first 69 + the Riso field Look) is untouched.
   // #1838 re-pin: the hash moved exactly one field — dusk-flock gained `trailFresh: 0.6`
   // (the trail drive's declared fresh pole). Verified per-record: 1 of 70 differs, that field only.
   // #2443 re-pin: the hashes moved on the gradient-map recipe field — verified per-record
@@ -138,7 +140,14 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   // each gaining ONLY a `gradientMap` field; no field changed or removed anywhere.
   const before2107 = [...COMPOSITION_PRESETS.slice(0, 69), COMPOSITION_PRESETS.at(-1)];
   assert.equal(sha(before2107), 'd22a58ccd0031d29', 'the 70 looks are byte-identical');
-  assert.equal(sha(COMPOSITION_PRESETS), '545ab8774a087f95', '#2107: + 12 looks (techno, pixel, organic)');
+  // #2252 re-pin: the hash moved on ONE added record — SLIT SCAN at index 73.
+  // Verified per-record: removing it reproduces the #2107 hash '545ab8774a087f95'
+  // exactly; no existing record changed, order preserved.
+  assert.equal(
+    sha(COMPOSITION_PRESETS),
+    'cba2158d5b5aedf7',
+    '#2107: + 12 looks (techno, pixel, organic); #2252: + SLIT SCAN',
+  );
   const groupsBefore2107 = PRESET_GROUPS.filter((g) => !['techno', 'pixel', 'organic'].includes(g.id));
   assert.equal(sha(groupsBefore2107), '309f106f646c7efe', 'the 16 look groups are byte-identical');
   assert.equal(PRESET_GROUPS.length, 19, '#2107: + techno, pixel, organic');
@@ -150,7 +159,7 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   assert.equal(sha(VOICE_DECK), '598906ab25e64b27', '#2107: + 19 family voices appended');
   assert.equal(
     sha(CHAPTERS.map((c) => [c.id, chapterDeck(c)])),
-    '6e68b51da1b48757', // #2107 re-pin: the Now deck gains the 12 looks and 19 voices; no other chapter moves · #2150 re-pin: chapter decks differ by exactly the glyph membership (swiss −36, grunge −3, now −47)
+    '2ea4c92dde79cf0a', // #2107 re-pin: the Now deck gains the 12 looks and 19 voices; no other chapter moves · #2150 re-pin: chapter decks differ by exactly the glyph membership (swiss −36, grunge −3, now −47) · #2252 re-pin: the Now deck gains SLIT SCAN only — verified per-chapter in chapters.selfcheck (only `now` moves, 82→83 looks; voices/assets unchanged everywhere)
     'every chapter deck is byte-identical',
   );
   assert.equal(sha(STYLES), '4f28f882a61c232f');

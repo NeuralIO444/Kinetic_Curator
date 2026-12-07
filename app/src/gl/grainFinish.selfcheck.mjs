@@ -22,11 +22,14 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 ok('every non-accum present and readback applies the finish chains', () => {
   const live = read('./liveLoop.mjs');
   const ren = read('./renderer.mjs');
-  // the three plain-present sites in the main-thread loop
+  // the plain-present sites in the main-thread loop: the accum fault
+  // fallback, the accum-unavailable fallback, the plain branch — plus
+  // #2252's scanography pair (the scano fault fallback and the
+  // scano-unavailable fallback, the accum pair's exact mirror)
   assert.equal(
     (live.match(/live\.present\(live\.applyFinishChains\(/g) || []).length,
-    3,
-    'liveLoop: three plain presents',
+    5,
+    'liveLoop: five plain presents',
   );
   assert.ok(!/live\.present\(target\)/.test(live), 'liveLoop: no raw present(target) is left');
   // one-shot stills and captures

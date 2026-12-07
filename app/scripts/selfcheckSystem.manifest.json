@@ -33,7 +33,7 @@
       },
       {
         "id": "src/gl",
-        "suites": 172
+        "suites": 173
       },
       {
         "id": "src/hooks",
@@ -2435,3120 +2435,3126 @@
       },
       {
         "order": 383,
+        "command": "node src/gl/scanography.selfcheck.mjs",
+        "file": "src/gl/scanography.selfcheck.mjs",
+        "family": "src/gl"
+      },
+      {
+        "order": 384,
         "command": "node src/gl/canvasSizes.selfcheck.mjs",
         "file": "src/gl/canvasSizes.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 384,
+        "order": 385,
         "command": "node src/gl/accumGuard.selfcheck.mjs",
         "file": "src/gl/accumGuard.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 385,
+        "order": 386,
         "command": "node src/gl/accumFreezeClear.selfcheck.mjs",
         "file": "src/gl/accumFreezeClear.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 386,
+        "order": 387,
         "command": "node src/gl/pausedRecallPresent.selfcheck.mjs",
         "file": "src/gl/pausedRecallPresent.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 387,
+        "order": 388,
         "command": "node src/gl/pausedStillCoalesce.selfcheck.mjs",
         "file": "src/gl/pausedStillCoalesce.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 388,
+        "order": 389,
         "command": "node src/gl/quadLean.selfcheck.mjs",
         "file": "src/gl/quadLean.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 389,
+        "order": 390,
         "command": "node src/gl/bgWhiteScene.selfcheck.mjs",
         "file": "src/gl/bgWhiteScene.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 390,
+        "order": 391,
         "command": "node src/gl/trailGrid.selfcheck.mjs",
         "file": "src/gl/trailGrid.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 391,
+        "order": 392,
         "command": "node src/gl/atlasKeyGuard.selfcheck.mjs",
         "file": "src/gl/atlasKeyGuard.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 392,
+        "order": 393,
         "command": "node src/gl/atlas.skip.selfcheck.mjs",
         "file": "src/gl/atlas.skip.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 393,
+        "order": 394,
         "command": "node src/gl/velocitySmear.selfcheck.mjs",
         "file": "src/gl/velocitySmear.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 394,
+        "order": 395,
         "command": "node src/gl/vortex.selfcheck.mjs",
         "file": "src/gl/vortex.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 395,
+        "order": 396,
         "command": "node src/gl/pigmentKM.selfcheck.mjs",
         "file": "src/gl/pigmentKM.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 396,
+        "order": 397,
         "command": "node src/gl/wetFeed.selfcheck.mjs",
         "file": "src/gl/wetFeed.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 397,
+        "order": 398,
         "command": "node src/gl/wetFrame.selfcheck.mjs",
         "file": "src/gl/wetFrame.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 398,
+        "order": 399,
         "command": "node src/gl/wetLook.selfcheck.mjs",
         "file": "src/gl/wetLook.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 399,
+        "order": 400,
         "command": "node src/gl/wetSoak.selfcheck.mjs",
         "file": "src/gl/wetSoak.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 400,
+        "order": 401,
         "command": "node src/gl/wetWarmup.selfcheck.mjs",
         "file": "src/gl/wetWarmup.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 401,
+        "order": 402,
         "command": "node src/gl/squash.selfcheck.mjs",
         "file": "src/gl/squash.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 402,
+        "order": 403,
         "command": "node src/gl/audioRoutes.selfcheck.mjs",
         "file": "src/gl/audioRoutes.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 403,
+        "order": 404,
         "command": "node src/gl/patternAudio.selfcheck.mjs",
         "file": "src/gl/patternAudio.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 404,
+        "order": 405,
         "command": "node src/gl/stimuliAuto.selfcheck.mjs",
         "file": "src/gl/stimuliAuto.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 405,
+        "order": 406,
         "command": "node src/panels/stimulus/modMatrixDepth.selfcheck.mjs",
         "file": "src/panels/stimulus/modMatrixDepth.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 406,
+        "order": 407,
         "command": "node src/panels/stimulus/routeDepthExplain.selfcheck.mjs",
         "file": "src/panels/stimulus/routeDepthExplain.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 407,
+        "order": 408,
         "command": "node src/gl/beatClock.selfcheck.mjs",
         "file": "src/gl/beatClock.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 408,
+        "order": 409,
         "command": "node src/state/rollScope.selfcheck.mjs",
         "file": "src/state/rollScope.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 409,
+        "order": 410,
         "command": "node src/gl/hueAudio.selfcheck.mjs",
         "file": "src/gl/hueAudio.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 410,
+        "order": 411,
         "command": "node src/gl/kinemeRateAudio.selfcheck.mjs",
         "file": "src/gl/kinemeRateAudio.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 411,
+        "order": 412,
         "command": "node src/gl/lightAudio.selfcheck.mjs",
         "file": "src/gl/lightAudio.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 412,
+        "order": 413,
         "command": "node src/gl/squashAudio.selfcheck.mjs",
         "file": "src/gl/squashAudio.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 413,
+        "order": 414,
         "command": "node src/gl/bandFeed.selfcheck.mjs",
         "file": "src/gl/bandFeed.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 414,
+        "order": 415,
         "command": "node src/gl/audioSidecar.selfcheck.mjs",
         "file": "src/gl/audioSidecar.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 415,
+        "order": 416,
         "command": "node src/gl/kineme.selfcheck.mjs",
         "file": "src/gl/kineme.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 416,
+        "order": 417,
         "command": "node src/gl/cellKinemePlayback.selfcheck.mjs",
         "file": "src/gl/cellKinemePlayback.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 417,
+        "order": 418,
         "command": "node src/gl/regionPlayback.selfcheck.mjs",
         "file": "src/gl/regionPlayback.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 418,
+        "order": 419,
         "command": "node src/gl/kinemeScatter.selfcheck.mjs",
         "file": "src/gl/kinemeScatter.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 419,
+        "order": 420,
         "command": "node src/gl/kinemeOrbit.selfcheck.mjs",
         "file": "src/gl/kinemeOrbit.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 420,
+        "order": 421,
         "command": "node src/gl/kinemeAssemble.selfcheck.mjs",
         "file": "src/gl/kinemeAssemble.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 421,
+        "order": 422,
         "command": "node src/gl/kinemePhrase.selfcheck.mjs",
         "file": "src/gl/kinemePhrase.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 422,
+        "order": 423,
         "command": "node src/gl/regionLines.selfcheck.mjs",
         "file": "src/gl/regionLines.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 423,
+        "order": 424,
         "command": "node src/data/regionAssignment.selfcheck.mjs",
         "file": "src/data/regionAssignment.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 424,
+        "order": 425,
         "command": "node src/gl/rotateSpin.selfcheck.mjs",
         "file": "src/gl/rotateSpin.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 425,
+        "order": 426,
         "command": "node src/gl/livingMotion.selfcheck.mjs",
         "file": "src/gl/livingMotion.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 426,
+        "order": 427,
         "command": "node src/gl/audioBallistics.selfcheck.mjs",
         "file": "src/gl/audioBallistics.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 427,
+        "order": 428,
         "command": "node src/gl/audioPipeline.selfcheck.mjs",
         "file": "src/gl/audioPipeline.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 428,
+        "order": 429,
         "command": "node src/gl/spineC.selfcheck.mjs",
         "file": "src/gl/spineC.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 429,
+        "order": 430,
         "command": "node src/gl/spineE.selfcheck.mjs",
         "file": "src/gl/spineE.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 430,
+        "order": 431,
         "command": "node src/gl/spineF.selfcheck.mjs",
         "file": "src/gl/spineF.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 431,
+        "order": 432,
         "command": "node src/gl/weather.climate.selfcheck.mjs",
         "file": "src/gl/weather.climate.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 432,
+        "order": 433,
         "command": "node src/gl/paletteMix.selfcheck.mjs",
         "file": "src/gl/paletteMix.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 433,
+        "order": 434,
         "command": "node src/gl/tintWash.selfcheck.mjs",
         "file": "src/gl/tintWash.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 434,
+        "order": 435,
         "command": "node src/gl/tintInject.selfcheck.mjs",
         "file": "src/gl/tintInject.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 435,
+        "order": 436,
         "command": "node src/gl/exportStill.selfcheck.mjs",
         "file": "src/gl/exportStill.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 436,
+        "order": 437,
         "command": "node src/gl/phase6.selfcheck.mjs",
         "file": "src/gl/phase6.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 437,
+        "order": 438,
         "command": "node src/gl/costTiers.selfcheck.mjs",
         "file": "src/gl/costTiers.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 438,
+        "order": 439,
         "command": "node src/engine/kernel/creatureCost.selfcheck.mjs",
         "file": "src/engine/kernel/creatureCost.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 439,
+        "order": 440,
         "command": "node src/gl/governorEventLog.selfcheck.mjs",
         "file": "src/gl/governorEventLog.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 440,
+        "order": 441,
         "command": "node src/gl/governorXray.selfcheck.mjs",
         "file": "src/gl/governorXray.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 441,
+        "order": 442,
         "command": "node src/assets/ingest.selfcheck.mjs",
         "file": "src/assets/ingest.selfcheck.mjs",
         "family": "src/assets"
       },
       {
-        "order": 442,
+        "order": 443,
         "command": "node src/assets/gradient.selfcheck.mjs",
         "file": "src/assets/gradient.selfcheck.mjs",
         "family": "src/assets"
       },
       {
-        "order": 443,
+        "order": 444,
         "command": "node src/assets/overlay.selfcheck.mjs",
         "file": "src/assets/overlay.selfcheck.mjs",
         "family": "src/assets"
       },
       {
-        "order": 444,
+        "order": 445,
         "command": "node src/assets/regionMattes.selfcheck.mjs",
         "file": "src/assets/regionMattes.selfcheck.mjs",
         "family": "src/assets"
       },
       {
-        "order": 445,
+        "order": 446,
         "command": "node src/assets/resvgFont.selfcheck.mjs",
         "file": "src/assets/resvgFont.selfcheck.mjs",
         "family": "src/assets"
       },
       {
-        "order": 446,
+        "order": 447,
         "command": "node src/assets/assetDescriptor.selfcheck.mjs",
         "file": "src/assets/assetDescriptor.selfcheck.mjs",
         "family": "src/assets"
       },
       {
-        "order": 447,
+        "order": 448,
         "command": "node src/panels/assetPool.selfcheck.mjs",
         "file": "src/panels/assetPool.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 448,
+        "order": 449,
         "command": "node src/panels/assetPoolEmptyBulk.selfcheck.mjs",
         "file": "src/panels/assetPoolEmptyBulk.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 449,
+        "order": 450,
         "command": "node src/panels/wetLab.selfcheck.mjs",
         "file": "src/panels/wetLab.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 450,
+        "order": 451,
         "command": "node src/assets/regionBake.selfcheck.mjs",
         "file": "src/assets/regionBake.selfcheck.mjs",
         "family": "src/assets"
       },
       {
-        "order": 451,
+        "order": 452,
         "command": "node src/assets/regionSlots.selfcheck.mjs",
         "file": "src/assets/regionSlots.selfcheck.mjs",
         "family": "src/assets"
       },
       {
-        "order": 452,
+        "order": 453,
         "command": "node src/state/overlayRoundtrip.selfcheck.mjs",
         "file": "src/state/overlayRoundtrip.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 453,
+        "order": 454,
         "command": "node src/assets/primitives.selfcheck.mjs",
         "file": "src/assets/primitives.selfcheck.mjs",
         "family": "src/assets"
       },
       {
-        "order": 454,
+        "order": 455,
         "command": "node src/assets/silhouette.selfcheck.mjs",
         "file": "src/assets/silhouette.selfcheck.mjs",
         "family": "src/assets"
       },
       {
-        "order": 455,
+        "order": 456,
         "command": "node src/shimmer/shimmer.selfcheck.mjs",
         "file": "src/shimmer/shimmer.selfcheck.mjs",
         "family": "src/shimmer"
       },
       {
-        "order": 456,
+        "order": 457,
         "command": "node src/curator/curate.selfcheck.mjs",
         "file": "src/curator/curate.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 457,
+        "order": 458,
         "command": "node src/curator/readDuel.selfcheck.mjs",
         "file": "src/curator/readDuel.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 458,
+        "order": 459,
         "command": "node src/curator/stress.selfcheck.mjs",
         "file": "src/curator/stress.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 459,
+        "order": 460,
         "command": "node src/curator/stressLive.selfcheck.mjs",
         "file": "src/curator/stressLive.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 460,
+        "order": 461,
         "command": "node src/curator/stressRecord.selfcheck.mjs",
         "file": "src/curator/stressRecord.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 461,
+        "order": 462,
         "command": "node src/curator/stressEvidence.selfcheck.mjs",
         "file": "src/curator/stressEvidence.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 462,
+        "order": 463,
         "command": "node src/curator/stressSynthetic.selfcheck.mjs",
         "file": "src/curator/stressSynthetic.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 463,
+        "order": 464,
         "command": "node src/curator/dishPins.selfcheck.mjs",
         "file": "src/curator/dishPins.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 464,
+        "order": 465,
         "command": "node src/curator/spawn.selfcheck.mjs",
         "file": "src/curator/spawn.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 465,
+        "order": 466,
         "command": "node src/curator/spawnState.selfcheck.mjs",
         "file": "src/curator/spawnState.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 466,
+        "order": 467,
         "command": "node src/engine/assetAttach.selfcheck.mjs",
         "file": "src/engine/assetAttach.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 467,
+        "order": 468,
         "command": "node src/engine/creature.selfcheck.mjs",
         "file": "src/engine/creature.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 468,
+        "order": 469,
         "command": "node src/engine/mothRig.selfcheck.mjs",
         "file": "src/engine/mothRig.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 469,
+        "order": 470,
         "command": "node src/engine/emberDrive.selfcheck.mjs",
         "file": "src/engine/emberDrive.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 470,
+        "order": 471,
         "command": "node src/engine/dishCreature.selfcheck.mjs",
         "file": "src/engine/dishCreature.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 471,
+        "order": 472,
         "command": "node src/engine/creatureGenome.selfcheck.mjs",
         "file": "src/engine/creatureGenome.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 472,
+        "order": 473,
         "command": "node src/engine/creatureAssembler.selfcheck.mjs",
         "file": "src/engine/creatureAssembler.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 473,
+        "order": 474,
         "command": "node src/engine/constructAssembler.selfcheck.mjs",
         "file": "src/engine/constructAssembler.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 474,
+        "order": 475,
         "command": "node src/engine/constructRules.selfcheck.mjs",
         "file": "src/engine/constructRules.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 475,
+        "order": 476,
         "command": "node src/engine/constructBank.selfcheck.mjs",
         "file": "src/engine/constructBank.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 476,
+        "order": 477,
         "command": "node src/engine/constructPool.selfcheck.mjs",
         "file": "src/engine/constructPool.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 477,
+        "order": 478,
         "command": "node src/engine/constructStagePool.selfcheck.mjs",
         "file": "src/engine/constructStagePool.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 478,
+        "order": 479,
         "command": "node src/engine/constructHouse.selfcheck.mjs",
         "file": "src/engine/constructHouse.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 479,
+        "order": 480,
         "command": "node src/engine/constructPieces.selfcheck.mjs",
         "file": "src/engine/constructPieces.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 480,
+        "order": 481,
         "command": "node src/engine/constructStage.selfcheck.mjs",
         "file": "src/engine/constructStage.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 481,
+        "order": 482,
         "command": "node src/data/constructCatalogue.selfcheck.mjs",
         "file": "src/data/constructCatalogue.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 482,
+        "order": 483,
         "command": "node src/state/constructGate.selfcheck.mjs",
         "file": "src/state/constructGate.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 483,
+        "order": 484,
         "command": "node src/state/stageKineticDeal.selfcheck.mjs",
         "file": "src/state/stageKineticDeal.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 484,
+        "order": 485,
         "command": "node src/engine/creatureInjection.selfcheck.mjs",
         "file": "src/engine/creatureInjection.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 485,
+        "order": 486,
         "command": "node src/engine/creatureRig.selfcheck.mjs",
         "file": "src/engine/creatureRig.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 486,
+        "order": 487,
         "command": "node src/engine/creatureRole.selfcheck.mjs",
         "file": "src/engine/creatureRole.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 487,
+        "order": 488,
         "command": "node src/engine/creatureBreed.selfcheck.mjs",
         "file": "src/engine/creatureBreed.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 488,
+        "order": 489,
         "command": "node src/engine/creatureMaterial.selfcheck.mjs",
         "file": "src/engine/creatureMaterial.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 489,
+        "order": 490,
         "command": "node src/engine/creaturePaint.selfcheck.mjs",
         "file": "src/engine/creaturePaint.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 490,
+        "order": 491,
         "command": "node src/engine/kineticBirths.selfcheck.mjs",
         "file": "src/engine/kineticBirths.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 491,
+        "order": 492,
         "command": "node src/deal/dealEngines.selfcheck.mjs",
         "file": "src/deal/dealEngines.selfcheck.mjs",
         "family": "src/deal"
       },
       {
-        "order": 492,
+        "order": 493,
         "command": "node src/deal/creatureAdapter.selfcheck.mjs",
         "file": "src/deal/creatureAdapter.selfcheck.mjs",
         "family": "src/deal"
       },
       {
-        "order": 493,
+        "order": 494,
         "command": "node src/deal/beastAdapter.selfcheck.mjs",
         "file": "src/deal/beastAdapter.selfcheck.mjs",
         "family": "src/deal"
       },
       {
-        "order": 494,
+        "order": 495,
         "command": "node src/deal/shapeAdapter.selfcheck.mjs",
         "file": "src/deal/shapeAdapter.selfcheck.mjs",
         "family": "src/deal"
       },
       {
-        "order": 495,
+        "order": 496,
         "command": "node src/deal/constructAdapter.selfcheck.mjs",
         "file": "src/deal/constructAdapter.selfcheck.mjs",
         "family": "src/deal"
       },
       {
-        "order": 496,
+        "order": 497,
         "command": "node src/panels/shapeShelf.selfcheck.mjs",
         "file": "src/panels/shapeShelf.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 497,
+        "order": 498,
         "command": "node src/panels/wetLabDeal.selfcheck.mjs",
         "file": "src/panels/wetLabDeal.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 498,
+        "order": 499,
         "command": "node src/panels/wetLabBeast.selfcheck.mjs",
         "file": "src/panels/wetLabBeast.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 499,
+        "order": 500,
         "command": "node src/panels/wetLabLadder.selfcheck.mjs",
         "file": "src/panels/wetLabLadder.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 500,
+        "order": 501,
         "command": "node src/panels/shapeDeal.selfcheck.mjs",
         "file": "src/panels/shapeDeal.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 501,
+        "order": 502,
         "command": "node src/panels/constructSettle.selfcheck.mjs",
         "file": "src/panels/constructSettle.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 502,
+        "order": 503,
         "command": "node src/panels/ladderPools.selfcheck.mjs",
         "file": "src/panels/ladderPools.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 503,
+        "order": 504,
         "command": "node src/panels/constructDeal.selfcheck.mjs",
         "file": "src/panels/constructDeal.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 504,
+        "order": 505,
         "command": "node src/engine/creatureKin.selfcheck.mjs",
         "file": "src/engine/creatureKin.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 505,
+        "order": 506,
         "command": "node src/engine/creatureMoods.selfcheck.mjs",
         "file": "src/engine/creatureMoods.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 506,
+        "order": 507,
         "command": "node src/engine/beast.selfcheck.mjs",
         "file": "src/engine/beast.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 507,
+        "order": 508,
         "command": "node src/engine/beastDraw.selfcheck.mjs",
         "file": "src/engine/beastDraw.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 508,
+        "order": 509,
         "command": "node src/engine/beastRig.selfcheck.mjs",
         "file": "src/engine/beastRig.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 509,
+        "order": 510,
         "command": "node src/engine/beastRoam.selfcheck.mjs",
         "file": "src/engine/beastRoam.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 510,
+        "order": 511,
         "command": "node src/engine/beastTrace.selfcheck.mjs",
         "file": "src/engine/beastTrace.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 511,
+        "order": 512,
         "command": "node src/platform/saveTake.selfcheck.mjs",
         "file": "src/platform/saveTake.selfcheck.mjs",
         "family": "src/platform"
       },
       {
-        "order": 512,
+        "order": 513,
         "command": "node src/engine/beastTile.selfcheck.mjs",
         "file": "src/engine/beastTile.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 513,
+        "order": 514,
         "command": "node src/panels/beastReadout.selfcheck.mjs",
         "file": "src/panels/beastReadout.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 514,
+        "order": 515,
         "command": "node src/engine/jansenSolver.selfcheck.mjs",
         "file": "src/engine/jansenSolver.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 515,
+        "order": 516,
         "command": "node src/engine/creatureChem.selfcheck.mjs",
         "file": "src/engine/creatureChem.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 516,
+        "order": 517,
         "command": "node src/engine/creaturePolicy.selfcheck.mjs",
         "file": "src/engine/creaturePolicy.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 517,
+        "order": 518,
         "command": "node src/engine/creatureDream.selfcheck.mjs",
         "file": "src/engine/creatureDream.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 518,
+        "order": 519,
         "command": "node src/curator/creatureBreeding.selfcheck.mjs",
         "file": "src/curator/creatureBreeding.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 519,
+        "order": 520,
         "command": "node src/engine/dishCreatureLoot.selfcheck.mjs",
         "file": "src/engine/dishCreatureLoot.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 520,
+        "order": 521,
         "command": "node src/engine/skeleton.selfcheck.mjs",
         "file": "src/engine/skeleton.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 521,
+        "order": 522,
         "command": "node src/engine/wingWarp.selfcheck.mjs",
         "file": "src/engine/wingWarp.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 522,
+        "order": 523,
         "command": "node src/engine/featherFan.selfcheck.mjs",
         "file": "src/engine/featherFan.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 523,
+        "order": 524,
         "command": "node src/engine/creaturePose.selfcheck.mjs",
         "file": "src/engine/creaturePose.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 524,
+        "order": 525,
         "command": "node src/engine/robot.selfcheck.mjs",
         "file": "src/engine/robot.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 525,
+        "order": 526,
         "command": "node src/engine/lsystem.selfcheck.mjs",
         "file": "src/engine/lsystem.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 526,
+        "order": 527,
         "command": "node src/engine/glitch.selfcheck.mjs",
         "file": "src/engine/glitch.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 527,
+        "order": 528,
         "command": "node src/curator/limbs.selfcheck.mjs",
         "file": "src/curator/limbs.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 528,
+        "order": 529,
         "command": "node src/curator/davisShift.selfcheck.mjs",
         "file": "src/curator/davisShift.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 529,
+        "order": 530,
         "command": "node src/curator/roomWidth.selfcheck.mjs",
         "file": "src/curator/roomWidth.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 530,
+        "order": 531,
         "command": "node src/curator/dishPressure.selfcheck.mjs",
         "file": "src/curator/dishPressure.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 531,
+        "order": 532,
         "command": "node src/curator/refineMutate.selfcheck.mjs",
         "file": "src/curator/refineMutate.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 532,
+        "order": 533,
         "command": "node src/curator/transitions.selfcheck.mjs",
         "file": "src/curator/transitions.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 533,
+        "order": 534,
         "command": "node src/curator/taste.selfcheck.mjs",
         "file": "src/curator/taste.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 534,
+        "order": 535,
         "command": "node src/curator/loisRank.selfcheck.mjs",
         "file": "src/curator/loisRank.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 535,
+        "order": 536,
         "command": "node src/curator/renderProfiles.selfcheck.mjs",
         "file": "src/curator/renderProfiles.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 536,
+        "order": 537,
         "command": "node src/curator/loisActivity.selfcheck.mjs",
         "file": "src/curator/loisActivity.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 537,
+        "order": 538,
         "command": "node src/curator/davisState.selfcheck.mjs",
         "file": "src/curator/davisState.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 538,
+        "order": 539,
         "command": "node src/curator/davisSigil.selfcheck.mjs",
         "file": "src/curator/davisSigil.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 539,
+        "order": 540,
         "command": "node src/curator/dice.selfcheck.mjs",
         "file": "src/curator/dice.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 540,
+        "order": 541,
         "command": "node src/curator/diceCrowns.selfcheck.mjs",
         "file": "src/curator/diceCrowns.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 541,
+        "order": 542,
         "command": "node src/curator/typeExclusivity.selfcheck.mjs",
         "file": "src/curator/typeExclusivity.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 542,
+        "order": 543,
         "command": "node src/state/writePathHonesty.selfcheck.mjs",
         "file": "src/state/writePathHonesty.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 543,
+        "order": 544,
         "command": "node src/curator/coverage.selfcheck.mjs",
         "file": "src/curator/coverage.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 544,
+        "order": 545,
         "command": "node src/curator/census.selfcheck.mjs",
         "file": "src/curator/census.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 545,
+        "order": 546,
         "command": "node src/curator/readMeter.selfcheck.mjs",
         "file": "src/curator/readMeter.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 546,
+        "order": 547,
         "command": "node src/curator/miner.selfcheck.mjs",
         "file": "src/curator/miner.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 547,
+        "order": 548,
         "command": "node src/curator/candidateTray.selfcheck.mjs",
         "file": "src/curator/candidateTray.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 548,
+        "order": 549,
         "command": "node src/curator/shelf.selfcheck.mjs",
         "file": "src/curator/shelf.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 549,
+        "order": 550,
         "command": "node src/curator/shelfPrefs.selfcheck.mjs",
         "file": "src/curator/shelfPrefs.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 550,
+        "order": 551,
         "command": "node src/curator/shelfFill.selfcheck.mjs",
         "file": "src/curator/shelfFill.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 551,
+        "order": 552,
         "command": "node src/curator/shelfSamePlate.selfcheck.mjs",
         "file": "src/curator/shelfSamePlate.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 552,
+        "order": 553,
         "command": "node src/curator/shelfDisk.selfcheck.mjs",
         "file": "src/curator/shelfDisk.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 553,
+        "order": 554,
         "command": "node src/curator/censusReadout.selfcheck.mjs",
         "file": "src/curator/censusReadout.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 554,
+        "order": 555,
         "command": "node src/curator/shelfCensus.selfcheck.mjs",
         "file": "src/curator/shelfCensus.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 555,
+        "order": 556,
         "command": "node src/curator/treeReader.selfcheck.mjs",
         "file": "src/curator/treeReader.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 556,
+        "order": 557,
         "command": "node src/curator/loisJudge.selfcheck.mjs",
         "file": "src/curator/loisJudge.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 557,
+        "order": 558,
         "command": "node src/curator/prospecting.selfcheck.mjs",
         "file": "src/curator/prospecting.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 558,
+        "order": 559,
         "command": "node src/curator/variants.selfcheck.mjs",
         "file": "src/curator/variants.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 559,
+        "order": 560,
         "command": "node src/curator/ra4.selfcheck.mjs",
         "file": "src/curator/ra4.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 560,
+        "order": 561,
         "command": "node src/curator/directorsMatrix.selfcheck.mjs",
         "file": "src/curator/directorsMatrix.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 561,
+        "order": 562,
         "command": "node src/curator/roomFeed.selfcheck.mjs",
         "file": "src/curator/roomFeed.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 562,
+        "order": 563,
         "command": "node src/curator/roomDither.selfcheck.mjs",
         "file": "src/curator/roomDither.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 563,
+        "order": 564,
         "command": "node src/curator/storyState.selfcheck.mjs",
         "file": "src/curator/storyState.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 564,
+        "order": 565,
         "command": "node src/curator/storyLive.selfcheck.mjs",
         "file": "src/curator/storyLive.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 565,
+        "order": 566,
         "command": "node src/curator/loreBank.selfcheck.mjs",
         "file": "src/curator/loreBank.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 566,
+        "order": 567,
         "command": "node src/curator/directorSense.selfcheck.mjs",
         "file": "src/curator/directorSense.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 567,
+        "order": 568,
         "command": "node src/curator/directorTable.selfcheck.mjs",
         "file": "src/curator/directorTable.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 568,
+        "order": 569,
         "command": "node src/curator/effectiveTemp.selfcheck.mjs",
         "file": "src/curator/effectiveTemp.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 569,
+        "order": 570,
         "command": "node src/curator/director.selfcheck.mjs",
         "file": "src/curator/director.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 570,
+        "order": 571,
         "command": "node src/curator/directorSway.selfcheck.mjs",
         "file": "src/curator/directorSway.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 571,
+        "order": 572,
         "command": "node src/curator/phase.selfcheck.mjs",
         "file": "src/curator/phase.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 572,
+        "order": 573,
         "command": "node src/curator/directorRank.selfcheck.mjs",
         "file": "src/curator/directorRank.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 573,
+        "order": 574,
         "command": "node src/curator/loisFace.selfcheck.mjs",
         "file": "src/curator/loisFace.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 574,
+        "order": 575,
         "command": "node src/curator/mathMacros.selfcheck.mjs",
         "file": "src/curator/mathMacros.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 575,
+        "order": 576,
         "command": "node src/gl/mlx/mlxExport.selfcheck.mjs",
         "file": "src/gl/mlx/mlxExport.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 576,
+        "order": 577,
         "command": "node scripts/checkSemanticGoldens.mjs",
         "file": "scripts/checkSemanticGoldens.mjs",
         "family": "scripts"
       },
       {
-        "order": 577,
+        "order": 578,
         "command": "node scripts/predictCostTier.mjs",
         "file": "scripts/predictCostTier.mjs",
         "family": "scripts"
       },
       {
-        "order": 578,
+        "order": 579,
         "command": "node src/data/voices.selfcheck.mjs",
         "file": "src/data/voices.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 579,
+        "order": 580,
         "command": "node src/data/growthTiles.selfcheck.mjs",
         "file": "src/data/growthTiles.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 580,
+        "order": 581,
         "command": "node src/state/voiceSlice.selfcheck.mjs",
         "file": "src/state/voiceSlice.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 581,
+        "order": 582,
         "command": "node src/state/allOffLoad.selfcheck.mjs",
         "file": "src/state/allOffLoad.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 582,
+        "order": 583,
         "command": "node src/state/earnedVoices.selfcheck.mjs",
         "file": "src/state/earnedVoices.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 583,
+        "order": 584,
         "command": "node src/state/fxaa.selfcheck.mjs",
         "file": "src/state/fxaa.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 584,
+        "order": 585,
         "command": "node src/data/light.selfcheck.mjs",
         "file": "src/data/light.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 585,
+        "order": 586,
         "command": "node src/data/inkPaint.selfcheck.mjs",
         "file": "src/data/inkPaint.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 586,
+        "order": 587,
         "command": "node src/data/world.selfcheck.mjs",
         "file": "src/data/world.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 587,
+        "order": 588,
         "command": "node src/gl/worldInk.selfcheck.mjs",
         "file": "src/gl/worldInk.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 588,
+        "order": 589,
         "command": "node src/data/audioRoutes.selfcheck.mjs",
         "file": "src/data/audioRoutes.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 589,
+        "order": 590,
         "command": "node src/midi/midi.selfcheck.mjs",
         "file": "src/midi/midi.selfcheck.mjs",
         "family": "src/midi"
       },
       {
-        "order": 590,
+        "order": 591,
         "command": "node src/midi/banks.selfcheck.mjs",
         "file": "src/midi/banks.selfcheck.mjs",
         "family": "src/midi"
       },
       {
-        "order": 591,
+        "order": 592,
         "command": "node src/data/feels.selfcheck.mjs",
         "file": "src/data/feels.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 592,
+        "order": 593,
         "command": "node src/data/evolveProgress.selfcheck.mjs",
         "file": "src/data/evolveProgress.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 593,
+        "order": 594,
         "command": "node src/gl/gateWeave.selfcheck.mjs",
         "file": "src/gl/gateWeave.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 594,
+        "order": 595,
         "command": "node src/state/stubMix.selfcheck.mjs",
         "file": "src/state/stubMix.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 595,
+        "order": 596,
         "command": "node src/state/layoutPress.selfcheck.mjs",
         "file": "src/state/layoutPress.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 596,
+        "order": 597,
         "command": "node src/state/pendingMark.selfcheck.mjs",
         "file": "src/state/pendingMark.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 597,
+        "order": 598,
         "command": "node src/state/shapeMix.selfcheck.mjs",
         "file": "src/state/shapeMix.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 598,
+        "order": 599,
         "command": "node src/state/shapeMixRefusal.selfcheck.mjs",
         "file": "src/state/shapeMixRefusal.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 599,
+        "order": 600,
         "command": "node scripts/runSelfcheck.selfcheck.mjs",
         "file": "scripts/runSelfcheck.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 600,
+        "order": 601,
         "command": "node scripts/selfcheckManifest.selfcheck.mjs",
         "file": "scripts/selfcheckManifest.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 601,
+        "order": 602,
         "command": "node scripts/kcRecordIndex.selfcheck.mjs",
         "file": "scripts/kcRecordIndex.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 602,
+        "order": 603,
         "command": "node scripts/kcRecordContracts.selfcheck.mjs",
         "file": "scripts/kcRecordContracts.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 603,
+        "order": 604,
         "command": "node scripts/kcProjectFormats.selfcheck.mjs",
         "file": "scripts/kcProjectFormats.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 604,
+        "order": 605,
         "command": "node scripts/kcTauriLoot.selfcheck.mjs",
         "file": "scripts/kcTauriLoot.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 605,
+        "order": 606,
         "command": "node scripts/kcKernelHosted.selfcheck.mjs",
         "file": "scripts/kcKernelHosted.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 606,
+        "order": 607,
         "command": "node scripts/kcToolingBelt.selfcheck.mjs",
         "file": "scripts/kcToolingBelt.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 607,
+        "order": 608,
         "command": "node scripts/kcPanelsHooks.selfcheck.mjs",
         "file": "scripts/kcPanelsHooks.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 608,
+        "order": 609,
         "command": "node scripts/kcDocsBorderline.selfcheck.mjs",
         "file": "scripts/kcDocsBorderline.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 609,
+        "order": 610,
         "command": "node scripts/kcContractPin.selfcheck.mjs",
         "file": "scripts/kcContractPin.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 610,
+        "order": 611,
         "command": "node qa/report.selfcheck.mjs",
         "file": "qa/report.selfcheck.mjs",
         "family": "qa"
       },
       {
-        "order": 611,
+        "order": 612,
         "command": "node qa/review.selfcheck.mjs",
         "file": "qa/review.selfcheck.mjs",
         "family": "qa"
       },
       {
-        "order": 612,
+        "order": 613,
         "command": "node qa/board.selfcheck.mjs",
         "file": "qa/board.selfcheck.mjs",
         "family": "qa"
       },
       {
-        "order": 613,
+        "order": 614,
         "command": "node src/composition/devPanel.selfcheck.mjs",
         "file": "src/composition/devPanel.selfcheck.mjs",
         "family": "src/composition"
       },
       {
-        "order": 614,
+        "order": 615,
         "command": "node src/composition/panelGraph.selfcheck.mjs",
         "file": "src/composition/panelGraph.selfcheck.mjs",
         "family": "src/composition"
       },
       {
-        "order": 615,
+        "order": 616,
         "command": "node src/panels/kernelTiles.selfcheck.mjs",
         "file": "src/panels/kernelTiles.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 616,
+        "order": 617,
         "command": "node src/panels/shelfView.selfcheck.mjs",
         "file": "src/panels/shelfView.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 617,
+        "order": 618,
         "command": "node qa/units.selfcheck.mjs",
         "file": "qa/units.selfcheck.mjs",
         "family": "qa"
       },
       {
-        "order": 618,
+        "order": 619,
         "command": "node qa/trio.selfcheck.mjs",
         "file": "qa/trio.selfcheck.mjs",
         "family": "qa"
       },
       {
-        "order": 619,
+        "order": 620,
         "command": "node src/dev/unitMaker.selfcheck.mjs",
         "file": "src/dev/unitMaker.selfcheck.mjs",
         "family": "src/dev"
       },
       {
-        "order": 620,
+        "order": 621,
         "command": "node src/dev/unitMadeLine.selfcheck.mjs",
         "file": "src/dev/unitMadeLine.selfcheck.mjs",
         "family": "src/dev"
       },
       {
-        "order": 621,
+        "order": 622,
         "command": "node src/gl/nodePhase.selfcheck.mjs",
         "file": "src/gl/nodePhase.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 622,
+        "order": 623,
         "command": "node src/data/light.pool.selfcheck.mjs",
         "file": "src/data/light.pool.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 623,
+        "order": 624,
         "command": "node src/gl/shapeDither.selfcheck.mjs",
         "file": "src/gl/shapeDither.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 624,
+        "order": 625,
         "command": "node src/gl/trailMode.selfcheck.mjs",
         "file": "src/gl/trailMode.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 625,
+        "order": 626,
         "command": "node src/gl/liveLoopScope.selfcheck.mjs",
         "file": "src/gl/liveLoopScope.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 626,
+        "order": 627,
         "command": "node src/gl/flowField.selfcheck.mjs",
         "file": "src/gl/flowField.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 627,
+        "order": 628,
         "command": "node src/gl/fields/fieldParity.selfcheck.mjs",
         "file": "src/gl/fields/fieldParity.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 628,
+        "order": 629,
         "command": "node src/engine/organisms/behaveEase.selfcheck.mjs",
         "file": "src/engine/organisms/behaveEase.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 629,
+        "order": 630,
         "command": "node src/panels/pipeline/thumbnail.selfcheck.mjs",
         "file": "src/panels/pipeline/thumbnail.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 630,
+        "order": 631,
         "command": "node src/data/canvasPresets.led.selfcheck.mjs",
         "file": "src/data/canvasPresets.led.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 631,
+        "order": 632,
         "command": "node src/data/canvasPresets.mine.selfcheck.mjs",
         "file": "src/data/canvasPresets.mine.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 632,
+        "order": 633,
         "command": "node src/gl/stimuliTargets.selfcheck.mjs",
         "file": "src/gl/stimuliTargets.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 633,
+        "order": 634,
         "command": "node src/gl/hands.selfcheck.mjs",
         "file": "src/gl/hands.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 634,
+        "order": 635,
         "command": "node src/fx/efRackTile.selfcheck.mjs",
         "file": "src/fx/efRackTile.selfcheck.mjs",
         "family": "src/fx"
       },
       {
-        "order": 635,
+        "order": 636,
         "command": "node src/components/motionGlyph.selfcheck.mjs",
         "file": "src/components/motionGlyph.selfcheck.mjs",
         "family": "src/components"
       },
       {
-        "order": 636,
+        "order": 637,
         "command": "node src/panels/build/trackNumeral.selfcheck.mjs",
         "file": "src/panels/build/trackNumeral.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 637,
+        "order": 638,
         "command": "node src/panels/build/strataSummary.selfcheck.mjs",
         "file": "src/panels/build/strataSummary.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 638,
+        "order": 639,
         "command": "node src/deferredStubs.selfcheck.mjs",
         "file": "src/deferredStubs.selfcheck.mjs",
         "family": "src"
       },
       {
-        "order": 639,
+        "order": 640,
         "command": "node src/panels/pipeline/stageMapping.selfcheck.mjs",
         "file": "src/panels/pipeline/stageMapping.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 640,
+        "order": 641,
         "command": "node src/panels/pipeline/stageDisplays.selfcheck.mjs",
         "file": "src/panels/pipeline/stageDisplays.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 641,
+        "order": 642,
         "command": "node src/panels/pipeline/stageChannel.selfcheck.mjs",
         "file": "src/panels/pipeline/stageChannel.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 642,
+        "order": 643,
         "command": "node src/panels/pipeline/stageTestPattern.selfcheck.mjs",
         "file": "src/panels/pipeline/stageTestPattern.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 643,
+        "order": 644,
         "command": "node src/panels/build/patchOneLiner.selfcheck.mjs",
         "file": "src/panels/build/patchOneLiner.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 644,
+        "order": 645,
         "command": "node src/pattern/field.selfcheck.mjs",
         "file": "src/pattern/field.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 645,
+        "order": 646,
         "command": "node src/pattern/quilt.selfcheck.mjs",
         "file": "src/pattern/quilt.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 646,
+        "order": 647,
         "command": "node src/pattern/glyph.selfcheck.mjs",
         "file": "src/pattern/glyph.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 647,
+        "order": 648,
         "command": "node src/pattern/motion.selfcheck.mjs",
         "file": "src/pattern/motion.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 648,
+        "order": 649,
         "command": "node src/pattern/patternRender.selfcheck.mjs",
         "file": "src/pattern/patternRender.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 649,
+        "order": 650,
         "command": "node src/pattern/rasterFast.selfcheck.mjs",
         "file": "src/pattern/rasterFast.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 650,
+        "order": 651,
         "command": "node src/pattern/patternRoll.selfcheck.mjs",
         "file": "src/pattern/patternRoll.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 651,
+        "order": 652,
         "command": "node src/pattern/elements.selfcheck.mjs",
         "file": "src/pattern/elements.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 652,
+        "order": 653,
         "command": "node src/pattern/tides.selfcheck.mjs",
         "file": "src/pattern/tides.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 653,
+        "order": 654,
         "command": "node src/pattern/rewrite.selfcheck.mjs",
         "file": "src/pattern/rewrite.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 654,
+        "order": 655,
         "command": "node src/pattern/disturbance.selfcheck.mjs",
         "file": "src/pattern/disturbance.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 655,
+        "order": 656,
         "command": "node src/pattern/disturbanceStage.selfcheck.mjs",
         "file": "src/pattern/disturbanceStage.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 656,
+        "order": 657,
         "command": "node src/pattern/disturbVerbs.selfcheck.mjs",
         "file": "src/pattern/disturbVerbs.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 657,
+        "order": 658,
         "command": "node src/pattern/disturbTilt.selfcheck.mjs",
         "file": "src/pattern/disturbTilt.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 658,
+        "order": 659,
         "command": "node src/pattern/blocks.selfcheck.mjs",
         "file": "src/pattern/blocks.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 659,
+        "order": 660,
         "command": "node src/pattern/picture.selfcheck.mjs",
         "file": "src/pattern/picture.selfcheck.mjs",
         "family": "src/pattern"
       },
       {
-        "order": 660,
+        "order": 661,
         "command": "node src/panels/build/patternEditor.selfcheck.mjs",
         "file": "src/panels/build/patternEditor.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 661,
+        "order": 662,
         "command": "node src/state/layerOrder.selfcheck.mjs",
         "file": "src/state/layerOrder.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 662,
+        "order": 663,
         "command": "node src/state/strataRebuild.selfcheck.mjs",
         "file": "src/state/strataRebuild.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 663,
+        "order": 664,
         "command": "node src/panels/build/layerRows.selfcheck.mjs",
         "file": "src/panels/build/layerRows.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 664,
+        "order": 665,
         "command": "node src/gl/grainFinish.selfcheck.mjs",
         "file": "src/gl/grainFinish.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 665,
+        "order": 666,
         "command": "node src/engine/kernel/tracks/feedDelay.selfcheck.mjs",
         "file": "src/engine/kernel/tracks/feedDelay.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 666,
+        "order": 667,
         "command": "node src/engine/kernel/tracks/feedOps.selfcheck.mjs",
         "file": "src/engine/kernel/tracks/feedOps.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 667,
+        "order": 668,
         "command": "node src/engine/kernel/tracks/applyField.neighbors.selfcheck.mjs",
         "file": "src/engine/kernel/tracks/applyField.neighbors.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 668,
+        "order": 669,
         "command": "node src/engine/kernel/tracks/feedDelay.delay1.selfcheck.mjs",
         "file": "src/engine/kernel/tracks/feedDelay.delay1.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 669,
+        "order": 670,
         "command": "node src/engine/kernel/tracks/feedColumns.selfcheck.mjs",
         "file": "src/engine/kernel/tracks/feedColumns.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 670,
+        "order": 671,
         "command": "node src/gl/fieldFeedColumns.selfcheck.mjs",
         "file": "src/gl/fieldFeedColumns.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 671,
+        "order": 672,
         "command": "node src/engine/kernel/replay/replay.selfcheck.mjs",
         "file": "src/engine/kernel/replay/replay.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 672,
+        "order": 673,
         "command": "node src/engine/kernel/replay/inputLog.selfcheck.mjs",
         "file": "src/engine/kernel/replay/inputLog.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 673,
+        "order": 674,
         "command": "node src/engine/groundNudge.selfcheck.mjs",
         "file": "src/engine/groundNudge.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 674,
+        "order": 675,
         "command": "node src/curator/curatePalette.selfcheck.mjs",
         "file": "src/curator/curatePalette.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 675,
+        "order": 676,
         "command": "node src/gl/contactShadow.selfcheck.mjs",
         "file": "src/gl/contactShadow.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 676,
+        "order": 677,
         "command": "node src/engine/groundSnap.selfcheck.mjs",
         "file": "src/engine/groundSnap.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 677,
+        "order": 678,
         "command": "node src/engine/weatherAir.selfcheck.mjs",
         "file": "src/engine/weatherAir.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 678,
+        "order": 679,
         "command": "node src/engine/riftShear.selfcheck.mjs",
         "file": "src/engine/riftShear.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 679,
+        "order": 680,
         "command": "node src/curator/formation.selfcheck.mjs",
         "file": "src/curator/formation.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 680,
+        "order": 681,
         "command": "node src/curator/refineColor.selfcheck.mjs",
         "file": "src/curator/refineColor.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 681,
+        "order": 682,
         "command": "node src/state/projectDocument.fuzz.selfcheck.mjs",
         "file": "src/state/projectDocument.fuzz.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 682,
+        "order": 683,
         "command": "node src/gl/resolverProbe.selfcheck.mjs",
         "file": "src/gl/resolverProbe.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 683,
+        "order": 684,
         "command": "node scripts/verifyPerformance.selfcheck.mjs",
         "file": "scripts/verifyPerformance.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 684,
+        "order": 685,
         "command": "node scripts/refreshFixtureCheckpoints.selfcheck.mjs",
         "file": "scripts/refreshFixtureCheckpoints.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 685,
+        "order": 686,
         "command": "node src/gl/performanceCreatures.selfcheck.mjs",
         "file": "src/gl/performanceCreatures.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 686,
+        "order": 687,
         "command": "node src/gl/performanceDishLife.selfcheck.mjs",
         "file": "src/gl/performanceDishLife.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 687,
+        "order": 688,
         "command": "node src/composition/eventRegistry.selfcheck.mjs",
         "file": "src/composition/eventRegistry.selfcheck.mjs",
         "family": "src/composition"
       },
       {
-        "order": 688,
+        "order": 689,
         "command": "node src/composition/eventBus.selfcheck.mjs",
         "file": "src/composition/eventBus.selfcheck.mjs",
         "family": "src/composition"
       },
       {
-        "order": 689,
+        "order": 690,
         "command": "node src/composition/busChain.selfcheck.mjs",
         "file": "src/composition/busChain.selfcheck.mjs",
         "family": "src/composition"
       },
       {
-        "order": 690,
+        "order": 691,
         "command": "node src/panels/pipeline/latestCapture.selfcheck.mjs",
         "file": "src/panels/pipeline/latestCapture.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 691,
+        "order": 692,
         "command": "node src/gl/musicalClock.selfcheck.mjs",
         "file": "src/gl/musicalClock.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 692,
+        "order": 693,
         "command": "node src/composition/clockBus.selfcheck.mjs",
         "file": "src/composition/clockBus.selfcheck.mjs",
         "family": "src/composition"
       },
       {
-        "order": 693,
+        "order": 694,
         "command": "node src/gl/audioEvents.selfcheck.mjs",
         "file": "src/gl/audioEvents.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 694,
+        "order": 695,
         "command": "node src/composition/audioBus.selfcheck.mjs",
         "file": "src/composition/audioBus.selfcheck.mjs",
         "family": "src/composition"
       },
       {
-        "order": 695,
+        "order": 696,
         "command": "node src/curator/paceLive.selfcheck.mjs",
         "file": "src/curator/paceLive.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 696,
+        "order": 697,
         "command": "node src/curator/leanLive.selfcheck.mjs",
         "file": "src/curator/leanLive.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 697,
+        "order": 698,
         "command": "node src/curator/beatLibrary.selfcheck.mjs",
         "file": "src/curator/beatLibrary.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 698,
+        "order": 699,
         "command": "node src/curator/beatSynth.selfcheck.mjs",
         "file": "src/curator/beatSynth.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 699,
+        "order": 700,
         "command": "node src/curator/rhythmSection.selfcheck.mjs",
         "file": "src/curator/rhythmSection.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 700,
+        "order": 701,
         "command": "node src/curator/beatPlayer.selfcheck.mjs",
         "file": "src/curator/beatPlayer.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 701,
+        "order": 702,
         "command": "node src/curator/sourceArbiter.selfcheck.mjs",
         "file": "src/curator/sourceArbiter.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 702,
+        "order": 703,
         "command": "node src/curator/setLive.selfcheck.mjs",
         "file": "src/curator/setLive.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 703,
+        "order": 704,
         "command": "node src/gl/routesStartEmpty.selfcheck.mjs",
         "file": "src/gl/routesStartEmpty.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 704,
+        "order": 705,
         "command": "node src/hooks/motionMeterTap.selfcheck.mjs",
         "file": "src/hooks/motionMeterTap.selfcheck.mjs",
         "family": "src/hooks"
       },
       {
-        "order": 705,
+        "order": 706,
         "command": "node src/curator/clockRecord.selfcheck.mjs",
         "file": "src/curator/clockRecord.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 706,
+        "order": 707,
         "command": "node src/curator/spectrumRecord.selfcheck.mjs",
         "file": "src/curator/spectrumRecord.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 707,
+        "order": 708,
         "command": "node src/gl/playback.selfcheck.mjs",
         "file": "src/gl/playback.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 708,
+        "order": 709,
         "command": "node src/gl/routeRecord.selfcheck.mjs",
         "file": "src/gl/routeRecord.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 709,
+        "order": 710,
         "command": "node src/gl/gestureRecord.selfcheck.mjs",
         "file": "src/gl/gestureRecord.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 710,
+        "order": 711,
         "command": "node src/gl/masterGain.selfcheck.mjs",
         "file": "src/gl/masterGain.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 711,
+        "order": 712,
         "command": "node src/curator/mind.selfcheck.mjs",
         "file": "src/curator/mind.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 712,
+        "order": 713,
         "command": "node src/curator/mindFace.selfcheck.mjs",
         "file": "src/curator/mindFace.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 713,
+        "order": 714,
         "command": "node src/curator/mindApple.selfcheck.mjs",
         "file": "src/curator/mindApple.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 714,
+        "order": 715,
         "command": "node src/curator/megamindLink.selfcheck.mjs",
         "file": "src/curator/megamindLink.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 715,
+        "order": 716,
         "command": "node src/curator/megamindVoice.selfcheck.mjs",
         "file": "src/curator/megamindVoice.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 716,
+        "order": 717,
         "command": "node src/curator/megamindVision.selfcheck.mjs",
         "file": "src/curator/megamindVision.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 717,
+        "order": 718,
         "command": "node src/curator/megamindEmbed.selfcheck.mjs",
         "file": "src/curator/megamindEmbed.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 718,
+        "order": 719,
         "command": "node src/curator/megamindRecap.selfcheck.mjs",
         "file": "src/curator/megamindRecap.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 719,
+        "order": 720,
         "command": "node src/curator/megamindSurfaces.selfcheck.mjs",
         "file": "src/curator/megamindSurfaces.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 720,
+        "order": 721,
         "command": "node src/curator/backendIndicator.selfcheck.mjs",
         "file": "src/curator/backendIndicator.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 721,
+        "order": 722,
         "command": "node src/curator/mindPresence.selfcheck.mjs",
         "file": "src/curator/mindPresence.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 722,
+        "order": 723,
         "command": "node src/curator/directorRoom.selfcheck.mjs",
         "file": "src/curator/directorRoom.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 723,
+        "order": 724,
         "command": "node src/curator/directorPresence.selfcheck.mjs",
         "file": "src/curator/directorPresence.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 724,
+        "order": 725,
         "command": "node src/curator/directorDebt.selfcheck.mjs",
         "file": "src/curator/directorDebt.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 725,
+        "order": 726,
         "command": "node src/curator/fieldDirector.selfcheck.mjs",
         "file": "src/curator/fieldDirector.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 726,
+        "order": 727,
         "command": "node src/curator/fieldEval.selfcheck.mjs",
         "file": "src/curator/fieldEval.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 727,
+        "order": 728,
         "command": "node src/curator/fieldBattery.selfcheck.mjs",
         "file": "src/curator/fieldBattery.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 728,
+        "order": 729,
         "command": "node src/poets/placement.selfcheck.mjs",
         "file": "src/poets/placement.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 729,
+        "order": 730,
         "command": "node src/poets/poemRegister.selfcheck.mjs",
         "file": "src/poets/poemRegister.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 730,
+        "order": 731,
         "command": "node src/poets/poemRow.selfcheck.mjs",
         "file": "src/poets/poemRow.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 731,
+        "order": 732,
         "command": "node src/poets/fieldStampPath.selfcheck.mjs",
         "file": "src/poets/fieldStampPath.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 732,
+        "order": 733,
         "command": "node src/poets/fieldKana.selfcheck.mjs",
         "file": "src/poets/fieldKana.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 733,
+        "order": 734,
         "command": "node src/poets/fieldKanji.selfcheck.mjs",
         "file": "src/poets/fieldKanji.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 734,
+        "order": 735,
         "command": "node src/poets/fieldLatin.selfcheck.mjs",
         "file": "src/poets/fieldLatin.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 735,
+        "order": 736,
         "command": "node src/poets/fieldPlate.selfcheck.mjs",
         "file": "src/poets/fieldPlate.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 736,
+        "order": 737,
         "command": "node src/poets/rayGun.selfcheck.mjs",
         "file": "src/poets/rayGun.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 737,
+        "order": 738,
         "command": "node src/curator/fieldSilence.selfcheck.mjs",
         "file": "src/curator/fieldSilence.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 738,
+        "order": 739,
         "command": "node src/curator/fieldLiveDeal.selfcheck.mjs",
         "file": "src/curator/fieldLiveDeal.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 739,
+        "order": 740,
         "command": "node src/curator/fieldReview.selfcheck.mjs",
         "file": "src/curator/fieldReview.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 740,
+        "order": 741,
         "command": "node src/curator/fieldReviewVoice.selfcheck.mjs",
         "file": "src/curator/fieldReviewVoice.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 741,
+        "order": 742,
         "command": "node src/curator/fieldReviewLadder.selfcheck.mjs",
         "file": "src/curator/fieldReviewLadder.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 742,
+        "order": 743,
         "command": "node src/curator/fieldReviewQuiet.selfcheck.mjs",
         "file": "src/curator/fieldReviewQuiet.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 743,
+        "order": 744,
         "command": "node src/curator/fieldRevision.selfcheck.mjs",
         "file": "src/curator/fieldRevision.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 744,
+        "order": 745,
         "command": "node src/curator/takeStrip.selfcheck.mjs",
         "file": "src/curator/takeStrip.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 745,
+        "order": 746,
         "command": "node src/gl/spectrumCore.selfcheck.mjs",
         "file": "src/gl/spectrumCore.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 746,
+        "order": 747,
         "command": "node src/gl/spectrumLive.selfcheck.mjs",
         "file": "src/gl/spectrumLive.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 747,
+        "order": 748,
         "command": "node src/gl/spectrumMarks.selfcheck.mjs",
         "file": "src/gl/spectrumMarks.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 748,
+        "order": 749,
         "command": "node src/curator/mindConduct.selfcheck.mjs",
         "file": "src/curator/mindConduct.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 749,
+        "order": 750,
         "command": "node src/curator/trioLive.selfcheck.mjs",
         "file": "src/curator/trioLive.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 750,
+        "order": 751,
         "command": "node src/curator/trioLoadReset.selfcheck.mjs",
         "file": "src/curator/trioLoadReset.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 751,
+        "order": 752,
         "command": "node src/state/hitsClear.selfcheck.mjs",
         "file": "src/state/hitsClear.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 752,
+        "order": 753,
         "command": "node src/curator/mindConduct.apple.selfcheck.mjs",
         "file": "src/curator/mindConduct.apple.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 753,
+        "order": 754,
         "command": "node src/state/audioRig.selfcheck.mjs",
         "file": "src/state/audioRig.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 754,
+        "order": 755,
         "command": "node src/loot/lootScan.selfcheck.mjs",
         "file": "src/loot/lootScan.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 755,
+        "order": 756,
         "command": "node src/loot/lootIndex.selfcheck.mjs",
         "file": "src/loot/lootIndex.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 756,
+        "order": 757,
         "command": "node src/loot/lootNative.selfcheck.mjs",
         "file": "src/loot/lootNative.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 757,
+        "order": 758,
         "command": "node src/loot/lootRun.selfcheck.mjs",
         "file": "src/loot/lootRun.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 758,
+        "order": 759,
         "command": "node src/loot/lootIngest.selfcheck.mjs",
         "file": "src/loot/lootIngest.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 759,
+        "order": 760,
         "command": "node src/state/projectWatch.selfcheck.mjs",
         "file": "src/state/projectWatch.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 760,
+        "order": 761,
         "command": "node src/state/projectFile.selfcheck.mjs",
         "file": "src/state/projectFile.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 761,
+        "order": 762,
         "command": "node src/state/projectSession.selfcheck.mjs",
         "file": "src/state/projectSession.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 762,
+        "order": 763,
         "command": "node src/state/projectTauri.selfcheck.mjs",
         "file": "src/state/projectTauri.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 763,
+        "order": 764,
         "command": "node src/project/projectFolderLive.selfcheck.mjs",
         "file": "src/project/projectFolderLive.selfcheck.mjs",
         "family": "src/project"
       },
       {
-        "order": 764,
+        "order": 765,
         "command": "node src/project/projectWizard.selfcheck.mjs",
         "file": "src/project/projectWizard.selfcheck.mjs",
         "family": "src/project"
       },
       {
-        "order": 765,
+        "order": 766,
         "command": "node src/project/projectRecents.selfcheck.mjs",
         "file": "src/project/projectRecents.selfcheck.mjs",
         "family": "src/project"
       },
       {
-        "order": 766,
+        "order": 767,
         "command": "node src/state/projectRename.selfcheck.mjs",
         "file": "src/state/projectRename.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 767,
+        "order": 768,
         "command": "node src/state/projectOwnership.selfcheck.mjs",
         "file": "src/state/projectOwnership.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 768,
+        "order": 769,
         "command": "node src/loot/lootPalettes.selfcheck.mjs",
         "file": "src/loot/lootPalettes.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 769,
+        "order": 770,
         "command": "node src/loot/lootLooks.selfcheck.mjs",
         "file": "src/loot/lootLooks.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 770,
+        "order": 771,
         "command": "node src/loot/lootWeb.selfcheck.mjs",
         "file": "src/loot/lootWeb.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 771,
+        "order": 772,
         "command": "node src/loot/lootStarter.selfcheck.mjs",
         "file": "src/loot/lootStarter.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 772,
+        "order": 773,
         "command": "node src/loot/lootSession.selfcheck.mjs",
         "file": "src/loot/lootSession.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 773,
+        "order": 774,
         "command": "node src/loot/lootAudio.selfcheck.mjs",
         "file": "src/loot/lootAudio.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 774,
+        "order": 775,
         "command": "node src/hooks/costHead.selfcheck.mjs",
         "file": "src/hooks/costHead.selfcheck.mjs",
         "family": "src/hooks"
       },
       {
-        "order": 775,
+        "order": 776,
         "command": "node src/hooks/deviceProbes.selfcheck.mjs",
         "file": "src/hooks/deviceProbes.selfcheck.mjs",
         "family": "src/hooks"
       },
       {
-        "order": 776,
+        "order": 777,
         "command": "node ../studio/verify_cost_model.mjs",
         "file": "../studio/verify_cost_model.mjs",
         "family": "studio"
       },
       {
-        "order": 777,
+        "order": 778,
         "command": "node src/loot/lootCopy.selfcheck.mjs",
         "file": "src/loot/lootCopy.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 778,
+        "order": 779,
         "command": "node src/loot/lootWrite.selfcheck.mjs",
         "file": "src/loot/lootWrite.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 779,
+        "order": 780,
         "command": "node src/loot/shelfDiskRun.selfcheck.mjs",
         "file": "src/loot/shelfDiskRun.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 780,
+        "order": 781,
         "command": "node src/loot/shelfDiskPort.selfcheck.mjs",
         "file": "src/loot/shelfDiskPort.selfcheck.mjs",
         "family": "src/loot"
       },
       {
-        "order": 781,
+        "order": 782,
         "command": "node src/engine/engraving.selfcheck.mjs",
         "file": "src/engine/engraving.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 782,
+        "order": 783,
         "command": "node src/gl/spectrumWarp.selfcheck.mjs",
         "file": "src/gl/spectrumWarp.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 783,
+        "order": 784,
         "command": "node src/engine/finishingLook.selfcheck.mjs",
         "file": "src/engine/finishingLook.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 784,
+        "order": 785,
         "command": "node src/data/assetStyle.selfcheck.mjs",
         "file": "src/data/assetStyle.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 785,
+        "order": 786,
         "command": "node src/state/rollPool.selfcheck.mjs",
         "file": "src/state/rollPool.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 786,
+        "order": 787,
         "command": "node src/state/rollKits.selfcheck.mjs",
         "file": "src/state/rollKits.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 787,
+        "order": 788,
         "command": "node src/data/styleLooks.selfcheck.mjs",
         "file": "src/data/styleLooks.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 788,
+        "order": 789,
         "command": "node src/data/lookPreset.selfcheck.mjs",
         "file": "src/data/lookPreset.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 789,
+        "order": 790,
         "command": "node src/data/lookPack.selfcheck.mjs",
         "file": "src/data/lookPack.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 790,
+        "order": 791,
         "command": "node src/panels/layout/lookLibraryRows.selfcheck.mjs",
         "file": "src/panels/layout/lookLibraryRows.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 791,
+        "order": 792,
         "command": "node src/curator/lookSlot.selfcheck.mjs",
         "file": "src/curator/lookSlot.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 792,
+        "order": 793,
         "command": "node src/data/voiceDeck.selfcheck.mjs",
         "file": "src/data/voiceDeck.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 793,
+        "order": 794,
         "command": "node src/data/chapters.selfcheck.mjs",
         "file": "src/data/chapters.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 794,
+        "order": 795,
         "command": "node src/data/canon/canon.selfcheck.mjs",
         "file": "src/data/canon/canon.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 795,
+        "order": 796,
         "command": "node src/data/canon/voiceStyle.selfcheck.mjs",
         "file": "src/data/canon/voiceStyle.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 796,
+        "order": 797,
         "command": "node src/data/canon/canonMotion.selfcheck.mjs",
         "file": "src/data/canon/canonMotion.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 797,
+        "order": 798,
         "command": "node src/data/canon/canonSettings.selfcheck.mjs",
         "file": "src/data/canon/canonSettings.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 798,
+        "order": 799,
         "command": "node src/data/canon/canonBaselines.selfcheck.mjs",
         "file": "src/data/canon/canonBaselines.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 799,
+        "order": 800,
         "command": "node src/data/canon/response.selfcheck.mjs",
         "file": "src/data/canon/response.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 800,
+        "order": 801,
         "command": "node src/data/canon/materials.selfcheck.mjs",
         "file": "src/data/canon/materials.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 801,
+        "order": 802,
         "command": "node src/curator/canonBus.selfcheck.mjs",
         "file": "src/curator/canonBus.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 802,
+        "order": 803,
         "command": "node src/state/kineticSweep.selfcheck.mjs",
         "file": "src/state/kineticSweep.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 803,
+        "order": 804,
         "command": "node src/state/kineticScope.selfcheck.mjs",
         "file": "src/state/kineticScope.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 804,
+        "order": 805,
         "command": "node src/state/chapterWalk.selfcheck.mjs",
         "file": "src/state/chapterWalk.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 805,
+        "order": 806,
         "command": "node src/state/roundTable.selfcheck.mjs",
         "file": "src/state/roundTable.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 806,
+        "order": 807,
         "command": "node src/curator/loisCut.selfcheck.mjs",
         "file": "src/curator/loisCut.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 807,
+        "order": 808,
         "command": "node src/state/roundWiring.selfcheck.mjs",
         "file": "src/state/roundWiring.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 808,
+        "order": 809,
         "command": "node src/state/chapterNarrow.selfcheck.mjs",
         "file": "src/state/chapterNarrow.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 809,
+        "order": 810,
         "command": "node src/state/chapterNarrowWiring.selfcheck.mjs",
         "file": "src/state/chapterNarrowWiring.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 810,
+        "order": 811,
         "command": "node src/state/fieldDeal.selfcheck.mjs",
         "file": "src/state/fieldDeal.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 811,
+        "order": 812,
         "command": "node src/curator/chapterMemory.selfcheck.mjs",
         "file": "src/curator/chapterMemory.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 812,
+        "order": 813,
         "command": "node src/curator/loisGrudge.selfcheck.mjs",
         "file": "src/curator/loisGrudge.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 813,
+        "order": 814,
         "command": "node src/assets/tauriCsp.selfcheck.mjs",
         "file": "src/assets/tauriCsp.selfcheck.mjs",
         "family": "src/assets"
       },
       {
-        "order": 814,
+        "order": 815,
         "command": "node src/curator/trioAcceptance.selfcheck.mjs",
         "file": "src/curator/trioAcceptance.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 815,
+        "order": 816,
         "command": "node src/curator/showSpectrum.selfcheck.mjs",
         "file": "src/curator/showSpectrum.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 816,
+        "order": 817,
         "command": "node src/curator/trailStats.selfcheck.mjs",
         "file": "src/curator/trailStats.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 817,
+        "order": 818,
         "command": "node src/curator/treatmentBus.selfcheck.mjs",
         "file": "src/curator/treatmentBus.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 818,
+        "order": 819,
         "command": "node src/poets/rayGunWear.selfcheck.mjs",
         "file": "src/poets/rayGunWear.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 819,
+        "order": 820,
         "command": "node src/poets/rayGunBitmap.selfcheck.mjs",
         "file": "src/poets/rayGunBitmap.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 820,
+        "order": 821,
         "command": "node src/poets/rayGunGrit.selfcheck.mjs",
         "file": "src/poets/rayGunGrit.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 821,
+        "order": 822,
         "command": "node src/gl/itemDistort.selfcheck.mjs",
         "file": "src/gl/itemDistort.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 822,
+        "order": 823,
         "command": "node src/poets/rayGunDistort.selfcheck.mjs",
         "file": "src/poets/rayGunDistort.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 823,
+        "order": 824,
         "command": "node src/poets/poemLife.selfcheck.mjs",
         "file": "src/poets/poemLife.selfcheck.mjs",
         "family": "src/poets"
       },
       {
-        "order": 824,
+        "order": 825,
         "command": "node src/curator/doctrines.selfcheck.mjs",
         "file": "src/curator/doctrines.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 825,
+        "order": 826,
         "command": "node src/personas/personaKernel.selfcheck.mjs",
         "file": "src/personas/personaKernel.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 826,
+        "order": 827,
         "command": "node src/personas/surfaceRegistry.selfcheck.mjs",
         "file": "src/personas/surfaceRegistry.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 827,
+        "order": 828,
         "command": "node src/personas/personaManifest.selfcheck.mjs",
         "file": "src/personas/personaManifest.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 828,
+        "order": 829,
         "command": "node scripts/personaMcpServer.selfcheck.mjs",
         "file": "scripts/personaMcpServer.selfcheck.mjs",
         "family": "scripts"
       },
       {
-        "order": 829,
+        "order": 830,
         "command": "node src/personas/personaTuning.selfcheck.mjs",
         "file": "src/personas/personaTuning.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 830,
+        "order": 831,
         "command": "node src/personas/band.selfcheck.mjs",
         "file": "src/personas/band.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 831,
+        "order": 832,
         "command": "node src/personas/personaActionRecord.selfcheck.mjs",
         "file": "src/personas/personaActionRecord.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 832,
+        "order": 833,
         "command": "node src/personas/devSwitches.selfcheck.mjs",
         "file": "src/personas/devSwitches.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 833,
+        "order": 834,
         "command": "node src/personas/chemistry.selfcheck.mjs",
         "file": "src/personas/chemistry.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 834,
+        "order": 835,
         "command": "node src/personas/personaAdapters.selfcheck.mjs",
         "file": "src/personas/personaAdapters.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 835,
+        "order": 836,
         "command": "node src/personas/queenView.selfcheck.mjs",
         "file": "src/personas/queenView.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 836,
+        "order": 837,
         "command": "node src/curator/hornFaces.selfcheck.mjs",
         "file": "src/curator/hornFaces.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 837,
+        "order": 838,
         "command": "node src/curator/hybrid.selfcheck.mjs",
         "file": "src/curator/hybrid.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 838,
+        "order": 839,
         "command": "node src/curator/doctrineLayout.selfcheck.mjs",
         "file": "src/curator/doctrineLayout.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 839,
+        "order": 840,
         "command": "node src/curator/hornLines.selfcheck.mjs",
         "file": "src/curator/hornLines.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 840,
+        "order": 841,
         "command": "node src/panels/directors/hornStrip.selfcheck.mjs",
         "file": "src/panels/directors/hornStrip.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 841,
+        "order": 842,
         "command": "node src/personas/callsignSweep.selfcheck.mjs",
         "file": "src/personas/callsignSweep.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 842,
+        "order": 843,
         "command": "node src/personas/personaArchive.selfcheck.mjs",
         "file": "src/personas/personaArchive.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 843,
+        "order": 844,
         "command": "node src/personas/wireFeed.selfcheck.mjs",
         "file": "src/personas/wireFeed.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 844,
+        "order": 845,
         "command": "node src/personas/wireLive.selfcheck.mjs",
         "file": "src/personas/wireLive.selfcheck.mjs",
         "family": "src/personas"
       },
       {
-        "order": 845,
+        "order": 846,
         "command": "node src/engine/motionCore/motionCore.selfcheck.mjs",
         "file": "src/engine/motionCore/motionCore.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 846,
+        "order": 847,
         "command": "node src/engine/motionCore/rigSources.selfcheck.mjs",
         "file": "src/engine/motionCore/rigSources.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 847,
+        "order": 848,
         "command": "node src/engine/motionCore/kinemeSources.selfcheck.mjs",
         "file": "src/engine/motionCore/kinemeSources.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 848,
+        "order": 849,
         "command": "node src/engine/motionCore/figurePose.selfcheck.mjs",
         "file": "src/engine/motionCore/figurePose.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 849,
+        "order": 850,
         "command": "node src/engine/mobileFigure.selfcheck.mjs",
         "file": "src/engine/mobileFigure.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 850,
+        "order": 851,
         "command": "node src/state/lookAccumReset.selfcheck.mjs",
         "file": "src/state/lookAccumReset.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 851,
+        "order": 852,
         "command": "node src/composition/dispatchPipe.selfcheck.mjs",
         "file": "src/composition/dispatchPipe.selfcheck.mjs",
         "family": "src/composition"
       },
       {
-        "order": 852,
+        "order": 853,
         "command": "node src/composition/wireUndefendedPayload.selfcheck.mjs",
         "file": "src/composition/wireUndefendedPayload.selfcheck.mjs",
         "family": "src/composition"
       },
       {
-        "order": 853,
+        "order": 854,
         "command": "node src/gl/kinemeStack.selfcheck.mjs",
         "file": "src/gl/kinemeStack.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 854,
+        "order": 855,
         "command": "node src/gl/creatureRepipe.selfcheck.mjs",
         "file": "src/gl/creatureRepipe.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 855,
+        "order": 856,
         "command": "node src/gl/instanceStreams.selfcheck.mjs",
         "file": "src/gl/instanceStreams.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 856,
+        "order": 857,
         "command": "node src/gl/fieldRecon.selfcheck.mjs",
         "file": "src/gl/fieldRecon.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 857,
+        "order": 858,
         "command": "node src/gl/parity/fluidSim.selfcheck.mjs",
         "file": "src/gl/parity/fluidSim.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 858,
+        "order": 859,
         "command": "node src/gl/parity/cultureFluidSim.selfcheck.mjs",
         "file": "src/gl/parity/cultureFluidSim.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 859,
+        "order": 860,
         "command": "node src/gl/parity/cultureSim.selfcheck.mjs",
         "file": "src/gl/parity/cultureSim.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 860,
+        "order": 861,
         "command": "node src/gl/parity/cultureLifeSim.selfcheck.mjs",
         "file": "src/gl/parity/cultureLifeSim.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 861,
+        "order": 862,
         "command": "node src/gl/parity/cultureSwarmSim.selfcheck.mjs",
         "file": "src/gl/parity/cultureSwarmSim.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 862,
+        "order": 863,
         "command": "node src/gl/gpuCultureHost.selfcheck.mjs",
         "file": "src/gl/gpuCultureHost.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 863,
+        "order": 864,
         "command": "node src/gl/parity/swarmSim.selfcheck.mjs",
         "file": "src/gl/parity/swarmSim.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 864,
+        "order": 865,
         "command": "node src/gl/parity/gpuSwarmHost.selfcheck.mjs",
         "file": "src/gl/parity/gpuSwarmHost.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 865,
+        "order": 866,
         "command": "node src/gl/gpuContactsHost.selfcheck.mjs",
         "file": "src/gl/gpuContactsHost.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 866,
+        "order": 867,
         "command": "node src/gl/liveResolve.particleCap.selfcheck.mjs",
         "file": "src/gl/liveResolve.particleCap.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 867,
+        "order": 868,
         "command": "node src/engine/particles.gpuStep.selfcheck.mjs",
         "file": "src/engine/particles.gpuStep.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 868,
+        "order": 869,
         "command": "node src/gl/parity/dishContacts.selfcheck.mjs",
         "file": "src/gl/parity/dishContacts.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 869,
+        "order": 870,
         "command": "node src/gl/parity/dishContactsResolve.selfcheck.mjs",
         "file": "src/gl/parity/dishContactsResolve.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 870,
+        "order": 871,
         "command": "node src/gl/simBackends.selfcheck.mjs",
         "file": "src/gl/simBackends.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 871,
+        "order": 872,
         "command": "node src/gl/gpuFluidHost.selfcheck.mjs",
         "file": "src/gl/gpuFluidHost.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 872,
+        "order": 873,
         "command": "node src/gl/cultureFluidHost.selfcheck.mjs",
         "file": "src/gl/cultureFluidHost.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 873,
+        "order": 874,
         "command": "node src/gl/cultureLifeHost.selfcheck.mjs",
         "file": "src/gl/cultureLifeHost.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 874,
+        "order": 875,
         "command": "node src/gl/cultureSwarmHost.selfcheck.mjs",
         "file": "src/gl/cultureSwarmHost.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 875,
+        "order": 876,
         "command": "node src/engine/dishFluidCells.selfcheck.mjs",
         "file": "src/engine/dishFluidCells.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 876,
+        "order": 877,
         "command": "node src/engine/dishCultureCells.selfcheck.mjs",
         "file": "src/engine/dishCultureCells.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 877,
+        "order": 878,
         "command": "node src/engine/gait.selfcheck.mjs",
         "file": "src/engine/gait.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 878,
+        "order": 879,
         "command": "node src/hooks/constructCollapse.selfcheck.mjs",
         "file": "src/hooks/constructCollapse.selfcheck.mjs",
         "family": "src/hooks"
       },
       {
-        "order": 879,
+        "order": 880,
         "command": "node src/engine/gaitAssign.selfcheck.mjs",
         "file": "src/engine/gaitAssign.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 880,
+        "order": 881,
         "command": "node src/engine/gaitBreakup.selfcheck.mjs",
         "file": "src/engine/gaitBreakup.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 881,
+        "order": 882,
         "command": "node src/curator/gaitLive.selfcheck.mjs",
         "file": "src/curator/gaitLive.selfcheck.mjs",
         "family": "src/curator"
       },
       {
-        "order": 882,
+        "order": 883,
         "command": "node src/gl/liveResolve.gait.selfcheck.mjs",
         "file": "src/gl/liveResolve.gait.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 883,
+        "order": 884,
         "command": "node src/gl/liveResolve.gaitBreakup.selfcheck.mjs",
         "file": "src/gl/liveResolve.gaitBreakup.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 884,
+        "order": 885,
         "command": "node src/data/canon/gaits.selfcheck.mjs",
         "file": "src/data/canon/gaits.selfcheck.mjs",
         "family": "src/data"
       },
       {
-        "order": 885,
+        "order": 886,
         "command": "node src/engine/gaitBlend.selfcheck.mjs",
         "file": "src/engine/gaitBlend.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 886,
+        "order": 887,
         "command": "node src/state/gaitLocks.selfcheck.mjs",
         "file": "src/state/gaitLocks.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 887,
+        "order": 888,
         "command": "node src/gl/liveResolve.gaitEase.selfcheck.mjs",
         "file": "src/gl/liveResolve.gaitEase.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 888,
+        "order": 889,
         "command": "node src/engine/creatureGait.selfcheck.mjs",
         "file": "src/engine/creatureGait.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 889,
+        "order": 890,
         "command": "node src/gl/figureBirths.selfcheck.mjs",
         "file": "src/gl/figureBirths.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 890,
+        "order": 891,
         "command": "node src/gl/liveResolve.constructCap.selfcheck.mjs",
         "file": "src/gl/liveResolve.constructCap.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 891,
+        "order": 892,
         "command": "node src/agentUi/uiRegistry.selfcheck.mjs",
         "file": "src/agentUi/uiRegistry.selfcheck.mjs",
         "family": "src/agentUi"
       },
       {
-        "order": 892,
+        "order": 893,
         "command": "node src/agentUi/uiManifest.selfcheck.mjs",
         "file": "src/agentUi/uiManifest.selfcheck.mjs",
         "family": "src/agentUi"
       },
       {
-        "order": 893,
+        "order": 894,
         "command": "node src/panels/layout/moreModes.selfcheck.mjs",
         "file": "src/panels/layout/moreModes.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 894,
+        "order": 895,
         "command": "node src/engine/cast.selfcheck.mjs",
         "file": "src/engine/cast.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 895,
+        "order": 896,
         "command": "node src/engine/castStage.selfcheck.mjs",
         "file": "src/engine/castStage.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 896,
+        "order": 897,
         "command": "node src/engine/castPlacement.selfcheck.mjs",
         "file": "src/engine/castPlacement.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 897,
+        "order": 898,
         "command": "node src/state/castToggle.selfcheck.mjs",
         "file": "src/state/castToggle.selfcheck.mjs",
         "family": "src/state"
       },
       {
-        "order": 898,
+        "order": 899,
         "command": "node src/engine/stageBirthsCap.selfcheck.mjs",
         "file": "src/engine/stageBirthsCap.selfcheck.mjs",
         "family": "src/engine"
       },
       {
-        "order": 899,
+        "order": 900,
         "command": "node src/gl/stageCreatureFigures.selfcheck.mjs",
         "file": "src/gl/stageCreatureFigures.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 900,
+        "order": 901,
         "command": "node src/gl/exportPool.selfcheck.mjs",
         "file": "src/gl/exportPool.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 901,
+        "order": 902,
         "command": "node src/panels/layout/layerRows.selfcheck.mjs",
         "file": "src/panels/layout/layerRows.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 902,
+        "order": 903,
         "command": "node src/panels/layout/structureToggles.selfcheck.mjs",
         "file": "src/panels/layout/structureToggles.selfcheck.mjs",
         "family": "src/panels"
@@ -6026,6 +6032,7 @@
               "src/gl/effects/oklch.selfcheck.mjs",
               "src/gl/composite.selfcheck.mjs",
               "src/gl/accum.selfcheck.mjs",
+              "src/gl/scanography.selfcheck.mjs",
               "src/gl/canvasSizes.selfcheck.mjs",
               "src/gl/accumGuard.selfcheck.mjs",
               "src/gl/accumFreezeClear.selfcheck.mjs",

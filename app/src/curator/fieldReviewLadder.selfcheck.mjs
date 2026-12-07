@@ -819,8 +819,11 @@ ok('CALIBRATION — census A (ordinary rooms): repairs by rung, cuts, and the la
   // SET moved (compared seed by seed with origin/main): 227 and 252 now land no poem; the 11 are now 204 poem:1/poem:3,
   // 216 poem:1, 232 poem:1, 254 poem:0 (rung 2), 217 poem:1/2/3 (drowned, m2 0.962-1.000, rung 3) and 239's three
   // (unchanged: poem:1/2 at rung 2, poem:3 at rung 3).
-  assert.equal(tagged.length, 156);
-  assert.equal(o.clean, 145, 'clean landings are never acted on');
+  // #2252 re-pin: the deck grew by one look (SLIT SCAN) — 156 -> 152 landings, 145 -> 141 clean, on the same
+  // deal-rotation mechanism as the #2107 re-pin above. The janky count (11), the rung split ({2: 7, 3: 4}),
+  // zero cuts and zero unacted janky are all unchanged — re-derived on this branch.
+  assert.equal(tagged.length, 152);
+  assert.equal(o.clean, 141, 'clean landings are never acted on');
   assert.equal(o.unactedJanky, 0, 'every janky landing is acted on');
   // #2006 slice 4 re-pin (proven in STAGING-REPORT-2006-S4): rung 3
   // (QUIET) rescues every drowned room slice 3 cut — the 8 cuts (seeds
