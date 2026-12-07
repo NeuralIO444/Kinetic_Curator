@@ -829,6 +829,7 @@
             "dir": "app/src/panels/stimulus",
             "files": [
               "app/src/panels/stimulus/FeelPicker.jsx",
+              "app/src/panels/stimulus/HandControls.jsx",
               "app/src/panels/stimulus/MeterHero.jsx",
               "app/src/panels/stimulus/ModMatrix.jsx",
               "app/src/panels/stimulus/MotionMeter.jsx",
@@ -837,11 +838,11 @@
               "app/src/panels/stimulus/SpectrumMarks.jsx",
               "app/src/panels/stimulus/SpectrumStrip.jsx"
             ],
-            "fileCount": 8
+            "fileCount": 9
           }
         ],
-        "subdirectoryFileCount": 72,
-        "totalJsx": 105,
+        "subdirectoryFileCount": 73,
+        "totalJsx": 106,
         "verify": {
           "selfchecks": [
             "app/src/panels/assetPool.selfcheck.mjs",
@@ -1112,6 +1113,7 @@
               "app/e2e/construct-on-stage.spec.js",
               "app/e2e/earned-voices.spec.js",
               "app/e2e/grain-render.spec.js",
+              "app/e2e/hand-input.spec.js",
               "app/e2e/helpers/boot.js",
               "app/e2e/hits-pill.spec.js",
               "app/e2e/layer-rows.spec.js",
@@ -1290,6 +1292,26 @@
             "e2eFiles": [],
             "devSwitchRow": null,
             "class": "gpu backend flag"
+          },
+          {
+            "name": "__KC_HAND__",
+            "files": [
+              "app/src/engine/handBus.mjs",
+              "app/src/hooks/useHandInput.js"
+            ],
+            "liveReaders": [
+              "app/src/hooks/useHandInput.js"
+            ],
+            "appWriters": [
+              "app/src/hooks/useHandInput.js"
+            ],
+            "stringNamedIn": [],
+            "selfcheckFiles": [],
+            "e2eFiles": [
+              "app/e2e/hand-input.spec.js"
+            ],
+            "devSwitchRow": null,
+            "class": "app-written flag"
           },
           {
             "name": "__KC_HOLD_X",
@@ -1506,7 +1528,7 @@
             "class": "exposed probe"
           }
         ],
-        "hookCount": 27,
+        "hookCount": 28,
         "devSwitches": {
           "module": "app/src/personas/devSwitches.mjs",
           "rows": [

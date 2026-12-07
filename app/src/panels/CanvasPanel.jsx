@@ -16,6 +16,59 @@ import { on, emit, Events } from '../composition/eventBus.js';
 import { overlayScene } from '../gl/playback.mjs';
 import { createLiveLoop } from '../gl/liveLoop.mjs';
 import { getPreset } from '../data/presets.js';
+import { peekHandSample } from '../engine/handBus.mjs'; // #2153
+
+// #2153 — the fingertip ring: a DOM marker over the stage while the hand
+// input is live and a hand is in the room, so the performer can see their
+// own hand the way they see a cursor. It reads the hand bus on its own
+// rAF (a peek — the loop keeps the consuming read) and does the canvas's
+// object-fit: contain letterbox math plus the viewport transform, the
+// same transform the loop applies to the scene. Pen down fills the ring.
+// Freshness is judged here, with this component's own clock: every
+// publish builds a fresh sample object, so a sample whose identity has
+// not changed for a beat is a hand the tracker stopped reporting — the
+// ring goes dark rather than freezing on a stale fingertip.
+const HAND_RING_FRESH_MS = 300;
+function HandRing({ wrapRef, zoom, pan, canvasW, canvasH }) {
+  const ringRef = useRef(null);
+  const handEnabled = useStore((s) => s.handEnabled);
+  useEffect(() => {
+    if (!handEnabled) return undefined;
+    let raf = 0;
+    let lastSample = null;
+    let lastChangeAt = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const el = ringRef.current;
+      const wrap = wrapRef.current;
+      if (!el || !wrap) return;
+      const s = peekHandSample();
+      if (s !== lastSample) {
+        lastSample = s;
+        lastChangeAt = performance.now();
+      }
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      if (!s || !s.present || performance.now() - lastChangeAt > HAND_RING_FRESH_MS || !(w > 0) || !(h > 0)) {
+        el.style.display = 'none';
+        return;
+      }
+      const cx = canvasW / 2;
+      const cy = canvasH / 2;
+      const vx = pan.x + cx + (s.nx * canvasW - cx) * zoom;
+      const vy = pan.y + cy + (s.ny * canvasH - cy) * zoom;
+      const scale = Math.min(w / canvasW, h / canvasH);
+      el.style.display = 'block';
+      el.style.left = `${(w - canvasW * scale) / 2 + vx * scale}px`;
+      el.style.top = `${(h - canvasH * scale) / 2 + vy * scale}px`;
+      el.classList.toggle('pen-down', !!s.penDown);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [handEnabled, wrapRef, zoom, pan, canvasW, canvasH]);
+  if (!handEnabled) return null;
+  return <div ref={ringRef} className="hand-ring" style={{ display: 'none' }} aria-hidden="true" />;
+}
 
 export function CanvasPanel() {
   const { palette: activePalette, canvasRef, glCanvasRef, glLoopRef } = useApp();
@@ -210,6 +263,7 @@ export function CanvasPanel() {
         {stageBlackout && (
           <div style={{ position: 'absolute', inset: 0, background: '#000', zIndex: 4 }} aria-label="Stage blackout" />
         )}
+        <HandRing wrapRef={canvasRef} zoom={viewport.zoom} pan={viewport.pan} canvasW={canvasW} canvasH={canvasH} />
         <span className="canvas-corner tl">0,0</span>
         <span className="canvas-corner tr">
           {layoutParams.mode}

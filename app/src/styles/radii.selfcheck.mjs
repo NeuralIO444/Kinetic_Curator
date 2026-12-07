@@ -15,6 +15,8 @@ const ALLOW = [
   'styles/ux-polish.css|.hit-pill {', // HITS slot is a real pill (Matt 2026-10-08)
   'styles/ux-polish.css|.hit-pill-main {', // its left end follows the pill
   'styles/ux-polish.css|.hit-pill-act {', // round hover on the two actions
+  'styles/panels.css|.hand-ring {', // #2153 — a true circle: the fingertip's own marker on the stage
+  'styles/panels.css|.hand-ring::after {', // #2153 — its centre dot, the fingertip's point
 ];
 const selectorOf = (lines, i) => {
   for (let k = i; k >= 0; k--) if (lines[k].includes('{')) return lines[k].trim();

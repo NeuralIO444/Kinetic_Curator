@@ -3,6 +3,7 @@ import { useApp } from '../state/AppContext.jsx';
 import { PanelHeader } from '../components/PanelHeader.jsx';
 import { emit, Events } from '../composition/eventBus.js';
 import { SourceControls } from './stimulus/SourceControls.jsx';
+import { HandControls } from './stimulus/HandControls.jsx';
 import { ReactivityControls } from './stimulus/ReactivityControls.jsx';
 import { FeelPicker } from './stimulus/FeelPicker.jsx';
 import { MotionMeter } from './stimulus/MotionMeter.jsx';
@@ -127,6 +128,10 @@ export function StimulusPanel() {
               devicesError={devicesError}
             />
           )}
+
+          {/* #2153 — the HAND block: the camera hand, the microphone's sibling
+              live input — its dial sits with the sources, above the meter. */}
+          <HandControls />
 
           {/* #613 — hierarchy inverted: the METER is the hero, the MATRIX shows
               which sound drives what, live; setup and raw knobs follow. */}

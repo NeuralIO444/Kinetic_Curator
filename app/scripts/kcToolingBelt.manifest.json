@@ -774,6 +774,14 @@
             "testCount": 1
           },
           {
+            "file": "app/e2e/hand-input.spec.js",
+            "describes": [],
+            "tests": [
+              "the hand paints: dial, ring, and a stage that answers the stroke"
+            ],
+            "testCount": 1
+          },
+          {
             "file": "app/e2e/help-modal.spec.js",
             "describes": [],
             "tests": [
@@ -1207,8 +1215,8 @@
             "testCount": 4
           }
         ],
-        "specCount": 63,
-        "testCount": 152,
+        "specCount": 64,
+        "testCount": 153,
         "support": [
           {
             "file": "app/e2e/agent-stress.baseline.json",

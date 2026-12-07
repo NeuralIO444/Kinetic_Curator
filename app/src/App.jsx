@@ -14,6 +14,7 @@ import { TourOverlay } from './components/TourOverlay.jsx';
 import { FavoritesTray } from './components/FavoritesTray.jsx';
 import { useHotkeys } from './hooks/useHotkeys.js';
 import { useAudioInput } from './hooks/useAudioInput.js';
+import { useHandInput } from './hooks/useHandInput.js';
 import { useColumnResize } from './hooks/useColumnResize.js';
 import { useFpsMeter } from './hooks/useFpsMeter.js';
 import { usePerformanceGovernor } from './hooks/usePerformanceGovernor.js';
@@ -547,6 +548,7 @@ function AppInner() {
     audioSidecar: s.audioSidecar, // #618
     exportResolution: s.exportResolution,
     audioEnabled: s.audioEnabled,
+    handEnabled: s.handEnabled, // #2153
     audioSource: s.audioSource,
     audioGain: s.audioGain,
     audioMonitor: s.audioMonitor,
@@ -735,6 +737,32 @@ function AppInner() {
       if (state.isFullscreen) piped({ type: A.TOGGLE_FULLSCREEN });
       setShowHotkeys(false);
     },
+  });
+
+  // #2153: the hand's honesty paths, the mic's shapes — a refused camera
+  // flips HAND back off and says why; a camera that goes away says so and
+  // shuts the input down (HAND ON is the reconnect); presence changes
+  // reach the store for the panel's readout, never per frame.
+  const onHandDenied = useCallback(
+    (denied) => {
+      piped({ type: A.SET_HAND_DENIED, payload: denied });
+      if (denied) piped({ type: A.SET_HAND_ENABLED, payload: false });
+    },
+    [piped],
+  );
+  const onHandLost = useCallback(
+    (name) => {
+      piped({ type: A.SET_HAND_LOST, payload: name });
+      piped({ type: A.SET_HAND_ENABLED, payload: false });
+    },
+    [piped],
+  );
+  const onHandPresent = useCallback((p) => piped({ type: A.SET_HAND_PRESENT, payload: p }), [piped]);
+  useHandInput({
+    enabled: state.handEnabled,
+    onDenied: onHandDenied,
+    onLost: onHandLost,
+    onPresent: onHandPresent,
   });
 
   const onAudioStimulus = useCallback((v) => piped({ type: A.SET_AUDIO_STIMULUS, payload: v }), [piped]);

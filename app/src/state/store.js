@@ -1,6 +1,7 @@
 // Zustand store — composed from focused slices
 import { create } from 'zustand';
 import { createAudioSlice } from './slices/audioSlice.js';
+import { createHandSlice } from './slices/handSlice.js';
 import { createLayoutSlice } from './slices/layoutSlice.js';
 import { createGlobalSlice } from './slices/globalSlice.js';
 import { createDavisSlice } from './slices/davisSlice.js';
@@ -15,6 +16,7 @@ import { onSessionOnly } from './sessionOnly.mjs';
 
 export const useStore = create((set, get) => ({
   ...createAudioSlice(set, get),
+  ...createHandSlice(set, get),
   ...createLayoutSlice(set, get),
   ...createGlobalSlice(set, get),
   ...createDavisSlice(set, get),
