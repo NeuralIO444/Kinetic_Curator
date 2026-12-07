@@ -1,5 +1,7 @@
 /** liveResolve — FEED delay-1 + FIELD same-frame */
 import { castForLayer, castEaseStep } from '../engine/castLive.js'; // Casting C4 (#2599) — the cast the layer deals around
+import { REBUILD_SOURCE } from '../engine/rebuildSource.js'; // Rebuild B4 (#2633) — the committed rebuild records, as live pieces
+import { rebuildSignalAt, rebuildGaitFor } from '../engine/rebuildPieces.js'; // Rebuild B4 — the field signal at a mark; the default break-up gait
 import {
   buildPlacements,
   clampCount,
@@ -1881,7 +1883,13 @@ export function createLiveResolver() {
             moving: (it) => {
               const k = keyOf(it);
               if (k) breakSeen.add(k);
-              return !!(gaitStage && gaitStage.moving(it)) || (k !== null && gaitBreak.has(k));
+              return (
+                !!(gaitStage && gaitStage.moving(it)) ||
+                (k !== null && gaitBreak.has(k)) ||
+                // Rebuild B4 (#2633, Matt's Option A) — a library mark with a committed rebuild breaks up while the
+                // field signal stands at its centre (the same signal a construct's gait waits for); at rest it is its tile.
+                rebuildSignalAt(REBUILD_SOURCE, breakField, it)
+              );
             },
             pose: (marks, pieces, tile, slot) => {
               const posed = gaitStage ? gaitStage.pose(marks, pieces, tile, slot) || marks : marks;
@@ -1893,7 +1901,10 @@ export function createLiveResolver() {
                 depths: pieces.map((p) => p.depth | 0),
                 tile,
                 field: breakField,
-                gait: gaitWorn && gaitWorn.has(tile.assetId) ? gaitWorn.get(tile.assetId).gait : null,
+                gait:
+                  gaitWorn && gaitWorn.has(tile.assetId)
+                    ? gaitWorn.get(tile.assetId).gait
+                    : rebuildGaitFor(REBUILD_SOURCE, tile.assetId), // Rebuild B4 — the one fixed default gait
                 bpm: gaitWorn && gaitWorn.has(tile.assetId) ? gaitWorn.get(tile.assetId).bpm : null,
                 driverSec,
                 seed,
@@ -1903,7 +1914,7 @@ export function createLiveResolver() {
         }
         items = constructPieceItems(items, {
           enabled: true,
-          recordOf: (id) => HOUSE_CONSTRUCT_RECORDS.get(id) || null,
+          recordOf: (id) => HOUSE_CONSTRUCT_RECORDS.get(id) || REBUILD_SOURCE.recordOf(id), // B4 (#2633): a rebuilt mark's pieces
           taken: creatureTaken,
           ...stageOpts,
         });

@@ -9,6 +9,7 @@ node src/engine/rebuild.selfcheck.mjs
 node src/engine/rebuildDecompose.selfcheck.mjs
 node src/engine/rebuildKit.selfcheck.mjs
 node src/engine/rebuildDash.selfcheck.mjs
+node src/engine/rebuildPieces.selfcheck.mjs
 node src/engine/rebuildHarden.selfcheck.mjs
 node src/data/rebuilds/rebuilds.selfcheck.mjs
 node src/engine/glassSort.selfcheck.mjs
@@ -905,6 +906,7 @@ node src/state/castHand.selfcheck.mjs
 node src/gl/liveResolve.castHand.selfcheck.mjs
 node src/gl/liveResolve.castTypeMute.selfcheck.mjs
 node src/panels/layout/castList.selfcheck.mjs
+node src/gl/liveResolve.rebuildBreakup.selfcheck.mjs
 node src/data/canon/gaits.selfcheck.mjs
 node src/engine/gaitBlend.selfcheck.mjs
 node src/state/gaitLocks.selfcheck.mjs
