@@ -1150,6 +1150,10 @@ export function createLiveLoop(
     const handMode = handPen ? s.handMode : null;
     const resolved = resolver.resolveLayers({
       ...(worldNow ? { world: worldNow } : {}),
+      // #2675 — TYPE OFF: the display mute rides the frame input only while it stands, so an unmuted
+      // frame — and any take recorded from one — carries exactly the older input shape; a frame
+      // recorded while muted replays with no type, as it was shown.
+      ...(s.typeMuted ? { typeMuted: true } : {}),
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
       ...(dishFieldStamp
         ? {

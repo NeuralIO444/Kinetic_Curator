@@ -375,6 +375,15 @@ export function buildPlacements({
   // field (engine/dishLifeCouple.mjs). null — every caller but the live resolver with the dial
   // up — the pass never runs and the SoA is bit-identical to the pre-Phase-2 pipeline.
   cultureScale = null,
+  // #2675 — TYPE OFF: the performer's display mute for stage type. Ephemeral
+  // per-frame input — NEVER in geometrySignature (the cultureScale deal):
+  // true only while the poem row's TYPE OFF chip stands, stamped by the
+  // live resolver from session state. While it stands, the FIELD block
+  // below produces no items: the form, its stamps and every upstream
+  // system are untouched, and un-muting resumes the live form as it then
+  // stands. Every other caller (stills, bakes, suites) omits it and runs
+  // the pre-#2675 pipeline exactly.
+  typeMuted = false,
   // One force seam slice 1 (docs/design/one-force-seam.md) — the ferrofluid's lean on the marks: { density, magnets,
   // pull, aspectHW, W, H } from the live resolver while a fluid runs. Ephemeral per-frame input, NEVER in
   // geometrySignature; null — every other caller — never runs the pass.
@@ -981,7 +990,11 @@ export function buildPlacements({
   // tail's pass is written for both, with one suppression per mark.
   let plateRoom = null;
   let quietRoom = null;
-  const fieldForm = sanitizeFieldForm(layoutParams.fieldForm);
+  // #2675 — TYPE OFF gates the one production point: while the mute stands
+  // the form reads as no form, so no field items are made and neither room
+  // (plate / quiet) is measured. The stored form is never altered — this
+  // local read is the whole gate.
+  const fieldForm = typeMuted ? null : sanitizeFieldForm(layoutParams.fieldForm);
   if (fieldForm) {
     const fullAlpha = Array.isArray(alpha) ? alpha[1] : alpha;
     // #1906 (FIELD S5) — the whisper register: the SAME placed field drawn

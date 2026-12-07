@@ -9,7 +9,10 @@
 // KEEP banks this exact materialized poem into the take. HOLD locks the poem's VALUE against
 // KINETIC and CURATOR re-deals (lockedParams.fieldForm). WHISPER (#1906, FIELD S5) flips the standing
 // form's presentation register — the same placed field drawn quiet; it is a register on the form,
-// not a second system, and the Director never sets it. Discrete state → TE (KC-1 DS rule 2): hard
+// not a second system, and the Director never sets it. TYPE OFF (#2675) is the display mute: session
+// state (state.typeMuted), NOT a register on the form — while it stands, buildPlacements produces no
+// field items at all, in any mode, and the poem system underneath runs exactly as before; lifting it
+// resumes the live form as it then stands. It writes no take, preset or poem record. Discrete state → TE (KC-1 DS rule 2): hard
 // states, the lock glyphs, one red (HOLD engaged) at most. Silence is default (rule 4): no poem
 // standing, no group. All writes go through the store; the group only reads. RAY GUN's tap goes through the treatments surface (#2010),
 // which writes through the store and lets the bus announce the act.
@@ -29,6 +32,8 @@ export function PoemRow() {
   const redealPoem = useStore((s) => s.redealPoem);
   const togglePoemHold = useStore((s) => s.togglePoemHold);
   const togglePoemWhisper = useStore((s) => s.togglePoemWhisper);
+  const typeMuted = useStore((s) => !!s.typeMuted);
+  const toggleTypeMute = useStore((s) => s.toggleTypeMute);
   const keepPoem = useStore((s) => s.keepPoem);
 
   const id = poemIdentity(fieldForm);
@@ -159,6 +164,19 @@ export function PoemRow() {
           }
         >
           whisper
+        </button>
+        <button
+          type="button"
+          className={`chip-btn poem-act${typeMuted ? ' active' : ''}`}
+          onClick={toggleTypeMute}
+          aria-pressed={typeMuted}
+          title={
+            typeMuted
+              ? 'Type off — no type is on the stage; the poem keeps running underneath. Tap to bring type back'
+              : 'Type off — mute all stage type; the poem keeps running underneath, unseen'
+          }
+        >
+          type off
         </button>
       </div>
     </div>

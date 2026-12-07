@@ -1534,6 +1534,7 @@ export function createLiveResolver() {
           layerId: layer.id, // #1245 — unknown-sampler diagnostic key
           kineme,
           cultureScale, // #1923 Phase 2 — the coupling's scale fold (null unless the dial is up and a field is published)
+          typeMuted: input.typeMuted === true, // #2675 — TYPE OFF: the display mute, stamped by the loop only while it stands; absent = type renders as always
           fluidDrift, // one force seam slice 1 — the ferrofluid's lean on the marks (null unless a fluid runs with a magnet)
           // #1574 — the travel input: the resolver's store + this frame's
           // spine-A delta + the governor's shed. Mode/leash/strength ride

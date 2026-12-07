@@ -972,6 +972,20 @@ export const createLayoutSlice = (set) => ({
    * fires. Session-only, never serialized.
    */
   fieldVariety: false,
+  /**
+   * #2675 — TYPE OFF: the performer's display mute for stage type. True
+   * while the poem row's TYPE OFF chip is engaged: the live resolver
+   * stamps it on the frame input (only while it stands) and
+   * buildPlacements produces no field items, so no poem text renders —
+   * in any mode — while the poem system underneath runs exactly as
+   * before (deals, HOLD, KEEP, WHISPER, the review loop: none of them
+   * read this flag, and the standing form is never touched by it).
+   * Session-only, never serialized, never undo-managed — in
+   * fieldVariety's discipline. It is a display state, not a document
+   * edit: it rides no take, preset or poem record (the take format
+   * carries no display-mute precedent for type).
+   */
+  typeMuted: false,
   paletteId: 'praystation',
   /** null | { swatches?: string[], bg?: string, ink?: string } — never mutates catalog */
   paletteOverrides: null,
@@ -1728,6 +1742,25 @@ export const createLayoutSlice = (set) => ({
         ...pushToUndo(state, true),
         layoutParams: { ...state.layoutParams, fieldForm: next },
       };
+    }),
+
+  /**
+   * #2675 — TYPE OFF: flip the display mute for stage type (state.typeMuted).
+   * Unlike WHISPER this is NOT a register on the form: it writes no
+   * layoutParams, pushes no undo step, and lands whether or not a poem
+   * stands (the mute is the stage's, not one poem's — a poem dealt while
+   * muted stands ready, unseen, and shows the moment the mute lifts).
+   * The gate itself is at the one production point for field items
+   * (engine/buildPlacements.js), fed per frame by the live resolver.
+   */
+  toggleTypeMute: () => set((state) => ({ typeMuted: !state.typeMuted })),
+
+  /** #2675 — TYPE OFF, aimed: set the mute to a named state; a write that changes nothing does not land. */
+  setTypeMuted: (muted) =>
+    set((state) => {
+      const next = !!muted;
+      if (!!state.typeMuted === next) return {};
+      return { typeMuted: next };
     }),
 
   /**
