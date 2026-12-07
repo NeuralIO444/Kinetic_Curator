@@ -1,119 +1,67 @@
-# STAGING REPORT — #2674 stage-side camera button
+# STAGING REPORT — #2675: Type off toggle beside the type tools (RAY GUN row)
 
-**Branch:** `feat/2674-camera-button`, off origin/main `ea66ef22` (#2252 scanography merge).
-**Status:** pushed with PR (review lane — Matt merges). This file replaces the
-#2252 staging report in the worktree, per the per-slice convention; the #2252
-report already landed with its own PR.
+**Branch:** `feat/2675-type-off-toggle`, off origin/main `ea66ef22`.
+**Status:** LOCAL COMMITS ONLY — no push, no PR. This slice publishes in order after PR #2677 (#2674 camera button), which is ahead of it in Matt's review lane.
+(This file replaces the #2252 staging report in the worktree, per the per-slice convention; the #2252 report already landed with its own PR.)
 
-## The spec, in the issue's own words
+## What it does (plain language)
 
-Matt's request (2026-12-06): "add a small Camera icon or something so it is easy
-to render stills — so I don't have to go into the pipeline panel." A small
-camera-icon button on the always-visible canvas header bar, beside RESET VIEW /
-BG: PALETTE, firing the SAME render-still action as the Pipeline panel's RENDER
-STILL button — same code path, same current panel settings (1x/2x/4x scale,
-accum on/off). No new render path, no new settings. Disabled/honest state while
-a render is in flight, mirroring the panel. Acceptance: the still is identical
-to the panel's (same seed-named output); a selfcheck or e2e pin covers the
-wiring (the icon calls the panel's render action, not a copy of it).
+A new **TYPE OFF** chip sits at the end of the poem row, beside HAIKU / RAY GUN / KEEP / HOLD / WHISPER. Tap it and all type disappears from the stage — in every mode, mirrored or not, plate or plain poem. Tap it again and the poem comes back exactly as it stands at that moment.
 
-## What was built
+It is a display mute only:
 
-- **One shared action.** The panel button's run logic moved, behaviour
-  unchanged, into `app/src/hooks/renderStill.mjs` as `runRenderStill(...)`. It
-  owns the in-flight guard, the `EXPORT_RENDERING` flag emits (byte-identical
-  payloads to the panel's old `setRendering` wrapper), the `renderFinal` call
-  at the current settings, the `EXPORT_SNAPSHOT` emit on the thumbnail, and
-  the failure path (`console.warn` + `onError`).
-- **Panel door.** `RenderFinalBlock.jsx` now calls `runRenderStill` with its
-  existing error state as `onError`; its failure line, 6-second timer, button
-  label logic and resolution matrix are untouched. `PipelinePanel.jsx` no
-  longer passes the now-unneeded `setRendering` prop to this one block
-  (LoopCapture and Batch keep theirs).
-- **Header door.** `CanvasPanel.jsx` gains a camera-icon chip button directly
-  after the BG chip: an inline SVG camera glyph, `aria-label="Render still"`,
-  a title naming it as the same action as Pipeline ▸ RENDER STILL. It selects
-  `seed`, `exportResolution` and `isRendering` from the same store the panel
-  reads, and passes the `palette` / `layoutParams` / `glLoopRef` the panel
-  already holds. Disabled (and dimmed) while any render is in flight; a failed
-  render shows a "render failed" pill beside it for 6 s with the message on
-  the title, mirroring the panel's honesty.
-- **Registry.** The new control is registered as `canvas.render-still` in the
-  agent UI registry (334 controls, was 333); `agentUi.manifest.json`
-  regenerated with the established write script.
-- **Contract regenerations (mechanical).** Registering the new suite moved
-  the selfcheck-system contract; the panels/hooks and full-instrument pin
-  manifests were regenerated with their write scripts and re-verify
-  byte-pinned.
+- The poem system keeps running underneath exactly as before — poems still deal, HOLD / KEEP / WHISPER / RAY GUN and the review loop all behave as today, and a poem dealt while muted stands ready, unseen, and shows the moment the mute lifts.
+- It writes nothing to the poem record, takes, or presets. The recon's claim was verified in the tree: the take format carries no display-mute precedent for type (project serialization is an explicit allowlist and take scene keys are a fixed list; neither carries this flag), so per the issue's scope the mute stays session/display state, out of the take.
+- Recording, stated plainly (this corrects the first build — see the QA-fix note below): the mute never rides the resolver's frame input, and that input object is exactly what the input log / performance file records. A take recorded while muted therefore carries no trace of the mute, verifies against its own checkpoints, and replays with its type standing, exactly as the poem record stands — the mute was only ever how the live stage was presented that night, not part of the performance.
+
+## How it works
+
+- **State + action** (`app/src/state/slices/layoutSlice.js`): session-only `typeMuted: false` beside the other poem session fields (`poemDeal`, `fieldVariety` discipline — never serialized, never undo-managed), with `toggleTypeMute` and the aimed `setTypeMuted`. Unlike WHISPER it is deliberately NOT a register on the form: it writes no `layoutParams`, pushes no undo step, and lands whether or not a poem stands (the mute is the stage's, not one poem's).
+- **Gate** (`app/src/gl/liveResolve.mjs`, applied by `app/src/gl/liveLoop.mjs`): the presentation filter `withoutStageType`. The resolver always resolves the poem exactly as the record stands; while the mute stands, the live loop filters the resolved layers it is about to present, removing every `field-` item (originals and mirror copies alike — copies keep the `field-` prefix) and passing every other item through as the very object the resolver produced. Layers with no type pass by reference. The gate is on the presentation side of the resolver's output, live stage only: the resolver's own output — what the resolve taps hash into a take's checkpoints — is the unmuted frame, so a muted take's checkpoints verify against its unmuted replay.
+- **QA-fix note (2026-12-07)**: the first build gated `buildPlacements` on a `typeMuted` key stamped onto the resolver's frame input by the live loop. QA blocked it: that input object is exactly what the input log / performance file records (`inputLog.js`: "A performance is the sequence of input objects liveLoop hands to resolveLayers"), so a take recorded while muted permanently encoded the mute and replayed typeless even after the performer lifted it — against the issue's scope. The hand/dish stamps cited as precedent are performance inputs, not display-state precedents. The fix removes the stamp and the `buildPlacements` gate entirely (both files are back to their pre-slice shape on this path) and moves the gate to the presentation side, as above. One honest consequence of the move: the poem's secondary stage effects that run inside the resolver (a plate's room quieting, the fluid's lean on the poem) now compute as if the poem stands, because underneath, it does — only its glyphs are not presented. That is the display-mute reading the issue asks for: the poem system keeps running exactly as before; the stage simply shows no type.
+- **Chip** (`app/src/components/PoemRow.jsx`): `type off` chip after WHISPER, `active` while muted, `aria-pressed`, plain-language titles both ways. The row still renders while muted (the mute gates stage glyphs, not the row), so the performer can lift it. Note: the row itself only exists while a poem stands (the row's standing silence law), so the toggle is reachable whenever type could be on stage.
+- **No agent-UI registry entry**: verified that PoemRow's existing chips (KEEP / HOLD / WHISPER / RAY GUN) are not registered in `agentUi/uiRegistry.mjs`, so the new chip follows the row's own precedent — unlike #2674's canvas button, which was a new surface and was registered. The selfcheck-system contract manifest was regenerated with its write script (`scripts/writeSelfcheckManifest.mjs`) for the new suite and is byte-consistent (its selfcheck passes in the sweep).
 
 ## The pin
 
-`app/src/hooks/renderStill.selfcheck.mjs` (17 checks), registered in
-`app/selfcheck.manifest` next to `useMediaExport`:
+Suite `app/src/poets/typeMute.selfcheck.mjs` (14 checks, added to `app/selfcheck.manifest`), measured on the real store, the real `buildPlacements`, the real live resolver, and the real take recorder:
 
-- Source: `renderStill.mjs` is the only one of the three surfaces importing
-  `renderFinal`; both buttons import and call `runRenderStill`; neither
-  touches `renderFinal`/`captureStill` directly; the header button's label,
-  its `disabled={rendering}` binding and its store reads are pinned.
-- Behaviour: a call while a render is in flight is a silent no-op (returns
-  false, zero flag emits, no error); a call with no live loop fails through
-  `onError` with the loop's message and still raises then clears
-  `EXPORT_RENDERING` in order (`{true, 'still'}` → `{false, null}`).
+- store: defaults off; toggle flips and touches nothing else (no `layoutParams` write, no undo step); aimed setter's no-op write does not land; the mute lands with no poem standing;
+- takes/documents: `typeMuted` is in neither `SCENE_KEYS` nor the serialized project; the poem record serializes untouched;
+- gate (presentation): unmuted, every stamp of the standing form reaches the stage; presented while muted, **zero `field-` items** and every non-type item is exactly the unmuted build's own object; the mute holds across modes (grid / scatter / radial / phyllo / spiral) and under `xy` mirroring (no originals, no reflections); a real plate form (Whittier dealt under the plate discipline) is muted too;
+- underneath: a poem dealt while muted lands fresh, presents zero glyphs while muted, and shows exactly when the mute lifts;
+- live path: the resolver's resolved frame carries the poem and the frame input carries no mute key; a source pin holds the loop's shape (the loop applies `withoutStageType` while muted and never stamps `typeMuted: true` on the input);
+- **the take (the QA finding's pin)**: frames played while muted record through `createInputLog` and through `createPerformanceRecorder` with no trace of the mute in the recorded stream; the performance file **verifies against its own checkpoints** and replays with type exactly as the poem record stands;
+- source pin: PoemRow.jsx carries the chip wired to `toggleTypeMute` / `typeMuted` with `aria-pressed`.
 
-## Verification (all on this tree)
+## Verification (this tree, fresh off origin/main ea66ef22)
 
-- `renderStill.selfcheck` — ok (17 checks)
-- `uiRegistry.selfcheck` — OK, 334 controls, 14 panels
-- `uiManifest.selfcheck` — 11 checks passed
-- `kcContractPin.selfcheck` — OK, 22 sections (21 covered, 1 excluded), 14 contracts pinned
-- `kcPanelsHooks.selfcheck` — OK, 106 panel components, 28 window hooks
-- `selfcheckManifest.selfcheck` — 11 checks passed
-- `casingInCss.selfcheck` — ok (no new case calls; CanvasPanel baseline untouched)
-- `useMediaExport.selfcheck` — pass
-- Targeted sweep of every suite that names a touched file (23 suites,
-  including exportStill, playback, qaRegression, foldInCensus, dishPins and
-  the whole remaining contract family: kcToolingBelt, kcRecordIndex,
-  kcRecordContracts, kcProjectFormats, kcTauriLoot, kcKernelHosted,
-  kcDocsBorderline, runSelfcheck) — 23/23 PASS
-- `npm run lint` — 0 errors, 11 warnings (the standing baseline; the visible
-  warning is in untouched LootRow.jsx)
-- `npm run format:check` — all files Prettier-clean
-- `npm run build` — succeeds (two pre-existing INEFFECTIVE_DYNAMIC_IMPORT
-  warnings in untouched files)
+- `node src/poets/typeMute.selfcheck.mjs` — **14 checks passed** (incl. the recorded-take pins: input log + performance file, verification + replay).
+- `npm run lint` — **0 errors** (11 warnings, all pre-existing, none in touched files).
+- `npm run format:check` — **all files pass**.
+- `npm run build` — **green** (built in 5.00s).
+- Touched-file suite set (QA-fix verification): selfchecks were grepped for every file this fix touches (imports of `liveResolve` / `liveLoop` / `buildPlacements`, plus every suite naming `PoemRow.jsx` / `layoutSlice`) — **127 suites, 127 passed, 0 failed** (typeMute, buildPlacements, evalContext, liveResolve family, liveLoopScope / liveLoopSwell / liveLoop.dishFluid, resolveTap, playback, performanceFile / performanceCapture / performanceCreatures / performanceDishLife, retroCapture, poemRow, fieldSilence, rayGun family among them).
+- First-build verification, for the record: the full manifest sweep on the first build's tree ran 905 suites — 902 passed, 3 failed, the 3 exactly the sandbox-environmental trio (`swarmWasm`, `rollSafety`, `accum` SIGABRT), A/B-proven failing identically on a fresh detached worktree at clean origin/main (ea66ef22): swarmWasm exit 1, rollSafety exit 1, accum exit 134. Not defects of this branch. The QA fix's own verification is the 127-suite touched-file set above; the trio was not re-chased.
+- e2e: no spec names the poem row's chips or the mute; the specs naming touched files (`fx-editor-size`, `recipe-fidelity`, `wetlab-construct`) do not exercise the resolver-input path this fix changes.
 
-Sandbox note: a full 904-suite serial sweep was started and abandoned — in
-this sandbox it runs at a small fraction of CI speed (the Playwright-bearing
-suites take minutes each under the shared 1.5-CPU cell). The one failure it
-reached before the stop was `swarmWasm` ("cargo not found on PATH"), a member
-of the A/B-proven environmental trio, unrelated to this slice. CI's
-selfcheck-browser + lint-build-selfcheck jobs are the full-sweep authority.
+## Recon verification
 
-## Screenshots
+Every claim in the issue's coordinator recon (2026-12-07T15:20:29Z) was checked in the tree and survived: PoemRow's chip order and store actions; `buildPlacements` line ~984 as the one field-item production point; the `sessionOnly.mjs` correction (it is the persist-refusal latch, not a gate — not used here); WHISPER / plate precedents scale alpha and never remove glyphs; no take display-mute precedent. One recon framing superseded by the QA fix: the recon named the resolver/`buildPlacements` path as where the flag would be carried; QA's finding (the recorded input stream) moved the gate to the presentation side of the resolver's output instead — see the QA-fix note above.
 
-Before/after of the canvas header, captured from production builds of base
-`ea66ef22` and this branch via vite preview + route interception
-(Playwright bundled Chromium, SwiftShader):
+## Banked question
 
-- before: header reads `RESET VIEW · BG: PALETTE · 1000×700 · N nodes` — no
-  camera button (DOM probe: `cameraPresent: false`)
-- after: the camera chip sits between `BG: PALETTE` and the `1000×700` pill
-  (DOM probe: buttons `["reset view", "BG: PALETTE", "Render still"]`,
-  `cameraPresent: true`, `cameraDisabled: false`)
+None. No genuine ruling was needed: label, placement (end of the poem row), and behaviour all follow the issue text and the row's standing precedents.
 
-Files: `goals/kinetic-curator-generative-art-instrument/hidden_files/2674-shots/`
-(`before-header.png`, `after-header.png`) in the coordinator's workspace.
+## PR notes (for Matt's review)
 
-## Judgment calls
+- Stills/exports taken while muted still show the poem (exports are not muted) — the mute lives only on the live loop's presented frame; the still/export path never passes through it.
 
-1. **The shared action owns the flag emits.** PipelinePanel's `setRendering`
-   prop became unnecessary for this one block and was removed from that call
-   site only — the alternative (each surface re-wrapping the emit) would have
-   left two copies of the flag plumbing for the two doors to drift on.
-2. **Icon-only button.** The header chips are text; the issue asked for a
-   camera icon, so the button is the glyph alone with an aria-label and a
-   full-sentence title. If Matt wants a "STILL" word beside it, that's a
-   one-line follow-up.
-3. **No e2e spec.** The wiring pin is a selfcheck (source + behaviour), per
-   the acceptance's "a selfcheck or e2e pin" — the selfcheck's behaviour half
-   exercises the real action against the real event bus, which an e2e click
-   in the sandbox's starved browser could not do more honestly.
+## Files changed
+
+- `app/src/components/PoemRow.jsx` — the TYPE OFF chip.
+- `app/src/state/slices/layoutSlice.js` — `typeMuted` state + `toggleTypeMute` / `setTypeMuted`.
+- `app/src/gl/liveResolve.mjs` — the `withoutStageType` presentation filter (the gate).
+- `app/src/gl/liveLoop.mjs` — applies the filter to the resolved frame while muted; stamps nothing on the recorded frame input.
+- `app/src/poets/typeMute.selfcheck.mjs` — pin suite (14 checks, incl. the recorded-take pins).
+- `app/selfcheck.manifest`, `app/scripts/selfcheckSystem.manifest.json` — suite registered + contract manifest regenerated.
+- `STAGING-REPORT.md` — this report.

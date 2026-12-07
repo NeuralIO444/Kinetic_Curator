@@ -31,6 +31,7 @@ import { gaitInputStamp } from '../engine/gaitAssign.js'; // #2329: the gaits th
 import { halfLifeToKeep } from '../components/taper.js'; // #274: fade stored as half-life frames
 import {
   createLiveResolver,
+  withoutStageType,
   getLastSpawnDecisions,
   getLastDishWet,
   getLastDishFluidPlan,
@@ -1148,7 +1149,7 @@ export function createLiveLoop(
     const handPen = handPresent && handSample.penDown;
     if (handPen) noteTouch('hand', 1); // the performer touched the instrument (#1923's bus, the pointer's parity)
     const handMode = handPen ? s.handMode : null;
-    const resolved = resolver.resolveLayers({
+    let resolved = resolver.resolveLayers({
       ...(worldNow ? { world: worldNow } : {}),
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
       ...(dishFieldStamp
@@ -1290,6 +1291,14 @@ export function createLiveLoop(
       // use. mixSeconds<=0 means "instant", same as before.
       mixSeconds,
     });
+    // #2675 — TYPE OFF: the display mute, applied HERE, on the presentation side of the
+    // resolver's output, live stage only. The frame input above carries no trace of it:
+    // that input is exactly what the input log / performance file records (resolveTap),
+    // and the issue's scope keeps the mute out of every take — a take recorded while
+    // muted replays with its type standing, as the poem record stands. The resolver's
+    // own output (what the taps hash into the take's checkpoints) is likewise the
+    // unmuted frame; only what this loop goes on to present is filtered.
+    if (s.typeMuted) resolved = withoutStageType(resolved);
     // #2327 review — the governor's construct collapse rung arms only while constructs are actually dealt as pieces
     // (today none moves, so it never does). The store is written only when the answer changes.
     {
