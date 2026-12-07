@@ -1750,8 +1750,9 @@ export const createLayoutSlice = (set) => ({
    * layoutParams, pushes no undo step, and lands whether or not a poem
    * stands (the mute is the stage's, not one poem's — a poem dealt while
    * muted stands ready, unseen, and shows the moment the mute lifts).
-   * The gate itself is at the one production point for field items
-   * (engine/buildPlacements.js), fed per frame by the live resolver.
+   * The gate itself is on the presentation side of the resolver's output
+   * (gl/liveResolve.mjs withoutStageType, applied by the live loop): the
+   * flag never rides the recorded frame input, so no take carries it.
    */
   toggleTypeMute: () => set((state) => ({ typeMuted: !state.typeMuted })),
 

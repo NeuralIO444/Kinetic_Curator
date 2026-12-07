@@ -10,8 +10,10 @@
 // KINETIC and CURATOR re-deals (lockedParams.fieldForm). WHISPER (#1906, FIELD S5) flips the standing
 // form's presentation register — the same placed field drawn quiet; it is a register on the form,
 // not a second system, and the Director never sets it. TYPE OFF (#2675) is the display mute: session
-// state (state.typeMuted), NOT a register on the form — while it stands, buildPlacements produces no
-// field items at all, in any mode, and the poem system underneath runs exactly as before; lifting it
+// state (state.typeMuted), NOT a register on the form — while it stands, the live loop presents the
+// resolved stage with no field items at all, in any mode (the gate is on the presentation side of
+// the resolver's output, gl/liveResolve.mjs withoutStageType — never on the recorded frame input),
+// and the poem system underneath runs exactly as before; lifting it
 // resumes the live form as it then stands. It writes no take, preset or poem record. Discrete state → TE (KC-1 DS rule 2): hard
 // states, the lock glyphs, one red (HOLD engaged) at most. Silence is default (rule 4): no poem
 // standing, no group. All writes go through the store; the group only reads. RAY GUN's tap goes through the treatments surface (#2010),

@@ -410,6 +410,30 @@ export function getLastDishWet() {
  */
 /** One force seam slice 3 — a poem glyph (an armed FIELD form's stamp: buildPlacements keys them `field-<poet>-<piece>-<j>`). */
 const isPoemItem = (it) => typeof it.key === 'string' && it.key.startsWith('field-');
+
+/**
+ * #2675 — TYPE OFF, the presentation side: the live loop's display mute for stage type.
+ *
+ * The mute is session/display state ONLY (QA finding on the first build, 2026-12-07): it
+ * must never ride the resolver's frame input, because that input object is exactly what
+ * the input log / performance file records — a mute stamped there would be baked into
+ * every take recorded while muted and replay typeless forever. So the resolver always
+ * resolves the poem exactly as the record stands, the taps record that unmuted frame
+ * (its checkpoints verify against the unmuted replay), and the LIVE LOOP applies this
+ * filter to the resolved layers it is about to present — live stage only. Stills and
+ * exports never pass through here, so they keep the poem. Layers carrying no type pass
+ * through by reference; a muted layer is a copy with its `field-` items (originals and
+ * mirror copies alike — copies keep the `field-` prefix) removed and every other item
+ * the very object the resolver produced.
+ */
+export function withoutStageType(resolvedLayers) {
+  if (!Array.isArray(resolvedLayers)) return resolvedLayers;
+  return resolvedLayers.map((layer) => {
+    if (!layer || !Array.isArray(layer.items)) return layer;
+    if (!layer.items.some((it) => it && isPoemItem(it))) return layer;
+    return { ...layer, items: layer.items.filter((it) => !(it && isPoemItem(it))) };
+  });
+}
 let lastDishFluidPlan = null;
 export function getLastDishFluidPlan() {
   return lastDishFluidPlan;
@@ -1534,7 +1558,6 @@ export function createLiveResolver() {
           layerId: layer.id, // #1245 — unknown-sampler diagnostic key
           kineme,
           cultureScale, // #1923 Phase 2 — the coupling's scale fold (null unless the dial is up and a field is published)
-          typeMuted: input.typeMuted === true, // #2675 — TYPE OFF: the display mute, stamped by the loop only while it stands; absent = type renders as always
           fluidDrift, // one force seam slice 1 — the ferrofluid's lean on the marks (null unless a fluid runs with a magnet)
           // #1574 — the travel input: the resolver's store + this frame's
           // spine-A delta + the governor's shed. Mode/leash/strength ride

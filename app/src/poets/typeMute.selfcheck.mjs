@@ -1,19 +1,30 @@
 // typeMute.selfcheck.mjs — TYPE OFF (#2675): the poem row's display mute for stage type.
 //
 // Matt's request (2026-12-06): a toggle beside the type tools that turns ALL stage type off.
-// The laws this suite pins, on the real store, the real buildPlacements and the real live resolver:
+// The laws this suite pins, on the real store, the real buildPlacements, the real live resolver
+// and the real take recorder:
 //   1. the toggle is session/display state only — it writes no layoutParams, no undo step, no
 //      take scene key and no project document key; the standing form is never touched by it;
-//   2. while muted, the stage renders ZERO type glyphs (no `field-` items) in every mode tried,
-//      mirrored or not, plate or plain — and every non-type item is exactly the unmuted build's;
-//   3. the poem system keeps running underneath: deals still land forms while muted, and
+//   2. the gate lives on the PRESENTATION side of the resolver's output (withoutStageType,
+//      applied by the live loop to the layers it presents): while muted, the presented stage
+//      carries ZERO type glyphs (no `field-` items) in every mode tried, mirrored or not,
+//      plate or plain — and every non-type item is exactly the unmuted build's own object;
+//   3. the mute NEVER rides the recorded frame input: a frame the performer plays while
+//      muted records through createInputLog / the performance recorder with no trace of
+//      the flag, the take verifies against its own checkpoints, and replaying it renders
+//      type exactly as the poem record stands (QA finding on the first build: the flag
+//      used to be stamped on the resolver input, which IS the recorded stream — a take
+//      recorded while muted replayed typeless forever);
+//   4. the poem system keeps running underneath: deals still land forms while muted, and
 //      un-muting resumes the live form as it then stands, byte-identical to the never-muted build;
-//   4. the chip in PoemRow.jsx is wired to the store action (source pin, the treatmentBus pattern).
+//   5. the chip in PoemRow.jsx is wired to the store action (source pin, the treatmentBus pattern).
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { useStore } from '../state/store.js';
 import { buildPlacements } from '../engine/buildPlacements.js';
-import { createLiveResolver } from '../gl/liveResolve.mjs';
+import { createLiveResolver, withoutStageType } from '../gl/liveResolve.mjs';
+import { createInputLog, replayInputs } from '../engine/kernel/replay/inputLog.js';
+import { createPerformanceRecorder, verifyPerformance } from '../gl/performanceFile.mjs';
 import { fieldFormForDeal } from './fieldForm.js';
 import { mkRng } from '../engine/prng.js';
 import { serializeProject } from '../state/projectDocument.js';
@@ -68,8 +79,50 @@ const PARAMS = {
 };
 const build = (over = {}) =>
   buildPlacements({ layoutParams: PARAMS, seed: 7, activeAssets: ASSETS, palette: PALETTE, caps: CAPS, canvasW: 1000, canvasH: 700, ...over }).items;
+// The presentation gate, exactly as the live loop applies it: resolved layers in, presented layers out.
+const present = (items) => withoutStageType([{ items }])[0].items;
 const fieldItems = (items) => items.filter((it) => String(it.key).startsWith('field-'));
 const nonField = (items) => items.filter((it) => !String(it.key).startsWith('field-'));
+const countField = (layers) => layers.reduce((acc, l) => acc + fieldItems(l.items || []).length, 0);
+
+function liveInput(over = {}) {
+  const st = S();
+  return {
+    loopTimeMs: 0,
+    dtSec: 1 / 60,
+    lockedParams: {},
+    batchPaused: false,
+    focusSwap: false,
+    perfClampOverride: null,
+    perfTier1: false,
+    assetThin: false,
+    slowRender: false,
+    scaleMul: 1,
+    alphaBoost: 0,
+    effectiveScale: [0.5, 1.5],
+    effectiveAlpha: [20, 100],
+    phraseWrapGen: 0,
+    attractor: null,
+    userPalettes: [],
+    customAssets: [],
+    assetWeightOverrides: {},
+    quality: 'balanced',
+    canvasW: 1000,
+    canvasH: 700,
+    layers: st.layers,
+    activeLayerId: st.activeLayerId,
+    layerSnapshots: st.layerSnapshots,
+    seed: st.seed,
+    seedOffsets: st.seedOffsets,
+    paletteId: st.paletteId,
+    paletteOverrides: st.paletteOverrides,
+    layoutParams: st.layoutParams,
+    caGrid: st.caGrid,
+    enabledAssets: st.enabledAssets,
+    shapeLevels: st.shapeLevels,
+    ...over,
+  };
+}
 
 // ── 1. The store: session-only display state ─────────────────────────────
 ok('store: typeMuted defaults off; toggle flips it and touches nothing else', () => {
@@ -115,42 +168,41 @@ ok('takes/presets/documents: the mute rides none of them', () => {
   assert.deepEqual(doc.layoutParams.fieldForm, standing, 'the poem record itself is serialized untouched');
 });
 
-// ── 2. The gate: zero type glyphs while off, in any mode ─────────────────
+// ── 2. The presentation gate: zero type glyphs while off, in any mode ────
 ok('buildPlacements: unmuted, every stamp of the standing form reaches the stage', () => {
   const items = build();
   assert.equal(fieldItems(items).length, standing.stamps.length);
 });
 
-ok('buildPlacements: muted, ZERO type glyphs — and every other item is exactly the unmuted build’s', () => {
+ok('presentation: muted, ZERO type glyphs — and every other item is exactly the unmuted build’s', () => {
   const on = build();
-  const off = build({ typeMuted: true });
-  assert.equal(fieldItems(off).length, 0, 'no field items while muted');
-  assert.deepEqual(off, nonField(on), 'the room is otherwise byte-identical: the mute removes type and nothing else');
+  const off = present(on);
+  assert.equal(fieldItems(off).length, 0, 'no field items in the presented frame while muted');
+  assert.deepEqual(off, nonField(on), 'the filter removes type and nothing else: every other item is the unmuted build’s own');
 });
 
-ok('buildPlacements: the mute holds across modes and under mirroring', () => {
+ok('presentation: the mute holds across modes and under mirroring', () => {
   for (const mode of ['grid', 'scatter', 'radial', 'phyllo', 'spiral']) {
-    const off = build({ typeMuted: true, layoutParams: { ...PARAMS, mode } });
+    const off = present(build({ layoutParams: { ...PARAMS, mode } }));
     assert.equal(fieldItems(off).length, 0, `mode ${mode}: zero type glyphs while muted`);
     const on = build({ layoutParams: { ...PARAMS, mode } });
     assert.ok(fieldItems(on).length > 0, `mode ${mode}: type stands while unmuted`);
   }
-  const mirroredOff = build({ typeMuted: true, layoutParams: { ...PARAMS, mirror: 'xy' } });
+  const mirroredOff = present(build({ layoutParams: { ...PARAMS, mirror: 'xy' } }));
   assert.equal(fieldItems(mirroredOff).length, 0, 'mirrored: no originals and no reflections of type');
   const mirroredOn = build({ layoutParams: { ...PARAMS, mirror: 'xy' } });
   assert.ok(fieldItems(mirroredOn).length > standing.stamps.length, 'mirrored unmuted: reflections stand (the mute is what removed them)');
 });
 
-ok('buildPlacements: a plate form is muted too — no stamps, and no plate room quiets the room', () => {
+ok('presentation: a plate form is muted too — no stamps reach the presented stage', () => {
   // A real plate: Whittier dealt under the plate discipline (the door refuses a plate flag on any other form).
   const plate = fieldFormForDeal({ poetId: 'greenleaf', pieceId: 'g1', plate: true }, mkRng(3));
   assert.ok(plate?.plate === true, 'fixture: a plate form stands');
   const on = build({ layoutParams: { ...PARAMS, fieldForm: plate } });
   assert.ok(fieldItems(on).length > 0, 'plate stands unmuted');
-  const off = build({ typeMuted: true, layoutParams: { ...PARAMS, fieldForm: plate } });
-  assert.equal(fieldItems(off).length, 0);
-  const plain = build({ typeMuted: true });
-  assert.deepEqual(off, plain, 'a muted plate leaves the room exactly as a muted plain form does — no room is measured');
+  const off = present(on);
+  assert.equal(fieldItems(off).length, 0, 'muted: the plate’s glyphs are filtered from the presented frame');
+  assert.deepEqual(off, nonField(on), 'and nothing but the plate’s glyphs is removed');
 });
 
 // ── 3. The system underneath runs on; un-muting resumes the live form ────
@@ -161,59 +213,70 @@ ok('underneath: a poem dealt while muted stands ready and shows, exactly, when t
   const dealtWhileMuted = S().layoutParams.fieldForm;
   assert.ok(dealtWhileMuted, 'the deal still lands while muted');
   assert.notEqual(dealtWhileMuted.pieceId, standing.pieceId, 'and it is a fresh poem, not the muted one held back');
-  const mutedBuild = build({ typeMuted: S().typeMuted, layoutParams: { ...PARAMS, fieldForm: dealtWhileMuted } });
-  assert.equal(fieldItems(mutedBuild).length, 0, 'the freshly dealt poem is unseen while muted');
+  const mutedPresent = present(build({ layoutParams: { ...PARAMS, fieldForm: dealtWhileMuted } }));
+  assert.equal(fieldItems(mutedPresent).length, 0, 'the freshly dealt poem is unseen while muted');
   S().setTypeMuted(false);
   const resumed = build({ layoutParams: { ...PARAMS, fieldForm: dealtWhileMuted } });
   assert.equal(fieldItems(resumed).length, dealtWhileMuted.stamps.length, 'lifting the mute shows the poem as it then stands');
 });
 
-// ── 4. The live resolver: the stamped input gates the real stage path ────
-ok('live resolver: input.typeMuted renders zero type glyphs; without it the poem stands', () => {
+// ── 4. The live path: the resolver resolves the poem; the loop presents it muted ──
+ok('live resolver: the resolved frame carries the poem; the presentation filter renders zero type glyphs', () => {
   reset();
-  const st = S();
-  const input = {
-    loopTimeMs: 0,
-    dtSec: 1 / 60,
-    lockedParams: {},
-    batchPaused: false,
-    focusSwap: false,
-    perfClampOverride: null,
-    perfTier1: false,
-    assetThin: false,
-    slowRender: false,
-    scaleMul: 1,
-    alphaBoost: 0,
-    effectiveScale: [0.5, 1.5],
-    effectiveAlpha: [20, 100],
-    phraseWrapGen: 0,
-    attractor: null,
-    userPalettes: [],
-    customAssets: [],
-    assetWeightOverrides: {},
-    quality: 'balanced',
-    canvasW: 1000,
-    canvasH: 700,
-    layers: st.layers,
-    activeLayerId: st.activeLayerId,
-    layerSnapshots: st.layerSnapshots,
-    seed: st.seed,
-    seedOffsets: st.seedOffsets,
-    paletteId: st.paletteId,
-    paletteOverrides: st.paletteOverrides,
-    layoutParams: st.layoutParams,
-    caGrid: st.caGrid,
-    enabledAssets: st.enabledAssets,
-    shapeLevels: st.shapeLevels,
-  };
-  const countField = (layers) => layers.reduce((acc, l) => acc + fieldItems(l.items || []).length, 0);
+  const input = liveInput();
+  assert.ok(!('typeMuted' in input), 'the frame input carries no mute — that object is the recorded stream');
   const onLayers = createLiveResolver().resolveLayers(input);
-  assert.ok(countField(onLayers) > 0, 'unmuted: the live stage carries the poem');
-  const offLayers = createLiveResolver().resolveLayers({ ...input, typeMuted: true });
-  assert.equal(countField(offLayers), 0, 'muted: the live stage renders zero type glyphs');
+  assert.ok(countField(onLayers) > 0, 'the resolver resolves the poem exactly as the record stands');
+  const offLayers = withoutStageType(onLayers);
+  assert.equal(countField(offLayers), 0, 'presented while muted: the live stage renders zero type glyphs');
 });
 
-// ── 5. The chip: PoemRow carries the toggle, wired to the store ──────────
+ok('liveLoop.mjs: the loop applies the presentation filter while muted and stamps nothing on the input (source pin)', () => {
+  const src = fs.readFileSync(new URL('../gl/liveLoop.mjs', import.meta.url), 'utf8');
+  assert.match(src, /if \(s\.typeMuted\) resolved = withoutStageType\(resolved\)/, 'the loop filters the resolved frame while the mute stands');
+  assert.ok(!/typeMuted:\s*true/.test(src), 'the loop never stamps the mute onto the resolver frame input');
+});
+
+// ── 5. The take: a muted frame records no mute and replays with type ─────
+ok('input log: a frame played while muted records no mute and replays with the poem standing', () => {
+  reset();
+  S().setTypeMuted(true); // the performer is muted while these frames play
+  const log = createInputLog();
+  log.record(liveInput());
+  log.record(liveInput({ loopTimeMs: 1000 / 60 }));
+  const finished = log.finish();
+  assert.ok(!JSON.stringify(finished).includes('typeMuted'), 'the recorded input stream carries no trace of the mute');
+  const replayed = [...replayInputs(finished)];
+  assert.equal(replayed.length, 2);
+  for (const frame of replayed) assert.ok(!('typeMuted' in frame), 'no replayed frame carries the mute');
+  const layers = createLiveResolver().resolveLayers(replayed[replayed.length - 1]);
+  assert.ok(countField(layers) > 0, 'the replay renders type exactly as the poem record stands');
+});
+
+ok('performance file: a take recorded while muted carries no mute, verifies, and replays with type', () => {
+  reset();
+  S().setTypeMuted(true); // the performer records this take while muted
+  const resolver = createLiveResolver();
+  const recorder = createPerformanceRecorder({ checkpointEvery: 1 });
+  for (let f = 0; f < 3; f++) {
+    const input = liveInput({ loopTimeMs: (f * 1000) / 60 });
+    assert.ok(!('typeMuted' in input), 'the loop’s frame input carries no mute');
+    recorder.onInput(input);
+    const output = resolver.resolveLayers(input);
+    assert.equal(countField(withoutStageType(output)), 0, 'the live stage presented this frame muted');
+    recorder.onOutput(output);
+  }
+  const perf = recorder.finish();
+  assert.ok(!JSON.stringify(perf.inputs).includes('typeMuted'), 'the take’s input log carries no mute');
+  const verdict = verifyPerformance(perf);
+  assert.equal(verdict.ok, true, 'the take verifies against its own checkpoints (the recorded outputs are the unmuted frames)');
+  const replayResolver = createLiveResolver();
+  let lastLayers = null;
+  for (const frame of replayInputs(perf.inputs)) lastLayers = replayResolver.resolveLayers(frame);
+  assert.ok(countField(lastLayers) > 0, 'replaying the take renders type as the poem record stands');
+});
+
+// ── 6. The chip: PoemRow carries the toggle, wired to the store ──────────
 ok('PoemRow.jsx: a TYPE OFF chip rides the row, wired to toggleTypeMute and reading typeMuted', () => {
   const src = fs.readFileSync(new URL('../components/PoemRow.jsx', import.meta.url), 'utf8');
   assert.match(src, /toggleTypeMute/, 'the row calls the store action');
