@@ -59,7 +59,10 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const r2 = (n) => Math.round(n * 100) / 100;
 
-const clampMag = (v) => (v > REBUILD_MAX_MAG ? REBUILD_MAX_MAG : v < -REBUILD_MAX_MAG ? -REBUILD_MAX_MAG : v);
+// JavaScript prints a number below 1e-6 in exponent form ("1e-7"), which has no business in the markup. Nothing that
+// small is visible in a 100-unit box, so it becomes 0. (Also turns -0 into 0.)
+const tidy = (v) => (Math.abs(v) < 1e-6 ? 0 : v);
+const clampMag = (v) => tidy(v > REBUILD_MAX_MAG ? REBUILD_MAX_MAG : v < -REBUILD_MAX_MAG ? -REBUILD_MAX_MAG : v);
 
 // Copy an array-like once into a plain array (one read of `length`, one read per index) so a getter, a Proxy or a
 // sparse array can never show the validator one thing and the renderer another. null when it is not an array or reading throws.
@@ -129,18 +132,30 @@ function sanitizeKnown(p, k) {
     for (const f of REQUIRED.get(k)) {
       const v = p[f];
       if (!isNum(v)) return null;
-      out[f] = clampMag(v);
+      // an arc's angles are clamped together below, after they are wrapped
+      out[f] = k === 'arc' && (f === 'a0' || f === 'a1') ? v : clampMag(v);
     }
   }
   const rr = p.rr;
   if ((k === 'block' || k === 'frame') && isNum(rr) && rr > 0) out.rr = clampMag(rr);
   if (k === 'arc') {
     if (!(out.r > 0)) return null; // a zero or negative radius is no arc
+    // Angles repeat every 360°. Clamping each end on its own would flatten a pair past the clamp onto the same value
+    // (20000 and 20030 both become 1e4, a sweep of 0), so a pair with an end past it first moves back by whole turns.
+    // Every pair inside the clamp is left exactly as it was.
+    let { a0, a1 } = out;
+    if (Math.abs(a0) > REBUILD_MAX_MAG || Math.abs(a1) > REBUILD_MAX_MAG) {
+      const turns = a0 - (a0 % 360);
+      a0 -= turns;
+      a1 -= turns;
+    }
+    out.a0 = clampMag(a0);
+    out.a1 = clampMag(a1);
     if (Math.abs(out.a1 - out.a0) > 360) out.a1 = out.a0 + (out.a1 > out.a0 ? 360 : -360);
   }
   if (k === 'ring' || k === 'arc') {
     const dash = sanitizeDash(p.dash);
-    if (dash) out.dash = dash;
+    if (dash) out.dash = dash.map(tidy);
   }
   if (k === 'bar' || k === 'arc') {
     const cap = p.cap;
@@ -148,7 +163,7 @@ function sanitizeKnown(p, k) {
   }
   out.ink = sanitizeInk(p.ink);
   const o = p.o;
-  if (isNum(o)) out.o = Math.min(1, Math.max(0, o));
+  if (isNum(o)) out.o = tidy(Math.min(1, Math.max(0, o)));
   return out;
 }
 
@@ -249,7 +264,7 @@ const r6 = (n) => Math.round(n * 1e6) / 1e6;
 // can pinch) and the dash phase needs no offset. A solid full turn from a0 = 0 is the plain circle.
 function renderFullTurn(p, c, o) {
   const back = p.a1 < p.a0;
-  const rot = p.a0 % 360;
+  const rot = tidy(p.a0 % 360);
   let t = '';
   if (back) t = `rotate(${rot} ${p.x} ${p.y}) translate(${p.x} ${p.y}) scale(1 -1) translate(${-p.x} ${-p.y})`;
   else if (rot) t = `rotate(${rot} ${p.x} ${p.y})`;
@@ -277,7 +292,7 @@ function renderArc(p, c, o) {
   const sy = r2(sy0);
   const ex = r2(ex0);
   const ey = r2(ey0);
-  const fine = Math.abs(sweep) > 180 && centreOff(p, sx, sy, ex, ey) > CENTRE_TOL;
+  const fine = centreOff(p, sx, sy, ex, ey) > CENTRE_TOL;
   const q = fine ? r6 : r2;
   return `<path d="M${q(sx0)} ${q(sy0)}A${p.r} ${p.r} 0 ${Math.abs(sweep) > 180 ? 1 : 0} ${sweep > 0 ? 1 : 0} ${q(ex0)} ${q(ey0)}" ${head}`;
 }

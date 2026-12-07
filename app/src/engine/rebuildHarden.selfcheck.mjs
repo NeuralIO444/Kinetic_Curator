@@ -496,4 +496,78 @@ ok(() => {
   assert.equal(sanitizeRebuild({ kind: REBUILD_KIND, of: 'hae_radiolarian_01', pieces: {} }, isAsset), null);
 });
 
+// 12. #2652 (comment): arcs just under a half turn are true circles too. The centre-drift guard used to check only
+// sweeps above 180, so ±179.9 on r = 100 kept two-decimal endpoints and pinched.
+ok(() => {
+  for (const r of [1, 10, 30, 100])
+    for (const a0 of [0, 37, 123, 271, -45])
+      for (const dir of [1, -1])
+        for (const turn of [179.99, 179.9, 179.5, 179, 178, 175, 170, 160, 90]) {
+          const svg = renderRebuild([arc({ x: 50, y: 50, r, a0, a1: a0 + dir * turn, w: 1 })]);
+          assert.equal(svg.split('<path').length - 1, 1, `r${r} a0 ${a0} ${dir * turn}`);
+          const g = arcGeometry(svg);
+          assert.ok(Math.abs(g.rx - r) < 1e-9, 'radius');
+          assert.ok(
+            Math.hypot(g.cx - 50, g.cy - 50) < 0.02,
+            `r${r} a0 ${a0} sweep ${dir * turn}: centre (${g.cx}, ${g.cy}) is not (50, 50)`,
+          );
+        }
+  // an ordinary half-turn-ish arc keeps its two-decimal bytes where rounding does not move the centre
+  assert.equal(
+    renderRebuild([arc({ a0: 0, a1: 120 })]),
+    '<path d="M80 50A30 30 0 0 1 35 75.98" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="butt"/>',
+  );
+});
+
+// 13. #2652 (comment, cosmetic): angles past the clamp, and numbers too small to print without an exponent.
+ok(() => {
+  // a pair past the clamp wraps by whole turns instead of flattening onto 1e4: 20000 = 200 mod 360, 9990 = 270 mod 360
+  assert.equal(renderRebuild([arc({ a0: 20000, a1: 20030 })]), renderRebuild([arc({ a0: 200, a1: 230 })]));
+  assert.equal(renderRebuild([arc({ a0: 9990, a1: 10020 })]), renderRebuild([arc({ a0: 270, a1: 300 })]));
+  assert.equal(renderRebuild([arc({ a0: -20000, a1: -19970 })]), renderRebuild([arc({ a0: -200, a1: -170 })]));
+  assert.equal(renderRebuild([arc({ a0: 1e5 + 10, a1: 1e5, dash: [4, 2] })]).includes('<path'), true, 'sweep survives');
+  // a pair inside the clamp is untouched, whatever its a0
+  const kept = clean(arc({ a0: 9000, a1: 9030 }));
+  assert.deepEqual([kept.a0, kept.a1], [9000, 9030]);
+  // huge ends stay finite and clamped, and a huge a0 never reaches rotate(
+  for (const [a0, a1] of [
+    [1e308, 1e308],
+    [-1e308, 1e308],
+    [1e308, -1e308],
+    [1e308, 0],
+    [0, -1e308],
+    [Number.MAX_VALUE, Number.MAX_VALUE],
+  ]) {
+    const c = clean(arc({ a0, a1, dash: [5] }));
+    if (c) {
+      assert.ok(Math.abs(c.a0) <= REBUILD_MAX_MAG && Math.abs(c.a1) <= REBUILD_MAX_MAG);
+      assert.ok(Math.abs(c.a1 - c.a0) <= 360);
+    }
+    const svg = renderRebuild([arc({ a0, a1, dash: [5] })]);
+    assert.ok(finiteMarkup(svg));
+    for (const m of svg.matchAll(/rotate\((-?[\d.]+)/g)) assert.ok(Math.abs(Number(m[1])) < 360, `rotate(${m[1]}`);
+  }
+  // no exponent form reaches the markup, in any field that prints a raw number
+  const noExp = (svg) => !/\d[eE][-+]?\d/.test(svg);
+  for (const piece of [
+    dot(1e-7),
+    { ...dot(5), o: 1e-7 },
+    { ...dot(5), o: 1 - 1e-12 },
+    ring({ dash: [1e-7, 3] }),
+    arc({ dash: [1e-7, 3] }),
+    arc({ a0: 360.0000001, a1: 720.0000001, dash: [5] }),
+    arc({ a0: 1e-7, a1: 90 }),
+    { k: 'oval', x: 50, y: 50, rx: 1e-9, ry: 4, rot: 1e-8, ink: 'ink' },
+    { k: 'block', x: 50, y: 50, w: 20, h: 10, rot: 1e-7, rr: 1e-7, ink: 'ink' },
+    { k: 'bar', x1: 1e-7, y1: -1e-7, x2: 90, y2: 90, w: 3, cap: 'butt', ink: 'ink' },
+    { k: 'tri', p: [1e-7, 90, 30, 70, 20, 95], ink: 'ink' },
+  ]) {
+    const svg = renderRebuild([piece]);
+    assert.ok(noExp(svg), `exponent form in ${svg}`);
+  }
+  // and values that print without one are not touched
+  assert.equal(clean(dot(0.000001)).x, 0.000001);
+  assert.equal(clean(dot(1e-7)).x, 0);
+});
+
 console.log(`rebuildHarden.selfcheck: OK (${checks} checks)`);

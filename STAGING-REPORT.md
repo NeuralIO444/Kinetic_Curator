@@ -1,221 +1,58 @@
-# STAGING REPORT — #2252 scanography (slit-scan drag distortion)
+# STAGING REPORT — #2652 Rebuild hardening
 
-**Branch:** `feat/2252-scanography`, stacked on `feat/2153-finger-painting` tip `90190e82`.
-**Status:** LOCAL COMMITS ONLY — no push, no PR (publishing happens in order, after #2153).
-Coordinator note (2026-12-06): PR #2673 (#2153) has since merged as squash `2c49078c`;
-the coordinator will move these commits onto it with `rebase --onto` and regenerate
-shared manifests on the composed tree. Nothing here was rebased by the builder.
-(This file replaces the #2153 staging report in the worktree, per the per-slice
-convention; the #2153 report already landed with its own PR.)
+Branch: `agent2/2652-rebuild-hardening` (based on `origin/main` at `ea66ef2`). Two commits, so the second can be dropped without touching the first.
+Files: `app/src/engine/rebuild.js`, `app/src/engine/rebuildHarden.selfcheck.mjs`, `app/scripts/kcRecordContracts.manifest.json` (one added line). Nothing else.
+(This file replaces the #2252 staging report, per the per-slice convention.)
 
-## The spec, in the issue's own words
+## Commit 1 — the issue's own ask: bound the pieces loop
 
-"Loot: scanography — slit-scan drag distortion (after finger painting, #2153)".
-Looted by Matt 2026-11-16 from Brontë Palmer (@brontepalmer): paper cutouts moved
-*while the scanner captures*, line by line — "The distortion is not a filter applied
-after; it is the capture process itself (slit-scan)." Cause refined 2026-11-16:
-"the smear's cause is the stage's own motion… Fast things smear more; still things
-stay sharp." Four rulings (Matt, 2026-11-22):
+- `sanitizeRebuild` and `renderRebuild` now copy `pieces` once through `boundedCopy`: one read of `length`, at most `REBUILD_MAX_SCAN` (1024) indices visited, holes skipped, a throwing Proxy is a miss (null / `''`).
+- **Decision for Ember: the bound is 1024, not `REBUILD_MAX_PIECES` (64) as the issue text says.** `rebuild.selfcheck.mjs` section 3 pins "invalid pieces do not count toward the cap" (3 junk entries then 64 good ones keeps 64). Scanning only 64 indices breaks that pin (it failed 61 vs 64 when I tried it). So the kept cap is still 64; only the number of indices ever *read* is bounded, at 16x that. New exported const `REBUILD_MAX_SCAN`, so the derived `scripts/kcRecordContracts.manifest.json` gained one `otherExports` line (regenerated with `node scripts/writeKcRecordContracts.mjs`, in commit 1).
+- `sanitizeRebuild` binds `let list = raw.pieces` before the bounded copy. This is deliberate: the record-contract scan follows a loop variable back to `raw.pieces` textually, and a plain helper call lost seven `pieces.*` field paths (`kcRecordContracts` B1 failed). With the alias the manifest keeps them all. The only behaviour difference from main: a list with 960+ unusable entries ahead of its good ones.
+- Measured on main's `rebuild.js`: sparse array of length 2^32-1 took **176 s** in `sanitizeRebuild`. Now < 50 ms (selfcheck asserts it, plus read counts: `length` read once, indices read <= 1024).
 
-1. "the Look's recipe holds scanography's three knobs — smear amount, feedback
-   length, displacement strength are per-Look recipe values, not DAVIS's to adjust
-   and not free-standing performer controls"
-2. "a Look arms scanography — the effect is live when a Look carrying it is up"
-3. "scanography is a literal slit-scan — a ring buffer of recent frames; different
-   parts of the image read from different moments… Palmer's scanner, honestly
-   reproduced"
-4. "while a scanography Look is up, scanography owns the frame's memory and
-   ACCUM stands down. One memory, one mechanism."
+## Commit 2 — the issue comment (arcs under 180, plus the cosmetic list)
 
-Premise cross-check before building: the motion-systems audit
-(`docs/research/motion-systems-audit-2026-11-19.md` §60) records scanography as
-"not built at all — zero references in code or docs"; the #1804 accum scan
-(per-column tap selection inside ACCUM's echo mix) is a different mechanism and
-is not this. Nothing shipped or superseded. Spec status: COMPLETE per the issue.
+- `renderArc`: dropped the `Math.abs(sweep) > 180 &&` condition on the centre-drift guard. Arcs at 179.9 etc. no longer pinch (main fails: r=1, a0=0, sweep 175 puts the centre at (50, 50.045)).
+- Cosmetic, all done:
+  - An arc whose a0/a1 pair has an end past the 1e4 clamp now moves back by whole turns before clamping, so `a0=20000, a1=20030` keeps its 30 degree sweep (it used to flatten to 0 and vanish). Pairs inside the clamp are untouched.
+  - Numbers below 1e-6 (which JavaScript prints as `1e-7`) become 0 in every field that reaches the markup: clamped fields, `o`, dash entries, the full-turn `rotate(`.
+  - "A huge clamped a0 ends up in `rotate(`": **unsure.** For arcs `rotate(` already printed `a0 % 360`, never a huge value (checked 1e4, 1e308, -1e308 and pairs). The only large value that reaches `rotate(` is the `rot` field of oval/ovalRing/block/frame (up to 1e4). I did not change it: wrapping it would change bytes for any library piece with |rot| > 360.
+- Behaviour note: a radius below 1e-6 now becomes 0, so that arc is dropped (it used to render a sub-visible speck).
 
-## What was built
+## Library check
 
-- **`app/src/gl/scanography.mjs`** (new) — the chain. A ring buffer of recent
-  frames in ONE RGBA8 atlas texture (grid of cells) at half logical size, LINEAR
-  with a half-texel cell inset; the composite output is RGBA16F at logical size,
-  presented through the same `presentUpscaled` path as the ACCUM pair. The copy
-  pass reuses accum's `RESAMPLE_FS` verbatim (one resample derivation for the
-  instrument). The delay field is a 1×256 RGBA8 LUT (R = quantised delay in
-  frames, G = band-edge feather blend, `SCANO_FEATHER` 0.5) derived by
-  `scanoDelayRamp`/`scanoBlendRamp` — one derivation read by both the GPU upload
-  and the JS mirror (`mirrorScanoComposite`), the #1804 discipline. The ramp:
-  delay 0 at the top edge (v = 1, the present moment) growing toward the bottom
-  — the mockup's ramp ("lower bands of the frame older/more-shifted than upper
-  bands"); the far edge reads `floor(smear × length)` frames back; delays clamp
-  to the oldest frame actually held while the ring fills. Ring depth 2..24.
-  Both passes register cost tier 1 (`scano/copy`, `scano/composite`) so the
-  governor's perfTier1 shed covers the chain exactly as it covers ACCUM.
-  Loop-owned, not contract-owned (the ACCUM precedent): stills and exports
-  render the plain frame — a still has no frame history to read.
-- **Recipe boundary** — `scanoSmear` / `scanoLength` / `scanoDisplace` in
-  `PARAM_SPEC` (`app/src/data/layout-modes.js`) following the Casting C1 pattern:
-  no `DEFAULT_LAYOUT_PARAMS` entry (a new default key would diverge every
-  recorded take's hash), absent until a Look sets them, clamped when set,
-  garbage dropped by normalize. No panel slider, no `PARAM_STOPS` entry
-  (ruling 1 forbids free-standing performer controls).
-- **The Look** — SLIT SCAN (`slit-scan`, techno group, TRANSIT palette) in
-  `app/src/data/styleLooks.js`: `scanoSmear 0.85, scanoLength 18,
-  scanoDisplace 0.35`. It is the ONLY Look that arms the effect (pinned).
-  Added to `LOOKS_OFF_CREATURE_DICE` (it is a stage-memory Look, not a
-  creature deal).
-- **Loop wiring** (`app/src/gl/liveLoop.mjs`, `app/src/gl/renderer.mjs`) —
-  three-way present: scano branch first (with full ACCUM teardown on entry),
-  then ACCUM (with scano teardown on entry), then plain (with both teardowns).
-  `accumOn` excludes the armed state (`!scanoKnobs.armed`) — ruling 4 enforced
-  in `buildFrame`. Fault handling mirrors the accum path exactly
-  (`noteScanoFault`: drop, 2000 ms cooldown, throttled error log) with plain
-  rendering as the fallback, so a scanography fault can never freeze the
-  canvas. The frozen hold presents the composite only when the ring holds a
-  frame (`filled() > 0`), answering the #2480 reseed trap the same way ACCUM
-  does. Renderer gains `ensureScanography`/`dropScanography` mirroring
-  `ensureAccum`/`dropAccum`.
-- **Look-reset law** — the #2102 reset extended to the scano keys on both
-  roads: `applyPreset` (`layoutSlice.js`) and the KINETIC `lookPass`
-  (`kineticSweep.mjs`) delete undeclared scano keys (they hold no default;
-  absent IS the unarmed state), so the next Look stands the ring down.
-- **Tests** — `app/src/gl/scanography.selfcheck.mjs` (18 cases, registered in
-  `app/selfcheck.manifest`): sanitisers, the arm, the catalogue law (exactly
-  one Look arms it), the hash law, ramp shape/monotonicity, the displacement
-  bend, the feather, the JS mirror (still scene byte-exact; gray-ramp rows
-  read their assigned moments; a moving band stretches; early ring clamps),
-  both Look-reset roads at store level, loop-wiring source pins, and three
-  GPU checks through `app/src/gl/parity/scanoProbe.html` (still = itself;
-  GPU vs mirror row-for-row on a gray-ramp sequence; moving band stretches).
-- **Sweep/measurement seats** — `scanoDef` entries in
-  `app/src/gl/debug/sweepEffects.mjs` mirror the production setup (real delay
-  LUT from the module's own ramps; production-shaped atlas stand-in), so the
-  uniform sweep and `npm run measure-costs` cover both passes
-  (`debug.selfcheck` sweeps them: 117 cases pass).
+Library = every `ASSETS` svg (1155, incl. constructs), `decomposeSvg` -> `sanitizeRebuild` -> `renderRebuild` in chunks of 64 (51410 pieces, 642 arcs, 23 of them with sweep 150-180). Hash of all output:
 
-## A real bug the cross-check caught
+| state | sha256 |
+|---|---|
+| main `ea66ef2` | `da8f133e…a9481d` |
+| commit 1 | `da8f133e…a9481d` — **byte-identical** |
+| commit 2 | `549bfcf3…c09460` — 5 assets differ |
 
-First GPU-vs-mirror run disagreed on a handful of rows. Root cause: in the
-composite shader, `lut.r * 255.0` can land a hair ABOVE the integer delay in
-float32 (byte/255×255 rounding); `pick()`'s `mod`/`floor` cell math then
-selects the neighbouring slot's cell. Fixed by rounding the delay to the
-integer it is by construction (`floor(lut.r * 255.0 + 0.5)`) with the hazard
-named in a comment. After the fix, GPU and mirror agree on every row across
-12/13/20/24-frame sequences.
+The 5 are `org_pod_02`, `line_scribble_01`, `line_omega_01`, `mrk_hand_02`, `user:cn-4ae8e574`. Every difference is one arc path's endpoints going from 2 to 6 decimals (the pinch fix working as intended); nothing else moved.
 
-## The one open point (for Matt, at review)
+**The issue's bar ("any change is an IoU improvement") is not cleanly met.** IoU against the source svg, rasterised with resvg (alpha > 127):
 
-**What "displacement strength" does.** The knob's name predates the
-ring-buffer ruling. Built reading: displacement bends the delay ramp —
-delay(t) = maxDelay · t^(1+2·d). At d = 0 the scan is linear; as d grows,
-recent moments spread over more of the frame and old moments compress into
-the lowest bands, so moving tails stretch where the scan races. Chosen
-because the alternatives break settled law: a spatial sample shift would
-shear still content (the 2026-11-16 refinement forbids it — "still things
-stay sharp"), and a per-instance velocity buffer is a much heavier second
-mechanism. Options at review: (A) keep the bend [recommended], (B) spatial
-shift, (C) velocity-driven displacement. The module header records the
-interpretation and that it is flagged here.
+| asset | 800 px before / after | 2400 px before / after |
+|---|---|---|
+| org_pod_02 | 1.00000 / 1.00000 | 1.00000 / 1.00000 |
+| line_scribble_01 | 0.89077 / 0.89092 | 0.88840 / 0.88854 |
+| line_omega_01 | 0.96769 / 0.96764 | 0.96632 / 0.96618 |
+| mrk_hand_02 | 0.96497 / 0.96491 | 0.96487 / 0.96497 |
+| user:cn-4ae8e574 | 0.93321 / 0.93314 | 0.93245 / 0.93245 |
 
-## Verification (publish ritual, this tree)
+Moves are at most 1.4e-4 and flip sign with resolution, so it reads as raster noise, not a visible change. But 4 slightly-down cells exist (3 at 800 px, 1 at 2400 px), so this is Ember's call, and Matt's since it is the review lane. If the call is "no library change", drop commit 2 and keep commit 1.
 
-- New suite: `scanography.selfcheck` — **18/18 OK**, browser section live
-  (not skipped) in this sandbox.
-- `npm run lint` — **0 errors** (11 warnings, all pre-existing). One
-  sanctioned allowlist change: `determinism-allowlist.mjs` liveLoop
-  `performance.now` count 15 → 18 with the reason written in (the scano
-  fault cooldown — the accum path's mirror; telemetry only).
-- `npm run format:check` — **clean**.
-- `npm run build` — **succeeds** (two pre-existing
-  INEFFECTIVE_DYNAMIC_IMPORT warnings, unrelated).
-- Full manifest sweep (continue-on-error, 908 lines): **895 pass, 13 fail**,
-  every failure accounted:
-  - *Environmental, A/B-proven identical on the clean base `90190e82` in a
-    fresh detached worktree:* `swarmWasm` (checked-in kernel wasm does not
-    reproduce from rust sources in this sandbox — same assertion both
-    trees), `rollSafety` (Playwright target crash in the GL driver — same
-    stack both trees), `accum` (SIGABRT exit 134 — identical crash stacks
-    and identical 69-check progress both trees).
-  - *Load-sensitive:* `pausedRecallPresent` failed inside the sweep,
-    passes standalone on this branch.
-  - *Real, caused by this change, fixed:* `costTiers` (measurements +
-    tier-1 set — see below), `clock.inventory` (wall-clock allow pattern
-    for the scano fault path), `canonMotion` + `canonSettings` (catalogue
-    hashes + techno basis count), `kineticScope` (deck count),
-    `grainFinish` (plain-present count 3 → 5 — the two new presents are
-    the scano fault/unavailable fallbacks, both finish-chained),
-    `fieldReview` / `fieldReviewLadder` / `fieldReviewQuiet` (census A
-    totals on the deal rotation — see re-pin ledger).
-  - After the fixes, every one of those suites was re-run green, including
-    the full census/contract family (kcContractPin, kcPanelsHooks,
-    kcToolingBelt, kcDocsBorderline, kcKernelHosted, kcProjectFormats,
-    kcTauriLoot, kcRecordIndex, kcRecordContracts — all PASS) and
-    `debug.selfcheck` (117 cases).
-- Contract censuses regenerated via their write scripts
-  (`writeSelfcheckManifest.mjs`, `writeKcToolingBelt.mjs`) and committed.
+## Verification (final state, commit 2)
 
-### measuredCosts: why two hand-committed rows, not a wholesale re-bless
+- `npm run lint`: 0 errors, 11 warnings (all pre-existing react-hooks warnings in files I did not touch).
+- `npm run format:check`: clean.
+- Selfchecks that import `rebuild.js`: rebuild 32 checks OK, rebuildDecompose 110 passed, rebuildKit 36 OK, rebuildDash 21 OK, rebuildHarden 17 OK (was 12; +5 new). Commit 1 alone: rebuildHarden 15 OK, others unchanged.
+- New sections fail on main's `rebuild.js` (11: sparse array 176 s; 12: centre off by 0.045 at r=1, sweep 175; 13: exponent / collapsed-pair assertions) and pass here.
+- `npm run selfcheck` (full manifest, 903 suites, run on the final tree): passes. The runner exits silently on success, the last suite (`structureToggles`) printed OK, zero FAILED lines. `kcRecordContracts` passes (44 entries + 3 deferred, byte-pinned). The first full run on an earlier draft stopped at `kcRecordContracts` B1 (the lost `pieces.*` paths above); that is why commit 1 carries the alias and the manifest line.
+- `npm run build`: OK (1071 modules).
 
-`npm run measure-costs` was run for real (SwiftShader, wall method):
-scano/copy 19.5 ms/draw, scano/composite 19.6, against accum/fade's 19.8
-in the same run. But a wholesale commit of that run would DELETE six
-standing measurements (`accum/leave`, `beast/trails`, `fx/dither`,
-`fx/riso`, `fx/stipple`, `gl/spectrum-marks`) — the current sweep table
-produces no entries for them; their rows were hand-committed under the
-#560/#1022/#1805 precedents. So, following the #2443 precedent exactly,
-the two scano rows are hand-committed at the file's 0.3 floor (the
-relative standing the same-run measurement supports, where accum/fade
-sits on the reference rig), with the full provenance — including the
-deletion hazard — written in the comment above them. A reference-rig
-re-bless supersedes.
+## Not done / out of scope
 
-### Re-pin ledger (each verified per-record before re-pinning)
-
-- `canon.selfcheck`: catalogue 82 → 83; whole-catalogue hash
-  `545ab877…` → `cba2158d…` (removing SLIT SCAN reproduces the old hash
-  exactly — the ONLY change is the added record, order preserved);
-  chapter-deck hash `6e68b51d…` → `2ea4c92d…`; Canon techno row gains
-  `slit-scan`.
-- `canonMotion`: same catalogue hash re-pin. `canonSettings`: same two
-  hashes; techno basis 4 → 5 looks. `chapters`: Now deck looks 82 → 83
-  (only `now` moves; verified per chapter). `kineticScope`: MED deck
-  looks 81 → 82. `styleLooks.selfcheck`: 82 → 83 presets, 48 → 49 style
-  looks (its own pins).
-- `fieldReview` census A: 156 → 152 landings, clean 145 → 141 — the
-  deck grew, so the look pass deals different looks per seed (the #2107
-  mechanism, documented in that suite). Invariants unchanged and
-  re-derived: 11 janky, all markCover, all repaired, rung split
-  {2: 7, 3: 4}, zero cuts, every pinned margin exact (minM3/maxM3 at
-  1e-12), census B untouched, seed 217's drowned set untouched.
-- `grainFinish`: plain presents 3 → 5 (above). `costTiers`:
-  EXPECTED_TIER1 gains the two scano passes (deliberate re-pin comment
-  in the suite's own style).
-
-## Screenshots
-
-`~/workspace/goals/kinetic-curator-generative-art-instrument/hidden_files/2252-shots/`
-
-- `01-slit-scan-a.png`, `02-slit-scan-b.png` — the live stage (vite
-  preview + route interception, Playwright bundled chromium,
-  `--use-angle=swiftshader`) with SLIT SCAN armed through the store and
-  the governor held off via the test-only `__KC_GOVERNOR_OFF` switch
-  (SwiftShader frame rates trip tier-1 shed instantly, and tier 1
-  stands the chain down by design; a diag run confirmed zero
-  scanography faults in the console while armed). Honest limit: at
-  sandbox frame rates (~0.3–3 fps with the sim's dt clamp) the stage
-  moves in slow motion, so the smear reads subtly in the stills — the
-  mechanism's legible proof is the probe visual:
-- `04-probe-moving-band.png` — the real GPU chain (parity probe): a
-  vertical bar travelling +x comes out as a smooth curved slant (the
-  displacement bend in the shear), while a still block stays a sharp
-  axis-aligned square. Motion shears; stillness stays sharp.
-
-#2252 is a FEEL item: its eventual PR goes to Matt for review with the
-QA verdict — no auto-merge.
-
-## Not done / boundaries held
-
-- No push, no PR, no rebase (coordinator handles the move onto
-  `2c49078c`).
-- No panel slider or performer control for the knobs (ruling 1).
-- Stills/exports do not apply scanography (loop-owned, ACCUM precedent).
-- DWARP prior art stayed reference-only; no second mechanism was built.
+No PR opened, nothing merged. Nothing touched outside the two files. #2632 is next and builds on this branch.
