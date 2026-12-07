@@ -9,7 +9,6 @@
 import { sanitizeCast, heroKindOf, heroRoleOf, CAST_MAX, CAST_VERSION } from './cast.js';
 import { CAST_COUNT_DEFAULT, CAST_ROOM_DEFAULT, CAST_SUPPORT_STEP } from './cast.js';
 import { hashU01 } from './kernel/rng.js';
-import { HERO_CREATURE_SCALE } from './creatureRig.js';
 import { fieldRoomZonePx, SELECTION_WEIGHT } from './buildPlacements.js';
 import { sanitizeFieldForm, reviewAdjustedForm } from '../poets/fieldForm.js';
 import { rayGunForm } from '../poets/rayGunForm.js';
@@ -32,8 +31,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 //   - a creature tile's rig: each bone's joint and tip, walked parents-first in the tile frame (the limbs a figure
 //     grows at expansion reach past the body; parts dealt onto a tip overhang it by their own size, which the room
 //     covers, not the footprint).
-// The final footprint is then radius × the hero's scale × HERO_CREATURE_SCALE for a creature (the rig grows a
-// figure-stage creature about its tile centre by that factor at expansion, once).
+// The final footprint is then radius × the hero's scale (a cast hero is not grown by HERO_CREATURE_SCALE — C4).
 const BOX_CORNERS = [
   [0, 0],
   [100, 0],
@@ -93,10 +91,13 @@ export function footprintUnits(asset) {
   return Math.sqrt(r2);
 }
 
-/** A hero's final footprint radius in canvas px at a given cast scale. */
+/**
+ * A hero's final footprint radius in canvas px at a given cast scale. A cast hero is drawn at exactly its cast scale —
+ * the rig does not grow it by HERO_CREATURE_SCALE (C4, #2599) — so the keep-out matches the drawn size (Matt's ruling,
+ * 2026-12-07: the footprint drops the 1.6).
+ */
 export function heroFootprintPx(asset, scale) {
-  const factor = heroKindOf(asset) === 'creature' ? HERO_CREATURE_SCALE : 1;
-  return footprintUnits(asset) * scale * factor;
+  return footprintUnits(asset) * scale;
 }
 
 // ── Inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────
