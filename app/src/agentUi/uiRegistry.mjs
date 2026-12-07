@@ -710,6 +710,18 @@ export const UI_CONTROLS_2 = Object.freeze([
     source: 'panels/CanvasPanel.jsx',
   }),
   ctl(
+    'canvas.render-still',
+    'canvas',
+    'Render still (camera button)',
+    'button',
+    'Renders and downloads a still at the current export resolution, fired from the canvas header beside Reset view / BG.',
+    {
+      stress: 'skip',
+      note: 'Calls runRenderStill (hooks/renderStill.mjs) — the identical shared action the Pipeline RENDER STILL button calls (#2674); no store/bus channel of its own, the action emits the export events. Download via the media-export hook; file IO.',
+      source: 'panels/CanvasPanel.jsx',
+    },
+  ),
+  ctl(
     'canvas.readouts',
     'canvas',
     'NODES / FPS pills',

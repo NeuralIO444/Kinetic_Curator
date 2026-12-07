@@ -490,7 +490,7 @@
         "id": "canvas",
         "label": "P01 CANVAS",
         "where": "the live stage panel and its header",
-        "controls": 3
+        "controls": 4
       },
       {
         "id": "assets",
@@ -1186,6 +1186,17 @@
         "stress": "skip",
         "channelKind": null,
         "note": "Drives the panel-local viewport hook (useStageViewport) with no store/bus channel; zoom and pan are pointer gestures on the stage surface.",
+        "source": "panels/CanvasPanel.jsx"
+      },
+      {
+        "id": "canvas.render-still",
+        "panel": "canvas",
+        "label": "Render still (camera button)",
+        "kind": "button",
+        "does": "Renders and downloads a still at the current export resolution, fired from the canvas header beside Reset view / BG.",
+        "stress": "skip",
+        "channelKind": null,
+        "note": "Calls runRenderStill (hooks/renderStill.mjs) — the identical shared action the Pipeline RENDER STILL button calls (#2674); no store/bus channel of its own, the action emits the export events. Download via the media-export hook; file IO.",
         "source": "panels/CanvasPanel.jsx"
       },
       {
