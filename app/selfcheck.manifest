@@ -904,6 +904,7 @@ node src/panels/layout/moreModes.selfcheck.mjs
 node src/engine/cast.selfcheck.mjs
 node src/engine/castStage.selfcheck.mjs
 node src/engine/castPlacement.selfcheck.mjs
+node src/engine/castLive.selfcheck.mjs
 node src/state/castToggle.selfcheck.mjs
 node src/engine/stageBirthsCap.selfcheck.mjs
 node src/gl/stageCreatureFigures.selfcheck.mjs
