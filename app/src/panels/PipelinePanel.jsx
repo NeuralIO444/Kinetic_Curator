@@ -153,7 +153,6 @@ export function PipelinePanel() {
             exportResolution={exportResolution}
             accumOn={accumOn}
             rendering={rendering}
-            setRendering={setRendering}
             batchActive={!!batchProgress}
           />
           <LatestCapture snapshots={snapshots} message={message} />

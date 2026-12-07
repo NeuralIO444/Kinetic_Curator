@@ -415,6 +415,7 @@
               "app/src/gl/gestureRecord.selfcheck.mjs",
               "app/src/gl/playback.selfcheck.mjs",
               "app/src/gl/routeRecord.selfcheck.mjs",
+              "app/src/hooks/renderStill.selfcheck.mjs",
               "app/src/panels/layout/foldInCensus.selfcheck.mjs",
               "app/src/panels/loisLines.selfcheck.mjs"
             ]

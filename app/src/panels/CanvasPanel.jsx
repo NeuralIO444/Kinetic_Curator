@@ -17,6 +17,7 @@ import { overlayScene } from '../gl/playback.mjs';
 import { createLiveLoop } from '../gl/liveLoop.mjs';
 import { getPreset } from '../data/presets.js';
 import { peekHandSample } from '../engine/handBus.mjs'; // #2153
+import { runRenderStill } from '../hooks/renderStill.mjs'; // #2674
 
 // #2153 — the fingertip ring: a DOM marker over the stage while the hand
 // input is live and a hand is in the room, so the performer can see their
@@ -80,6 +81,12 @@ export function CanvasPanel() {
   const canvasW = useStore((s) => s.canvasW) || CANVAS_W;
   const canvasH = useStore((s) => s.canvasH) || CANVAS_H;
   const stageBlackout = useStore((s) => s.stageBlackout);
+  // #2674 — the header camera button fires the panel's render-still action
+  // at the current export settings, so it reads the same store fields the
+  // Pipeline panel reads and watches the same shared in-flight flag.
+  const seed = useStore((s) => s.seed);
+  const exportResolution = useStore((s) => s.exportResolution);
+  const rendering = useStore((s) => s.isRendering);
   const accumOn = !!layoutParams.accumulation;
   // #268: the pill must read the EFFECTIVE state — the loop computes
   // accumulation as setting AND not-shed (liveLoop buildFrame). Under LOAD
@@ -115,6 +122,26 @@ export function CanvasPanel() {
   }, [glLoopRef]);
 
   const [glError, setGlError] = useState(null);
+
+  // #2674 — a failed header render surfaces here for a beat, mirroring the
+  // panel's failure line (#570: fail loudly, never silently).
+  const [renderError, setRenderError] = useState(null);
+  const renderErrTimer = useRef(null);
+  const runHeaderRender = () =>
+    runRenderStill({
+      glLoopRef,
+      palette: activePalette,
+      seed,
+      layoutParams,
+      exportResolution,
+      accumOn,
+      isRendering: rendering,
+      onError: (message) => {
+        setRenderError(message);
+        if (renderErrTimer.current) clearTimeout(renderErrTimer.current);
+        renderErrTimer.current = setTimeout(() => setRenderError(null), 6000);
+      },
+    });
 
   // Create the loop once, in-thread (the opt-in OffscreenCanvas worker path was retired, 2026-10-13).
   useEffect(() => {
@@ -191,6 +218,38 @@ export function CanvasPanel() {
           <button className="chip-btn" onClick={() => emit(Events.CANVAS_BG_CYCLE)} title="Toggle canvas background">
             BG: {canvasBg.toUpperCase()}
           </button>
+          {/* #2674 — render a still from the stage chrome: the SAME action
+              as Pipeline ▸ RENDER STILL (hooks/renderStill.mjs), at the
+              current export settings. Disabled while any render is in
+              flight, exactly like the panel button. */}
+          <button
+            className="chip-btn"
+            onClick={runHeaderRender}
+            disabled={rendering}
+            title="Render a still — same action as Pipeline ▸ RENDER STILL, at the current export settings"
+            aria-label="Render still"
+            style={{ display: 'inline-flex', alignItems: 'center', opacity: rendering ? 0.45 : 1 }}
+          >
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+              <circle cx="12" cy="13" r="4" />
+            </svg>
+          </button>
+          {renderError && (
+            <span className="meter-pill" title={renderError} style={{ color: 'var(--kc-warn)' }}>
+              render failed
+            </span>
+          )}
           <span className="meter-pill" title="Authored canvas. The element is this size.">
             {canvasW}×{canvasH}
           </span>

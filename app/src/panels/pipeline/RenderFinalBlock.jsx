@@ -1,7 +1,6 @@
 import { useState, useRef } from 'react';
 import { emit, Events } from '../../composition/eventBus.js';
-import { renderFinal } from '../../hooks/useMediaExport.js';
-import { resolutionLabel } from '../../data/quality.js';
+import { runRenderStill } from '../../hooks/renderStill.mjs';
 import { DsMatrix, DsChip } from './ds.jsx';
 
 export function RenderFinalBlock({
@@ -12,49 +11,30 @@ export function RenderFinalBlock({
   exportResolution,
   accumOn,
   rendering,
-  setRendering,
   batchActive,
 }) {
-  const resLabel = resolutionLabel(exportResolution);
   // #570 — surface render failures like SNAP does (was console.warn only).
   const [renderError, setRenderError] = useState(null);
   const errTimer = useRef(null);
 
-  const runRenderFinal = async () => {
-    if (rendering) return;
-    setRendering(true, 'still');
-
-    try {
-      // One instrument: finals capture the live GL frame as-is — with ACCUM
-      // on, the captured frame is the trail buffer (history is pixels).
-      await renderFinal({
-        loopRef: glLoopRef,
-        resolution: exportResolution,
-        seedStr: seed.toString(16),
-        onThumbnail: (thumb) => {
-          emit(Events.EXPORT_SNAPSHOT, {
-            seed,
-            format: 'PNG',
-            resolution: accumOn ? `${resLabel} · ACCUM` : `${resLabel} · FINAL`,
-            timestamp: new Date().toISOString().slice(11, 19),
-            config: {
-              layout: { ...layoutParams },
-              palette: { id: palette.id },
-              ...(accumOn ? { accum: true } : {}),
-            },
-            thumb,
-          });
-        },
-      });
-    } catch (e) {
-      console.warn('[RENDER]', e);
-      setRenderError(e && e.message ? e.message : String(e));
-      if (errTimer.current) clearTimeout(errTimer.current);
-      errTimer.current = setTimeout(() => setRenderError(null), 6000);
-    } finally {
-      setRendering(false);
-    }
-  };
+  // #2674 — the render itself is THE shared action (hooks/renderStill.mjs):
+  // this button and the canvas header's camera button call the same
+  // function, so the two doors can never drift into two render paths.
+  const runRenderFinal = () =>
+    runRenderStill({
+      glLoopRef,
+      palette,
+      seed,
+      layoutParams,
+      exportResolution,
+      accumOn,
+      isRendering: rendering,
+      onError: (message) => {
+        setRenderError(message);
+        if (errTimer.current) clearTimeout(errTimer.current);
+        errTimer.current = setTimeout(() => setRenderError(null), 6000);
+      },
+    });
 
   return (
     <div
