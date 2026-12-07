@@ -1,79 +1,221 @@
-# STAGING REPORT — #2153: finger painting into the dish — MediaPipe hand tracking as a native stage input (no diffusion)
+# STAGING REPORT — #2252 scanography (slit-scan drag distortion)
 
-Branch `feat/2153-finger-painting`, built on origin/main `3c515a66` (#2591, PR #2671). Local commits only — no push, no PR. This is a feel item: it goes to Matt's review lane. PR body line for the publisher: `Closes #2153` (the coordinator's call at publication).
+**Branch:** `feat/2252-scanography`, stacked on `feat/2153-finger-painting` tip `90190e82`.
+**Status:** LOCAL COMMITS ONLY — no push, no PR (publishing happens in order, after #2153).
+Coordinator note (2026-12-06): PR #2673 (#2153) has since merged as squash `2c49078c`;
+the coordinator will move these commits onto it with `rebase --onto` and regenerate
+shared manifests on the composed tree. Nothing here was rebased by the builder.
+(This file replaces the #2153 staging report in the worktree, per the per-slice
+convention; the #2153 report already landed with its own PR.)
 
-## The issue's scope, in its own words
+## The spec, in the issue's own words
 
-Direction ruled (Matt, 2026-11-12): **NATIVE**.
+"Loot: scanography — slit-scan drag distortion (after finger painting, #2153)".
+Looted by Matt 2026-11-16 from Brontë Palmer (@brontepalmer): paper cutouts moved
+*while the scanner captures*, line by line — "The distortion is not a filter applied
+after; it is the capture process itself (slit-scan)." Cause refined 2026-11-16:
+"the smear's cause is the stage's own motion… Fast things smear more; still things
+stay sharp." Four rulings (Matt, 2026-11-22):
 
-> "The finger paints into the dish. Hand tracking (MediaPipe, on-device, in the WebView/browser — no cloud, per the standing "local is not cloud" law) makes the fingertip a hand in the dish: painting the wet field, laying scent and trails, pushing marks — the instrument answers the stroke with its own systems."
->
-> "No diffusion model. … A take must be able to replay what happened, and the dish is the renderer."
->
-> "Input is a performance input, in the family of the microphone: live while performing."
->
-> "Camera permission and the Tauri/WebView story are part of the build's reality, not afterthoughts (the mic's path is the precedent)."
+1. "the Look's recipe holds scanography's three knobs — smear amount, feedback
+   length, displacement strength are per-Look recipe values, not DAVIS's to adjust
+   and not free-standing performer controls"
+2. "a Look arms scanography — the effect is live when a Look carrying it is up"
+3. "scanography is a literal slit-scan — a ring buffer of recent frames; different
+   parts of the image read from different moments… Palmer's scanner, honestly
+   reproduced"
+4. "while a scanography Look is up, scanography owns the frame's memory and
+   ACCUM stands down. One memory, one mechanism."
 
-The four open questions, answered by Matt (issue comment, 2026-11-12):
-
-> 1. "What a stroke writes: all three, behind modes."
-> 2. "The hand: index finger only. Pinch lifts the pen. No whole-hand gesture vocabulary in this slice."
-> 3. "Strokes are recorded in the take and replay exactly."
-> 4. "The hand conducts too, while it paints… painting and conducting are the same presence."
-
-Acceptance: "A fingertip paints into the dish live, on-device, no network in the loop" · "Dial/gesture off = the instrument exactly as today" · "Take behaviour matches whatever the stroke-recording question is answered with" · "one slice, his review lane".
-
-Cross-check before building: no merged PR implements the device side. The one piece of prior art, `app/src/engine/cultureHand.mjs` (PR #2463), built the dish-side consumption for the CULTURE world and its header leaves "the device side (MediaPipe tracking in the WebView, camera permission, the take's input-stream recording…) is the shell's and Matt's proof, not this module's." The CULTURE world has no render path and is gated off by default, so this slice targets the live stage's own surfaces, as the issue's shape names them: "WET frame, ACCUM trails, scent, the dish fields."
+Premise cross-check before building: the motion-systems audit
+(`docs/research/motion-systems-audit-2026-11-19.md` §60) records scanography as
+"not built at all — zero references in code or docs"; the #1804 accum scan
+(per-column tap selection inside ACCUM's echo mix) is a different mechanism and
+is not this. Nothing shipped or superseded. Spec status: COMPLETE per the issue.
 
 ## What was built
 
-**The tracker (on-device, offline).** `@mediapipe/tasks-vision` 1.3.0 is a real dependency, dynamically imported only while HAND is on (its own lazy chunk — HAND off costs the running instrument nothing). The WASM and the model are committed under `app/public/mediapipe/` so the runtime touches no network at all: `hand_landmarker.task` (7,819,105 B, float16 v1) + `vision_wasm_internal.js` (336,957 B) + `vision_wasm_internal.wasm` (14,936,533 B) — **≈23 MB total**, stated plainly: an outlier next to the repo's other wasms (21–37 KB), accepted because hermetic and Tauri-first is the point. Verified in a real browser against the production build (route-interception harness): the landmarker creates from exactly these assets and `detect()` on a blank frame answers `{landmarks: 0}` with zero page errors — the internal WASM pair suffices; no further files are demanded. The vendored glue is third-party generated code, so `eslint.config.js` ignores `public/mediapipe` with the reason written in — the same treatment `dist` gets.
+- **`app/src/gl/scanography.mjs`** (new) — the chain. A ring buffer of recent
+  frames in ONE RGBA8 atlas texture (grid of cells) at half logical size, LINEAR
+  with a half-texel cell inset; the composite output is RGBA16F at logical size,
+  presented through the same `presentUpscaled` path as the ACCUM pair. The copy
+  pass reuses accum's `RESAMPLE_FS` verbatim (one resample derivation for the
+  instrument). The delay field is a 1×256 RGBA8 LUT (R = quantised delay in
+  frames, G = band-edge feather blend, `SCANO_FEATHER` 0.5) derived by
+  `scanoDelayRamp`/`scanoBlendRamp` — one derivation read by both the GPU upload
+  and the JS mirror (`mirrorScanoComposite`), the #1804 discipline. The ramp:
+  delay 0 at the top edge (v = 1, the present moment) growing toward the bottom
+  — the mockup's ramp ("lower bands of the frame older/more-shifted than upper
+  bands"); the far edge reads `floor(smear × length)` frames back; delays clamp
+  to the oldest frame actually held while the ring fills. Ring depth 2..24.
+  Both passes register cost tier 1 (`scano/copy`, `scano/composite`) so the
+  governor's perfTier1 shed covers the chain exactly as it covers ACCUM.
+  Loop-owned, not contract-owned (the ACCUM precedent): stills and exports
+  render the plain frame — a still has no frame history to read.
+- **Recipe boundary** — `scanoSmear` / `scanoLength` / `scanoDisplace` in
+  `PARAM_SPEC` (`app/src/data/layout-modes.js`) following the Casting C1 pattern:
+  no `DEFAULT_LAYOUT_PARAMS` entry (a new default key would diverge every
+  recorded take's hash), absent until a Look sets them, clamped when set,
+  garbage dropped by normalize. No panel slider, no `PARAM_STOPS` entry
+  (ruling 1 forbids free-standing performer controls).
+- **The Look** — SLIT SCAN (`slit-scan`, techno group, TRANSIT palette) in
+  `app/src/data/styleLooks.js`: `scanoSmear 0.85, scanoLength 18,
+  scanoDisplace 0.35`. It is the ONLY Look that arms the effect (pinned).
+  Added to `LOOKS_OFF_CREATURE_DICE` (it is a stage-memory Look, not a
+  creature deal).
+- **Loop wiring** (`app/src/gl/liveLoop.mjs`, `app/src/gl/renderer.mjs`) —
+  three-way present: scano branch first (with full ACCUM teardown on entry),
+  then ACCUM (with scano teardown on entry), then plain (with both teardowns).
+  `accumOn` excludes the armed state (`!scanoKnobs.armed`) — ruling 4 enforced
+  in `buildFrame`. Fault handling mirrors the accum path exactly
+  (`noteScanoFault`: drop, 2000 ms cooldown, throttled error log) with plain
+  rendering as the fallback, so a scanography fault can never freeze the
+  canvas. The frozen hold presents the composite only when the ring holds a
+  frame (`filled() > 0`), answering the #2480 reseed trap the same way ACCUM
+  does. Renderer gains `ensureScanography`/`dropScanography` mirroring
+  `ensureAccum`/`dropAccum`.
+- **Look-reset law** — the #2102 reset extended to the scano keys on both
+  roads: `applyPreset` (`layoutSlice.js`) and the KINETIC `lookPass`
+  (`kineticSweep.mjs`) delete undeclared scano keys (they hold no default;
+  absent IS the unarmed state), so the next Look stands the ring down.
+- **Tests** — `app/src/gl/scanography.selfcheck.mjs` (18 cases, registered in
+  `app/selfcheck.manifest`): sanitisers, the arm, the catalogue law (exactly
+  one Look arms it), the hash law, ramp shape/monotonicity, the displacement
+  bend, the feather, the JS mirror (still scene byte-exact; gray-ramp rows
+  read their assigned moments; a moving band stretches; early ring clamps),
+  both Look-reset roads at store level, loop-wiring source pins, and three
+  GPU checks through `app/src/gl/parity/scanoProbe.html` (still = itself;
+  GPU vs mirror row-for-row on a gray-ramp sequence; moving band stretches).
+- **Sweep/measurement seats** — `scanoDef` entries in
+  `app/src/gl/debug/sweepEffects.mjs` mirror the production setup (real delay
+  LUT from the module's own ramps; production-shaped atlas stand-in), so the
+  uniform sweep and `npm run measure-costs` cover both passes
+  (`debug.selfcheck` sweeps them: 117 cases pass).
 
-**The geometry** (`app/src/engine/handTrack.mjs`, pure): landmarks → the index fingertip, mirrored (`nx = 1 − x`, the camera is a mirror); the pinch law is a ratio — thumb-tip↔index-tip distance over wrist↔middle-MCP distance — so it is scale-invariant, pen down at ratio ≥ 0.38; an exponential smoother carries position + velocity and resets on absence (no streak across a loss). Constants are named and stated in the file: `HAND_PINCH_RATIO 0.38`, `HAND_SMOOTH 18`, `HAND_WET_AMOUNT 0.35`, `HAND_SCENT_AMOUNT 0.6`, `HAND_PRESS_RADIUS 90`, `HAND_PRESS_COUPLING 0.9` — Matt's to move after he plays it.
+## A real bug the cross-check caught
 
-**The path in** mirrors the microphone at every joint: `hooks/useHandInput.js` copies `useAudioInput`'s lifecycle law (graph built only while enabled; `NotAllowedError`/`SecurityError` → denied, which flips the input back off and says why; any other failure and a video track's `ended` → lost, said out loud; GPU delegate with a CPU fallback for WebViews without one). Samples land on `engine/handBus.mjs` (the dishLifeTouch pattern: publish / consume-once / peek / clear). State is a session-only slice (`state/slices/handSlice.js` + actions) — verified by grep: `projectDocument.js` never references it, so no hand state is ever written into a saved project. Tauri gets `NSCameraUsageDescription` in `src-tauri/Info.plist`, beside the microphone's existing string: "Kinetic Curator watches your hand through the camera so your fingertip can paint into the dish. The video is tracked on this machine and never leaves it."
+First GPU-vs-mirror run disagreed on a handful of rows. Root cause: in the
+composite shader, `lut.r * 255.0` can land a hair ABOVE the integer delay in
+float32 (byte/255×255 rounding); `pick()`'s `mod`/`floor` cell math then
+selects the neighbouring slot's cell. Fixed by rounding the delay to the
+integer it is by construction (`floor(lut.r * 255.0 + 0.5)`) with the hazard
+named in a comment. After the fix, GPU and mirror agree on every row across
+12/13/20/24-frame sequences.
 
-**The stroke, recorded.** The live loop consumes one sample per frame and stamps the frame's **recorded resolver input** — the take's input log is the authority, so ruling 3 needed no take-format change: the log already records any input key exactly, and hand keys ride **only on frames the hand actually paints**, so a hand-less frame — and every take recorded before this slice — carries exactly the older input shape. Per pen-down frame, in the dial's mode: **wet** — a `{x, y, amount}` stamp that joins the wet-frame request from the frame's *effective* input (the #1949 seam), one path live and on playback; **scent** — the resolver deposits into the shared scent field (`field/scent.js`) just before the scent step; **marks** — `applyHandPress` inside the swarm update, after the step and outside the force loop (the JS step and the GPU seam receive it identically): living bodies within reach gain velocity along the stroke's own flow, gaussian falloff `exp(−(d/R)²)`. Both resolver acts are guarded by the slowRender law — a held frame is a frozen picture and paints nothing. **Conducting** (ruling 4): a present hand *is* the frame's attractor (the pointer hover yields), and pen-down deals `noteTouch('hand', 1)` on the #1923 dish-Life touch bus — `'hand'` joins `TOUCH_SOURCES` in `dishLifePhase.mjs`.
+## The one open point (for Matt, at review)
 
-**The performer's surface.** Stimulus gains a HAND block (`panels/stimulus/HandControls.jsx`) beside the microphone's: the toggle, the WET / SCENT / MARKS dial, an honest status line (refused says refused, a lost camera says lost, a present hand says "hand in the room — pinch lifts the pen"), and the line "tracked on this device — the video never leaves the machine". The stage gains a fingertip ring (`CanvasPanel.jsx`): a DOM marker (not a dish body) doing the canvas's contain-fit letterbox math plus the viewport transform; pen down fills it; its freshness is judged in the component (every publish is a fresh object — an identity that stops changing is a hand the tracker stopped reporting, and the ring goes dark instead of freezing). Default mode is **marks** — the most visibly responsive first touch (a builder's choice, stated here, Matt's to change). The `window.__KC_HAND__` test seam (registered by the hook) publishes synthetic samples through the same bus, for e2e and screenshots without a camera.
+**What "displacement strength" does.** The knob's name predates the
+ring-buffer ruling. Built reading: displacement bends the delay ramp —
+delay(t) = maxDelay · t^(1+2·d). At d = 0 the scan is linear; as d grows,
+recent moments spread over more of the frame and old moments compress into
+the lowest bands, so moving tails stretch where the scan races. Chosen
+because the alternatives break settled law: a spatial sample shift would
+shear still content (the 2026-11-16 refinement forbids it — "still things
+stay sharp"), and a per-instance velocity buffer is a much heavier second
+mechanism. Options at review: (A) keep the bend [recommended], (B) spatial
+shift, (C) velocity-driven displacement. The module header records the
+interpretation and that it is flagged here.
 
-## Deliberately not built
+## Verification (publish ritual, this tree)
 
-- **No gesture vocabulary beyond pinch** — ruling 2, verbatim: "No whole-hand gesture vocabulary in this slice."
-- **No diffusion anything** — ruled out by Matt's choice; the dish is the renderer.
-- **No take-format change** — recording rides the existing input log (above); inventing a parallel take section would have broken older takes' shape for nothing.
-- **No mode hotkeys** — that is the open question below, not a builder's call.
-- **The marks press acts where marks have velocity** — the particle-system modes (swarm / hype / murmuration). Static layout modes have no velocity field to push; `applyHandPress` refuses such systems quietly. Scent and wet act in every mode.
-- **The dead `webcamEnabled` field** in `globalSlice.js` (no consumer anywhere in the tree) was left untouched — not this slice's cleanup.
+- New suite: `scanography.selfcheck` — **18/18 OK**, browser section live
+  (not skipped) in this sandbox.
+- `npm run lint` — **0 errors** (11 warnings, all pre-existing). One
+  sanctioned allowlist change: `determinism-allowlist.mjs` liveLoop
+  `performance.now` count 15 → 18 with the reason written in (the scano
+  fault cooldown — the accum path's mirror; telemetry only).
+- `npm run format:check` — **clean**.
+- `npm run build` — **succeeds** (two pre-existing
+  INEFFECTIVE_DYNAMIC_IMPORT warnings, unrelated).
+- Full manifest sweep (continue-on-error, 908 lines): **895 pass, 13 fail**,
+  every failure accounted:
+  - *Environmental, A/B-proven identical on the clean base `90190e82` in a
+    fresh detached worktree:* `swarmWasm` (checked-in kernel wasm does not
+    reproduce from rust sources in this sandbox — same assertion both
+    trees), `rollSafety` (Playwright target crash in the GL driver — same
+    stack both trees), `accum` (SIGABRT exit 134 — identical crash stacks
+    and identical 69-check progress both trees).
+  - *Load-sensitive:* `pausedRecallPresent` failed inside the sweep,
+    passes standalone on this branch.
+  - *Real, caused by this change, fixed:* `costTiers` (measurements +
+    tier-1 set — see below), `clock.inventory` (wall-clock allow pattern
+    for the scano fault path), `canonMotion` + `canonSettings` (catalogue
+    hashes + techno basis count), `kineticScope` (deck count),
+    `grainFinish` (plain-present count 3 → 5 — the two new presents are
+    the scano fault/unavailable fallbacks, both finish-chained),
+    `fieldReview` / `fieldReviewLadder` / `fieldReviewQuiet` (census A
+    totals on the deal rotation — see re-pin ledger).
+  - After the fixes, every one of those suites was re-run green, including
+    the full census/contract family (kcContractPin, kcPanelsHooks,
+    kcToolingBelt, kcDocsBorderline, kcKernelHosted, kcProjectFormats,
+    kcTauriLoot, kcRecordIndex, kcRecordContracts — all PASS) and
+    `debug.selfcheck` (117 cases).
+- Contract censuses regenerated via their write scripts
+  (`writeSelfcheckManifest.mjs`, `writeKcToolingBelt.mjs`) and committed.
 
-## One design-law exception, flagged
+### measuredCosts: why two hand-committed rows, not a wholesale re-bless
 
-The square-corners law (§1.4, `radii.selfcheck`) bans nonzero `border-radius` with an explicit ALLOW list for true circles (the KIN heat circle, the voice-drift circle). The fingertip ring is a true circle in the same sense — it is the fingertip's own marker — so two ALLOW entries were added with the reason written in (`styles/panels.css|.hand-ring` and `|.hand-ring::after`, the centre dot). Matt can veto the shape at review; the ring is the only round thing this slice adds.
+`npm run measure-costs` was run for real (SwiftShader, wall method):
+scano/copy 19.5 ms/draw, scano/composite 19.6, against accum/fade's 19.8
+in the same run. But a wholesale commit of that run would DELETE six
+standing measurements (`accum/leave`, `beast/trails`, `fx/dither`,
+`fx/riso`, `fx/stipple`, `gl/spectrum-marks`) — the current sweep table
+produces no entries for them; their rows were hand-committed under the
+#560/#1022/#1805 precedents. So, following the #2443 precedent exactly,
+the two scano rows are hand-committed at the file's 0.3 floor (the
+relative standing the same-run measurement supports, where accum/fade
+sits on the reference rig), with the full provenance — including the
+deletion hazard — written in the comment above them. A reference-rig
+re-bless supersedes.
 
-## Evidence
+### Re-pin ledger (each verified per-record before re-pinning)
 
-Screenshots (Playwright bundled Chromium, SwiftShader, the worktree's own `vite preview` build; the stroke driven through `__KC_HAND__`), saved under the goal's hidden files:
+- `canon.selfcheck`: catalogue 82 → 83; whole-catalogue hash
+  `545ab877…` → `cba2158d…` (removing SLIT SCAN reproduces the old hash
+  exactly — the ONLY change is the added record, order preserved);
+  chapter-deck hash `6e68b51d…` → `2ea4c92d…`; Canon techno row gains
+  `slit-scan`.
+- `canonMotion`: same catalogue hash re-pin. `canonSettings`: same two
+  hashes; techno basis 4 → 5 looks. `chapters`: Now deck looks 82 → 83
+  (only `now` moves; verified per chapter). `kineticScope`: MED deck
+  looks 81 → 82. `styleLooks.selfcheck`: 82 → 83 presets, 48 → 49 style
+  looks (its own pins).
+- `fieldReview` census A: 156 → 152 landings, clean 145 → 141 — the
+  deck grew, so the look pass deals different looks per seed (the #2107
+  mechanism, documented in that suite). Invariants unchanged and
+  re-derived: 11 janky, all markCover, all repaired, rung split
+  {2: 7, 3: 4}, zero cuts, every pinned margin exact (minM3/maxM3 at
+  1e-12), census B untouched, seed 217's drowned set untouched.
+- `grainFinish`: plain presents 3 → 5 (above). `costTiers`:
+  EXPECTED_TIER1 gains the two scano passes (deliberate re-pin comment
+  in the suite's own style).
 
-- `~/workspace/goals/kinetic-curator-generative-art-instrument/hidden_files/2153-shots/01-stage-at-rest.png` — the factory stage at rest, hand off: the instrument exactly as today.
-- `~/workspace/goals/kinetic-curator-generative-art-instrument/hidden_files/2153-shots/02-marks-stroke.png` — swarm mode mid-stroke, pen down: the flock conducted onto the fingertip's path and pushed along it; the ring sits on the fingertip (right of the big teal disc).
-- `~/workspace/goals/kinetic-curator-generative-art-instrument/hidden_files/2153-shots/04-ring-closeup.png` — a clipped close-up of the ring itself: cyan circle + centre dot, filled (pen down), over a mark.
-- `~/workspace/goals/kinetic-curator-generative-art-instrument/hidden_files/2153-shots/03-stimulus-hand.png` — the HAND block live: toggle lit, status "hand in the room — pinch lifts the pen".
+## Screenshots
 
-The e2e spec (`app/e2e/hand-input.spec.js`) pins the same path without a camera: dial renders, enabling + a synthetic stroke shows the ring and the live status, the stage's pixels move under the stroke, and switching off restores the instrument (no ring, off status, zero page errors). **4 consecutive passes.** The camera path itself — a real hand on real hardware — is Matt's proof, as the CULTURE hand's header already framed it.
+`~/workspace/goals/kinetic-curator-generative-art-instrument/hidden_files/2252-shots/`
 
-## Verification (all firsthand)
+- `01-slit-scan-a.png`, `02-slit-scan-b.png` — the live stage (vite
+  preview + route interception, Playwright bundled chromium,
+  `--use-angle=swiftshader`) with SLIT SCAN armed through the store and
+  the governor held off via the test-only `__KC_GOVERNOR_OFF` switch
+  (SwiftShader frame rates trip tier-1 shed instantly, and tier 1
+  stands the chain down by design; a diag run confirmed zero
+  scanography faults in the console while armed). Honest limit: at
+  sandbox frame rates (~0.3–3 fps with the sim's dt clamp) the stage
+  moves in slow motion, so the smear reads subtly in the stills — the
+  mechanism's legible proof is the probe visual:
+- `04-probe-moving-band.png` — the real GPU chain (parity probe): a
+  vertical bar travelling +x comes out as a smooth curved slant (the
+  displacement bend in the shear), while a still block stays a sharp
+  axis-aligned square. Motion shears; stillness stays sharp.
 
-- **New suites standalone:** `handTrack.selfcheck` **8/8** (mode order + constants; mirrored tip; pinch scale-invariance; junk → null; smoother travel + mirrored velocity sign; absence resets; bus semantics incl. the mirror; press math exact — a centre body gains exactly 600 × 0.9 × (1/60) = 9 vx). `handResolve.selfcheck` **5/5** (no keys = the plain frames and no scent in the snapshot; scent peaks at the fingertip cell of the 64×36 grid, deterministically; the press moves the crowd's mean x *with* the flow, deterministically; slowRender + keys = slowRender alone; the stamped sequence round-trips the take's input log and replays to identical frame hashes).
-- **Precedent suites standalone:** dishLifePhase ok · dishLifeTouchDom ok · performanceFile ok · takeManifest 11 checks · inputLog ok · gestureRecord 10 checks.
-- **Contract family:** `kcContractPin` **OK — 22 sections (21 covered, 1 excluded)**, the exclusion being §1.3 MegaMind as before; `selfcheckManifest` 11 checks; `kcToolingBelt` OK (64 e2e specs incl. the new one); `kcPanelsHooks` OK (28 window hooks incl. `__KC_HAND__`). The three artifacts were regenerated with their own write scripts and are committed with the slice.
-- **Full selfcheck sweep:** **894 pass / 7 fail across all 901 manifest suites** (continue-on-error loop; durable record `/tmp/sweep2153-results.txt` in the builder session). The 7: the sandbox-environmental trio — `swarmWasm`, `rollSafety`, `accum` (SIGABRT), A/B-proven on clean main — plus four that all pass standalone on this tree: `radii` (this slice's own consequence, fixed by the ALLOW entries above — standalone ok), `bgWhiteScene` (ok, 11 groups), `accumFreezeClear` (ok, 10 groups), and `playback` (ok, 7 checks — its one-writer source pin caught the word "playback" inside my liveLoop comment; the comment was reworded, the law untouched: the loop still contains no playback code).
-- **Lint:** 0 errors, 11 warnings — the pre-existing warning count, unchanged. (Before the vendored-glue ignore, the MediaPipe JS alone accounted for 379 errors; see above.) **format:check:** clean. **Build:** succeeds (`vite build`, ✓ built in 5.16 s); the MediaPipe assets land in `dist/mediapipe/` and the tracker ships as its own lazy chunk.
-- **MediaPipe load:** the probe above — model + WASM pair create the landmarker and run inference in-browser with no network and no page errors.
+#2252 is a FEEL item: its eventual PR goes to Matt for review with the
+QA verdict — no auto-merge.
 
-## The one open question for Matt
+## Not done / boundaries held
 
-**Switching what the stroke writes mid-performance.** As shipped, the mode is chosen on the Stimulus dial before the phrase, exactly like the microphone's source — the conservative reading, and the only one that invents no new vocabulary. The alternatives, when he wants one: **(a) dial only, as shipped** [recommended — a performance input you set before the phrase, like the mic's]; **(b) number keys 1 / 2 / 3** for wet / scent / marks, for switching mid-phrase without leaving the stage; **(c) MIDI notes**, beside the existing MIDI learn surface. Gesture-based switching is not on the list — his own ruling 2 excludes a gesture vocabulary in this slice.
-
-## Next level
-
-Two sibling follow-ons exist if Matt wants them, neither in this slice's scope: wiring the same honest-status pattern to a small camera-preview thumbnail in the HAND block (the video element already exists in the hook; showing it is a feel call), and the #2186/#2187 kernel program's note — when the dish fields become GPU-resident textures, the wet/scent stamps land on those textures through the same recorded input, no new path needed.
+- No push, no PR, no rebase (coordinator handles the move onto
+  `2c49078c`).
+- No panel slider or performer control for the knobs (ruling 1).
+- Stills/exports do not apply scanography (loop-owned, ACCUM precedent).
+- DWARP prior art stayed reference-only; no second mechanism was built.
