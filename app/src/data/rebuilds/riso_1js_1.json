@@ -1,0 +1,8 @@
+{"kind":"kc-rebuild/1","of":"riso_1js_1","iou":1,"pieces":[
+{"k":"ring","x":50,"y":50,"r":14,"w":4,"ink":"ink"},
+{"k":"bar","x1":11,"y1":39,"x2":39,"y2":11,"w":6,"cap":"square","ink":"ink"},
+{"k":"bar","x1":39,"y1":39,"x2":11,"y2":11,"w":6,"cap":"square","ink":"ink"},
+{"k":"ring","x":75,"y":25,"r":14,"w":9,"ink":"ink"},
+{"k":"dot","x":25,"y":75,"r":14,"ink":"ink"},
+{"k":"block","x":75,"y":75,"w":28,"h":28,"rot":-90,"ink":"ink"}
+]}

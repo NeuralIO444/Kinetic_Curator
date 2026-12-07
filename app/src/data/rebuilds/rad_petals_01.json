@@ -1,0 +1,11 @@
+{"kind":"kc-rebuild/1","of":"rad_petals_01","iou":1,"pieces":[
+{"k":"oval","x":50,"y":22,"rx":6,"ry":14,"rot":0,"ink":"ink"},
+{"k":"oval","x":50,"y":78,"rx":6,"ry":14,"rot":0,"ink":"ink"},
+{"k":"oval","x":22,"y":50,"rx":14,"ry":6,"rot":0,"ink":"ink"},
+{"k":"oval","x":78,"y":50,"rx":14,"ry":6,"rot":0,"ink":"ink"},
+{"k":"oval","x":30,"y":30,"rx":6,"ry":14,"rot":45,"ink":"ink"},
+{"k":"oval","x":70,"y":70,"rx":6,"ry":14,"rot":45,"ink":"ink"},
+{"k":"oval","x":70,"y":30,"rx":6,"ry":14,"rot":-45,"ink":"ink"},
+{"k":"oval","x":30,"y":70,"rx":6,"ry":14,"rot":-45,"ink":"ink"},
+{"k":"dot","x":50,"y":50,"r":10,"ink":"accent"}
+]}

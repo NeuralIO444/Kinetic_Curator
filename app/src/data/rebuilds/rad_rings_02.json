@@ -1,0 +1,6 @@
+{"kind":"kc-rebuild/1","of":"rad_rings_02","iou":1,"pieces":[
+{"k":"ring","x":50,"y":50,"r":42,"w":2,"dash":[4,3],"ink":"ink"},
+{"k":"ring","x":50,"y":50,"r":30,"w":2,"dash":[6,4],"ink":"ink"},
+{"k":"ring","x":50,"y":50,"r":18,"w":2,"dash":[3,2],"ink":"ink"},
+{"k":"dot","x":50,"y":50,"r":8,"ink":"ink"}
+]}

@@ -1,0 +1,7 @@
+{"kind":"kc-rebuild/1","of":"flora_branch_01","iou":1,"pieces":[
+{"k":"bar","x1":14,"y1":86,"x2":86,"y2":14,"w":2.5,"cap":"round","ink":"ink"},
+{"k":"bar","x1":40,"y1":60,"x2":20,"y2":56,"w":2.5,"cap":"round","ink":"ink"},
+{"k":"bar","x1":56,"y1":44,"x2":48,"y2":22,"w":2.5,"cap":"round","ink":"ink"},
+{"k":"bar","x1":64,"y1":36,"x2":78,"y2":40,"w":2.5,"cap":"round","ink":"ink"},
+{"k":"bar","x1":48,"y1":52,"x2":36,"y2":38,"w":2.5,"cap":"round","ink":"ink"}
+]}

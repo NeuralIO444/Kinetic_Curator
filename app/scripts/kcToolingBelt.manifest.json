@@ -1314,6 +1314,30 @@
             }
           },
           {
+            "file": "app/scripts/bakeRebuilds.mjs",
+            "kind": "cli",
+            "role": "node scripts/bakeRebuilds.mjs [--check]",
+            "npmScripts": [
+              "bake:rebuilds"
+            ],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/bakeRebuilds.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/bakeRebuilds.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "node scripts/bakeRebuilds.selfcheck.mjs",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
             "file": "app/scripts/bakeRegionMattes.mjs",
             "kind": "cli",
             "role": "node scripts/bakeRegionMattes.mjs [--check]",
@@ -1740,6 +1764,16 @@
             }
           },
           {
+            "file": "app/scripts/rebuildScore.mjs",
+            "kind": "cli",
+            "role": "Shared by scripts/scoreRebuilds.mjs (the B1 audit scorer) and scripts/bakeRebuilds.mjs (the B3 bake): which library",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
             "file": "app/scripts/recordCreatureRepipeFixture.mjs",
             "kind": "cli",
             "role": "recordCreatureRepipeFixture.mjs — #1694 slice 1, STEP 0: record the creature-bearing replay gate's fixture take.",
@@ -2064,9 +2098,10 @@
             }
           }
         ],
-        "fileCount": 71,
+        "fileCount": 74,
         "verify": {
           "selfchecks": [
+            "app/scripts/bakeRebuilds.selfcheck.mjs",
             "app/scripts/kcContractPin.selfcheck.mjs",
             "app/scripts/kcDocsBorderline.selfcheck.mjs",
             "app/scripts/kcKernelHosted.selfcheck.mjs",

@@ -1,0 +1,9 @@
+{"kind":"kc-rebuild/1","of":"flora_palm_01","iou":1,"pieces":[
+{"k":"bar","x1":50,"y1":14,"x2":50,"y2":90,"w":3,"cap":"round","ink":"ink"},
+{"k":"oval","x":32,"y":22,"rx":18,"ry":6,"rot":-20,"ink":"ink"},
+{"k":"oval","x":68,"y":22,"rx":18,"ry":6,"rot":20,"ink":"ink"},
+{"k":"oval","x":26,"y":40,"rx":22,"ry":6,"rot":-15,"ink":"ink"},
+{"k":"oval","x":74,"y":40,"rx":22,"ry":6,"rot":15,"ink":"ink"},
+{"k":"oval","x":22,"y":58,"rx":22,"ry":6,"rot":-10,"ink":"ink"},
+{"k":"oval","x":78,"y":58,"rx":22,"ry":6,"rot":10,"ink":"ink"}
+]}

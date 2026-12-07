@@ -1,0 +1,7 @@
+{"kind":"kc-rebuild/1","of":"flora_flower_01","iou":1,"pieces":[
+{"k":"oval","x":50,"y":20,"rx":10,"ry":20,"rot":0,"ink":"ink"},
+{"k":"oval","x":50,"y":80,"rx":10,"ry":20,"rot":0,"ink":"ink"},
+{"k":"oval","x":20,"y":50,"rx":20,"ry":10,"rot":0,"ink":"ink"},
+{"k":"oval","x":80,"y":50,"rx":20,"ry":10,"rot":0,"ink":"ink"},
+{"k":"dot","x":50,"y":50,"r":10,"ink":"accent"}
+]}

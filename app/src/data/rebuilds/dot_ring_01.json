@@ -1,0 +1,14 @@
+{"kind":"kc-rebuild/1","of":"dot_ring_01","iou":1,"pieces":[
+{"k":"dot","x":50,"y":14,"r":3,"ink":"ink"},
+{"k":"dot","x":68,"y":20,"r":3,"ink":"ink"},
+{"k":"dot","x":82,"y":34,"r":3,"ink":"ink"},
+{"k":"dot","x":86,"y":50,"r":3,"ink":"ink"},
+{"k":"dot","x":82,"y":66,"r":3,"ink":"ink"},
+{"k":"dot","x":68,"y":80,"r":3,"ink":"ink"},
+{"k":"dot","x":50,"y":86,"r":3,"ink":"ink"},
+{"k":"dot","x":32,"y":80,"r":3,"ink":"ink"},
+{"k":"dot","x":18,"y":66,"r":3,"ink":"ink"},
+{"k":"dot","x":14,"y":50,"r":3,"ink":"ink"},
+{"k":"dot","x":18,"y":34,"r":3,"ink":"ink"},
+{"k":"dot","x":32,"y":20,"r":3,"ink":"ink"}
+]}
