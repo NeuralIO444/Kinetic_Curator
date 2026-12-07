@@ -8,6 +8,7 @@ import {
   REBUILD_MAX_MAG,
   REBUILD_PIECE_KINDS,
   REBUILD_MAX_PIECES,
+  REBUILD_MAX_SCAN,
   sanitizeRebuild,
   renderRebuild,
 } from './rebuild.js';
@@ -389,6 +390,110 @@ ok(() => {
   assert.ok(decomposeSvg(circ(big)).length <= 1024);
   // and a spread of 200k would have thrown here, so the loop is what is being run
   assert.throws(() => Math.min(...Array.from({ length: 2e6 }, () => 1)), RangeError, 'the spread does overflow');
+});
+
+// 11. #2652: the pieces loop is bounded. A sparse array of length 2^32-1 or a Proxy that lies about its length used to
+// cost ~65 s, because every index was visited. Now at most REBUILD_MAX_SCAN indices are ever read. (The scan bound is
+// wider than REBUILD_MAX_PIECES on purpose: invalid pieces do not count toward the cap, see rebuild.selfcheck.mjs 3.)
+const msOf = (fn) => {
+  const t0 = performance.now();
+  const out = fn();
+  return { out, ms: performance.now() - t0 };
+};
+const dot = (x) => ({ k: 'dot', x, y: 50, r: 5, ink: 'ink' });
+ok(() => {
+  const sparse = new Array(2 ** 32 - 1);
+  const a = msOf(() => sanitizeRebuild({ kind: REBUILD_KIND, of: 'hae_radiolarian_01', pieces: sparse }, isAsset));
+  assert.equal(a.out, null, 'a huge array of holes has no usable pieces');
+  assert.ok(a.ms < 50, `sanitizeRebuild on a 2^32-1 sparse array took ${a.ms} ms`);
+  const b = msOf(() => renderRebuild(sparse));
+  assert.equal(b.out, '');
+  assert.ok(b.ms < 50, `renderRebuild on a 2^32-1 sparse array took ${b.ms} ms`);
+  // real pieces among the holes inside the bound are kept, in order; the holes are skipped, not counted as pieces
+  sparse[3] = dot(10);
+  sparse[40] = dot(20);
+  assert.deepEqual(
+    sanitizeRebuild({ kind: REBUILD_KIND, of: 'hae_radiolarian_01', pieces: sparse }, isAsset).pieces.map((q) => q.x),
+    [10, 20],
+  );
+  assert.equal(renderRebuild(sparse), renderRebuild([dot(10), dot(20)]), 'holes render as nothing');
+  // the scan bound is exact: the last index inside it is read, the first one past it never is
+  const edge = new Array(2 ** 32 - 1);
+  edge[REBUILD_MAX_SCAN - 1] = dot(30);
+  assert.equal(renderRebuild(edge), renderRebuild([dot(30)]));
+  const far = new Array(2 ** 32 - 1);
+  far[REBUILD_MAX_SCAN] = dot(30);
+  far[1e6] = dot(31);
+  assert.equal(renderRebuild(far), '');
+  assert.equal(sanitizeRebuild({ kind: REBUILD_KIND, of: 'hae_radiolarian_01', pieces: far }, isAsset), null);
+  // invalid pieces ahead of the good ones still cost none of them, even in a long list
+  const junky = [
+    ...Array.from({ length: 100 }, () => ({ k: 'junk' })),
+    ...Array.from({ length: 70 }, (_, i) => dot(i)),
+  ];
+  assert.equal(
+    sanitizeRebuild({ kind: REBUILD_KIND, of: 'hae_radiolarian_01', pieces: junky }, isAsset).pieces.length,
+    64,
+  );
+  assert.equal(renderRebuild(junky).split('<circle').length - 1, REBUILD_MAX_PIECES);
+});
+ok(() => {
+  // a Proxy that claims a length of 2^32-1: it is read once, and no more than REBUILD_MAX_PIECES indices are touched
+  const reads = { length: 0, index: 0, has: 0 };
+  const target = [dot(10), dot(20)];
+  const liar = new Proxy(target, {
+    get(t, key, r) {
+      if (key === 'length') {
+        reads.length++;
+        return 2 ** 32 - 1;
+      }
+      if (typeof key === 'string' && /^\d+$/.test(key)) reads.index++;
+      return Reflect.get(t, key, r);
+    },
+    has(t, key) {
+      reads.has++;
+      return Reflect.has(t, key);
+    },
+  });
+  assert.equal(Array.isArray(liar), true, 'the Proxy passes Array.isArray, so the old guard let it through');
+  const a = msOf(() => sanitizeRebuild({ kind: REBUILD_KIND, of: 'hae_radiolarian_01', pieces: liar }, isAsset));
+  assert.ok(a.ms < 50, `sanitizeRebuild on a lying Proxy took ${a.ms} ms`);
+  assert.deepEqual(
+    a.out.pieces.map((q) => q.x),
+    [10, 20],
+  );
+  assert.equal(reads.length, 1, 'length is read once');
+  assert.ok(reads.index <= REBUILD_MAX_SCAN, `${reads.index} indices read`);
+  assert.ok(reads.has <= REBUILD_MAX_SCAN, `${reads.has} holes probed`);
+  reads.length = reads.index = reads.has = 0;
+  const b = msOf(() => renderRebuild(liar));
+  assert.ok(b.ms < 50, `renderRebuild on a lying Proxy took ${b.ms} ms`);
+  assert.equal(b.out, renderRebuild([dot(10), dot(20)]));
+  assert.equal(reads.length, 1);
+  assert.ok(reads.index <= REBUILD_MAX_SCAN);
+  // a Proxy that throws is a miss, not a crash
+  const bomb = new Proxy([dot(1)], {
+    get(t, key, r) {
+      if (key === 'length') throw new Error('boom');
+      return Reflect.get(t, key, r);
+    },
+  });
+  assert.equal(sanitizeRebuild({ kind: REBUILD_KIND, of: 'hae_radiolarian_01', pieces: bomb }, isAsset), null);
+  assert.equal(renderRebuild(bomb), '');
+});
+ok(() => {
+  // library output unchanged: dense arrays, a hole in the middle, and an over-long list all render as before
+  const ps = [dot(10), dot(20), dot(30)];
+  assert.equal(renderRebuild(ps), ps.map((q) => renderRebuild([q])).join(''));
+  assert.equal(renderRebuild([dot(10), , dot(30)]), renderRebuild([dot(10), dot(30)]));
+  const many = Array.from({ length: REBUILD_MAX_PIECES + 36 }, (_, i) => dot(i));
+  assert.equal(
+    sanitizeRebuild({ kind: REBUILD_KIND, of: 'hae_radiolarian_01', pieces: many }, isAsset).pieces.length,
+    64,
+  );
+  assert.equal(renderRebuild(many).split('<circle').length - 1, REBUILD_MAX_PIECES);
+  assert.equal(renderRebuild('nope'), '');
+  assert.equal(sanitizeRebuild({ kind: REBUILD_KIND, of: 'hae_radiolarian_01', pieces: {} }, isAsset), null);
 });
 
 console.log(`rebuildHarden.selfcheck: OK (${checks} checks)`);

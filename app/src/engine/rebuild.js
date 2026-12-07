@@ -8,6 +8,10 @@
 
 export const REBUILD_KIND = 'kc-rebuild/1';
 export const REBUILD_MAX_PIECES = 64;
+// How many array indices of a record's `pieces` are ever read (#2652), whatever length the array claims. Wider than
+// REBUILD_MAX_PIECES because pieces that fail the sanitiser do not count toward that cap, so a few bad entries
+// ahead of the good ones must not cost any of them.
+export const REBUILD_MAX_SCAN = REBUILD_MAX_PIECES * 16;
 export const REBUILD_PIECE_KINDS = Object.freeze([
   'dot',
   'ring',
@@ -66,6 +70,22 @@ function plainCopy(a, maxLen) {
     if (!(n <= maxLen)) return null;
     const out = [];
     for (let i = 0; i < n; i++) out.push(a[i]);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+// The pieces of a record, copied once into a plain array (#2652). Only the first REBUILD_MAX_SCAN indices are ever
+// visited, however long the array claims to be, so a sparse array of length 2^32-1 or a Proxy that lies about its
+// length costs that many steps, not billions. Holes are skipped. One read of `length`, one `in` and one read per
+// index, so a getter or Proxy cannot answer differently later. null when it is not an array or reading throws.
+function boundedCopy(a) {
+  try {
+    if (!Array.isArray(a)) return null;
+    const n = Math.min(a.length, REBUILD_MAX_SCAN);
+    const out = [];
+    for (let i = 0; i < n; i++) if (i in a) out.push(a[i]);
     return out;
   } catch {
     return null;
@@ -141,9 +161,13 @@ function sanitizeKnown(p, k) {
 export function sanitizeRebuild(raw, isAssetId) {
   if (!isObj(raw) || raw.kind !== REBUILD_KIND) return null;
   if (typeof raw.of !== 'string' || typeof isAssetId !== 'function' || !isAssetId(raw.of)) return null;
-  if (!Array.isArray(raw.pieces)) return null;
+  // `list` is bound to the read first so the record-contract scan (scripts/kcRecordContracts.mjs) still follows each
+  // piece's fields through the loop below
+  let list = raw.pieces;
+  list = boundedCopy(list);
+  if (!list) return null;
   const pieces = [];
-  for (const p of raw.pieces) {
+  for (const p of list) {
     if (pieces.length >= REBUILD_MAX_PIECES) break;
     const s = sanitizePiece(p);
     if (s) pieces.push(s);
@@ -263,10 +287,11 @@ function renderArc(p, c, o) {
  * sanitizeRebuild, so a bad colour or number can never reach the markup; at most REBUILD_MAX_PIECES render.
  */
 export function renderRebuild(pieces) {
-  if (!Array.isArray(pieces)) return '';
+  const copy = boundedCopy(pieces);
+  if (!copy) return '';
   let svg = '';
   let n = 0;
-  for (const raw of pieces) {
+  for (const raw of copy) {
     if (n >= REBUILD_MAX_PIECES) break;
     const p = sanitizePiece(raw);
     if (!p) continue;

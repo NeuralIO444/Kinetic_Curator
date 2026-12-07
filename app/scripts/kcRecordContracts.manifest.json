@@ -3003,6 +3003,7 @@
         "otherExports": [
           "REBUILD_KIND",
           "REBUILD_MAX_PIECES",
+          "REBUILD_MAX_SCAN",
           "REBUILD_PIECE_KINDS",
           "REBUILD_DASH_MAX_ENTRIES",
           "REBUILD_MAX_MAG",
