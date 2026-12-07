@@ -167,8 +167,8 @@ export const DETERMINISM_ALLOWLIST = {
   },
   'gl/liveLoop.mjs': {
     'performance.now': {
-      count: 15,
-      why: 'the loop\u2019s clock SOURCE: reads performance.now to produce loopTimeMs / driver time and frame-timing stats for everything downstream. Downstream code uses loop time, never the wall clock (audit fixes 3b/3d) — the source itself has to read it. Audit fix 5 (#1680) removed the #268 swell\u2019s two reads (17 → 15): the envelope now runs on loopTimeMs',
+      count: 18,
+      why: 'the loop\u2019s clock SOURCE: reads performance.now to produce loopTimeMs / driver time and frame-timing stats for everything downstream. Downstream code uses loop time, never the wall clock (audit fixes 3b/3d) — the source itself has to read it. Audit fix 5 (#1680) removed the #268 swell\u2019s two reads (17 → 15): the envelope now runs on loopTimeMs. #2252: +3 for the scanography chain\u2019s fault cooldown (the retry gate + throttled error log in noteScanoFault \u2014 the accum fault path\u2019s exact mirror; telemetry only, never sim input)',
     },
   },
   'gl/gpuSwarmHost.mjs': {

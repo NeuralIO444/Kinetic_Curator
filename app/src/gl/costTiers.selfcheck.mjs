@@ -186,6 +186,9 @@ console.log('[selfcheck] D echo memory gate — declared { minWidth: 2048, maxTa
 // re-pin: 'accum/age' joins the set — the age twin pass is tier 1, so
 // the shed takes it down with the whole ACCUM family. #1807 deliberate
 // re-pin: 'accum/stats' joins too — the reduction tap is tier 1.)
+// #2252 deliberate re-pin: 'scano/copy' + 'scano/composite' join the
+// set — the scanography chain is tier 1, so the shed takes it down
+// with the ACCUM family it stands in for (ruling 4's governor shape).
 const EXPECTED_TIER1 = [
   'accum/fade',
   'accum/feed',
@@ -197,6 +200,8 @@ const EXPECTED_TIER1 = [
   'accum/down',
   'accum/glow',
   'accum/leave',
+  'scano/copy',
+  'scano/composite',
 ];
 assert.deepEqual(tier1ShedIds().sort(), [...EXPECTED_TIER1].sort(), 'registry tier-1 set');
 assert.deepEqual(
@@ -204,7 +209,7 @@ assert.deepEqual(
   [...EXPECTED_TIER1].sort(),
   'governor cut-3 coverage reads the registry (was hard-coded "ACCUM")',
 );
-console.log('[selfcheck] E governor cut-3 coverage is registry-driven — 10 ACCUM passes');
+console.log('[selfcheck] E governor cut-3 coverage is registry-driven — 10 ACCUM passes + 2 scano passes');
 
 // The shed ORDER is unchanged: walk the ladder end to end.
 {

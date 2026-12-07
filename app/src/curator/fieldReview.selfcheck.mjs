@@ -434,8 +434,12 @@ ok('CENSUS A — ordinary rooms: seeded press/look/voice/curator deals, every ve
   // janky COUNT (11), their gate (all markCover) and every pinned margin are unchanged, but the look pass now deals
   // different looks per seed, so the janky landings are not the same ones: 227/252 land no poem any more, and the 11
   // are now seeds 204 x2, 216, 217 x3, 232, 239 x3 (as on main), 254 — re-derived per seed against origin/main.
-  assert.equal(c.total, 156, 'census A size, pinned exactly');
-  assert.equal(c.judged, 156, 'every ordinary landing judged, none exempt');
+  // #2252 re-pin: the deck grew by one look (SLIT SCAN); census A moves 156 -> 152 landings (clean 145 -> 141).
+  // Same mechanism as the #2107 re-pin above: the look pass deals different looks per seed, so four (seed, pass)
+  // combos that banked a landing now deal a look that banks none in that pass. The janky count (11), their gate
+  // (all markCover) and every pinned margin below are unchanged — re-derived on this branch.
+  assert.equal(c.total, 152, 'census A size, pinned exactly');
+  assert.equal(c.judged, 152, 'every ordinary landing judged, none exempt');
   // #2006 slice 3 re-pin (proven in STAGING-REPORT-2006-S3): the ladder
   // now ACTS on the 11 janky landings — 3 repaired (their records keep
   // the 'janky' judgment) and 8 cut (verdict 'cut') — so the banked
@@ -448,7 +452,11 @@ ok('CENSUS A — ordinary rooms: seeded press/look/voice/curator deals, every ve
   // repairs, so every acted record now keeps the 'janky' judgment and
   // no record banks 'cut' — the outcome distribution is the landing
   // distribution again, by rescue rather than by inaction.
-  assert.deepEqual(c.dist, { clean: 145, janky: 11 }, 'census A outcomes, pinned exactly (slice 4; #2107: +12 clean)');
+  assert.deepEqual(
+    c.dist,
+    { clean: 141, janky: 11 },
+    'census A outcomes, pinned exactly (slice 4; #2107: +12 clean; #2252: −4 clean on the deal rotation)',
+  );
   assert.equal(
     records.filter((r) => r.verdict === 'janky' || r.verdict === 'cut').length,
     11,

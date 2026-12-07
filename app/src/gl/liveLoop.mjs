@@ -98,6 +98,7 @@ import { isLeave, isRibbon, isComet } from './trailMode.mjs';
 import { buildFlowField } from './flowField.mjs';
 import { createNoise } from '../engine/noise.js';
 import { accumRecipeParams, applyAudioEnvelope } from './accum.mjs';
+import { scanoKnobsFromLayout } from './scanography.mjs'; // #2252: the slit-scan's recipe boundary
 import { DEBUG_AGE, setAgeReader } from './ageLive.mjs'; // #1805: the ?debug=age readout's wire
 import {
   DEBUG_TRAILGRID,
@@ -289,6 +290,10 @@ export function createLiveLoop(
     accumObj = null;
     accumActive = false;
     accumRetryAt = 0;
+    scanoObj = null;
+    scanoActive = false;
+    scanoRetryAt = 0;
+    lastScanoOn = false;
     gpuTimer = null;
     // #278 — the old GPU session is dead, including any held dissolve deck:
     // cancel the mix so the next palette update hard-cuts instead of
@@ -417,6 +422,12 @@ export function createLiveLoop(
   let accumObj = null;
   let accumActive = false;
   let accumFrozen = false;
+  // #2252 — scanography session state, the ACCUM shape: while a Look
+  // carrying the slit-scan knobs is up, this chain owns frame memory
+  // and ACCUM stands down (buildFrame's accumOn already excludes it).
+  let scanoObj = null;
+  let scanoActive = false;
+  let lastScanoOn = false;
   // #2480: a buffer begin() that lands while frozen (CLEAR, the enable
   // path, a dpr rebuild) leaves the held buffer flat, and the frozen
   // branch would present that flat background forever while the resolver
@@ -529,6 +540,25 @@ export function createLiveLoop(
   // per-frame shader-recompile storm when enable itself is what throws).
   let accumRetryAt = 0;
   let lastAccumErrTs = 0;
+  // #2252 — scanography's fault isolation, the same shape as ACCUM's:
+  // tear down, fall back to plain rendering, cool down before retry.
+  let scanoRetryAt = 0;
+  let lastScanoErrTs = 0;
+  const noteScanoFault = (e) => {
+    try {
+      live.dropScanography();
+    } catch {
+      /* already torn down */
+    }
+    scanoObj = null;
+    scanoActive = false;
+    scanoRetryAt = performance.now() + 2000;
+    const now = performance.now();
+    if (now - lastScanoErrTs > 5000) {
+      console.error('[gl-live] scanography fault — falling back to plain render:', e);
+      lastScanoErrTs = now;
+    }
+  };
   // #763 — a non-finite recipe means poisoned params, not a transient GL
   // hiccup: three in a row trip the watchdog rather than retrying forever.
   let accumPoisonRun = 0;
@@ -1620,6 +1650,11 @@ export function createLiveLoop(
       }
     }
 
+    // #2252 — the slit-scan's knobs, read at the recipe boundary from
+    // the frame's own layout params: armed only when the standing
+    // Look's recipe carries them (scanoKnobsFromLayout decides).
+    const scanoKnobs = scanoKnobsFromLayout(layoutParams);
+
     return {
       payload: {
         width: rw,
@@ -1666,7 +1701,12 @@ export function createLiveLoop(
       bgCss: bgCss || activePalette.bg,
       rw,
       rh,
-      accumOn: !!layoutParams.accumulation && !s.perfTier1,
+      // #2252 — scanography owns frame memory while its Look is up
+      // (ruling 4): ACCUM stands down, so accumOn excludes the armed
+      // state outright rather than the two chains racing one memory.
+      scanoKnobs,
+      scanoOn: scanoKnobs.armed && !s.perfTier1,
+      accumOn: !!layoutParams.accumulation && !s.perfTier1 && !scanoKnobs.armed,
       accumFrozen,
       // #1914: tick() reads the steering flag off the frame — the
       // buildFrame-local const of the same name is invisible in tick's
@@ -2033,6 +2073,8 @@ export function createLiveLoop(
         transparent,
         bgCss,
         accumOn,
+        scanoOn,
+        scanoKnobs,
         accumFrozen: frozen,
         accumParams,
         audioBands,
@@ -2169,7 +2211,74 @@ export function createLiveLoop(
       const cpuT0 = cpuFallback ? performance.now() : 0;
       if (!cpuFallback) timer.begin('frame');
       try {
-        if (accumOn) {
+        if (scanoOn) {
+          // #2252 — scanography owns the frame's memory (ruling 4):
+          // ACCUM's session, if one was standing, ends before the ring
+          // takes over — one memory, one mechanism.
+          if (lastAccumOn) {
+            live.dropAccum();
+            accumObj = null;
+            accumActive = false;
+            if (DEBUG_AGE) setAgeReader(null);
+            if (DEBUG_TRAILGRID) setTrailGridReader(null);
+            clearStatsSnapshot();
+            clearTrailSteerGrid();
+            velPrev.clear();
+            accumFrozen = false;
+            accumReseedPending = false;
+            lastAccumOn = false;
+          }
+          if (!scanoActive) {
+            // Enable can fail (GL error during compile/begin). A
+            // persistent scanography fault must never freeze the live
+            // canvas: tear down, fall back to plain rendering, retry
+            // after the cooldown (noteScanoFault owns the teardown).
+            if (performance.now() >= scanoRetryAt) {
+              try {
+                scanoObj = live.ensureScanography(payload.width, payload.height);
+                scanoObj.begin();
+                scanoActive = true;
+              } catch (e) {
+                noteScanoFault(e);
+              }
+            }
+          }
+          lastScanoOn = true;
+          if (frozen && scanoObj && scanoObj.filled() > 0) {
+            // FREEZE: hold the composite, push nothing. An empty ring
+            // (a begin landed while frozen) falls through to one step
+            // frame instead of holding the cleared output — the #2480
+            // reseed trap, answered with the filled count.
+            live.presentUpscaled(scanoObj.texture());
+          } else if (scanoObj) {
+            try {
+              const fresh = live.ensureScanography(payload.width, payload.height);
+              if (fresh !== scanoObj) {
+                scanoObj = fresh;
+                scanoObj.begin();
+              }
+              const { target, fxFinishChains } = renderMixedFrame(payload, true, mix);
+              const out = scanoObj.step(target.tex, scanoKnobs, { width: target.w, height: target.h });
+              live.presentUpscaled(live.applyFinishChains(out, fxFinishChains));
+            } catch (e) {
+              noteScanoFault(e);
+              // Fall back to plain rendering so the canvas keeps moving.
+              const { target, fxFinishChains: fin } = renderMixedFrame(payload, transparent, mix);
+              live.present(live.applyFinishChains(target, fin)); // #1069
+            }
+          } else {
+            // Scanography unavailable this frame (enable failed or cooling down).
+            const { target, fxFinishChains: fin } = renderMixedFrame(payload, transparent, mix);
+            live.present(live.applyFinishChains(target, fin)); // #1069
+          }
+        } else if (accumOn) {
+          if (lastScanoOn) {
+            // #2252: the scanography Look left — its chain ends here.
+            live.dropScanography();
+            scanoObj = null;
+            scanoActive = false;
+            lastScanoOn = false;
+          }
           if (!accumActive) {
             // Enable can fail (GL error during compile/begin). A persistent
             // ACCUM fault must never freeze the live canvas: tear down, fall
@@ -2318,6 +2427,13 @@ export function createLiveLoop(
             live.present(live.applyFinishChains(target, fin)); // #1069
           }
         } else {
+          if (lastScanoOn) {
+            // #2252: the scanography Look left — its chain ends here.
+            live.dropScanography();
+            scanoObj = null;
+            scanoActive = false;
+            lastScanoOn = false;
+          }
           if (lastAccumOn) {
             live.dropAccum();
             accumObj = null;

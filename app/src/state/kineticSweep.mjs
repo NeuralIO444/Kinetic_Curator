@@ -22,7 +22,7 @@ import { COMPOSITION_PRESETS } from '../data/presets.js';
 import { VOICE_DECK } from '../data/voiceDeck.js';
 import { resolveVoiceState } from '../data/voices.js';
 import { getCatalogPalette } from '../data/palettes.js';
-import { validateLayoutParams } from '../data/layout-modes.js';
+import { validateLayoutParams, SCANO_KEYS } from '../data/layout-modes.js';
 import { RANDOMIZABLE_KEYS } from './paramUtils.js';
 import { REFINE_RANGES, mutateKey } from '../curator/refineMutate.js';
 import { MOTION_KEYS, pinRollScope } from './rollScope.mjs';
@@ -98,6 +98,10 @@ export function lookPass(
       if (MOTION_KEYS.includes(k) || locked[k]) continue;
       merged[k] = v;
     }
+    // #2252: the dealt Look alone arms scanography — scano keys a previous Look
+    // left standing are removed when this one does not declare them (the #2102
+    // reset, on the deal road). Locked keys survive.
+    for (const k of SCANO_KEYS) if (!(k in look.params) && !locked[k]) delete merged[k];
   }
   merged = pinRollScope(merged, state.armedMode, state.armedMotion);
   // START: OFF deals the pre-#1767 pool — one curated 4-shape set — instead of a library pool (kineticScope.mjs)

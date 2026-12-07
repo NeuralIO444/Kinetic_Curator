@@ -680,8 +680,11 @@ ok('census A (slice 4): the quiet rescues every drowned room; no landing’s out
   // stays 11, all repaired, none cut — but the janky SET moved: byRung { 2: 2, 3: 9 } -> { 2: 7, 3: 4 }, because the
   // drowned rooms are now seed 217's three (227/252's eight land no poem on the grown deck) and five new partly-covered
   // landings (204 x2, 216, 232, 254; m2 0.58-0.72) repair at rung 2. Compared seed by seed with origin/main.
-  assert.equal(taggedA.length, 156);
-  assert.equal(o.clean, 145, 'the cleans are untouched');
+  // #2252 re-pin: the deck grew by one look (SLIT SCAN) — 156 -> 152 landings and 145 -> 141 cleans, on the
+  // same deal-rotation mechanism as the #2107 re-pin above. The janky count (11), the rung split ({ 2: 7, 3: 4 }),
+  // zero cuts and seed 217's drowned set below are all unchanged — re-derived on this branch.
+  assert.equal(taggedA.length, 152);
+  assert.equal(o.clean, 141, 'the cleans are untouched');
   assert.equal(o.unactedJanky, 0);
   assert.equal(o.repaired, 11);
   assert.deepEqual(o.byRung, { 2: 7, 3: 4 });

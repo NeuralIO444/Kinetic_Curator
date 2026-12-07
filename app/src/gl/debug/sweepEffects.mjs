@@ -60,6 +60,7 @@ import { injectCommon } from '../effects/chunks.mjs';
 import { buildProgramChecked, auditProgramChecked } from './diagnostics.mjs';
 import { UNIFORMS as BUILTIN_UNIFORMS } from '../bridge/builtinEffects.mjs';
 import { ACCUM_PROGRAMS } from '../accum.mjs';
+import { SCANO_PROGRAMS, scanoDelayRamp, scanoBlendRamp } from '../scanography.mjs';
 import { CONTACT_SHADOW_PROGRAMS, SHADOW_LIFT, SHADOW_MAX_OFFSET, SHADOW_SOFT } from '../contactShadow.mjs';
 import { FX_SHADER_EFFECTS } from '../effects/fxShaders.mjs';
 import { gradientStopParams } from '../../fx/gradientMap.mjs'; // #2443 — hostile cases feed raw values, so they must carry the stops explicitly
@@ -435,6 +436,81 @@ function accumDef(name, decls, values, { hdr = false, multi = null } = {}) {
       };
     },
     hdr,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* SCANO passes (#2252)                                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The scanography chain's aux textures, production-shaped: an RGBA8
+ * LINEAR atlas stand-in (a 2×6 grid of 16×16 cells, one flat tone —
+ * the composite's cost is its tap count, not the content) and the
+ * REAL delay LUT for the SLIT SCAN recipe (length 12, smear 1,
+ * displace 0.35), built by the module's own ramp derivations.
+ */
+function scanoAuxTextures(gl) {
+  const ring = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, ring);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const cellBytes = new Uint8Array(32 * 96 * 4);
+  for (let k = 0; k < cellBytes.length; k += 4) {
+    cellBytes[k] = 128;
+    cellBytes[k + 1] = 96;
+    cellBytes[k + 2] = 160;
+    cellBytes[k + 3] = 255;
+  }
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 32, 96, 0, gl.RGBA, gl.UNSIGNED_BYTE, cellBytes);
+  const delay = scanoDelayRamp({ length: 12, smear: 1, displace: 0.35 });
+  const blend = scanoBlendRamp({ length: 12, smear: 1, displace: 0.35 });
+  const lutBytes = new Uint8Array(256 * 4);
+  for (let i = 0; i < 256; i++) {
+    lutBytes[i * 4] = delay[i];
+    lutBytes[i * 4 + 1] = blend[i];
+    lutBytes[i * 4 + 3] = 255;
+  }
+  const lut = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, lut);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, lutBytes);
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  return { ring, lut };
+}
+
+/** One SCANO-pass sweep entry. `decls`/`values(c, lab, aux)` mirror createScanography's setup callbacks. */
+function scanoDef(name, decls, values) {
+  const def = SCANO_PROGRAMS[name];
+  return {
+    id: `scano/${name}`,
+    build(gl) {
+      const { program, locs } = buildChecked(gl, {
+        vs: FULL_VS,
+        fs: def.fs,
+        name: `sweep-scano/${name}`,
+        vsFile: 'scanography.mjs:FULL_VS',
+        fsFile: def.file,
+        decls,
+      });
+      const aux = scanoAuxTextures(gl);
+      return {
+        program,
+        locs,
+        apply: (glA, locsA, c, lab, targets) => {
+          lab.render(program, targets.out, locsA, decls, values(c, lab, aux));
+        },
+        dispose: () => {
+          gl.deleteProgram(program);
+          for (const t of Object.values(aux)) gl.deleteTexture(t);
+        },
+      };
+    },
   };
 }
 
@@ -975,6 +1051,49 @@ export const SWEEP_EFFECTS = [
       C('zero → no-op', { amount: 0 }, { noop: true }),
       C('max', { amount: 1, stipple: 1, chromaTexels: 1.5, lod: 3 }, { costly: true }),
       H('hostile negative amount', { amount: -0.5 }),
+    ],
+  },
+  {
+    // #2252: the ring copy is accum's RESAMPLE_FS verbatim (one resample
+    // derivation) — production feeds it the rendered frame at frame size
+    // and writes a half-size cell; the lab feeds its input at lab size.
+    ...scanoDef('copy', { u_src: S(0), u_srcSize: { kind: 'vec2' } }, (c, lab) => {
+      const side = Math.sqrt(lab.input.bytes.length / 4);
+      return { u_src: lab.input.tex, u_srcSize: [side, side] };
+    }),
+    cases: [C('frame resample into the ring slot', {}, { costly: true })],
+  },
+  {
+    // #2252: the slit-scan composite — every row reads its assigned
+    // moment from the ring atlas (two taps at band edges, one elsewhere;
+    // the costly case is the full ring, where the feather is live).
+    ...scanoDef(
+      'composite',
+      {
+        u_ring: S(0),
+        u_delay: S(1),
+        u_head: { kind: 'float' },
+        u_filled: { kind: 'float' },
+        u_length: { kind: 'float' },
+        u_grid: { kind: 'vec2' },
+        u_cellUv: { kind: 'vec2' },
+        u_cellTexel: { kind: 'vec2' },
+      },
+      (c, lab, aux) => ({
+        u_ring: aux.ring,
+        u_delay: aux.lut,
+        u_head: c.params.head ?? 0,
+        u_filled: c.params.filled ?? 12,
+        u_length: 12,
+        u_grid: [2, 6],
+        u_cellUv: [1 / 2, 1 / 6],
+        u_cellTexel: [1 / 16, 1 / 16],
+      }),
+    ),
+    cases: [
+      C('full window (ring full)', {}, { costly: true }),
+      C('first frames (ring filling)', { filled: 2 }),
+      H('hostile negative head', { head: -3 }),
     ],
   },
 ];

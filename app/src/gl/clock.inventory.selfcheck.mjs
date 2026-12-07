@@ -138,6 +138,7 @@ const MUST_LOOP_ALLOW = {
     allow: [
       /swellStart/, // #268: deliberate wall-clock gesture envelope
       /accumRetryAt|lastAccumErrTs/, // fault-isolation backoff + throttle
+      /scanoRetryAt|lastScanoErrTs/, // #2252: the scanography chain's fault-isolation backoff + throttle (the accum pattern's mirror)
       /bakeRetryAt|lastBakeErrTs/, // bake retry backoff + throttle
       /cpuT0|reportStage/, // GPU timing diagnostics
       /gateWeaveOffset/, // #741: film finish effect, live canvas only

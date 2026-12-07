@@ -66,6 +66,7 @@ import { packFieldDensity, fieldBodyDrawCount, FIELD_BODY_VOCAB_MAX } from '../e
 // #1610: dither joins the family — it runs in the finish chain, post-accum.
 const GRAIN_FAMILY_KINDS = ['grain', 'dither', 'riso', 'stipple']; // #2008: riso joins the finish family (fx/fxFilters.js is the source); #2038: stipple joins it
 import { createAccum, accumRecipeParams, applyAudioEnvelope } from './accum.mjs';
+import { createScanography } from './scanography.mjs';
 
 import { soakFieldState, WET_SOAK } from './wetSoak.mjs'; // #1814: strata soak recipe + payload normaliser
 import { registerCostTier } from './costTiers.mjs';
@@ -3049,6 +3050,7 @@ export function createLiveRenderer(canvas) {
     TH = 0;
   let atlasTex = null;
   let accum = null;
+  let scanography = null;
 
   // #607 — the last presented target ({tex,w,h}-like) and a monotonically
   // increasing present counter, so the stage mirror can read back the live
@@ -3085,6 +3087,7 @@ export function createLiveRenderer(canvas) {
     // #309: the ACCUM feedback pair runs at LOGICAL size (resDiv), so it
     // resizes with the logical dimensions, not the backing store.
     if (accum) accum.resize(w, h);
+    if (scanography) scanography.resize(w, h);
   }
 
   function setAtlas(pixels, w, h, mipmaps) {
@@ -3317,6 +3320,27 @@ export function createLiveRenderer(canvas) {
     }
   }
 
+  // #2252 — scanography's ring chain, kept exactly like the ACCUM pair:
+  // lazily created at the render size, rebuilt when the display scale
+  // changes (the caller re-begins it, so the memory restarts cleanly).
+  let scanoDprScale = 1;
+  function ensureScanography(w, h, dprScale = liveDisplayScale()) {
+    if (scanography && scanoDprScale !== dprScale) dropScanography();
+    ensureTargets(w, h, dprScale);
+    if (!scanography) {
+      scanography = createScanography(gl, bridge, { width: w, height: h, resDiv: dprScale });
+      scanoDprScale = dprScale;
+    }
+    return scanography;
+  }
+
+  function dropScanography() {
+    if (scanography) {
+      scanography.dispose();
+      scanography = null;
+    }
+  }
+
   // #278 — VJ MIX palette crossfade decks. holdT keeps the outgoing
   // palette's last rendered frame (snapshotted once per dissolve);
   // mixT receives the dissolved output each frame. Both are 16F like the
@@ -3485,6 +3509,7 @@ export function createLiveRenderer(canvas) {
 
   function dispose() {
     dropAccum();
+    dropScanography();
     dropMixTargets();
     if (wetLookMaskTex) gl.deleteTexture(wetLookMaskTex);
     if (wetLookStillTex) gl.deleteTexture(wetLookStillTex);
@@ -3510,6 +3535,8 @@ export function createLiveRenderer(canvas) {
     applyFinishChains: (target, chains) => b.applyFinishChains(target, chains),
     ensureAccum,
     dropAccum,
+    ensureScanography,
+    dropScanography,
     snapshotHoldFrame,
     mixWithHold,
     dropMixTargets,
