@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bake, REBUILDS_DIR, INDEX_FILE } from './bakeRebuilds.mjs';
+import { bake, REBUILDS_DIR, INDEX_FILE, LOADER_FILE } from './bakeRebuilds.mjs';
 import { REBUILD_GATE } from './rebuildScore.mjs';
 
 let checks = 0;
@@ -18,7 +18,7 @@ const first = bake();
 const committed = new Map(
   fs
     .readdirSync(REBUILDS_DIR)
-    .filter((f) => f.endsWith('.json'))
+    .filter((f) => f.endsWith('.json') || f === LOADER_FILE)
     .map((f) => [f, fs.readFileSync(path.join(REBUILDS_DIR, f), 'utf8')]),
 );
 
@@ -33,7 +33,7 @@ ok(() => {
 ok(() => {
   assert.equal(REBUILD_GATE, 0.9);
   for (const [name, text] of first.files) {
-    if (name === INDEX_FILE) continue;
+    if (name === INDEX_FILE || name === LOADER_FILE) continue;
     assert.ok(JSON.parse(text).iou >= REBUILD_GATE, `${name} is at the gate`);
   }
   for (const u of first.under) assert.ok(u.iou < REBUILD_GATE, `${u.id} left out at ${u.iou}`);
@@ -60,6 +60,7 @@ ok(() => {
       }
       continue;
     }
+    assert.notEqual(name, LOADER_FILE, 'the loader lists the records: re-run `npm run bake:rebuilds`'); // generated text, byte-exact
     const a = JSON.parse(have);
     const b = JSON.parse(text);
     assert.deepEqual(a.pieces, b.pieces, `${name}: pieces drifted: re-run \`npm run bake:rebuilds\``);

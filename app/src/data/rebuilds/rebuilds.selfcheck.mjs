@@ -87,7 +87,7 @@ ok(() => {
   assert.equal(h.digest('hex'), '84019fd92b53ace5d8e261dd5321d447a7631ab9b9c96b80cfbdc17ce79f88ca');
 });
 
-// 5. nothing on stage reads the records yet (B4 is the first reader): no source file outside this folder names the data dir
+// 5. exactly one module reads the committed records (B4, #2633: engine/rebuildSource.js); selfchecks aside, no other source names the data dir
 ok(() => {
   const src = path.resolve(here, '../..');
   const hits = [];
@@ -96,12 +96,16 @@ ok(() => {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) {
         if (p !== here) walk(p);
-      } else if (/\.(m?js|jsx)$/.test(e.name) && fs.readFileSync(p, 'utf8').includes('data/rebuilds'))
+      } else if (
+        /\.(m?js|jsx)$/.test(e.name) &&
+        !/\.selfcheck\./.test(e.name) &&
+        fs.readFileSync(p, 'utf8').includes('data/rebuilds')
+      )
         hits.push(path.relative(src, p));
     }
   };
   walk(src);
-  assert.deepEqual(hits, [], 'no source file reads src/data/rebuilds yet');
+  assert.deepEqual(hits, ['engine/rebuildSource.js'], 'one reader of src/data/rebuilds');
 });
 
 console.log(`rebuilds.selfcheck: OK (${checks} checks, ${records.size} records)`);

@@ -23,6 +23,7 @@
 import { computeWorldTransform, expandHierarchy, HIER_GLOBAL_BUDGET } from './hierarchy.js';
 import { constructPartPoint, CONSTRUCT_MAX_PARTS } from './constructAssembler.js';
 import { ATTACH_BOX } from './assetAttach.js';
+import { REBUILD_MAX_PIECES } from './rebuild.js';
 
 /** Two rests are the same when every corner is within this many scene units (float dust only). */
 export const REST_EPSILON = 1e-6;
@@ -34,7 +35,10 @@ const HALF = ATTACH_BOX / 2;
 /** The record's parts when it has a drawable shape: 1..CONSTRUCT_MAX_PARTS pieces of finite placement. */
 function partsOf(record) {
   const parts = Array.isArray(record?.parts) ? record.parts : [];
-  if (!parts.length || parts.length > CONSTRUCT_MAX_PARTS) return null;
+  // B4 (#2633): a rebuilt library mark rides the same machinery with its own, larger cap (`rebuild: true`, set only by
+  // engine/rebuildPieces.js); a construct record never carries it, so a construct's cap is what it was.
+  const cap = record?.rebuild === true ? REBUILD_MAX_PIECES : CONSTRUCT_MAX_PARTS;
+  if (!parts.length || parts.length > cap) return null;
   for (const p of parts) {
     if (!p || typeof p.asset !== 'string' || !p.asset) return null;
     if (![p.x, p.y, p.r, p.s].every(finite) || !(p.s > 0)) return null;

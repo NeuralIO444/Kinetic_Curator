@@ -30,6 +30,7 @@ import { muteKeysOf } from '../engine/castHand.js'; // Casting C11 (#2606)
 import { castForChapter, heroStyleWeights } from '../data/castChapter.js'; // #2691 — the chapter / Voice style lean
 import { voiceStyles } from '../data/voices.js';
 import { getCastSteps, setCastBase } from '../curator/castTasteLive.js'; // Casting C10 (#2605)
+import { REBUILD_SOURCE } from '../engine/rebuildSource.js'; // Rebuild B4 (#2633) — the rebuilt marks' piece tiles for the atlas
 import { beastDocFields } from '../engine/beastSettings.mjs';
 import { createLiveRenderer, accumFeedSelection } from './renderer.mjs';
 import { gaitInputStamp } from '../engine/gaitAssign.js'; // #2329: the gaits the constructs wear, stamped on the input
@@ -662,6 +663,9 @@ export function createLiveLoop(
       // Canon + custom (overlay) assets both carry `.svg` fragments — the
       // same field the offline baker rasterizes (gl/atlas.mjs bakeCombo).
       svgPool = new Map(pool.map((a) => [a.id, a.svg]));
+      // Rebuild B4 (#2633) — the pieces of every rebuilt library mark are atlas cells too (rb:<id>#<k>), drawn from the
+      // committed records. Baker-side only: they never enter the overlay, the take, or the resolver's pool.
+      for (const [id, svg] of REBUILD_SOURCE.svgEntries()) svgPool.set(id, svg);
       // #701 — per-asset TE gradient declarations, keyed the same way. Built
       // here so the baker never has to reach back into the asset catalogue
       // (overlay assets come from the store, not from ASSETS).
