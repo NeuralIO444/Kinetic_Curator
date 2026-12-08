@@ -19,7 +19,7 @@
 // A fresh deal or pick CREATES the standing value — generation, not adjustment — and already rides the
 // take's input log verbatim, so it is not double-recorded here.
 //
-// THE SHAPE. Rows are [frame, persona, parameter, before, after], frames non-decreasing, values scalars
+// THE SHAPE. Rows are [frame, persona, parameter, before, after, context?], frames non-decreasing, values scalars
 // only (finite number, bounded string, boolean, null) — the same compact-row discipline as the band and
 // mind records. before/after are the values standing immediately around the act: for a parameter that
 // appears, before is null; for one that is removed (a cut poem, a removed route), after is null.
@@ -28,7 +28,12 @@
 // note is a no-op and costs the act nothing. The take's section factory installs the tap; a throwing or
 // malformed note is dropped, never fatal to the act it describes (the recorders' standing discipline).
 
-export const PERSONA_ACTION_RECORD_VERSION = 1;
+import { LOIS_ADJUST_CONTEXT_NUMERICS, DAVIS_ADJUST_CONTEXT_NUMERICS } from '../curator/personaAdjustFeatures.mjs';
+
+// v2 (#2362 slice 3): a row MAY carry a sixth element — the stage CONTEXT the persona judged under, the numerics the
+// per-persona heads' rows expect (personaAdjustFeatures.mjs). v1 rows (five elements) stay lawful: the context is optional
+// everywhere, and a row with no honest reading simply has none (absence is one consistent fact on both sides).
+export const PERSONA_ACTION_RECORD_VERSION = 2;
 export const PERSONA_ACTION_MAX = 20000;
 export const PERSONA_ACTION_PERSONAS = ['lois', 'davis'];
 
@@ -36,6 +41,31 @@ const PARAM_MAX = 96;
 const STRING_MAX = 64;
 
 let tap = null;
+let contextProvider = null;
+
+/** Install (or clear, with null) the stage-context provider: persona → { key: number } read at the moment an adjustment lands. */
+export function setPersonaContextProvider(fn) {
+  contextProvider = typeof fn === 'function' ? fn : null;
+}
+
+// DOMAIN LAW (ruling 5) at the record: a persona's context carries ONLY its own universe's keys, finite, rounded like the
+// values. Anything else is dropped; an empty result is no context.
+const contextKeys = (persona) =>
+  persona === 'lois' ? LOIS_ADJUST_CONTEXT_NUMERICS : persona === 'davis' ? DAVIS_ADJUST_CONTEXT_NUMERICS : [];
+function recordContext(persona, ctx) {
+  if (!ctx || typeof ctx !== 'object' || Array.isArray(ctx)) return undefined;
+  const out = {};
+  for (const k of contextKeys(persona))
+    if (typeof ctx[k] === 'number' && Number.isFinite(ctx[k])) out[k] = Math.round(ctx[k] * 1e6) / 1e6;
+  return Object.keys(out).length ? out : undefined;
+}
+function isRecordContext(persona, ctx) {
+  if (!ctx || typeof ctx !== 'object' || Array.isArray(ctx)) return false;
+  const keys = Object.keys(ctx);
+  if (!keys.length) return false;
+  const allowed = contextKeys(persona);
+  return keys.every((k) => allowed.includes(k) && typeof ctx[k] === 'number' && Number.isFinite(ctx[k]));
+}
 
 /** Install (or clear, with null) the single action tap — the take's recorder, in practice. */
 export function setPersonaActionTap(fn) {
@@ -71,7 +101,10 @@ function rowOf(action, frame) {
   const after = recordValue(action.after);
   if (before === undefined || after === undefined) return null;
   if (before === after) return null;
-  return [frame, persona, parameter.slice(0, PARAM_MAX), before, after];
+  const row = [frame, persona, parameter.slice(0, PARAM_MAX), before, after];
+  const context = recordContext(persona, action.context);
+  if (context) row.push(context);
+  return row;
 }
 
 /**
@@ -82,7 +115,9 @@ export function notePersonaAction(action) {
   if (!tap) return;
   if (!rowOf(action, 0)) return; // not a recordable adjustment: the tap never sees it
   try {
-    tap(action);
+    // the context is read at the moment the act lands; an action that already carries one keeps it
+    const context = action.context === undefined && contextProvider ? contextProvider(action.persona) : action.context;
+    tap(context === undefined ? action : { ...action, context });
   } catch {
     /* the record never breaks the act it describes */
   }
@@ -103,7 +138,10 @@ export function createPersonaActionRecorder({ getFrame = () => 0 } = {}) {
     },
     finish() {
       if (!rows.length) return undefined;
-      return { version: PERSONA_ACTION_RECORD_VERSION, actions: rows.map((r) => r.slice()) };
+      return {
+        version: PERSONA_ACTION_RECORD_VERSION,
+        actions: rows.map((r) => (r.length === 6 ? [...r.slice(0, 5), { ...r[5] }] : r.slice())),
+      };
     },
     get size() {
       return rows.length;
@@ -119,16 +157,17 @@ export function createPersonaActionRecorder({ getFrame = () => 0 } = {}) {
  */
 export function checkPersonaActionRecord(r) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
-  if (r.version !== PERSONA_ACTION_RECORD_VERSION || !Array.isArray(r.actions)) return null;
+  if ((r.version !== 1 && r.version !== PERSONA_ACTION_RECORD_VERSION) || !Array.isArray(r.actions)) return null;
   if (r.actions.length > PERSONA_ACTION_MAX) return null;
   let last = 0;
   for (const row of r.actions) {
-    if (!Array.isArray(row) || row.length !== 5) return null;
-    const [frame, persona, parameter, before, after] = row;
+    if (!Array.isArray(row) || row.length < 5 || row.length > (r.version === 1 ? 5 : 6)) return null;
+    const [frame, persona, parameter, before, after, context] = row;
     if (!Number.isInteger(frame) || frame < last) return null;
     if (!PERSONA_ACTION_PERSONAS.includes(persona)) return null;
     if (typeof parameter !== 'string' || parameter.length === 0 || parameter.length > PARAM_MAX) return null;
     if (!isRecordValue(before) || !isRecordValue(after)) return null;
+    if (row.length === 6 && !isRecordContext(persona, context)) return null;
     last = frame;
   }
   return r;
