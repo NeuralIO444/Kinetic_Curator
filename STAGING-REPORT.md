@@ -1,26 +1,21 @@
-# Casting C6 (#2601) — stamp the cast in the take; replay from the stamp
+# Casting C7 (#2602) — Book → Look → Voice
 
-Branch `agent2/2601-casting-c6`, stacked on `agent2/2600-casting-c5` (PR #2684).
+Branch `agent2/2602-casting-c7`, stacked on `agent2/2601-casting-c6` (PR #2685).
 
 ## What changed
-- `castLive.js`: `castForLayer` takes `stamp` (`{ sig, cast }`). A stamp whose signature equals the one the inputs give is read verbatim (through `sanitizeCast`) and not re-derived. Any other stamp is ignored and the cast is derived as before.
-- `liveResolve.mjs`: reads `input.casts[layer.id]`; publishes the casts it stood on (`getLastCasts()`).
-- `liveLoop.mjs`: stamps the last resolve's casts on the next input as `casts`, only while CAST is on. The recorder stores the whole resolver input, so the take carries the stamp with no recorder change.
-- New selfcheck `liveResolve.castTake` (registered in `selfcheck.manifest`).
+- New `data/castChapter.js` (pure): `castForChapter(chapterId)` → `{ style, countRange, roomRange }`, derived from the chapter id alone (nothing stored, so a replayed landing re-derives it). House default until C8 stock lands. `clampLookCast`, `heroStyleWeights`, `castBookLookVoice`.
+- `layoutSlice.scopedChapterLook`: the landing clamps the Look's `castCount` / `castRoom` into the landing chapter's ranges, in the same breath as `worldForChapter`. Locked dials are untouched; keys the Look does not carry are not added (no hash move). CHAOS / the opener leave no chapter, so nothing clamps.
+- Selfcheck `castChapter` (6 checks), registered in `selfcheck.manifest`.
 
 ## Verified
-- Record → replay is frame-identical across a mid-take recast (reseed).
-- A doctored stamp moves the frame (replay reads the stamp). A stale stamp is ignored.
-- An older take with no stamp replays frame-identical, derived as today.
-- CAST off: no `casts`, nothing published, frames equal the ungated frames. Golden placement hash not re-blessed.
-- The cast is never in layout params, so never in a recipe.
+Precedence chapter > Look > Voice, lock > all; clamping; same chapter → same cast; no/unknown chapter → null and no clamp. CAST off is untouched (no key added, no render path changed). Golden placement hash not re-blessed.
 
-## Honest caveat — one-frame lag
-The stamp rides the next frame's input, so the first frame of a take and the frame of a recast derive the cast (a pure function of the inputs, so replay is identical). "Replay never re-derives" holds for every frame after those.
+## Honest gaps
+- The Voice lean is computed (`heroStyleWeights`) but not yet consumed: `castStage` picks heroes without a style input and the pool has no per-hero style read, so wiring weights into the pick is a follow-up (needs a style on hero tiles). Nothing sets count/room from a Voice.
+- No store-level test of the landing clamp: no shipped Look carries `castCount`/`castRoom` yet, so the clamp is exercised through the pure function only.
+- No screenshots (no GL capture in the sandbox).
 
 ## Choices for Matt
-1. Stamp by layer id and key it with the signature (as built), versus a single global cast stamp. The per-layer form is safe with several layers.
-2. Accept the one-frame lag, versus a second resolve pass to stamp same-frame. I chose the lag: no extra cost, same frames on replay.
-
-## Not done
-No screenshots: the sandbox has no GL capture. Ember covers QA captures.
+1. House chapter cast: count 1–5, room 0.2–0.6, no style lean, for every chapter until C8 (#2603) drafts per-chapter stock.
+2. Style weights: chapter style 2, each Voice style +1.
+3. Whether the Voice lean should reach `castStage`'s pick in this stack or wait for hero styles.
