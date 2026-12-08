@@ -1,0 +1,7 @@
+{"kind":"kc-rebuild/1","of":"line_hatch_02","iou":1,"pieces":[
+{"k":"bar","x1":14,"y1":14,"x2":86,"y2":86,"w":1.5,"cap":"butt","ink":"ink"},
+{"k":"bar","x1":14,"y1":34,"x2":66,"y2":86,"w":1.5,"cap":"butt","ink":"ink"},
+{"k":"bar","x1":14,"y1":54,"x2":46,"y2":86,"w":1.5,"cap":"butt","ink":"ink"},
+{"k":"bar","x1":34,"y1":14,"x2":86,"y2":66,"w":1.5,"cap":"butt","ink":"ink"},
+{"k":"bar","x1":54,"y1":14,"x2":86,"y2":46,"w":1.5,"cap":"butt","ink":"ink"}
+]}

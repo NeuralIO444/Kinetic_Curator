@@ -1,0 +1,6 @@
+{"kind":"kc-rebuild/1","of":"scn03","iou":1,"pieces":[
+{"k":"ring","x":50,"y":50,"r":30,"w":2,"ink":"ink"},
+{"k":"bar","x1":50,"y1":8,"x2":50,"y2":92,"w":2,"cap":"butt","ink":"ink"},
+{"k":"bar","x1":8,"y1":50,"x2":92,"y2":50,"w":2,"cap":"butt","ink":"ink"},
+{"k":"dot","x":50,"y":50,"r":3,"ink":"ink"}
+]}

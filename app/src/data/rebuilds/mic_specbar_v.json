@@ -1,0 +1,10 @@
+{"kind":"kc-rebuild/1","of":"mic_specbar_v","iou":1,"pieces":[
+{"k":"block","x":50,"y":12,"w":12,"h":8,"rot":0,"ink":"accent"},
+{"k":"block","x":50,"y":23,"w":12,"h":8,"rot":0,"ink":"accent"},
+{"k":"block","x":50,"y":34,"w":12,"h":8,"rot":0,"ink":"accent"},
+{"k":"block","x":50,"y":45,"w":12,"h":8,"rot":0,"ink":"ink"},
+{"k":"block","x":50,"y":56,"w":12,"h":8,"rot":0,"ink":"ink"},
+{"k":"block","x":50,"y":67,"w":12,"h":8,"rot":0,"ink":"ink"},
+{"k":"block","x":50,"y":78,"w":12,"h":8,"rot":0,"ink":"ink"},
+{"k":"block","x":50,"y":89,"w":12,"h":8,"rot":0,"ink":"ink"}
+]}

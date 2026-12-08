@@ -1,0 +1,11 @@
+{"kind":"kc-rebuild/1","of":"mic_dotgrid_3","iou":1,"pieces":[
+{"k":"dot","x":25,"y":25,"r":3,"ink":"ink"},
+{"k":"dot","x":25,"y":50,"r":3,"ink":"ink"},
+{"k":"dot","x":25,"y":75,"r":3,"ink":"ink"},
+{"k":"dot","x":50,"y":25,"r":3,"ink":"ink"},
+{"k":"dot","x":50,"y":50,"r":3,"ink":"accent"},
+{"k":"dot","x":50,"y":75,"r":3,"ink":"ink"},
+{"k":"dot","x":75,"y":25,"r":3,"ink":"ink"},
+{"k":"dot","x":75,"y":50,"r":3,"ink":"ink"},
+{"k":"dot","x":75,"y":75,"r":3,"ink":"ink"}
+]}

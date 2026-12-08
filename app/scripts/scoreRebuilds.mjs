@@ -1,63 +1,21 @@
 // node scripts/scoreRebuilds.mjs [complex|simple|all] [--json out.json]
 // #2630 — DEV-ONLY scorer for the rebuild decomposer (src/engine/rebuildDecompose.js). Rebuilds every library mark
 // from the kc-rebuild/1 kit and scores each by alpha IoU at 128 px against the original, using @resvg/resvg-js.
-// @resvg/resvg-js is a devDependency and is imported only here: nothing under src/ may import it (the bundle stays clean).
+// The scoring helpers live in ./rebuildScore.mjs (shared with the B3 bake, scripts/bakeRebuilds.mjs); the rasteriser,
+// @resvg/resvg-js, is a devDependency that nothing under src/ may import (the bundle stays clean).
 // If it is missing: `npm i --no-save @resvg/resvg-js`. Audit to reproduce: docs/design/stage-reachability-audit-2026-11-30.md §3.
-import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { decomposeSvg } from '../src/engine/rebuildDecompose.js';
 import { renderRebuild, REBUILD_MAX_PIECES } from '../src/engine/rebuild.js';
 import { ASSETS } from '../src/data/assets/index.js';
-
-const { Resvg } = createRequire(import.meta.url)('@resvg/resvg-js');
+import { renderAll, isComplex, mask, iou, isMark } from './rebuildScore.mjs';
 
 const args = process.argv.slice(2);
 const jsonAt = args.includes('--json') ? args[args.indexOf('--json') + 1] : null;
 const which = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--json') || 'complex';
 
-const S = 128;
-// renderRebuild caps at REBUILD_MAX_PIECES, as a record does. The audit scored uncapped pieces, so we score both:
-// `iou` = every piece (the audit's number), `iouCap` = the first 64 only (what a kc-rebuild/1 record can hold).
-const renderAll = (pieces) => {
-  let svg = '';
-  for (let i = 0; i < pieces.length; i += REBUILD_MAX_PIECES)
-    svg += renderRebuild(pieces.slice(i, i + REBUILD_MAX_PIECES));
-  return svg;
-};
-// Drawn shapes = elements, or path subpaths, whichever is more: the library-cut measure (1 | 2-3 | 4+).
-const SHAPE = /<(path|circle|rect|ellipse|polygon|polyline|line)\b/g;
-const shapeCount = (svg) =>
-  Math.max(
-    (svg.match(SHAPE) || []).length,
-    (svg.match(/\sd="([^"]*)"/g) || []).reduce((s, d) => s + (d.match(/[Mm]/g) || []).length, 0),
-  );
-const isComplex = (svg) => shapeCount(svg) >= 4;
-
-const mask = (frag) => {
-  const s = frag.replace(/var\(--[a-z]+\)/g, '#000').replace(/url\(#[^)]*\)/g, '#000');
-  const px = new Resvg(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${S}" height="${S}">${s}</svg>`,
-  ).render().pixels;
-  const m = new Uint8Array(S * S);
-  for (let i = 0; i < S * S; i++) m[i] = px[i * 4 + 3] > 96 ? 1 : 0;
-  return m;
-};
-const iou = (a, b) => {
-  let i = 0;
-  let u = 0;
-  for (let k = 0; k < a.length; k++) {
-    if (a[k] & b[k]) i++;
-    if (a[k] | b[k]) u++;
-  }
-  return u ? i / u : 1;
-};
-
 const pick = ASSETS.filter(
-  (a) =>
-    !a.id.startsWith('typ') &&
-    a.category !== 'creature' &&
-    a.category !== 'construct' &&
-    (which === 'all' || (which === 'complex' ? isComplex(a.svg || '') : !isComplex(a.svg || ''))),
+  (a) => isMark(a) && (which === 'all' || (which === 'complex' ? isComplex(a.svg || '') : !isComplex(a.svg || ''))),
 );
 
 const out = [];

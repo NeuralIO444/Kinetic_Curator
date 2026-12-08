@@ -1,0 +1,17 @@
+{"kind":"kc-rebuild/1","of":"bio03","iou":0.998,"pieces":[
+{"k":"bar","x1":8,"y1":88,"x2":8,"y2":60,"w":2.2,"cap":"round","ink":"ink"},
+{"k":"bar","x1":8,"y1":60,"x2":34,"y2":60,"w":2.2,"cap":"round","ink":"ink"},
+{"k":"bar","x1":34,"y1":60,"x2":34,"y2":30,"w":2.2,"cap":"round","ink":"ink"},
+{"k":"frame","x":34,"y":30,"w":8,"h":8,"rot":0,"sw":1.6,"ink":"ink"},
+{"k":"dot","x":34,"y":30,"r":2,"ink":"accent"},
+{"k":"bar","x1":8,"y1":88,"x2":52,"y2":88,"w":2.2,"cap":"round","ink":"ink"},
+{"k":"bar","x1":52,"y1":88,"x2":52,"y2":66,"w":2.2,"cap":"round","ink":"ink"},
+{"k":"bar","x1":52,"y1":66,"x2":74,"y2":66,"w":2.2,"cap":"round","ink":"ink"},
+{"k":"frame","x":74,"y":66,"w":8,"h":8,"rot":0,"sw":1.6,"ink":"ink"},
+{"k":"dot","x":74,"y":66,"r":2,"ink":"accent"},
+{"k":"bar","x1":8,"y1":88,"x2":8,"y2":96,"w":2.2,"cap":"round","ink":"ink"},
+{"k":"bar","x1":8,"y1":96,"x2":90,"y2":96,"w":2.2,"cap":"round","ink":"ink"},
+{"k":"bar","x1":90,"y1":96,"x2":90,"y2":40,"w":2.2,"cap":"round","ink":"ink"},
+{"k":"frame","x":90,"y":40,"w":8,"h":8,"rot":0,"sw":1.6,"ink":"ink"},
+{"k":"dot","x":90,"y":40,"r":2,"ink":"accent"}
+]}

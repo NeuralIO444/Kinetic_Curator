@@ -10,6 +10,7 @@ node src/engine/rebuildDecompose.selfcheck.mjs
 node src/engine/rebuildKit.selfcheck.mjs
 node src/engine/rebuildDash.selfcheck.mjs
 node src/engine/rebuildHarden.selfcheck.mjs
+node src/data/rebuilds/rebuilds.selfcheck.mjs
 node src/engine/glassSort.selfcheck.mjs
 node src/engine/glassBody.selfcheck.mjs
 node src/engine/plateBody.selfcheck.mjs
@@ -614,6 +615,7 @@ node scripts/kcToolingBelt.selfcheck.mjs
 node scripts/kcPanelsHooks.selfcheck.mjs
 node scripts/kcDocsBorderline.selfcheck.mjs
 node scripts/kcContractPin.selfcheck.mjs
+node scripts/bakeRebuilds.selfcheck.mjs
 node qa/report.selfcheck.mjs
 node qa/review.selfcheck.mjs
 node qa/board.selfcheck.mjs

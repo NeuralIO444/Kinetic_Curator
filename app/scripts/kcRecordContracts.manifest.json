@@ -2993,6 +2993,626 @@
             {
               "kind": "door",
               "module": "app/src/engine/rebuild.js"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/bio02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/bio03.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/bio04.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/bio05.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/bio06.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/bio07.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/bio08.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/bio09.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/bio10.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/bio11.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/bio12.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/dot_cluster_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/dot_confetti_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/dot_confetti_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/dot_field_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/dot_field_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/dot_field_03.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/dot_field_04.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/dot_field_05.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/dot_ring_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/dot_speckle_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/flora_branch_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/flora_clover_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/flora_flower_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/flora_flower_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/flora_flower_03.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/flora_flower_04.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/flora_palm_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/flora_pinwheel_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/flora_seed_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/flora_seedhead_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/flora_sprig_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/flora_sprig_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/flora_vine_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/frg03.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/frg04.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/frg09.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/frg11.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/geo_burst_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_ammonite_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_ciliate_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_coral_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_diatom_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_diatom_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_fern_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_flagella_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_kelp_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_medusa_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_mycelium_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_nerve_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_plume_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_pollen_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_radiolarian_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_radiolarian_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_root_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_siphonophore_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_sponge_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_starfish_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/hae_tendril_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/line_hatch_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/line_hatch_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/line_tally_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/line_target_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mic_cropmarks.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mic_crosshair.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mic_dial.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mic_dotgrid_3.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mic_dotgrid_5.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mic_label.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mic_specbar_h.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mic_specbar_v.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mic_tag.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mic_ticks_h.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mic_ticks_ring.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mrk_dots_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mrk_dots_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mrk_hatch_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mrk_pit_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mrk_quad_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mrk_rain_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mrk_ring_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mrk_spear_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mrk_sun_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mrk_tally_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mrk_tally_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/mrk_zig_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/org_blob_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/org_blob_dotted_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/org_leaf_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/org_petal_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/org_petal_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/org_pod_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_arch.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_bowl.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_chevron.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_counter.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_cross.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_cross_b.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_diamond.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_diamond_b.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_flag.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_fork.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_frame.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_frame_b.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_gate.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_key.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_ligature.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_nest.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_nest_b.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_orbit.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_orbit_b.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_plus.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_plus_b.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_serif.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_split.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_stem.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_totem.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_totem_b.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_window.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/pxg_window_b.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/rad_iris_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/rad_orbit_dot_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/rad_petals_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/rad_pie_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/rad_radial_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/rad_radial_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/rad_rings_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/rad_rings_02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/rad_rings_03.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/rad_split_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/rad_target_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/riso_1js_1.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/riso_1js_10.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/riso_1js_11.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/riso_1js_12.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/riso_1js_14.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/riso_1js_17.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/riso_1js_21.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/riso_1js_23.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/riso_1js_3.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/riso_1js_4.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/riso_1js_5.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/riso_1js_8.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/scn01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/scn02.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/scn03.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/scn04.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/scn06.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/scn07.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/scn08.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/scn09.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/scn10.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/scn11.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/stamp_barcode_01.json"
+            },
+            {
+              "kind": "data-file",
+              "module": "app/src/data/rebuilds/xsh07.json"
             }
           ]
         },
@@ -3003,6 +3623,7 @@
         "otherExports": [
           "REBUILD_KIND",
           "REBUILD_MAX_PIECES",
+          "REBUILD_MAX_SCAN",
           "REBUILD_PIECE_KINDS",
           "REBUILD_DASH_MAX_ENTRIES",
           "REBUILD_MAX_MAG",
@@ -3012,7 +3633,162 @@
         "era": {
           "state": "written",
           "producedBy": [
-            "app/src/engine/rebuild.js"
+            "app/src/engine/rebuild.js",
+            "app/src/data/rebuilds/bio02.json",
+            "app/src/data/rebuilds/bio03.json",
+            "app/src/data/rebuilds/bio04.json",
+            "app/src/data/rebuilds/bio05.json",
+            "app/src/data/rebuilds/bio06.json",
+            "app/src/data/rebuilds/bio07.json",
+            "app/src/data/rebuilds/bio08.json",
+            "app/src/data/rebuilds/bio09.json",
+            "app/src/data/rebuilds/bio10.json",
+            "app/src/data/rebuilds/bio11.json",
+            "app/src/data/rebuilds/bio12.json",
+            "app/src/data/rebuilds/dot_cluster_01.json",
+            "app/src/data/rebuilds/dot_confetti_01.json",
+            "app/src/data/rebuilds/dot_confetti_02.json",
+            "app/src/data/rebuilds/dot_field_01.json",
+            "app/src/data/rebuilds/dot_field_02.json",
+            "app/src/data/rebuilds/dot_field_03.json",
+            "app/src/data/rebuilds/dot_field_04.json",
+            "app/src/data/rebuilds/dot_field_05.json",
+            "app/src/data/rebuilds/dot_ring_01.json",
+            "app/src/data/rebuilds/dot_speckle_01.json",
+            "app/src/data/rebuilds/flora_branch_01.json",
+            "app/src/data/rebuilds/flora_clover_01.json",
+            "app/src/data/rebuilds/flora_flower_01.json",
+            "app/src/data/rebuilds/flora_flower_02.json",
+            "app/src/data/rebuilds/flora_flower_03.json",
+            "app/src/data/rebuilds/flora_flower_04.json",
+            "app/src/data/rebuilds/flora_palm_01.json",
+            "app/src/data/rebuilds/flora_pinwheel_01.json",
+            "app/src/data/rebuilds/flora_seed_01.json",
+            "app/src/data/rebuilds/flora_seedhead_01.json",
+            "app/src/data/rebuilds/flora_sprig_01.json",
+            "app/src/data/rebuilds/flora_sprig_02.json",
+            "app/src/data/rebuilds/flora_vine_01.json",
+            "app/src/data/rebuilds/frg03.json",
+            "app/src/data/rebuilds/frg04.json",
+            "app/src/data/rebuilds/frg09.json",
+            "app/src/data/rebuilds/frg11.json",
+            "app/src/data/rebuilds/geo_burst_01.json",
+            "app/src/data/rebuilds/hae_ammonite_01.json",
+            "app/src/data/rebuilds/hae_ciliate_01.json",
+            "app/src/data/rebuilds/hae_coral_01.json",
+            "app/src/data/rebuilds/hae_diatom_01.json",
+            "app/src/data/rebuilds/hae_diatom_02.json",
+            "app/src/data/rebuilds/hae_fern_01.json",
+            "app/src/data/rebuilds/hae_flagella_01.json",
+            "app/src/data/rebuilds/hae_kelp_01.json",
+            "app/src/data/rebuilds/hae_medusa_01.json",
+            "app/src/data/rebuilds/hae_mycelium_01.json",
+            "app/src/data/rebuilds/hae_nerve_01.json",
+            "app/src/data/rebuilds/hae_plume_01.json",
+            "app/src/data/rebuilds/hae_pollen_01.json",
+            "app/src/data/rebuilds/hae_radiolarian_01.json",
+            "app/src/data/rebuilds/hae_radiolarian_02.json",
+            "app/src/data/rebuilds/hae_root_01.json",
+            "app/src/data/rebuilds/hae_siphonophore_01.json",
+            "app/src/data/rebuilds/hae_sponge_01.json",
+            "app/src/data/rebuilds/hae_starfish_01.json",
+            "app/src/data/rebuilds/hae_tendril_01.json",
+            "app/src/data/rebuilds/line_hatch_01.json",
+            "app/src/data/rebuilds/line_hatch_02.json",
+            "app/src/data/rebuilds/line_tally_01.json",
+            "app/src/data/rebuilds/line_target_01.json",
+            "app/src/data/rebuilds/mic_cropmarks.json",
+            "app/src/data/rebuilds/mic_crosshair.json",
+            "app/src/data/rebuilds/mic_dial.json",
+            "app/src/data/rebuilds/mic_dotgrid_3.json",
+            "app/src/data/rebuilds/mic_dotgrid_5.json",
+            "app/src/data/rebuilds/mic_label.json",
+            "app/src/data/rebuilds/mic_specbar_h.json",
+            "app/src/data/rebuilds/mic_specbar_v.json",
+            "app/src/data/rebuilds/mic_tag.json",
+            "app/src/data/rebuilds/mic_ticks_h.json",
+            "app/src/data/rebuilds/mic_ticks_ring.json",
+            "app/src/data/rebuilds/mrk_dots_01.json",
+            "app/src/data/rebuilds/mrk_dots_02.json",
+            "app/src/data/rebuilds/mrk_hatch_01.json",
+            "app/src/data/rebuilds/mrk_pit_01.json",
+            "app/src/data/rebuilds/mrk_quad_01.json",
+            "app/src/data/rebuilds/mrk_rain_01.json",
+            "app/src/data/rebuilds/mrk_ring_01.json",
+            "app/src/data/rebuilds/mrk_spear_01.json",
+            "app/src/data/rebuilds/mrk_sun_01.json",
+            "app/src/data/rebuilds/mrk_tally_01.json",
+            "app/src/data/rebuilds/mrk_tally_02.json",
+            "app/src/data/rebuilds/mrk_zig_01.json",
+            "app/src/data/rebuilds/org_blob_01.json",
+            "app/src/data/rebuilds/org_blob_dotted_01.json",
+            "app/src/data/rebuilds/org_leaf_02.json",
+            "app/src/data/rebuilds/org_petal_01.json",
+            "app/src/data/rebuilds/org_petal_02.json",
+            "app/src/data/rebuilds/org_pod_02.json",
+            "app/src/data/rebuilds/pxg_arch.json",
+            "app/src/data/rebuilds/pxg_bowl.json",
+            "app/src/data/rebuilds/pxg_chevron.json",
+            "app/src/data/rebuilds/pxg_counter.json",
+            "app/src/data/rebuilds/pxg_cross.json",
+            "app/src/data/rebuilds/pxg_cross_b.json",
+            "app/src/data/rebuilds/pxg_diamond.json",
+            "app/src/data/rebuilds/pxg_diamond_b.json",
+            "app/src/data/rebuilds/pxg_flag.json",
+            "app/src/data/rebuilds/pxg_fork.json",
+            "app/src/data/rebuilds/pxg_frame.json",
+            "app/src/data/rebuilds/pxg_frame_b.json",
+            "app/src/data/rebuilds/pxg_gate.json",
+            "app/src/data/rebuilds/pxg_key.json",
+            "app/src/data/rebuilds/pxg_ligature.json",
+            "app/src/data/rebuilds/pxg_nest.json",
+            "app/src/data/rebuilds/pxg_nest_b.json",
+            "app/src/data/rebuilds/pxg_orbit.json",
+            "app/src/data/rebuilds/pxg_orbit_b.json",
+            "app/src/data/rebuilds/pxg_plus.json",
+            "app/src/data/rebuilds/pxg_plus_b.json",
+            "app/src/data/rebuilds/pxg_serif.json",
+            "app/src/data/rebuilds/pxg_split.json",
+            "app/src/data/rebuilds/pxg_stem.json",
+            "app/src/data/rebuilds/pxg_totem.json",
+            "app/src/data/rebuilds/pxg_totem_b.json",
+            "app/src/data/rebuilds/pxg_window.json",
+            "app/src/data/rebuilds/pxg_window_b.json",
+            "app/src/data/rebuilds/rad_iris_01.json",
+            "app/src/data/rebuilds/rad_orbit_dot_01.json",
+            "app/src/data/rebuilds/rad_petals_01.json",
+            "app/src/data/rebuilds/rad_pie_01.json",
+            "app/src/data/rebuilds/rad_radial_01.json",
+            "app/src/data/rebuilds/rad_radial_02.json",
+            "app/src/data/rebuilds/rad_rings_01.json",
+            "app/src/data/rebuilds/rad_rings_02.json",
+            "app/src/data/rebuilds/rad_rings_03.json",
+            "app/src/data/rebuilds/rad_split_01.json",
+            "app/src/data/rebuilds/rad_target_01.json",
+            "app/src/data/rebuilds/riso_1js_1.json",
+            "app/src/data/rebuilds/riso_1js_10.json",
+            "app/src/data/rebuilds/riso_1js_11.json",
+            "app/src/data/rebuilds/riso_1js_12.json",
+            "app/src/data/rebuilds/riso_1js_14.json",
+            "app/src/data/rebuilds/riso_1js_17.json",
+            "app/src/data/rebuilds/riso_1js_21.json",
+            "app/src/data/rebuilds/riso_1js_23.json",
+            "app/src/data/rebuilds/riso_1js_3.json",
+            "app/src/data/rebuilds/riso_1js_4.json",
+            "app/src/data/rebuilds/riso_1js_5.json",
+            "app/src/data/rebuilds/riso_1js_8.json",
+            "app/src/data/rebuilds/scn01.json",
+            "app/src/data/rebuilds/scn02.json",
+            "app/src/data/rebuilds/scn03.json",
+            "app/src/data/rebuilds/scn04.json",
+            "app/src/data/rebuilds/scn06.json",
+            "app/src/data/rebuilds/scn07.json",
+            "app/src/data/rebuilds/scn08.json",
+            "app/src/data/rebuilds/scn09.json",
+            "app/src/data/rebuilds/scn10.json",
+            "app/src/data/rebuilds/scn11.json",
+            "app/src/data/rebuilds/stamp_barcode_01.json",
+            "app/src/data/rebuilds/xsh07.json"
           ],
           "recognizedBy": [],
           "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
@@ -3021,15 +3797,328 @@
           "selfchecks": [
             "app/src/engine/rebuild.selfcheck.mjs",
             "app/src/engine/rebuildDecompose.selfcheck.mjs",
-            "app/src/engine/rebuildKit.selfcheck.mjs"
+            "app/src/engine/rebuildKit.selfcheck.mjs",
+            "app/src/data/rebuilds/rebuilds.selfcheck.mjs"
           ]
         },
         "appearsIn": [
+          "app/src/data/rebuilds/bio02.json",
+          "app/src/data/rebuilds/bio03.json",
+          "app/src/data/rebuilds/bio04.json",
+          "app/src/data/rebuilds/bio05.json",
+          "app/src/data/rebuilds/bio06.json",
+          "app/src/data/rebuilds/bio07.json",
+          "app/src/data/rebuilds/bio08.json",
+          "app/src/data/rebuilds/bio09.json",
+          "app/src/data/rebuilds/bio10.json",
+          "app/src/data/rebuilds/bio11.json",
+          "app/src/data/rebuilds/bio12.json",
+          "app/src/data/rebuilds/dot_cluster_01.json",
+          "app/src/data/rebuilds/dot_confetti_01.json",
+          "app/src/data/rebuilds/dot_confetti_02.json",
+          "app/src/data/rebuilds/dot_field_01.json",
+          "app/src/data/rebuilds/dot_field_02.json",
+          "app/src/data/rebuilds/dot_field_03.json",
+          "app/src/data/rebuilds/dot_field_04.json",
+          "app/src/data/rebuilds/dot_field_05.json",
+          "app/src/data/rebuilds/dot_ring_01.json",
+          "app/src/data/rebuilds/dot_speckle_01.json",
+          "app/src/data/rebuilds/flora_branch_01.json",
+          "app/src/data/rebuilds/flora_clover_01.json",
+          "app/src/data/rebuilds/flora_flower_01.json",
+          "app/src/data/rebuilds/flora_flower_02.json",
+          "app/src/data/rebuilds/flora_flower_03.json",
+          "app/src/data/rebuilds/flora_flower_04.json",
+          "app/src/data/rebuilds/flora_palm_01.json",
+          "app/src/data/rebuilds/flora_pinwheel_01.json",
+          "app/src/data/rebuilds/flora_seed_01.json",
+          "app/src/data/rebuilds/flora_seedhead_01.json",
+          "app/src/data/rebuilds/flora_sprig_01.json",
+          "app/src/data/rebuilds/flora_sprig_02.json",
+          "app/src/data/rebuilds/flora_vine_01.json",
+          "app/src/data/rebuilds/frg03.json",
+          "app/src/data/rebuilds/frg04.json",
+          "app/src/data/rebuilds/frg09.json",
+          "app/src/data/rebuilds/frg11.json",
+          "app/src/data/rebuilds/geo_burst_01.json",
+          "app/src/data/rebuilds/hae_ammonite_01.json",
+          "app/src/data/rebuilds/hae_ciliate_01.json",
+          "app/src/data/rebuilds/hae_coral_01.json",
+          "app/src/data/rebuilds/hae_diatom_01.json",
+          "app/src/data/rebuilds/hae_diatom_02.json",
+          "app/src/data/rebuilds/hae_fern_01.json",
+          "app/src/data/rebuilds/hae_flagella_01.json",
+          "app/src/data/rebuilds/hae_kelp_01.json",
+          "app/src/data/rebuilds/hae_medusa_01.json",
+          "app/src/data/rebuilds/hae_mycelium_01.json",
+          "app/src/data/rebuilds/hae_nerve_01.json",
+          "app/src/data/rebuilds/hae_plume_01.json",
+          "app/src/data/rebuilds/hae_pollen_01.json",
+          "app/src/data/rebuilds/hae_radiolarian_01.json",
+          "app/src/data/rebuilds/hae_radiolarian_02.json",
+          "app/src/data/rebuilds/hae_root_01.json",
+          "app/src/data/rebuilds/hae_siphonophore_01.json",
+          "app/src/data/rebuilds/hae_sponge_01.json",
+          "app/src/data/rebuilds/hae_starfish_01.json",
+          "app/src/data/rebuilds/hae_tendril_01.json",
+          "app/src/data/rebuilds/line_hatch_01.json",
+          "app/src/data/rebuilds/line_hatch_02.json",
+          "app/src/data/rebuilds/line_tally_01.json",
+          "app/src/data/rebuilds/line_target_01.json",
+          "app/src/data/rebuilds/mic_cropmarks.json",
+          "app/src/data/rebuilds/mic_crosshair.json",
+          "app/src/data/rebuilds/mic_dial.json",
+          "app/src/data/rebuilds/mic_dotgrid_3.json",
+          "app/src/data/rebuilds/mic_dotgrid_5.json",
+          "app/src/data/rebuilds/mic_label.json",
+          "app/src/data/rebuilds/mic_specbar_h.json",
+          "app/src/data/rebuilds/mic_specbar_v.json",
+          "app/src/data/rebuilds/mic_tag.json",
+          "app/src/data/rebuilds/mic_ticks_h.json",
+          "app/src/data/rebuilds/mic_ticks_ring.json",
+          "app/src/data/rebuilds/mrk_dots_01.json",
+          "app/src/data/rebuilds/mrk_dots_02.json",
+          "app/src/data/rebuilds/mrk_hatch_01.json",
+          "app/src/data/rebuilds/mrk_pit_01.json",
+          "app/src/data/rebuilds/mrk_quad_01.json",
+          "app/src/data/rebuilds/mrk_rain_01.json",
+          "app/src/data/rebuilds/mrk_ring_01.json",
+          "app/src/data/rebuilds/mrk_spear_01.json",
+          "app/src/data/rebuilds/mrk_sun_01.json",
+          "app/src/data/rebuilds/mrk_tally_01.json",
+          "app/src/data/rebuilds/mrk_tally_02.json",
+          "app/src/data/rebuilds/mrk_zig_01.json",
+          "app/src/data/rebuilds/org_blob_01.json",
+          "app/src/data/rebuilds/org_blob_dotted_01.json",
+          "app/src/data/rebuilds/org_leaf_02.json",
+          "app/src/data/rebuilds/org_petal_01.json",
+          "app/src/data/rebuilds/org_petal_02.json",
+          "app/src/data/rebuilds/org_pod_02.json",
+          "app/src/data/rebuilds/pxg_arch.json",
+          "app/src/data/rebuilds/pxg_bowl.json",
+          "app/src/data/rebuilds/pxg_chevron.json",
+          "app/src/data/rebuilds/pxg_counter.json",
+          "app/src/data/rebuilds/pxg_cross.json",
+          "app/src/data/rebuilds/pxg_cross_b.json",
+          "app/src/data/rebuilds/pxg_diamond.json",
+          "app/src/data/rebuilds/pxg_diamond_b.json",
+          "app/src/data/rebuilds/pxg_flag.json",
+          "app/src/data/rebuilds/pxg_fork.json",
+          "app/src/data/rebuilds/pxg_frame.json",
+          "app/src/data/rebuilds/pxg_frame_b.json",
+          "app/src/data/rebuilds/pxg_gate.json",
+          "app/src/data/rebuilds/pxg_key.json",
+          "app/src/data/rebuilds/pxg_ligature.json",
+          "app/src/data/rebuilds/pxg_nest.json",
+          "app/src/data/rebuilds/pxg_nest_b.json",
+          "app/src/data/rebuilds/pxg_orbit.json",
+          "app/src/data/rebuilds/pxg_orbit_b.json",
+          "app/src/data/rebuilds/pxg_plus.json",
+          "app/src/data/rebuilds/pxg_plus_b.json",
+          "app/src/data/rebuilds/pxg_serif.json",
+          "app/src/data/rebuilds/pxg_split.json",
+          "app/src/data/rebuilds/pxg_stem.json",
+          "app/src/data/rebuilds/pxg_totem.json",
+          "app/src/data/rebuilds/pxg_totem_b.json",
+          "app/src/data/rebuilds/pxg_window.json",
+          "app/src/data/rebuilds/pxg_window_b.json",
+          "app/src/data/rebuilds/rad_iris_01.json",
+          "app/src/data/rebuilds/rad_orbit_dot_01.json",
+          "app/src/data/rebuilds/rad_petals_01.json",
+          "app/src/data/rebuilds/rad_pie_01.json",
+          "app/src/data/rebuilds/rad_radial_01.json",
+          "app/src/data/rebuilds/rad_radial_02.json",
+          "app/src/data/rebuilds/rad_rings_01.json",
+          "app/src/data/rebuilds/rad_rings_02.json",
+          "app/src/data/rebuilds/rad_rings_03.json",
+          "app/src/data/rebuilds/rad_split_01.json",
+          "app/src/data/rebuilds/rad_target_01.json",
+          "app/src/data/rebuilds/riso_1js_1.json",
+          "app/src/data/rebuilds/riso_1js_10.json",
+          "app/src/data/rebuilds/riso_1js_11.json",
+          "app/src/data/rebuilds/riso_1js_12.json",
+          "app/src/data/rebuilds/riso_1js_14.json",
+          "app/src/data/rebuilds/riso_1js_17.json",
+          "app/src/data/rebuilds/riso_1js_21.json",
+          "app/src/data/rebuilds/riso_1js_23.json",
+          "app/src/data/rebuilds/riso_1js_3.json",
+          "app/src/data/rebuilds/riso_1js_4.json",
+          "app/src/data/rebuilds/riso_1js_5.json",
+          "app/src/data/rebuilds/riso_1js_8.json",
+          "app/src/data/rebuilds/scn01.json",
+          "app/src/data/rebuilds/scn02.json",
+          "app/src/data/rebuilds/scn03.json",
+          "app/src/data/rebuilds/scn04.json",
+          "app/src/data/rebuilds/scn06.json",
+          "app/src/data/rebuilds/scn07.json",
+          "app/src/data/rebuilds/scn08.json",
+          "app/src/data/rebuilds/scn09.json",
+          "app/src/data/rebuilds/scn10.json",
+          "app/src/data/rebuilds/scn11.json",
+          "app/src/data/rebuilds/stamp_barcode_01.json",
+          "app/src/data/rebuilds/xsh07.json",
           "app/src/engine/rebuild.js",
           "app/src/engine/rebuildDecompose.js",
+          "app/scripts/bakeRebuilds.mjs",
           "app/scripts/scoreRebuilds.mjs"
         ],
-        "dataFiles": []
+        "dataFiles": [
+          "app/src/data/rebuilds/bio02.json",
+          "app/src/data/rebuilds/bio03.json",
+          "app/src/data/rebuilds/bio04.json",
+          "app/src/data/rebuilds/bio05.json",
+          "app/src/data/rebuilds/bio06.json",
+          "app/src/data/rebuilds/bio07.json",
+          "app/src/data/rebuilds/bio08.json",
+          "app/src/data/rebuilds/bio09.json",
+          "app/src/data/rebuilds/bio10.json",
+          "app/src/data/rebuilds/bio11.json",
+          "app/src/data/rebuilds/bio12.json",
+          "app/src/data/rebuilds/dot_cluster_01.json",
+          "app/src/data/rebuilds/dot_confetti_01.json",
+          "app/src/data/rebuilds/dot_confetti_02.json",
+          "app/src/data/rebuilds/dot_field_01.json",
+          "app/src/data/rebuilds/dot_field_02.json",
+          "app/src/data/rebuilds/dot_field_03.json",
+          "app/src/data/rebuilds/dot_field_04.json",
+          "app/src/data/rebuilds/dot_field_05.json",
+          "app/src/data/rebuilds/dot_ring_01.json",
+          "app/src/data/rebuilds/dot_speckle_01.json",
+          "app/src/data/rebuilds/flora_branch_01.json",
+          "app/src/data/rebuilds/flora_clover_01.json",
+          "app/src/data/rebuilds/flora_flower_01.json",
+          "app/src/data/rebuilds/flora_flower_02.json",
+          "app/src/data/rebuilds/flora_flower_03.json",
+          "app/src/data/rebuilds/flora_flower_04.json",
+          "app/src/data/rebuilds/flora_palm_01.json",
+          "app/src/data/rebuilds/flora_pinwheel_01.json",
+          "app/src/data/rebuilds/flora_seed_01.json",
+          "app/src/data/rebuilds/flora_seedhead_01.json",
+          "app/src/data/rebuilds/flora_sprig_01.json",
+          "app/src/data/rebuilds/flora_sprig_02.json",
+          "app/src/data/rebuilds/flora_vine_01.json",
+          "app/src/data/rebuilds/frg03.json",
+          "app/src/data/rebuilds/frg04.json",
+          "app/src/data/rebuilds/frg09.json",
+          "app/src/data/rebuilds/frg11.json",
+          "app/src/data/rebuilds/geo_burst_01.json",
+          "app/src/data/rebuilds/hae_ammonite_01.json",
+          "app/src/data/rebuilds/hae_ciliate_01.json",
+          "app/src/data/rebuilds/hae_coral_01.json",
+          "app/src/data/rebuilds/hae_diatom_01.json",
+          "app/src/data/rebuilds/hae_diatom_02.json",
+          "app/src/data/rebuilds/hae_fern_01.json",
+          "app/src/data/rebuilds/hae_flagella_01.json",
+          "app/src/data/rebuilds/hae_kelp_01.json",
+          "app/src/data/rebuilds/hae_medusa_01.json",
+          "app/src/data/rebuilds/hae_mycelium_01.json",
+          "app/src/data/rebuilds/hae_nerve_01.json",
+          "app/src/data/rebuilds/hae_plume_01.json",
+          "app/src/data/rebuilds/hae_pollen_01.json",
+          "app/src/data/rebuilds/hae_radiolarian_01.json",
+          "app/src/data/rebuilds/hae_radiolarian_02.json",
+          "app/src/data/rebuilds/hae_root_01.json",
+          "app/src/data/rebuilds/hae_siphonophore_01.json",
+          "app/src/data/rebuilds/hae_sponge_01.json",
+          "app/src/data/rebuilds/hae_starfish_01.json",
+          "app/src/data/rebuilds/hae_tendril_01.json",
+          "app/src/data/rebuilds/line_hatch_01.json",
+          "app/src/data/rebuilds/line_hatch_02.json",
+          "app/src/data/rebuilds/line_tally_01.json",
+          "app/src/data/rebuilds/line_target_01.json",
+          "app/src/data/rebuilds/mic_cropmarks.json",
+          "app/src/data/rebuilds/mic_crosshair.json",
+          "app/src/data/rebuilds/mic_dial.json",
+          "app/src/data/rebuilds/mic_dotgrid_3.json",
+          "app/src/data/rebuilds/mic_dotgrid_5.json",
+          "app/src/data/rebuilds/mic_label.json",
+          "app/src/data/rebuilds/mic_specbar_h.json",
+          "app/src/data/rebuilds/mic_specbar_v.json",
+          "app/src/data/rebuilds/mic_tag.json",
+          "app/src/data/rebuilds/mic_ticks_h.json",
+          "app/src/data/rebuilds/mic_ticks_ring.json",
+          "app/src/data/rebuilds/mrk_dots_01.json",
+          "app/src/data/rebuilds/mrk_dots_02.json",
+          "app/src/data/rebuilds/mrk_hatch_01.json",
+          "app/src/data/rebuilds/mrk_pit_01.json",
+          "app/src/data/rebuilds/mrk_quad_01.json",
+          "app/src/data/rebuilds/mrk_rain_01.json",
+          "app/src/data/rebuilds/mrk_ring_01.json",
+          "app/src/data/rebuilds/mrk_spear_01.json",
+          "app/src/data/rebuilds/mrk_sun_01.json",
+          "app/src/data/rebuilds/mrk_tally_01.json",
+          "app/src/data/rebuilds/mrk_tally_02.json",
+          "app/src/data/rebuilds/mrk_zig_01.json",
+          "app/src/data/rebuilds/org_blob_01.json",
+          "app/src/data/rebuilds/org_blob_dotted_01.json",
+          "app/src/data/rebuilds/org_leaf_02.json",
+          "app/src/data/rebuilds/org_petal_01.json",
+          "app/src/data/rebuilds/org_petal_02.json",
+          "app/src/data/rebuilds/org_pod_02.json",
+          "app/src/data/rebuilds/pxg_arch.json",
+          "app/src/data/rebuilds/pxg_bowl.json",
+          "app/src/data/rebuilds/pxg_chevron.json",
+          "app/src/data/rebuilds/pxg_counter.json",
+          "app/src/data/rebuilds/pxg_cross.json",
+          "app/src/data/rebuilds/pxg_cross_b.json",
+          "app/src/data/rebuilds/pxg_diamond.json",
+          "app/src/data/rebuilds/pxg_diamond_b.json",
+          "app/src/data/rebuilds/pxg_flag.json",
+          "app/src/data/rebuilds/pxg_fork.json",
+          "app/src/data/rebuilds/pxg_frame.json",
+          "app/src/data/rebuilds/pxg_frame_b.json",
+          "app/src/data/rebuilds/pxg_gate.json",
+          "app/src/data/rebuilds/pxg_key.json",
+          "app/src/data/rebuilds/pxg_ligature.json",
+          "app/src/data/rebuilds/pxg_nest.json",
+          "app/src/data/rebuilds/pxg_nest_b.json",
+          "app/src/data/rebuilds/pxg_orbit.json",
+          "app/src/data/rebuilds/pxg_orbit_b.json",
+          "app/src/data/rebuilds/pxg_plus.json",
+          "app/src/data/rebuilds/pxg_plus_b.json",
+          "app/src/data/rebuilds/pxg_serif.json",
+          "app/src/data/rebuilds/pxg_split.json",
+          "app/src/data/rebuilds/pxg_stem.json",
+          "app/src/data/rebuilds/pxg_totem.json",
+          "app/src/data/rebuilds/pxg_totem_b.json",
+          "app/src/data/rebuilds/pxg_window.json",
+          "app/src/data/rebuilds/pxg_window_b.json",
+          "app/src/data/rebuilds/rad_iris_01.json",
+          "app/src/data/rebuilds/rad_orbit_dot_01.json",
+          "app/src/data/rebuilds/rad_petals_01.json",
+          "app/src/data/rebuilds/rad_pie_01.json",
+          "app/src/data/rebuilds/rad_radial_01.json",
+          "app/src/data/rebuilds/rad_radial_02.json",
+          "app/src/data/rebuilds/rad_rings_01.json",
+          "app/src/data/rebuilds/rad_rings_02.json",
+          "app/src/data/rebuilds/rad_rings_03.json",
+          "app/src/data/rebuilds/rad_split_01.json",
+          "app/src/data/rebuilds/rad_target_01.json",
+          "app/src/data/rebuilds/riso_1js_1.json",
+          "app/src/data/rebuilds/riso_1js_10.json",
+          "app/src/data/rebuilds/riso_1js_11.json",
+          "app/src/data/rebuilds/riso_1js_12.json",
+          "app/src/data/rebuilds/riso_1js_14.json",
+          "app/src/data/rebuilds/riso_1js_17.json",
+          "app/src/data/rebuilds/riso_1js_21.json",
+          "app/src/data/rebuilds/riso_1js_23.json",
+          "app/src/data/rebuilds/riso_1js_3.json",
+          "app/src/data/rebuilds/riso_1js_4.json",
+          "app/src/data/rebuilds/riso_1js_5.json",
+          "app/src/data/rebuilds/riso_1js_8.json",
+          "app/src/data/rebuilds/scn01.json",
+          "app/src/data/rebuilds/scn02.json",
+          "app/src/data/rebuilds/scn03.json",
+          "app/src/data/rebuilds/scn04.json",
+          "app/src/data/rebuilds/scn06.json",
+          "app/src/data/rebuilds/scn07.json",
+          "app/src/data/rebuilds/scn08.json",
+          "app/src/data/rebuilds/scn09.json",
+          "app/src/data/rebuilds/scn10.json",
+          "app/src/data/rebuilds/scn11.json",
+          "app/src/data/rebuilds/stamp_barcode_01.json",
+          "app/src/data/rebuilds/xsh07.json"
+        ]
       },
       {
         "schema": "kc-record-contracts/1",
