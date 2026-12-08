@@ -15,6 +15,19 @@ async function boot(page, size, { reducedMotion = 'no-preference' } = {}) {
   await page.emulateMedia({ reducedMotion });
   await page.setViewportSize(size);
   await page.addInitScript(() => {
+    // #2591 — hold the stage still for the WetLab steps (Matt's 2026-12-02 ruling: the test-only still hook,
+    // following the settle-switch precedent of the never-pause work, PR #2583). The run-flag pause in this boot
+    // was not enough: it lands only once the boot evaluate runs, and the factory stage crawls — and the governor
+    // restages against the crawl — in the window before it, and again after the bank test's reload, whose
+    // USER-chip click then hung at "done scrolling" until the test timeout. The init-script flags are in force
+    // before any app code runs, on every navigation including reloads: __KC_TEST_SETTLE idles the render loop
+    // (gl/liveLoop.mjs) and __KC_GOVERNOR_OFF (#655) keeps the governor from shedding or restaging against the
+    // held loop. The WetLab's own strips draw from the store and settle on their own rAF, so nothing this suite
+    // asserts needs the live loop. (The literal window.__kcStill is the #2477 still-capture function — it runs
+    // the clock forward to a checksum frame, the opposite of a hold — so the hold rides the settle switch, as
+    // the ruling directs.)
+    window.__KC_GOVERNOR_OFF = true;
+    window.__KC_TEST_SETTLE = true;
     window.__KC_EXPOSE_STORE = true;
     try {
       if (!sessionStorage.getItem('kc:e2e-booted')) localStorage.clear();
