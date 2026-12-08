@@ -891,6 +891,7 @@ node src/engine/gaitBreakup.selfcheck.mjs
 node src/curator/gaitLive.selfcheck.mjs
 node src/gl/liveResolve.gait.selfcheck.mjs
 node src/gl/liveResolve.gaitBreakup.selfcheck.mjs
+node src/gl/liveResolve.castType.selfcheck.mjs
 node src/data/canon/gaits.selfcheck.mjs
 node src/engine/gaitBlend.selfcheck.mjs
 node src/state/gaitLocks.selfcheck.mjs
@@ -905,6 +906,7 @@ node src/engine/cast.selfcheck.mjs
 node src/engine/castStage.selfcheck.mjs
 node src/engine/castPlacement.selfcheck.mjs
 node src/engine/castLive.selfcheck.mjs
+node src/engine/castType.selfcheck.mjs
 node src/state/castToggle.selfcheck.mjs
 node src/engine/stageBirthsCap.selfcheck.mjs
 node src/gl/stageCreatureFigures.selfcheck.mjs
