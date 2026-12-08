@@ -23,6 +23,7 @@ export const SCENE_BLOCK_KEYS = Object.freeze([
   'shapeShelf',
   'constructRecords',
   'constructLead',
+  'castHand', // Casting C11 (#2606) — the Cast list's mutes and locks ride the scene
   'castOn', // Casting C1 (#2596) — the CAST gate is a scene key, so a recipe link carries it
   'cultureDish', // CULTURE Phase 0 — the dish gate is a scene key, so a recipe link carries it like the CONSTRUCTS gate
   'gaitRecords',

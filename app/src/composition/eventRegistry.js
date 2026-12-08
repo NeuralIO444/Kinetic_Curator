@@ -45,10 +45,9 @@ export const EVENT_REGISTRY = {
   ASSETS_WEIGHT_CYCLE: { handler: 'wire' },
   ASSETS_OPTION_CYCLE: { handler: 'wire' },
   ASSETS_STILL_TOGGLE: { handler: 'wire' },
-  CAST_TOGGLE: {
-    handler: 'wire',
-    note: 'reserved: the Cast list (C11, #2606) carries the real control; until then only a selfcheck emits it',
-  },
+  CAST_TOGGLE: { handler: 'wire', note: 'the CAST toggle at the top of the Cast list (C11, #2606)' },
+  CAST_MUTE: { handler: 'wire', note: 'a Cast list row mute (C11, #2606): drops a kind from the next cast' },
+  CAST_LOCK: { handler: 'wire', note: "a Cast list row lock (C11, #2606): pins the row's heroes" },
   ASSETS_WEIGHT_SET: {
     handler: 'wire',
     note: 'reserved: a persona (Davis) may set pool weights later; the slice setter exists',

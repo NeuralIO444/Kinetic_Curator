@@ -163,6 +163,7 @@ const SLOTS = Array.from({ length: CAST_MAX }, (_, i) => `h${i}`);
  *   seed, seedOffsets   the take seed and its sub-seed offsets (the pick rides the ASSET stream)
  *   canvasW, canvasH    canvas px
  *   locks       heroes held from an earlier cast (records or a cast); each keeps its slot, asset and spot
+ *   supportStep supporting scale as a fraction of the lead's (C10: DAVIS's contrast step lowers it); default CAST_SUPPORT_STEP
  *   lean        optional Voice style lean: { [style]: multiplier } over the pool's own weights
  */
 export function castStage({
@@ -179,13 +180,14 @@ export function castStage({
   canvasH,
   locks = null,
   lean = null,
+  supportStep = CAST_SUPPORT_STEP,
 } = {}) {
   const empty = { v: CAST_VERSION, lead: null, heroes: [], zones: [] };
   const n = clamp(Math.round(finite(count) ? count : CAST_COUNT_DEFAULT), 0, CAST_MAX);
   if (n === 0 || !(canvasW > 0) || !(canvasH > 0)) return sanitizeCast(empty);
   const roomK = clamp(finite(room) ? room : CAST_ROOM_DEFAULT, 0, 1);
   const top = topOf(scaleRange);
-  const support = CAST_SUPPORT_STEP * top;
+  const support = (finite(supportStep) ? supportStep : CAST_SUPPORT_STEP) * top;
   const heroAssets = (Array.isArray(pool) ? pool : []).filter(
     (a) => a && typeof a.id === 'string' && heroRoleOf(a) === 'hero',
   );

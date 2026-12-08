@@ -18,6 +18,14 @@ export const CAST_COUNT_DEFAULT = 3;
 export const CAST_ROOM_DEFAULT = 0.35;
 /** A supporting hero's size against the lead's (Choice for Matt, spec §6). */
 export const CAST_SUPPORT_STEP = 0.7;
+/** C10 (#2605) — DAVIS's contrast step: each step lowers the supporting scale by this much, at most CAST_CONTRAST_MAX times. */
+export const CAST_CONTRAST_STEP = 0.05;
+export const CAST_CONTRAST_MAX = 4;
+/** The supporting scale factor after `n` contrast steps (0 → CAST_SUPPORT_STEP, byte-identical). */
+export const supportStepFor = (n) => {
+  const k = Number.isFinite(n) ? Math.max(0, Math.min(CAST_CONTRAST_MAX, Math.floor(n))) : 0;
+  return k ? CAST_SUPPORT_STEP - k * CAST_CONTRAST_STEP : CAST_SUPPORT_STEP;
+};
 /** The kinds a hero may be. */
 export const CAST_KINDS = Object.freeze(['construct', 'creature', 'beast', 'type']);
 

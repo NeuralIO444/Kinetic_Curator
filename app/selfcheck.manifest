@@ -896,6 +896,12 @@ node src/gl/liveResolve.castTake.selfcheck.mjs
 node src/data/castChapter.selfcheck.mjs
 node src/curator/castRecast.selfcheck.mjs
 node src/gl/liveResolve.castRecast.selfcheck.mjs
+node src/curator/castTaste.selfcheck.mjs
+node src/gl/liveResolve.castTaste.selfcheck.mjs
+node src/engine/castHand.selfcheck.mjs
+node src/state/castHand.selfcheck.mjs
+node src/gl/liveResolve.castHand.selfcheck.mjs
+node src/panels/layout/castList.selfcheck.mjs
 node src/data/canon/gaits.selfcheck.mjs
 node src/engine/gaitBlend.selfcheck.mjs
 node src/state/gaitLocks.selfcheck.mjs
