@@ -210,6 +210,7 @@ node src/curator/queenChannel.selfcheck.mjs
 node src/curator/queenDeniability.selfcheck.mjs
 node ../studio/pool_rig.selfcheck.mjs
 node ../studio/labelExtractor.selfcheck.mjs
+node ../studio/personaAdjustRows.selfcheck.mjs
 node ../studio/personaRows.selfcheck.mjs
 node ../studio/personaNightly.selfcheck.mjs
 node ../studio/headManifest.selfcheck.mjs
@@ -899,8 +900,10 @@ node src/gl/liveResolve.castRecast.selfcheck.mjs
 node src/curator/castTaste.selfcheck.mjs
 node src/gl/liveResolve.castTaste.selfcheck.mjs
 node src/engine/castHand.selfcheck.mjs
+node src/engine/castLean.selfcheck.mjs
 node src/state/castHand.selfcheck.mjs
 node src/gl/liveResolve.castHand.selfcheck.mjs
+node src/gl/liveResolve.castTypeMute.selfcheck.mjs
 node src/panels/layout/castList.selfcheck.mjs
 node src/data/canon/gaits.selfcheck.mjs
 node src/engine/gaitBlend.selfcheck.mjs

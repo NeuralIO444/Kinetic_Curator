@@ -1,29 +1,20 @@
-# Casting C11 (#2606) — Cast list in BUILD ② CAST
+# STAGING REPORT — #2362 slice 4: the ruling join
 
-Branch `agent2/2606-casting-c11`, stacked on `agent2/2605-casting-c10` (PR #2689).
+Branch `agent2/2362-ruling-join` (stacked on `agent2/2362-action-context`). Prose reference to #2362 only — the issue stays open (no `Closes`).
 
 ## What changed
-- `panels/layout/CastList.jsx` (+ `castList.mjs`, the rows as data) at the top of BUILD ② CAST, above the shapes shelf: the CAST ON/OFF toggle, then **LEAD · HEROES · TYPE · CONSTRUCTS · CREATURES · BEASTS · MARKS**, each with a live count, a MUTE and a LOCK in te-cell language (discrete = ink). Counts read the standing base cast (and, for MARKS, the ordinary marks the layer placed) four times a second.
-- `engine/castHand.js` (pure): the rows, counts, `sanitizeCastHand` door, `toggleMute` / `toggleLock` / `toggleSlots`, `mutePool`.
-- State: `castHand { mute, locks }` — a **scene field** (a project and a recipe carry it, like the gait locks), written only when non-empty. Events `cast:mute` / `cast:lock` ride emit → `wireEventBus` → `applyAction` → `toggleCastMute` / `toggleCastLock`; **one scene undo step each**; junk or a no-op is no step. This also gives C9's `castLocks` its first live source: the loop stamps `castLocks` (the pinned slots) and `castMute` on the resolver input, so a take records the hand.
-- `castForLayer`: a muted kind (or every hero) leaves the pool the NEXT cast is dealt from; muting TYPE (or HEROES) drops the poem from the cast. The mute joins the cast signature only when set (older stamps still match). The resolver also publishes the stage's MARKS count.
-- Selfchecks (registered): `castHand` (engine, 5), `castHand` (state/bus/undo/project/recipe, 6), `liveResolve.castHand` (3), `castList` (panel, 4).
+- New `studio/personaAdjustRows.mjs` (+ `personaAdjustRows.selfcheck.mjs`, 12 checks, registered): takes + keeps/passes ledgers → the trainer's `kc-persona-adjust-rows` v1 artifact. CLI: `node studio/personaAdjustRows.mjs --takes <file-or-dir> --ledgers <dir> [--out rows.json]`. Rows go through the app's own `personaAdjustRowFromAction`, so they are exactly the app contract; the context each row carries is the one slice 3 recorded.
+- Label rules as ruled 2026-12-07 (conservative; silence neutral):
+  - `overridden`: a LOCK on the moved parameter landing at/after the move and before the next move on that parameter, or a ledger PASS for the take's seed (latest verdict wins; a keep rescues only when strictly later — labelExtractor's rule).
+  - `kept`: a ledger KEEP only. Precedence: a targeted lock beats the take-level blanket.
+  - everything else: NO row, counted (`noSignal`). Only LOIS layout-family moves join; DAVIS, review.*, fieldForm.*, route:*, trait.* produce none.
+- `studio/headManifest.mjs` (+ selfcheck pin, regenerated `heads.manifest.json` and derived manifests): the persona-adjust entry now names the extractor and states the truth — join built, zero rows because no real take has fed it. No earn-in claimed.
 
 ## Verified
-- Counts match the stage: the MARKS count equals the p-keyed marks in the frame; row counts come off the same cast the stage draws.
-- Lock/mute ride the bus, one undo step each, undo/redo restore; project and recipe round-trip; old project loads with an empty hand.
-- A muted take replays frame-identical; CAST off or an empty hand is byte-identical to before. Golden placement hash not re-blessed. Full `npm run selfcheck` exit 0.
-- Browser (real Chrome, software GL, `docs/captures-2606-cast-list/`): at desktop width, CAST ON showed LEAD 1 · HEROES 3 · CONSTRUCTS 1 · CREATURES 2 · MARKS 37; pressing MUTE HEROES zeroed the hero rows (MARKS 42) and the stage redrew; undo depth rose by one per press. At phone width (390 px) the list lays out cleanly in the single column.
-
-## Honest gaps
-- **Phone capture counts read 0.** The 390 px capture verifies layout and the toggles, but the counts stayed 0 there; I did not establish why (most likely the canvas is not live behind the full-width BUILD tab). Ember: please eyeball counts on a phone-width live session.
-- Rows with no honest control render the cell disabled with a title saying why: LEAD has no mute; TYPE has no lock (castStage ignores a locked type — the poem stands where the poet put it); MARKS has neither. An empty row's lock is disabled too.
-- The TYPE mute (drops the poem from the cast) is covered by the same code path as the kind mutes but has no fixture of its own in the resolver check (no poem in that fixture).
-- No per-hero lock buttons — a row's lock pins every hero on the row; a hero row is a kind.
-- The screenshots were taken with software GL, so pixels are not Mac Studio truth.
+12-check suite green (every rule, silence, precedence, lock-window edges, skip counting, determinism, CLI end-to-end, format constants read from the trainer source); headManifest selfcheck 11 green; lint 0 errors; format clean; full selfcheck exit=0. Nothing in the app runtime changed.
 
 ## Choices for Matt
-1. Which rows offer MUTE / LOCK (above) — LEAD, TYPE and MARKS are partly disabled.
-2. A lock is per row (all that row's heroes), by slot; a recast keeps those heroes, a different pool or a removed asset releases them (castStage's own rule).
-3. The hand is scene-class, so it travels with a recipe link; say if locks (slots) should stay out of recipes.
-4. Counts refresh at 4 Hz.
+1. **Take seed:** the join keys the ledger by the take's band seed, else the first input frame's seed. If a LOIS cut re-deal changes the standing seed mid-take, a keep of the later seed will not match. Verifiable only once a real take exists.
+2. **Undo** has no take record; it rides the lock signal (A3 ruling 4), as in labelExtractor. A bare undo with no lock gives no row.
+3. **liveTrue** is asserted for any take with a valid `actions` section (the section only exists in takes the live instrument recorded). If headless/rendered takes can also carry it, say so and I will add a source gate.
+4. The lock window ends at the next move on the same parameter, so a lock after a later move never labels an earlier one.

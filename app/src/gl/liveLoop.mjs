@@ -27,6 +27,8 @@
 
 import { getCastEpoch } from '../curator/castRecastLive.js'; // Casting C9 (#2604)
 import { muteKeysOf } from '../engine/castHand.js'; // Casting C11 (#2606)
+import { castForChapter, heroStyleWeights } from '../data/castChapter.js'; // #2691 — the chapter / Voice style lean
+import { voiceStyles } from '../data/voices.js';
 import { getCastSteps, setCastBase } from '../curator/castTasteLive.js'; // Casting C10 (#2605)
 import { beastDocFields } from '../engine/beastSettings.mjs';
 import { createLiveRenderer, accumFeedSelection } from './renderer.mjs';
@@ -199,6 +201,12 @@ function gaitStampOf(assignments, bpm) {
   if (gaitStampMemo.a !== assignments || gaitStampMemo.bpm !== bpm)
     gaitStampMemo = { a: assignments, bpm, stamp: gaitInputStamp(assignments, bpm) };
   return gaitStampMemo.stamp;
+}
+
+/** #2691 — the hero-style weights for this frame: the standing chapter's cast style plus the active Voice's styles; null when none lean. */
+function castLeanOf(s) {
+  const w = heroStyleWeights(castForChapter(s.kineticChapterId), voiceStyles(s.activeVoiceId));
+  return Object.keys(w).length ? w : null;
 }
 
 export function createLiveLoop(
@@ -1287,6 +1295,9 @@ export function createLiveLoop(
       ...(s.castOn === true && s.castHand && s.castHand.locks && s.castHand.locks.length
         ? { castLocks: s.castHand.locks }
         : {}),
+      // #2691 — the hero-style lean (the standing chapter's style, the active Voice's styles): a recorded input, only while CAST
+      // is on and something leans, so a take replays the weights the pick used.
+      ...(s.castOn === true && castLeanOf(s) ? { castLean: castLeanOf(s) } : {}),
       ...(s.castOn === true && muteKeysOf(s.castHand).length ? { castMute: muteKeysOf(s.castHand) } : {}),
       // #2329 (gait M3) — the moving gaits the constructs wear, with the tempo: stamped only while pieces may deal and
       // some gait moves, so a frame without it carries the older input shape. A take replays the stamp; nothing re-picks.

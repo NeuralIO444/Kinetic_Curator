@@ -110,7 +110,7 @@ check('C1 every trainer, extractor, evidence file and verifier on disk is entere
   for (const verifier of ['verify_cost_model.mjs', 'verify_persona_heads.mjs']) {
     assert.ok(count(`studio/${verifier}`) >= 1, `${verifier} is entered`);
   }
-  for (const extractor of ['labelExtractor.mjs', 'personaRows.mjs', 'queenRows.mjs', 'voiceRows.mjs', 'poemFitRows.mjs']) {
+  for (const extractor of ['labelExtractor.mjs', 'personaRows.mjs', 'queenRows.mjs', 'voiceRows.mjs', 'poemFitRows.mjs', 'personaAdjustRows.mjs']) {
     assert.ok(count(`studio/${extractor}`) >= 1, `${extractor} is entered`);
   }
   const ids = heads.map((h) => h.id);
