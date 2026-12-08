@@ -26,6 +26,7 @@ import { MaterialSliders } from './layout/MaterialSliders.jsx'; // #1585 — mat
 import { ChiaroscuroSection } from './layout/ChiaroscuroSection.jsx';
 import { UnlockTreeSection } from './layout/UnlockTreeSection.jsx'; // #1630 — the unlock tree
 import { LookLibrarySection } from './layout/LookLibrarySection.jsx'; // #2148 — the Look Library, bottom of BUILD
+import { CastList } from './layout/CastList.jsx'; // Casting C11 (#2606) — the Cast list, top of ② CAST
 import { LayerStack } from './build/LayerStack.jsx';
 import { LayerRows } from './layout/LayerRows.jsx'; // #2607 — the between-layer rows, beside the stack
 import { BuildSection } from './build/BuildSection.jsx';
@@ -107,6 +108,7 @@ export function BuildPanel() {
 
             {/* ② CAST — who paints the stage: shapes pool, my voices, layer stack, and (#2607) the between-layer rows */}
             <BuildSection num="2" title="Cast">
+              <CastList />
               {/* #1032 — voice 1, bare-stage moment: one track and nothing else. A second track hides it. */}
               {trackCount <= 1 && <div className="lois-line name">{LOIS_LINES.build}</div>}
               <div className="voice-row">

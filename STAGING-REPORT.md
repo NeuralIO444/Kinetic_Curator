@@ -1,27 +1,29 @@
-# Casting C10 (#2605) — TASTE hierarchy judge → LOIS / DAVIS steps
+# Casting C11 (#2606) — Cast list in BUILD ② CAST
 
-Branch `agent2/2605-casting-c10`, stacked on `agent2/2603-casting-c8` (PR #2688, which waits on Matt's yes to its values).
+Branch `agent2/2606-casting-c11`, stacked on `agent2/2605-casting-c10` (PR #2689).
 
 ## What changed
-- `curator/castTaste.mjs` (pure): `scoreHierarchy(cast)` judges dominance (lead footprint vs the biggest other hero), clearance (hero keep-outs overlap) and type room; `tasteStep` hands ONE step to its owner — LOIS: room +0.05 first, else count −1 (never past the chapter range, a locked dial never touched); DAVIS: a contrast step when the lead does not dominate (capped at 4). `createCastTaste` judges once per phrase boundary, never mid-phrase; a press (KINETIC tap, a Look) clears the steps.
-- `curator/castTasteLive.js` (bus driver, started in `App.jsx`): `clock:bar` → verdict. CAST off → no verdict, no step.
-- Steps are `{ count, room, contrast }` (counts of steps), stamped on the resolver input as `castSteps` (a recorded input, only once something has stepped). `castForLayer` applies them to the effective count / room (the cast signature sees that) and the supporting scale (`supportStepFor`, new `supportStep` arg on `castStage`; default unchanged).
-- Selfchecks `castTaste` (6) and `liveResolve.castTaste` (4), registered.
+- `panels/layout/CastList.jsx` (+ `castList.mjs`, the rows as data) at the top of BUILD ② CAST, above the shapes shelf: the CAST ON/OFF toggle, then **LEAD · HEROES · TYPE · CONSTRUCTS · CREATURES · BEASTS · MARKS**, each with a live count, a MUTE and a LOCK in te-cell language (discrete = ink). Counts read the standing base cast (and, for MARKS, the ordinary marks the layer placed) four times a second.
+- `engine/castHand.js` (pure): the rows, counts, `sanitizeCastHand` door, `toggleMute` / `toggleLock` / `toggleSlots`, `mutePool`.
+- State: `castHand { mute, locks }` — a **scene field** (a project and a recipe carry it, like the gait locks), written only when non-empty. Events `cast:mute` / `cast:lock` ride emit → `wireEventBus` → `applyAction` → `toggleCastMute` / `toggleCastLock`; **one scene undo step each**; junk or a no-op is no step. This also gives C9's `castLocks` its first live source: the loop stamps `castLocks` (the pinned slots) and `castMute` on the resolver input, so a take records the hand.
+- `castForLayer`: a muted kind (or every hero) leaves the pool the NEXT cast is dealt from; muting TYPE (or HEROES) drops the poem from the cast. The mute joins the cast signature only when set (older stamps still match). The resolver also publishes the stage's MARKS count.
+- Selfchecks (registered): `castHand` (engine, 5), `castHand` (state/bus/undo/project/recipe, 6), `liveResolve.castHand` (3), `castList` (panel, 4).
 
 ## Verified
-A failing fixture frame earns exactly one step per phrase; none mid-phrase; chapter ranges and locks respected; CAST off → no steps; steps replay frame-identical; all-zero steps / CAST off are byte-identical to C9. Golden placement hash not re-blessed.
-
-## Correction to C7's report
-C7's report said `castStage` has no style input. It does: `castStage({ lean })` has taken a style-multiplier map since C2. What is missing is that `castForLayer` never passes `heroStyleWeights` through as `lean`. Not touched here (one fix per PR) — a small follow-up.
+- Counts match the stage: the MARKS count equals the p-keyed marks in the frame; row counts come off the same cast the stage draws.
+- Lock/mute ride the bus, one undo step each, undo/redo restore; project and recipe round-trip; old project loads with an empty hand.
+- A muted take replays frame-identical; CAST off or an empty hand is byte-identical to before. Golden placement hash not re-blessed. Full `npm run selfcheck` exit 0.
+- Browser (real Chrome, software GL, `docs/captures-2606-cast-list/`): at desktop width, CAST ON showed LEAD 1 · HEROES 3 · CONSTRUCTS 1 · CREATURES 2 · MARKS 37; pressing MUTE HEROES zeroed the hero rows (MARKS 42) and the stage redrew; undo depth rose by one per press. At phone width (390 px) the list lays out cleanly in the single column.
 
 ## Honest gaps
-- The judge has no signal for "negative space and balance" beyond keep-out overlap and lead dominance; with castStage's own spacing a default cast rarely fails, so steps mostly fire after locks, a recast, or user-set dials.
-- The driver judges the active layer's (else first layer's) base cast only.
-- No screenshots (no GL capture).
+- **Phone capture counts read 0.** The 390 px capture verifies layout and the toggles, but the counts stayed 0 there; I did not establish why (most likely the canvas is not live behind the full-width BUILD tab). Ember: please eyeball counts on a phone-width live session.
+- Rows with no honest control render the cell disabled with a title saying why: LEAD has no mute; TYPE has no lock (castStage ignores a locked type — the poem stands where the poet put it); MARKS has neither. An empty row's lock is disabled too.
+- The TYPE mute (drops the poem from the cast) is covered by the same code path as the kind mutes but has no fixture of its own in the resolver check (no poem in that fixture).
+- No per-hero lock buttons — a row's lock pins every hero on the row; a hero row is a kind.
+- The screenshots were taken with software GL, so pixels are not Mac Studio truth.
 
 ## Choices for Matt
-1. Dominance pass mark: lead footprint ≥ 1.25× the biggest other hero.
-2. Clearance: keep-outs may not overlap (gap ≥ 0).
-3. LOIS room step 0.05, then count −1.
-4. DAVIS contrast step: supporting scale −0.05 of the lead's per step, max 4 steps (0.70 → 0.50).
-5. A press clears the steps.
+1. Which rows offer MUTE / LOCK (above) — LEAD, TYPE and MARKS are partly disabled.
+2. A lock is per row (all that row's heroes), by slot; a recast keeps those heroes, a different pool or a removed asset releases them (castStage's own rule).
+3. The hand is scene-class, so it travels with a recipe link; say if locks (slots) should stay out of recipes.
+4. Counts refresh at 4 Hz.

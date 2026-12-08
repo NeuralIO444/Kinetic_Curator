@@ -26,6 +26,7 @@
  */
 
 import { getCastEpoch } from '../curator/castRecastLive.js'; // Casting C9 (#2604)
+import { muteKeysOf } from '../engine/castHand.js'; // Casting C11 (#2606)
 import { getCastSteps, setCastBase } from '../curator/castTasteLive.js'; // Casting C10 (#2605)
 import { beastDocFields } from '../engine/beastSettings.mjs';
 import { createLiveRenderer, accumFeedSelection } from './renderer.mjs';
@@ -42,6 +43,7 @@ import {
   getLastDishHostSeed,
   getLastCouplingBackground,
   getLastCasts,
+  getLastCastMarks,
   setLiveWetSampler,
   setLiveSwarmShadowGL,
   getLastDishContactTable,
@@ -1280,7 +1282,12 @@ export function createLiveLoop(
         : {}),
       // Casting C10 (#2605) — TASTE's steps ({ count, room, contrast }), only once something has stepped; a take records them.
       ...(s.castOn === true && getCastSteps() ? { castSteps: getCastSteps() } : {}),
-      ...(s.castOn === true && Array.isArray(s.castLocks) && s.castLocks.length ? { castLocks: s.castLocks } : {}),
+      // Casting C11 (#2606) — the Cast list's hand: the pinned hero slots and the muted kinds, only while CAST is on and the hand
+      // holds something; a take replays them.
+      ...(s.castOn === true && s.castHand && s.castHand.locks && s.castHand.locks.length
+        ? { castLocks: s.castHand.locks }
+        : {}),
+      ...(s.castOn === true && muteKeysOf(s.castHand).length ? { castMute: muteKeysOf(s.castHand) } : {}),
       // #2329 (gait M3) — the moving gaits the constructs wear, with the tempo: stamped only while pieces may deal and
       // some gait moves, so a frame without it carries the older input shape. A take replays the stamp; nothing re-picks.
       ...(s.constructLead === true && !s.constructCollapse && gaitStampOf(s.gaitAssignments, s.beatBpm)
@@ -1309,7 +1316,7 @@ export function createLiveLoop(
       mixSeconds,
     });
     castStamp = s.castOn === true ? getLastCasts() : null; // Casting C6 — the stamp for the next frame's input
-    setCastBase(castStamp); // Casting C10 — TASTE judges the base cast the stamp carries
+    setCastBase(castStamp, getLastCastMarks()); // Casting C10 — TASTE judges the base cast the stamp carries
     // #2675 — TYPE OFF: the display mute, applied HERE, on the presentation side of the
     // resolver's output, live stage only. The frame input above carries no trace of it:
     // that input is exactly what the input log / performance file records (resolveTap),
