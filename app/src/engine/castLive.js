@@ -58,6 +58,9 @@ function castSignature({ layoutParams, seed, seedOffsets, activeAssets, canvasW,
  *   castOn          the scene's CAST gate (false/absent → null: the pipeline runs exactly as it did)
  *   hold            the caller's per-layer holder `{}` — reused while the signature stands
  *   locks           heroes held from an earlier cast (C9); absent → none
+ *   stamp           C6 (#2601): the take's recorded `{ sig, cast }` for this layer. A stamp whose signature is the one the
+ *                   inputs give is read verbatim and never re-derived (replay); a stamp for other inputs (a recast) is
+ *                   ignored and the cast is derived afresh.
  */
 export function castForLayer({
   castOn,
@@ -70,6 +73,7 @@ export function castForLayer({
   canvasH,
   hold = null,
   locks = null,
+  stamp = null,
 }) {
   if (castOn !== true || !layoutParams || !Array.isArray(activeAssets)) return null;
   if (!activeAssets.some((a) => a && heroRoleOf(a) === 'hero')) return null;
@@ -77,6 +81,16 @@ export function castForLayer({
   const count = Number.isFinite(lp.castCount) ? lp.castCount : CAST_COUNT_DEFAULT;
   const room = Number.isFinite(lp.castRoom) ? lp.castRoom : CAST_ROOM_DEFAULT;
   const sig = castSignature({ layoutParams: lp, seed, seedOffsets, activeAssets, canvasW, canvasH, count, room, hold });
+  if (!locks && stamp && stamp.sig === sig) {
+    const stamped = sanitizeCast(stamp.cast);
+    if (stamped) {
+      if (hold) {
+        hold.sig = sig;
+        hold.cast = stamped;
+      }
+      return stamped;
+    }
+  }
   if (hold && !locks && hold.sig === sig) return hold.cast;
   const mirrorState = typeof lp.mirror === 'boolean' ? (lp.mirror ? 'x' : 'off') : (lp.mirror ?? 'off');
   const safeCount = caps ? clampCount(lp.count, mirrorState, caps) : lp.count;
@@ -116,6 +130,7 @@ export function castForLayer({
   if (hold) {
     hold.sig = sig;
     hold.cast = cast;
+    hold.derived = (hold.derived || 0) + 1; // how many times this layer's cast was derived (a stamped replay derives none)
   }
   return cast;
 }
