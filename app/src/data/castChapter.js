@@ -4,7 +4,7 @@
 //
 // The chapter cast is DERIVED from the chapter id alone (the world's chapter-memory pattern, data/world.js): nothing is
 // stored, so a replay of the landing re-derives the same cast. No chapter standing (CHAOS / the opener) → no chapter
-// cast → nothing clamps. Stock data per chapter is C8; until it lands every chapter deals the house default.
+// cast → nothing clamps. Per-chapter stock is C8 (below); a chapter without an entry deals the house default.
 
 import { chapterById } from './chapters.js';
 import { CAST_MAX } from '../engine/cast.js';
@@ -16,9 +16,31 @@ export const HOUSE_CHAPTER_CAST = Object.freeze({
   roomRange: Object.freeze([0.2, 0.6]),
 });
 
-/** Per-chapter stock, by chapter id. Empty until C8 (#2603); an entry is `{ style, countRange, roomRange }`. */
-const CHAPTER_CAST_STOCK = Object.freeze({});
-
+/**
+ * Per-chapter stock (C8, #2603), by chapter id: `{ style, countRange, roomRange }`. `style` is the chapter's own Canon
+ * style; the ranges are modest drafts (Choices for Matt in the PR): a tight count with high room reads Swiss / Japan,
+ * a wide count with little room reads Memphis / Grunge. `now` names no style and stands on the whole library, so it has
+ * no entry and deals the house default (ruled 2026-12-07: count 1–5, room 0.2–0.6, no lean) — as does any chapter
+ * without an entry.
+ */
+export const CHAPTER_CAST_STOCK = Object.freeze({
+  marks: Object.freeze({ style: 'marks', countRange: Object.freeze([2, 6]), roomRange: Object.freeze([0.15, 0.5]) }),
+  engraving: Object.freeze({
+    style: 'engraved',
+    countRange: Object.freeze([1, 4]),
+    roomRange: Object.freeze([0.3, 0.7]),
+  }),
+  bauhaus: Object.freeze({
+    style: 'bauhaus',
+    countRange: Object.freeze([2, 5]),
+    roomRange: Object.freeze([0.25, 0.6]),
+  }),
+  swiss: Object.freeze({ style: 'swiss', countRange: Object.freeze([1, 3]), roomRange: Object.freeze([0.45, 0.8]) }),
+  'op-art': Object.freeze({ style: 'op', countRange: Object.freeze([2, 6]), roomRange: Object.freeze([0.15, 0.45]) }),
+  japan: Object.freeze({ style: 'japanese', countRange: Object.freeze([1, 3]), roomRange: Object.freeze([0.4, 0.8]) }),
+  memphis: Object.freeze({ style: 'memphis', countRange: Object.freeze([3, 8]), roomRange: Object.freeze([0.1, 0.4]) }),
+  grunge: Object.freeze({ style: 'grunge', countRange: Object.freeze([3, 9]), roomRange: Object.freeze([0.05, 0.35]) }),
+});
 const num = (v, lo, hi, def) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def;

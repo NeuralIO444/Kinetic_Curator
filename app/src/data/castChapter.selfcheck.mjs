@@ -2,6 +2,7 @@
 // #2602 (Casting C7) — Book → Look → Voice: precedence (chapter > Look > Voice, lock > all), clamping, re-derivation.
 import assert from 'node:assert/strict';
 import { CHAPTERS } from './chapters.js';
+import { CAST_MAX } from '../engine/cast.js';
 import {
   HOUSE_CHAPTER_CAST,
   castForChapter,
@@ -10,12 +11,13 @@ import {
   heroStyleWeights,
   castBookLookVoice,
   CHAPTER_STYLE_WEIGHT,
+  CHAPTER_CAST_STOCK,
   VOICE_STYLE_LEAN,
 } from './castChapter.js';
 
 let n = 0;
 const ok = (m) => console.log(`  ok ${++n} — ${m}`);
-const id = CHAPTERS[0].id;
+const id = 'now'; // no stock entry: the house default (ruled 2026-12-07)
 
 {
   const a = castForChapter(id);
@@ -77,5 +79,41 @@ const id = CHAPTERS[0].id;
   const locked = castBookLookVoice({ chapterId: id, layoutParams: lp, locked: { castCount: true, castRoom: true } });
   assert.equal(locked.layoutParams, lp, 'lock beats all three');
   ok('precedence: chapter > Look > Voice, lock > all; no chapter clears the clamp');
+}
+{
+  // C8 (#2603) — the stock: every chapter id is dealt a cast; each entry validates against CAST_MAX and its chapter
+  for (const c of CHAPTERS) {
+    const got = castForChapter(c.id);
+    assert.ok(got, `${c.id} deals a cast`);
+    const entry = CHAPTER_CAST_STOCK[c.id];
+    if (!entry) {
+      assert.equal(c.id, 'now', 'only Now (no style, the whole library) rides the house default');
+      assert.deepEqual([...got.countRange], [...HOUSE_CHAPTER_CAST.countRange]);
+      assert.deepEqual([...got.roomRange], [...HOUSE_CHAPTER_CAST.roomRange]);
+      assert.equal(got.style, null);
+      continue;
+    }
+    assert.equal(entry.style, c.style, `${c.id}: the style is the chapter's own Canon style`);
+    const [cl, ch] = entry.countRange;
+    const [rl, rh] = entry.roomRange;
+    assert.ok(
+      Number.isInteger(cl) && Number.isInteger(ch) && cl >= 0 && cl <= ch && ch <= CAST_MAX,
+      `${c.id}: count within 0..CAST_MAX`,
+    );
+    assert.ok(rl >= 0 && rl <= rh && rh <= 1, `${c.id}: room within 0..1`);
+    assert.deepEqual(
+      [[...got.countRange], [...got.roomRange], got.style],
+      [[cl, ch], [rl, rh], entry.style],
+      `${c.id}: the door keeps the entry`,
+    );
+  }
+  assert.deepEqual(
+    Object.keys(CHAPTER_CAST_STOCK).sort(),
+    CHAPTERS.filter((c) => c.style)
+      .map((c) => c.id)
+      .sort(),
+    'one entry per styled chapter',
+  );
+  ok("the stock: every chapter deals a cast; entries valid against CAST_MAX; style = the chapter's own");
 }
 console.log(`castChapter.selfcheck: ${n} checks ok`);
