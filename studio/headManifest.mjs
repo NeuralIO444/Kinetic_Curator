@@ -30,7 +30,7 @@
 //       restage head untrained (no artifact exists and none is fabricated — its consumer
 //       states the gate is closed); the taste-family heads (persona / queen / voice /
 //       poem-fit / persona-adjust — the #2362 slice 2 rails, gate-closed: zero labeled
-//       rows exist and the ruling join that would label them is unbuilt) carry NO
+//       rows exist: the ruling join that would label them is built, but no real take has fed it) carry NO
 //       shipped artifact or report on disk in the repo — they ship
 //       into the adapters data home's taste.json under the nightly, outside the repo —
 //       so their entries state that absence and claim no earn-in. The cost head predates
@@ -653,7 +653,8 @@ export function buildHeadManifest() {
         source:
           "the app's labeled-row contract (app/src/curator/tasteHead.js: personaAdjustRowFromAction / validatePersonaAdjustRow): one row per executed adjustment from slice 1's attributed action record (app/src/personas/personaActionRecord.mjs) joined to Matt's asserted ruling (kept → label 1, overridden → label 0); only live-true rows validate, and a row is never fabricated — no asserted ruling, no row",
         state:
-          'zero labeled rows exist — the ruling join (kept vs overridden, ruling 2) has no extractor yet; slice 1 built the record it will join against. No rows artifact exists and none is fabricated',
+          'zero labeled rows exist — no real persona-adjustment take has been recorded yet. The ruling join (kept vs overridden, ruling 2) is built (studio/personaAdjustRows.mjs, #2362 slice 4: conservative labels only — a lock on the moved parameter or a ledger pass is overridden, a ledger keep is kept, silence is no row; only LOIS layout-family moves join); with no takes it honestly emits zero rows. No rows artifact exists and none is fabricated',
+        extractor: 'studio/personaAdjustRows.mjs',
       },
       train: {
         trainer: 'studio/train_persona_adjust_head.py',
@@ -677,7 +678,7 @@ export function buildHeadManifest() {
         state: 'no-artifact-on-disk',
         gate: { minLabeledRows: ADJUST_MIN_LABELED_ROWS, ...spearmanGate },
         evidence:
-          "no taste.json adjust section and no train report on disk in the repo — zero labeled rows exist (the ruling join is unbuilt), so both heads stand shut, each on its own gate (ruling 1), and persona behavior is exactly today's rules; no earn-in is claimed here",
+          "no taste.json adjust section and no train report on disk in the repo — zero labeled rows exist (the ruling join is built but no real take has fed it), so both heads stand shut, each on its own gate (ruling 1), and persona behavior is exactly today's rules; no earn-in is claimed here",
       },
     },
   ];
@@ -740,7 +741,7 @@ export function buildHeadManifest() {
   };
 
   const headIds = heads.map((h) => h.id);
-  const extractorIds = ['labelExtractor', 'personaRows', 'queenRows', 'voiceRows', 'poemFitRows'];
+  const extractorIds = ['labelExtractor', 'personaRows', 'queenRows', 'voiceRows', 'poemFitRows', 'personaAdjustRows'];
 
   return {
     format: SURFACE_CONTRACT_FORMAT,
