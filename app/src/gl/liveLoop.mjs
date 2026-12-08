@@ -26,6 +26,7 @@
  */
 
 import { getCastEpoch } from '../curator/castRecastLive.js'; // Casting C9 (#2604)
+import { getCastSteps, setCastBase } from '../curator/castTasteLive.js'; // Casting C10 (#2605)
 import { beastDocFields } from '../engine/beastSettings.mjs';
 import { createLiveRenderer, accumFeedSelection } from './renderer.mjs';
 import { gaitInputStamp } from '../engine/gaitAssign.js'; // #2329: the gaits the constructs wear, stamped on the input
@@ -1277,6 +1278,8 @@ export function createLiveLoop(
       ...(s.castOn === true && getCastEpoch() > 0 && s.beatBpm > 0
         ? { castRecast: { epoch: getCastEpoch(), beatMs: 60000 / s.beatBpm } }
         : {}),
+      // Casting C10 (#2605) — TASTE's steps ({ count, room, contrast }), only once something has stepped; a take records them.
+      ...(s.castOn === true && getCastSteps() ? { castSteps: getCastSteps() } : {}),
       ...(s.castOn === true && Array.isArray(s.castLocks) && s.castLocks.length ? { castLocks: s.castLocks } : {}),
       // #2329 (gait M3) — the moving gaits the constructs wear, with the tempo: stamped only while pieces may deal and
       // some gait moves, so a frame without it carries the older input shape. A take replays the stamp; nothing re-picks.
@@ -1306,6 +1309,7 @@ export function createLiveLoop(
       mixSeconds,
     });
     castStamp = s.castOn === true ? getLastCasts() : null; // Casting C6 — the stamp for the next frame's input
+    setCastBase(castStamp); // Casting C10 — TASTE judges the base cast the stamp carries
     // #2675 — TYPE OFF: the display mute, applied HERE, on the presentation side of the
     // resolver's output, live stage only. The frame input above carries no trace of it:
     // that input is exactly what the input log / performance file records (resolveTap),

@@ -1563,6 +1563,7 @@ export function createLiveResolver() {
           stamp: input.casts && typeof input.casts === 'object' ? input.casts[layer.id] : null,
           epoch: input.castRecast ? input.castRecast.epoch : 0, // C9 (#2604) — the QUEEN's recast count
           lockSlots: Array.isArray(input.castLocks) ? input.castLocks : null, // C9 — heroes the hand pinned
+          steps: input.castSteps && typeof input.castSteps === 'object' ? input.castSteps : null, // C10 — TASTE's recorded steps
         });
         if (cast) (frameCasts || (frameCasts = {}))[layer.id] = { sig: cacheFor(layer.id).castHold.sig, cast };
         // C9 — the BASE cast is what is stamped (above); the stage draws it eased over one beat after a QUEEN recast.
