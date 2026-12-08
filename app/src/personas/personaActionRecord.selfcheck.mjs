@@ -10,6 +10,7 @@ import {
   PERSONA_ACTION_RECORD_VERSION,
   PERSONA_ACTION_MAX,
   setPersonaActionTap,
+  setPersonaContextProvider,
   notePersonaAction,
   createPersonaActionRecorder,
   checkPersonaActionRecord,
@@ -57,6 +58,54 @@ ok('recorder: rows carry frame, persona, parameter, before → after; finish is 
   assert.equal(checkPersonaActionRecord(section), section, 'a recorded section validates');
 });
 
+ok('context: a row carries the persona-domain stage context; domain law and rounding hold at the record', () => {
+  const rec = createPersonaActionRecorder({ getFrame: () => 4 });
+  rec.update({
+    persona: 'lois',
+    parameter: 'density',
+    before: 40,
+    after: 65,
+    context: { density: 40, population: 120, typeCrowding: 0.1234567, shimmer: 0.9, bogus: 1, compositionPressure: NaN },
+  });
+  rec.update({ persona: 'davis', parameter: 'trait.wing', before: 1, after: 2, context: { density: 40, shimmer: 0.25 } });
+  rec.update({ persona: 'lois', parameter: 'count', before: 1, after: 2, context: { shimmer: 0.9 } }); // nothing in her domain
+  rec.update({ persona: 'lois', parameter: 'scale', before: 1, after: 2 });
+  const section = rec.finish();
+  assert.deepEqual(section.actions, [
+    [4, 'lois', 'density', 40, 65, { density: 40, typeCrowding: 0.123457, population: 120 }],
+    [4, 'davis', 'trait.wing', 1, 2, { shimmer: 0.25 }],
+    [4, 'lois', 'count', 1, 2],
+    [4, 'lois', 'scale', 1, 2],
+  ]);
+  assert.equal(checkPersonaActionRecord(section), section, 'a context-bearing section validates');
+  assert.equal(checkPersonaActionRecord({ version: 1, actions: [[3, 'lois', 'density', 1, 2]] }) !== null, true, 'a v1 take still reads');
+  const again = rec.finish();
+  again.actions[0][5].density = 999;
+  assert.equal(rec.finish().actions[0][5].density, 40, 'the finished section is a copy (the record is not aliased)');
+});
+
+ok('context: the provider fills a note that carries none; a note that carries its own keeps it; a throwing provider is harmless', () => {
+  const rec = createPersonaActionRecorder({ getFrame: () => 1 });
+  setPersonaActionTap((a) => rec.update(a));
+  setPersonaContextProvider((persona) => (persona === 'lois' ? { density: 55, population: 80 } : undefined));
+  notePersonaAction({ persona: 'lois', parameter: 'mirror', before: 'off', after: 'x' });
+  notePersonaAction({ persona: 'lois', parameter: 'scale', before: 1, after: 2, context: { density: 9 } });
+  notePersonaAction({ persona: 'davis', parameter: 'trait.wing', before: 1, after: 2 });
+  setPersonaContextProvider(() => {
+    throw new Error('boom');
+  });
+  notePersonaAction({ persona: 'lois', parameter: 'jitter', before: 1, after: 2 });
+  setPersonaContextProvider(null);
+  notePersonaAction({ persona: 'lois', parameter: 'bleed', before: false, after: true });
+  setPersonaActionTap(null);
+  assert.deepEqual(rec.finish().actions, [
+    [1, 'lois', 'mirror', 'off', 'x', { density: 55, population: 80 }],
+    [1, 'lois', 'scale', 1, 2, { density: 9 }],
+    [1, 'davis', 'trait.wing', 1, 2],
+    [1, 'lois', 'bleed', false, true],
+  ]);
+});
+
 ok('recorder: an adjustment-free take has NO section (finish is undefined, the byte-identity rail)', () => {
   const rec = createPersonaActionRecorder({ getFrame: () => 0 });
   assert.equal(rec.finish(), undefined);
@@ -89,7 +138,7 @@ ok('check: fail-closed on every malformation, lawful on absent', () => {
   assert.equal(checkPersonaActionRecord(null), null);
   assert.equal(checkPersonaActionRecord(undefined), null);
   const bad = [
-    { version: 2, actions: [] },
+    { version: 3, actions: [] },
     { version: 1, actions: 'nope' },
     { version: 1, actions: [[3, 'lois', 'density', 1]] }, // short row
     { version: 1, actions: [[3, 'lois', 'density', 1, 2, 3]] }, // long row
@@ -100,6 +149,14 @@ ok('check: fail-closed on every malformation, lawful on absent', () => {
     { version: 1, actions: [[3, 'lois', 'density', { x: 1 }, 2]] }, // object value
     { version: 1, actions: [[3, 'lois', 'density', 'x'.repeat(65), 2]] }, // over-long string value
     { version: 1, actions: [[3, 'lois', 'density', Infinity, 2]] }, // non-finite
+    { version: 1, actions: [[3, 'lois', 'density', 1, 2, { density: 3 }]] }, // v1 has no context element
+    { version: 2, actions: [[3, 'lois', 'density', 1, 2, 5]] }, // context not an object
+    { version: 2, actions: [[3, 'lois', 'density', 1, 2, {}]] }, // empty context (it would be absent)
+    { version: 2, actions: [[3, 'lois', 'density', 1, 2, { shimmer: 0.2 }]] }, // a DAVIS key on a LOIS row (domain law)
+    { version: 2, actions: [[3, 'davis', 'trait.wing', 1, 2, { density: 40 }]] }, // a LOIS key on a DAVIS row
+    { version: 2, actions: [[3, 'lois', 'density', 1, 2, { density: NaN }]] }, // non-finite context value
+    { version: 2, actions: [[3, 'lois', 'density', 1, 2, { density: '4' }]] }, // non-numeric context value
+    { version: 2, actions: [[3, 'lois', 'density', 1, 2, { density: 4 }, 9]] }, // seven elements
   ];
   for (const b of bad) assert.equal(checkPersonaActionRecord(b), null, JSON.stringify(b).slice(0, 60));
   assert.ok(PERSONA_ACTION_MAX >= 1000, 'the cap is a sanity bound, not a ration');
@@ -114,9 +171,9 @@ await okAsync('take file: the section rides a real performance file through pack
     checkpoints: [{ frame: 0, hash: 'x' }],
     kernelVersion: 'selfcheck',
     actions: {
-      version: 1,
+      version: 2,
       actions: [
-        [0, 'lois', 'density', 40, 65],
+        [0, 'lois', 'density', 40, 65, { density: 40, population: 120 }],
         [1, 'davis', 'trait.wing', 1, 1.1],
       ],
     },
@@ -273,6 +330,8 @@ ok('wired: every executing site notes, the take registers the section, the modul
   assert.match(trio, /notePersonaAction\(\{ persona: 'davis', parameter: param,/, 'landed mark moves are noted');
   const btn = flat(read('../components/PerformanceButton.jsx'));
   assert.match(btn, /actions: actionsSection/, 'the take registers the actions section');
+  assert.match(btn, /setPersonaContextProvider\(\(persona\)/, 'the take installs the LOIS context provider');
+  assert.match(btn, /setPersonaContextProvider\(null\)/, 'and clears it at stop');
   const src = read('./personaActionRecord.mjs').replace(/\/\/.*$/gm, '');
   assert.ok(!/useStore|state\/|liveResolve|playback/.test(src), 'the record module touches no store, resolver or playback');
 });

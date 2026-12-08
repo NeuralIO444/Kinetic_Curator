@@ -361,7 +361,7 @@
         "record": {
           "module": "personas/personaActionRecord.mjs",
           "versionExport": "PERSONA_ACTION_RECORD_VERSION",
-          "version": 1
+          "version": 2
         },
         "note": "the attributed action record — every persona stage adjustment that actually executed (persona, parameter, before → after); accountability only, playback never consults it (#2362 slice 1)"
       },
