@@ -61,6 +61,7 @@ import { sourceRecord, breedCreature, handEditRecord, BREED_PARENTS } from '../.
 import { autoAttachPoints } from '../../engine/autoAttach.js'; // #1870 — a skeleton replace reads the body shape's points
 import { sanitizeScope, DEFAULT_SCOPE } from '../kineticScope.mjs'; // #1772: the START cycle
 import { BEAST_SETTING_DEFAULTS, sanitizeBeastSettings } from '../../engine/beastSettings.mjs';
+import { EMPTY_HAND, toggleMute, toggleSlots } from '../../engine/castHand.js'; // Casting C11 (#2606)
 import { snapExposureStops } from '../../gl/exposureModel.mjs'; // #1830: the resolve exposure detents
 
 const WEIGHT_CYCLE = ['light', 'medium', 'heavy'];
@@ -510,6 +511,22 @@ export const createGlobalSlice = (set, get) => ({
       const next = typeof on === 'boolean' ? on : state.castOn !== true;
       if (next === (state.castOn === true)) return {};
       return { ...pushSceneUndo(state), castOn: next };
+    }),
+  /**
+   * Casting C11 (#2606) — the hand on the cast: `{ mute: { kind: true }, locks: ['h1'] }`. Scene class (a project and a
+   * recipe carry it, like the gait locks), written to a document only when non-empty; the cast itself stays take-only.
+   * One undo step each, and a no-op (a row with no mute, slots that are junk) is no step.
+   */
+  castHand: EMPTY_HAND,
+  toggleCastMute: (row) =>
+    set((state) => {
+      const next = toggleMute(state.castHand, row);
+      return next === state.castHand ? {} : { ...pushSceneUndo(state), castHand: next };
+    }),
+  toggleCastLock: (slots) =>
+    set((state) => {
+      const next = toggleSlots(state.castHand, slots);
+      return next === state.castHand ? {} : { ...pushSceneUndo(state), castHand: next };
     }),
   cultureDish: false, // CULTURE Phase 0 — the dish gate: on, the shell runs the CULTURE world behind the gate (default off = the stage exactly as before; engine/cultureWorld.mjs)
   setCultureDish: (on) => set({ cultureDish: !!on }),
