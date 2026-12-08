@@ -94,3 +94,6 @@ export function sanitizeCast(raw) {
   }
   return { v: CAST_VERSION, lead, heroes, zones };
 }
+
+/** A placement item / contract instance key that belongs to a cast hero: `h<slot>-<assetId>` (ordinary marks are `p…`). */
+export const isCastHeroKey = (key) => typeof key === 'string' && /^h\d{1,2}-/.test(key);

@@ -1,4 +1,5 @@
 /** liveResolve — FEED delay-1 + FIELD same-frame */
+import { castForLayer } from '../engine/castLive.js'; // Casting C4 (#2599) — the cast the layer deals around
 import {
   buildPlacements,
   clampCount,
@@ -486,6 +487,12 @@ export function getLastDishBirths() {
  * cultureBackgroundHex). Not drained: the value is a frame fact, re-published by every resolve.
  * Module-level, last-resolver-wins (the getLastFrameMotion law).
  */
+// Casting C6 (#2601) — the casts the last resolve stood on, by layer id: { sig, cast }. The live loop stamps them on the
+// NEXT frame's input (the birth-log pattern), so a take records the cast and a replay reads it instead of re-deriving.
+let lastCasts = null;
+export function getLastCasts() {
+  return lastCasts;
+}
 let lastCouplingBackground = null;
 export function getLastCouplingBackground() {
   return lastCouplingBackground;
@@ -1190,6 +1197,7 @@ export function createLiveResolver() {
     // #1469 — this frame's living-motion read, published at the end of the resolve (getLastFrameMotion).
     let frameKineme = null;
     let frameWind = null;
+    let frameCasts = null; // Casting C6 — this frame's casts, published at the end of the resolve (getLastCasts)
     const aliveIds = new Set();
     // #450 — every layer id present in the document, regardless of
     // visibility. See prune()'s warpPhase branch for why this differs
@@ -1539,7 +1547,24 @@ export function createLiveResolver() {
         );
         if (frameWind === null && Number.isFinite(layoutParams.wind)) frameWind = layoutParams.wind;
         if (frameKineme === null && kineme !== null) frameKineme = kineme;
+        // Casting C4 (#2599) — CAST on: the layer's stage-A points → castStage → the cast buildPlacements deals around.
+        // Held per layer (the cast is a pure function of its inputs; the hold only saves the recompute). Off → null,
+        // and buildPlacements runs today's pipeline exactly.
+        const cast = castForLayer({
+          castOn: input.castOn === true,
+          layoutParams,
+          seed,
+          seedOffsets,
+          activeAssets,
+          caps,
+          canvasW: W,
+          canvasH: H,
+          hold: cacheFor(layer.id).castHold || (cacheFor(layer.id).castHold = {}),
+          stamp: input.casts && typeof input.casts === 'object' ? input.casts[layer.id] : null,
+        });
+        if (cast) (frameCasts || (frameCasts = {}))[layer.id] = { sig: cacheFor(layer.id).castHold.sig, cast };
         items = buildPlacements({
+          cast,
           layoutParams,
           seed,
           seedOffsets,
@@ -2401,6 +2426,7 @@ export function createLiveResolver() {
     lastSpawnDecisions = spawnState.observe(input, out);
     // #1923 Phase 2 slice D — publish this frame's background read beside the other frame facts.
     lastCouplingBackground = couplingBackgroundRead;
+    lastCasts = frameCasts;
     // #2568 slice 5 — the birth-beat fold steps on the FINISHED frame (it reads the placed items and
     // never writes to them): the standing gated tiles are this frame's placed items whose pool
     // record carries the figure gate. Published for the loop's contract doc, like the fluid plan.

@@ -1108,4 +1108,40 @@ ok('hero scale: a gated creature grows ≈1.6× about its tile centre; the A/B s
   }
 });
 
+// ── Casting C4 (#2599) — a cast hero is not scaled twice ─────────────────────────────────────────────────
+ok('cast hero: a creature keyed h<slot>-… is not grown by HERO_CREATURE_SCALE; an ordinary p… key still is', () => {
+  const pal = resolvePalette('praystation');
+  const map = new Map([[tile.id, tile]]);
+  const run = (key, opts = {}) =>
+    expandCreatureInstances([gInst(tile.id, key, 220, 270, 3), ...gStage()], map, {
+      seed: 7,
+      t: 0.4,
+      fitOf: davisFitOf(map),
+      figureStage: true,
+      figurePalette: pal,
+      ...opts,
+    });
+  const castKey = `h0-${tile.id}`;
+  const cast = run(castKey);
+  const castOff = run(castKey, { figureHeroScale: 0 });
+  const bodyOf = (out, k) => out.find((i) => i.key === k);
+  assert.equal(
+    bodyOf(cast, castKey).scaleX,
+    bodyOf(castOff, castKey).scaleX,
+    'the cast hero body keeps the size the cast gave it',
+  );
+  assert.equal(
+    bodyOf(cast, `${castKey}#ground`).scaleX,
+    bodyOf(castOff, `${castKey}#ground`).scaleX,
+    'its ground is not grown either',
+  );
+  assert.equal(sha(cast), sha(castOff), 'the whole figure is exactly the unscaled figure');
+  const marked = run(`p4-${tile.id}`);
+  const markOff = run(`p4-${tile.id}`, { figureHeroScale: 0 });
+  assert.ok(
+    near(bodyOf(marked, `p4-${tile.id}`).scaleX / bodyOf(markOff, `p4-${tile.id}`).scaleX, HERO_CREATURE_SCALE, 0.01),
+    'an ordinary creature mark still grows by the hero factor',
+  );
+});
+
 console.log(`creatureRig.selfcheck: ${n} checks passed`);

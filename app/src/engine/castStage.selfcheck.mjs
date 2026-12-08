@@ -5,7 +5,6 @@
 import assert from 'node:assert/strict';
 import { castStage, footprintUnits, heroFootprintPx, CAST_CHANNEL } from './castStage.js';
 import { CAST_MAX, CAST_COUNT_DEFAULT, CAST_SUPPORT_STEP } from './cast.js';
-import { HERO_CREATURE_SCALE } from './creatureRig.js';
 import { computeGeometrySoA } from './placement.js';
 import { STRING_CHANNEL_GROUPS } from './kernel/rng.js';
 import { placePiece } from '../poets/placement.js';
@@ -81,12 +80,11 @@ const footOf = (cast, h) =>
   assert.equal(footprintUnits(far), 100 * Math.SQRT2, 'ink past the atlas cell is never drawn: clamped to it');
   const rigged = creature(9, { rig: { bones: [{ id: 'a', parent: null, x: 50, y: 50, angle: 0, len: 90 }] } });
   assert.ok(Math.abs(footprintUnits(rigged) - 90) < 1e-9, 'a creature limb reaching past the box widens it');
-  assert.ok(
-    Math.abs(heroFootprintPx(creature(9), 1) - 50 * Math.SQRT2 * HERO_CREATURE_SCALE) < 1e-9,
-    'creature × hero',
-  );
+  assert.ok(Math.abs(heroFootprintPx(creature(9), 1) - 50 * Math.SQRT2) < 1e-9, 'creature × hero');
   assert.equal(STRING_CHANNEL_GROUPS[CAST_CHANNEL], 'asset', 'the pick rides the ASSET stream');
-  ok('footprint: box, construct parts (cell-clamped), creature bones; creatures × HERO_CREATURE_SCALE; asset stream');
+  ok(
+    'footprint: box, construct parts (cell-clamped), creature bones; a cast creature is not grown (C4): footprint = drawn size; asset stream',
+  );
 }
 
 // 1 — determinism

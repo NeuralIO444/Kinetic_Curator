@@ -28,6 +28,7 @@ import { ASSETS_BITMAP } from '../app/src/data/assets/assets-bitmap.js'; // #238
 const KANA_IDS = new Set(
   [...ASSETS_KANA, ...ASSETS_KANJI, ...ASSETS_LATIN, ...ASSETS_SERIF, ...ASSETS_ORNAMENTS, ...ASSETS_WEAR, ...ASSETS_BITMAP].map((a) => a.id),
 );
+import { castForLayer } from '../app/src/engine/castLive.js'; // Casting C4 (#2599)
 import { buildPlacements, clampCount } from '../app/src/engine/buildPlacements.js';
 import { bakeSwarmItems, ensureSwarmWasm } from '../app/src/engine/kernel/bake/index.js';
 import { resolvePalette } from '../app/src/data/palettes.js';
@@ -252,6 +253,11 @@ export function resolveLayers(doc, { caps, ramp = null, motion = null, progress 
           steps: layerBakeSteps,
         })
         : buildPlacements({
+          // Casting C4 (#2599) — the same cast call as gl/liveResolve.mjs (castOn rides the project; absent = off = null).
+          cast: castForLayer({
+            castOn: doc.castOn === true, layoutParams, seed: src.seed >>> 0, seedOffsets: src.seedOffsets,
+            activeAssets, caps, canvasW: CANVAS_W, canvasH: CANVAS_H,
+          }),
           layoutParams,
           seed: src.seed >>> 0,
           seedOffsets: src.seedOffsets,

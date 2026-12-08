@@ -39,6 +39,7 @@ import {
   getLastDishCultureField,
   getLastDishHostSeed,
   getLastCouplingBackground,
+  getLastCasts,
   setLiveWetSampler,
   setLiveSwarmShadowGL,
   getLastDishContactTable,
@@ -504,6 +505,7 @@ export function createLiveLoop(
   // param gpuContacts, window.__KC_GPU_CONTACTS or ?gpuContacts=1 asks. The host detects on the end-of-step body table and reads back
   // late; the list rides the NEXT resolve as the RECORDED input.dishContactStamps, so live == replay on any device.
   let gpuContactsHost = null;
+  let castStamp = null; // Casting C6 (#2601) — the casts the last resolve stood on, stamped on the next input
   let lastConstructDealt = constructPiecesDealtTotal(); // #2327 review: pieces on stage = the counter moved this frame
   let gpuContactsDead = false;
   const disposeDishFluidMagnets = installDishFluidMagnets(canvas, getState);
@@ -1264,6 +1266,11 @@ export function createLiveLoop(
       // collapsed them (cut 6.5). Stamped only when on, so a frame without it carries exactly the older input shape and a
       // take replays what the frame ran with.
       ...(s.constructLead === true && !s.constructCollapse ? { constructPieces: true } : {}),
+      // Casting C4 (#2599) — the CAST gate, stamped only when on, so a frame without it carries exactly the older input shape.
+      ...(s.castOn === true ? { castOn: true } : {}),
+      // Casting C6 (#2601) — the standing casts ({ sig, cast } by layer), recorded in the input so a take replays the cast
+      // it ran with and never re-derives it. Only while CAST is on and a cast stands; a recast stamps the frame after.
+      ...(s.castOn === true && castStamp ? { casts: castStamp } : {}),
       // #2329 (gait M3) — the moving gaits the constructs wear, with the tempo: stamped only while pieces may deal and
       // some gait moves, so a frame without it carries the older input shape. A take replays the stamp; nothing re-picks.
       ...(s.constructLead === true && !s.constructCollapse && gaitStampOf(s.gaitAssignments, s.beatBpm)
@@ -1291,6 +1298,7 @@ export function createLiveLoop(
       // use. mixSeconds<=0 means "instant", same as before.
       mixSeconds,
     });
+    castStamp = s.castOn === true ? getLastCasts() : null; // Casting C6 — the stamp for the next frame's input
     // #2675 — TYPE OFF: the display mute, applied HERE, on the presentation side of the
     // resolver's output, live stage only. The frame input above carries no trace of it:
     // that input is exactly what the input log / performance file records (resolveTap),

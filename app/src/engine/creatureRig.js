@@ -35,6 +35,7 @@ import { traceMarks } from './beastTrace.js'; // #1868 S5b — the dish writing
 import { COMPOSITION_PRESETS } from '../data/presets.js'; // #2568 slice 1 — the LOOK deck the figure gate validates against
 import { libraryTraits } from '../data/assetDescriptor.js'; // the baked traits of the library
 import { KINEMES, KINEME_STACKS } from '../data/kinemes.js'; // #2119 §2 — a bone's kineme source must name a real library id
+import { isCastHeroKey } from './cast.js'; // Casting C4 (#2599) — a cast hero is never scaled twice
 import { bonePullDelta } from './dishFluidPull.mjs'; // #2178 — the ferrofluid's pull read (stage-space); this module owns the tile transform that converts it to rig terms
 
 /** Where the body sits inside the tile's 100-unit box: small enough that the bones have room to reach. */
@@ -1184,9 +1185,12 @@ export function expandCreatureInstances(
     // before the figure is built, so the pull sampler below and every placement (parts, ground,
     // ornament — all derive their geometry from the tile instance's transform) grow with it. Ungated
     // tiles, beasts and mobiles carry no gate, so heroIt is the very instance that came in for them.
+    // Casting C4 (#2599) — a cast hero is not scaled again: castStage already sized it (spec §4). Keyed `h<slot>-…`.
     const figLook = figLookOf(it.asset);
     const heroIt =
-      figLook && heroScale !== 1 ? { ...it, scaleX: r3(it.scaleX * heroScale), scaleY: r3(it.scaleY * heroScale) } : it;
+      figLook && heroScale !== 1 && !isCastHeroKey(it.key)
+        ? { ...it, scaleX: r3(it.scaleX * heroScale), scaleY: r3(it.scaleY * heroScale) }
+        : it;
     // #2178 — this tile's pull sampler: only through the poseFigure seam (the native calls have
     // no slot for it), never on a frozen frame (the exact rest pose), and null whenever the
     // field cannot pull this tile — the figure then poses exactly as it did before #2178.
