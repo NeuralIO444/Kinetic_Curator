@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 import { castForLayer, isCastHeroKey } from './castLive.js';
 import { buildPlacements } from './buildPlacements.js';
 import { heroRoleOf } from './cast.js';
+import { heroFootprintPx } from './castStage.js';
+import { createHash } from 'node:crypto';
 
+const CAST_PIN = 'cdb6639096d663902ff5f51f5ed8ee84494b69b423e3358519d95bac56b45dfd';
 let n = 0;
 const ok = (name) => console.log(`  ok ${++n} — ${name}`);
 const W = 1000;
@@ -132,6 +135,24 @@ const build = (c, over = {}) =>
   for (const k of ['p0-a', 'h-x', 'hx-a', 'h123-a', '', null, undefined, 4, 'xh0-a', 'p3-h0-a'])
     assert.ok(!isCastHeroKey(k), String(k));
   ok('isCastHeroKey: h<slot>- only');
+}
+
+// 6 — the footprint ruling (2026-12-07): a cast hero's keep-out is its DRAWN size (no HERO_CREATURE_SCALE), and the
+// cast the fixture deals is pinned, so any later move of a cast deal is a deliberate re-pin.
+{
+  const c = cast();
+  const byId = new Map(POOL.map((a) => [a.id, a]));
+  for (const h of c.heroes) {
+    const z = c.zones.find((q) => q.x === h.x && q.y === h.y);
+    const want = heroFootprintPx(byId.get(h.assetId), h.scale) * (1 + h.room);
+    assert.ok(z && Math.abs(z.r - want) < 0.01, `${h.slot}: zone r ${z && z.r} vs ${want}`);
+  }
+  assert.equal(
+    createHash('sha256').update(JSON.stringify(c)).digest('hex'),
+    CAST_PIN,
+    'the fixture cast moved: re-pin on purpose',
+  );
+  ok('footprint = drawn size (no creature factor); the fixture cast is pinned');
 }
 
 console.log(`castLive.selfcheck: ${n} checks passed`);

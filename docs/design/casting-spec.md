@@ -91,7 +91,7 @@ cast = {
    `PLATE_ZONE_PAD_EM`, as a circle or box.
 3. **Spots.** From the layout's own sampled points (the stage A output for this seed), greedy farthest-point: each
    next hero takes the point with the largest distance to every standing zone and the canvas edge, after reserving
-   its **final** footprint (including `HERO_CREATURE_SCALE` for creatures). Ties to the lower index. Symmetry with one
+   its **final** footprint — the drawn size; a cast hero is not grown by `HERO_CREATURE_SCALE` (C4, #2599; footprint ruling 2026-12-07). Ties to the lower index. Symmetry with one
    lead: the lead takes the point nearest the axis/centre.
 4. **Sizes.** Lead = top of the scale range; supporting = `CAST_SUPPORT_STEP` × lead (Choice for Matt).
 5. **Locks** (from the Cast list) keep a hero's slot, asset and spot across recasts.
