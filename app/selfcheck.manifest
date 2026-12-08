@@ -902,6 +902,7 @@ node src/curator/castTaste.selfcheck.mjs
 node src/gl/liveResolve.castTaste.selfcheck.mjs
 node src/engine/castHand.selfcheck.mjs
 node src/engine/castLean.selfcheck.mjs
+node src/engine/castCreatureLean.selfcheck.mjs
 node src/state/castHand.selfcheck.mjs
 node src/gl/liveResolve.castHand.selfcheck.mjs
 node src/gl/liveResolve.castTypeMute.selfcheck.mjs

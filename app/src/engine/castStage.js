@@ -12,6 +12,8 @@ import { hashU01 } from './kernel/rng.js';
 import { fieldRoomZonePx, SELECTION_WEIGHT } from './buildPlacements.js';
 import { sanitizeFieldForm, reviewAdjustedForm } from '../poets/fieldForm.js';
 import { rayGunForm } from '../poets/rayGunForm.js';
+import { creatureGaitStyle } from './creatureGait.mjs';
+import { ASSETS } from '../data/assets/index.js';
 
 /** The hash channel the hero pick draws on (kernel/rng.js STRING_CHANNEL_GROUPS → 'asset'). */
 export const CAST_CHANNEL = 'cast';
@@ -123,10 +125,22 @@ function topOf(scaleRange) {
   return vals.length ? Math.max(...vals) : 1;
 }
 
-/** The pool's own selection weight for an asset (buildPlacements' rule), times the Voice's style lean. */
-function weightOf(asset, lean) {
+const LIBRARY_BY_ID = new Map(ASSETS.map((a) => [a.id, a]));
+
+/**
+ * The style a hero is leaned by: a construct's own field; a creature's or beast's from creatureGaitStyle (#2694 — a
+ * creature reads its body's assetStyle, the pool's record first, then the library; a beast reads the fixed beast style).
+ */
+function heroStyleOf(asset, poolById) {
+  if (typeof asset.style === 'string') return asset.style;
+  return creatureGaitStyle(asset, (id) => poolById.get(id) || LIBRARY_BY_ID.get(id) || null);
+}
+
+/** The pool's own selection weight for an asset (buildPlacements' rule), times the style lean. */
+function weightOf(asset, lean, poolById) {
   const own = asset.mixWeight > 0 ? asset.mixWeight : SELECTION_WEIGHT[asset.weight] || 1;
-  const l = lean && typeof asset.style === 'string' ? lean[asset.style] : undefined;
+  const style = lean ? heroStyleOf(asset, poolById) : null;
+  const l = style ? lean[style] : undefined;
   return own * (finite(l) && l >= 0 ? l : 1);
 }
 
@@ -164,7 +178,7 @@ const SLOTS = Array.from({ length: CAST_MAX }, (_, i) => `h${i}`);
  *   canvasW, canvasH    canvas px
  *   locks       heroes held from an earlier cast (records or a cast); each keeps its slot, asset and spot
  *   supportStep supporting scale as a fraction of the lead's (C10: DAVIS's contrast step lowers it); default CAST_SUPPORT_STEP
- *   lean        optional Voice style lean: { [style]: multiplier } over the pool's own weights
+ *   lean        optional chapter / Voice style lean: { [style]: multiplier } over the pool's own weights (heroStyleOf)
  */
 export function castStage({
   points,
@@ -192,6 +206,7 @@ export function castStage({
     (a) => a && typeof a.id === 'string' && heroRoleOf(a) === 'hero',
   );
   const byId = new Map(heroAssets.map((a) => [a.id, a]));
+  const poolById = new Map((Array.isArray(pool) ? pool : []).filter(Boolean).map((a) => [a.id, a]));
 
   const heroes = []; // { slot, kind, assetId, x, y, scale, room, zone }
   const zones = []; // every standing keep-out circle
@@ -257,7 +272,7 @@ export function castStage({
   // 3 — Who: a seeded weighted pick without repeats (the pool's own weights, the Voice's lean), one index-stable
   // draw per pick. A pool with fewer heroes than slots casts fewer.
   const want = objectSlots - lockedHeroes.length;
-  const cands = heroAssets.filter((a) => !taken.has(a.id)).map((a) => ({ a, w: weightOf(a, lean) }));
+  const cands = heroAssets.filter((a) => !taken.has(a.id)).map((a) => ({ a, w: weightOf(a, lean, poolById) }));
   const picks = [];
   for (let k = 0; k < want && cands.length; k++) {
     const total = cands.reduce((s, c) => s + c.w, 0);
