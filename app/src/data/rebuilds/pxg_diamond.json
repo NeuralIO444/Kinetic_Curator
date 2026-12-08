@@ -1,0 +1,15 @@
+{"kind":"kc-rebuild/1","of":"pxg_diamond","iou":1,"pieces":[
+{"k":"block","x":50,"y":20,"w":10,"h":10,"rot":0,"ink":"ink"},
+{"k":"block","x":40,"y":30,"w":10,"h":10,"rot":0,"ink":"ink"},
+{"k":"block","x":60,"y":30,"w":10,"h":10,"rot":0,"ink":"ink"},
+{"k":"block","x":30,"y":40,"w":10,"h":10,"rot":0,"ink":"ink"},
+{"k":"block","x":70,"y":40,"w":10,"h":10,"rot":0,"ink":"ink"},
+{"k":"block","x":20,"y":50,"w":10,"h":10,"rot":0,"ink":"ink"},
+{"k":"block","x":50,"y":50,"w":10,"h":10,"rot":0,"ink":"accent"},
+{"k":"block","x":80,"y":50,"w":10,"h":10,"rot":0,"ink":"ink"},
+{"k":"block","x":30,"y":60,"w":10,"h":10,"rot":0,"ink":"ink"},
+{"k":"block","x":70,"y":60,"w":10,"h":10,"rot":0,"ink":"ink"},
+{"k":"block","x":40,"y":70,"w":10,"h":10,"rot":0,"ink":"ink"},
+{"k":"block","x":60,"y":70,"w":10,"h":10,"rot":0,"ink":"ink"},
+{"k":"block","x":50,"y":80,"w":10,"h":10,"rot":0,"ink":"ink"}
+]}

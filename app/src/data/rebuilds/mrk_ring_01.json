@@ -1,0 +1,6 @@
+{"kind":"kc-rebuild/1","of":"mrk_ring_01","iou":1,"pieces":[
+{"k":"ring","x":50,"y":50,"r":35,"w":3,"ink":"ink"},
+{"k":"ring","x":51,"y":49,"r":24,"w":2.6,"ink":"ink"},
+{"k":"ring","x":49,"y":51,"r":14,"w":2.2,"ink":"ink"},
+{"k":"dot","x":50,"y":50,"r":4,"ink":"accent"}
+]}

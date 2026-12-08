@@ -1,0 +1,15 @@
+{"kind":"kc-rebuild/1","of":"dot_field_03","iou":1,"pieces":[
+{"k":"dot","x":50,"y":50,"r":6,"ink":"ink"},
+{"k":"dot","x":50,"y":20,"r":3,"ink":"ink"},
+{"k":"dot","x":50,"y":80,"r":3,"ink":"ink"},
+{"k":"dot","x":20,"y":50,"r":3,"ink":"ink"},
+{"k":"dot","x":80,"y":50,"r":3,"ink":"ink"},
+{"k":"dot","x":29,"y":29,"r":3,"ink":"ink"},
+{"k":"dot","x":71,"y":71,"r":3,"ink":"ink"},
+{"k":"dot","x":71,"y":29,"r":3,"ink":"ink"},
+{"k":"dot","x":29,"y":71,"r":3,"ink":"ink"},
+{"k":"dot","x":50,"y":34,"r":2,"ink":"ink"},
+{"k":"dot","x":50,"y":66,"r":2,"ink":"ink"},
+{"k":"dot","x":34,"y":50,"r":2,"ink":"ink"},
+{"k":"dot","x":66,"y":50,"r":2,"ink":"ink"}
+]}

@@ -1,0 +1,14 @@
+{"kind":"kc-rebuild/1","of":"stamp_barcode_01","iou":1,"pieces":[
+{"k":"block","x":15.5,"y":50,"w":3,"h":60,"rot":0,"ink":"ink"},
+{"k":"block","x":21,"y":50,"w":2,"h":60,"rot":0,"ink":"ink"},
+{"k":"block","x":27.5,"y":50,"w":5,"h":60,"rot":0,"ink":"ink"},
+{"k":"block","x":34,"y":50,"w":2,"h":60,"rot":0,"ink":"ink"},
+{"k":"block","x":39.5,"y":50,"w":3,"h":60,"rot":0,"ink":"ink"},
+{"k":"block","x":45,"y":50,"w":2,"h":60,"rot":0,"ink":"ink"},
+{"k":"block","x":51,"y":50,"w":6,"h":60,"rot":0,"ink":"ink"},
+{"k":"block","x":58,"y":50,"w":2,"h":60,"rot":0,"ink":"ink"},
+{"k":"block","x":63.5,"y":50,"w":3,"h":60,"rot":0,"ink":"ink"},
+{"k":"block","x":69,"y":50,"w":2,"h":60,"rot":0,"ink":"ink"},
+{"k":"block","x":75,"y":50,"w":4,"h":60,"rot":0,"ink":"ink"},
+{"k":"block","x":81,"y":50,"w":2,"h":60,"rot":0,"ink":"ink"}
+]}

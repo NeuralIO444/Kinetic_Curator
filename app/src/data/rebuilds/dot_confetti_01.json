@@ -1,0 +1,12 @@
+{"kind":"kc-rebuild/1","of":"dot_confetti_01","iou":0.9978,"pieces":[
+{"k":"block","x":18.17,"y":21.53,"w":8,"h":3,"rot":20,"ink":"ink"},
+{"k":"block","x":40.75,"y":15.57,"w":10,"h":3,"rot":-30,"ink":"accent"},
+{"k":"block","x":62.32,"y":23.62,"w":8,"h":3,"rot":40,"ink":"ink"},
+{"k":"block","x":83.43,"y":39.75,"w":10,"h":3,"rot":60,"ink":"accent"},
+{"k":"block","x":24.36,"y":49.7,"w":9,"h":3,"rot":-20,"ink":"ink"},
+{"k":"block","x":51.13,"y":59.52,"w":10,"h":3,"rot":15,"ink":"accent"},
+{"k":"block","x":71.62,"y":67.68,"w":8,"h":3,"rot":-50,"ink":"ink"},
+{"k":"block","x":19.25,"y":77.57,"w":10,"h":3,"rot":30,"ink":"accent"},
+{"k":"block","x":44.42,"y":81.59,"w":9,"h":3,"rot":-10,"ink":"ink"},
+{"k":"block","x":73.35,"y":85.65,"w":10,"h":3,"rot":45,"ink":"accent"}
+]}

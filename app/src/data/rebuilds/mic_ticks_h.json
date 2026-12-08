@@ -1,0 +1,10 @@
+{"kind":"kc-rebuild/1","of":"mic_ticks_h","iou":1,"pieces":[
+{"k":"bar","x1":10,"y1":50,"x2":90,"y2":50,"w":4,"cap":"butt","ink":"ink"},
+{"k":"bar","x1":10,"y1":42,"x2":10,"y2":58,"w":4,"cap":"butt","ink":"ink"},
+{"k":"bar","x1":26,"y1":42,"x2":26,"y2":58,"w":4,"cap":"butt","ink":"ink"},
+{"k":"bar","x1":42,"y1":42,"x2":42,"y2":58,"w":4,"cap":"butt","ink":"ink"},
+{"k":"bar","x1":58,"y1":42,"x2":58,"y2":58,"w":4,"cap":"butt","ink":"ink"},
+{"k":"bar","x1":74,"y1":42,"x2":74,"y2":58,"w":4,"cap":"butt","ink":"ink"},
+{"k":"bar","x1":90,"y1":42,"x2":90,"y2":58,"w":4,"cap":"butt","ink":"ink"},
+{"k":"dot","x":50,"y":50,"r":3,"ink":"accent"}
+]}

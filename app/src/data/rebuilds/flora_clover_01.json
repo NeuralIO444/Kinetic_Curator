@@ -1,0 +1,6 @@
+{"kind":"kc-rebuild/1","of":"flora_clover_01","iou":0.9941,"pieces":[
+{"k":"oval","x":50,"y":32.31,"rx":15.65,"ry":14.35,"rot":0,"ink":"ink"},
+{"k":"oval","x":36.31,"y":56,"rx":15.65,"ry":14.35,"rot":90,"ink":"ink"},
+{"k":"oval","x":63.69,"y":56,"rx":15.65,"ry":14.35,"rot":90,"ink":"ink"},
+{"k":"bar","x1":50,"y1":58,"x2":50,"y2":92,"w":3,"cap":"round","ink":"ink"}
+]}

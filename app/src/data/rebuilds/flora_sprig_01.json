@@ -1,0 +1,7 @@
+{"kind":"kc-rebuild/1","of":"flora_sprig_01","iou":1,"pieces":[
+{"k":"bar","x1":50,"y1":10,"x2":50,"y2":90,"w":3,"cap":"round","ink":"ink"},
+{"k":"oval","x":34,"y":30,"rx":10,"ry":5,"rot":-30,"ink":"ink"},
+{"k":"oval","x":66,"y":46,"rx":10,"ry":5,"rot":30,"ink":"ink"},
+{"k":"oval","x":34,"y":62,"rx":10,"ry":5,"rot":-30,"ink":"ink"},
+{"k":"oval","x":66,"y":78,"rx":10,"ry":5,"rot":30,"ink":"ink"}
+]}
