@@ -892,6 +892,7 @@ node src/curator/gaitLive.selfcheck.mjs
 node src/gl/liveResolve.gait.selfcheck.mjs
 node src/gl/liveResolve.gaitBreakup.selfcheck.mjs
 node src/gl/liveResolve.castType.selfcheck.mjs
+node src/gl/liveResolve.castTake.selfcheck.mjs
 node src/data/canon/gaits.selfcheck.mjs
 node src/engine/gaitBlend.selfcheck.mjs
 node src/state/gaitLocks.selfcheck.mjs
