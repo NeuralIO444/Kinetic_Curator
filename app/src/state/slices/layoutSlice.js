@@ -93,6 +93,7 @@ import { openNarrowing, narrow, poolFor } from '../chapterNarrow.mjs'; // #1857:
 import { chapterById, chapterLooks } from '../../data/chapters.js'; // #1855: the Book's registry (S1)
 import { sanitizeLight, LIGHT_DEFAULT } from '../../data/light.js';
 import { HOUSE_WORLD, sanitizeWorld, worldForChapter } from '../../data/world.js';
+import { castForChapter, clampLookCast } from '../../data/castChapter.js'; // Casting C7 (#2602)
 import { loopClock } from '../../gl/loopClock.js';
 import { isTapeFull } from '../tapeBudget.js';
 import { rollPatternLayers } from '../../pattern/patternRoll.js'; // PATTERN is part of the KIN and CURATOR systems
@@ -202,7 +203,10 @@ function scopedChapterLook(state) {
   // derivation from the chapter alone (never from dieRng), so the chapter
   // deals the same world on every landing and a replay re-derives it.
   const world = worldForChapter(walk.chapterId);
-  return { r, landing, visits, world };
+  // Casting C7 (#2602) — Book → Look: the Look's castCount / castRoom (when it carries them) clamp into the chapter's
+  // ranges; a locked dial is untouched. The chapter cast is derived from the chapter alone — nothing stored.
+  const clamped = clampLookCast(r.layoutParams, castForChapter(walk.chapterId), state.lockedParams);
+  return { r: clamped === r.layoutParams ? r : { ...r, layoutParams: clamped }, landing, visits, world };
 }
 
 /**
