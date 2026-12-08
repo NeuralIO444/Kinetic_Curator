@@ -1,18 +1,20 @@
-# STAGING REPORT — #2362 slice 3: stage context on the action record
+# STAGING REPORT — #2362 slice 4: the ruling join
 
-Branch `agent2/2362-action-context` (stacked on `agent2/2693-type-mute-fixture`). Prose reference to #2362 only — the issue stays open across slices (no `Closes`).
+Branch `agent2/2362-ruling-join` (stacked on `agent2/2362-action-context`). Prose reference to #2362 only — the issue stays open (no `Closes`).
 
-## What changed (rulings 2026-12-07, Q2: extend the record with stage context first)
-- `personas/personaActionRecord.mjs`: record v2. A row MAY carry a sixth element, `context` — numerics in the persona's own universe (LOIS: density, compositionPressure, typeCrowding, population; DAVIS: motionContinuity, decay, shimmer). Domain law at the record: foreign keys, non-finite and non-numeric values are dropped; an empty context is no context. v1 takes (five-element rows) still validate; `checkPersonaActionRecord` stays fail-closed (v1 rows may not carry context; v2 context must be in-domain).
-- `setPersonaContextProvider`: the take installs a provider read at the moment an act lands; a note that carries its own context keeps it; a throwing provider is dropped.
-- `components/PerformanceButton.jsx`: the take's provider supplies LOIS's readings from the store — `density` (layoutParams.density), `population` (layoutParams.count), `typeCrowding` (the standing poem's ink share of the dish, fieldReview.measures.m3).
-- Suite `personaActionRecord.selfcheck` 11 checks (was 9): domain law, rounding, provider, copy-not-alias, v1 compatibility, malformations. `take.manifest.json` regenerated (version 2).
-- A take with no adjustments still has no section: byte-identical to before.
+## What changed
+- New `studio/personaAdjustRows.mjs` (+ `personaAdjustRows.selfcheck.mjs`, 12 checks, registered): takes + keeps/passes ledgers → the trainer's `kc-persona-adjust-rows` v1 artifact. CLI: `node studio/personaAdjustRows.mjs --takes <file-or-dir> --ledgers <dir> [--out rows.json]`. Rows go through the app's own `personaAdjustRowFromAction`, so they are exactly the app contract; the context each row carries is the one slice 3 recorded.
+- Label rules as ruled 2026-12-07 (conservative; silence neutral):
+  - `overridden`: a LOCK on the moved parameter landing at/after the move and before the next move on that parameter, or a ledger PASS for the take's seed (latest verdict wins; a keep rescues only when strictly later — labelExtractor's rule).
+  - `kept`: a ledger KEEP only. Precedence: a targeted lock beats the take-level blanket.
+  - everything else: NO row, counted (`noSignal`). Only LOIS layout-family moves join; DAVIS, review.*, fieldForm.*, route:*, trait.* produce none.
+- `studio/headManifest.mjs` (+ selfcheck pin, regenerated `heads.manifest.json` and derived manifests): the persona-adjust entry now names the extractor and states the truth — join built, zero rows because no real take has fed it. No earn-in claimed.
 
 ## Verified
-Suite green; lint 0 errors; format clean; all derived manifests regenerated; full selfcheck exit=0.
+12-check suite green (every rule, silence, precedence, lock-window edges, skip counting, determinism, CLI end-to-end, format constants read from the trainer source); headManifest selfcheck 11 green; lint 0 errors; format clean; full selfcheck exit=0. Nothing in the app runtime changed.
 
 ## Choices for Matt
-1. **DAVIS rows carry no context yet.** motionContinuity, decay and shimmer have no live scalar in the tree to read; I did not invent one. His heads' rows will be move-only until Matt names the source for each (or rules them out).
-2. **LOIS compositionPressure is unwired** for the same reason (no stage reading by that name). density / population / typeCrowding are wired to the readings above; say if any mapping is wrong (population = dealt count, not the placed-marks count).
-3. v2 bump: old takes read as before, but a reader that only knows v1 will refuse a v2 section.
+1. **Take seed:** the join keys the ledger by the take's band seed, else the first input frame's seed. If a LOIS cut re-deal changes the standing seed mid-take, a keep of the later seed will not match. Verifiable only once a real take exists.
+2. **Undo** has no take record; it rides the lock signal (A3 ruling 4), as in labelExtractor. A bare undo with no lock gives no row.
+3. **liveTrue** is asserted for any take with a valid `actions` section (the section only exists in takes the live instrument recorded). If headless/rendered takes can also carry it, say so and I will add a source gate.
+4. The lock window ends at the next move on the same parameter, so a lock after a later move never labels an earlier one.
