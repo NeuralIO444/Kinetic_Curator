@@ -37,6 +37,7 @@ function castSignature({
   lockSlots = null,
   support = CAST_SUPPORT_STEP,
   muted = null,
+  leanMap = null,
 }) {
   const lp = layoutParams || {};
   // The armed poem carries its stamps (large): it is serialised once per form object, not once per frame.
@@ -75,9 +76,18 @@ function castSignature({
     room,
     // C9 (#2604) — appended only when a QUEEN recast or a lock stands, so a stamp from before C9 still matches.
     ...(epoch > 0 || (lockSlots && lockSlots.length) ? [epoch, lockSlots || null] : []),
+    ...(leanMap ? ['lean', Object.entries(leanMap).sort(([a], [b]) => (a < b ? -1 : 1))] : []), // #2691 — only when a style leans
     ...(muted ? ['mute', muted] : []), // C11 — only when the hand has muted something
     ...(support !== CAST_SUPPORT_STEP ? ['support', support] : []), // C10 — only when DAVIS has stepped the contrast
   ]);
+}
+
+/** The lean map as castStage reads it: `{ [style]: multiplier ≥ 0 }`, junk dropped; null when nothing leans (so the pick is today's). */
+function cleanLean(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) if (typeof k === 'string' && k && Number.isFinite(v) && v >= 0) out[k] = v;
+  return Object.keys(out).length ? out : null;
 }
 
 /** The cast's seed for a QUEEN recast epoch: epoch 0 IS the seed (byte-identical), later epochs fold in a fixed odd constant. */
@@ -92,6 +102,8 @@ export const castSeedFor = (seed, epoch) => (epoch > 0 ? (seed ^ Math.imul(epoch
  *   epoch           C9 (#2604) — the QUEEN's recast count: a new epoch is a new cast (the seed folds it in); 0 → today
  *   steps           C10 (#2605) — TASTE's recorded steps `{ count, room, contrast }` (counts of steps handed to LOIS / DAVIS): the
  *                   effective count and room move by them (the signature sees that), the supporting scale by supportStepFor
+ *   lean            #2691 — the hero-style weights (`heroStyleWeights`: chapter style 2, each Voice style +1) as castStage's `lean`:
+ *                   a multiplier per style over the pool's own selection weights; absent or empty → the pick as before
  *   mute            C11 (#2606) — the Cast list's muted kinds (`['construct', 'type', …]`): dropped from the NEXT cast
  *   lockSlots       C9 — hero slots the hand pinned: a recast keeps those heroes (slot, asset, spot) from the standing cast
  *   stamp           C6 (#2601): the take's recorded `{ sig, cast }` for this layer. A stamp whose signature is the one the
@@ -114,6 +126,7 @@ export function castForLayer({
   lockSlots = null,
   steps = null,
   mute = null,
+  lean = null,
 }) {
   if (castOn !== true || !layoutParams || !Array.isArray(activeAssets)) return null;
   if (!activeAssets.some((a) => a && heroRoleOf(a) === 'hero')) return null;
@@ -125,6 +138,7 @@ export function castForLayer({
     st && Number.isFinite(st.count) && st.count ? Math.min(CAST_MAX, Math.max(0, count0 + st.count)) : count0;
   const room = st && Number.isFinite(st.room) && st.room ? Math.min(1, Math.max(0, room0 + st.room)) : room0;
   const support = supportStepFor(st ? st.contrast : 0);
+  const leanMap = cleanLean(lean);
   const muted = Array.isArray(mute) && mute.length ? [...mute].filter((x) => typeof x === 'string').sort() : null;
   const ep = Number.isFinite(epoch) && epoch > 0 ? Math.floor(epoch) : 0;
   const slots =
@@ -143,6 +157,7 @@ export function castForLayer({
     lockSlots: slots,
     support,
     muted,
+    leanMap,
   });
   if (!locks && stamp && stamp.sig === sig) {
     const stamped = sanitizeCast(stamp.cast);
@@ -192,6 +207,7 @@ export function castForLayer({
       canvasH,
       locks: useLocks,
       supportStep: support,
+      lean: leanMap,
     }),
   );
   if (hold) {
