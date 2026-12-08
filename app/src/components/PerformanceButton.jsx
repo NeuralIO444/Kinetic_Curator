@@ -31,7 +31,11 @@ import { createGestureRecorder } from '../gl/gestureRecord.mjs';
 import { createBirthRecorder, setBirthTap, birthRecordsFromSection } from '../curator/birthRecord.mjs';
 import { createGaitRecorder, setGaitTap } from '../curator/gaitRecord.mjs'; // #2329: the take logs every GAIT_ASSIGN
 import { createBandRecorder, setBandTap, setBandHeadsTap, BAND_RECORD_VERSION } from '../personas/bandRecord.mjs'; // #2387: the take logs every band turn; #2394: and stamps the heads that steered
-import { createPersonaActionRecorder, setPersonaActionTap } from '../personas/personaActionRecord.mjs'; // #2362 slice 1: the take logs every persona adjustment that executed, attributed
+import {
+  createPersonaActionRecorder,
+  setPersonaActionTap,
+  setPersonaContextProvider,
+} from '../personas/personaActionRecord.mjs'; // #2362 slice 1: the take logs every persona adjustment that executed, attributed
 import { bandOn } from '../personas/bandLive.js';
 import { wireSection } from '../personas/wireLive.js'; // #2390: the take's `wire` section (declines while the Wire is off)
 import { createRhythmRecorder, setRhythmTap } from '../personas/rhythmRecord.mjs'; // #2389: the rhythm section's timing + looks ride band.rhythm
@@ -257,8 +261,20 @@ const bandSection = (getFrame) => {
 const actionsSection = (getFrame) => {
   const rec = createPersonaActionRecorder({ getFrame });
   setPersonaActionTap((a) => rec.update(a));
+  // #2362 slice 3 — the stage context LOIS judged under, read from the store at the moment her act lands: the layout's
+  // density, the population it deals (count), and the standing poem's ink share of the dish (the review's m3 — type
+  // crowding). Only readings that exist are given; DAVIS's continuous signals (motion continuity, decay, shimmer) have no
+  // live scalar to read yet, so his rows carry no context rather than an invented one.
+  setPersonaContextProvider((persona) => {
+    if (persona !== 'lois') return undefined;
+    const st = useStore.getState();
+    const lp = st.layoutParams || {};
+    const m3 = st.fieldReview && st.fieldReview.measures ? st.fieldReview.measures.m3 : undefined;
+    return { density: lp.density, population: lp.count, typeCrowding: m3 };
+  });
   return {
     stop() {
+      setPersonaContextProvider(null);
       setPersonaActionTap(null);
       return rec.finish();
     },
