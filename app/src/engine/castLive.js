@@ -5,7 +5,15 @@
 // so a held cast and a fresh one are always equal (the hold is a saving, never a source of truth).
 import { computeGeometrySoA } from './placement.js';
 import { castStage } from './castStage.js';
-import { heroRoleOf, sanitizeCast, CAST_COUNT_DEFAULT, CAST_ROOM_DEFAULT } from './cast.js';
+import {
+  heroRoleOf,
+  sanitizeCast,
+  CAST_COUNT_DEFAULT,
+  CAST_ROOM_DEFAULT,
+  CAST_MAX,
+  CAST_SUPPORT_STEP,
+  supportStepFor,
+} from './cast.js';
 import { clampCount } from './buildPlacements.js';
 
 export { isCastHeroKey } from './cast.js';
@@ -25,6 +33,7 @@ function castSignature({
   hold,
   epoch = 0,
   lockSlots = null,
+  support = CAST_SUPPORT_STEP,
 }) {
   const lp = layoutParams || {};
   // The armed poem carries its stamps (large): it is serialised once per form object, not once per frame.
@@ -63,6 +72,7 @@ function castSignature({
     room,
     // C9 (#2604) — appended only when a QUEEN recast or a lock stands, so a stamp from before C9 still matches.
     ...(epoch > 0 || (lockSlots && lockSlots.length) ? [epoch, lockSlots || null] : []),
+    ...(support !== CAST_SUPPORT_STEP ? ['support', support] : []), // C10 — only when DAVIS has stepped the contrast
   ]);
 }
 
@@ -76,6 +86,8 @@ export const castSeedFor = (seed, epoch) => (epoch > 0 ? (seed ^ Math.imul(epoch
  *   hold            the caller's per-layer holder `{}` — reused while the signature stands
  *   locks           heroes held from an earlier cast (C9); absent → none
  *   epoch           C9 (#2604) — the QUEEN's recast count: a new epoch is a new cast (the seed folds it in); 0 → today
+ *   steps           C10 (#2605) — TASTE's recorded steps `{ count, room, contrast }` (counts of steps handed to LOIS / DAVIS): the
+ *                   effective count and room move by them (the signature sees that), the supporting scale by supportStepFor
  *   lockSlots       C9 — hero slots the hand pinned: a recast keeps those heroes (slot, asset, spot) from the standing cast
  *   stamp           C6 (#2601): the take's recorded `{ sig, cast }` for this layer. A stamp whose signature is the one the
  *                   inputs give is read verbatim and never re-derived (replay); a stamp for other inputs (a recast) is
@@ -95,12 +107,18 @@ export function castForLayer({
   stamp = null,
   epoch = 0,
   lockSlots = null,
+  steps = null,
 }) {
   if (castOn !== true || !layoutParams || !Array.isArray(activeAssets)) return null;
   if (!activeAssets.some((a) => a && heroRoleOf(a) === 'hero')) return null;
   const lp = layoutParams;
-  const count = Number.isFinite(lp.castCount) ? lp.castCount : CAST_COUNT_DEFAULT;
-  const room = Number.isFinite(lp.castRoom) ? lp.castRoom : CAST_ROOM_DEFAULT;
+  const st = steps && typeof steps === 'object' ? steps : null;
+  const count0 = Number.isFinite(lp.castCount) ? lp.castCount : CAST_COUNT_DEFAULT;
+  const room0 = Number.isFinite(lp.castRoom) ? lp.castRoom : CAST_ROOM_DEFAULT;
+  const count =
+    st && Number.isFinite(st.count) && st.count ? Math.min(CAST_MAX, Math.max(0, count0 + st.count)) : count0;
+  const room = st && Number.isFinite(st.room) && st.room ? Math.min(1, Math.max(0, room0 + st.room)) : room0;
+  const support = supportStepFor(st ? st.contrast : 0);
   const ep = Number.isFinite(epoch) && epoch > 0 ? Math.floor(epoch) : 0;
   const slots =
     Array.isArray(lockSlots) && lockSlots.length ? [...lockSlots].filter((x) => typeof x === 'string').sort() : null;
@@ -116,6 +134,7 @@ export function castForLayer({
     hold,
     epoch: ep,
     lockSlots: slots,
+    support,
   });
   if (!locks && stamp && stamp.sig === sig) {
     const stamped = sanitizeCast(stamp.cast);
@@ -164,6 +183,7 @@ export function castForLayer({
       canvasW,
       canvasH,
       locks: useLocks,
+      supportStep: support,
     }),
   );
   if (hold) {

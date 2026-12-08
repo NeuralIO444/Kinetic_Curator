@@ -1,25 +1,27 @@
-# Casting C8 (#2603) — per-chapter cast stock (data)
+# Casting C10 (#2605) — TASTE hierarchy judge → LOIS / DAVIS steps
 
-Branch `agent2/2603-casting-c8`, stacked on `agent2/2604-casting-c9` (PR #2687). **Do not merge until Matt says yes to the values below** (issue acceptance). Matt ruled the house default on #2603 (2026-12-07): count 1–5, room 0.2–0.6, no style lean; chapter style weight 2, Voice +1.
+Branch `agent2/2605-casting-c10`, stacked on `agent2/2603-casting-c8` (PR #2688, which waits on Matt's yes to its values).
 
 ## What changed
-- `data/castChapter.js`: `CHAPTER_CAST_STOCK` — one `{ style, countRange, roomRange }` per styled Nash Book chapter. `castForChapter` deals the entry; a chapter without one (Now: no style, the whole library) deals the house default. Data only; no behaviour beyond what C7 already reads.
-- `castChapter` selfcheck: every chapter id deals a cast; entries valid against `CAST_MAX` and 0..1 room; `style` equals the chapter's own Canon style; one entry per styled chapter.
+- `curator/castTaste.mjs` (pure): `scoreHierarchy(cast)` judges dominance (lead footprint vs the biggest other hero), clearance (hero keep-outs overlap) and type room; `tasteStep` hands ONE step to its owner — LOIS: room +0.05 first, else count −1 (never past the chapter range, a locked dial never touched); DAVIS: a contrast step when the lead does not dominate (capped at 4). `createCastTaste` judges once per phrase boundary, never mid-phrase; a press (KINETIC tap, a Look) clears the steps.
+- `curator/castTasteLive.js` (bus driver, started in `App.jsx`): `clock:bar` → verdict. CAST off → no verdict, no step.
+- Steps are `{ count, room, contrast }` (counts of steps), stamped on the resolver input as `castSteps` (a recorded input, only once something has stepped). `castForLayer` applies them to the effective count / room (the cast signature sees that) and the supporting scale (`supportStepFor`, new `supportStep` arg on `castStage`; default unchanged).
+- Selfchecks `castTaste` (6) and `liveResolve.castTaste` (4), registered.
 
-## Choices for Matt — every value (count range · room range · style)
-| Chapter | Count | Room | Style |
-|---|---|---|---|
-| Marks | 2–6 | 0.15–0.50 | marks |
-| Engraving | 1–4 | 0.30–0.70 | engraved |
-| Bauhaus | 2–5 | 0.25–0.60 | bauhaus |
-| Swiss | 1–3 | 0.45–0.80 | swiss |
-| Op Art | 2–6 | 0.15–0.45 | op |
-| Japan | 1–3 | 0.40–0.80 | japanese |
-| Memphis | 3–8 | 0.10–0.40 | memphis |
-| Grunge | 3–9 | 0.05–0.35 | grunge |
-| Now | 1–5 | 0.20–0.60 | none (house default) |
+## Verified
+A failing fixture frame earns exactly one step per phrase; none mid-phrase; chapter ranges and locks respected; CAST off → no steps; steps replay frame-identical; all-zero steps / CAST off are byte-identical to C9. Golden placement hash not re-blessed.
 
-Reading: Swiss / Japan tight count and high room; Memphis / Grunge wide count and little room.
+## Correction to C7's report
+C7's report said `castStage` has no style input. It does: `castStage({ lean })` has taken a style-multiplier map since C2. What is missing is that `castForLayer` never passes `heroStyleWeights` through as `lean`. Not touched here (one fix per PR) — a small follow-up.
 
-## Not done
-No screenshots (no GL capture). CAST off is untouched; the golden placement hash is not re-blessed. The style lean is still not consumed by `castStage`'s pick (C7 gap).
+## Honest gaps
+- The judge has no signal for "negative space and balance" beyond keep-out overlap and lead dominance; with castStage's own spacing a default cast rarely fails, so steps mostly fire after locks, a recast, or user-set dials.
+- The driver judges the active layer's (else first layer's) base cast only.
+- No screenshots (no GL capture).
+
+## Choices for Matt
+1. Dominance pass mark: lead footprint ≥ 1.25× the biggest other hero.
+2. Clearance: keep-outs may not overlap (gap ≥ 0).
+3. LOIS room step 0.05, then count −1.
+4. DAVIS contrast step: supporting scale −0.05 of the lead's per step, max 4 steps (0.70 → 0.50).
+5. A press clears the steps.

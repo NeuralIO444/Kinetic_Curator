@@ -78,6 +78,9 @@ import { createSet } from './curator/setLive.js'; // #1475: her set
 import { setSourceFeed, peekSourceFeed } from './gl/sourceFeed.mjs';
 import { startPace } from './curator/paceLive.js'; // #1460: the tempo ease
 import { startBreak } from './curator/breakLive.js'; // #2116: the assemble trigger
+import { castForChapter } from './data/castChapter.js';
+import { CAST_COUNT_DEFAULT, CAST_ROOM_DEFAULT } from './engine/cast.js';
+import { startCastTaste, getCastSteps, getCastBase } from './curator/castTasteLive.js'; // Casting C10 (#2605): the hierarchy judge
 import { startCastRecast } from './curator/castRecastLive.js'; // Casting C9 (#2604): the cast recasts on a phrase
 import { startLean } from './curator/leanLive.js'; // #1640: the dial lean, applied in silence
 import { startGaitPick } from './curator/gaitLive.js'; // #2329: each construct's gait is picked once a phrase
@@ -213,6 +216,25 @@ function AppInner() {
     // #1640 — the dial lean: in silence, once a phrase, she may lean the WETNESS and EVOLVE dials toward her
     // validated read of the room (her mark shows while she does); a hand on either dial releases her
     const stopCastRecast = startCastRecast({ isOn: () => useStore.getState().castOn === true });
+    const stopCastTaste = startCastTaste({
+      isOn: () => useStore.getState().castOn === true,
+      getCtx: () => {
+        const st = useStore.getState();
+        const casts = getCastBase();
+        const ids = casts ? Object.keys(casts) : [];
+        const entry = ids.length ? casts[st.activeLayerId] || casts[ids[0]] : null;
+        if (!entry) return null;
+        const steps = getCastSteps() || { count: 0, room: 0, contrast: 0 };
+        const lp = st.layoutParams || {};
+        return {
+          cast: entry.cast,
+          count: (Number.isFinite(lp.castCount) ? lp.castCount : CAST_COUNT_DEFAULT) + steps.count,
+          room: (Number.isFinite(lp.castRoom) ? lp.castRoom : CAST_ROOM_DEFAULT) + steps.room,
+          range: castForChapter(st.kineticChapterId),
+          locked: st.lockedParams,
+        };
+      },
+    });
     const stopLean = startLean({
       getWetness: () => useStore.getState().layoutParams.accumulationWetness,
       getEvolveInterval: () => useStore.getState().evolveInterval,
@@ -516,6 +538,7 @@ function AppInner() {
       stopBreak();
       stopLean();
       stopCastRecast();
+      stopCastTaste();
       stopGaitPick();
       stopBand();
       offBandKeep();
