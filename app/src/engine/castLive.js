@@ -13,8 +13,20 @@ export { isCastHeroKey } from './cast.js';
 const idsOf = (pool) => (Array.isArray(pool) ? pool.map((a) => a && a.id).join(',') : '');
 
 /** The signature a held cast is good for: everything castStage reads. Cheap string, compared by equality. */
-function castSignature({ layoutParams, seed, seedOffsets, activeAssets, canvasW, canvasH, count, room }) {
+function castSignature({ layoutParams, seed, seedOffsets, activeAssets, canvasW, canvasH, count, room, hold }) {
   const lp = layoutParams || {};
+  // The armed poem carries its stamps (large): it is serialised once per form object, not once per frame.
+  let formSig = null;
+  if (lp.fieldForm) {
+    if (hold && hold.formRef === lp.fieldForm) formSig = hold.formSig;
+    else {
+      formSig = JSON.stringify(lp.fieldForm);
+      if (hold) {
+        hold.formRef = lp.fieldForm;
+        hold.formSig = formSig;
+      }
+    }
+  }
   return JSON.stringify([
     lp.mode,
     lp.count,
@@ -24,7 +36,7 @@ function castSignature({ layoutParams, seed, seedOffsets, activeAssets, canvasW,
     lp.bleed,
     lp.mirror,
     lp.scale,
-    lp.fieldForm || null,
+    formSig,
     lp.phylloDivergence,
     lp.lsysDepth,
     lp.lsysAngle,
@@ -64,7 +76,7 @@ export function castForLayer({
   const lp = layoutParams;
   const count = Number.isFinite(lp.castCount) ? lp.castCount : CAST_COUNT_DEFAULT;
   const room = Number.isFinite(lp.castRoom) ? lp.castRoom : CAST_ROOM_DEFAULT;
-  const sig = castSignature({ layoutParams: lp, seed, seedOffsets, activeAssets, canvasW, canvasH, count, room });
+  const sig = castSignature({ layoutParams: lp, seed, seedOffsets, activeAssets, canvasW, canvasH, count, room, hold });
   if (hold && !locks && hold.sig === sig) return hold.cast;
   const mirrorState = typeof lp.mirror === 'boolean' ? (lp.mirror ? 'x' : 'off') : (lp.mirror ?? 'off');
   const safeCount = caps ? clampCount(lp.count, mirrorState, caps) : lp.count;
