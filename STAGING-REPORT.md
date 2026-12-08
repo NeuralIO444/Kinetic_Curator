@@ -1,25 +1,25 @@
-# STAGING REPORT — #2694: the style lean reaches creatures and beasts
+# STAGING REPORT — #2362 follow-up: slice 2's gate-closed equivalence, as a committed fixture suite
 
-Branch `agent2/2694-creature-lean`, off main `7acc7cc` (not stacked). Ruling (2026-12-08, on #2694): extend the lean.
+Branch `agent2/2362-probe-fixture`, off main `7acc7cc`. Test-only. Prose reference to #2362 (no `Closes`).
 
-## What changed
-- `app/src/engine/castStage.js`: the hero pick's lean reads `heroStyleOf`: a construct's own `style`, else `creatureGaitStyle` (the existing creature/beast style derivation). A creature's body is looked up in the stage pool, then the library.
-- `app/src/engine/castCreatureLean.selfcheck.mjs`: new, 5 checks in the construct lean suite's shape. Registered; `selfcheckSystem.manifest.json` regenerated.
+## The claim, re-scoped (approved in chat 2026-12-08)
+With the per-persona adjust gate closed, the probed outputs match main before slice 2 (`ff61da93`), **except the persona action record's `version`, 1 → 2**.
 
-Why not `assetStyle()` on the tile itself: it returns `organic` for a creature tile with any library body, so the lean could not tell creatures apart.
+Slice 2's original claim ("byte-identical") held at its merge but no longer holds on main as written: slice 3 raised the record version when it added stage context. No code was changed to fit.
 
-## Behavior
-With no lean (or an even one) the pick is unchanged. With CAST on and a lean standing, picks among creature and beast heroes now shift. A stamped take replays its stamped cast as before.
+## What was added
+- `app/src/curator/personaAdjustGateEquivalence.probe.mjs`: the probe. Imports only modules that exist at `ff61da93`.
+- `app/src/curator/personaAdjustGateEquivalence.selfcheck.fixture.json`: pinned output (6,289 bytes). The `.selfcheck.` in the name keeps it out of the record census.
+- `app/src/curator/personaAdjustGateEquivalence.selfcheck.mjs`: 4 checks. Gate shut and rules order; probe not vacuous; output equals the fixture; fixture with version 1 hashes to the `ff61da93` output.
+- `app/selfcheck.manifest` (+1 line) and the regenerated `selfcheckSystem.manifest.json`.
 
 ## Verified
-- New suite 5 checks; it fails with the old `castStage.js`.
+- Same probe file run in a worktree of `ff61da93` and on this tree: the only differing line is the version. Baseline sha256 `b2a0f1035eb34178e9b3b6a1c3ea0f163332b0ac4fb641d13bebc8cb478d3270`.
+- Mutation: adding 0.001 to `scoreLayout`'s bias makes the suite fail (restored).
 - `npm run selfcheck` (full manifest) exit 0. Lint 0 errors (11 warnings). `format:check` clean. Build OK.
-- Not looked at on the live canvas. This is review lane (visual output).
 
-## Choices for Matt
-1. **Beasts are all `swiss`.** That is the existing fixed beast style, so only a swiss lean favors them, and any other lean makes them relatively rarer.
-2. **Mobiles and creature tiles without bones are not leaned.** The existing derivation gives them no style.
-3. A creature whose imported body is not in the stage pool leans as `organic` (the existing fallback).
-
-## Merge note
-This and `agent2/2362-probe-fixture` both replace `STAGING-REPORT.md` and edit `selfcheck.manifest` and `selfcheckSystem.manifest.json`. The second to merge will need a conflict fix and a manifest regeneration.
+## Limits
+- This probe is a rebuild from slice 2's staging report; the original script (9,235 bytes of output) was never committed.
+- No context provider is installed, so six-element action rows are not compared.
+- No voice section in the fixture taste, so `voiceHeads` is pinned at null.
+- The baseline hash is re-derived by hand; the suite does not check out `ff61da93`.

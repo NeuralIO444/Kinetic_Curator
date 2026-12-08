@@ -1,0 +1,391 @@
+{
+ "validate": {
+  "ok": true,
+  "taste": {
+   "kind": "kc-taste",
+   "version": 1,
+   "featuresVersion": 4,
+   "model": "fixture",
+   "dims": 0,
+   "trainedAt": "",
+   "labels": {
+    "likes": 0,
+    "passes": 0
+   },
+   "head": {
+    "terms": {},
+    "num": {},
+    "bias": 0.25,
+    "fidelity": 0.5,
+    "fitOn": 0
+   },
+   "personas": {
+    "davis": {
+     "solo": {
+      "version": 1,
+      "kind": "solo",
+      "head": {
+       "kind": "xgboost-trees",
+       "objective": "binary:logistic",
+       "baseScore": 0,
+       "fidelity": 0.5,
+       "fitOn": 250,
+       "features": [
+        "num.bar"
+       ],
+       "trees": [
+        {
+         "f": 0,
+         "op": "<",
+         "v": 0.5,
+         "y": {
+          "leaf": -2
+         },
+         "n": {
+          "leaf": 2
+         },
+         "gain": 1
+        }
+       ]
+      },
+      "labeledTurns": 250,
+      "heldOut": 0.5,
+      "trainedAt": "2026-11-29",
+      "featuresVersion": 1
+     }
+    }
+   },
+   "queenTiming": {
+    "version": 1,
+    "kind": "timing",
+    "head": {
+     "kind": "xgboost-trees",
+     "objective": "binary:logistic",
+     "baseScore": 0,
+     "fidelity": 0.5,
+     "fitOn": 250,
+     "features": [
+      "num.breathePct"
+     ],
+     "trees": [
+      {
+       "f": 0,
+       "op": "<",
+       "v": 0.5,
+       "y": {
+        "leaf": -2
+       },
+       "n": {
+        "leaf": 2
+       },
+       "gain": 1
+      }
+     ]
+    },
+    "labeledTakes": 250,
+    "heldOut": 0.5,
+    "trainedAt": "2026-11-29",
+    "featuresVersion": 1
+   },
+   "kdeal": {
+    "creature": {
+     "version": 1,
+     "kind": "creature",
+     "head": {
+      "kind": "xgboost-trees",
+      "objective": "binary:logistic",
+      "baseScore": 0,
+      "fidelity": 0.5,
+      "fitOn": 250,
+      "features": [
+       "num.limbs"
+      ],
+      "trees": [
+       {
+        "f": 0,
+        "op": "<",
+        "v": 0.5,
+        "y": {
+         "leaf": -2
+        },
+        "n": {
+         "leaf": 2
+        },
+        "gain": 1
+       }
+      ]
+     },
+     "labeledRows": 250,
+     "heldOut": 0.5,
+     "trainedAt": "2026-11-29",
+     "featuresVersion": 1
+    },
+    "construct": {
+     "version": 1,
+     "kind": "construct",
+     "head": {
+      "kind": "xgboost-trees",
+      "objective": "binary:logistic",
+      "baseScore": 0,
+      "fidelity": 0.5,
+      "fitOn": 250,
+      "features": [
+       "num.parts"
+      ],
+      "trees": [
+       {
+        "f": 0,
+        "op": "<",
+        "v": 0.5,
+        "y": {
+         "leaf": -2
+        },
+        "n": {
+         "leaf": 2
+        },
+        "gain": 1
+       }
+      ]
+     },
+     "labeledRows": 250,
+     "heldOut": 0.5,
+     "trainedAt": "2026-11-29",
+     "featuresVersion": 1
+    }
+   },
+   "poemfit": {
+    "version": 1,
+    "kind": "poemfit",
+    "head": {
+     "kind": "xgboost-trees",
+     "objective": "binary:logistic",
+     "baseScore": 0,
+     "fidelity": 0.5,
+     "fitOn": 250,
+     "features": [
+      "num.lines"
+     ],
+     "trees": [
+      {
+       "f": 0,
+       "op": "<",
+       "v": 0.5,
+       "y": {
+        "leaf": -2
+       },
+       "n": {
+        "leaf": 2
+       },
+       "gain": 1
+      }
+     ]
+    },
+    "bands": {
+     "low": 0.35,
+     "high": 0.65
+    },
+    "labeledRows": 250,
+    "heldOut": 0.5,
+    "trainedAt": "2026-11-29",
+    "featuresVersion": 1
+   }
+  }
+ },
+ "steering": {
+  "davis": {
+   "solo": {
+    "version": 1,
+    "head": {
+     "kind": "xgboost-trees",
+     "objective": "binary:logistic",
+     "baseScore": 0,
+     "fidelity": 0.5,
+     "fitOn": 250,
+     "features": [
+      "num.bar"
+     ],
+     "trees": [
+      {
+       "f": 0,
+       "op": "<",
+       "v": 0.5,
+       "y": {
+        "leaf": -2
+       },
+       "n": {
+        "leaf": 2
+       },
+       "gain": 1
+      }
+     ]
+    }
+   }
+  }
+ },
+ "voice": null,
+ "queen": 0.11920292202211755,
+ "poem": {
+  "score": 0.8807970779778823,
+  "read": "crowded",
+  "doctrine": "ashworth"
+ },
+ "kdeal": {
+  "creature": 0.8807970779778823,
+  "construct": 0.8807970779778823
+ },
+ "layout": 0.25,
+ "actions": {
+  "version": 2,
+  "actions": [
+   [
+    3,
+    "lois",
+    "layout.count",
+    10,
+    12
+   ],
+   [
+    3,
+    "davis",
+    "decay",
+    0.2,
+    0.4
+   ]
+  ]
+ },
+ "band": [
+  {
+   "state": {
+    "schema": "kc-band/1",
+    "phrase": 0,
+    "started": true,
+    "solo": null
+   },
+   "turns": [
+    {
+     "kind": "in",
+     "phrase": 0,
+     "by": "governor"
+    }
+   ],
+   "unruled": null,
+   "steered": []
+  },
+  {
+   "state": {
+    "schema": "kc-band/1",
+    "phrase": 1,
+    "started": true,
+    "solo": {
+     "by": "greiman",
+     "len": 3,
+     "cap": 0.1,
+     "start": 1
+    }
+   },
+   "turns": [
+    {
+     "kind": "solo",
+     "phrase": 1,
+     "by": "greiman",
+     "len": 3,
+     "cap": 0.1
+    }
+   ],
+   "unruled": null,
+   "steered": []
+  },
+  {
+   "state": {
+    "schema": "kc-band/1",
+    "phrase": 2,
+    "started": true,
+    "solo": {
+     "by": "greiman",
+     "len": 3,
+     "cap": 0.1,
+     "start": 1
+    }
+   },
+   "turns": [
+    {
+     "kind": "trade",
+     "phrase": 2,
+     "by": "greiman",
+     "answers": [
+      {
+       "by": "davis",
+       "verdict": "agree",
+       "move": "build"
+      },
+      {
+       "by": "lois",
+       "verdict": "layOut",
+       "move": "rest"
+      },
+      {
+       "by": "carson",
+       "verdict": "agree",
+       "move": "build"
+      },
+      {
+       "by": "ashworth",
+       "verdict": "agree",
+       "move": "build"
+      }
+     ],
+     "owner": "greiman"
+    }
+   ],
+   "unruled": null,
+   "steered": []
+  },
+  {
+   "state": {
+    "schema": "kc-band/1",
+    "phrase": 3,
+    "started": true,
+    "solo": {
+     "by": "ashworth",
+     "len": 3,
+     "cap": 0.1,
+     "start": 3
+    }
+   },
+   "turns": [
+    {
+     "kind": "trade",
+     "phrase": 3,
+     "by": "greiman",
+     "answers": [
+      {
+       "by": "davis",
+       "verdict": "agree",
+       "move": "build"
+      },
+      {
+       "by": "lois",
+       "verdict": "layOut",
+       "move": "rest"
+      },
+      {
+       "by": "carson",
+       "verdict": "layOut",
+       "move": "rest"
+      },
+      {
+       "by": "ashworth",
+       "verdict": "disagree",
+       "move": "counter"
+      }
+     ],
+     "owner": "ashworth",
+     "len": 3,
+     "cap": 0.1
+    }
+   ],
+   "unruled": null,
+   "steered": []
+  }
+ ]
+}
