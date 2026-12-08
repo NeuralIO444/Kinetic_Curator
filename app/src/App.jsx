@@ -78,6 +78,7 @@ import { createSet } from './curator/setLive.js'; // #1475: her set
 import { setSourceFeed, peekSourceFeed } from './gl/sourceFeed.mjs';
 import { startPace } from './curator/paceLive.js'; // #1460: the tempo ease
 import { startBreak } from './curator/breakLive.js'; // #2116: the assemble trigger
+import { startCastRecast } from './curator/castRecastLive.js'; // Casting C9 (#2604): the cast recasts on a phrase
 import { startLean } from './curator/leanLive.js'; // #1640: the dial lean, applied in silence
 import { startGaitPick } from './curator/gaitLive.js'; // #2329: each construct's gait is picked once a phrase
 import { replayGaitFrame, endGaitReplay } from './curator/gaitRecord.mjs'; // #2329: a take re-publishes its gait picks
@@ -211,6 +212,7 @@ function AppInner() {
     });
     // #1640 — the dial lean: in silence, once a phrase, she may lean the WETNESS and EVOLVE dials toward her
     // validated read of the room (her mark shows while she does); a hand on either dial releases her
+    const stopCastRecast = startCastRecast({ isOn: () => useStore.getState().castOn === true });
     const stopLean = startLean({
       getWetness: () => useStore.getState().layoutParams.accumulationWetness,
       getEvolveInterval: () => useStore.getState().evolveInterval,
@@ -513,6 +515,7 @@ function AppInner() {
       stopPace();
       stopBreak();
       stopLean();
+      stopCastRecast();
       stopGaitPick();
       stopBand();
       offBandKeep();
