@@ -45,6 +45,7 @@
 import { sanitizeParams, getTemplateEffect, registerTemplateEffect } from './template.mjs';
 import { RISO_GLSL } from '../../engine/risoFinish.mjs'; // #2008 — the riso finish's GPU mirror (law + CPU reference beside it)
 import { gradientStopParams } from '../../fx/gradientMap.mjs'; // #2443 — the gradient map's law + default stops (fx/gradientMap.mjs)
+import { SLICE_AXIS, SLICE_PEAK, SLICE_SPREAD } from '../../fx/slicer.mjs'; // #2466 — the slicer's law
 import { chunksUsedBy } from './chunks.mjs';
 import { registerCostTier } from '../costTiers.mjs';
 
@@ -140,6 +141,98 @@ void main() {
   o = texture(u_tex, v_cuv + vec2(dx / 1000.0, 0.0));
 }
 `;
+
+// #2466 — SLICER. The law and its CPU reference live in fx/slicer.mjs
+// (sliceSample); the constants below are interpolated from it. Count and range
+// are the performer's params; axis/reorder are the Look's constants and
+// level/phase/hit the frame's drive, both attached by the scene contract.
+export const FX_SLICE_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_tex;
+uniform vec2 u_res;
+uniform int u_slices;
+uniform float u_range;
+uniform int u_axis;
+uniform bool u_reorder;
+uniform float u_level;
+uniform float u_phase;
+uniform int u_hit;
+in vec2 v_cuv;
+out vec4 o;
+float slice_wave(float i) {
+  return sin(6.28318530718 * (u_phase + fract(i * ${SLICE_SPREAD})));
+}
+void main() {
+  if (u_level <= 0.0) { o = texture(u_tex, v_cuv); return; } // rest: the source, untouched
+  int n = max(u_slices, 2);
+  float fn = float(n);
+  float amp = u_range / 1000.0 * clamp(u_level, 0.0, 1.0);
+  bool swap = u_reorder && u_level >= ${SLICE_PEAK};
+  if (u_axis == ${SLICE_AXIS.grid}) {
+    int col = min(n - 1, int(floor(v_cuv.x * fn)));
+    int row = min(n - 1, int(floor(v_cuv.y * fn)));
+    int cell = row * n + col;
+    int count = n * n;
+    int src = swap ? (((u_hit * 3 + 1) % count) - cell + count) % count : cell;
+    float lx = fract(v_cuv.x * fn - float(col) + amp * slice_wave(float(src)) * fn);
+    float ly = fract(v_cuv.y * fn - float(row) + amp * slice_wave(float(src) + 0.5) * fn);
+    o = texture(u_tex, vec2((float(src % n) + lx) / fn, (float(src / n) + ly) / fn));
+    return;
+  }
+  bool vertical = u_axis == ${SLICE_AXIS.vertical};
+  float along = vertical ? v_cuv.y : v_cuv.x;
+  float across = vertical ? v_cuv.x : v_cuv.y;
+  int band = min(n - 1, int(floor(across * fn)));
+  int src = swap ? (((u_hit * 3 + 1) % n) - band + n) % n : band;
+  float a = fract(along + amp * slice_wave(float(src)));
+  float c = (float(src) + (across * fn - float(band))) / fn;
+  o = texture(u_tex, vertical ? vec2(c, a) : vec2(a, c));
+}
+`;
+
+const sliceInternal = (type, label, def, hint) => ({
+  type,
+  label,
+  def,
+  ...(type === 'bool'
+    ? { ui: 'toggle' }
+    : { min: 0, max: type === 'int' ? 100000 : 2, step: type === 'int' ? 1 : 0.001, ui: 'slider' }),
+  hint,
+});
+
+export const FX_SLICE_DESCRIPTOR = {
+  label: 'Slicer',
+  hint: 'Cuts the stage into strips that move with the beat and settle back to rest when it drops.',
+  pad: 0,
+  animated: false,
+  params: {
+    slices: {
+      type: 'int',
+      label: 'Slices',
+      min: 2,
+      max: 48,
+      step: 1,
+      def: 12,
+      ui: 'slider',
+      hint: 'Strips across the canvas',
+    },
+    range: {
+      type: 'float',
+      label: 'Range',
+      min: 0,
+      max: 200,
+      step: 1,
+      def: 60,
+      ui: 'slider',
+      hint: 'Farthest a strip moves at full drive',
+    },
+    axis: sliceInternal('int', 'Orientation', 0, '0 horizontal, 1 vertical, 2 grid (the Look’s constant).'),
+    reorder: sliceInternal('bool', 'Reorder', false, 'Strips swap bands at peak drive (the Look’s constant).'),
+    level: sliceInternal('float', 'Level', 0, 'This frame’s drive (set by the resolver).'),
+    phase: sliceInternal('float', 'Phase', 0, 'This frame’s strip phase (set by the resolver).'),
+    hit: sliceInternal('int', 'Hit', 0, 'Peak count, picks the swap (set by the resolver).'),
+  },
+};
 
 export const FX_TEAR_DESCRIPTOR = {
   label: 'Tear',
@@ -889,6 +982,15 @@ export const FX_SHADER_EFFECTS = [
       descriptor: FX_TEAR_DESCRIPTOR,
       file: 'fxShaders.mjs:tear',
       cost: { tier: 3, memoryBytes: 1920 * 1080 * 8, timeMs: 0.5, notes: 'single noise lookup + shear' },
+    },
+  ],
+  [
+    'slice',
+    {
+      fs: FX_SLICE_FS,
+      descriptor: FX_SLICE_DESCRIPTOR,
+      file: 'fxShaders.mjs:slice',
+      cost: { tier: 3, memoryBytes: 1920 * 1080 * 8, timeMs: 0.3, notes: 'one remapped texture read' },
     },
   ],
   [

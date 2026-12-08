@@ -143,9 +143,11 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   // #2252 re-pin: the hash moved on ONE added record — SLIT SCAN at index 73.
   // Verified per-record: removing it reproduces the #2107 hash '545ab8774a087f95'
   // exactly; no existing record changed, order preserved.
+  // #2466 re-pin: BLOCK TEAR gained ONLY a `slicer` recipe field — stripping it
+  // reproduces 'cba2158d5b5aedf7' exactly; 1 record differs, no other field.
   assert.equal(
     sha(COMPOSITION_PRESETS),
-    'cba2158d5b5aedf7',
+    '0c561903476d3d3f',
     '#2107: + 12 looks (techno, pixel, organic); #2252: + SLIT SCAN',
   );
   const groupsBefore2107 = PRESET_GROUPS.filter((g) => !['techno', 'pixel', 'organic'].includes(g.id));

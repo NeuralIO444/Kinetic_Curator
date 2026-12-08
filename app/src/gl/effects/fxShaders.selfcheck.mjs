@@ -196,6 +196,7 @@ ok('all template kinds are declared', () => {
     'riso',
     'scanlines',
     'sharpen',
+    'slice',
     'solarize',
     'stipple',
     'tear',
@@ -229,6 +230,10 @@ ok('descriptors validate and mirror the SVG-side FX catalog', () => {
         'gradientMap: extras are exactly the stop params',
       );
       for (const k of extra) assert.equal(d.params[k].type, 'color', `gradientMap.${k}: color-typed`);
+    } else if (kind === 'slice') {
+      // #2466 — the second exception, same reason: orientation and reorder are the Look's constants and
+      // level/phase/hit are the frame's drive, all attached by the scene contract (fx/slicer.mjs).
+      assert.deepEqual(extra.sort(), ['axis', 'hit', 'level', 'phase', 'reorder'], 'slice: extras');
     } else {
       assert.deepEqual(extra, [], `${kind}: no extra params`);
     }

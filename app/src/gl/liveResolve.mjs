@@ -49,6 +49,7 @@ import { getQualityCaps, particleCapsFor } from '../data/quality.js';
 import { shapeMixWeights, liveShapeLevels } from '../data/voices.js';
 import { getAssetCost } from '../assets/cost.js';
 import { isFxLayer } from '../fx/fxFilters.js';
+import { createSliceState, stepSlice } from '../fx/slicer.mjs'; // #2466
 import { isMathLayer } from '../fx/mathFilters.js';
 import { stratumRotationOf, rotateItems, rotateFields } from '../state/stratumRotation.js'; // #2038 — per-stratum rotation detents
 import { mergePool } from '../assets/overlay.js';
@@ -708,6 +709,7 @@ export function createLiveResolver() {
   // documentIds like warpPhase: a hidden riso layer resumes its breath
   // where it left it; only a removed layer frees the entry.
   const risoBreathByLayer = new Map(); // layerId -> { level, tSec }
+  const sliceByLayer = new Map(); // #2466 — layerId -> { level, phase, hit, peaked }
   // #564 — Assets-tab edits that change what a layer DRAWS without changing
   // which ids are enabled: SWAP replaces an overlay asset's SVG under the
   // same id, a weight edit re-rolls which asset each slot gets. Neither
@@ -736,6 +738,16 @@ export function createLiveResolver() {
       risoBreathByLayer.set(layerId, st);
     }
     return st;
+  }
+
+  // #2466 — the slicer's drive for one FX layer, advanced by the frame's recorded delta and beat drive (a held
+  // frame holds; OS reduced motion drives nothing, so the strips settle to rest). Null for layers without one.
+  function sliceStepFor(layer, input, frameMs) {
+    if (!isFxLayer(layer) || !(layer.effects || []).some((fx) => fx?.kind === 'slice')) return null;
+    let st = sliceByLayer.get(layer.id);
+    if (!st) sliceByLayer.set(layer.id, (st = createSliceState()));
+    const driver = !input.reducedMotion && Number.isFinite(input.beatDrive) ? input.beatDrive : 0;
+    return stepSlice(st, { driver, dtSec: input.slowRender ? 0 : frameMs / 1000 });
   }
 
   function slotFor(layerId) {
@@ -771,6 +783,7 @@ export function createLiveResolver() {
     for (const k of [...warpPhase.keys()]) if (!documentIds.has(k)) warpPhase.delete(k);
     for (const k of [...growthTickByLayer.keys()]) if (!documentIds.has(k)) growthTickByLayer.delete(k); // #720
     for (const k of [...risoBreathByLayer.keys()]) if (!documentIds.has(k)) risoBreathByLayer.delete(k); // #2008
+    for (const k of [...sliceByLayer.keys()]) if (!documentIds.has(k)) sliceByLayer.delete(k); // #2466
     pruneTravelStore(travelStore, documentIds); // #1574 — a removed layer's roam goes with it
     pruneSurgeStore(surgeStore, documentIds); // #1576 — a removed layer's envelope goes with it
     pruneParallaxStore(parallaxStore, documentIds); // #1576 — a removed layer's drift clock goes with it
@@ -1362,9 +1375,11 @@ export function createLiveResolver() {
         // #1010 — MATH tracks ride the same adjustment-layer fold as FX.
         // soloGrade marks a soloed MATH track: the renderer seeds its wrap
         // with neutral mid-grey so Matt sees the grade's contribution only.
+        const slice = sliceStepFor(layer, input, travelFrameMs); // #2466
         out.push({
           id: layer.id,
           isFx: true,
+          ...(slice ? { slice } : {}),
           isMath: isMathLayer(layer),
           layer,
           layerOpacity: layer.layerOpacity ?? 1,
@@ -2489,6 +2504,7 @@ export function createLiveResolver() {
     reviewMorphPrev.clear();
     warpPhase.clear();
     risoBreathByLayer.clear(); // #2008
+    sliceByLayer.clear(); // #2466
     feedLive.reset();
     worldNoise = null;
     worldNoiseSeed = null;
@@ -2553,6 +2569,8 @@ export function createLiveResolver() {
       ...(risoBreathByLayer.size
         ? { risoBreath: [...risoBreathByLayer.entries()].map(([k, v]) => [k, { ...v }]) }
         : {}),
+      // #2466 — OPTIONAL on the same terms: a take opened mid-settle replays the same strips
+      ...(sliceByLayer.size ? { slice: [...sliceByLayer.entries()].map(([k, v]) => [k, { ...v }]) } : {}),
       densityTickSeen, // kept for snapshot-shape compatibility; restore re-derives it from the session (#1796 slice 2a)
       creatures: creatures.snapshotState(),
       dishCreatures: dishCreatures.snapshotState(),
@@ -2653,6 +2671,8 @@ export function createLiveResolver() {
     if (snap.risoBreath !== undefined) {
       for (const [k, v] of snap.risoBreath) risoBreathByLayer.set(k, { ...v });
     }
+    sliceByLayer.clear(); // #2466
+    for (const [k, v] of snap.slice ?? []) sliceByLayer.set(k, { ...v });
     // #1796 slice 2a — the seen mark is relative to THIS session's pass counter, which restoreDishSession does not
     // carry (a fresh resolver's starts at 0). Restoring the old absolute mark held the published density field empty
     // for that many frames after every restore; the snapshot's frame boundary means "this pass already seen".
@@ -2904,6 +2924,14 @@ export function checkResolverSnapshot(snap) {
   if (snap.travel !== undefined && !checkTravelSnapshot(snap.travel)) return false; // travel kinemes — optional, like spawn
   // #2008 — `risoBreath` is optional on the same terms; when present each
   // entry is a [layerId, { level, tSec }] pair of finite numbers.
+  // #2466 — `slice` is optional; each entry is a [layerId, { level, phase, hit, peaked }] pair of finite numbers.
+  if (snap.slice !== undefined) {
+    if (!Array.isArray(snap.slice)) return false;
+    for (const e of snap.slice) {
+      if (!Array.isArray(e) || typeof e[0] !== 'string' || !e[1] || typeof e[1] !== 'object') return false;
+      if (!['level', 'phase', 'hit', 'peaked'].every((k) => Number.isFinite(e[1][k]))) return false;
+    }
+  }
   if (snap.risoBreath !== undefined) {
     if (!Array.isArray(snap.risoBreath)) return false;
     for (const e of snap.risoBreath) {

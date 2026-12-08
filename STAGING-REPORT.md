@@ -1,25 +1,35 @@
-# STAGING REPORT — #2362 follow-up: slice 2's gate-closed equivalence, as a committed fixture suite
+# STAGING REPORT — #2466: SLICER, audio first (review lane: stage-visible)
 
-Branch `agent2/2362-probe-fixture`, off main `7acc7cc`. Test-only. Prose reference to #2362 (no `Closes`).
+Branch `agent2/2466-slicer`, off main `817e0e0`. Prose reference to #2466 (no `Closes`: dish heat and persona drivers are not built).
 
-## The claim, re-scoped (approved in chat 2026-12-08)
-With the per-persona adjust gate closed, the probed outputs match main before slice 2 (`ff61da93`), **except the persona action record's `version`, 1 → 2**.
+## Q2 amendment (Matt, 2026-12-08: "audio first")
+The ruling bound the strips to audio, dish heat and persona moves. No live dish-heat or persona-move level exists in the tree, so this slice runs on the beat drive only.
 
-Slice 2's original claim ("byte-identical") held at its merge but no longer holds on main as written: slice 3 raised the record version when it added stage context. No code was changed to fit.
+## What it does
+- New EF-2 effect **Slicer** on the FX stratum. Not dealt by the dice (not in `FX_MENU_KINDS`).
+- Strips move with the beat and settle back to rest when it drops. The strip clock advances only on drive. Silence, no audio and OS reduced motion all read as rest.
+- Count and range are the two controls. A Look may declare `slicer: { slices, range, orientation, reorder }`; it then wins and the tile says "this Look sets the cut".
+- Strips swap bands only at peak drive, and only where the Look arms reorder.
+- Takes: driven from the recorded beat and frame delta; mid-settle state rides the resolver snapshot (optional key). No new input stream.
+- Three presets in the effect's definition. Documents without a Slicer build the same contract and snapshot as before.
 
-## What was added
-- `app/src/curator/personaAdjustGateEquivalence.probe.mjs`: the probe. Imports only modules that exist at `ff61da93`.
-- `app/src/curator/personaAdjustGateEquivalence.selfcheck.fixture.json`: pinned output (6,289 bytes). The `.selfcheck.` in the name keeps it out of the record census.
-- `app/src/curator/personaAdjustGateEquivalence.selfcheck.mjs`: 4 checks. Gate shut and rules order; probe not vacuous; output equals the fixture; fixture with version 1 hashes to the `ff61da93` output.
-- `app/selfcheck.manifest` (+1 line) and the regenerated `selfcheckSystem.manifest.json`.
+States: `docs/research/slicer-2466/states.png` (the real shader, run headless over the #2408 Neo-Swiss proof; not a capture of the app UI).
+
+## Choices for Matt
+1. Presets: Venetian 36/18, Shutter 12/60, Slabs 5/140 (slices/range). **These are my starter values, not settings from your sessions** (Q5 asks for real experiments). Swap in yours.
+2. Only BLOCK TEAR declares constants: grid, 8, range 70, reorder armed. No Look declares vertical; without a declaring Look the cut is horizontal.
+3. Feel: release 0.6 s, strip rate 1.2 cycles/s at full drive, swap at drive 0.8.
+4. Strips wrap around the canvas edge (no gaps).
+5. Still exports and print show the strips at rest: those paths have no beat.
 
 ## Verified
-- Same probe file run in a worktree of `ff61da93` and on this tree: the only differing line is the version. Baseline sha256 `b2a0f1035eb34178e9b3b6a1c3ea0f163332b0ac4fb641d13bebc8cb478d3270`.
-- Mutation: adding 0.001 to `scoreLayout`'s bias makes the suite fail (restored).
-- `npm run selfcheck` (full manifest) exit 0. Lint 0 errors (11 warnings). `format:check` clean. Build OK.
+- `fx/slicer.selfcheck.mjs`: 13 checks, including snapshot restore continuing identically.
+- GPU shader against the CPU reference: 2,312 probes, worst error 1 texel of 256.
+- `selfcheck:sweep` (GPU, SwiftShader): `fx/slice` 5 cases including the rest no-op.
+- Canon re-pin in three suites: only BLOCK TEAR changed, only by the `slicer` field (stripping it gives the old hash).
+- `npm run selfcheck` exit 0 with the browser hidden, as in earlier batches. Lint 0 errors (11 warnings). `format:check` clean. Build OK.
 
 ## Limits
-- This probe is a rebuild from slice 2's staging report; the original script (9,235 bytes of output) was never committed.
-- No context provider is installed, so six-element action rows are not compared.
-- No voice section in the fixture taste, so `voiceHeads` is pinned at null.
-- The baseline hash is re-derived by hand; the suite does not check out `ff61da93`.
+- With headless Chromium installed, `fx/rollSafety.selfcheck.mjs` crashes the browser tab here, on untouched main too. The final sweep therefore skips browser suites.
+- Not tried in the running app with a live mic; the preset buttons have no browser test.
+- Slicer's cost entry is an estimate, not a measurement.

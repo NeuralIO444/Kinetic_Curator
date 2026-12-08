@@ -208,6 +208,21 @@ export const FX_EFFECT_DEFS = {
       },
     },
   },
+  // #2466 — count and range only: orientation and reorder are the Look's constants (fx/slicer.mjs).
+  slice: {
+    label: 'Slicer',
+    hint: 'Cuts the stage into strips that move with the beat and settle back to rest when it drops.',
+    params: {
+      slices: { label: 'Slices', min: 2, max: 48, step: 1, def: 12, hint: 'Strips across the canvas' },
+      range: { label: 'Range', min: 0, max: 200, step: 1, def: 60, hint: 'Farthest a strip moves at full drive' },
+    },
+    // #2466 Q5 — named starter settings. The effect works the same with these deleted.
+    presets: [
+      { name: 'Venetian', params: { slices: 36, range: 18 } },
+      { name: 'Shutter', params: { slices: 12, range: 60 } },
+      { name: 'Slabs', params: { slices: 5, range: 140 } },
+    ],
+  },
   tear: {
     label: 'Tear',
     hint: 'Horizontal scanline slice-tears: banded rows shear left/right. X-only displacement (Y is flattened).',
@@ -380,7 +395,12 @@ export const GRAIN_FAMILY_KINDS = ['grain', 'dither', 'riso', 'stipple'];
 export const FX_RACK = [
   // #1022 — EF-1 holds real effects again; the two stubs it promised are built.
   { slot: 'EF-1', label: 'Blur / Focus', kinds: ['sharpen', 'haze'], stubs: [] },
-  { slot: 'EF-2', label: 'Distort', kinds: ['displace', 'tear', 'rgbSplit', 'edge', 'feedbackWarp'], stubs: [] },
+  {
+    slot: 'EF-2',
+    label: 'Distort',
+    kinds: ['displace', 'tear', 'slice', 'rgbSplit', 'edge', 'feedbackWarp'],
+    stubs: [],
+  },
   { slot: 'EF-3', label: 'Tonal', kinds: ['posterize', 'solarize', 'invert', 'grade', 'gradientMap'], stubs: [] },
   // #2038 — stipple is built: EF-4's stub list is empty, the rack holds no
   // planned kinds any more.
@@ -770,6 +790,12 @@ function buildGradientMap(params, ctx, rid, src) {
   ];
 }
 
+// #2466 — SLICER in print: the SVG path has no beat, and at rest the strips sit
+// exactly where they were, so the builder is the identity.
+function buildSlice(params, ctx, rid, src) {
+  return [{ prim: 'feOffset', attrs: { in: src, dx: 0, dy: 0 } }];
+}
+
 function buildTear(params, ctx, rid, src) {
   // Stretched noise: varies along Y (bands across the height), near-constant
   // along X. Y displacement is flattened to exactly 0 via feFuncG so the
@@ -1028,6 +1054,7 @@ const BUILDERS = {
   grade: buildGrade,
   gradientMap: buildGradientMap,
   tear: buildTear,
+  slice: buildSlice,
   grain: buildGrain,
   scanlines: buildScanlines,
   dither: buildDither,
