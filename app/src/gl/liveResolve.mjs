@@ -1,5 +1,5 @@
 /** liveResolve — FEED delay-1 + FIELD same-frame */
-import { castForLayer } from '../engine/castLive.js'; // Casting C4 (#2599) — the cast the layer deals around
+import { castForLayer, castEaseStep } from '../engine/castLive.js'; // Casting C4 (#2599) — the cast the layer deals around
 import {
   buildPlacements,
   clampCount,
@@ -1561,10 +1561,20 @@ export function createLiveResolver() {
           canvasH: H,
           hold: cacheFor(layer.id).castHold || (cacheFor(layer.id).castHold = {}),
           stamp: input.casts && typeof input.casts === 'object' ? input.casts[layer.id] : null,
+          epoch: input.castRecast ? input.castRecast.epoch : 0, // C9 (#2604) — the QUEEN's recast count
+          lockSlots: Array.isArray(input.castLocks) ? input.castLocks : null, // C9 — heroes the hand pinned
         });
         if (cast) (frameCasts || (frameCasts = {}))[layer.id] = { sig: cacheFor(layer.id).castHold.sig, cast };
+        // C9 — the BASE cast is what is stamped (above); the stage draws it eased over one beat after a QUEEN recast.
+        const stageCast = cast
+          ? castEaseStep(cacheFor(layer.id).castEase || (cacheFor(layer.id).castEase = {}), cast, {
+              sig: cacheFor(layer.id).castHold.sig,
+              recast: input.castRecast || null,
+              nowMs: input.loopTimeMs,
+            })
+          : null;
         items = buildPlacements({
-          cast,
+          cast: stageCast,
           layoutParams,
           seed,
           seedOffsets,

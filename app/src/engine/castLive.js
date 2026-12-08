@@ -13,7 +13,19 @@ export { isCastHeroKey } from './cast.js';
 const idsOf = (pool) => (Array.isArray(pool) ? pool.map((a) => a && a.id).join(',') : '');
 
 /** The signature a held cast is good for: everything castStage reads. Cheap string, compared by equality. */
-function castSignature({ layoutParams, seed, seedOffsets, activeAssets, canvasW, canvasH, count, room, hold }) {
+function castSignature({
+  layoutParams,
+  seed,
+  seedOffsets,
+  activeAssets,
+  canvasW,
+  canvasH,
+  count,
+  room,
+  hold,
+  epoch = 0,
+  lockSlots = null,
+}) {
   const lp = layoutParams || {};
   // The armed poem carries its stamps (large): it is serialised once per form object, not once per frame.
   let formSig = null;
@@ -49,8 +61,13 @@ function castSignature({ layoutParams, seed, seedOffsets, activeAssets, canvasW,
     canvasH,
     count,
     room,
+    // C9 (#2604) — appended only when a QUEEN recast or a lock stands, so a stamp from before C9 still matches.
+    ...(epoch > 0 || (lockSlots && lockSlots.length) ? [epoch, lockSlots || null] : []),
   ]);
 }
+
+/** The cast's seed for a QUEEN recast epoch: epoch 0 IS the seed (byte-identical), later epochs fold in a fixed odd constant. */
+export const castSeedFor = (seed, epoch) => (epoch > 0 ? (seed ^ Math.imul(epoch, 0x9e3779b1)) >>> 0 || 1 : seed);
 
 /**
  * The cast for one layer, or null when CAST is off / the layout is a live swarm (no stage A) / the pool has no hero.
@@ -58,6 +75,8 @@ function castSignature({ layoutParams, seed, seedOffsets, activeAssets, canvasW,
  *   castOn          the scene's CAST gate (false/absent → null: the pipeline runs exactly as it did)
  *   hold            the caller's per-layer holder `{}` — reused while the signature stands
  *   locks           heroes held from an earlier cast (C9); absent → none
+ *   epoch           C9 (#2604) — the QUEEN's recast count: a new epoch is a new cast (the seed folds it in); 0 → today
+ *   lockSlots       C9 — hero slots the hand pinned: a recast keeps those heroes (slot, asset, spot) from the standing cast
  *   stamp           C6 (#2601): the take's recorded `{ sig, cast }` for this layer. A stamp whose signature is the one the
  *                   inputs give is read verbatim and never re-derived (replay); a stamp for other inputs (a recast) is
  *                   ignored and the cast is derived afresh.
@@ -74,13 +93,30 @@ export function castForLayer({
   hold = null,
   locks = null,
   stamp = null,
+  epoch = 0,
+  lockSlots = null,
 }) {
   if (castOn !== true || !layoutParams || !Array.isArray(activeAssets)) return null;
   if (!activeAssets.some((a) => a && heroRoleOf(a) === 'hero')) return null;
   const lp = layoutParams;
   const count = Number.isFinite(lp.castCount) ? lp.castCount : CAST_COUNT_DEFAULT;
   const room = Number.isFinite(lp.castRoom) ? lp.castRoom : CAST_ROOM_DEFAULT;
-  const sig = castSignature({ layoutParams: lp, seed, seedOffsets, activeAssets, canvasW, canvasH, count, room, hold });
+  const ep = Number.isFinite(epoch) && epoch > 0 ? Math.floor(epoch) : 0;
+  const slots =
+    Array.isArray(lockSlots) && lockSlots.length ? [...lockSlots].filter((x) => typeof x === 'string').sort() : null;
+  const sig = castSignature({
+    layoutParams: lp,
+    seed,
+    seedOffsets,
+    activeAssets,
+    canvasW,
+    canvasH,
+    count,
+    room,
+    hold,
+    epoch: ep,
+    lockSlots: slots,
+  });
   if (!locks && stamp && stamp.sig === sig) {
     const stamped = sanitizeCast(stamp.cast);
     if (stamped) {
@@ -92,12 +128,15 @@ export function castForLayer({
     }
   }
   if (hold && !locks && hold.sig === sig) return hold.cast;
+  // C9 — a pinned slot keeps its hero through any recast (a press, the QUEEN): the standing cast's hero, by slot.
+  const pinned = slots && hold && hold.cast ? hold.cast.heroes.filter((h) => slots.includes(h.slot)) : null;
+  const useLocks = locks || (pinned && pinned.length ? pinned : null);
   const mirrorState = typeof lp.mirror === 'boolean' ? (lp.mirror ? 'x' : 'off') : (lp.mirror ?? 'off');
   const safeCount = caps ? clampCount(lp.count, mirrorState, caps) : lp.count;
   const points = computeGeometrySoA({
     mode: lp.mode,
     count: Math.ceil(safeCount),
-    seed,
+    seed: castSeedFor(seed, ep),
     seedOffsets,
     jitter: lp.jitter,
     density: lp.density,
@@ -120,11 +159,11 @@ export function castForLayer({
       poem: lp.fieldForm || null,
       scaleRange: Array.isArray(lp.scale) ? lp.scale : lp.scale && lp.scale.x ? lp.scale.x : null,
       symmetry: mirrorState === 'off' ? null : mirrorState,
-      seed,
+      seed: castSeedFor(seed, ep),
       seedOffsets,
       canvasW,
       canvasH,
-      locks,
+      locks: useLocks,
     }),
   );
   if (hold) {
@@ -133,4 +172,60 @@ export function castForLayer({
     hold.derived = (hold.derived || 0) + 1; // how many times this layer's cast was derived (a stamped replay derives none)
   }
   return cast;
+}
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => t * t * (3 - 2 * t);
+
+/**
+ * C9 — the swap ease (the gait-swap rule: no one-frame snap). A hero in the same slot with the same asset glides from
+ * where it stood to where it goes; a hero that is new grows in from nothing; one that left shrinks away. Zones follow the
+ * eased heroes. Pure: `t` 0..1 (smoothstepped here); 1 → `to` itself.
+ */
+export function easeCast(from, to, t) {
+  if (!to) return to;
+  if (!from || t >= 1) return to;
+  const k = smooth(Math.max(0, Math.min(1, t)));
+  const fromBySlot = new Map(from.heroes.map((h) => [h.slot, h]));
+  const heroes = to.heroes.map((h) => {
+    const f = fromBySlot.get(h.slot);
+    if (!f) return { ...h, scale: h.scale * k };
+    if (f.assetId !== h.assetId) return { ...h, scale: h.scale * k }; // the new asset grows in at its spot
+    return {
+      ...h,
+      x: lerp(f.x, h.x, k),
+      y: lerp(f.y, h.y, k),
+      scale: lerp(f.scale, h.scale, k),
+      room: lerp(f.room, h.room, k),
+    };
+  });
+  // Zones: the eased heroes' keep-outs (ordinary marks never sit under a mid-glide hero); the type zone is not a hero's glide.
+  const zones = to.zones.map((z, i) => {
+    const f = from.zones[i];
+    return f ? { x: lerp(f.x, z.x, k), y: lerp(f.y, z.y, k), r: lerp(f.r, z.r, k) } : z;
+  });
+  return { ...to, heroes, zones };
+}
+
+/**
+ * C9 — the per-layer ease state `ez` (the caller's `{}`), stepped once a frame on the BASE cast (the stamped one — the
+ * stamp never carries the eased frame, so replay re-eases from the same inputs). `recast = { epoch, beatMs }` is the QUEEN's
+ * input; a new epoch starts an ease over one beat from what was shown. Anything else that changes the cast (a press)
+ * snaps — presses recast immediately.
+ */
+export function castEaseStep(ez, base, { sig, recast = null, nowMs }) {
+  if (!ez || !base) return base;
+  const epoch = recast && Number.isFinite(recast.epoch) ? recast.epoch : 0;
+  if (ez.sig !== sig) {
+    const queenRecast = ez.sig !== undefined && epoch > (ez.epoch || 0) && recast && recast.beatMs > 0;
+    ez.from = queenRecast ? ez.shown || null : null;
+    ez.startMs = nowMs;
+    ez.ms = queenRecast ? recast.beatMs : 0;
+    ez.sig = sig;
+  }
+  ez.epoch = epoch;
+  const t = ez.ms > 0 ? (nowMs - ez.startMs) / ez.ms : 1;
+  const shown = ez.from && t < 1 ? easeCast(ez.from, base, t) : base;
+  ez.shown = shown;
+  return shown;
 }

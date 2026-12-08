@@ -1,21 +1,25 @@
-# Casting C7 (#2602) — Book → Look → Voice
+# Casting C8 (#2603) — per-chapter cast stock (data)
 
-Branch `agent2/2602-casting-c7`, stacked on `agent2/2601-casting-c6` (PR #2685).
+Branch `agent2/2603-casting-c8`, stacked on `agent2/2604-casting-c9` (PR #2687). **Do not merge until Matt says yes to the values below** (issue acceptance). Matt ruled the house default on #2603 (2026-12-07): count 1–5, room 0.2–0.6, no style lean; chapter style weight 2, Voice +1.
 
 ## What changed
-- New `data/castChapter.js` (pure): `castForChapter(chapterId)` → `{ style, countRange, roomRange }`, derived from the chapter id alone (nothing stored, so a replayed landing re-derives it). House default until C8 stock lands. `clampLookCast`, `heroStyleWeights`, `castBookLookVoice`.
-- `layoutSlice.scopedChapterLook`: the landing clamps the Look's `castCount` / `castRoom` into the landing chapter's ranges, in the same breath as `worldForChapter`. Locked dials are untouched; keys the Look does not carry are not added (no hash move). CHAOS / the opener leave no chapter, so nothing clamps.
-- Selfcheck `castChapter` (6 checks), registered in `selfcheck.manifest`.
+- `data/castChapter.js`: `CHAPTER_CAST_STOCK` — one `{ style, countRange, roomRange }` per styled Nash Book chapter. `castForChapter` deals the entry; a chapter without one (Now: no style, the whole library) deals the house default. Data only; no behaviour beyond what C7 already reads.
+- `castChapter` selfcheck: every chapter id deals a cast; entries valid against `CAST_MAX` and 0..1 room; `style` equals the chapter's own Canon style; one entry per styled chapter.
 
-## Verified
-Precedence chapter > Look > Voice, lock > all; clamping; same chapter → same cast; no/unknown chapter → null and no clamp. CAST off is untouched (no key added, no render path changed). Golden placement hash not re-blessed.
+## Choices for Matt — every value (count range · room range · style)
+| Chapter | Count | Room | Style |
+|---|---|---|---|
+| Marks | 2–6 | 0.15–0.50 | marks |
+| Engraving | 1–4 | 0.30–0.70 | engraved |
+| Bauhaus | 2–5 | 0.25–0.60 | bauhaus |
+| Swiss | 1–3 | 0.45–0.80 | swiss |
+| Op Art | 2–6 | 0.15–0.45 | op |
+| Japan | 1–3 | 0.40–0.80 | japanese |
+| Memphis | 3–8 | 0.10–0.40 | memphis |
+| Grunge | 3–9 | 0.05–0.35 | grunge |
+| Now | 1–5 | 0.20–0.60 | none (house default) |
 
-## Honest gaps
-- The Voice lean is computed (`heroStyleWeights`) but not yet consumed: `castStage` picks heroes without a style input and the pool has no per-hero style read, so wiring weights into the pick is a follow-up (needs a style on hero tiles). Nothing sets count/room from a Voice.
-- No store-level test of the landing clamp: no shipped Look carries `castCount`/`castRoom` yet, so the clamp is exercised through the pure function only.
-- No screenshots (no GL capture in the sandbox).
+Reading: Swiss / Japan tight count and high room; Memphis / Grunge wide count and little room.
 
-## Choices for Matt
-1. House chapter cast: count 1–5, room 0.2–0.6, no style lean, for every chapter until C8 (#2603) drafts per-chapter stock.
-2. Style weights: chapter style 2, each Voice style +1.
-3. Whether the Voice lean should reach `castStage`'s pick in this stack or wait for hero styles.
+## Not done
+No screenshots (no GL capture). CAST off is untouched; the golden placement hash is not re-blessed. The style lean is still not consumed by `castStage`'s pick (C7 gap).

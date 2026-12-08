@@ -25,6 +25,7 @@
  * store's setNodeCount.
  */
 
+import { getCastEpoch } from '../curator/castRecastLive.js'; // Casting C9 (#2604)
 import { beastDocFields } from '../engine/beastSettings.mjs';
 import { createLiveRenderer, accumFeedSelection } from './renderer.mjs';
 import { gaitInputStamp } from '../engine/gaitAssign.js'; // #2329: the gaits the constructs wear, stamped on the input
@@ -1271,6 +1272,12 @@ export function createLiveLoop(
       // Casting C6 (#2601) — the standing casts ({ sig, cast } by layer), recorded in the input so a take replays the cast
       // it ran with and never re-derives it. Only while CAST is on and a cast stands; a recast stamps the frame after.
       ...(s.castOn === true && castStamp ? { casts: castStamp } : {}),
+      // Casting C9 (#2604) — the QUEEN's recast epoch and the beat that eases it, and the hero slots the hand pinned. Stamped
+      // only when they stand, so a frame without them carries the older input shape; a take replays them.
+      ...(s.castOn === true && getCastEpoch() > 0 && s.beatBpm > 0
+        ? { castRecast: { epoch: getCastEpoch(), beatMs: 60000 / s.beatBpm } }
+        : {}),
+      ...(s.castOn === true && Array.isArray(s.castLocks) && s.castLocks.length ? { castLocks: s.castLocks } : {}),
       // #2329 (gait M3) — the moving gaits the constructs wear, with the tempo: stamped only while pieces may deal and
       // some gait moves, so a frame without it carries the older input shape. A take replays the stamp; nothing re-picks.
       ...(s.constructLead === true && !s.constructCollapse && gaitStampOf(s.gaitAssignments, s.beatBpm)
