@@ -7,6 +7,7 @@ import { computeGeometrySoA } from './placement.js';
 import { castStage } from './castStage.js';
 import {
   heroRoleOf,
+  heroKindOf,
   sanitizeCast,
   CAST_COUNT_DEFAULT,
   CAST_ROOM_DEFAULT,
@@ -14,6 +15,7 @@ import {
   CAST_SUPPORT_STEP,
   supportStepFor,
 } from './cast.js';
+import { mutePool } from './castHand.js';
 import { clampCount } from './buildPlacements.js';
 
 export { isCastHeroKey } from './cast.js';
@@ -34,6 +36,7 @@ function castSignature({
   epoch = 0,
   lockSlots = null,
   support = CAST_SUPPORT_STEP,
+  muted = null,
 }) {
   const lp = layoutParams || {};
   // The armed poem carries its stamps (large): it is serialised once per form object, not once per frame.
@@ -72,6 +75,7 @@ function castSignature({
     room,
     // C9 (#2604) — appended only when a QUEEN recast or a lock stands, so a stamp from before C9 still matches.
     ...(epoch > 0 || (lockSlots && lockSlots.length) ? [epoch, lockSlots || null] : []),
+    ...(muted ? ['mute', muted] : []), // C11 — only when the hand has muted something
     ...(support !== CAST_SUPPORT_STEP ? ['support', support] : []), // C10 — only when DAVIS has stepped the contrast
   ]);
 }
@@ -88,6 +92,7 @@ export const castSeedFor = (seed, epoch) => (epoch > 0 ? (seed ^ Math.imul(epoch
  *   epoch           C9 (#2604) — the QUEEN's recast count: a new epoch is a new cast (the seed folds it in); 0 → today
  *   steps           C10 (#2605) — TASTE's recorded steps `{ count, room, contrast }` (counts of steps handed to LOIS / DAVIS): the
  *                   effective count and room move by them (the signature sees that), the supporting scale by supportStepFor
+ *   mute            C11 (#2606) — the Cast list's muted kinds (`['construct', 'type', …]`): dropped from the NEXT cast
  *   lockSlots       C9 — hero slots the hand pinned: a recast keeps those heroes (slot, asset, spot) from the standing cast
  *   stamp           C6 (#2601): the take's recorded `{ sig, cast }` for this layer. A stamp whose signature is the one the
  *                   inputs give is read verbatim and never re-derived (replay); a stamp for other inputs (a recast) is
@@ -108,6 +113,7 @@ export function castForLayer({
   epoch = 0,
   lockSlots = null,
   steps = null,
+  mute = null,
 }) {
   if (castOn !== true || !layoutParams || !Array.isArray(activeAssets)) return null;
   if (!activeAssets.some((a) => a && heroRoleOf(a) === 'hero')) return null;
@@ -119,6 +125,7 @@ export function castForLayer({
     st && Number.isFinite(st.count) && st.count ? Math.min(CAST_MAX, Math.max(0, count0 + st.count)) : count0;
   const room = st && Number.isFinite(st.room) && st.room ? Math.min(1, Math.max(0, room0 + st.room)) : room0;
   const support = supportStepFor(st ? st.contrast : 0);
+  const muted = Array.isArray(mute) && mute.length ? [...mute].filter((x) => typeof x === 'string').sort() : null;
   const ep = Number.isFinite(epoch) && epoch > 0 ? Math.floor(epoch) : 0;
   const slots =
     Array.isArray(lockSlots) && lockSlots.length ? [...lockSlots].filter((x) => typeof x === 'string').sort() : null;
@@ -135,6 +142,7 @@ export function castForLayer({
     epoch: ep,
     lockSlots: slots,
     support,
+    muted,
   });
   if (!locks && stamp && stamp.sig === sig) {
     const stamped = sanitizeCast(stamp.cast);
@@ -172,10 +180,10 @@ export function castForLayer({
   const cast = sanitizeCast(
     castStage({
       points,
-      pool: activeAssets,
+      pool: muted ? mutePool(activeAssets, muted, heroKindOf) : activeAssets, // C11 — muted kinds leave the next cast
       count,
       room,
-      poem: lp.fieldForm || null,
+      poem: muted && (muted.includes('type') || muted.includes('heroes')) ? null : lp.fieldForm || null,
       scaleRange: Array.isArray(lp.scale) ? lp.scale : lp.scale && lp.scale.x ? lp.scale.x : null,
       symmetry: mirrorState === 'off' ? null : mirrorState,
       seed: castSeedFor(seed, ep),

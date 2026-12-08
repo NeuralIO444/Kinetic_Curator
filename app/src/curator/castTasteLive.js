@@ -6,12 +6,15 @@ import { createCastTaste } from './castTaste.mjs';
 import { PHRASE_BARS } from './castRecast.mjs';
 
 let taste = createCastTaste();
+let baseMarks = null; // { [layerId]: n } the ordinary marks each layer placed (the Cast list's MARKS count)
 let baseCasts = null; // the casts the last resolve stood on (by layer id) — the loop hands them in each frame
 
 /** The loop's hand-off: the BASE casts the last resolve stood on (the stamped ones, never the eased frame). */
-export const setCastBase = (casts) => {
+export const setCastBase = (casts, marks = null) => {
   baseCasts = casts || null;
+  baseMarks = marks || null;
 };
+export const getCastMarks = () => baseMarks;
 export const getCastBase = () => baseCasts;
 
 /** The steps stamp the loop puts on the input: null until something has stepped. */

@@ -392,6 +392,7 @@
             "importers": [
               "app/src/composition/PanelRegistry.js",
               "app/src/data/taxonomy.selfcheck.mjs",
+              "app/src/panels/layout/castList.selfcheck.mjs",
               "app/src/panels/layout/chiaroscuro.selfcheck.mjs",
               "app/src/panels/layout/foldInCensus.selfcheck.mjs",
               "app/src/panels/layout/layerRows.selfcheck.mjs",
@@ -779,6 +780,7 @@
             "files": [
               "app/src/panels/layout/AccumFamily.jsx",
               "app/src/panels/layout/AppearanceSliders.jsx",
+              "app/src/panels/layout/CastList.jsx",
               "app/src/panels/layout/ChapterCard.jsx",
               "app/src/panels/layout/ChiaroscuroSection.jsx",
               "app/src/panels/layout/ChipRows.jsx",
@@ -802,7 +804,7 @@
               "app/src/panels/layout/UnlockTreeSection.jsx",
               "app/src/panels/layout/VoicesShelf.jsx"
             ],
-            "fileCount": 24
+            "fileCount": 25
           },
           {
             "dir": "app/src/panels/pipeline",
@@ -842,8 +844,8 @@
             "fileCount": 9
           }
         ],
-        "subdirectoryFileCount": 73,
-        "totalJsx": 106,
+        "subdirectoryFileCount": 74,
+        "totalJsx": 107,
         "verify": {
           "selfchecks": [
             "app/src/panels/assetPool.selfcheck.mjs",
@@ -861,6 +863,7 @@
             "app/src/panels/directors/hornStrip.selfcheck.mjs",
             "app/src/panels/kernelTiles.selfcheck.mjs",
             "app/src/panels/ladderPools.selfcheck.mjs",
+            "app/src/panels/layout/castList.selfcheck.mjs",
             "app/src/panels/layout/chiaroscuro.selfcheck.mjs",
             "app/src/panels/layout/foldInCensus.selfcheck.mjs",
             "app/src/panels/layout/kineticHeat.selfcheck.mjs",

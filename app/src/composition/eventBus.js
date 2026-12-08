@@ -152,6 +152,8 @@ export const Events = {
   ASSETS_WEIGHT_CYCLE: 'assets:weightCycle',
   ASSETS_OPTION_CYCLE: 'assets:optionCycle', // #1694 S2 — cycle a record-declared tile option ({ id, key })
   ASSETS_STILL_TOGGLE: 'assets:stillToggle', // #1128
+  CAST_MUTE: 'cast:mute', // Casting C11 (#2606) — the Cast list's mute; payload is the row (a mute key)
+  CAST_LOCK: 'cast:lock', // Casting C11 — the Cast list's lock; payload is the hero slots on the row
   CAST_TOGGLE: 'cast:toggle', // Casting C1 (#2596) — the CAST gate; payload is the wanted state, or nothing to flip it
   ASSETS_WEIGHT_SET: 'assets:weightSet',
   ASSETS_CATEGORY_WEIGHT: 'assets:categoryWeight',

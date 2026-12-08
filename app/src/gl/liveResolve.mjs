@@ -490,6 +490,10 @@ export function getLastDishBirths() {
 // Casting C6 (#2601) — the casts the last resolve stood on, by layer id: { sig, cast }. The live loop stamps them on the
 // NEXT frame's input (the birth-log pattern), so a take records the cast and a replay reads it instead of re-deriving.
 let lastCasts = null;
+let lastCastMarks = null; // Casting C11 — { [layerId]: n } the ordinary marks each CAST layer placed (the Cast list's MARKS count)
+export function getLastCastMarks() {
+  return lastCastMarks;
+}
 export function getLastCasts() {
   return lastCasts;
 }
@@ -1197,6 +1201,7 @@ export function createLiveResolver() {
     // #1469 — this frame's living-motion read, published at the end of the resolve (getLastFrameMotion).
     let frameKineme = null;
     let frameWind = null;
+    let frameMarks = null;
     let frameCasts = null; // Casting C6 — this frame's casts, published at the end of the resolve (getLastCasts)
     const aliveIds = new Set();
     // #450 — every layer id present in the document, regardless of
@@ -1564,6 +1569,7 @@ export function createLiveResolver() {
           epoch: input.castRecast ? input.castRecast.epoch : 0, // C9 (#2604) — the QUEEN's recast count
           lockSlots: Array.isArray(input.castLocks) ? input.castLocks : null, // C9 — heroes the hand pinned
           steps: input.castSteps && typeof input.castSteps === 'object' ? input.castSteps : null, // C10 — TASTE's recorded steps
+          mute: Array.isArray(input.castMute) ? input.castMute : null, // C11 — the Cast list's muted kinds
         });
         if (cast) (frameCasts || (frameCasts = {}))[layer.id] = { sig: cacheFor(layer.id).castHold.sig, cast };
         // C9 — the BASE cast is what is stamped (above); the stage draws it eased over one beat after a QUEEN recast.
@@ -1652,6 +1658,8 @@ export function createLiveResolver() {
           // #1183 rift — { rift } when an FX layer above carries a tear and this layer's RIFT dial is up, else nothing.
           ...riftArgs({ layers: input.layers, layerId: layer.id, rift: layoutParams[RIFT_KEY], W, H }),
         }).items;
+        // Casting C11 (#2606) — the Cast list's MARKS count: the ordinary marks this layer placed (heroes ride h-keys, never p-keys).
+        if (cast) (frameMarks || (frameMarks = {}))[layer.id] = items.filter((i) => i && /^p\d+-/.test(i.key)).length;
 
         // Spine F (#392): Live placement warp offset pass (loop-time nt).
         // Stills/renderFinal and slowRender pin nt to the seed slice, so golden
@@ -2438,6 +2446,7 @@ export function createLiveResolver() {
     // #1923 Phase 2 slice D — publish this frame's background read beside the other frame facts.
     lastCouplingBackground = couplingBackgroundRead;
     lastCasts = frameCasts;
+    lastCastMarks = frameMarks;
     // #2568 slice 5 — the birth-beat fold steps on the FINISHED frame (it reads the placed items and
     // never writes to them): the standing gated tiles are this frame's placed items whose pool
     // record carries the figure gate. Published for the loop's contract doc, like the fluid plan.
