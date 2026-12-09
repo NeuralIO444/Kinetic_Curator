@@ -54,7 +54,7 @@
         },
         "title": "KC-1 Agent SOP",
         "opening": "How agents work on this repo. Read this before you touch anything.",
-        "lineCount": 102,
+        "lineCount": 117,
         "version": null,
         "governs": "the agent operating contract — lanes, merge rules, the publish ritual; the surface every agent reads first",
         "executableCounterpart": null,

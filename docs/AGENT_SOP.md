@@ -35,6 +35,21 @@ you build.
 - Never merge on red. Verify CI yourself with `gh pr checks` after every
   push — never report "green" from memory or someone else's word.
 - Resolve your own conflicts; re-verify CI after.
+- **Staging reports are one file per slice:** `docs/staging/<branch-slug>.md`,
+  added as a NEW file by the branch that writes it. Never a shared
+  `STAGING-REPORT.md` at the root — one shared file made every parallel
+  branch collide and cost a rebase + full CI cycle per merge (Matt's
+  speed ruling, 2026-12-09). The lost-commit proof still applies: the
+  report is committed in git, with the final `git log` / `git status`
+  output pasted into the handoff.
+- **New selfcheck suites:** register the line in `app/selfcheck.manifest`
+  at its sorted position in its group, not appended at the tail, so
+  parallel branches merge clean.
+- **The system manifest is generated, never hand-edited.** On conflict,
+  take main's copy, run `node scripts/writeSelfcheckManifest.mjs`,
+  amend. That resolution is mechanical and needs no discussion.
+- Independent slices that add no suite and touch no shared file may ride
+  in one PR when the build order allows — one CI run instead of three.
 
 ## How you report — keep the tech preamble short
 
