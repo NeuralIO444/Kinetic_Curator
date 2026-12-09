@@ -8,8 +8,10 @@
 //   · "Patterns on request" stands — no system may add the first pattern track. Nothing here deals,
 //     adds, or removes a track; this file only names and reads kinds.
 //   · All 7 modes are on the shared list now; TIDES, REWRITE, BLOCKS and PICTURE stay OUT of the
-//     deal until Matt unparks each one (PATTERN_HAND_ONLY_MODES). Existing seeds and replays deal
-//     exactly what they deal today (PATTERN_DEAL_MODES is unchanged).
+//     default KIN/CURATOR deal until Matt unparks each one (PATTERN_HAND_ONLY_MODES). That is the
+//     default deal only (PATTERN_DEAL_MODES): TIDES remains dealable through HYBRID's owned deal
+//     (HYBRID_PATTERN_MODES in curator/hybrid.mjs), and no other hand-only mode has such a path.
+//     Existing seeds and replays deal exactly what they deal today (PATTERN_DEAL_MODES is unchanged).
 //   · No TASTE/DAVIS pattern features here: pattern features join the already-untrained v5 batch
 //     in a later slice, so this file deliberately exports no numerics and nothing imports it from
 //     the taste/curator feature paths yet.
@@ -33,12 +35,20 @@ export function isPatternKind(mode) {
   return KNOWN.has(mode);
 }
 
-/** Whether KIN/CURATOR may deal `mode` today (the unchanged deal subset). */
+/**
+ * Whether the default KIN/CURATOR deal may deal `mode` today (PATTERN_DEAL_MODES, the unchanged
+ * deal subset). This is the default deal only: TIDES is not in it, yet remains dealable through
+ * HYBRID's owned deal (HYBRID_PATTERN_MODES in curator/hybrid.mjs).
+ */
 export function isDealtPatternMode(mode) {
   return DEALT.has(mode);
 }
 
-/** Whether `mode` is on the shared list but hand-only — out of the deal until Matt unparks it. */
+/**
+ * Whether `mode` is on the shared list but hand-only — out of the default KIN/CURATOR deal
+ * (PATTERN_DEAL_MODES) until Matt unparks it. Exception: TIDES, though hand-only here, remains
+ * dealable only through HYBRID's owned deal (HYBRID_PATTERN_MODES in curator/hybrid.mjs).
+ */
 export function isHandOnlyPatternMode(mode) {
   return HAND_ONLY.has(mode);
 }

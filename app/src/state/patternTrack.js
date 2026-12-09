@@ -42,9 +42,11 @@ export const PATTERN_KIND_VOCAB = PATTERN_MODES;
  */
 export const PATTERN_DEAL_MODES = Object.freeze(['QUILT', 'GLYPH', 'FIELD']);
 /**
- * #2709 (Matt, 2026-12-08): the hand-only modes — on the shared list, OUT of the deal until Matt
- * unparks each one. Derived from the two lists above so it can never drift from them: the modes in
- * the vocabulary that the deal does not carry, in vocabulary order.
+ * #2709 (Matt, 2026-12-08): the hand-only modes — on the shared list, OUT of the default KIN/CURATOR
+ * deal (PATTERN_DEAL_MODES) until Matt unparks each one. That is the default deal only: TIDES
+ * remains dealable only through HYBRID's owned deal (HYBRID_PATTERN_MODES in curator/hybrid.mjs).
+ * Derived from the two lists above so it can never drift from them: the modes in the vocabulary
+ * that the default deal does not carry, in vocabulary order.
  */
 export const PATTERN_HAND_ONLY_MODES = Object.freeze(PATTERN_MODES.filter((m) => !PATTERN_DEAL_MODES.includes(m)));
 /** Modes with no separate elements to move: one continuous field (FIELD), a fixed display of one (TIDES), a grid that grows as one picture (REWRITE), or one merged deal (BLOCKS). */
