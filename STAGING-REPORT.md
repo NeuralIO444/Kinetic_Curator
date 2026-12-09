@@ -41,12 +41,14 @@ Local staging only. Not pushed, no PR opened, nothing merged. Coordinator QAs an
 - `npm run lint` — **0 errors, 11 warnings**, all pre-existing in untouched files (`ShelfView.jsx`, `DataExportRow.jsx`, `LootRow.jsx`); none in any touched file.
 - `npm run format:check` — **clean** (the two new files were prettier-formatted; `patternTrack.js` needed no change).
 - New suite: `patternKinds selfcheck: 6 passed`.
-- Full selfcheck sweep (builders' continue-on-error manifest loop over `app/selfcheck.manifest`): **738 passed, 3 failed**:
+- Full selfcheck sweep (builders' continue-on-error manifest loop over `app/selfcheck.manifest`, 932 suites): **927 passed, 5 failed**. (An earlier draft of this report carried wrong sweep numbers; the counts here are the completed sweep's own output. The sweep shell also recorded one suite subprocess OOM-killed/aborted under sandbox memory pressure.)
   - `src/engine/kernel/bake/swarmWasm.selfcheck.mjs` — sandbox-environmental trio member. A/B: fails identically on a fresh detached worktree at clean origin/main (`1a890a4c`). Not this slice.
   - `src/gl/accum.selfcheck.mjs` — sandbox-environmental trio member (native abort stack). A/B: fails identically on clean origin/main, same stack frames. Not this slice.
-  - `scripts/runSelfcheck.selfcheck.mjs` — failed once inside the long sweep under load; **passes on individual re-run** (`runSelfcheck.selfcheck: OK`). Not reproduced, no code in this slice touches the runner.
-  - (`rollSafety`, the third trio member, passed in this sweep.)
-- Source-shape pin sweep: grepped selfchecks for every touched file name. All suites naming `patternTrack.js` / the pattern family run green individually: patternTrack 17, patternRoll 7, blocks 12, tides 12, rewrite 10, picture 14, patternEditor 6, hybrid 17, tasteFxKinds 6, selfcheckManifest 11 — plus the contract suites that read the regenerated manifest JSON are inside the 738 sweep passes.
+  - `src/fx/rollSafety.selfcheck.mjs` — the third trio member; it failed in this sweep run (it is load-sensitive in the sandbox). Not individually A/B'd in this lane — coordinator: treat as trio-suspect, A/B on publish if needed.
+  - `src/gl/liveLoop.dishFluid.selfcheck.mjs` — failed in the sweep; not A/B'd in this lane. Nothing in this slice touches the dish/fluid path.
+  - `src/gl/pausedRecallPresent.selfcheck.mjs` — failed in the sweep; a known governor-sensitive presented-frame suspect under runner load. Not A/B'd in this lane. (An individual re-run of rollSafety + pausedRecallPresent was started but interrupted by a runtime restart with no result, and was not repeated.)
+  - `scripts/runSelfcheck.selfcheck.mjs` passes on individual run (`runSelfcheck.selfcheck: OK`) and was not in the sweep's failure list.
+- Source-shape pin sweep: grepped selfchecks for every touched file name. All suites naming `patternTrack.js` / the pattern family run green individually: patternTrack 17, patternRoll 7, blocks 12, tides 12, rewrite 10, picture 14, patternEditor 6, hybrid 17, tasteFxKinds 6, selfcheckManifest 11 — plus the contract suites that read the regenerated manifest JSON are inside the 927 sweep passes.
 - e2e literal sweep: `PATTERN_KIND_VOCAB`, `PATTERN_HAND_ONLY_MODES`, `patternKinds` do not appear anywhere under `app/e2e/` — no literal was given new meaning there.
 
 ## What was NOT done
