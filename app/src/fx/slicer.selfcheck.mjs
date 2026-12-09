@@ -10,7 +10,17 @@ import {
   withSlicer,
   sliceSample,
 } from './slicer.mjs';
-import { FX_EFFECT_DEFS, FX_RACK, defaultFxParams, sanitizeFxEffects, compileFxPrimitives } from './fxFilters.js';
+import {
+  FX_EFFECT_DEFS,
+  FX_MENU_KINDS,
+  FX_RACK,
+  defaultFxParams,
+  sanitizeFxEffects,
+  compileFxPrimitives,
+  isFxLayer,
+} from './fxFilters.js';
+import { rollFxKinds, rollFxParams } from './rollSafety.js';
+import { useStore } from '../state/store.js';
 import { FX_SLICE_FS, FX_SLICE_DESCRIPTOR } from '../gl/effects/fxShaders.mjs';
 import { buildSceneContract } from '../gl/sceneContract.js';
 import { createLiveResolver, checkResolverSnapshot } from '../gl/liveResolve.mjs';
@@ -183,6 +193,20 @@ ok('no beat and reduced motion both read as rest; a document without a slicer sn
   const r = createLiveResolver();
   r.resolveLayers(frame(0, { layers: [L('lyr-a')] }));
   assert.equal(r.snapshotState().slice, undefined);
+});
+
+ok('KINETIC can deal it: in the add menu and the roll pool, with its default params', () => {
+  assert.ok(FX_MENU_KINDS.includes('slice'));
+  assert.ok(rollFxKinds(FX_MENU_KINDS).includes('slice'));
+  assert.deepEqual(rollFxParams('slice'), defaultFxParams('slice'));
+  let dealt = null;
+  for (let i = 0; i < 200 && !dealt; i++) {
+    useStore.getState().kineticRoll();
+    const fx = useStore.getState().layers.find(isFxLayer);
+    dealt = fx?.effects.find((e) => e.kind === 'slice') ?? null;
+  }
+  assert.ok(dealt, 'no roll in 200 dealt the Slicer');
+  assert.deepEqual(dealt.params, defaultFxParams('slice'));
 });
 
 console.log(`slicer selfcheck: ${n} passed`);

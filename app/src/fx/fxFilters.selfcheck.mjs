@@ -252,6 +252,7 @@ ok('#310/#704: add-menu stays curated, roster stays renderable', () => {
     'rgbSplit',
     'displace',
     'tear',
+    'slice',
     'invert',
     'halo',
     'sharpen',
