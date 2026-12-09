@@ -16,6 +16,7 @@
 import { ASSETS } from '../data/assets/index.js';
 import { normalizeLayoutParams, PARAM_SPEC } from '../data/layout-modes.js';
 import { RANDOMIZABLE_KEYS } from '../state/paramUtils.js';
+import { fxNumerics } from '../fx/fxKinds.mjs';
 
 // v2 (#762): + `num`, the continuous layout keys CURATE actually varies,
 // normalized 0–1 — the buckets alone are too coarse to tell 8 candidates apart.
@@ -25,7 +26,9 @@ import { RANDOMIZABLE_KEYS } from '../state/paramUtils.js';
 // numerics reader still indexed the legacy array shape, so scaleMid was
 // structurally 0 for every normalized recipe. Distances are not
 // comparable across v3/v4; tasteHeads trained on v3 read as stale.
-export const FEATURES_VERSION = 4;
+// v5 (#2707): num.fx_<kind> — which effects the scene carries (fx/fxKinds.mjs).
+// v4 taste files read as stale: retrain on a fresh pool.
+export const FEATURES_VERSION = 5;
 
 // The three pair params have no PARAM_SPEC range; these bounds are the dice's
 // own (state/paramUtils.js randomizeKey), so 0–1 spans what CURATE can roll.
@@ -71,7 +74,7 @@ const bucket = (v, edges, names) => {
  *   assets: the enabled cast ids; absent/null = the whole library ('all').
  * @returns {object} flat, JSON-safe, deterministic
  */
-export function recipeFeatures({ layoutParams, paletteId, assets } = {}) {
+export function recipeFeatures({ layoutParams, paletteId, assets, layers } = {}) {
   const p = normalizeLayoutParams(layoutParams && typeof layoutParams === 'object' ? layoutParams : {});
   const bodies = LIVE_MODES.has(p.mode) ? p.particleCount : p.count;
   // #1202 — scale is {x, y} now; the feature reads the X range (linked =
@@ -101,6 +104,6 @@ export function recipeFeatures({ layoutParams, paletteId, assets } = {}) {
     castCategories: cast
       ? [...new Set(cast.map((id) => CATEGORY_BY_ID.get(id) || (id.startsWith('user:') ? 'user' : 'unknown')))].sort()
       : null,
-    num: recipeNumerics(p),
+    num: { ...recipeNumerics(p), ...fxNumerics(layers) },
   };
 }

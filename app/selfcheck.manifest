@@ -195,6 +195,7 @@ node src/state/queueTransport.selfcheck.mjs
 node src/state/playUndoStage.selfcheck.mjs
 node src/state/recallWhilePaused.selfcheck.mjs
 node src/curator/recipeFeatures.selfcheck.mjs
+node src/curator/tasteFxKinds.selfcheck.mjs
 node src/curator/tasteHead.selfcheck.mjs
 node src/curator/kDealOrder.selfcheck.mjs
 node src/curator/poemFit.selfcheck.mjs

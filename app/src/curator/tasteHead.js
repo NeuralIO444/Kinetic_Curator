@@ -15,6 +15,8 @@
 // The term rule MUST match studio/curator.py `feature_terms` — both sides assert
 // app/src/curator/tasteTerms.fixture.json.
 import { recipeFeatures, FEATURES_VERSION } from './recipeFeatures.js';
+import { fxKindOfNumeric } from '../fx/fxKinds.mjs';
+import { FX_EFFECT_DEFS } from '../fx/fxFilters.js';
 import { validateChapterMemory } from './chapterMemory.mjs';
 import { decisionFeatureNames, DECISION_FEATURES_VERSION, PERSONA_DECISION_KINDS } from './decisionFeatures.mjs';
 import { validateRelationsSection } from '../personas/chemistry.mjs';
@@ -1095,9 +1097,9 @@ export function headUsable(head, experimental = false) {
 
 /** Head score for one CURATE candidate (layout params only — palette/cast are constant across a press).
  * A tree head scores a keep-probability in (0, 1); a linear head scores its raw margin, as always. */
-export function scoreLayout(head, layoutParams) {
-  if (head && head.kind === XGB_HEAD_KIND) return scoreTreeHead(head, layoutParams);
-  const f = recipeFeatures({ layoutParams });
+export function scoreLayout(head, layoutParams, layers) {
+  if (head && head.kind === XGB_HEAD_KIND) return scoreTreeHead(head, layoutParams, layers);
+  const f = recipeFeatures({ layoutParams, layers });
   let s = head.bias;
   for (const t of featureTerms(f)) s += head.terms[t] || 0;
   for (const [k, w] of Object.entries(head.num || {})) s += w * (f.num[k] ?? 0);
@@ -1151,8 +1153,8 @@ export function scoreTreeHeadWith(head, features) {
 }
 
 /** Tree-head score: sigmoid(baseScore + Σ leaf margins) — a keep-probability. */
-export function scoreTreeHead(head, layoutParams) {
-  return scoreTreeHeadWith(head, recipeFeatures({ layoutParams }));
+export function scoreTreeHead(head, layoutParams, layers) {
+  return scoreTreeHeadWith(head, recipeFeatures({ layoutParams, layers }));
 }
 
 // ─── XGBoost T3 — Davis's citable reasons (spec §6/§7.5) ───────────────────
@@ -1229,6 +1231,8 @@ function splitFact(step, names) {
   const name = names[node.f];
   if (node.op === '<') {
     const key = name.startsWith('num.') ? name.slice(4) : name;
+    const fx = fxKindOfNumeric(key); // #2707: an effect is on or off, not over a line
+    if (fx) return `${went === 'y' ? 'no ' : ''}${FX_EFFECT_DEFS[fx].label.toLowerCase()}`;
     return `${NUM_NOUNS[key] || key} ${went === 'y' ? 'under' : 'over'} ${fmtG(node.v)}`;
   }
   if (value === null || value === undefined) return `${name} unset`;
@@ -1249,9 +1253,9 @@ export const CITATION_MAX_FACTS = 3;
  * "winning tree", so the citation aggregates across every tree's taken
  * path: the strongest reasons the whole ensemble had.
  */
-export function explainTreeScore(head, layoutParams) {
+export function explainTreeScore(head, layoutParams, layers) {
   if (!head || head.kind !== XGB_HEAD_KIND) return null;
-  const f = recipeFeatures({ layoutParams });
+  const f = recipeFeatures({ layoutParams, layers });
   let margin = head.baseScore;
   const best = new Map(); // feature name -> { feature, gain, fragment }
   for (const t of head.trees) {
@@ -1346,11 +1350,12 @@ export function makeMlxCurator(taste, { experimental = false } = {}) {
     name: 'mlx',
     experimental: !(head.fidelity >= HEAD_MIN_FIDELITY), // steering below the bar: every readout must say so
     status: () => 'active',
-    pick(candidates) {
+    // #2707 — `layers` is the standing stack: the same effects ride every candidate of a press.
+    pick(candidates, _draw, { layers } = {}) {
       let best = -1,
         bestScore = -Infinity;
       candidates.forEach((c, i) => {
-        const s = scoreLayout(head, c);
+        const s = scoreLayout(head, c, layers);
         if (s > bestScore) {
           bestScore = s;
           best = i;
@@ -1359,7 +1364,7 @@ export function makeMlxCurator(taste, { experimental = false } = {}) {
       // T3: a tree head's pick carries its citation (the winner's own tree
       // paths, as a clause) for the hint to quote. A linear head cites
       // nothing — the recorded citation clears, exactly today's silence.
-      const ex = best >= 0 ? explainTreeScore(head, candidates[best]) : null;
+      const ex = best >= 0 ? explainTreeScore(head, candidates[best], layers) : null;
       lastDavisCitation = ex ? ex.clause : null;
       return best;
     },
@@ -1500,7 +1505,7 @@ export function tasteAgreement({ keeps = [], passes = [] } = {}, taste) {
         unscored += 1;
         continue;
       }
-      scores.push(scoreLayout(head, lp));
+      scores.push(scoreLayout(head, lp, row.recipe.fxLayers));
     }
     return { scores, unscored };
   };

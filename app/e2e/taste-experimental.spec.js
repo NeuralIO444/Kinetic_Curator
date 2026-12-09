@@ -5,7 +5,9 @@ import { test, expect } from '@playwright/test';
 const THIN = {
   kind: 'kc-taste',
   version: 1,
-  featuresVersion: 4,
+  // Must track the current TASTE features version (v5 since #2707) — importTaste refuses older files whole.
+  // This spec tests the fidelity rule, not the version gate.
+  featuresVersion: 5,
   model: 'm',
   dims: 1152,
   trainedAt: '2026-10-08T00:00:00Z',

@@ -2,6 +2,7 @@
 // Pure so a selfcheck covers it without the panel.
 import { normalizeSeedOffsets } from '../engine/kernel/rng.js';
 import { recipeFeatures } from '../curator/recipeFeatures.js';
+import { sceneFxLayers } from '../fx/fxKinds.mjs';
 import { sanitizeKeepContext } from '../curator/keepContext.js';
 
 /**
@@ -23,7 +24,10 @@ function hitRow(f) {
     // #719 — the kept cast; legacy keeps omit it (hits_bridge then keeps the project's own).
     ...(Array.isArray(f.config?.assets) && f.config.assets.length ? { assets: [...f.config.assets] } : {}),
     // #719 — named features, the same function studio sidecars use for the pool.
+    // #2707 — the keep's own effects, so a re-render of this hit carries them too.
+    fxLayers: sceneFxLayers(f.stack?.l),
     features: recipeFeatures({
+      layers: f.stack?.l,
       layoutParams: f.config?.layout,
       paletteId: f.config?.palette?.id,
       assets: f.config?.assets,

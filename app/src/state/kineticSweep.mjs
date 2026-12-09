@@ -220,11 +220,12 @@ export function curatorPass(state, curator, rng, pick, { heat = 0 } = {}) {
     }
     candidates.push(rp);
   }
-  let { index } = pick(candidates, curator, rng, { refine: true });
+  const opts = { refine: true, layers: state.layers }; // #2707: taste sees the standing effects
+  let { index } = pick(candidates, curator, rng, opts);
   const hot = heat >= KINETIC_CHAOS_HEAT;
   if (hot && !(index > 0) && candidates.length > 1) {
     // the keep is not on the table at this heat: weigh the nudges alone
-    const sub = pick(candidates.slice(1), curator, rng, { refine: true });
+    const sub = pick(candidates.slice(1), curator, rng, opts);
     index = (Number.isInteger(sub?.index) && sub.index >= 0 && sub.index < candidates.length - 1 ? sub.index : 0) + 1;
   }
   if (!(index > 0)) return { layoutParams: null, moves: [], index: Math.max(0, index | 0) };

@@ -77,7 +77,7 @@ export function pickCurated(
   candidates,
   curator,
   rng = null,
-  { refine = false, reads = null, anchor = null, temperature, chapterId = null } = {},
+  { refine = false, reads = null, anchor = null, temperature, chapterId = null, layers } = {},
 ) {
   // Audit fix 3f — no Math.random default (the 3a contract): a
   // missing/non-function rng rolls 0, so the fallback deals candidate 0
@@ -103,7 +103,7 @@ export function pickCurated(
   const chapterFeel = chapterSettings(chapterId)?.feel ?? null;
   let idx;
   try {
-    idx = curator.pick(candidates, draw, { chapterFeel });
+    idx = curator.pick(candidates, draw, { chapterFeel, layers });
   } catch {
     idx = -1;
   }

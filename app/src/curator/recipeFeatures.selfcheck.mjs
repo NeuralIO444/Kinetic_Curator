@@ -1,6 +1,7 @@
 // node src/curator/recipeFeatures.selfcheck.mjs — #719 named keep/pass features.
 import assert from 'node:assert';
 import { recipeFeatures, FEATURES_VERSION } from './recipeFeatures.js';
+import { FX_KIND_VOCAB } from '../fx/fxKinds.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 
 const KEYS = [
@@ -83,7 +84,7 @@ assert.deepStrictEqual(h.castCategories, ['unknown', 'user']);
   const n = recipeFeatures({
     layoutParams: { count: 10, density: 100, scale: [0.1, 0.1], rotate: [-180, 180], alpha: [0, 0] },
   }).num;
-  assert.strictEqual(Object.keys(n).length, 18, 'one number per RANDOMIZABLE_KEY');
+  assert.strictEqual(Object.keys(n).length, 18 + FX_KIND_VOCAB.length, 'one per RANDOMIZABLE_KEY, one per effect kind');
   assert.strictEqual(n.count, 0, 'min → 0');
   assert.strictEqual(n.density, 1, 'max → 1');
   assert.strictEqual(n.scaleMid, 0, 'scale pair at the 0.1 floor → 0 (the floor, not a dead axis)');
@@ -92,7 +93,7 @@ assert.deepStrictEqual(h.castCategories, ['unknown', 'user']);
     assert.ok(Number.isFinite(v) && v >= 0 && v <= 1, 'hostile input stays in 0–1');
   }
   assert.deepStrictEqual(Object.keys(n), Object.keys(recipeFeatures().num), 'stable key order');
-  assert.strictEqual(FEATURES_VERSION, 4);
+  assert.strictEqual(FEATURES_VERSION, 5);
 }
 
 // v4 (#1545): scaleMid reads the real {x, y} scale — the X pair, the

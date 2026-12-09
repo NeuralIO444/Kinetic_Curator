@@ -20,7 +20,7 @@
  *   mean-head or a different quantile can be re-derived without re-measuring.
  *
  * Features are whatever src/hooks/costHead.mjs `costFeatures()` produces for
- * the row's doc + canvas + probes (recipeFeatures v4 + mech. estimates +
+ * the row's doc + canvas + probes (recipeFeatures v5, effects left out + mech. estimates +
  * probe. descriptors). This module does not invent features.
  */
 

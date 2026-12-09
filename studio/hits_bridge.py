@@ -128,6 +128,8 @@ def ledger_row_to_hit(row: dict) -> dict:
         hit["seedOffsets"] = r["seedOffsets"]
     if isinstance(r.get("assets"), list) and r["assets"]:
         hit["assets"] = r["assets"]
+    if isinstance(r.get("fxLayers"), list):
+        hit["fxLayers"] = r["fxLayers"]
     return hit
 
 
@@ -223,6 +225,16 @@ def write_hit_project(hits_export: dict, hit: dict, out_path: Path) -> None:
     # project's own pool rather than invent one.
     if isinstance(hit.get("assets"), list) and hit["assets"]:
         base["enabledAssets"] = {str(a): True for a in hit["assets"]}
+    # #2707 — a keep renders with its own effects, never the base project's. A row
+    # from before this carries none, so it renders (and featurizes) without any.
+    stack = [l for l in base.get("layers") or [] if l.get("type") != "fx"]
+    fx = hit.get("fxLayers") if isinstance(hit.get("fxLayers"), list) else []
+    if stack:
+        base["layers"] = stack + fx
+    elif fx:
+        base["layers"] = [{"id": "__single", "type": "content", "visible": True}] + fx
+    else:
+        base.pop("layers", None)
     base.setdefault("version", 1)
     out_path.write_text(json.dumps(base, indent=2))
 
@@ -356,6 +368,15 @@ def cmd_selfcheck(_a=None) -> None:
         assert json.loads(out.read_text())["enabledAssets"] == {"xsh01": True, "xsh07": True}, "hit cast rides into the render project"
         write_hit_project({"project": {"enabledAssets": {"a": True}}}, {"seed": 5}, out)
         assert json.loads(out.read_text())["enabledAssets"] == {"a": True}, "legacy hit keeps the project's cast"
+        # #2707 — a keep renders with its own effects, never the base project's.
+        base = {"project": {"layers": [{"id": "a", "type": "content"}, {"id": "b", "type": "fx"}]}}
+        mine = [{"id": "c", "type": "fx"}]
+        write_hit_project(base, {"seed": 5, "fxLayers": mine}, out)
+        assert [l["id"] for l in json.loads(out.read_text())["layers"]] == ["a", "c"]
+        write_hit_project(base, {"seed": 5}, out)
+        assert [l["id"] for l in json.loads(out.read_text())["layers"]] == ["a"]
+        write_hit_project({}, {"seed": 5, "fxLayers": mine}, out)
+        assert [l["id"] for l in json.loads(out.read_text())["layers"]] == ["__single", "c"]
         # #719 — features come from sidecars; pre-#719 sidecars are skipped, not invented
         pool = Path(d) / "pool"
         pool.mkdir()

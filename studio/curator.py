@@ -274,7 +274,8 @@ def describe_term(term: str) -> str:
 def describe_head(head: dict, n: int = 5) -> str:
     """Human summary of a distilled head: what it leans toward and away from."""
     items = [(w, describe_term(t)) for t, w in (head.get("terms") or {}).items()]
-    items += [(w, _NUM_WORDS.get(k, f"more {k}")) for k, w in (head.get("num") or {}).items()]
+    items += [(w, _NUM_WORDS.get(k, f"{k[3:]} effect" if k.startswith("fx_") else f"more {k}"))
+              for k, w in (head.get("num") or {}).items()]
     items = [x for x in items if abs(x[0]) > 1e-9]
     if not items:
         return "no clear lean (the head learned nothing distinguishable)"

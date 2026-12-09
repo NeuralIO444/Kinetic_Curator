@@ -68,7 +68,7 @@ for (const scene of COST_CORPUS) {
   for (const [k, v] of Object.entries(f.num)) assert.ok(Number.isFinite(v), `${scene.id}: num.${k} finite`);
   for (const [k, v] of Object.entries(f.mech)) assert.ok(Number.isFinite(v), `${scene.id}: mech.${k} finite`);
   assert.deepStrictEqual(f.probe, probes, `${scene.id}: probe bag rides through verbatim`);
-  assert.strictEqual(f.v, 4, `${scene.id}: recipeFeatures v4`);
+  assert.strictEqual(f.v, 5, `${scene.id}: recipeFeatures v5`);
 }
 
 // — dataset validation: a well-formed artifact passes; broken ones don't —
