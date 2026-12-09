@@ -52,6 +52,8 @@ export const FX_PARAM_STOPS = {
   'displace.warp': { stops: [0, 15, 35, 60] },
   'tear.bands': { stops: [2, 18, 36, 60] },
   'tear.amount': { stops: [0, 12, 24, 40] },
+  'slice.slices': { stops: [2, 12, 24, 48] }, // a setting: stops ascend from the floor
+  'slice.range': { stops: [0, 60, 120, 200] },
   'rgbSplit.dx': { stops: [0, 3, 10, 24] },
   'feedbackWarp.amount': { stops: [0, 0.3, 0.6, 1] },
   // EF-3 · Tonal

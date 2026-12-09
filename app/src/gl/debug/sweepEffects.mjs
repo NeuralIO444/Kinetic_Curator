@@ -538,6 +538,20 @@ export const SWEEP_EFFECTS = [
     ],
   },
   {
+    ...templateEffectDef('slice'), // #2466
+    cases: [
+      C('defaults at rest → no-op', { slices: 12, range: 60 }, { noop: true }),
+      C('horizontal at peak', { slices: 12, range: 60, level: 1, phase: 0.25 }),
+      C('vertical at peak', { slices: 12, range: 60, axis: 1, level: 1, phase: 0.25 }),
+      C(
+        'grid reorder max',
+        { slices: 48, range: 200, axis: 2, reorder: true, level: 1, phase: 0.6, hit: 3 },
+        { costly: true },
+      ),
+      H('hostile zero slices', { slices: 0, range: 60, level: 1 }),
+    ],
+  },
+  {
     ...templateEffectDef('tear'),
     cases: [
       C('defaults', { bands: 18, amount: 12 }),

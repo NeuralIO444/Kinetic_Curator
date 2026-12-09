@@ -36,6 +36,7 @@ export const FX_KIND_TO_COST_ID = {
   riso: 'fx/riso', // #2008 — the overprint finish's registered tier (gl/effects/fxShaders.mjs)
   displace: 'fx/displace',
   tear: 'fx/tear',
+  slice: 'fx/slice', // #2466
   solarize: 'fx/solarize',
   edge: 'fx/edge',
   halo: 'fx/halo',

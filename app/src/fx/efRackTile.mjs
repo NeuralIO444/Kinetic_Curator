@@ -17,6 +17,7 @@ export const KIND_FACE = {
   haze: { abbr: 'HAZ', word: 'haze' },
   displace: { abbr: 'WRP', word: 'warp' },
   tear: { abbr: 'TEAR', word: 'tear' },
+  slice: { abbr: 'SLC', word: 'SLICER' },
   rgbSplit: { abbr: 'SPL', word: 'split' },
   edge: { abbr: 'EDG', word: 'edge' },
   posterize: { abbr: 'PST', word: 'post' },

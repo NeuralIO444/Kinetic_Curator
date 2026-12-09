@@ -1195,6 +1195,8 @@ export const STYLE_LOOKS = [
   {
     id: 'block-tear',
     name: 'BLOCK TEAR',
+    // #2466 — this Look's SLICER constants (read only while a Slicer is on the FX stratum).
+    slicer: { slices: 8, range: 70, orientation: 'grid', reorder: true },
     group: 'pixel',
     desc: 'The codec torn open — hard square blocks on the grid, shoved out of line to the edges. Pair with COMPRESSION.',
     categories: ['stamps', 'dots'],

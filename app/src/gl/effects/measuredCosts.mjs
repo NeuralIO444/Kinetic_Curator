@@ -92,6 +92,9 @@ export const MEASURED_COSTS = {
   // `npm run measure-costs` on a real GPU.
   'fx/stipple': { ms: 0.3, method: 'estimate', draws: 90 },
   'fx/solarize': { ms: 0.3, method: 'wall', draws: 90 },
+  // #2466 — added by hand, an estimate: one remapped texture read (fx/tear's
+  // class). Re-bless with `npm run measure-costs` on a real GPU.
+  'fx/slice': { ms: 0.3, method: 'estimate', draws: 90 },
   'fx/tear': { ms: 0.3, method: 'wall', draws: 90 },
   // #740 — added by hand from a `measure-costs` run (software GL, wall clock). The pair is
   // within timer quantization (~0.03 ms), so it shows NO FXAA cost signal; re-run

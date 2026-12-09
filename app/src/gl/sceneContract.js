@@ -23,6 +23,7 @@
 
 import { sanitizeFxEffects, FX_EFFECT_KINDS } from '../fx/fxFilters.js';
 import { withGradientStops } from '../fx/gradientMap.mjs'; // #2443 — resolve the gradient map's per-Look stops into the chain
+import { withSlicer } from '../fx/slicer.mjs'; // #2466
 import { contractDistort, distortError } from './itemDistort.mjs'; // #2010 P3: the shared distortion channel
 import { sanitizeMathEffects, MATH_OP_KINDS, mathTrackWetCeiling } from '../fx/mathFilters.js';
 import { sanitizeStratumRotation } from '../state/stratumRotation.js'; // #2038 — per-stratum rotation detents
@@ -647,7 +648,12 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         // stops (per-Look recipe constants, attached here so the take
         // records the exact stops it renders with; a no-op for every
         // other kind, so contracts without the item stay byte-identical).
-        fx: withGradientStops(sanitizeFxEffects(rl.layer?.effects), doc.layoutParams?.composition), // top-down, #185 order preserved
+        // #2466 — a slice step likewise gets the Look's constants and this frame's drive (rl.slice).
+        fx: withSlicer(
+          withGradientStops(sanitizeFxEffects(rl.layer?.effects), doc.layoutParams?.composition),
+          doc.layoutParams?.composition,
+          rl.slice,
+        ), // top-down, #185 order preserved
         matte: sanitizeMatte(rl.layer?.matte),
         // #2038 — rotation detent, carried only while non-zero (the
         // wrap carries it too; this is the layer's own record of it).

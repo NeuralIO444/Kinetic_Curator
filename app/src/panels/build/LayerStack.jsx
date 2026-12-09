@@ -29,6 +29,7 @@ import { isMathLayer, mathTrackHitsHard, wetDisplay } from '../../fx/mathFilters
 import { MathEffectEditor } from './MathEffectEditor.jsx';
 import { rackSlotForKind } from '../../fx/fxTrack.js';
 import { MAX_LAYERS } from '../../state/projectNormalize.js';
+import { sliceConstantsForComposition } from '../../fx/slicer.mjs'; // #2466
 import { efTileFace } from '../../fx/efRackTile.mjs';
 import {
   displayLayerName,
@@ -183,6 +184,7 @@ function EfTile({ slot, kind, onBypass, children }) {
 // #716 — TX-6 tile; #1046 — header strip, no glyph, nothing but controls below.
 function FxEffectEditor({ layer, fxOrdinal }) {
   const [pick, setPick] = useState(null);
+  const { state } = useApp((s) => ({ composition: s.layoutParams?.composition }));
   const effects = layer.effects || [];
   const addable = availableFxKinds(effects);
   const effectiveKind = addable.includes(pick) ? pick : (addable[0] ?? null);
@@ -233,6 +235,24 @@ function FxEffectEditor({ layer, fxOrdinal }) {
                 </div>
               );
             })}
+            {/* #2466 — an effect's named starter settings, one tap each. */}
+            {def.presets?.map((preset) => (
+              <button
+                type="button"
+                className="chip-btn act"
+                key={preset.name}
+                onClick={() =>
+                  Object.entries(preset.params).forEach(([key, value]) =>
+                    emit(Events.FX_EFFECT_SET_PARAM, { layerId: layer.id, index: idx, key, value }),
+                  )
+                }
+              >
+                {preset.name}
+              </button>
+            ))}
+            {fx.kind === 'slice' && sliceConstantsForComposition(state.composition) && (
+              <div className="fx-note">this Look sets the cut</div>
+            )}
             {/* An effect with almost nothing to set says so plainly, never a void. */}
             {paramCount <= 1 && <div className="fx-note">{paramCount === 0 ? 'no controls' : 'no other controls'}</div>}
           </EfTile>
