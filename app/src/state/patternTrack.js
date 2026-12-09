@@ -28,11 +28,27 @@ import { PICTURE_DEFAULT_DENSITY, PICTURE_DEFAULT_MIX } from '../pattern/picture
 
 export const PATTERN_MODES = Object.freeze(['QUILT', 'GLYPH', 'FIELD', 'TIDES', 'REWRITE', 'BLOCKS', 'PICTURE']);
 /**
+ * #2709: the one pattern-kind vocabulary every system reads (pattern/patternKinds.mjs is the shared
+ * surface built on it), in the same style as the FX vocabulary (fx/fxKinds.mjs FX_KIND_VOCAB). It is
+ * every mode the instrument knows — all 7, hand-only ones included — not only the dealt menu: a
+ * performer can pick the others by hand, and a scene that carries one carries it. This is the same
+ * frozen list as PATTERN_MODES, not a copy.
+ */
+export const PATTERN_KIND_VOCAB = PATTERN_MODES;
+/**
  * The modes KIN and CURATOR deal from (patternRoll). TIDES (#1797), BLOCKS (#1798), REWRITE (#1823) and PICTURE (#1795) are picked by hand only
  * for now: they are parked library work, and leaving them out of the deal keeps every existing seeded deal
  * (and replay) dealing what it always did.
  */
 export const PATTERN_DEAL_MODES = Object.freeze(['QUILT', 'GLYPH', 'FIELD']);
+/**
+ * #2709 (Matt, 2026-12-08): the hand-only modes — on the shared list, OUT of the default KIN/CURATOR
+ * deal (PATTERN_DEAL_MODES) until Matt unparks each one. That is the default deal only: TIDES
+ * remains dealable only through HYBRID's owned deal (HYBRID_PATTERN_MODES in curator/hybrid.mjs).
+ * Derived from the two lists above so it can never drift from them: the modes in the vocabulary
+ * that the default deal does not carry, in vocabulary order.
+ */
+export const PATTERN_HAND_ONLY_MODES = Object.freeze(PATTERN_MODES.filter((m) => !PATTERN_DEAL_MODES.includes(m)));
 /** Modes with no separate elements to move: one continuous field (FIELD), a fixed display of one (TIDES), a grid that grows as one picture (REWRITE), or one merged deal (BLOCKS). */
 export const PATTERN_FIELD_LIKE = Object.freeze(['FIELD', 'TIDES', 'REWRITE', 'BLOCKS']);
 /**
