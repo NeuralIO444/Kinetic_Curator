@@ -290,7 +290,7 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
     'styleTerms is exactly what the term rule makes of the stamp',
   );
   // …and the trained head's feature vector is untouched (no silent FEATURES_VERSION bump — see tasteStyle.js)
-  assert.equal(FEATURES_VERSION, 4);
+  assert.equal(FEATURES_VERSION, 5);
   assert.ok(!('style' in recipeFeatures({ layoutParams: { composition: opLook } })));
 }
 

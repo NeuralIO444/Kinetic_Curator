@@ -1,28 +1,32 @@
-# STAGING REPORT — #2416: colour targeting by tag (review lane: stage-visible)
+# STAGING REPORT — #2707 slice 1: shared FX-kinds list, TASTE sees effects (features v5)
 
-Branch `agent2/2416-colour-targeting`, off main `bec42e9`.
+Branch `agent2/2707-fx-kinds-taste`, off main `b45872d`. Refs #2707 (no `Closes`: the CURATOR half is banked).
 
-Closes #2416
-
-## Ruling change (Matt, 2026-12-08: "tags")
-The ruled unit was the mark family. The library's families are source packs (`organic-geo` holds the blobs and the geometric crosses), so the unit is now the mark's authored tag (`asset.tags`). Everything else stands.
+## Read first: the cost of the bump
+A v4 `taste.json` is now **refused whole**, including every section it carries (Lois, persona, queen timing, voice, K-deal, poem fit). Until a retrain on a fresh pool, the persona curator chooses. Cost accepted in the ruling.
 
 ## What it does
-- A Look may declare `colorTargets: [{ slot, tag }]`. Hard both ways: bound slots deal only onto marks with the tag, and those marks draw only from them. Both inks obey (fill and accent).
-- Holds through the still deal, cast heroes, palette-breath, the live swarm and the baked swarm.
-- Only colour changes: no random draws, so positions, asset picks, scale and rotation are as before. Deterministic from Look + pool + palette.
-- Looks without the field are untouched. A binding is dormant when no mark in the pool has its tag.
-- RASTER declares `blob` on slots 1 and 5 (the green slots of the #2408 Neo-Swiss build).
+- `fx/fxKinds.mjs` is the one list: every kind in `FX_EFFECT_DEFS` (19), not only the dealt menu. It reads a scene's visible FX layers.
+- TASTE features gain `num.fx_<kind>` (0 or 1). Linear and tree heads can both weigh them.
+- Keeps-ledger rows and HITS rows now carry the scene's effects. The pool rig and render sidecars featurize them.
+- `hits_bridge.py` re-renders a keep with its own effects, never the base project's.
+- A trained curator scores each CURATE candidate with the standing effects. A tree head's reason can read "slicer" / "no slicer".
+- Persona-head and cost-head feature lists are unchanged.
 
-States: `docs/research/colour-targeting-2416/before-after.png` (the running app, headless, the #2408 Neo-Swiss recipe, main vs this branch).
+## Retraining
+- Render a **fresh** pool. Old sidecars are v4, and pool renders are reused by seed.
+- Ledger rows written before this carry no effects, so they re-render without any, even if the keep had them.
+- The Slicer sits at rest in stills: TASTE can learn that a scene carries it, but not from how it moves.
 
-## Choices for Matt
-1. **Blobs go flat.** Slots 1 and 5 are the same green in that recipe, so a blob's fill and accent match and its inner dots and rings disappear (visible in the capture). To get them back: bind `blob` to a dark slot as well, or let a bound mark's accent use any slot.
-2. RASTER is the only declaring Look. With a blob in its pool, RASTER now keeps slots 1 and 5 for blobs under any palette.
-3. The tag is the authored one: `blob` = 8 marks. The broader normalized vocabulary would add petals, pods and drops.
-4. Creature figure ink, word-form ink and mixed dish pigment keep their own colour laws.
+## For Matt
+1. **A new effect now means another features bump and retrain.** That follows the rule in `recipeFeatures.js`, and `tasteFxKinds.selfcheck.mjs` pins the list so it cannot happen silently. The alternative is to let new effect keys in without a bump.
+2. For the banked CURATOR question: only a retrained head gets effect weights. The persona scorers use hand-set weights and have none.
 
 ## Verified
-- `engine/colorTargets.selfcheck.mjs`: 9 checks, including the live resolver in grid and swarm.
-- Canon re-pin in three suites: only RASTER changed, only by `colorTargets` (stripping it gives the old hashes).
-- `npm run selfcheck` exit 0 with the browser hidden (see the #2466 report). Lint 0 errors (11 warnings). `format:check` clean. Build OK.
+- `curator/tasteFxKinds.selfcheck.mjs`: 6 checks, kinds present vs absent, including a curator pick that flips with the Slicer standing.
+- `hits_bridge.py selfcheck` OK with new cases. Pool rig, head manifest, persona rows, nightly and xgb head suites OK.
+- Re-pins: the gate-closed equivalence fixture differs only in the version stamp (the check now restores both stamps and matches the old baseline).
+- `npm run selfcheck` exit 0 with the browser hidden, as in earlier batches. Lint 0 errors (11 warnings). `format:check` clean. Build OK.
+- **Not mine:** `studio/curator.py selfcheck` fails at `_selfcheck_taste_train` (chapter memory kind) with and without this change.
+
+No stage capture: nothing on the stage changes while no v5 taste file is loaded.

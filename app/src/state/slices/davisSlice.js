@@ -1298,7 +1298,9 @@ export const createDavisSlice = (set) => {
         const taste = getTaste();
         const head = taste?.head ?? null;
         const scoreOf =
-          head && headUsable(head, experimentalOn()) ? (keep) => scoreLayout(head, keep?.config?.layout ?? {}) : null;
+          head && headUsable(head, experimentalOn())
+            ? (keep) => scoreLayout(head, keep?.config?.layout ?? {}, keep?.stack?.l)
+            : null;
         const tableLabel = `${state.shelfPrefsSource === 'file' ? 'preferences.json' : 'shipped defaults'} · ${tableName(prefs)}`;
         // #1591 — the deal reads the whole shelf: disk keeps compete at
         // full weight (their records in hand), and the anchor's partiality

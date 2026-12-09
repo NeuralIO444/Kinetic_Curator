@@ -1,7 +1,8 @@
 // node src/curator/personaAdjustGateEquivalence.selfcheck.mjs
 // #2362 slice 2 — the gate-closed equivalence proof, in the tree.
 // THE CLAIM (re-scoped 2026-12-08): with the per-persona adjust gate closed, the probed outputs match main before
-// slice 2 (ff61da93), except the action record's version stamp, which slice 3 raised from 1 to 2.
+// slice 2 (ff61da93), except two version stamps: the action record's (slice 3, 1 to 2) and the taste file's
+// features version (#2707, 4 to 5).
 //   1. the gate is closed for both personas on the probe's taste, and the ranker hands back rules order
 //   2. the probe is not vacuous: every path it names produced something
 //   3. the probe's output is byte-identical to the pinned fixture
@@ -56,7 +57,9 @@ ok('probe output is byte-identical to the pinned fixture');
 const atBaseline = JSON.parse(pinned);
 assert.equal(atBaseline.actions.version, 2, "slice 3's record version");
 atBaseline.actions.version = 1;
+assert.equal(atBaseline.validate.taste.featuresVersion, 5, "#2707's feature version");
+atBaseline.validate.taste.featuresVersion = 4;
 assert.equal(createHash('sha256').update(serializeProbe(atBaseline)).digest('hex'), BASELINE_SHA256);
-ok('apart from the record version, the fixture equals the output at ff61da93');
+ok('apart from the two version stamps, the fixture equals the output at ff61da93');
 
 console.log(`personaAdjustGateEquivalence: ${checks} checks passed`);

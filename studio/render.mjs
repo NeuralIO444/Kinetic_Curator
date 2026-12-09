@@ -552,6 +552,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       // #719 — named features of what the active layer rendered (topLevelSource):
       // the same function the app's ↓ HITS rows use, so keeps and passes agree.
       features: recipeFeatures({
+        layers: doc.layers,
         layoutParams: doc.layoutParams,
         paletteId: doc.paletteId,
         assets: doc.enabledAssets ? Object.keys(doc.enabledAssets).filter((k) => doc.enabledAssets[k]) : null,

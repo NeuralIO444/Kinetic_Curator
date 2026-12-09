@@ -4,7 +4,7 @@
   "taste": {
    "kind": "kc-taste",
    "version": 1,
-   "featuresVersion": 4,
+   "featuresVersion": 5,
    "model": "fixture",
    "dims": 0,
    "trainedAt": "",

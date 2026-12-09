@@ -196,7 +196,7 @@ const firstLookOf = (style) => look(canonStyle(style).looks[0]);
   // the CURATE press passes the standing chapter (the one line in the store)
   assert.match(
     readFileSync(join(here, '..', '..', 'state', 'slices', 'layoutSlice.js'), 'utf8'),
-    /pickCurated\(candidates, curator, rng, \{\s*refine: refining,\s*chapterId: state\.kineticChapterId,?\s*\}\)/,
+    /pickCurated\(candidates, curator, rng, \{\s*refine: refining,\s*chapterId: state\.kineticChapterId,\s*layers: state\.layers,?\s*\}\)/,
   );
 }
 

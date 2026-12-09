@@ -16,6 +16,7 @@
 import { normalizeSeedOffsets } from '../engine/kernel/rng.js';
 import { sanitizeNotchContext, isNotchContext } from '../state/chapterNarrow.mjs';
 import { sanitizeKeepContext } from './keepContext.js';
+import { sceneFxLayers } from '../fx/fxKinds.mjs';
 import { sanitizeProvenance, isProvenance } from './provenance.mjs';
 import { sanitizeStyleContext, isStyleContext } from './tasteStyle.js';
 import { isTauriRuntime } from '../platform/desktop.mjs'; // one desktop check for the whole app
@@ -68,6 +69,7 @@ export function ledgerRow(rec, projectRef) {
       paletteId: typeof paletteId === 'string' && paletteId ? paletteId : null,
       ...(isPlainObject(rec.seedOffsets) ? { seedOffsets: normalizeSeedOffsets(rec.seedOffsets) } : {}),
       ...(Array.isArray(assets) && assets.length ? { assets: [...assets] } : {}),
+      fxLayers: sceneFxLayers(rec.stack?.l), // #2707 — [] is a scene with no effects
     },
     timestamp: rec.timestamp,
     keepContext: sanitizeKeepContext(rec.context) ?? null,

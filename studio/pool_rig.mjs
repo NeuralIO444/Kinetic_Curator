@@ -62,7 +62,7 @@ for (let i = 1; i <= COUNT; i++) {
     writeFileSync(join(OUT, name), png(r.width, r.height, new Uint8Array(r.pixels.buffer, r.pixels.byteOffset, r.pixels.byteLength)));
   }
   const enabled = s.enabledAssets ? Object.keys(s.enabledAssets).filter((k) => s.enabledAssets[k]) : null;
-  features[name] = recipeFeatures({ layoutParams: s.layoutParams, paletteId: s.paletteId, assets: enabled });
+  features[name] = recipeFeatures({ layoutParams: s.layoutParams, paletteId: s.paletteId, assets: enabled, layers: s.layers });
   recipes[name] = doc;
   if (i % 40 === 0) console.log(`  ${i}/${COUNT} (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
 }
