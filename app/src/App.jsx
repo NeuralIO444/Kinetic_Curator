@@ -45,6 +45,8 @@ import { DEBUG_AGE } from './gl/ageLive.mjs';
 import { TrailGridReadout } from './curator/TrailGridReadout.jsx'; // #1808 slice 1: ?debug=trailgrid only
 import { DEBUG_TRAILGRID } from './gl/trailGridLive.mjs';
 import { TrailReadout } from './curator/TrailReadout.jsx'; // #1807: ?debug=stats only
+import { PerfReadout } from './curator/PerfReadout.jsx'; // #1719: ?perf=1 only
+import { PERF_CAPTURE } from './gl/perfLive.mjs';
 import { DEBUG_STATS, requestStats, setStatsGovernor } from './gl/statsLive.mjs'; // #1807: the buffer statistics' wire
 import { getWetModeLine } from './gl/wetLive.mjs'; // #1841: the wet field's shed-line wire
 import { createTrailSampler } from './curator/trailStats.js'; // #1807: the show block's trail reader
@@ -888,6 +890,7 @@ function AppInner() {
       {DEBUG_AGE && <AgeReadout />}
       {DEBUG_TRAILGRID && <TrailGridReadout />}
       {DEBUG_STATS && <TrailReadout />}
+      {PERF_CAPTURE && <PerfReadout />}
       <footer className="footer-bar">
         <span className="footer-build">
           KINETIC_CURATOR v{APP_VERSION} · {KERNEL_VERSION} · build{' '}

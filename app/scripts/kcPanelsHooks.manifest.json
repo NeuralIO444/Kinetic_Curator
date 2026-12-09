@@ -1231,16 +1231,21 @@
           {
             "name": "__KC_GPU_CULTURE",
             "files": [
-              "app/src/gl/liveLoop.mjs"
+              "app/src/gl/liveLoop.mjs",
+              "app/src/gl/perfLive.mjs",
+              "app/src/gl/perfLive.selfcheck.mjs"
             ],
             "liveReaders": [
-              "app/src/gl/liveLoop.mjs"
+              "app/src/gl/liveLoop.mjs",
+              "app/src/gl/perfLive.mjs"
             ],
             "appWriters": [
               "app/src/gl/liveLoop.mjs"
             ],
             "stringNamedIn": [],
-            "selfcheckFiles": [],
+            "selfcheckFiles": [
+              "app/src/gl/perfLive.selfcheck.mjs"
+            ],
             "e2eFiles": [],
             "devSwitchRow": null,
             "class": "app-written flag"
@@ -1248,16 +1253,21 @@
           {
             "name": "__KC_GPU_FLUID",
             "files": [
-              "app/src/gl/liveLoop.mjs"
+              "app/src/gl/liveLoop.mjs",
+              "app/src/gl/perfLive.mjs",
+              "app/src/gl/perfLive.selfcheck.mjs"
             ],
             "liveReaders": [
-              "app/src/gl/liveLoop.mjs"
+              "app/src/gl/liveLoop.mjs",
+              "app/src/gl/perfLive.mjs"
             ],
             "appWriters": [
               "app/src/gl/liveLoop.mjs"
             ],
             "stringNamedIn": [],
-            "selfcheckFiles": [],
+            "selfcheckFiles": [
+              "app/src/gl/perfLive.selfcheck.mjs"
+            ],
             "e2eFiles": [],
             "devSwitchRow": null,
             "class": "app-written flag"
@@ -1584,6 +1594,7 @@
             "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs",
             "app/src/gl/pausedRecallPresent.selfcheck.mjs",
             "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
+            "app/src/gl/perfLive.selfcheck.mjs",
             "app/src/gl/quadLean.selfcheck.mjs",
             "app/src/personas/band.selfcheck.mjs",
             "app/src/personas/devSwitches.selfcheck.mjs",

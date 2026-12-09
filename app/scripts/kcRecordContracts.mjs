@@ -164,7 +164,7 @@ export const RECORD_GROUPS = [
   },
   {
     id: 'tooling-and-logs',
-    families: ['kc-agent-stress', 'kc-agent-stress-baseline', 'kc-governor-event-log', 'kc-native-error-log'],
+    families: ['kc-agent-stress', 'kc-agent-stress-baseline', 'kc-governor-event-log', 'kc-native-error-log', 'kc-perf-capture'],
   },
 ];
 
