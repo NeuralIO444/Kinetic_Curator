@@ -24,7 +24,7 @@ import { ASSETS, ASSETS_CONSTRUCTS } from '../data/assets/index.js';
 import { ASSETS_LETTERS } from '../data/assets/assets-letterforms.js'; // #2150: the caps/digits pack
 import { SOLO_TEXT_STAMP_IDS } from '../data/assets/assets-stamp-radial.js'; // #2150: the bare <text> letter/number stamps
 import { PIXEL_LETTER_ANATOMY_IDS } from '../data/assets/assets-pixel-glyphs.js'; // #2150 (Q4): the letter-anatomy emblems
-import { isCreatureTile } from '../engine/creatureTileId.js'; // #1850
+import { isWetlabTile } from '../engine/creatureTileId.js'; // #1850 (#2709: creature or beast)
 import { assetDescriptor, libraryTraits } from '../data/assetDescriptor.js'; // #1944
 import { resolveKit, kitsById } from '../data/kits.js'; // #1944
 import { mkRng } from '../engine/prng.js'; // #1944
@@ -77,7 +77,7 @@ function sampleWithout(rng, arr, k) {
 export function dealableRecords(assets, customAssets = []) {
   // #1850 — a wet-lab creature tile is a pool citizen like the creature citizen: placed when the artist turns it on,
   // never dealt by a pool. Judged by what the record IS (category + source), never by its id.
-  const imports = (customAssets || []).filter((a) => !isCreatureTile(a));
+  const imports = (customAssets || []).filter((a) => !isWetlabTile(a)); // #2709: creature and beast tiles
   return assetRecords([...(assets || []), ...imports]).filter((r) => !NEVER_DEALT.includes(r.id));
 }
 

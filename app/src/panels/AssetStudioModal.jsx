@@ -715,7 +715,7 @@ export function AssetStudioModal({ seedSvg = '', seedId = '', onClose }) {
                 title="Which family the saved asset lands in."
                 onChange={(e) => setCategory(e.target.value)}
               >
-                {ALL_CATEGORIES.map((c) => (
+                {ALL_CATEGORIES.filter((c) => c !== 'beast').map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

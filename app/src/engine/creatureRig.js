@@ -35,6 +35,7 @@ import { traceMarks } from './beastTrace.js'; // #1868 S5b — the dish writing
 import { COMPOSITION_PRESETS } from '../data/presets.js'; // #2568 slice 1 — the LOOK deck the figure gate validates against
 import { libraryTraits } from '../data/assetDescriptor.js'; // the baked traits of the library
 import { KINEMES, KINEME_STACKS } from '../data/kinemes.js'; // #2119 §2 — a bone's kineme source must name a real library id
+import { isWetlabTile } from './creatureTileId.js'; // #2709 — a creature or a beast tile
 import { isCastHeroKey } from './cast.js'; // Casting C4 (#2599) — a cast hero is never scaled twice
 import { bonePullDelta } from './dishFluidPull.mjs'; // #2178 — the ferrofluid's pull read (stage-space); this module owns the tile transform that converts it to rig terms
 
@@ -1094,7 +1095,7 @@ export function expandCreatureInstances(
   const heroScale = figureStage ? heroFactorOf(figureHeroScale) : 1; // #2568 slice 6 — stage only; the miniature never grows
   const rigOf = (id) => {
     const rec = overlayById.get(id);
-    return rec && rec.category === 'creature' && rec.source === 'wetlab' ? sanitizeRig(rec.rig) : null;
+    return isWetlabTile(rec) ? sanitizeRig(rec.rig) : null; // #2709: a creature or a beast tile
   };
   // #2119 §11 ruling 7 — under the collapsed rung a mobile leaves the stage ENTIRELY: no hub remains. A creature
   // or a beast keeps its body (the unexpanded tile, below), so only mobile tiles are dropped here; with no mobile
@@ -1126,16 +1127,12 @@ export function expandCreatureInstances(
   };
   const figLookOf = (id) => {
     const rec = overlayById.get(id);
-    return rec && rec.category === 'creature' && rec.source === 'wetlab' && figTreeRigOf(id)
-      ? sanitizeFigureLook(rec.look)
-      : null;
+    return isWetlabTile(rec) && figTreeRigOf(id) ? sanitizeFigureLook(rec.look) : null;
   };
   // #2568 slice 4 — the ornament count channel, read off the tile entry exactly like the gate beside it
   const figOrnamentOf = (id) => {
     const rec = overlayById.get(id);
-    return rec && rec.category === 'creature' && rec.source === 'wetlab' && figTreeRigOf(id)
-      ? sanitizeFigureOrnament(rec.ornament)
-      : null;
+    return isWetlabTile(rec) && figTreeRigOf(id) ? sanitizeFigureOrnament(rec.ornament) : null;
   };
   const figPaletteOf = (it) => {
     if (figurePalettes && typeof figurePalettes.get === 'function') {

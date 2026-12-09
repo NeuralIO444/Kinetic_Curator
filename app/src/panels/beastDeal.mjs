@@ -8,6 +8,7 @@ import { press as kineticPress, nextScope, sanitizeScope } from '../deal/kinetic
 import { funnel } from '../deal/curatorEngine.mjs';
 import { beastAdapter, beastKey, BEAST_SCOPES, BEAST_DEFAULT_SCOPE } from '../deal/beastAdapter.mjs';
 import { isBeastTileId } from '../engine/beastTile.js';
+import { isWetlabTile } from '../engine/creatureTileId.js';
 import { poseLinkage } from '../engine/beastRig.js';
 import { sanitizeRig } from '../engine/creatureRig.js';
 import { CUR_CAPS, sanitizeCurCap, sanitizePress } from './wetLabDeal.mjs';
@@ -33,7 +34,7 @@ export const nextBeastScope = (scope) => nextScope(beastAdapter, scope);
 export function poolBeasts(customAssets) {
   const out = [];
   for (const a of customAssets || []) {
-    if (!a || !isBeastTileId(a.id) || a.category !== 'creature' || a.source !== 'wetlab') continue;
+    if (!a || !isBeastTileId(a.id) || !isWetlabTile(a)) continue; // #2709
     const rig = sanitizeRig(a.rig);
     if (rig && rig.linkage && rig.linkage.measures) out.push({ id: a.id, measures: rig.linkage.measures });
   }

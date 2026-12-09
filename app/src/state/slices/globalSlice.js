@@ -49,6 +49,8 @@ import {
   creatureTile,
   creatureTileId,
   isCreatureTile,
+  isWetlabTile,
+  WETLAB_TILE_CATEGORIES,
   recordIdOfTile,
   skeletonFounder,
   withCultivation,
@@ -1057,7 +1059,7 @@ export const createGlobalSlice = (set, get) => ({
     set((state) => {
       const src = findAsset(id, sanitizeOverlay(state.customAssets));
       if (!src) return {};
-      if (isCreatureTile(src)) return { ingestError: CREATURE_TILE_LOCKED }; // #1850
+      if (isWetlabTile(src)) return { ingestError: CREATURE_TILE_LOCKED }; // #1850 (#2709: a beast tile too)
       const result = duplicateIntoOverlay(src, state.customAssets);
       if (!result.ok) return { ingestError: result.hint || result.error };
       // #1434 — a duplicate is a new arrival: it inherits its source's
@@ -1131,7 +1133,7 @@ export const createGlobalSlice = (set, get) => ({
 
   renameCustomAsset: (id, name) =>
     set((state) => {
-      if (isCreatureTile((state.customAssets || []).find((a) => a && a.id === id)))
+      if (isWetlabTile((state.customAssets || []).find((a) => a && a.id === id)))
         return { ingestError: CREATURE_TILE_LOCKED }; // #1850
       const result = renameOverlayAsset(id, name, state.customAssets);
       if (!result.ok) return { ingestError: result.hint || result.error };
@@ -1161,7 +1163,7 @@ export const createGlobalSlice = (set, get) => ({
 
   replaceCustomAsset: (id, svg) =>
     set((state) => {
-      if (isCreatureTile((state.customAssets || []).find((a) => a && a.id === id)))
+      if (isWetlabTile((state.customAssets || []).find((a) => a && a.id === id)))
         return { ingestError: CREATURE_TILE_LOCKED }; // #1850
       const result = replaceOverlayAsset(id, svg, state.customAssets);
       if (!result.ok) return { ingestError: result.hint || result.error };
@@ -1415,7 +1417,7 @@ export const createGlobalSlice = (set, get) => ({
       const bodyAsset = bodyOf(rec.body);
       const legalBodies = [
         ...[...ASSETS, ...cleanOverlay]
-          .filter((a) => a && a.category !== 'creature' && typeof a.id === 'string')
+          .filter((a) => a && !WETLAB_TILE_CATEGORIES.includes(a.category) && typeof a.id === 'string')
           .map((a) => a.id),
         // a construct the artist banked is a lawful body too (spec §14)
         ...(state.constructRecords || []).map((r) => r && constructTileId(r.id)).filter(Boolean),

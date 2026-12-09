@@ -5,6 +5,7 @@ import { sanitizeRegionKinemes } from '../data/regionKinemes.js';
 import { sanitizeRig, sanitizeKin, sanitizeFigureLook, sanitizeFigureOrnament } from '../engine/creatureRig.js';
 import { sanitizeAssetTags } from '../data/assetFacets.js';
 import { sanitizeTraits } from './assetTraits.js';
+import { BEAST_CATEGORY, isBeastTileId, isWetlabTile } from '../engine/creatureTileId.js';
 
 export const OVERLAY_CAP = 32;
 
@@ -59,13 +60,21 @@ export function sanitizeOverlay(list) {
     // regions with the resolver's sanitizer, never passed through raw.
     // Written only when set, like the mattes above.
     const regionKinemes = sanitizeRegionKinemes(raw.regionKinemes, regions);
+    // #2709 — a beast tile is its own category. A legacy one (minted as "creature", with a "creature" tag) is moved
+    // over here, at the door every saved, loaded and replayed tile passes; nothing else in it changes.
+    const legacyBeast = raw.source === 'wetlab' && raw.category === 'creature' && isBeastTileId(id);
+    const tile = {
+      category: legacyBeast ? BEAST_CATEGORY : raw.category || 'fragments',
+      source: raw.source || 'overlay',
+    };
+    const tags = cleanRawTags(raw.tags);
     out.push({
       id,
-      category: raw.category || 'fragments',
+      category: tile.category,
       weight: raw.weight || 'medium',
-      tags: cleanRawTags(raw.tags),
+      tags: legacyBeast && Array.isArray(tags) ? tags.filter((t) => t !== 'creature') : tags,
       compound: !!raw.compound,
-      source: raw.source || 'overlay',
+      source: tile.source,
       svg: String(raw.svg),
       ...(gradient ? { gradient } : {}),
       ...(regions.length ? { regions } : {}),
@@ -75,21 +84,15 @@ export function sanitizeOverlay(list) {
       ...((traits) => (traits ? { traits } : {}))(sanitizeTraits(raw.traits)),
       ...((tagEdits) => (tagEdits ? { tagEdits } : {}))(sanitizeAssetTags(raw.tagEdits)),
       // #1851 — a wet-lab creature tile's invisible bones, re-validated here like every field (never passed through raw)
-      ...((rig) => (rig ? { rig } : {}))(
-        raw.category === 'creature' && raw.source === 'wetlab' ? sanitizeRig(raw.rig) : null,
-      ),
+      ...((rig) => (rig ? { rig } : {}))(isWetlabTile(tile) ? sanitizeRig(raw.rig) : null),
       // #1947 — a creature tile's family (the founder its skeleton descends from), re-validated like every field
-      ...((kin) => (kin ? { kin } : {}))(
-        raw.category === 'creature' && raw.source === 'wetlab' ? sanitizeKin(raw.kin) : null,
-      ),
+      ...((kin) => (kin ? { kin } : {}))(isWetlabTile(tile) ? sanitizeKin(raw.kin) : null),
       // #2568 slice 1 — a creature tile's LOOK gene (the figure gate), re-validated like every field
-      ...((look) => (look ? { look } : {}))(
-        raw.category === 'creature' && raw.source === 'wetlab' ? sanitizeFigureLook(raw.look) : null,
-      ),
+      ...((look) => (look ? { look } : {}))(isWetlabTile(tile) ? sanitizeFigureLook(raw.look) : null),
       // #2568 slice 4 — a creature tile's ornament count (the figure gate's genome channel), re-validated
       // like every field: a bounded non-negative integer, written only when set
       ...((ornament) => (ornament != null ? { ornament } : {}))(
-        raw.category === 'creature' && raw.source === 'wetlab' ? sanitizeFigureOrnament(raw.ornament) : null,
+        isWetlabTile(tile) ? sanitizeFigureOrnament(raw.ornament) : null,
       ),
     });
   }

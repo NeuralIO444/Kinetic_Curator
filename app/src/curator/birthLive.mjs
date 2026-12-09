@@ -16,7 +16,7 @@
 import { ASSETS } from '../data/assets/index.js';
 import { NEVER_DEALT } from '../state/rollPool.mjs';
 import { autoAttachPoints } from '../engine/autoAttach.js';
-import { creatureTileId, isCreatureTile } from '../engine/creatureTileId.js';
+import { creatureTileId, isWetlabTile } from '../engine/creatureTileId.js';
 import { birthFingerprint, deriveBirthHand } from '../engine/kineticBirths.mjs';
 
 const byIdAsc = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -53,7 +53,7 @@ export function birthPopulation(state) {
   if (lookId && voiceId) {
     const attach = (state && state.assetAttach) || {};
     const poolAssets = [...assetsById.values()]
-      .filter((a) => enabled[a.id] && !isCreatureTile(a) && !NEVER_DEALT.includes(a.id))
+      .filter((a) => enabled[a.id] && !isWetlabTile(a) && !NEVER_DEALT.includes(a.id))
       .sort(byIdAsc);
     for (const a of poolAssets) {
       const edited = attach[a.id];
