@@ -253,7 +253,7 @@ export function AssetPoolPanel() {
             >
               USER <span className="cat-chip-count">{overlayCount}</span>
             </button>
-            {ALL_CATEGORIES.filter((c) => c !== 'construct' || catCounts[c]).map((c) => (
+            {ALL_CATEGORIES.filter((c) => (c !== 'construct' && c !== 'beast') || catCounts[c]).map((c) => (
               <button
                 key={c}
                 className={`cat-chip ${catFilter === c ? 'active' : ''}`}

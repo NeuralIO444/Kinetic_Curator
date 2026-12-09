@@ -11,13 +11,13 @@ import { sanitizeMeasures } from './beastBuilder.js';
 import { isStillborn } from './jansenSolver.js';
 import { poseLinkage } from './beastRig.js';
 import { mkRng } from './prng.js';
+import { BEAST_CATEGORY, isBeastTileId } from './creatureTileId.js';
 
 /** How far a dealt bar strays from the wild type (± this fraction of its range, capped at the range). */
 export const BEAST_STRAY = 0.12;
 /** Attempts to find a feasible animal before the wild type stands in (the Jansen basin is narrow; most strays live). */
 export const BEAST_TRIES = 40;
-const BEAST_ID_RE = /^user:beast-[0-9a-f]{8}$/;
-export const isBeastTileId = (id) => typeof id === 'string' && BEAST_ID_RE.test(id);
+export { isBeastTileId }; // #2709 — defined beside the creature tile id (engine/creatureTileId.js)
 
 function hash32(str) {
   let h = 2166136261;
@@ -68,9 +68,9 @@ export function beastTile(measures) {
   const key = JSON.stringify(m);
   return {
     id: `user:beast-${hash32(key).toString(16).padStart(8, '0')}`,
-    category: 'creature',
+    category: BEAST_CATEGORY, // #2709 — a beast is not a creature
     weight: 'medium',
-    tags: ['creature', 'wetlab', 'beast'],
+    tags: ['wetlab', 'beast'],
     compound: true,
     source: 'wetlab',
     svg,

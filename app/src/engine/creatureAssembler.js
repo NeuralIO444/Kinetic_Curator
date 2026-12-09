@@ -765,7 +765,14 @@ export function sanitizeCreatureRecords(raw) {
 // from the stage's own shapes and moved by Lois's gait (Matt, 2026-10-29: the stage overrides the creature's own
 // Look / Voice; the references stay in the genome for breeding).
 
-export { creatureTileId, isCreatureTileId, recordIdOfTile, isCreatureTile } from './creatureTileId.js';
+export {
+  creatureTileId,
+  isCreatureTileId,
+  recordIdOfTile,
+  isCreatureTile,
+  isWetlabTile,
+  WETLAB_TILE_CATEGORIES,
+} from './creatureTileId.js';
 
 // #1851: the drawing and the bones live in engine/creatureRig.js. Re-exported here so callers keep one import.
 export { TILE_BODY_SCALE, creatureTileSvg, buildRig } from './creatureRig.js';

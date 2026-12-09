@@ -39,7 +39,8 @@ import { CreatureCultivate } from '../components/CreatureCultivate.jsx'; // #187
 import { cultivationNote } from '../components/cultivate.model.mjs'; // #2488 — the chip press derives the note it writes
 import { CreatureMiniature } from '../components/CreatureMiniature.jsx'; // #1872 — the stage is this, scaled up (#2034)
 import { lineageTree } from '../components/lineageTree.model.mjs'; // #2030 — a tile's generation is derived, never stored
-import { sanitizeRig } from '../engine/creatureRig.js'; // #1872 — a beast row's linkage, read for its cultivate panel
+import { sanitizeRig } from '../engine/creatureRig.js';
+import { WETLAB_TILE_CATEGORIES } from '../engine/creatureTileId.js'; // #2709 // #1872 — a beast row's linkage, read for its cultivate panel
 import { assemblyWarnings, keptFromWarnings, roleSetStrands } from '../components/strandBank.model.mjs'; // #1871
 import { beastRows } from './beastReadoutLogic.mjs'; // #1868 — the signature readout
 import { shapeCard, facetOptions, filterParents, kitBody, previewDeal, headNoOpNote } from './wetLabLogic.mjs';
@@ -346,7 +347,10 @@ export function WetLab({ assetId, onClose }) {
   // the stage's placed shapes, as the part preview reads them — the cultivate miniature (#1872) deals its
   // parts from the same pile, through the same contract expansion
   const stageIds = Object.keys(enabledAssets || {}).filter(
-    (id) => enabledAssets[id] && id !== 'creature' && assets.some((a) => a.id === id && a.category !== 'creature'),
+    (id) =>
+      enabledAssets[id] &&
+      id !== 'creature' &&
+      assets.some((a) => a.id === id && !WETLAB_TILE_CATEGORIES.includes(a.category)),
   );
   // #2304 — in the lab, Davis deals parts from the stage plus every banked construct and every kept shape (spec §14.3)
   const partIds = ladderPartIds({ stageIds, constructTileIds: ladderTiles.map((t) => t.id), shelf: shapeShelf });
@@ -1237,7 +1241,7 @@ export function WetLab({ assetId, onClose }) {
                   record={selRecord}
                   donors={(allRecords || []).filter((r) => r.id !== selRecord.id)}
                   legalBodies={assets
-                    .filter((a) => a.category !== 'creature' && !GLYPH_BODY_IDS.has(a.id))
+                    .filter((a) => !WETLAB_TILE_CATEGORIES.includes(a.category) && !GLYPH_BODY_IDS.has(a.id))
                     .map((a) => a.id)}
                   hasBodyPoints={assets.some((a) => a.id === selRecord.body)}
                   bodyStyle={selBodyAsset ? assetStyle(selBodyAsset) : null} // #2341 — the material deck

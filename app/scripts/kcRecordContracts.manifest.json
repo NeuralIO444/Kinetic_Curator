@@ -452,6 +452,8 @@
           "creatureTileId",
           "isCreatureTileId",
           "isCreatureTile",
+          "isWetlabTile",
+          "WETLAB_TILE_CATEGORIES",
           "TILE_BODY_SCALE",
           "creatureTileSvg",
           "skeletonFounder",

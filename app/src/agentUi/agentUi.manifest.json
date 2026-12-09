@@ -11257,6 +11257,7 @@
               "fragments",
               "scanlines",
               "creature",
+              "beast",
               "construct"
             ],
             "description": "the actuation value, in the units the control's channel emits"

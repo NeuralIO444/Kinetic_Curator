@@ -38,6 +38,7 @@ import { canonGaits } from '../data/canon/gaits.js';
 import { assetStyle } from '../data/assetStyle.js';
 import { BEAST_BARS } from './beastBuilder.js';
 import { BEAM_ID } from './beastRig.js';
+import { isWetlabTile } from './creatureTileId.js';
 
 /**
  * The Canon style a wearer is picked from where its own drawing names none — the CULTURE dish's taste calls, kept one
@@ -52,7 +53,7 @@ const r3 = (n) => Math.round(n * 1000) / 1000;
 
 /** 'creature' | 'beast' for a wet-lab pool tile that wears a gait on the live stage, else null (a mobile included). */
 export function creatureGaitKind(rec) {
-  if (!isObj(rec) || rec.category !== 'creature' || rec.source !== 'wetlab' || !isObj(rec.rig)) return null;
+  if (!isObj(rec) || !isWetlabTile(rec) || !isObj(rec.rig)) return null; // #2709: a creature or a beast tile
   if (isObj(rec.rig.linkage)) return 'beast';
   if (rec.rig.figure === 'mobile') return null;
   return Array.isArray(rec.rig.bones) && rec.rig.bones.length ? 'creature' : null;

@@ -36,7 +36,8 @@ const S = () => useStore.getState();
 const m0 = dealBeastMeasures(7, 0);
 const tile = beastTile(m0);
 {
-  assert.ok(isBeastTileId(tile.id) && tile.category === 'creature' && tile.source === 'wetlab');
+  assert.ok(isBeastTileId(tile.id) && tile.category === 'beast' && tile.source === 'wetlab'); // #2709
+  assert.ok(!tile.tags.includes('creature'), '#2709: a beast tile carries no creature tag');
   const [clean] = sanitizeOverlay([tile]);
   assert.ok(clean, 'passes the overlay door');
   assert.equal(clean.rig.linkage.measures.legCount, m0.legCount, 'the linkage survives the door');

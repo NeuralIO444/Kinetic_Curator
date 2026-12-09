@@ -5,6 +5,7 @@
 // visible against the relative's ovoid, plus the relative's id and the measured distance. Pure.
 
 import { sanitizeRig } from '../engine/creatureRig.js';
+import { isWetlabTile } from '../engine/creatureTileId.js';
 import { footSignature, signatureDistance, signaturePath, kinship } from '../engine/beastTrails.js';
 
 const CACHE = new Map(); // measures JSON -> signature (or null)
@@ -24,7 +25,7 @@ const sigOf = (measures) => {
 export function beastRows(customAssets, box = { w: 132, h: 72 }) {
   const beasts = [];
   for (const a of customAssets || []) {
-    if (!a || a.category !== 'creature' || a.source !== 'wetlab') continue;
+    if (!isWetlabTile(a)) continue; // #2709: a beast tile is its own category now (a legacy one still reads)
     const rig = sanitizeRig(a.rig); // a beast is a wet-lab creature tile whose rig carries a linkage
     const sig = rig && rig.linkage ? sigOf(rig.linkage.measures) : null;
     if (sig) beasts.push({ id: a.id, m: rig.linkage.measures, sig });
