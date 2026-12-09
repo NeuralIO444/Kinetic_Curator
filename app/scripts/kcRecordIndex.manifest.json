@@ -144,6 +144,12 @@
         ]
       },
       {
+        "id": "kc-perf-capture",
+        "versions": [
+          1
+        ]
+      },
+      {
         "id": "kc-performance",
         "versions": [
           4
@@ -790,6 +796,23 @@
           "app/src/panels/pipeline/DataExportRow.jsx",
           "app/src/state/bundle.js",
           "app/src/state/slices/lookLibrarySlice.js"
+        ]
+      },
+      {
+        "schema": "kc-perf-capture/1",
+        "name": "kc-perf-capture",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/gl/perfLive.mjs",
+          "how": "const"
+        },
+        "validator": null,
+        "validatorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "selfchecks": [
+          "app/src/gl/perfLive.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/gl/perfLive.mjs"
         ]
       },
       {

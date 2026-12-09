@@ -126,13 +126,15 @@
           "kc-agent-stress",
           "kc-agent-stress-baseline",
           "kc-governor-event-log",
-          "kc-native-error-log"
+          "kc-native-error-log",
+          "kc-perf-capture"
         ],
         "records": [
           "kc-agent-stress-baseline/1",
           "kc-agent-stress/1",
           "kc-governor-event-log/1",
-          "kc-native-error-log/1"
+          "kc-native-error-log/1",
+          "kc-perf-capture/1"
         ]
       }
     ],
@@ -1993,6 +1995,70 @@
           "app/src/panels/pipeline/DataExportRow.jsx",
           "app/src/state/bundle.js",
           "app/src/state/slices/lookLibrarySlice.js"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-perf-capture/1",
+        "name": "kc-perf-capture",
+        "version": 1,
+        "group": "tooling-and-logs",
+        "definingModule": {
+          "module": "app/src/gl/perfLive.mjs",
+          "how": "const"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "flags",
+            "governorEvents",
+            "schema",
+            "startedAt",
+            "windowSecs"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/gl/perfLive.mjs"
+            }
+          ]
+        },
+        "query": [
+          {
+            "source": {
+              "module": "app/src/gl/perfLive.mjs",
+              "export": "getPerfCapture"
+            },
+            "params": []
+          }
+        ],
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "PERF_SCHEMA",
+          "PERF_CAPTURE",
+          "perfWindowSecs",
+          "summarizeGaps",
+          "perfFlagStates",
+          "governorEventsSince",
+          "startPerfCapture"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/gl/perfLive.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/gl/perfLive.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/gl/perfLive.mjs"
         ],
         "dataFiles": []
       },
