@@ -49,6 +49,7 @@ import { getQualityCaps, particleCapsFor } from '../data/quality.js';
 import { shapeMixWeights, liveShapeLevels } from '../data/voices.js';
 import { getAssetCost } from '../assets/cost.js';
 import { isFxLayer } from '../fx/fxFilters.js';
+import { resolveColorTargets, targetSlot, targetAccent } from '../engine/colorTargets.mjs'; // #2416
 import { createSliceState, stepSlice } from '../fx/slicer.mjs'; // #2466
 import { isMathLayer } from '../fx/mathFilters.js';
 import { stratumRotationOf, rotateItems, rotateFields } from '../state/stratumRotation.js'; // #2038 — per-stratum rotation detents
@@ -981,20 +982,35 @@ export function createLiveResolver() {
       // nothing.
       if (ctx.handPress) applyHandPress(st.system, ctx.handPress, ctx.dtSec);
     }
+    // #2416 — the Look's slot↔tag bindings for the swarm's marks (null for Looks that declare none).
+    const colorTargets = resolveColorTargets(
+      getPreset(ctx.layoutParams.composition),
+      ctx.activeAssets,
+      ctx.palette.swatches?.length || 0,
+    );
     let items = st.system.getItems(ctx.activeAssets).map((item) => {
       const swatches = ctx.palette.swatches || [];
       // #287 — grazers are stamped in the palette bg: the ACCUM
       // over-composite then erases beneath them (the deposit/erode loop).
       // The tint is stable per asset, so the atlas bakes the bg combo once.
       const bg = ctx.palette.bg;
-      const accent = item.graze ? bg : swatches[(swatches.indexOf(item.color) + 3) % swatches.length] || swatches[0];
+      // Only a colour still on its dealt slot is re-aimed; mixed pigment is earned, not dealt.
+      const dealtColor =
+        colorTargets && item.color === swatches[item.colorSlot]
+          ? swatches[targetSlot(colorTargets, item.asset?.id, item.colorSlot)]
+          : item.color;
+      const accent = item.graze
+        ? bg
+        : colorTargets
+          ? targetAccent(colorTargets, item.asset?.id, swatches, swatches.indexOf(dealtColor))
+          : swatches[(swatches.indexOf(dealtColor) + 3) % swatches.length] || swatches[0];
       const u = Number.isFinite(item.u) ? Math.min(1, Math.max(0, item.u)) : 0;
       const uScale = item.role === 'wing' ? 1 + u * 0.18 : 1;
       return {
         ...item,
         assetId: item.asset?.id,
         accent,
-        color: item.graze ? bg : item.color,
+        color: item.graze ? bg : dealtColor,
         scale: item.scale * ctx.scaleMul * uScale,
         // #451 — pre-breath scale, carried through the same multipliers as
         // the live scale so it stays comparable; used only as the overlap

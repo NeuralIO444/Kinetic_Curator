@@ -29,6 +29,7 @@
 // now run identical, seeded physics, so a bake at step N matches what the
 // live loop would show after N steps from the same seed.
 
+import { targetSlot, targetAccent } from '../../colorTargets.mjs'; // #2416
 import { ParticleSystem } from '../../particles.js';
 import {
   ensureSwarmWasm,
@@ -203,12 +204,22 @@ export function bakeSwarmItems(opts) {
     // got the wrong accent. The swarm system threads colorSlot through
     // getItems; the indexOf fallback only covers foreign items that never
     // rode through it.
-    const slot = Number.isInteger(item.colorSlot) ? item.colorSlot : swatches.indexOf(item.color);
+    let slot = Number.isInteger(item.colorSlot) ? item.colorSlot : swatches.indexOf(item.color);
+    let dealtColor = item.color;
+    // #2416 — only a colour still on its dealt slot is re-aimed; mixed pigment is earned, not dealt.
+    if (opts.colorTargets && item.color === swatches[slot]) {
+      slot = targetSlot(opts.colorTargets, item.asset?.id, slot);
+      dealtColor = swatches[slot];
+    }
     return {
       ...item,
       assetId: item.asset?.id,
-      accent: item.graze ? bg : swatches[(slot + ACCENT_OFFSET) % swatches.length] || swatches[0],
-      color: item.graze ? bg : item.color,
+      accent: item.graze
+        ? bg
+        : opts.colorTargets
+          ? targetAccent(opts.colorTargets, item.asset?.id, swatches, slot)
+          : swatches[(slot + ACCENT_OFFSET) % swatches.length] || swatches[0],
+      color: item.graze ? bg : dealtColor,
     };
   });
 }
