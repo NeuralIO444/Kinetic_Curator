@@ -665,6 +665,7 @@ node src/pattern/patternRender.selfcheck.mjs
 node src/pattern/rasterFast.selfcheck.mjs
 node src/pattern/patternKinds.selfcheck.mjs
 node src/engine/creatureKinds.selfcheck.mjs
+node src/engine/beastKinds.selfcheck.mjs
 node src/pattern/patternRoll.selfcheck.mjs
 node src/pattern/elements.selfcheck.mjs
 node src/pattern/tides.selfcheck.mjs
