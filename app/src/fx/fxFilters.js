@@ -421,7 +421,18 @@ export const FX_RACK = [
 // from every add surface (section +, family chooser, slot editor).
 // #1490 — feedbackWarp joins: the spectral feedback warp must be reachable from every add surface or
 // its amount could never be raised (the #1022 rule for sharpen/haze).
-export const FX_MENU_KINDS = ['rgbSplit', 'displace', 'tear', 'invert', 'halo', 'sharpen', 'haze', 'feedbackWarp'];
+// #2466 — slice joins: a loot effect must be dealable by KINETIC (Matt's loot integration law).
+export const FX_MENU_KINDS = [
+  'rgbSplit',
+  'displace',
+  'tear',
+  'slice',
+  'invert',
+  'halo',
+  'sharpen',
+  'haze',
+  'feedbackWarp',
+];
 
 export function isFxLayer(layer) {
   return !!layer && layer.type === 'fx';
