@@ -326,6 +326,11 @@ export const STYLE_LOOKS = [
   {
     id: 'raster',
     name: 'RASTER',
+    // #2416 — the Neo-Swiss build's two accent slots belong to blobs (dormant until a blob is in the pool).
+    colorTargets: [
+      { slot: 1, tag: 'blob' },
+      { slot: 5, tag: 'blob' },
+    ],
     group: 'swiss',
     desc: 'The grid, obeyed — letterforms and rules on a strict module, no rotation, no overlap. Pair with V01D.',
     categories: ['geometric', 'linework'],

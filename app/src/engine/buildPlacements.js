@@ -53,6 +53,7 @@ function travelDeformScratch(n) {
 }
 import { mkRng } from './prng.js';
 import { getPreset } from '../data/presets.js';
+import { resolveColorTargets, targetColor, targetSlot } from './colorTargets.mjs'; // #2416
 import { getQualityCaps } from '../data/quality.js';
 import { mirrorMultiplier } from '../data/layout-modes.js';
 import { getBiologyPolicy } from '../biology/policy.js';
@@ -506,6 +507,8 @@ export function buildPlacements({
   };
 
   const strategy = resolveStrategy(layoutParams, preset);
+  // #2416 — the Look's slot↔tag bindings against this pool; null (every Look but those that declare them) = untouched.
+  const colorTargets = resolveColorTargets(preset, activeAssets, palette?.swatches?.length || 0);
 
   // ── Stage A+B: geometry. Reused whenever nothing it reads has changed.
   const geoSig = geometrySignature(geoParams);
@@ -549,6 +552,7 @@ export function buildPlacements({
     activeAssets,
     palette,
     strategy,
+    preset.colorTargets || null, // #2416 — a Look switch that changes only the bindings still re-binds
     seed,
     so.spatial || 0,
     so.color || 0,
@@ -579,7 +583,9 @@ export function buildPlacements({
       const index = soa.index[k];
       const asset = pickWeightedIndexStable(markAssets, weights, totalWeight, seed, index, seedOffsets);
       // K5 (#64): colour comes from the kernel's colour channel only.
-      const { color, accent, slot } = assignColor({ seed, index, t: soa.t[k], seedOffsets }, palette, strategy);
+      let dealt = assignColor({ seed, index, t: soa.t[k], seedOffsets }, palette, strategy);
+      if (colorTargets) dealt = targetColor(colorTargets, asset.id, palette.swatches, dealt);
+      const { color, accent, slot } = dealt;
       assetIds[k] = asset.id;
       colors[k] = color;
       accents[k] = accent;
@@ -668,6 +674,8 @@ export function buildPlacements({
     // (its undo restores base values, so the cache stays clean).
     kineme.palette = palette;
     kineme.colorArrays = { colors, accents };
+    // #2416 — palette-breath shifts slots after the deal; the shift obeys the same bindings.
+    kineme.slotFor = colorTargets ? (k, slot) => targetSlot(colorTargets, assetIds[k], slot) : null;
   }
   // #1198 — the rhythm layer runs first: it IS the placement layer (a static
   // field over the placed positions), and the time drivers compose on top.
@@ -1130,7 +1138,7 @@ export function buildPlacements({
   // pool may keep: the hero items are never pooled, so the pool stays indexed by SoA slot.
   const pooled = mapped;
   const heroItems = castRec
-    ? castHeroItems(castRec, activeAssets, { seed, seedOffsets, palette, strategy, alpha })
+    ? castHeroItems(castRec, activeAssets, { seed, seedOffsets, palette, strategy, colorTargets, alpha })
     : null;
   if (heroItems && heroItems.length) mapped = [...mapped, ...heroItems];
 
@@ -1361,7 +1369,7 @@ function markPoolOf(activeAssets, cache) {
  * keeps the marks out. `castSlot` marks a hero for the mirror (heroes never copy) and C4's no-double-scale rule;
  * `castLead` rides the lead only.
  */
-function castHeroItems(castRec, activeAssets, { seed, seedOffsets, palette, strategy, alpha }) {
+function castHeroItems(castRec, activeAssets, { seed, seedOffsets, palette, strategy, alpha, colorTargets }) {
   const inPool = new Set(activeAssets.map((a) => a.id));
   const heroAlpha = Array.isArray(alpha) ? alpha[1] : alpha;
   const items = [];
@@ -1369,7 +1377,8 @@ function castHeroItems(castRec, activeAssets, { seed, seedOffsets, palette, stra
     if (h.kind === 'type' || !inPool.has(h.assetId)) continue;
     const slotN = Number(h.slot.slice(1));
     const index = CAST_HERO_INDEX_BASE + slotN;
-    const { color, accent } = assignColor({ seed, index, t: 0.5, seedOffsets }, palette, strategy);
+    const dealt = assignColor({ seed, index, t: 0.5, seedOffsets }, palette, strategy);
+    const { color, accent } = colorTargets ? targetColor(colorTargets, h.assetId, palette.swatches, dealt) : dealt;
     items.push({
       x: h.x,
       y: h.y,

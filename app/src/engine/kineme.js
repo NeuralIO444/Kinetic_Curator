@@ -812,16 +812,20 @@ export function applyKinemeDrivers(soa, ctx, still = null) {
       if (still && still[k]) continue;
       const b = palSlot[k] | 0;
       if (b < 0 || b >= len) continue;
-      const s = (((b + Math.round(d.dPalette[k])) % len) + len) % len;
+      let s = (((b + Math.round(d.dPalette[k])) % len) + len) % len;
+      if (ctx.slotFor) s = ctx.slotFor(k, s); // #2416 — bound slots stay on their marks
       colors[k] = swatches[s];
-      accents[k] = swatches[(s + ACCENT_OFFSET) % len] || swatches[0];
+      let a = (s + ACCENT_OFFSET) % len;
+      if (ctx.slotFor) a = ctx.slotFor(k, a);
+      accents[k] = swatches[a] || swatches[0];
     }
     palUndo = () => {
       for (let k = 0; k < n; k++) {
         const b = palSlot[k] | 0;
         if (b < 0 || b >= len) continue;
         colors[k] = swatches[b];
-        accents[k] = swatches[(b + ACCENT_OFFSET) % len] || swatches[0];
+        const a = (b + ACCENT_OFFSET) % len;
+        accents[k] = swatches[ctx.slotFor ? ctx.slotFor(k, a) : a] || swatches[0];
       }
     };
   }

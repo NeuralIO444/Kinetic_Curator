@@ -28,6 +28,7 @@ import { ASSETS_BITMAP } from '../app/src/data/assets/assets-bitmap.js'; // #238
 const KANA_IDS = new Set(
   [...ASSETS_KANA, ...ASSETS_KANJI, ...ASSETS_LATIN, ...ASSETS_SERIF, ...ASSETS_ORNAMENTS, ...ASSETS_WEAR, ...ASSETS_BITMAP].map((a) => a.id),
 );
+import { resolveColorTargets } from '../app/src/engine/colorTargets.mjs'; // #2416
 import { castForLayer } from '../app/src/engine/castLive.js'; // Casting C4 (#2599)
 import { buildPlacements, clampCount } from '../app/src/engine/buildPlacements.js';
 import { bakeSwarmItems, ensureSwarmWasm } from '../app/src/engine/kernel/bake/index.js';
@@ -248,6 +249,8 @@ export function resolveLayers(doc, { caps, ramp = null, motion = null, progress 
           layoutParams,
           activeAssets,
           palette,
+          // #2416 — the live resolver's law for the Look's slot↔tag bindings
+          colorTargets: resolveColorTargets(getPreset(layoutParams.composition), activeAssets, palette?.swatches?.length || 0),
           canvasW: CANVAS_W,
           canvasH: CANVAS_H,
           steps: layerBakeSteps,

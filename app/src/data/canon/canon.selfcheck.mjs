@@ -139,7 +139,9 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   // against e0a8ab77: 3 of 82 records differ (chiaroscuro, neon-brood, bio-plate-sepia),
   // each gaining ONLY a `gradientMap` field; no field changed or removed anywhere.
   const before2107 = [...COMPOSITION_PRESETS.slice(0, 69), COMPOSITION_PRESETS.at(-1)];
-  assert.equal(sha(before2107), 'd22a58ccd0031d29', 'the 70 looks are byte-identical');
+  // #2416 re-pin (both hashes): RASTER gained ONLY a `colorTargets` recipe field —
+  // stripping it reproduces 'd22a58ccd0031d29' and '0c561903476d3d3f' exactly.
+  assert.equal(sha(before2107), 'f3ef0d81c552f325', 'the 70 looks are byte-identical');
   // #2252 re-pin: the hash moved on ONE added record — SLIT SCAN at index 73.
   // Verified per-record: removing it reproduces the #2107 hash '545ab8774a087f95'
   // exactly; no existing record changed, order preserved.
@@ -147,7 +149,7 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   // reproduces 'cba2158d5b5aedf7' exactly; 1 record differs, no other field.
   assert.equal(
     sha(COMPOSITION_PRESETS),
-    '0c561903476d3d3f',
+    '794ccedb3a9804ea',
     '#2107: + 12 looks (techno, pixel, organic); #2252: + SLIT SCAN',
   );
   const groupsBefore2107 = PRESET_GROUPS.filter((g) => !['techno', 'pixel', 'organic'].includes(g.id));
