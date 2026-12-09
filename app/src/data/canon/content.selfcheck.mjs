@@ -11,6 +11,11 @@ import {
 import * as canon from './index.js';
 import { PATTERN_KIND_VOCAB, PATTERN_DEAL_MODES } from '../../pattern/patternKinds.mjs';
 import { CREATURE_KIND_VOCAB } from '../../engine/creatureKinds.mjs';
+import { FX_KIND_VOCAB } from '../../fx/fxKinds.mjs';
+import { FX_EFFECT_DEFS, FX_MENU_KINDS } from '../../fx/fxFilters.js';
+import { BEAST_KIND_VOCAB } from '../../engine/beastKinds.mjs';
+import { MATH_KIND_VOCAB } from '../../fx/mathKinds.mjs';
+import { MATH_EFFECT_DEFS } from '../../fx/mathFilters.js';
 
 let n = 0;
 const ok = (name, fn) => {
@@ -20,16 +25,26 @@ const ok = (name, fn) => {
 };
 
 ok('every kind on each shared list has exactly one record, in list order — no new list', () => {
-  assert.deepEqual(CANON_CONTENT_FAMILIES, ['pattern', 'creature']);
+  const lists = {
+    pattern: PATTERN_KIND_VOCAB,
+    creature: CREATURE_KIND_VOCAB,
+    fx: FX_KIND_VOCAB,
+    beast: BEAST_KIND_VOCAB,
+    math: MATH_KIND_VOCAB,
+  };
+  assert.deepEqual(CANON_CONTENT_FAMILIES, Object.keys(lists));
+  for (const [family, list] of Object.entries(lists))
+    assert.deepEqual(
+      canonContentOfFamily(family).map((r) => r.localId),
+      [...list],
+      family,
+    );
   assert.deepEqual(
-    canonContentOfFamily('pattern').map((r) => r.localId),
-    [...PATTERN_KIND_VOCAB],
+    Object.values(lists).map((l) => l.length),
+    [7, 3, 19, 1, 12],
+    'the counts the ruling names',
   );
-  assert.deepEqual(
-    canonContentOfFamily('creature').map((r) => r.localId),
-    [...CREATURE_KIND_VOCAB],
-  );
-  assert.equal(CANON_CONTENT.length, PATTERN_KIND_VOCAB.length + CREATURE_KIND_VOCAB.length);
+  assert.equal(CANON_CONTENT.length, 42);
   assert.equal(new Set(CANON_CONTENT.map((r) => r.id)).size, CANON_CONTENT.length, 'ids are unique');
 });
 
@@ -52,15 +67,40 @@ ok('a pattern record carries whether the default deal deals it (the ruling: 3 de
 });
 
 ok(
-  'honest absence: a tradition is a [name, origin] pair or null; style lists are empty (no Look names a kind yet)',
+  'honest absence: a tradition is a [name, origin] pair or null; styles are derived from the Looks that name a kind',
   () => {
     for (const r of CANON_CONTENT) {
       assert.ok(r.tradition === null || (r.tradition.length === 2 && r.tradition.every((s) => s)), r.id);
       assert.ok(r.reference === null || typeof r.reference === 'string', r.id);
-      assert.deepEqual([...r.styles], [], r.id);
     }
+    const styled = CANON_CONTENT.filter((r) => r.styles.length).map((r) => [r.id, [...r.styles]]);
+    assert.deepEqual(
+      styled,
+      [['fx:slice', ['pixel']]],
+      'BLOCK TEAR (pixel) declares its cut; no other Look names a kind',
+    );
   },
 );
+
+ok("effect and math names are their catalogs' own labels, not retyped", () => {
+  for (const r of canonContentOfFamily('fx')) assert.equal(r.name, FX_EFFECT_DEFS[r.localId].label, r.id);
+  for (const r of canonContentOfFamily('math')) assert.equal(r.name, MATH_EFFECT_DEFS[r.localId].label, r.id);
+});
+
+ok('an effect record carries whether KINETIC deals it, from the deal list itself', () => {
+  for (const r of canonContentOfFamily('fx')) assert.equal(r.dealt, FX_MENU_KINDS.includes(r.localId), r.id);
+  assert.equal(canonContent('fx:slice').dealt, true, '#2466: the Slicer is dealt');
+  assert.equal(canonContent('fx:dither').dealt, false);
+  for (const r of [...canonContentOfFamily('beast'), ...canonContentOfFamily('math')])
+    assert.ok(!('dealt' in r), `${r.id}: its list carries no deal flag`);
+});
+
+ok('lineage only where the code names a source: four in all, every other one null', () => {
+  const withTradition = CANON_CONTENT.filter((r) => r.tradition).map((r) => r.id);
+  assert.deepEqual(withTradition, ['pattern:REWRITE', 'fx:dither', 'fx:riso', 'beast:strandbeest']);
+  assert.ok(canonContentOfFamily('math').every((r) => r.tradition === null && r.reference === null));
+  assert.equal(canonContent('math:gain').name, 'Gain');
+});
 
 ok('type is never a content record here (the poem system owns it)', () => {
   assert.ok(!CANON_CONTENT.some((r) => /type/i.test(r.family) || r.localId === 'type'));
