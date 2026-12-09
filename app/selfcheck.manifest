@@ -816,6 +816,7 @@ node src/data/chapters.selfcheck.mjs
 node src/data/canon/canon.selfcheck.mjs
 node src/data/canon/voiceStyle.selfcheck.mjs
 node src/data/canon/canonMotion.selfcheck.mjs
+node src/data/canon/content.selfcheck.mjs
 node src/data/canon/canonSettings.selfcheck.mjs
 node src/data/canon/canonBaselines.selfcheck.mjs
 node src/data/canon/response.selfcheck.mjs
