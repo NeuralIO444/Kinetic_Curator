@@ -9,7 +9,7 @@ Budgets the numbers are judged against (`data/quality.js` `FRAME_BUDGETS`): **60
 1. Build what's on `main` and run it the way you perform with it: the Tauri app on the Mac, the WebView build on the iPad.
 2. Plug in the second display on the Mac. On the iPad, use the build you'd take to a show.
 3. Connect Safari's Web Inspector (Develop menu → the device → the KC page). Everything below that says "console" means its Console tab.
-4. Pick ONE representative scene and keep it for every run: STIMULI on, a controller bound, evolve running, DISH LIFE on, a swarm layer and a dish layer present. Save it as a project so every run starts the same way.
+4. Pick ONE representative scene and keep it for every run: STIMULI on, a controller bound, evolve running, DISH LIFE on, **FERROFLUID on** (its chip is in the top bar), a swarm layer and a dish layer present. Save it as a project so every run starts the same way. The project does not save DISH LIFE or FERROFLUID; their chips remember on/off across a reload, so check both are lit before each run. Place no magnets: they are lost on reload, and the runs would stop matching.
 
 ## 1. The frame-time probe (paste into the console)
 
@@ -47,6 +47,8 @@ This measures what you actually see: the time between painted frames. It runs fo
 | K | Mac + iPad | E with Syphon / stage output on (once #608 lands) | The publish cost |
 
 Between runs, reload the page (the flags are read at load). Let the scene settle for ~10 s before pasting the probe.
+
+**Runs E and J only count if the GPU paths stayed on.** The fluid's GPU path runs only while FERROFLUID is on, and a GPU path that fails switches itself off and falls back to the CPU. After the probe, type `[window.__KC_GPU_FLUID, window.__KC_GPU_CULTURE]` in the console: both must read `true`. If one reads `false`, copy the `[gpuFluid]` or `[gpuCulture]` warning above it.
 
 **While each run plays, watch for and note:** a quality drop the governor makes (the quality tier changes on its own), a "slow render" or PERF PAUSED notice, and anything that looks wrong (swarm character, contacts that feel late — the takeover's one known feel risk is a contact met one frame late).
 
