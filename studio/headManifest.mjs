@@ -670,6 +670,10 @@ export function buildHeadManifest() {
           command: 'node src/curator/personaAdjustHeads.selfcheck.mjs (from app/, via app/selfcheck.manifest)',
           note: 'the readback is the app-side rails themselves: validateAdjustSection at the taste-file trust boundary + adjustHeadEarnedIn + rankPersonaAdjustments (the binding-order door), pinned by the suite — format, domain law, gate edges, gate-closed rules-order identity. The whole-taste verifier (verify_persona_heads) also covers the section, since validateTaste dispatches it',
         },
+        {
+          command: 'node studio/personaAdjustChain.selfcheck.mjs (from app/, via app/selfcheck.manifest as ../studio/personaAdjustChain.selfcheck.mjs)',
+          note: 'the join → trainer → readback chain end to end: synthetic takes and ledgers through the real personaAdjustRows CLI and the real trainer — zero rows ship nothing and leave the taste byte-unchanged, a below-floor corpus ships nothing, and a full corpus ships LOIS’s head (held-out Spearman 1.0 on the injected fixture fit) which the app validates, gates open for LOIS only, and ranks by. DAVIS stays no-corpus: under the 2026-12-07 join ruling his moves produce no rows',
+        },
       ],
       consumers: [
         'app/src/curator/tasteHead.js (makePersonaAdjustScorer / rankPersonaAdjustments / personaAdjustGateState — rails only in this slice: nothing in the live app calls the ranker, and with the gate closed the ranker returns candidates in rules order untouched)',

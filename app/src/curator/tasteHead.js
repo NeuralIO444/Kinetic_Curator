@@ -843,15 +843,17 @@ export function rankPersonaAdjustments(taste, persona, candidates) {
 // trainer's input — features encoded through personaAdjustFeatures.mjs, so a row can
 // never drift from the vector the live walk computes.
 //
-// HONEST GAP (2026-12-06): the ruling itself has no extractor yet. Slice 1 records WHAT
-// each persona did; nothing yet joins a later artist move into a kept/overridden ruling
-// on it, and no rows artifact exists. So the builder below takes the ruling as ASSERTED
+// THE JOIN (landed as slice 4, studio/personaAdjustRows.mjs): a take's recorded moves are
+// joined to Matt's hand under the conservative label rules he ruled on 2026-12-07 — a lock
+// on the moved parameter or the take's ledger pass is `overridden`, a ledger keep is
+// `kept`, silence is no row; only LOIS layout-family moves join, so DAVIS moves yield no
+// rows under the ruling as it stands. The builder below still takes the ruling as ASSERTED
 // by its caller and refuses to invent one: no asserted ruling, or a take not asserted
-// live-true (A2 trains on the live-true set only), no row. Rows accrue in trainable
-// shape from the day the ruling join lands. The trainer (studio/train_persona_adjust_head.py)
-// ships in this slice gate-closed like the rest of the rails: with zero rows in the
-// corpus it refuses honestly and writes nothing — the machinery is pinned end-to-end
-// now so the day rows exist, only the corpus is new.
+// live-true (A2 trains on the live-true set only), no row. The trainer
+// (studio/train_persona_adjust_head.py) refuses honestly at zero rows and writes nothing;
+// the join → trainer → readback chain is pinned end to end by
+// studio/personaAdjustChain.selfcheck.mjs. No real take has fed the join yet: zero labeled
+// rows exist, and both heads stand shut.
 
 /** The labeled-row kind and version (the trainer's file contract). */
 export const PERSONA_ADJUST_ROW_KIND = 'kc-persona-adjust-row';
