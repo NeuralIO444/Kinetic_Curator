@@ -13,11 +13,14 @@ it — kept (label 1) or overridden (label 0). Only live-true rows train (A2: th
 live-true set only); every other row is excluded, never imputed, and a row whose
 features speak outside its persona's universe is refused (domain law, ruling 5).
 
-HONEST STATE (2026-12-06): zero labeled rows exist. The ruling join — kept vs
-overridden — has no extractor yet; slice 1 built the action record it will join
-against. This script is the offline half of the rails: it consumes rows in the shape
-the contract lands, and until rows accrue there is nothing to train and no artifact to
-ship. No model is fabricated to fill the slot.
+HONEST STATE (2026-12-09): zero labeled rows exist. The ruling join is built
+(studio/personaAdjustRows.mjs, slice 4: conservative labels only, Matt's 2026-12-07
+ruling — a lock on the moved parameter or a ledger pass is overridden, a ledger keep
+is kept, silence is no row; only LOIS layout-family moves join, so DAVIS moves yield
+no rows under the ruling as it stands). No real take has fed the join yet, so there
+is still nothing to train and no artifact to ship. No model is fabricated to fill
+the slot. The join → trainer → app-readback chain is pinned end to end by
+studio/personaAdjustChain.selfcheck.mjs.
 
 The A2 rulings are the contract, enforced here as they are in
 train_poem_fit_head.py:

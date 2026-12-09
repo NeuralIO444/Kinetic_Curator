@@ -215,6 +215,7 @@ node src/curator/queenDeniability.selfcheck.mjs
 node ../studio/pool_rig.selfcheck.mjs
 node ../studio/labelExtractor.selfcheck.mjs
 node ../studio/personaAdjustRows.selfcheck.mjs
+node ../studio/personaAdjustChain.selfcheck.mjs
 node ../studio/personaRows.selfcheck.mjs
 node ../studio/personaNightly.selfcheck.mjs
 node ../studio/headManifest.selfcheck.mjs
