@@ -35,9 +35,11 @@
 // locomotion by the stance stroke, steering by the banks' crank-phase differential). Its crank is life state — each
 // bank's phase (pA, pB, turns) and rate (rA, rB, turns a second), born at rest at DAVIS's birth phase — and the hash
 // covers it and the measure genes. A citizen without a linkage carries none of it: its table entry and its hash bytes
-// are exactly slice B's.
+// are exactly slice B's. The beast also signs its path (#2473, engine/cultureBeastTrail.mjs): a trail of signature
+// stamps set down as its cranks complete turns, life state like the crank, hashed with it, beasts only.
 import { stepCultureCitizenMuscle, cultureFeelPose, cultureBodyDepths, cultureBodyBraces } from './cultureMotion.mjs';
 import { stepCultureBeastMuscle } from './cultureBeast.mjs';
+import { createCultureBeastTrail, stepCultureBeastTrail, cultureBeastTrailStamps } from './cultureBeastTrail.mjs';
 import { composePose } from './motionCore/index.js';
 import { CULTURE_SWARM_WORLD_W, CULTURE_SWARM_WORLD_H, CULTURE_SWARM_WRAP_PAD } from './cultureSwarm.mjs';
 
@@ -107,6 +109,8 @@ export function enrolCultureCitizen(citizens, member, first, bornStep) {
     c.pB = member.phase0;
     c.rA = 0;
     c.rB = 0;
+    // the trail (#2473): born empty, its turn counters standing at the crank's birth turn
+    c.trail = createCultureBeastTrail(member.phase0);
   }
   citizens.list.push(c);
   return citizens.list.length - 1;
@@ -129,6 +133,8 @@ export function stepCultureCitizens(bodies, citizens, field, worldStep) {
       continue;
     }
     c.heading = c.linkage ? stepCultureBeastMuscle(bodies, field, c) : stepCultureCitizenMuscle(bodies, field, c);
+    // the beast signs its path (#2473): the muscle advanced the cranks; the trail stamps their completed turns
+    if (c.linkage) stepCultureBeastTrail(bodies, c);
     c.age += 1;
   }
   citizens.step += 1;
@@ -227,6 +233,17 @@ export function cultureCitizensHash(citizens) {
       mixFloat(c.pB);
       mixFloat(c.rA);
       mixFloat(c.rB);
+      // #2473: the trail — the banks' stamped turns and every living stamp (beasts only, as the crank above)
+      mixU32(c.trail.turnA >>> 0);
+      mixU32(c.trail.turnB >>> 0);
+      mixU32(c.trail.stamps.length);
+      for (const s of c.trail.stamps) {
+        mixFloat(s.x);
+        mixFloat(s.y);
+        mixFloat(s.heading);
+        mix(s.bank);
+        mixU32(s.age);
+      }
     }
   }
   return h >>> 0;
@@ -279,7 +296,15 @@ export function cultureCitizenLayout(bodies, c, wither = () => 0, gaitPose = () 
       gait: gp ? { ...gp } : null,
     };
   });
-  return { plan: c.plan, alive: c.alive === 1, heading: c.heading, age: c.age, parts };
+  return {
+    plan: c.plan,
+    alive: c.alive === 1,
+    heading: c.heading,
+    age: c.age,
+    parts,
+    // the beast's signed trail (#2473): the living stamps with the family signature laid over each; null for swimmers
+    trail: c.linkage ? cultureBeastTrailStamps(bodies, c) : null,
+  };
 }
 
 const TONE_GREY = Object.freeze({ main: '#333', ink: '#111', accent: '#888' });
@@ -294,6 +319,14 @@ export function cultureCitizensDebugSvg(layouts, { w = CULTURE_SWARM_WORLD_W, h 
   out.push(`<rect width="${w}" height="${h}" fill="#f4f1ea"/>`);
   const f = (v) => v.toFixed(1);
   for (const L of layouts) {
+    // a strandbeest's trail (#2473): each living stamp's signature curve drawn under the body, fading with its ink
+    for (const st of L.trail || []) {
+      if (!st.curve.length || !(st.ink > 0)) continue;
+      const pts = st.curve.map((p) => `${f(p.x)},${f(p.y)}`).join(' ');
+      out.push(
+        `<polyline points="${pts}" fill="none" stroke="${TONE_GREY.accent}" stroke-width="1.5" opacity="${f(st.ink)}"/>`,
+      );
+    }
     // a strandbeest's bones (slice C): each bar drawn as a line along its bone, its tone's grey — no text
     for (const bn of L.bones || []) {
       if (!bn.alive || !(bn.len > 0)) continue;
