@@ -307,12 +307,15 @@ export const MATH_OP_KINDS = Object.keys(MATH_EFFECT_DEFS);
  *
  * Every pointwise op declares 'tone': its maths is a pure colour function with no spatial
  * component, so there is no direction it could push in. Vignette is the catalog's one spatial op
- * (a radial field) and the one genuinely ambiguous declaration — a centre-pull force and a
- * position-darkening tone are both direct readings of it, and the force's magnitude law has no
- * source in the op's own maths. It is therefore NOT declared here: it sits in
- * MATH_OP_ACTIONS_PENDING awaiting Matt's ruling, and the seam skips an undeclared op (the marks
- * below feel nothing from it) rather than guessing. Declaring it later is a one-line change here
- * plus its response in engine/dishMath.mjs.
+ * (a radial field) and was the one genuinely ambiguous declaration — a centre-pull force and a
+ * position-darkening tone are both direct readings of it — so it waited in
+ * MATH_OP_ACTIONS_PENDING until Matt ruled it (ruling 4 on #2474, 2026-12-09): **FORCE** — it
+ * pulls the marks below toward centre. Its magnitude law is its own field: the shader's
+ * multiplier at the mark's position (1 − amount · smoothstep(0.6, 1.4, dist)) is the factor the
+ * mark's centre-distance scales by — see engine/dishMath.mjs (mathVignetteFalloff /
+ * applyMathPull). The pending list is now empty; it stays as the seam's holding list for any
+ * future op whose declaration is genuinely ambiguous, and the seam skips a pending op (the
+ * marks below feel nothing from it) rather than guessing.
  */
 export const MATH_OP_ACTIONS = {
   gain: 'tone',
@@ -323,13 +326,14 @@ export const MATH_OP_ACTIONS = {
   quantize: 'tone',
   knee: 'tone',
   tempTint: 'tone',
+  vignette: 'force',
   channelMix: 'tone',
   hueRotate: 'tone',
   levelsFixed: 'tone',
 };
 
 /** Ops whose dishMath declaration awaits Matt's ruling (see MATH_OP_ACTIONS). The seam skips them. */
-export const MATH_OP_ACTIONS_PENDING = ['vignette'];
+export const MATH_OP_ACTIONS_PENDING = [];
 
 /** Default chain on a new MATH track: GAIN → CONTRAST, the set-glue two-knob grade. */
 export function defaultMathEffects() {

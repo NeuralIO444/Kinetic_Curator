@@ -12,8 +12,9 @@
 // Declared here: the eleven pointwise ops as TONE — each one's maths below is the CPU mirror of
 // its shader in gl/effects/mathShaders.mjs, applied to the mark's own colour and wet-blended by
 // the seam strength (the layer's MATH dial, resolved by gl/dishMath.mjs). Vignette — the one
-// spatial op, whose declaration is genuinely ambiguous — is pending Matt's ruling and has NO
-// entry here: an undeclared op is skipped by the seam, never guessed at.
+// spatial op, whose declaration was genuinely ambiguous — was held out of the first build and
+// ruled by Matt as ruling 4 (2026-12-09): FORCE, a pull toward centre, implemented below
+// (mathVignetteFalloff / applyMathPull) with its magnitude grounded in the op's own field.
 //
 // Pure: no clock, no store, no DOM, no GL.
 import { toHexColor } from './kernel/color/index.js';
@@ -52,7 +53,7 @@ export function hasMathTone(kind) {
 /**
  * One op's tone maths on one colour (r, g, b in 0..1): the CPU mirror of the op's shader in
  * gl/effects/mathShaders.mjs, clamp for clamp. Returns [r, g, b], or null for a kind with no
- * tone response (an undeclared op — vignette pending Matt's ruling, or an unknown kind).
+ * tone response (a force op — vignette, whose response is the pull below — or an unknown kind).
  * Intermediate values are NOT clamped between ops: a chain runs over floats and only the hex
  * formatter clamps, exactly as the fold's passes hand values along.
  */
@@ -168,6 +169,88 @@ export function applyMathTone({ colors, accents, ops, strength }) {
   return { colors: mapAll(colors), accents: mapAll(accents) };
 }
 
+/** The kinds with a force response here — exactly the ops declared 'force' in MATH_OP_ACTIONS. */
+const FORCE_KINDS = new Set(['vignette']);
+
+/** Whether `kind` has a force response the marks can obey (a declared force op). */
+export function hasMathForce(kind) {
+  return FORCE_KINDS.has(kind);
+}
+
+/**
+ * The vignette field at one point of the frame (u, v in 0..1 canvas UV, y-down as the shader's
+ * v_cuv): the CPU mirror of MATH_VIGNETTE_FS's falloff — amount · smoothstep(0.6, 1.4, dist),
+ * where dist is the length of the centred, roundness-shaped offset ((uv − 0.5) · 2, x squashed
+ * by mix(1, 0.75, roundness)). This is the fraction of light the op removes at that point: 0
+ * inside dist ≤ 0.6, the full amount from dist ≥ 1.4 out. Params read as the descriptor defines
+ * them (the seam only ever passes sanitized chains, clamped to the catalog ranges with defaults
+ * filled; a missing value falls back to the descriptor default, as the tone mirrors do).
+ */
+export function mathVignetteFalloff(params, u, v) {
+  const p = params || {};
+  const amount = Number.isFinite(Number(p.amount)) ? Number(p.amount) : 0.5;
+  const roundness = Number.isFinite(Number(p.roundness)) ? Number(p.roundness) : 0.5;
+  const dx = (u - 0.5) * 2 * (1 + (0.75 - 1) * roundness); // d.x *= mix(1.0, 0.75, u_roundness)
+  const dy = (v - 0.5) * 2;
+  return amount * smoothstep(0.6, 1.4, Math.hypot(dx, dy));
+}
+
+/**
+ * The vignette pull (Matt's ruling 4 on #2474, 2026-12-09: vignette = FORCE — it pulls marks
+ * toward centre), as a position pass over the placed SoA, in the applyRiftShear shape: marks
+ * move in place and the returned undo puts the cached positions back, so the geometry cache
+ * never sees the pull. `ops` is the seam's declared chain (gl/dishMath.mjs); only its force
+ * ops act, in chain order, each evaluated at the position the previous one left.
+ *
+ * The magnitude law is the op's own maths, not a new constant: MATH_VIGNETTE_FS multiplies the
+ * picture's light at a point by v = 1 − falloff(point). The pull multiplies the mark's
+ * centre-distance by the same factor — at seam strength 1 a mark keeps exactly the fraction v
+ * of its radial offset that the shader lets the light at its position keep; at strength s the
+ * offset scales by 1 − s · falloff, the dial wet-blending the pull exactly as it wet-blends
+ * the tone. Every number in the law (amount, the 0.75 roundness squash, the 0.6/1.4 edges) is
+ * the op's own. Still-pinned marks are exempt, as from every position pass.
+ *
+ * Returns the undo, or null when nothing moved (no force op, strength 0, a degenerate frame,
+ * or every mark inside the field's dead zone) — an inactive pull never touches the SoA.
+ */
+export function applyMathPull(soa, { ops, strength, W, H } = {}, stillMarks = null) {
+  const s = clamp01(strength);
+  if (!soa || !(s > 0) || !(W > 0) || !(H > 0)) return null;
+  const forceOps = (ops || []).filter((fx) => fx && hasMathForce(fx.kind));
+  if (!forceOps.length) return null;
+  const n = soa.n | 0;
+  const cx = W / 2;
+  const cy = H / 2;
+  const touched = new Uint8Array(n);
+  const idx = [];
+  const ox = [];
+  const oy = [];
+  for (const fx of forceOps) {
+    for (let k = 0; k < n; k++) {
+      if (stillMarks && stillMarks[k] === 1) continue;
+      const x = soa.x[k];
+      const y = soa.y[k];
+      const f = s * mathVignetteFalloff(fx.params, x / W, y / H);
+      if (!(f > 0)) continue;
+      if (!touched[k]) {
+        touched[k] = 1;
+        idx.push(k);
+        ox.push(x);
+        oy.push(y);
+      }
+      soa.x[k] = cx + (x - cx) * (1 - f);
+      soa.y[k] = cy + (y - cy) * (1 - f);
+    }
+  }
+  if (!idx.length) return null;
+  return () => {
+    for (let j = 0; j < idx.length; j++) {
+      soa.x[idx[j]] = ox[j];
+      soa.y[idx[j]] = oy[j];
+    }
+  };
+}
+
 // The response's declared cost (the governor thesis: no module runs undeclared). Tier 1 —
 // sheds with the FX finishes, first on the ladder; the MATH look itself never sheds (#192).
 // timeMs is MEASURED on this module (800 marks × 2 arrays, median of 25 runs, 2026-12-09):
@@ -180,4 +263,15 @@ registerCostTier('math/dish-tone', {
   timeMs: 1.3,
   notes:
     '#2474 dishMath seam: measured ≈1.3 ms @800 marks in the resolver (hex parse + the chain\u2019s pure-ALU colour transforms, both arrays; hueRotate the dearest op). Tier 1 — the marks\u2019 math response sheds with the finishes; the MATH fold itself never sheds (#192).',
+});
+
+// The force response's own registration (ruling 4): a single radial field evaluation per mark
+// — no hex parsing, no colour transform — measured ≈0.15 ms @800 marks (median of 25 runs,
+// 2026-12-09), an order cheaper than the tone chain on the same box.
+registerCostTier('math/dish-force', {
+  tier: 1,
+  memoryBytes: 0,
+  timeMs: 0.2,
+  notes:
+    '#2474 dishMath seam, the vignette pull: measured ≈0.15 ms @800 marks in the resolver (one hypot + smoothstep per mark, positions only). Tier 1 — sheds with the finishes alongside the tone response; the MATH fold itself never sheds (#192).',
 });
