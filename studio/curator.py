@@ -271,11 +271,27 @@ def describe_term(term: str) -> str:
     return _WORDS.get(k, "{k} {v}").format(k=k, v=v)
 
 
+
+# #2707 / #2709 — a content numeric (app/src/curator/contentFeatures.mjs) in words: which kind the scene carries.
+_CONTENT_PREFIX_WORDS = (("fx_", "{} effect"), ("pt_", "{} pattern"), ("cr_", "{} creatures"),
+                         ("math_", "{} math op"))
+
+
+def _content_word(k: str) -> str:
+    if k == "beast_legs":
+        return "more beast legs"
+    if k == "beast_strandbeest":
+        return "a strandbeest"
+    for prefix, word in _CONTENT_PREFIX_WORDS:
+        if k.startswith(prefix):
+            return word.format(k[len(prefix):])
+    return f"more {k}"
+
+
 def describe_head(head: dict, n: int = 5) -> str:
     """Human summary of a distilled head: what it leans toward and away from."""
     items = [(w, describe_term(t)) for t, w in (head.get("terms") or {}).items()]
-    items += [(w, _NUM_WORDS.get(k, f"{k[3:]} effect" if k.startswith("fx_") else f"more {k}"))
-              for k, w in (head.get("num") or {}).items()]
+    items += [(w, _NUM_WORDS.get(k, _content_word(k))) for k, w in (head.get("num") or {}).items()]
     items = [x for x in items if abs(x[0]) > 1e-9]
     if not items:
         return "no clear lean (the head learned nothing distinguishable)"

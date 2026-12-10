@@ -195,6 +195,7 @@ node src/state/hitsExport.selfcheck.mjs
 node src/state/queueTransport.selfcheck.mjs
 node src/state/playUndoStage.selfcheck.mjs
 node src/state/recallWhilePaused.selfcheck.mjs
+node src/curator/contentFeatures.selfcheck.mjs
 node src/curator/recipeFeatures.selfcheck.mjs
 node src/curator/tasteFxKinds.selfcheck.mjs
 node src/curator/tasteHead.selfcheck.mjs
@@ -214,6 +215,7 @@ node ../studio/poemFitRows.selfcheck.mjs
 node src/curator/queenChannel.selfcheck.mjs
 node src/curator/queenDeniability.selfcheck.mjs
 node ../studio/pool_rig.selfcheck.mjs
+node ../studio/keptBeasts.selfcheck.mjs
 node ../studio/labelExtractor.selfcheck.mjs
 node ../studio/personaAdjustRows.selfcheck.mjs
 node ../studio/personaAdjustChain.selfcheck.mjs

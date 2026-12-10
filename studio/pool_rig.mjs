@@ -62,7 +62,14 @@ for (let i = 1; i <= COUNT; i++) {
     writeFileSync(join(OUT, name), png(r.width, r.height, new Uint8Array(r.pixels.buffer, r.pixels.byteOffset, r.pixels.byteLength)));
   }
   const enabled = s.enabledAssets ? Object.keys(s.enabledAssets).filter((k) => s.enabledAssets[k]) : null;
-  features[name] = recipeFeatures({ layoutParams: s.layoutParams, paletteId: s.paletteId, assets: enabled, layers: s.layers });
+  features[name] = recipeFeatures({
+    layoutParams: s.layoutParams,
+    paletteId: s.paletteId,
+    assets: enabled,
+    layers: s.layers,
+    // #2709 — the rolled pool, for the creature and beast numerics
+    content: { enabledAssets: s.enabledAssets, assetOptions: s.assetOptions, customAssets: s.customAssets },
+  });
   recipes[name] = doc;
   if (i % 40 === 0) console.log(`  ${i}/${COUNT} (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
 }

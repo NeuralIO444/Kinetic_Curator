@@ -12,6 +12,8 @@
 // layers before building the scene contract); it is not SVG rendering and
 // stays in normal use.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { beastTile } from '../app/src/engine/beastTile.js'; // #2709
+import { isMeasureSet } from '../app/src/curator/contentFeatures.mjs';
 import { ASSETS } from '../app/src/data/assets/index.js';
 import { mergePool } from '../app/src/assets/overlay.js'; // #2616 — the export pool is built the live way
 import { poolWithBirths } from '../app/src/engine/kineticBirths.mjs'; // #2616 — stage births ride the export pool
@@ -465,10 +467,21 @@ export function renderSvg(doc, opts = {}) {
 }
 
 export function loadProject(path) {
-  const parsed = parseProject(JSON.parse(readFileSync(path, 'utf8')));
+  const raw = JSON.parse(readFileSync(path, 'utf8'));
+  // #2709 — a re-rendered keep (hits_bridge) carries its beasts as measures: a beast tile's id is the hash of its
+  // measures, so minting them back gives the very tiles that stood when it was kept. They join the pool BEFORE the
+  // project is parsed, so the keep's cast (which names them) keeps them enabled. A tile already there is left as is.
+  if (Array.isArray(raw.keptBeasts)) {
+    const have = new Set((Array.isArray(raw.customAssets) ? raw.customAssets : []).map((a) => a && a.id));
+    const minted = raw.keptBeasts
+      .filter(isMeasureSet) // a scrap never becomes the wild type
+      .map((m) => beastTile(m))
+      .filter((t) => t && !have.has(t.id));
+    if (minted.length) raw.customAssets = [...(Array.isArray(raw.customAssets) ? raw.customAssets : []), ...minted];
+  }
+  const parsed = parseProject(raw);
   if (!parsed.ok) throw new Error(`${path}: ${parsed.error}`);
   const doc = parsed.doc;
-  const raw = JSON.parse(readFileSync(path, 'utf8'));
   if (raw.caGrid) doc.caGrid = raw.caGrid;
   return doc;
 }
@@ -553,6 +566,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       // the same function the app's ↓ HITS rows use, so keeps and passes agree.
       features: recipeFeatures({
         layers: doc.layers,
+        // #2709 — the pool, for the creature and beast numerics (the cast below still drives the cast features)
+        content: { enabledAssets: doc.enabledAssets, assetOptions: doc.assetOptions, customAssets: doc.customAssets },
         layoutParams: doc.layoutParams,
         paletteId: doc.paletteId,
         assets: doc.enabledAssets ? Object.keys(doc.enabledAssets).filter((k) => doc.enabledAssets[k]) : null,

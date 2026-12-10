@@ -4,8 +4,8 @@
 // (MATH_OP_KINDS in fx/mathFilters.js) — the canonical list itself, not a copy. Math ops are not FX kinds:
 // fx/fxKinds.mjs leaves them out, and this file is their side of that line.
 // Matt's ruling on #2709 (2026-12-09): KINETIC may deal math freely — add a track as well as re-deal one.
-// That deal is a later slice; nothing here deals, adds or removes a track, and no TASTE numerics yet
-// (math features join the v5 batch).
+// That deal is a later slice; nothing here deals, adds or removes a track. TASTE reads the ops through
+// curator/contentFeatures.mjs (the v5 batch, #2709).
 import { MATH_OP_KINDS, isMathLayer, sanitizeMathEffects } from './mathFilters.js';
 
 export const MATH_KIND_VOCAB = MATH_OP_KINDS;

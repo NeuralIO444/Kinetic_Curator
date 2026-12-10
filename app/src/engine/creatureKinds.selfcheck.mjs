@@ -53,10 +53,12 @@ ok('assembled: an enabled WetLab creature tile, never a beast tile, never a disa
   assert.deepEqual(sceneCreatureKinds({ enabledAssets: { [crTile]: true } }), ['moth', 'dish', 'assembled']);
 });
 
-ok('TASTE is untouched: v5, and no creature-kind keys yet', () => {
+ok('TASTE reads this list (the v5 batch, #2709): one cr_<kind> per kind, from the pool', () => {
   assert.equal(FEATURES_VERSION, 5);
-  const num = recipeFeatures({ layoutParams: {} }).num;
-  for (const k of CREATURE_KIND_VOCAB) assert.ok(!Object.keys(num).some((key) => key.includes(k)), k);
+  const num = recipeFeatures({ layoutParams: {}, assets: ['creature', crTile] }).num;
+  for (const k of CREATURE_KIND_VOCAB) assert.equal(num[`cr_${k}`], 1, k);
+  const off = recipeFeatures({ layoutParams: {} }).num;
+  for (const k of CREATURE_KIND_VOCAB) assert.equal(off[`cr_${k}`], 0, `${k}: an unknown pool assumes nothing`);
 });
 
 console.log(`creatureKinds selfcheck: ${n} passed`);

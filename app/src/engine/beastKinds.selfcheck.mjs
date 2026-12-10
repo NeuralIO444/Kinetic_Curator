@@ -48,10 +48,13 @@ ok('leg counts follow the enabled tiles, in id order; a tile missing from the po
   assert.deepEqual(sceneBeastLegCounts(input, undefined), []);
 });
 
-ok('TASTE is untouched: v5, and no beast keys yet', () => {
+ok('TASTE reads this list (the v5 batch, #2709): beast_strandbeest and beast_legs', () => {
   assert.equal(FEATURES_VERSION, 5);
-  const num = recipeFeatures({ layoutParams: {} }).num;
-  assert.ok(!Object.keys(num).some((k) => /beast|leg/i.test(k)));
+  const num = recipeFeatures({ layoutParams: {}, assets: [t12.id], content: { customAssets: [t12] } }).num;
+  assert.equal(num.beast_strandbeest, 1);
+  assert.equal(num.beast_legs, 1, '12 legs is the top of the ruled 6..12');
+  const off = recipeFeatures({ layoutParams: {} }).num;
+  assert.deepEqual([off.beast_strandbeest, off.beast_legs], [0, 0]);
 });
 
 console.log(`beastKinds selfcheck: ${n} passed`);

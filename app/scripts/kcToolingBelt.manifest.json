@@ -233,6 +233,7 @@
             "app/src/poets/rayGunGrit.selfcheck.mjs",
             "app/src/state/allEraGolden.selfcheck.mjs",
             "app/src/state/stageKineticDeal.selfcheck.mjs",
+            "studio/keptBeasts.selfcheck.mjs",
             "studio/selfcheck.mjs"
           ]
         },
