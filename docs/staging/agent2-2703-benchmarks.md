@@ -1,6 +1,6 @@
 # Staging — #2703 slice 4: the bench harness (pinned scene, snapshots, effect timings, baselines)
 
-Branch `agent2/2703-benchmarks`, off main `bc45a65`. Refs #2703 (the epic stays open).
+Branch `agent2/2703-benchmarks`, built off main `bc45a65`, rebased onto main `7a26372` (#2786) for the handoff. Refs #2703 (the epic stays open).
 Zero `app/` files in the diff: everything lives in `tools/gl-inspector/` and is dev-only tooling.
 
 ## What it does
@@ -41,10 +41,15 @@ npm run bench -- --override '{"seed":…}'         # a control: must come out CH
 - **Controls**:
   - seed + 1 → `✗ CHANGED`, grid Δ 55.5 mean / 178 max, exit 1.
   - A doctored baseline (scene p50 + mean × 0.6, `accum/glow` × 0.5, one grid cell + 40) → flags exactly those: scene SLOWER, glow SLOWER, snapshot CHANGED, exit 1.; on that run the re-measure pass cleared 5 transient effect suspects (sharpen, haze, grain, posterize, fade) and only the doctored `accum/glow` survived all three passes.
+- **Re-probed on rebased main `7a26372`** (53 `app/src` files moved since the baseline, dish/culture work among them): ✓ no regression. The scene loaded exactly with the same frame-0 hash, the picture matched the baseline (grid Δ 0.01 / 1.55), scene p50 / mean were +20% / +15% (inside 25%, with machine drift ×1.11 that run), and effects were 41/41 same. The baseline stands.
 - `--gpu` here → refuses ("renderer is software … Refusing to measure"), exit 4. A busy machine → save refused, exit 4.
 - **Package**: `npm run selfcheck`: capture 30 ok + bench 38 ok (new `selfcheck/bench.selfcheck.mjs`: probe math, env keys, verdicts, drift, grid verdicts, recipe readback, fingerprint). `tsc` build clean.
 - **App** (untouched): lint 0 errors (11 pre-existing warnings), `format:check` clean, build green.
-- **Full selfcheck sweep** (939 suites): all ok except `src/fx/rollSafety.selfcheck.mjs`. It fails with `page.evaluate: Target crashed` in `renderViaGL` (line 244). That reproduced twice standalone on this branch, whose diff has no app files, so it is main's state in this sandbox and not this change. I ran the 587 suites after it separately: all ok.
+- **Full selfcheck sweep on rebased main `7a26372`** (942 suites). Everything passes except one main-side crash in this sandbox:
+  - `src/fx/rollSafety.selfcheck.mjs` fails with `page.evaluate: Target crashed` in `renderViaGL` (line 244). That happened on both sweeps (on `bc45a65` and on `7a26372`) and reproduced standalone. This branch's diff has no app files, so it's main's state here, not this change. Worth its own issue if CI doesn't see it.
+  - The runner stops at the first failure, so I ran the suites after it from the manifest. On that pass `src/gl/bgWhiteScene.selfcheck.mjs` sat in its presented-frame convergence wait for 60 min under the sweep's load. Standalone it passes in 88 s (EXIT 0), and it also passed in the first sweep, so I'm treating it as a load flake.
+  - The remaining 542 suites after it pass (exit 0).
+- The earlier sweep on `bc45a65` was the same picture: all ok apart from the `rollSafety` crash.
 
 ## Could NOT verify / for Ember and Matt
 
