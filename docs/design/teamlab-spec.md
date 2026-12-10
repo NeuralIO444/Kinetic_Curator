@@ -32,8 +32,9 @@ Standing laws that still hold: the Look changes only by Matt's hand, and so does
 
 | Site | Today | Law |
 |---|---|---|
-| SHUFFLE re-roll | A hard cut. The item-morph signature excludes the seed on purpose (`gl/liveResolve.mjs` ~1826). | Dissolves through the item morph over `mixSeconds`. |
-| MIX slider | 0–8 s, and 0 is a hard cut (`gl/paletteMix.mjs` `MIX_MIN = 0`). | Floored at one beat, and the slider minimum shows the floor. |
+| SHUFFLE re-roll | Already dissolves when MIX > 0: `seed` has been in `morphSig` since #471 (`liveResolve.mjs` ~1849–1877). *(Corrected by the research pass.)* | Covered by the MIX floor. Verify pattern-track re-deals (`state/patternShuffle.js`) also go through the item morph. |
+| BEAT glitch ceiling | Above ~160 BPM, `setBeatBpm` writes `paletteMixSeconds = 0`, a hard cut (`state/slices/layoutSlice.js:1400`, `gl/beatClock.mjs:25,52`). | Floored like MIX. |
+| MIX slider | 0–8 s, and 0 is a hard cut (`gl/paletteMix.mjs` `MIX_MIN = 0`). | Floored at one beat (Choice for Matt: max(1 beat, 0.75 s), since a beat is 0.2 s at 300 BPM), and the slider minimum shows the floor. |
 | Chip mash squeeze | ×0.65 per retarget, floored at 0.5 (`liveResolve.mjs` ~2109). | Floored at one beat. |
 | Governor cut 6 | `slowRender` freezes Evolve, LFO, ACCUM and the swarm (`hooks/governorCuts.js`). | **Relax**: speeds ease to a drift floor over two beats. Cut 7 (hard stop) is unchanged. |
 | Speed caps | `MAX_SPEED_CLOUD = 8`, `MAX_SPEED_MOTH = 1.65`, `MAX_TURN_DEG_PER_SEC = 600` (`engine/particles.js`). Kineme rates, beast roam and drivers each keep their own. | One ceiling table, read by every system. |
@@ -60,7 +61,7 @@ The gap: halo is the only bloom composite. Screen-stacked colour washes toward p
 
 **The kind:** `bloom` goes into `FX_EFFECT_DEFS` (`app/src/fx/fxFilters.js`).
 - Params: `threshold`, `intensity`, `radius`, `chroma` (0 = halo-like wash, 1 = keep full OKLCH chroma), `soften` (dissolves mark edges into the glow).
-- GL: a downsample/upsample pyramid. Composite in OKLCH so chroma holds. An SVG approximation like halo's. A cost row in `gl/effects/measuredCosts.mjs`.
+- GL: **no blur pyramid** (#308 removed blur from the instrument; `fxShaders.mjs:577`). A bright-pass into a hardware mip chain (the sanctioned ACCUM path, `accum.mjs:52-55`), read back in OKLCH (`gl/effects/chunks.mjs:169`), soft-ceilinged with the #1801 highlight shoulder instead of halo's per-channel clamp (`fxShaders.mjs:620`, the real cause of the pastel wash). An SVG approximation like halo's. A cost row in `gl/effects/measuredCosts.mjs`. The Canon `FX_DESCRIBE` row lands in the same PR; `num.fx_bloom` enters TASTE v5 automatically via `FX_KIND_VOCAB`.
 - Gate: an FX kind is off until it sits in a stack, so the gate is inherent.
 
 **Palettes:** three palette records from the study. Deep teal-black with white, red-orange and indigo. Amber, rose and violet light on black. Sunflower yellow and cherry pink on dark gold. They are dealable material only; no existing Look changes.
@@ -113,9 +114,9 @@ There are four trail systems today: the ACCUM modes (`gl/trailMode.mjs`: accum/e
 
 ## 6. Slice 5: propagation, change travels as a wave (#2722), WAVE toggle
 
-Today a palette change is one global frame crossfade (`gl/paletteMix.mjs`, `createPaletteMix` in `liveLoop.mjs`). A state change (mode, behave, asset set) runs the item morph, and every item starts together.
+*(Corrected by the research pass.)* A centre-out palette ripple already exists: the WASH colour mode (#624, `gl/tintWash.mjs`, centre `CX/CY`, seeded jitter, wired at `liveLoop.mjs:1407`, persona control `topbar.color-mode`). `beatChoreo.mjs` (#951) already staggers item-morph starts outward from the hero. teamLab's propagation is **hop by hop to the nearest neighbour(s)** (Bubble Universe; Resonating Lamps branch to two), not a ring. So this slice re-scopes onto WASH: **WAVE = WASH**, made a saved project field and stamped in the take, ranked by a nearest-neighbour chain.
 
-**The wave:** `app/src/engine/wave.mjs`, pure.
+**The rank:** a neighbour-chain rank beside `tintWash.waveRank` (in `tintWash.mjs` or a sibling `waveRank.mjs` both import), not a parallel `wave.mjs` with its own schedule. The superseded text below is kept for history.
 - The origin is **always the stage centre** (R6).
 - Each item's arrival is `t0 + dist / speed + jitter`. The jitter is a small seeded neighbour jitter, so the front looks organic and not like a perfect ring.
 - The speed comes from the motion law: by default the front crosses the stage in `mixSeconds` ("Choices for Matt").
@@ -197,3 +198,53 @@ The caps are modest ("Choices for Matt"). The arc should be felt across a set, n
 | 5 Propagation #2722 | TL5.1 #2746 · TL5.2 #2747 · TL5.3 #2751 |
 | 6 Rock in the stream #2723 | TL6.1 #2752 · TL6.2 #2753 · TL6.3 #2748 |
 | 7 Seasons #2724 | TL7.1 #2749 · TL7.2 #2750 |
+
+## 11. Research update (2026-12-09)
+
+A homage-and-reuse pass (`docs/research-notes/teamlab-homage-2026-12-09.md`, 28 sources) checked every phase against what teamLab actually does and what KC-1 already has. Matt approved applying all of it. **Where this section and §2–§8 disagree, this section wins.** Each phase issue carries the same edits.
+
+**Principles borrowed** (behaviours, never imagery): simulation not playback; stillness grows, movement scatters; contact transforms then scatters; change travels hop by hop to the nearest neighbour; the body is a rock the flow parts around; movement makes flow and flow dies when movement stops; lines are trajectories of individual citizens; works act on each other; light comes out of darkness.
+
+**Plumbing traps (all slices):**
+- Stamp `motionLaw` and every new field as an **optional** take key. **Never bump `PERFORMANCE_VERSION`**: `performanceFile.mjs:326` rejects any other version, so a bump stops every old take loading (breaks R9).
+- Every new gate gets a row in `state/projectDocument.js`'s scene/rig table (~L295–330), copying the cultureDish pattern, and serializes only when on.
+- Existing golden hashes run at law v0; new goldens are added for v1. Never weaken a golden to land feel work.
+- "d = 0 / off is byte-identical" is implemented as an early return to the legacy path, never as a lerp with weight 0.
+
+### Per-phase edits
+
+| Phase | Edit |
+|---|---|
+| TL1.1 #2732 | Import `smootherstep` (`paletteMix.mjs` / `tintWash.mjs`), don't add a third copy. v0 also captures `swarmSim.mjs:29`, `cultureSwarm.mjs:62` `maxSpeed`, `BEAST_ROAM`, `BEAT_GLITCH_CEILING_S` and the squeeze constants (0.65, 0.5). Done-when adds: an existing v4 take loads and replays byte-identical. Choice for Matt: `motionLaw` scene vs rig. |
+| TL1.2 #2733 | Rewrite: every path that sets `mixSeconds` to 0 floors at `mixFloorBeats` under v1: the MIX slider, the BEAT glitch ceiling (`layoutSlice.js:1400`), and any pattern re-deal found. SHUFFLE already dissolves. The squeeze floors at `squeezeFloorBeats` in absolute beats. The PR states that v1 retires BEAT's frenetic glitch zone (R1). |
+| TL1.3 #2734 | The one table reaches all four copies: `particles.js:129-131`, `swarmSim.mjs` (`u_maxSpeed`), `cultureSwarm.mjs:62`, `beastRoam.js:29`. Done-when: GPU/CPU parity suites still agree under v1. |
+| TL1.4 #2735 | **One-writer** (`liveResolve.mjs`, `liveLoop.mjs`). Relax applies only when `slowRenderSource === 'cut6'`; pause still freezes. Implement as one dt scale toward `driftFloor`. The PR proves the relaxed frame still sheds enough cost (e.g. reduced sim cadence) so the watchdog doesn't trip sooner. New copy for the "FREEZE FRAME" label and badge. Cites P6: flow dies away. |
+| TL2.1 #2736 | See §3 (mip chain, OKLCH, soft ceiling; no pyramid). Done-when adds a chroma readout: mean OKLCH C of the top-5% luminance pixels, halo vs bloom, over black. Choice for Matt: a true pyramid needs his word on #308. |
+| TL2.2 #2737 | Shrinks to: `'bloom'` in `FX_MENU_KINDS` and EF-4; prove KINETIC deals it and CURATOR/personas see it via #2707. A suite asserts `num.fx_bloom` exists. Canon `reference` may cite teamLab code-side only. |
+| TL2.3 #2738 | Hexes are authored by hand or sampled from first-party photos, never from teamLab press images; source noted in the record. The darkest swatch is `bg`. Names in KC vocabulary, never a work title. Choice for Matt: sample from his own captures if he visits a venue. |
+| TL3.1 #2739 | Phases `grow · live · wither · scatter · rest · regrow` (wither = slow, non-touch cut, default 8 beats; scatter = fast, touch, 2 beats). Fold modelled on `motionCore/breakTrigger.js`; state rides the resolver snapshot like `gaitBreak`, null when idle. Key by cast/citizen id (`castStage.js`), not item index. Durations on the loop clock (`musicalClock.mjs`). |
+| TL3.2 #2740 | Grow-in reuses the itemMorph joiner envelope, slowed by the law. Constructs/creatures/beasts scatter via M4 pieces; **plain marks scatter via the `scatter`/`assemble` kinemes** (they have no pieces). Decay is visible and lasts as long as the grow (reverses the blind-spot leaver for LIFECYCLE on only). Regrow lands near the freed slot, with seeded drift within one slot spacing (DISH LIFE "nearest the parent" precedent). Scatter counts against piece caps and the governor shed. Capture: 60 s, a deal and a cut, on vs off. |
+| TL3.3 #2741 | Touch position = the recorded attractor (no new input). Reach = slice 6's RADIUS (shared; carries a provisional constant until TL6.1 lands). Only pointer and hand transform; audio touch does not. The kind draw rides a registered rng channel (`lifecycle-kind`). Never a flower asset authored for this slice. |
+| TL4.1 #2742 | Scope = citizens (cast heroes, creatures, beasts, constructs), not swarm agents. Dissolve default **exponential** (house doctrine, `TRAILS_EMITTERS_REPORT.md:86`). Buffers ride the resolver snapshot. Taper default widest at the head. Choice for Matt: stills draw no trail vs rehearse K steps like `wetWarmup`. |
+| TL4.2 #2743 | Trails tint through the same per-instance `v_ink` carrier WASH/INJECT/FADE rewrite. Cost via `registerCostTier` + a governor rung. Done-when capture: TRAILS vs ACCUM `ribbon` on the same seed must read as a different thing. State GL-only vs print path (`KNOWN_DIVERGENCES` like the wet field). No brush texture, ink-wash edge or kanji-shaped path. |
+| TL4.3 #2744 | The signature is `footSignature(measures)` (`beastTrails.js:67`), already the solver's own curve; the record stores its hash. Hashing genes into curve params would break the #1868 "never approximated" law. Replaces the `writeTrail` placeholder. |
+| TL4.4 #2745 | A one-kind vocab (`trail:line`) so Canon derives from it (content.js rule 1, NO NEW LIST). BEATS reads TRAILS as mood input only. Lands before the v5 retrain or waits for v6. |
+| TL5.1 #2746 | Rank = hop count along a nearest-neighbour chain from the item nearest the stage centre (R6), normalised 0..1, feeding `tintWash`'s schedule; Euclidean `waveRank` stays as fallback. Choice for Matt: branching factor 1 or 2 (teamLab's lamps use 2). Never draw the chain. |
+| TL5.2 #2747 | Rewrite: WAVE is WASH. Make `colorMode` a saved project field and stamp it in the take. WASH reads TL5.1's rank under law v1; its spans become motion-law constants. No separate WAVE toggle; FADE stays default, so off is byte-identical. Choice for Matt: one FADE/WASH/INJECT control vs a separate WAVE toggle. |
+| TL5.3 #2751 | Rewrite: with WASH on, `beatChoreo.choreoPlan` ranks by TL5.1's rank from the stage centre instead of from the hero, and the slot spread widens to WASH's span. Choice for Matt: keep the hero on slot 0. Deals and cuts keep their law. |
+| TL6.1 #2752 | `part` = a **deflection**, not a radial push (radial push already exists as flee, #584): the local current with its normal component removed near the disc and turned tangent (flow round a cylinder), plus a seeded-side wake curl, applied through `dishCurrents.advectAxis`. d = 0 is an early return. Choice for Matt: rock (deflect) vs flee (push). |
+| TL6.2 #2753 | OBSTACLE > 0 lands in the GPU kernel too (`swarmSim.mjs`, `gpuSwarmHost.mjs`, `cultureSwarmHost.mjs`) or forces the CPU path; parity suites prove which. uiRegistry controls so personas reach the dials. Choice for Matt: OBSTACLE/RADIUS rig vs scene. |
+| TL6.3 #2748 | Rewrite: no standing current (`cultureHand.mjs`: a current is a gesture). While the pointer is present and d > 0, deal one short-life current per swarm step whose shape is the TL6.1 deflection. New goldens behind the gate (`cultureHandHash` changes). |
+| TL7.1 #2749 | Palette temperature leans **swatch weights** (`data/swatchWeights.js`, `paletteWarmth`), hexes untouched. Add a content lean: the deal pool leans toward the standing chapter's styles by season phase (seasons change *what grows*). Loop clock only. Choice for Matt: hold the last phase at the end of SET vs cycle. |
+| TL7.2 #2750 | The arc never lands a chapter (landing deals a world and stays a performer/Book act); it leans within the standing chapter and may *propose* the next landing. Choice for Matt: an optional dusk-to-dawn sun lean (`data/light.js` is a scene field). |
+
+### New slices (approved 2026-12-09)
+
+| Slice | What | Reuses | Phases |
+|---|---|---|---|
+| TL8 Stillness grows | Under LIFECYCLE, no new gate. When the performer has been still for the idle window, regrow rate and live density lean up within cast/governor caps; movement near the hand sends citizens to `wither`. | `dishLifePhase.mjs` idle clock (`IDLE_MS`), the `dishLifeTouch.mjs` bus, TL3.1's `wither`. DISH LIFE stays undrawn. | TL8.1 pure lean (sonnet), TL8.2 wiring (opus, one-writer) |
+| TL9 Forces scatter citizens | Under LIFECYCLE. A strong field over a citizen (obstacle wake, ferrofluid cell, hand gust) sends it to `scatter`, as a touch does: works act on each other. | The M4 "field decides when" signal (`gaitBreakup.js`), TL3.1's scatter. | TL9.1 (opus, one-writer) |
+| TL10 Movement makes vortices | Pointer/hand *motion* (not presence) emits vorton pairs into the wet field; flow decays when movement stops. Behind WETNESS > 0, its existing gate. The hand stays a force. | `gl/vortex.mjs` (`emitFromInstances`, `VORTEX_DECAY`). | TL10.1 pure emitter (sonnet), TL10.2 wiring (sonnet) |
+
+### Imitation line
+No koi, flowers-on-contact sprites, crows, orchids, lamps or glowing-sphere lattices; no brush-stroke or enso trails; never draw the neighbour chain; no teamLab work titles in any on-screen name, palette name or Canon display name (code comments and Canon `reference` may cite honestly). Watch for the Japan chapter + trails + kanji + black ground + bloom combination in review (Choice for Matt: forbid it in KINETIC's deal while TRAILS > 0).
