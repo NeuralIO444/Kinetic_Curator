@@ -39,6 +39,9 @@ import { poseLinkage } from '../engine/beastRig.js';
 import { evaluateGenome } from '../engine/jansenSolver.js';
 import { sanitizeMeasures } from '../engine/beastBuilder.js';
 import { sanitizeOverlay } from '../assets/overlay.js';
+import { creatureGaitStyle } from '../engine/creatureGait.mjs';
+import { canonGaits, CANON_GAIT_KINDS } from '../data/canon/gaits.js';
+import { GAIT_DEFAULT_BPM } from '../engine/gait.js';
 
 /**
  * A record's skeleton as the ATTACH points it was assembled from (head → H, limbs → L, joints plain) —
@@ -154,11 +157,12 @@ export function linkageReads(measures) {
  * @returns {Array} contract instances (the tile's frame: centred on 0,0, the 100-unit box)
  */
 export function sketchInstancesAt(
-  { record, bodyAsset, stageIds = [], overlay = [], seed = 0, palette = null } = {},
+  { record, bodyAsset, stageIds = [], overlay = [], seed = 0, palette = null, testDrive = null } = {},
   t = 0,
 ) {
   const [tile] = sanitizeOverlay([creatureTile(record, bodyAsset || null)]);
   if (!tile) return [];
+  const drive = testDriveOf(tile, bodyAsset, testDrive); // #2342 — null: the sketch is exactly what it was
   const inst = (asset, key) => ({
     asset,
     key,
@@ -181,7 +185,52 @@ export function sketchInstancesAt(
     // door above, so with a palette the sketch wears the same outfit the stage would give it; with
     // none, the sketch is exactly what it was.
     figurePalette: palette,
+    ...(drive?.wear ? { gaitWorn: drive.wear } : {}),
   }).filter((i) => i.key === 'cultivate' || i.key.startsWith('cultivate#'));
+}
+
+// ── TEST DRIVE T1 (#2342) ────────────────────────────────────────────────────────────────────────────────────────
+// The WetLab preview plays a creature through its style's Canon default gaits (still, idle, performing) on the beat,
+// before it reaches the stage (creature-paint-drive spec ruling §1.2). The gait is worn through the SAME adapter the
+// live stage uses (engine/creatureGait.mjs wearCreatureGait, via expandCreatureInstances' gaitWorn), on the gait clock:
+// beats = seconds × BPM / 60, the room's tempo when there is one, GAIT_DEFAULT_BPM with no audio (gait-spec ruling 6).
+// The style is the stage's own read of the tile (creatureGaitStyle: the body's style, or the creature fallback).
+// Nothing here writes a take, the bank or the stage: it only shapes the sketch.
+
+/** The gaits a test drive offers, in the Canon order. */
+export const TEST_DRIVE_KINDS = CANON_GAIT_KINDS;
+/** The gait a test drive starts on: the one that moves most, so turning it on shows something. */
+export const TEST_DRIVE_DEFAULT_KIND = 'idle';
+/** The miniature's frame (its viewBox span): the gait's drift is measured against it, as the stage's against its canvas. */
+export const TEST_DRIVE_FRAME = 110;
+
+/**
+ * The test drive a sketch wears, or null for none. `testDrive`: { kind, bpm?, driverSec, reducedMotion? }.
+ * Returns { style, kind, gait, bpm, wear }: `wear` is the gaitWorn the expansion reads (the tile wearing the gait at
+ * the beat), or null under reduced motion: the gait's rest pose is the identity (as engine/cultureTestDrive.mjs poses it),
+ * so the creature wears nothing and the caller holds its own clock still.
+ */
+export function testDriveOf(tile, bodyAsset, testDrive) {
+  if (!testDrive || !tile || !TEST_DRIVE_KINDS.includes(testDrive.kind)) return null;
+  const style = creatureGaitStyle(tile, (id) => (bodyAsset && bodyAsset.id === id ? bodyAsset : null));
+  const gait = style ? canonGaits(style)?.[testDrive.kind] : null;
+  if (!gait) return null;
+  const bpm = Number.isFinite(testDrive.bpm) && testDrive.bpm > 0 ? testDrive.bpm : GAIT_DEFAULT_BPM;
+  const sec = Number.isFinite(testDrive.driverSec) && testDrive.driverSec > 0 ? testDrive.driverSec : 0;
+  return {
+    style,
+    kind: testDrive.kind,
+    gait,
+    bpm,
+    wear: testDrive.reducedMotion
+      ? null
+      : {
+          worn: new Map([[tile.id, { gait, bpm }]]),
+          driverSec: sec,
+          canvasW: TEST_DRIVE_FRAME,
+          canvasH: TEST_DRIVE_FRAME,
+        },
+  };
 }
 
 /**
