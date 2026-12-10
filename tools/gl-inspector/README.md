@@ -48,6 +48,67 @@ download(captureToJson(frame));        // the full stream as JSON
 overlay live. Add 512×512 textures from the button and watch the census
 and memory estimate move.
 
+## Bench: the pinned scene + baselines (slice 4)
+
+One command replays the pinned bench scene in the real built app, times it,
+snapshots it, times KC's main effect shaders, and diffs it all against the
+saved baseline for this machine:
+
+```sh
+cd tools/gl-inspector
+npm run bench                    # judge against bench/baselines/<env>.json
+npm run bench -- --save-baseline # record (or re-record) this machine's baseline
+npm run bench -- --gpu           # real GPU via ANGLE; refuses if still software
+npm run bench -- --variants A,C  # checklist runs (A = no flags, C = ?gpuSwarmLive=1, …)
+```
+
+Needs `app/node_modules` (it borrows the app's Playwright + bundled Chromium).
+It rebuilds `app/dist` first (~2 s; `--no-build` skips). Exit codes: `0` no
+regression · `1` regression (slower, or the snapshot changed) · `2` no baseline
+for this environment · `3` the scene did not load exactly or did not repeat ·
+`4` harness error. Every run writes a full JSON report to `bench/out/`.
+
+**The pinned scene** (`bench/pinnedScene.mjs`) is the stage-measurement target:
+SWARM BOIDS, BONE DUST, seed `d3bc97b4`, 264 nodes, DISH LIFE on, FERROFLUID on,
+Evolve off. There is no set-seed control, so the recipe drives the agent-UI
+bridge (`window.__KC_UI__`) only, in two phases:
+
+1. pause the stage and load a keep record through the DAVIS shelf door
+   (`shelf.load` → seed, zero offsets, layout, palette in one write);
+2. after a paused settle (5 s wall, `--settle-ms`) for the new atlas bake, switch
+   DISH LIFE and FERROFLUID on and start the fixed-step still
+   (`window.__kcStill`, 1/60 s from t = 0) in the same task.
+
+The first 150 still frames are warm-up (the palette/mode change lands as a 2 s
+MIX); the last 30 are timed and the frame after them is the snapshot. The
+governor is held off with the `__KC_GOVERNOR_OFF` test hook — its sheds follow
+wall-clock FPS, so the bench measures the scene's full cost instead. Why each
+step exists (each one fixed a measured divergence) is in the module header.
+
+**Determinism proof**: every run does the recipe twice in fresh browser
+contexts and requires the same scene state (every recipe field, the full
+`layoutParams`, the frame-0 hash) and the same picture: the presented frame
+(`window.__kcPresentedGrid`, the loop's own readback at render size) as a 32×32
+mean-colour grid, within 1 mean / 8 max /255. A run that fails this is not
+judged. (The canvas screenshot is saved beside the baseline for eyes, not
+judged: the canvas's on-page size moves with the panels around it.) `--override '{"seed":…}'` runs a control
+(a perturbed recipe judged against the baseline: it must come out CHANGED).
+
+**What is timed**: the scene's presented-frame gaps over the timed still frames
+(the checklist probe's math), and the house effect measurer
+(`app/src/gl/debug/measureCosts.mjs` — 41 FX / ACCUM / renderer / math shaders at
+512² RGBA16F, worst-case params, readback-forced draws; fastest of 5 × 90-draw
+batches). Effects are judged after dividing out the whole machine's drift (the median
+cost ratio to the baseline, reported); an effect that still reads slower is
+re-measured twice and keeps its fastest pass. Tolerances: scene p50 and mean ±25% (and > 2 ms; p95/max reported, not judged), effects ±30% (and > 0.5 ms/draw). A busy
+machine (> 50% CPU before the bench starts) gets a warning, and
+`--save-baseline` refuses there (`--allow-busy` overrides).
+
+**Baselines are per environment** (GPU + OS/arch + CPU): a SwiftShader number is
+never judged against a Metal one. The committed baseline is this repo's
+SwiftShader sandbox; Matt's Mac Studio / iPad baselines come from running
+`--gpu --save-baseline` there.
+
 ## Roadmap (epic #2703)
 
 1. **Foundation**: hook, stats, resources, overlay, demo.
