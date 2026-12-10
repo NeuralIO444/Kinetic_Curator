@@ -63,12 +63,13 @@ test('test drive: one button per Canon gait, the current one pressed; switching 
   await page.getByTestId('test-drive-toggle').click();
   await expect(page.getByTestId('test-drive-toggle')).toHaveAttribute('aria-pressed', 'true');
   for (const k of ['still', 'idle', 'performing']) await expect(page.getByTestId(`test-drive-${k}`)).toBeVisible();
-  await expect(page.getByTestId('test-drive-performing')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('creature-miniature')).toHaveAttribute('data-test-drive', 'performing');
+  await expect(page.getByTestId('test-drive-idle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('creature-miniature')).toHaveAttribute('data-test-drive', 'idle');
 
   // hold the clock: every read below is the same moment unless the clock is stepped
   await page.clock.pauseAt(Date.now() + 60_000);
   await page.clock.runFor(800);
+  await page.getByTestId('test-drive-performing').click();
   const performing = await pose(page);
   await shot(page, '2-performing');
   if (process.env.DRIVE_SHOTS) {

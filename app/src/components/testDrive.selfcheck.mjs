@@ -48,9 +48,9 @@ const env = {
 };
 const drive = (kind, driverSec, more = {}) => ({ ...env, testDrive: { kind, driverSec, ...more } });
 
-ok('the three Canon kinds, in order; the drive starts on performing', () => {
+ok('the three Canon kinds, in order; the drive starts on idle (ruled 2026-12-09)', () => {
   assert.deepEqual([...TEST_DRIVE_KINDS], ['still', 'idle', 'performing']);
-  assert.equal(TEST_DRIVE_DEFAULT_KIND, 'performing');
+  assert.equal(TEST_DRIVE_DEFAULT_KIND, 'idle');
 });
 
 ok("the style is the stage's own read of the tile; the gait is that style's Canon default of the kind", () => {

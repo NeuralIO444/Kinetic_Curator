@@ -200,7 +200,7 @@ export function sketchInstancesAt(
 /** The gaits a test drive offers, in the Canon order. */
 export const TEST_DRIVE_KINDS = CANON_GAIT_KINDS;
 /** The gait a test drive starts on: the one that moves most, so turning it on shows something. */
-export const TEST_DRIVE_DEFAULT_KIND = 'performing';
+export const TEST_DRIVE_DEFAULT_KIND = 'idle';
 /** The miniature's frame (its viewBox span): the gait's drift is measured against it, as the stage's against its canvas. */
 export const TEST_DRIVE_FRAME = 110;
 
