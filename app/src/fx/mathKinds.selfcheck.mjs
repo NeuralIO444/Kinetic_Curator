@@ -49,10 +49,10 @@ ok('a scene reads its visible math ops, unique and in vocabulary order; unknown 
   assert.ok(Number.isFinite(layer.effects[0].params.exposure), 'params come back sanitized to catalog defaults');
 });
 
-ok('TASTE is untouched: v5, and no math keys yet', () => {
+ok('TASTE reads this list (the v5 batch, #2709): one math_<op> per op, present and absent', () => {
   assert.equal(FEATURES_VERSION, 5);
   const num = recipeFeatures({ layers: [content, mt(['gain'])] }).num;
-  for (const k of MATH_KIND_VOCAB) assert.ok(!Object.keys(num).some((key) => key.endsWith(`_${k}`)), k);
+  for (const k of MATH_KIND_VOCAB) assert.equal(num[`math_${k}`], k === 'gain' ? 1 : 0, k);
 });
 
 console.log(`mathKinds selfcheck: ${n} passed`);

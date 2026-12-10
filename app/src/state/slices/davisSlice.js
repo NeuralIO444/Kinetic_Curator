@@ -17,6 +17,7 @@ import { normalizeLayoutParams, validateLayoutParams } from '../../data/layout-m
 import { captureKeepContext, sanitizeKeepContext, seedAgeMsNow } from '../../curator/keepContext.js'; // #1140: per-keep session context
 import { captureBands, sanitizeBands } from '../../curator/hitBands.js'; // #1124
 import { shownHeat, heatStep } from '../../panels/layout/kineticHeat.mjs';
+import { keptPool, sanitizeKeptPool, keptScene } from '../../curator/contentFeatures.mjs'; // #2709
 import { appendToLedger } from '../../curator/tasteLedger.js'; // #1173: keep/pass ledgers for the MLX loop
 import { loisGrudge } from '../../curator/loisGrudge.mjs'; // #1858: a keep can overrule LOIS's grudge
 import { sanitizeProvenance } from '../../curator/provenance.mjs'; // #1507: mined ≠ rolled ≠ hand-built, on the record
@@ -162,6 +163,8 @@ export function captureFavorite(state, paletteId) {
       layout: { ...state.layoutParams },
       palette: { id: paletteId },
       assets: sanitizeCast(Object.keys(enabled).filter((k) => enabled[k])),
+      // #2709 — the creature family option and the enabled beasts' measures: what TASTE reads that a cast cannot
+      ...keptPool(state),
     },
   };
 }
@@ -251,6 +254,7 @@ export function sanitizeFavorite(raw) {
         : {}),
       palette: { id: typeof paletteId === 'string' ? paletteId.slice(0, 80) : '' },
       ...(cast && cast.length ? { assets: cast } : {}),
+      ...sanitizeKeptPool(raw.config), // #2709 — absent stays absent
     },
   };
 }
@@ -1299,7 +1303,8 @@ export const createDavisSlice = (set) => {
         const head = taste?.head ?? null;
         const scoreOf =
           head && headUsable(head, experimentalOn())
-            ? (keep) => scoreLayout(head, keep?.config?.layout ?? {}, keep?.stack?.l)
+            ? (keep) =>
+                scoreLayout(head, keep?.config?.layout ?? {}, keptScene({ layers: keep?.stack?.l, ...keep?.config }))
             : null;
         const tableLabel = `${state.shelfPrefsSource === 'file' ? 'preferences.json' : 'shipped defaults'} · ${tableName(prefs)}`;
         // #1591 — the deal reads the whole shelf: disk keeps compete at

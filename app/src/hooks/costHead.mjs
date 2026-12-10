@@ -11,7 +11,7 @@
 // applied if present. Unknown categoricals / OOR numerics fall back.
 
 import { recipeFeatures } from '../curator/recipeFeatures.js';
-import { withoutFxNumerics } from '../fx/fxKinds.mjs';
+import { withoutContentNumerics } from '../curator/contentFeatures.mjs';
 
 /** Artifact kind for the cost model (parallel to taste's xgboost-trees). */
 export const COST_HEAD_KIND = 'xgboost-cost';
@@ -204,7 +204,7 @@ export function costFeatures({ layoutParams, paletteId, assets, canvas, probes }
   const probe = probes || runDeviceProbes();
   return {
     ...recipe,
-    num: withoutFxNumerics(recipe.num), // #2707: the cost head's universe carries no effects
+    num: withoutContentNumerics(recipe.num), // #2707/#2709: the cost head's universe carries no content
     mech,
     probe,
   };

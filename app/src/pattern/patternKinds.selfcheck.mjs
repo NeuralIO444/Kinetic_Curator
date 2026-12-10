@@ -89,11 +89,11 @@ ok('no dealing behavior moved: a default deal still deals only the dealt subset,
   assert.deepEqual([...seen].sort(), [...PATTERN_DEAL_MODES].sort(), 'all three dealt modes still come up');
 });
 
-ok('TASTE does not see patterns in this slice: no version bump, no pattern feature keys', () => {
-  assert.equal(FEATURES_VERSION, 5, 'the v5 batch is unchanged — pattern features join it in a later slice');
+ok('TASTE reads this list (the v5 batch, #2709): one pt_<MODE> per mode, present and absent', () => {
+  assert.equal(FEATURES_VERSION, 5, 'the batch joined v5: one bump for one retrain');
   const layers = [{ id: 'pt-1', type: 'pattern', visible: true, pattern: { mode: 'QUILT', seed: 7 } }];
   const { num } = recipeFeatures({ layers });
-  assert.ok(!Object.keys(num).some((k) => k.toLowerCase().includes('pattern')), Object.keys(num).join(','));
+  for (const m of PATTERN_KIND_VOCAB) assert.equal(num[`pt_${m}`], m === 'QUILT' ? 1 : 0, m);
 });
 
 console.log(`patternKinds selfcheck: ${n} passed`);

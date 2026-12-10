@@ -4,8 +4,8 @@
 // Matt's ruling on #2709 (2026-12-08): beasts are ONE kind, "strandbeest" — the Jansen linkage, on the stage
 // (a beast tile, `user:beast-…`) and in the culture world (the strandbeest body plan, same string). Its variety
 // is its measures, not kinds; leg count is the one measure every system may read here.
-// Nothing here deals, adds or removes a beast. No TASTE numerics yet: beast presence and leg count join the
-// v5 batch in a later slice. The category defect (a beast tile minted as "creature") is its own slice.
+// Nothing here deals, adds or removes a beast. TASTE reads beast presence and leg count through
+// curator/contentFeatures.mjs (the v5 batch, #2709).
 import { isBeastTileId } from './beastTile.js';
 import { sanitizeMeasures } from './beastBuilder.js';
 

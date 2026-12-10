@@ -17,6 +17,7 @@ import { normalizeSeedOffsets } from '../engine/kernel/rng.js';
 import { sanitizeNotchContext, isNotchContext } from '../state/chapterNarrow.mjs';
 import { sanitizeKeepContext } from './keepContext.js';
 import { sceneFxLayers } from '../fx/fxKinds.mjs';
+import { sceneTrackLayers, sanitizeKeptPool } from './contentFeatures.mjs';
 import { sanitizeProvenance, isProvenance } from './provenance.mjs';
 import { sanitizeStyleContext, isStyleContext } from './tasteStyle.js';
 import { isTauriRuntime } from '../platform/desktop.mjs'; // one desktop check for the whole app
@@ -70,6 +71,10 @@ export function ledgerRow(rec, projectRef) {
       ...(isPlainObject(rec.seedOffsets) ? { seedOffsets: normalizeSeedOffsets(rec.seedOffsets) } : {}),
       ...(Array.isArray(assets) && assets.length ? { assets: [...assets] } : {}),
       fxLayers: sceneFxLayers(rec.stack?.l), // #2707 — [] is a scene with no effects
+      // #2709 — every effect, math and pattern track in stack order (a re-render carries them all), and the pool
+      // facts a cast cannot carry. Pattern keeps teach TASTE like any other keep.
+      trackLayers: sceneTrackLayers(rec.stack?.l),
+      ...sanitizeKeptPool(rec.config),
     },
     timestamp: rec.timestamp,
     keepContext: sanitizeKeepContext(rec.context) ?? null,

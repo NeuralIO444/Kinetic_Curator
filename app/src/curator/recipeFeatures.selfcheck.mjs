@@ -1,7 +1,7 @@
 // node src/curator/recipeFeatures.selfcheck.mjs — #719 named keep/pass features.
 import assert from 'node:assert';
 import { recipeFeatures, FEATURES_VERSION } from './recipeFeatures.js';
-import { FX_KIND_VOCAB } from '../fx/fxKinds.mjs';
+import { CONTENT_NUMERIC_KEYS } from './contentFeatures.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 
 const KEYS = [
@@ -84,7 +84,11 @@ assert.deepStrictEqual(h.castCategories, ['unknown', 'user']);
   const n = recipeFeatures({
     layoutParams: { count: 10, density: 100, scale: [0.1, 0.1], rotate: [-180, 180], alpha: [0, 0] },
   }).num;
-  assert.strictEqual(Object.keys(n).length, 18 + FX_KIND_VOCAB.length, 'one per RANDOMIZABLE_KEY, one per effect kind');
+  assert.strictEqual(
+    Object.keys(n).length,
+    18 + CONTENT_NUMERIC_KEYS.length,
+    'one per RANDOMIZABLE_KEY, one per content key (#2709)',
+  );
   assert.strictEqual(n.count, 0, 'min → 0');
   assert.strictEqual(n.density, 1, 'max → 1');
   assert.strictEqual(n.scaleMid, 0, 'scale pair at the 0.1 floor → 0 (the floor, not a dead axis)');

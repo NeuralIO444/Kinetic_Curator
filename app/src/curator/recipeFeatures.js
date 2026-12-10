@@ -16,7 +16,7 @@
 import { ASSETS } from '../data/assets/index.js';
 import { normalizeLayoutParams, PARAM_SPEC } from '../data/layout-modes.js';
 import { RANDOMIZABLE_KEYS } from '../state/paramUtils.js';
-import { fxNumerics } from '../fx/fxKinds.mjs';
+import { contentNumerics } from './contentFeatures.mjs';
 
 // v2 (#762): + `num`, the continuous layout keys CURATE actually varies,
 // normalized 0–1 — the buckets alone are too coarse to tell 8 candidates apart.
@@ -26,8 +26,9 @@ import { fxNumerics } from '../fx/fxKinds.mjs';
 // numerics reader still indexed the legacy array shape, so scaleMid was
 // structurally 0 for every normalized recipe. Distances are not
 // comparable across v3/v4; tasteHeads trained on v3 read as stale.
-// v5 (#2707): num.fx_<kind> — which effects the scene carries (fx/fxKinds.mjs).
-// v4 taste files read as stale: retrain on a fresh pool.
+// v5 (#2707 + #2709, ONE bump for one retrain — Matt's ruling): what the scene carries, curator/contentFeatures.mjs —
+// num.fx_<kind>, pt_<MODE>, cr_<kind>, beast_strandbeest + beast_legs, math_<op>. No v5 file was trained before the
+// batch landed, so the keys joined v5 rather than forcing v6. v4 taste files read as stale: retrain on a fresh pool.
 export const FEATURES_VERSION = 5;
 
 // The three pair params have no PARAM_SPEC range; these bounds are the dice's
@@ -74,7 +75,7 @@ const bucket = (v, edges, names) => {
  *   assets: the enabled cast ids; absent/null = the whole library ('all').
  * @returns {object} flat, JSON-safe, deterministic
  */
-export function recipeFeatures({ layoutParams, paletteId, assets, layers } = {}) {
+export function recipeFeatures({ layoutParams, paletteId, assets, layers, content } = {}) {
   const p = normalizeLayoutParams(layoutParams && typeof layoutParams === 'object' ? layoutParams : {});
   const bodies = LIVE_MODES.has(p.mode) ? p.particleCount : p.count;
   // #1202 — scale is {x, y} now; the feature reads the X range (linked =
@@ -104,6 +105,7 @@ export function recipeFeatures({ layoutParams, paletteId, assets, layers } = {})
     castCategories: cast
       ? [...new Set(cast.map((id) => CATEGORY_BY_ID.get(id) || (id.startsWith('user:') ? 'user' : 'unknown')))].sort()
       : null,
-    num: { ...recipeNumerics(p), ...fxNumerics(layers) },
+    // #2707 / #2709 — what the scene carries (curator/contentFeatures.mjs); `content` is the pool, else the cast
+    num: { ...recipeNumerics(p), ...contentNumerics({ assets, ...content, layers }) },
   };
 }

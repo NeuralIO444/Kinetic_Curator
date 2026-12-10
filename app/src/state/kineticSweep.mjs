@@ -19,6 +19,7 @@
 // Pure: no store, no clock, no Math.random — every pass takes its rng. The store actions (layoutSlice) pass the
 // slice's honest die; replay comes from the stored result, like every KIN pass (#710).
 import { COMPOSITION_PRESETS } from '../data/presets.js';
+import { liveScene } from '../curator/contentFeatures.mjs';
 import { VOICE_DECK } from '../data/voiceDeck.js';
 import { resolveVoiceState } from '../data/voices.js';
 import { getCatalogPalette } from '../data/palettes.js';
@@ -220,7 +221,7 @@ export function curatorPass(state, curator, rng, pick, { heat = 0 } = {}) {
     }
     candidates.push(rp);
   }
-  const opts = { refine: true, layers: state.layers }; // #2707: taste sees the standing effects
+  const opts = { refine: true, layers: state.layers, scene: liveScene(state) }; // #2707/#2709: the standing scene
   let { index } = pick(candidates, curator, rng, opts);
   const hot = heat >= KINETIC_CHAOS_HEAT;
   if (hot && !(index > 0) && candidates.length > 1) {

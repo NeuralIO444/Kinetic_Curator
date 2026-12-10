@@ -27,6 +27,7 @@ import { sceneRestoreFields, sceneSnapshotFor } from '../sceneApply.js'; // #232
 import { KEEPS_KEY, STAGE_KEY, SHELF_HISTORY_KEY, DISK_KEY } from './davisSlice.js';
 import { RANDOMIZABLE_KEYS, randomizeKey } from '../paramUtils.js';
 import { CURATE_CANDIDATES, getActiveCurator, pickCurated } from '../../curator/curate.js';
+import { liveScene } from '../../curator/contentFeatures.mjs';
 import { hasChain, markovPick } from '../../curator/transitions.js';
 import { getCatalogPalette, normalizeHex, resolvePalette, paletteRollPoolIds } from '../../data/palettes.js';
 import { COMPOSITION_PRESETS } from '../../data/presets.js';
@@ -2031,6 +2032,7 @@ export const createLayoutSlice = (set) => ({
         refine: refining,
         chapterId: state.kineticChapterId,
         layers: state.layers,
+        scene: liveScene(state), // #2709: taste sees the standing scene, stack and pool
       });
       if (index < 0) return {};
       // #1258: publish the sway from the latest Director tick (the persona

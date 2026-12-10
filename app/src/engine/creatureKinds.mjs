@@ -7,8 +7,8 @@
 //     run time, so a scene's reading is which families it ALLOWS, a pure function of the recipe.
 //   · assembled — WetLab creature tiles (`user:cr-…`): banked records and creatures dealt onto the stage.
 //   · Strandbeest counts under beasts, not here: a beast tile (`user:beast-…`) is never "assembled".
-// Nothing here deals, adds or removes a creature; this file only names and reads kinds. No TASTE
-// numerics yet: creature features join the v5 batch in a later slice.
+// Nothing here deals, adds or removes a creature; this file only names and reads kinds. TASTE reads them
+// through curator/contentFeatures.mjs (the v5 batch, #2709).
 import { creatureEnabled, creatureFamily } from '../curator/creatureCitizen.js';
 import { isCreatureTileId } from './creatureTileId.js';
 

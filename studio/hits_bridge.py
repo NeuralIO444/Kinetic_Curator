@@ -130,6 +130,12 @@ def ledger_row_to_hit(row: dict) -> dict:
         hit["assets"] = r["assets"]
     if isinstance(r.get("fxLayers"), list):
         hit["fxLayers"] = r["fxLayers"]
+    # #2709 — every track the keep stood with, and the pool facts its cast cannot carry
+    for key in ("trackLayers", "beasts"):
+        if isinstance(r.get(key), list):
+            hit[key] = r[key]
+    if isinstance(r.get("creatureFamily"), str):
+        hit["creatureFamily"] = r["creatureFamily"]
     return hit
 
 
@@ -225,16 +231,33 @@ def write_hit_project(hits_export: dict, hit: dict, out_path: Path) -> None:
     # project's own pool rather than invent one.
     if isinstance(hit.get("assets"), list) and hit["assets"]:
         base["enabledAssets"] = {str(a): True for a in hit["assets"]}
-    # #2707 — a keep renders with its own effects, never the base project's. A row
-    # from before this carries none, so it renders (and featurizes) without any.
-    stack = [l for l in base.get("layers") or [] if l.get("type") != "fx"]
-    fx = hit.get("fxLayers") if isinstance(hit.get("fxLayers"), list) else []
+    # #2707 / #2709 — a keep renders with its own tracks (effects, math, patterns), never the
+    # base project's. A row from #2707 carries effects only; an older one carries none, so it
+    # renders (and featurizes) without any. Pattern keeps teach TASTE like every other keep.
+    tracks = ("fx", "math", "pattern")
+    stack = [l for l in base.get("layers") or [] if l.get("type") not in tracks]
+    if isinstance(hit.get("trackLayers"), list):
+        fx = hit["trackLayers"]
+    else:
+        fx = hit.get("fxLayers") if isinstance(hit.get("fxLayers"), list) else []
+    # the app's fixed strata order (#2038): patterns at the bottom, then content, then FX, then MATH
+    below = [l for l in fx if l.get("type") == "pattern"]
+    above = [l for l in fx if l.get("type") == "fx"] + [l for l in fx if l.get("type") == "math"]
     if stack:
-        base["layers"] = stack + fx
+        base["layers"] = below + stack + above
     elif fx:
-        base["layers"] = [{"id": "__single", "type": "content", "visible": True}] + fx
+        base["layers"] = below + [{"id": "__single", "type": "content", "visible": True}] + above
     else:
         base.pop("layers", None)
+    # #2709 — the creature family option, and the beasts as measures (render.mjs mints the tiles)
+    if isinstance(hit.get("creatureFamily"), str):
+        opts = dict(base.get("assetOptions") or {})
+        opts["creature"] = {**(opts.get("creature") or {}), "family": hit["creatureFamily"]}
+        base["assetOptions"] = opts
+    if isinstance(hit.get("beasts"), list) and hit["beasts"]:
+        base["keptBeasts"] = hit["beasts"]
+    else:
+        base.pop("keptBeasts", None)
     base.setdefault("version", 1)
     out_path.write_text(json.dumps(base, indent=2))
 
@@ -377,6 +400,21 @@ def cmd_selfcheck(_a=None) -> None:
         assert [l["id"] for l in json.loads(out.read_text())["layers"]] == ["a"]
         write_hit_project({}, {"seed": 5, "fxLayers": mine}, out)
         assert [l["id"] for l in json.loads(out.read_text())["layers"]] == ["__single", "c"]
+        # #2709 — all of a keep's tracks replace the base's (a base pattern never rides in), in the strata order;
+        # the family option and the beasts ride into the project; a row without them leaves none behind
+        base = {"project": {"layers": [{"id": "a", "type": "content"}, {"id": "p0", "type": "pattern"},
+                                       {"id": "m0", "type": "math"}], "keptBeasts": [{"legCount": 6}]}}
+        tracks = [{"id": "m1", "type": "math"}, {"id": "p1", "type": "pattern"}, {"id": "f1", "type": "fx"}]
+        kept = {"seed": 6, "recipe": {"layoutParams": None, "paletteId": None, "fxLayers": [{"id": "f1", "type": "fx"}],
+                                     "trackLayers": tracks, "creatureFamily": "dish", "beasts": [{"legCount": 8}]}}
+        write_hit_project(base, ledger_row_to_hit(kept), out)
+        doc = json.loads(out.read_text())
+        assert [l["id"] for l in doc["layers"]] == ["p1", "a", "f1", "m1"], "the fixed strata order"
+        assert doc["assetOptions"]["creature"]["family"] == "dish"
+        assert doc["keptBeasts"] == [{"legCount": 8}]
+        write_hit_project(base, {"seed": 6}, out)
+        doc = json.loads(out.read_text())
+        assert [l["id"] for l in doc["layers"]] == ["a"] and "keptBeasts" not in doc and "assetOptions" not in doc
         # #719 — features come from sidecars; pre-#719 sidecars are skipped, not invented
         pool = Path(d) / "pool"
         pool.mkdir()

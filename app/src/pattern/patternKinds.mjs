@@ -12,9 +12,8 @@
 //     default deal only (PATTERN_DEAL_MODES): TIDES remains dealable through HYBRID's owned deal
 //     (HYBRID_PATTERN_MODES in curator/hybrid.mjs), and no other hand-only mode has such a path.
 //     Existing seeds and replays deal exactly what they deal today (PATTERN_DEAL_MODES is unchanged).
-//   · No TASTE/DAVIS pattern features here: pattern features join the already-untrained v5 batch
-//     in a later slice, so this file deliberately exports no numerics and nothing imports it from
-//     the taste/curator feature paths yet.
+//   · This file exports no numerics: TASTE reads pattern modes through curator/contentFeatures.mjs
+//     (the v5 batch, #2709). DAVIS's pull still never learns from a pattern keep (curator/director.js).
 import {
   PATTERN_KIND_VOCAB,
   PATTERN_DEAL_MODES,

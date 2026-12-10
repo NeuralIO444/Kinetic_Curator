@@ -3,6 +3,7 @@
 import { normalizeSeedOffsets } from '../engine/kernel/rng.js';
 import { recipeFeatures } from '../curator/recipeFeatures.js';
 import { sceneFxLayers } from '../fx/fxKinds.mjs';
+import { sceneTrackLayers, sanitizeKeptPool, keptScene, sceneInputs } from '../curator/contentFeatures.mjs';
 import { sanitizeKeepContext } from '../curator/keepContext.js';
 
 /**
@@ -26,11 +27,14 @@ function hitRow(f) {
     // #719 — named features, the same function studio sidecars use for the pool.
     // #2707 — the keep's own effects, so a re-render of this hit carries them too.
     fxLayers: sceneFxLayers(f.stack?.l),
+    // #2709 — all of its tracks and its pool facts (patterns, math, creatures, beasts) ride the row too
+    trackLayers: sceneTrackLayers(f.stack?.l),
+    ...sanitizeKeptPool(f.config),
     features: recipeFeatures({
-      layers: f.stack?.l,
       layoutParams: f.config?.layout,
       paletteId: f.config?.palette?.id,
       assets: f.config?.assets,
+      ...sceneInputs(keptScene({ layers: f.stack?.l, ...f.config })),
     }),
   };
 }

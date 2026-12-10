@@ -15,7 +15,8 @@
 // The term rule MUST match studio/curator.py `feature_terms` — both sides assert
 // app/src/curator/tasteTerms.fixture.json.
 import { recipeFeatures, FEATURES_VERSION } from './recipeFeatures.js';
-import { fxKindOfNumeric } from '../fx/fxKinds.mjs';
+import { contentKindOfNumeric, sceneInputs, keptScene } from './contentFeatures.mjs';
+import { MATH_EFFECT_DEFS } from '../fx/mathFilters.js';
 import { FX_EFFECT_DEFS } from '../fx/fxFilters.js';
 import { validateChapterMemory } from './chapterMemory.mjs';
 import { decisionFeatureNames, DECISION_FEATURES_VERSION, PERSONA_DECISION_KINDS } from './decisionFeatures.mjs';
@@ -1099,9 +1100,11 @@ export function headUsable(head, experimental = false) {
 
 /** Head score for one CURATE candidate (layout params only — palette/cast are constant across a press).
  * A tree head scores a keep-probability in (0, 1); a linear head scores its raw margin, as always. */
-export function scoreLayout(head, layoutParams, layers) {
-  if (head && head.kind === XGB_HEAD_KIND) return scoreTreeHead(head, layoutParams, layers);
-  const f = recipeFeatures({ layoutParams, layers });
+// #2707/#2709 — `scene` is the standing scene (a layer stack, or { layers, enabledAssets, assetOptions, customAssets,
+// beastLegs }): what the scene carries is the same for every candidate of a press, and TASTE weighs it.
+export function scoreLayout(head, layoutParams, scene) {
+  if (head && head.kind === XGB_HEAD_KIND) return scoreTreeHead(head, layoutParams, scene);
+  const f = recipeFeatures({ layoutParams, ...sceneInputs(scene) });
   let s = head.bias;
   for (const t of featureTerms(f)) s += head.terms[t] || 0;
   for (const [k, w] of Object.entries(head.num || {})) s += w * (f.num[k] ?? 0);
@@ -1155,8 +1158,8 @@ export function scoreTreeHeadWith(head, features) {
 }
 
 /** Tree-head score: sigmoid(baseScore + Σ leaf margins) — a keep-probability. */
-export function scoreTreeHead(head, layoutParams, layers) {
-  return scoreTreeHeadWith(head, recipeFeatures({ layoutParams, layers }));
+export function scoreTreeHead(head, layoutParams, scene) {
+  return scoreTreeHeadWith(head, recipeFeatures({ layoutParams, ...sceneInputs(scene) }));
 }
 
 // ─── XGBoost T3 — Davis's citable reasons (spec §6/§7.5) ───────────────────
@@ -1233,12 +1236,27 @@ function splitFact(step, names) {
   const name = names[node.f];
   if (node.op === '<') {
     const key = name.startsWith('num.') ? name.slice(4) : name;
-    const fx = fxKindOfNumeric(key); // #2707: an effect is on or off, not over a line
-    if (fx) return `${went === 'y' ? 'no ' : ''}${FX_EFFECT_DEFS[fx].label.toLowerCase()}`;
+    const content = contentKindOfNumeric(key); // #2707/#2709: a kind is on or off, not over a line
+    if (content) return contentFact(content, went, node.v);
     return `${NUM_NOUNS[key] || key} ${went === 'y' ? 'under' : 'over'} ${fmtG(node.v)}`;
   }
   if (value === null || value === undefined) return `${name} unset`;
   return describeFeatureValue(name, value);
+}
+
+// #2709 — a content split in words: present or absent, and the beast's legs over or under a count.
+const CREATURE_WORDS = Object.freeze({ moth: 'moths', dish: 'dish creatures', assembled: 'assembled creatures' });
+function contentFact({ family, kind }, went, v) {
+  const no = went === 'y' ? 'no ' : '';
+  if (family === 'beast' && kind === 'legs') {
+    const legs = Math.round(6 + 6 * v);
+    return `${went === 'y' ? 'fewer' : 'more'} than ${legs} legs`;
+  }
+  if (family === 'fx') return `${no}${FX_EFFECT_DEFS[kind].label.toLowerCase()}`;
+  if (family === 'pattern') return `${no}${kind.toLowerCase()} pattern`;
+  if (family === 'creature') return `${no}${CREATURE_WORDS[kind]}`;
+  if (family === 'beast') return `${no}strandbeest`;
+  return `${no}${MATH_EFFECT_DEFS[kind].label.toLowerCase()}`;
 }
 
 /** How many facts a citation carries. Three is a clause; four is a report. */
@@ -1255,9 +1273,9 @@ export const CITATION_MAX_FACTS = 3;
  * "winning tree", so the citation aggregates across every tree's taken
  * path: the strongest reasons the whole ensemble had.
  */
-export function explainTreeScore(head, layoutParams, layers) {
+export function explainTreeScore(head, layoutParams, scene) {
   if (!head || head.kind !== XGB_HEAD_KIND) return null;
-  const f = recipeFeatures({ layoutParams, layers });
+  const f = recipeFeatures({ layoutParams, ...sceneInputs(scene) });
   let margin = head.baseScore;
   const best = new Map(); // feature name -> { feature, gain, fragment }
   for (const t of head.trees) {
@@ -1352,12 +1370,14 @@ export function makeMlxCurator(taste, { experimental = false } = {}) {
     name: 'mlx',
     experimental: !(head.fidelity >= HEAD_MIN_FIDELITY), // steering below the bar: every readout must say so
     status: () => 'active',
-    // #2707 — `layers` is the standing stack: the same effects ride every candidate of a press.
-    pick(candidates, _draw, { layers } = {}) {
+    // #2707/#2709 — `scene` is the standing scene (stack and pool): the same content rides every candidate of a press.
+    // A bare `layers` stack still reads (#2707's call shape).
+    pick(candidates, _draw, { scene, layers } = {}) {
+      const standing = scene ?? layers;
       let best = -1,
         bestScore = -Infinity;
       candidates.forEach((c, i) => {
-        const s = scoreLayout(head, c, layers);
+        const s = scoreLayout(head, c, standing);
         if (s > bestScore) {
           bestScore = s;
           best = i;
@@ -1366,7 +1386,7 @@ export function makeMlxCurator(taste, { experimental = false } = {}) {
       // T3: a tree head's pick carries its citation (the winner's own tree
       // paths, as a clause) for the hint to quote. A linear head cites
       // nothing — the recorded citation clears, exactly today's silence.
-      const ex = best >= 0 ? explainTreeScore(head, candidates[best], layers) : null;
+      const ex = best >= 0 ? explainTreeScore(head, candidates[best], standing) : null;
       lastDavisCitation = ex ? ex.clause : null;
       return best;
     },
@@ -1507,7 +1527,9 @@ export function tasteAgreement({ keeps = [], passes = [] } = {}, taste) {
         unscored += 1;
         continue;
       }
-      scores.push(scoreLayout(head, lp, row.recipe.fxLayers));
+      // #2709 — the row's own scene: all its tracks (older rows: effects only) and its pool facts
+      const r = row.recipe;
+      scores.push(scoreLayout(head, lp, keptScene({ ...r, layers: r.trackLayers ?? r.fxLayers })));
     }
     return { scores, unscored };
   };

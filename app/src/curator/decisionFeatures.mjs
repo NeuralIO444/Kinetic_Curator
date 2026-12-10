@@ -29,7 +29,7 @@
 // the features they split on, validation binds those names to this universe, and a stale head's names
 // falling out of the universe neutralizes the personas section rather than walking a lie.
 import { recipeFeatures } from './recipeFeatures.js';
-import { withoutFxNumerics } from '../fx/fxKinds.mjs'; // #2707: persona heads do not weigh effects
+import { withoutContentNumerics } from './contentFeatures.mjs'; // #2707/#2709: persona heads do not weigh content
 
 /** The decision-feature universe version. A2 stamps it into every personas entry it trains. */
 export const DECISION_FEATURES_VERSION = 1;
@@ -70,7 +70,7 @@ export function decisionFeatureNames() {
     ...DECISION_CATEGORICALS,
     ...recipeCats.map((k) => `recipe.${k}`),
     ...DECISION_NUMERICS.map((k) => `num.${k}`),
-    ...Object.keys(withoutFxNumerics(sample.num)).map((k) => `num.recipe.${k}`),
+    ...Object.keys(withoutContentNumerics(sample.num)).map((k) => `num.recipe.${k}`),
   ];
 }
 
@@ -107,7 +107,7 @@ export function decisionFeatures(input = {}) {
       if (RECIPE_SKIP.has(k)) continue;
       if (typeof v === 'string' || typeof v === 'boolean') out[`recipe.${k}`] = v;
     }
-    for (const [k, v] of Object.entries(withoutFxNumerics(recipe.num))) if (finite(v)) out.num[`recipe.${k}`] = v;
+    for (const [k, v] of Object.entries(withoutContentNumerics(recipe.num))) if (finite(v)) out.num[`recipe.${k}`] = v;
   }
   if (src.principles && typeof src.principles === 'object') {
     for (const [k, v] of Object.entries(src.principles)) if (finite(v)) out.num[`principle.${k}`] = v;
