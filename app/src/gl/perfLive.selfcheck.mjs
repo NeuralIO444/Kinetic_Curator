@@ -1,14 +1,18 @@
 // perfLive.selfcheck.mjs — #1719: the ?perf=1 capture's pure core.
 // The recorder itself is browser rAF; what a suite can pin is the math
 // and the reading: the probe's statistics over known gaps, the window
-// parsing, the flag states off a fake window, the governor windowing,
+// parsing, the flag states off a fake window, the flag toggles (the
+// displayed state is the effective state), the governor windowing,
 // and the silence-is-default law (no window → no capture flag).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   PERF_CAPTURE,
+  PERF_FLAGS,
   governorEventsSince,
   perfFlagStates,
   perfWindowSecs,
+  setPerfFlag,
   startPerfCapture,
   summarizeGaps,
 } from './perfLive.mjs';
@@ -69,6 +73,66 @@ assert.equal(governorEventsSince(events, '2026-12-08T10:01:00.000Z').length, 2);
 assert.equal(governorEventsSince(events, '2026-12-08T11:00:00.000Z').length, 0);
 assert.deepEqual(governorEventsSince(null, '2026-12-08T10:00:00.000Z'), []);
 
+// The toggle table: exactly the five displayed flags, each with the
+// window property its host actually reads (liveLoop for the K flags,
+// the Wanted functions for the swarm/contacts flags).
+assert.deepEqual(
+  PERF_FLAGS.map((f) => [f.key, f.prop]),
+  [
+    ['gpuFluid', '__KC_GPU_FLUID'],
+    ['gpuCulture', '__KC_GPU_CULTURE'],
+    ['gpuSwarm', '__KC_GPU_SWARM'],
+    ['gpuSwarmLive', '__KC_GPU_SWARM_LIVE'],
+    ['gpuContacts', '__KC_GPU_CONTACTS'],
+  ],
+);
+
+// Flipping a toggle sets/clears the matching window property, and the
+// displayed state (perfFlagStates) is the effective state after every
+// flip — the other four flags are never disturbed.
+for (const { key, prop } of PERF_FLAGS) {
+  const win = { location: { search: '?perf=1' } };
+  assert.equal(perfFlagStates(win)[key], false);
+  assert.equal(setPerfFlag(win, key, true), true);
+  assert.equal(win[prop], true);
+  assert.equal(perfFlagStates(win)[key], true);
+  assert.deepEqual(
+    Object.entries(perfFlagStates(win)).filter(([k, v]) => k !== key && v),
+    [],
+  );
+  assert.equal(setPerfFlag(win, key, false), false);
+  assert.equal(win[prop], false);
+  assert.equal(perfFlagStates(win)[key], false);
+}
+
+// A URL param that asks for a flag keeps the EFFECTIVE state on even
+// with the property cleared — the setter reports that honestly
+// instead of claiming an off the hosts would not honor.
+const urlAsked = { location: { search: '?perf=1&gpuSwarm=1' } };
+assert.equal(setPerfFlag(urlAsked, 'gpuSwarm', false), true);
+assert.equal(perfFlagStates(urlAsked).gpuSwarm, true);
+
+// No window, no toggle: a null window and an unknown key are no-ops.
+assert.equal(setPerfFlag(null, 'gpuFluid', true), false);
+const untouched = { location: { search: '' } };
+assert.equal(setPerfFlag(untouched, 'gpuNope', true), false);
+assert.deepEqual(perfFlagStates(untouched), {
+  gpuFluid: false,
+  gpuCulture: false,
+  gpuSwarm: false,
+  gpuSwarmLive: false,
+  gpuContacts: false,
+});
+
+// The toggle surface exists only under ?perf=1: PerfReadout (the only
+// home of the toggle row) is mounted in App.jsx solely behind
+// PERF_CAPTURE, and the row itself is wired to PERF_FLAGS/setPerfFlag.
+const appSrc = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');
+assert.match(appSrc, /\{PERF_CAPTURE && <PerfReadout \/>\}/);
+const readoutSrc = readFileSync(new URL('../curator/PerfReadout.jsx', import.meta.url), 'utf8');
+assert.match(readoutSrc, /setPerfFlag/);
+assert.match(readoutSrc, /id="kc-perf-flags"/);
+
 console.log(
-  '[selfcheck] perfLive: OK — probe statistics, window parsing, flag states, governor windowing, silent by default',
+  '[selfcheck] perfLive: OK — probe statistics, window parsing, flag states, flag toggles (displayed == effective), governor windowing, silent by default',
 );

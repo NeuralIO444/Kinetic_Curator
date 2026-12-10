@@ -1215,15 +1215,20 @@
             "files": [
               "app/src/gl/gpuContactsHost.mjs",
               "app/src/gl/gpuContactsHost.selfcheck.mjs",
-              "app/src/gl/liveLoop.mjs"
+              "app/src/gl/liveLoop.mjs",
+              "app/src/gl/perfLive.mjs",
+              "app/src/gl/perfLive.selfcheck.mjs"
             ],
             "liveReaders": [
               "app/src/gl/gpuContactsHost.mjs"
             ],
             "appWriters": [],
-            "stringNamedIn": [],
+            "stringNamedIn": [
+              "app/src/gl/perfLive.mjs"
+            ],
             "selfcheckFiles": [
-              "app/src/gl/gpuContactsHost.selfcheck.mjs"
+              "app/src/gl/gpuContactsHost.selfcheck.mjs",
+              "app/src/gl/perfLive.selfcheck.mjs"
             ],
             "e2eFiles": [],
             "devSwitchRow": null,
@@ -1237,13 +1242,14 @@
               "app/src/gl/perfLive.selfcheck.mjs"
             ],
             "liveReaders": [
-              "app/src/gl/liveLoop.mjs",
-              "app/src/gl/perfLive.mjs"
+              "app/src/gl/liveLoop.mjs"
             ],
             "appWriters": [
               "app/src/gl/liveLoop.mjs"
             ],
-            "stringNamedIn": [],
+            "stringNamedIn": [
+              "app/src/gl/perfLive.mjs"
+            ],
             "selfcheckFiles": [
               "app/src/gl/perfLive.selfcheck.mjs"
             ],
@@ -1259,13 +1265,14 @@
               "app/src/gl/perfLive.selfcheck.mjs"
             ],
             "liveReaders": [
-              "app/src/gl/liveLoop.mjs",
-              "app/src/gl/perfLive.mjs"
+              "app/src/gl/liveLoop.mjs"
             ],
             "appWriters": [
               "app/src/gl/liveLoop.mjs"
             ],
-            "stringNamedIn": [],
+            "stringNamedIn": [
+              "app/src/gl/perfLive.mjs"
+            ],
             "selfcheckFiles": [
               "app/src/gl/perfLive.selfcheck.mjs"
             ],
@@ -1278,15 +1285,20 @@
             "files": [
               "app/src/gl/gpuSwarmHost.mjs",
               "app/src/gl/liveResolve.mjs",
-              "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs"
+              "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs",
+              "app/src/gl/perfLive.mjs",
+              "app/src/gl/perfLive.selfcheck.mjs"
             ],
             "liveReaders": [
               "app/src/gl/gpuSwarmHost.mjs"
             ],
             "appWriters": [],
-            "stringNamedIn": [],
+            "stringNamedIn": [
+              "app/src/gl/perfLive.mjs"
+            ],
             "selfcheckFiles": [
-              "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs"
+              "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs",
+              "app/src/gl/perfLive.selfcheck.mjs"
             ],
             "e2eFiles": [],
             "devSwitchRow": null,
@@ -1296,15 +1308,20 @@
             "name": "__KC_GPU_SWARM_LIVE",
             "files": [
               "app/src/gl/gpuSwarmHost.mjs",
-              "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs"
+              "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs",
+              "app/src/gl/perfLive.mjs",
+              "app/src/gl/perfLive.selfcheck.mjs"
             ],
             "liveReaders": [
               "app/src/gl/gpuSwarmHost.mjs"
             ],
             "appWriters": [],
-            "stringNamedIn": [],
+            "stringNamedIn": [
+              "app/src/gl/perfLive.mjs"
+            ],
             "selfcheckFiles": [
-              "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs"
+              "app/src/gl/parity/gpuSwarmHost.selfcheck.mjs",
+              "app/src/gl/perfLive.selfcheck.mjs"
             ],
             "e2eFiles": [],
             "devSwitchRow": null,

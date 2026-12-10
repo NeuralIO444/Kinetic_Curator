@@ -5,9 +5,11 @@
 // shows the running state and, at the end, the probe's statistics, the
 // governor events inside the window, and the GPU flag states — all as
 // page text, readable without a console, with the full result as JSON
-// in #kc-perf-result for machine reading.
+// in #kc-perf-result for machine reading. A toggle row under the text
+// flips the five GPU flags from the page (the hosts read the window
+// properties live), so a sitting never needs the console at all.
 import { useEffect, useState } from 'react';
-import { getPerfCapture, startPerfCapture } from '../gl/perfLive.mjs';
+import { getPerfCapture, perfFlagStates, setPerfFlag, startPerfCapture } from '../gl/perfLive.mjs';
 
 const box = {
   position: 'fixed',
@@ -25,6 +27,52 @@ const box = {
   whiteSpace: 'pre-wrap',
 };
 
+const flagBtn = (on) => ({
+  fontFamily: 'inherit',
+  fontSize: 12,
+  padding: '2px 7px',
+  marginRight: 6,
+  marginTop: 4,
+  background: on ? '#e8e6df' : 'transparent',
+  color: on ? '#0a0a0c' : '#e8e6df',
+  border: '1px solid #55534c',
+  borderRadius: 0,
+  cursor: 'pointer',
+});
+
+/** The GPU flag toggle row: one button per flag in PERF_FLAGS, drawn
+ *  from perfFlagStates(window) so the label is the effective state the
+ *  hosts see. The hosts read their window properties live, so a click
+ *  is effective from the next frame — no console, no reload (this is
+ *  what lets a measurement sitting run run E from the page). A flag
+ *  asked for by URL param stays on until the URL changes; the label
+ *  keeps saying so. Lives inside PerfReadout, so it mounts only under
+ *  ?perf=1 like the rest of the surface. */
+function PerfFlagToggles() {
+  const [flags, setFlags] = useState(() => perfFlagStates(window));
+
+  useEffect(() => {
+    const id = setInterval(() => setFlags(perfFlagStates(window)), 250);
+    return () => clearInterval(id);
+  }, []);
+
+  const flip = (key) => {
+    setPerfFlag(window, key, !flags[key]);
+    setFlags(perfFlagStates(window));
+  };
+
+  return (
+    <div id="kc-perf-flags">
+      {'\nGPU FLAGS — tap to flip (hosts read them live):\n'}
+      {Object.keys(flags).map((key) => (
+        <button key={key} type="button" style={flagBtn(flags[key])} onClick={() => flip(key)}>
+          {`${key} ${flags[key] ? 'ON' : 'off'}`}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function PerfReadout() {
   const [cap, setCap] = useState(() => getPerfCapture());
 
@@ -38,6 +86,7 @@ export function PerfReadout() {
     return (
       <div style={box} id="kc-perf-capture">
         {`PERF CAPTURE — RUNNING\nwindow ${cap.windowSecs}s · elapsed ${cap.elapsedSecs.toFixed(1)}s · frames ${cap.frames}`}
+        <PerfFlagToggles />
       </div>
     );
   }
@@ -52,12 +101,14 @@ export function PerfReadout() {
         <pre id="kc-perf-result" style={{ display: 'none' }}>
           {JSON.stringify(r)}
         </pre>
+        <PerfFlagToggles />
       </div>
     );
   }
   return (
     <div style={box} id="kc-perf-capture">
       PERF CAPTURE — ARMED
+      <PerfFlagToggles />
     </div>
   );
 }

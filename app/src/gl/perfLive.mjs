@@ -49,19 +49,50 @@ export function summarizeGaps(gaps) {
   };
 }
 
+/** The five GPU flags a measurement run is judged by: each key, the
+ *  window property its host reads, and the URL param that also asks
+ *  for it (null where no param exists). This table is the single
+ *  source the readout's display and its toggle row both read, so what
+ *  the panel shows is what the hosts see. */
+export const PERF_FLAGS = [
+  { key: 'gpuFluid', prop: '__KC_GPU_FLUID', param: null },
+  { key: 'gpuCulture', prop: '__KC_GPU_CULTURE', param: null },
+  { key: 'gpuSwarm', prop: '__KC_GPU_SWARM', param: 'gpuSwarm' },
+  { key: 'gpuSwarmLive', prop: '__KC_GPU_SWARM_LIVE', param: 'gpuSwarmLive' },
+  { key: 'gpuContacts', prop: '__KC_GPU_CONTACTS', param: 'gpuContacts' },
+];
+
 /** The GPU flag states a measurement run is judged by, read off a
- *  window-like object: the two console-set K flags (run E's post-probe
- *  check) and the three URL-read swarm/contacts flags. */
+ *  window-like object. A flag is on when its window property is set
+ *  OR its URL param asks — the hosts' own rule (gpuSwarmWanted and
+ *  kin), so the displayed state is the effective state. (A per-Look
+ *  layout param can also ask for the swarm/contacts flags; that
+ *  channel is per-Look data, not window state, and is not read here.)
+ *  The fluid/culture hosts also clear their own property on a GPU
+ *  failure (fail soft), so a flag that reads off here is really off. */
 export function perfFlagStates(win) {
   const search = (win && win.location && win.location.search) || '';
   const params = new URLSearchParams(search);
-  return {
-    gpuFluid: !!(win && win.__KC_GPU_FLUID),
-    gpuCulture: !!(win && win.__KC_GPU_CULTURE),
-    gpuSwarm: params.get('gpuSwarm') === '1',
-    gpuSwarmLive: params.get('gpuSwarmLive') === '1',
-    gpuContacts: params.get('gpuContacts') === '1',
-  };
+  const states = {};
+  for (const { key, prop, param } of PERF_FLAGS) {
+    states[key] = !!(win && win[prop]) || (param !== null && params.get(param) === '1');
+  }
+  return states;
+}
+
+/** Flip one flag's window property — the toggle row's one move.
+ *  Every host reads its property LIVE (liveLoop checks the fluid and
+ *  culture properties each frame; the swarm/contacts Wanted functions
+ *  run per resolve/frame), so the flip is effective from the next
+ *  frame: no reload, no persisted state. Returns the flag's effective
+ *  state after the flip, read back through perfFlagStates — honest
+ *  when a URL param also asks for the flag, since that keeps the
+ *  effective state on even with the property cleared. */
+export function setPerfFlag(win, key, on) {
+  const flag = PERF_FLAGS.find((f) => f.key === key);
+  if (!flag || !win) return false;
+  win[flag.prop] = !!on;
+  return perfFlagStates(win)[key];
 }
 
 /** Governor events at or after an ISO timestamp (the log's `t` is an
