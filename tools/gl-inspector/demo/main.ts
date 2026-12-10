@@ -10,15 +10,20 @@ const canvas = document.getElementById('gl') as HTMLCanvasElement;
 const gl = canvas.getContext('webgl2');
 if (!gl) throw new Error('WebGL2 not available');
 
-const inspector = createInspector(gl, { overlay: true });
+// liveReload: the demo is the one place it is on — the shader panel below
+// edits the cube's shaders in place (slice 3).
+const inspector = createInspector(gl, { overlay: true, liveReload: true });
 
 const VS = `#version 300 es
+#define SHADER_NAME cube.vs
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec2 aUv;
 uniform mat4 uMvp;
 out vec2 vUv;
 void main() { vUv = aUv; gl_Position = uMvp * vec4(aPos, 1.0); }`;
+// highp on purpose: the static warnings flag it (nothing here needs it).
 const FS = `#version 300 es
+#define SHADER_NAME cube.fs
 precision highp float;
 uniform sampler2D uTex;
 in vec2 vUv;
@@ -159,3 +164,61 @@ function frame(t: number) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// ---- shader helpers (slice 3): explained errors, warnings, live reload ----
+const pick = document.getElementById('shader-pick') as HTMLSelectElement;
+const editor = document.getElementById('shader-src') as HTMLTextAreaElement;
+const shaderOut = document.getElementById('shader-out')!;
+const warnOut = document.getElementById('warn-out')!;
+function refreshPicker(keep?: string) {
+  const list = inspector.listShaders();
+  pick.innerHTML = list.map((s) => `<option value="${s.id}">${s.name} (${s.kind})</option>`).join('');
+  const sel = list.find((s) => s.name === keep) ?? list.find((s) => s.kind === 'fragment') ?? list[0];
+  if (sel) {
+    pick.value = String(sel.id);
+    editor.value = sel.source;
+  }
+}
+function showWarnings() {
+  const ws = inspector.shaderWarnings();
+  warnOut.textContent = ws.length
+    ? ws.map((w) => `⚠ ${w.shader} line ${w.line} [${w.rule}]\n   ${w.line} | ${w.lineText}\n   ${w.message}`).join('\n')
+    : 'no warnings';
+}
+pick.addEventListener('change', () => {
+  const s = inspector.listShaders().find((x) => String(x.id) === pick.value);
+  if (s) editor.value = s.source;
+});
+document.getElementById('reload')!.addEventListener('click', () => {
+  const r = inspector.reloadShader(Number(pick.value), editor.value);
+  shaderOut.textContent = r.ok
+    ? `✓ reloaded ${r.shader} — re-linked ${r.relinked.join(', ')}${r.notes.length ? '\n' + r.notes.join('\n') : ''}`
+    : `✗ ${r.reason}${r.error ? '\n\n' + r.error.message + '\n\n--- driver log ---\n' + r.error.rawLog.trim() : ''}`;
+  showWarnings();
+});
+document.getElementById('break')!.addEventListener('click', () => {
+  // A typo in an identifier: the classic shader-iteration mistake.
+  editor.value = editor.value.replace(/\bvUv\b(?![\s\S]*\bvUv\b)/, 'vUvv');
+});
+document.getElementById('tint')!.addEventListener('click', () => {
+  editor.value = editor.value.replace('o = texture(uTex, vUv);', 'o = vec4(texture(uTex, vUv).rgb * vec3(1.0, 0.25, 0.25) + vec3(0.35, 0.0, 0.0), 1.0);');
+});
+document.getElementById('blur')!.addEventListener('click', () => {
+  editor.value = `#version 300 es
+#define SHADER_NAME cube.fs
+precision mediump float;
+uniform sampler2D uTex;
+in vec2 vUv;
+out vec4 o;
+void main() {
+  vec4 c = vec4(0.0);
+  for (int i = -4; i <= 4; i++) {
+    c += texture(uTex, vUv + vec2(float(i) * 0.004, 0.0));
+  }
+  o = c / 9.0;
+}`;
+});
+refreshPicker();
+showWarnings();
+const errs = inspector.shaderErrors();
+shaderOut.textContent = errs.length ? errs.map((e) => e.message).join('\n\n') : 'no shader errors — edit a shader and press Reload';

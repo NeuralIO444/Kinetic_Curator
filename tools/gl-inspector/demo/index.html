@@ -10,6 +10,9 @@
       button { margin: 10px 8px 0 0; padding: 6px 10px; background: #22262a; color: #ddd; border: 1px solid #444; border-radius: 4px; cursor: pointer; }
       p { max-width: 640px; }
       code { color: #9fd49f; }
+      .out { max-width: 720px; overflow: auto; background: #0b0d10; border: 1px solid #333; padding: 10px 12px; font: 11px/1.55 ui-monospace, Menlo, monospace; color: #b9d9b0; white-space: pre-wrap; }
+      select { margin: 10px 8px 0 0; padding: 5px; background: #22262a; color: #ddd; border: 1px solid #444; }
+      #shader-src { display: block; width: 720px; height: 200px; margin-top: 8px; background: #0b0d10; color: #ddd; border: 1px solid #333; font: 12px/1.5 ui-monospace, Menlo, monospace; }
     </style>
   </head>
   <body>
@@ -33,7 +36,24 @@
         sources and the bound texture/buffers. The summary appears below; the full
         stream downloads as JSON.
       </p>
-      <pre id="capture-out" style="max-width:720px; overflow:auto; background:#0b0d10; border:1px solid #333; padding:10px 12px; font:11px/1.55 ui-monospace,Menlo,monospace; color:#b9d9b0; white-space:pre-wrap;">no capture yet</pre>
+      <pre id="capture-out" class="out">no capture yet</pre>
+      <p>
+        <strong>Shader helpers:</strong> pick a shader, edit it, press <em>Reload</em> — the source is
+        compiled and linked in scratch objects first, and the live program is only swapped when both
+        succeed (the cube keeps spinning on its cached uniform location). <em>Break it</em> plants a typo:
+        Reload then shows the plain-language error with the line, the driver's raw log attached, and the
+        running shader is left alone. The warnings below are computed from the source.
+      </p>
+      <div>
+        <select id="shader-pick"></select>
+        <button id="reload">Reload</button>
+        <button id="break">Break it (typo)</button>
+        <button id="tint">Tint it red</button>
+        <button id="blur">Load a 9-tap blur</button>
+      </div>
+      <textarea id="shader-src" spellcheck="false"></textarea>
+      <pre id="shader-out" class="out">…</pre>
+      <pre id="warn-out" class="out">…</pre>
     </div>
     <script type="module" src="./main.ts"></script>
   </body>

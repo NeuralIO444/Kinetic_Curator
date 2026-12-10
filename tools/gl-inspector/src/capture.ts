@@ -19,9 +19,12 @@
 //     stream being recorded (and cost real time).
 //   - HONEST ABOUT LOSS: recording stops at a call cap and the frame
 //     is flagged `truncated` — a partial stream never poses as whole.
-//   - SHADER SOURCES are retained per shader (from shaderSource) so a
-//     draw snapshot can name the exact code that ran. They are the
-//     only bulky payload in a capture, and they are the point of one.
+//   - SHADER SOURCES come from the shader registry (shaderTools.ts,
+//     slice 3), the suite's one record of which source each shader
+//     holds and which program holds which shader — so a draw snapshot
+//     names the exact code that ran, by the same id an error or a
+//     warning uses. They are the only bulky payload in a capture, and
+//     they are the point of one.
 //
 // Scope of the recorded surface: the state-changing + draw + resource
 // calls of WebGL1/2. Pure getters are excluded — they do not change
@@ -31,6 +34,7 @@
 
 import { trianglesFor } from './hook.js';
 import type { ResourceTracker } from './resources.js';
+import type { ShaderTools } from './shaderTools.js';
 import type { CapturedCall, CapturedFrame, DrawState, GL, SerializedArg } from './types.js';
 
 /** State/draw/resource entry points the capture records. Uniform
@@ -108,12 +112,6 @@ const CREATE_KIND: Record<string, ObjectKind> = {
 const TYPED_ARRAY_PREVIEW = 8;
 const ARRAY_PREVIEW = 8;
 
-interface ShaderRecord {
-  id: number;
-  type: number;
-  source: string;
-}
-
 export interface CaptureOptions {
   /** Recording stops after this many calls (frame flagged truncated). */
   maxCalls?: number;
@@ -128,10 +126,6 @@ export class FrameCapture {
   private nextLocalId = 1;
   private locations = new WeakMap<object, { program: WebGLProgram | null; name: string }>();
   private enumNames = new Map<number, string>();
-
-  // ---- shader bookkeeping (sources are the capture's payload) ------
-  private shaders = new Map<WebGLShader, ShaderRecord>();
-  private programShaders = new Map<WebGLProgram, WebGLShader[]>();
 
   // ---- shadow state (mirrors the stream; never queried) ------------
   private currentProgram: WebGLProgram | null = null;
@@ -157,6 +151,8 @@ export class FrameCapture {
   constructor(
     private gl: GL,
     private tracker: ResourceTracker,
+    /** The shader registry: sources + program membership (slice 3). */
+    private shaderReg: ShaderTools,
     opts: CaptureOptions = {},
   ) {
     this.maxCalls = opts.maxCalls ?? 100_000;
@@ -259,9 +255,6 @@ export class FrameCapture {
       const result = bound(...args);
       const kind = CREATE_KIND[name];
       if (kind && result && typeof result === 'object') self.registerObject(result, kind);
-      if (name === 'createShader' && result) {
-        self.shaders.set(result, { id: self.localId(result), type: args[0], source: '' });
-      }
       // Shadow state tracks EVERY call, recording or not — a capture
       // armed mid-session must snapshot the program/textures/buffers
       // bound during setup, not only binds inside the captured frame.
@@ -345,25 +338,6 @@ export class FrameCapture {
       case 'useProgram':
         this.currentProgram = args[0] ?? null;
         break;
-      case 'shaderSource': {
-        const rec = this.shaders.get(args[0]);
-        if (rec) rec.source = String(args[1] ?? '');
-        break;
-      }
-      case 'attachShader': {
-        const list = this.programShaders.get(args[0]) ?? [];
-        if (!list.includes(args[1])) list.push(args[1]);
-        this.programShaders.set(args[0], list);
-        break;
-      }
-      case 'detachShader': {
-        const list = this.programShaders.get(args[0]);
-        if (list) this.programShaders.set(args[0], list.filter((s) => s !== args[1]));
-        break;
-      }
-      case 'deleteShader':
-        this.shaders.delete(args[0]);
-        break;
       case 'activeTexture':
         this.activeUnit = Math.max(0, (args[0] ?? gl.TEXTURE0) - gl.TEXTURE0);
         break;
@@ -413,16 +387,10 @@ export class FrameCapture {
     }
     let program: DrawState['program'] = null;
     if (this.currentProgram) {
-      const shaders = (this.programShaders.get(this.currentProgram) ?? []).map((s) => {
-        const rec = this.shaders.get(s);
-        return {
-          type: (rec?.type === this.gl.VERTEX_SHADER ? 'vertex' : rec?.type === this.gl.FRAGMENT_SHADER ? 'fragment' : 'other') as
-            | 'vertex'
-            | 'fragment'
-            | 'other',
-          source: rec?.source ?? '',
-        };
-      });
+      const shaders = this.shaderReg.shadersOf(this.currentProgram).map((s) => ({
+        type: this.shaderReg.kindOf(s),
+        source: this.shaderReg.sourceOf(s),
+      }));
       program = { id: this.tracker.idOf(this.currentProgram) ?? this.localId(this.currentProgram), shaders };
     }
     return {
@@ -468,7 +436,12 @@ export class FrameCapture {
       }
       const kind = this.objectKinds.get(arg);
       if (kind) {
-        const tracked = kind === 'texture' || kind === 'buffer' || kind === 'program' ? this.tracker.idOf(arg) : null;
+        const tracked =
+          kind === 'texture' || kind === 'buffer' || kind === 'program'
+            ? this.tracker.idOf(arg)
+            : kind === 'shader'
+              ? this.shaderReg.idOfShader(arg)
+              : null;
         return { kind, id: tracked ?? this.localId(arg), label: kind };
       }
       // Image/canvas sources for texImage2D & friends: report the
