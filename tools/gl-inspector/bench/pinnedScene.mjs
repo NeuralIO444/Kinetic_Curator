@@ -1,0 +1,175 @@
+// pinnedScene.mjs — the pinned bench scene (epic #2703 slice 4): the
+// stage-measurement target scene, as a recipe that loads exactly.
+//
+// The scene (Ember's spec for #2703, after docs/STAGE_MEASUREMENT_CHECKLIST.md §0):
+// SWARM BOIDS layout, BONE DUST palette, seed d3bc97b4, 264 nodes, DISH LIFE on,
+// FERROFLUID on, Evolve OFF.
+//
+// There is no set-seed control in the UI, so the recipe goes through the agent-UI
+// bridge (window.__KC_UI__) only — every write is a registered control acting on
+// its own channel, never a direct store write:
+//   1. transport.run → off. The live loop must not advance between the recipe's
+//      writes and the measured still: free-running frames are paced by the wall
+//      clock, so two runs would see different sim states (measured: node counts
+//      252 vs 198 after the same recipe with the loop left running).
+//   2. shelf.load with a keep record (the DAVIS shelf's own RECALL_FAVORITE door):
+//      seed, zero seed offsets, the live layoutParams with mode 'swarm' and count
+//      264, palette 'bone-dust' — one atomic write, the same one a kept Look uses.
+//      (The layout tile's MODE_LOAD is not used: it opens a timed MIX that only
+//      lands while the loop runs, which step 1 forbids.)
+//   3. transport.dish-life → on, transport.ferro → on.
+//   4. directors.evolve → only if evolve is on (it is a toggle with no explicit-off
+//      payload); the readback asserts evolveMode === false.
+// Then the readback (verifyPinned) compares the registered read surface to the
+// recipe, field by field. The fixed-step still (window.__kcStill, a test hook) then
+// renders N frames at 1/60 s from t = 0, so the measured frames are a function of
+// (scene, N), not of wall pacing.
+//
+// Everything page-side here is a self-contained function: Playwright serializes it
+// into the page, so it may not close over module scope.
+
+export const PINNED_SCENE = Object.freeze({
+  id: "stage-measurement-target",
+  layoutMode: "swarm", // LAYOUT_MODES 'swarm' — on screen "swarm boids"
+  paletteId: "bone-dust", // on screen "BONE DUST"
+  seed: 0xd3bc97b4,
+  count: 264,
+  dishLife: true,
+  dishFluid: true,
+  evolve: false,
+});
+
+/** The stage-measurement checklist runs (§2) as URL flags + console flags. The bench
+ *  measures A by default; the others are opt-in (--variants) and each files its own
+ *  baseline. A GPU run only counts if its flags are still on after the run — a GPU
+ *  path that fails switches itself off (checklist §2), and the bench says so. */
+export const VARIANTS = Object.freeze({
+  A: { query: "", console: {} },
+  B: { query: "gpuSwarm=1", console: {} },
+  C: { query: "gpuSwarmLive=1", console: {} },
+  D: { query: "gpuSwarmLive=1&gpuContacts=1", console: {} },
+  E: {
+    query: "gpuSwarmLive=1&gpuContacts=1",
+    console: { __KC_GPU_FLUID: true, __KC_GPU_CULTURE: true },
+  },
+});
+
+/** Page-side: apply the recipe through window.__KC_UI__. Resolves the act() results. */
+export async function applyPinnedInPage(recipe) {
+  const ui = window.__KC_UI__;
+  if (!ui)
+    throw new Error(
+      "window.__KC_UI__ is missing — the agent-UI bridge did not install",
+    );
+  const acts = [];
+  const must = (r) => {
+    acts.push({ id: r.id, ok: r.ok, noop: !!r.noop, error: r.error || null });
+    if (!r.ok) throw new Error(`bridge act ${r.id} failed: ${r.error}`);
+    return r;
+  };
+  must(ui.act("transport.run", false));
+  const snap = ui.state(["layoutParams", "evolveMode"]);
+  if (!snap || snap.ok === false)
+    throw new Error(`bridge state() refused: ${snap && snap.error}`);
+  const layout = {
+    ...snap.layoutParams,
+    mode: recipe.layoutMode,
+    count: recipe.count,
+  };
+  must(
+    ui.act("shelf.load", undefined, {
+      seed: recipe.seed,
+      seedOffsets: {},
+      config: { layout, palette: { id: recipe.paletteId } },
+    }),
+  );
+  must(ui.act("transport.dish-life", recipe.dishLife));
+  must(ui.act("transport.ferro", recipe.dishFluid));
+  if (!!ui.state(["evolveMode"]).evolveMode !== recipe.evolve)
+    must(ui.act("directors.evolve"));
+  return acts;
+}
+
+/** Page-side: the scene state the recipe is judged by, from the registered read
+ *  surface plus the stage readout. */
+export function readPinnedInPage() {
+  const ui = window.__KC_UI__;
+  const s = ui.state([
+    "seed",
+    "seedOffsets",
+    "paletteId",
+    "layoutParams",
+    "dishLife",
+    "dishFluid",
+    "evolveMode",
+    "running",
+  ]);
+  return {
+    seed: s.seed,
+    seedHex: (s.seed >>> 0).toString(16).padStart(8, "0"),
+    seedOffsets: s.seedOffsets,
+    paletteId: s.paletteId,
+    layoutParams: s.layoutParams,
+    dishLife: s.dishLife,
+    dishFluid: s.dishFluid,
+    evolveMode: s.evolveMode,
+    running: s.running,
+    stage: ui.stage(),
+  };
+}
+
+/** Node-side: field-by-field check of a readback against the recipe. Returns the
+ *  list of mismatches (empty = the scene loaded exactly). */
+export function verifyPinned(read, recipe = PINNED_SCENE) {
+  const bad = [];
+  const eq = (name, got, want) => {
+    if (got !== want)
+      bad.push(
+        `${name}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`,
+      );
+  };
+  eq("seed", read.seed >>> 0, recipe.seed >>> 0);
+  eq(
+    "layoutParams.mode",
+    read.layoutParams && read.layoutParams.mode,
+    recipe.layoutMode,
+  );
+  eq(
+    "layoutParams.count",
+    read.layoutParams && read.layoutParams.count,
+    recipe.count,
+  );
+  eq("paletteId", read.paletteId, recipe.paletteId);
+  eq("dishLife", !!read.dishLife, recipe.dishLife);
+  eq("dishFluid", !!read.dishFluid, recipe.dishFluid);
+  eq("evolveMode", !!read.evolveMode, recipe.evolve);
+  const offs = read.seedOffsets || {};
+  for (const [k, v] of Object.entries(offs))
+    if (v !== 0) bad.push(`seedOffsets.${k}: got ${v}, want 0`);
+  return bad;
+}
+
+/** The scene-state fingerprint two runs must agree on exactly (determinism proof):
+ *  the recipe fields, the full layoutParams, and the post-still node count. */
+export function sceneFingerprint(read, extra = {}) {
+  const sortKeys = (o) =>
+    o && typeof o === "object" && !Array.isArray(o)
+      ? Object.fromEntries(
+          Object.keys(o)
+            .sort()
+            .map((k) => [k, sortKeys(o[k])]),
+        )
+      : o;
+  return JSON.stringify(
+    sortKeys({
+      seed: read.seed >>> 0,
+      seedOffsets: read.seedOffsets,
+      paletteId: read.paletteId,
+      layoutParams: read.layoutParams,
+      dishLife: !!read.dishLife,
+      dishFluid: !!read.dishFluid,
+      evolveMode: !!read.evolveMode,
+      ...extra,
+    }),
+  );
+}
