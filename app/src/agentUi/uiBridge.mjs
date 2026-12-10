@@ -30,6 +30,7 @@ import * as devModeModule from '../composition/devMode.mjs';
 import * as tuningModule from '../personas/tuning.mjs';
 import * as biologyPolicy from '../biology/policy.js';
 import * as tasteModule from '../curator/taste.js';
+import * as castTasteLive from '../curator/castTasteLive.js';
 import * as governorLog from '../gl/governorEventLog.mjs';
 import { captureFavorite } from '../state/slices/davisSlice.js';
 import { nextRoute } from '../data/audioRoutes.js';
@@ -52,6 +53,8 @@ export const MODULE_CHANNELS = Object.freeze({
 export const MODULE_READS = Object.freeze({
   'composition/devMode.mjs#devModeOn': () => devModeModule.devModeOn(),
   'curator/taste.js#getActivePersonaId': () => tasteModule.getActivePersonaId(),
+  'curator/castTasteLive.js#getCastBase': () => castTasteLive.getCastBase(),
+  'curator/castTasteLive.js#getCastMarks': () => castTasteLive.getCastMarks(),
   'personas/tuning.mjs#tuningValue': ({ param }) => tuningModule.tuningValue(param),
 });
 

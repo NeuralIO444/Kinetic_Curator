@@ -43,6 +43,7 @@
       "canvasH",
       "canvasPresetId",
       "canvasW",
+      "castOn",
       "catFilter",
       "colorMode",
       "constructLead",
@@ -168,6 +169,8 @@
       "midiEnabled",
       "midiLearn",
       "module:composition/devMode.mjs#devModeOn",
+      "module:curator/castTasteLive.js#getCastBase",
+      "module:curator/castTasteLive.js#getCastMarks",
       "module:curator/taste.js#getActivePersonaId",
       "module:personas/tuning.mjs#tuningValue",
       "morphDurationMs",
@@ -287,6 +290,7 @@
       "build.alpha",
       "build.jitter",
       "build.density",
+      "build.cast",
       "build.ground",
       "build.edge",
       "build.shadow",
@@ -518,7 +522,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 99
+        "controls": 101
       },
       {
         "id": "play",
@@ -1784,6 +1788,35 @@
           "layoutParams.density"
         ],
         "source": "panels/layout/LayoutSliders.jsx"
+      },
+      {
+        "id": "build.cast",
+        "panel": "build",
+        "label": "CAST",
+        "kind": "toggle",
+        "does": "Turns the cast on or off: on, a cast of heroes — the lead, supporting heroes and the type — is placed on the stage and given room; flipping on deals a fresh cast.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "castOn"
+        ],
+        "note": "The chip emits CAST_TOGGLE with the wanted state; the dispatch lands on the store’s setCastOn (state/applyAction.js) — the bridge actuates that same emit, so the loop’s deal-on-enable (#2728) counts the flip exactly as a performer’s. No performed component calls setCastOn directly, so the emit is the control’s lawful channel. The cast dials (layoutParams.castCount / castRoom) sit in the panel beside the list and are separate rows, not this gate.",
+        "source": "panels/layout/CastList.jsx"
+      },
+      {
+        "id": "build.cast-list",
+        "panel": "build",
+        "label": "Cast list (counts)",
+        "kind": "readout",
+        "does": "The Cast list’s rows — LEAD · HEROES · TYPE · CONSTRUCTS · CREATURES · BEASTS · MARKS — and their live counts, read from the standing cast the loop last resolved.",
+        "stress": "probe",
+        "channelKind": null,
+        "reads": [
+          "module:curator/castTasteLive.js#getCastBase",
+          "module:curator/castTasteLive.js#getCastMarks"
+        ],
+        "note": "A readout: it changes no state, so there is no channel. The counts’ home is curator/castTasteLive.js — the loop hands the resolver’s standing casts (and each layer’s ordinary-mark count) to that module every frame (setCastBase), and the panel derives each row’s count from them with panels/layout/castList.mjs (rowCount over the cast’s heroes; MARKS from the stage). The bridge reads the same two module getters the panel reads. While CAST is off the hand-off is null and every count is 0 — the undealt state.",
+        "source": "panels/layout/CastList.jsx"
       },
       {
         "id": "build.ground",
@@ -5678,6 +5711,35 @@
       }
     },
     {
+      "id": "build.cast",
+      "source": "panels/layout/CastList.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "castOn": {
+            "description": "the live value at castOn"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.cast-list",
+      "source": "panels/layout/CastList.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "module:curator/castTasteLive.js#getCastBase": {
+            "description": "the live value at module:curator/castTasteLive.js#getCastBase"
+          },
+          "module:curator/castTasteLive.js#getCastMarks": {
+            "description": "the live value at module:curator/castTasteLive.js#getCastMarks"
+          }
+        }
+      }
+    },
+    {
       "id": "build.ground",
       "source": "panels/layout/LayerRows.jsx",
       "output": {
@@ -7880,6 +7942,9 @@
           "canvasW": {
             "description": "the live value at canvasW"
           },
+          "castOn": {
+            "description": "the live value at castOn"
+          },
           "catFilter": {
             "description": "the live value at catFilter"
           },
@@ -8254,6 +8319,12 @@
           },
           "module:composition/devMode.mjs#devModeOn": {
             "description": "the live value at module:composition/devMode.mjs#devModeOn"
+          },
+          "module:curator/castTasteLive.js#getCastBase": {
+            "description": "the live value at module:curator/castTasteLive.js#getCastBase"
+          },
+          "module:curator/castTasteLive.js#getCastMarks": {
+            "description": "the live value at module:curator/castTasteLive.js#getCastMarks"
           },
           "module:curator/taste.js#getActivePersonaId": {
             "description": "the live value at module:curator/taste.js#getActivePersonaId"
@@ -14105,6 +14176,72 @@
         "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
       ],
       "stress": "walk"
+    },
+    {
+      "id": "build.cast",
+      "panel": "build",
+      "kind": "toggle",
+      "description": "Turns the cast on or off: on, a cast of heroes — the lead, supporting heroes and the type — is placed on the stage and given room; flipping on deals a fresh cast.",
+      "source": "panels/layout/CastList.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "CAST_TOGGLE",
+        "payload": "$toggle"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "boolean",
+            "description": "an explicit target state; omitted, the actuation toggles — the negation of the first registered read"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes",
+        "a toggle actuated with the state it already holds is a no-op success (noop: true), not a failure"
+      ],
+      "stress": "walk",
+      "note": "The chip emits CAST_TOGGLE with the wanted state; the dispatch lands on the store’s setCastOn (state/applyAction.js) — the bridge actuates that same emit, so the loop’s deal-on-enable (#2728) counts the flip exactly as a performer’s. No performed component calls setCastOn directly, so the emit is the control’s lawful channel. The cast dials (layoutParams.castCount / castRoom) sit in the panel beside the list and are separate rows, not this gate."
     },
     {
       "id": "build.ground",
