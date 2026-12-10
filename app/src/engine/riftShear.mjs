@@ -6,6 +6,11 @@
 // band is moved sideways by the SAME amount the shader moves the picture there, so the marks tear
 // with the image instead of sliding under it.
 //
+// Slice 2 (#2474, Matt's ruling 2 of 3, 2026-12-09) is the sentence's other half — the SPLIT: a
+// mark crossing a band boundary divides in two at the band (riftSplitPieces / riftSplitMap /
+// expandRiftSplits, below). The shear above is unchanged; a split mark simply never takes the
+// centre shear, because each of its pieces takes its own band's.
+//
 // The maths mirrors gl/effects/fxShaders.mjs FX_TEAR_FS exactly:
 //   np = (u * 8 + 95.9, v * bands + 49.7);  n = vnoise(np);  dx = (n - 0.5) * amount * 4 / 1000  (in uv)
 // The shader samples the source at uv + dx, so the picture's content appears moved by -dx; a mark
@@ -40,6 +45,112 @@ export function riftShearAt(x, y, tear, W, H) {
   const n = refVnoise(u * TEAR_U_FREQ + TEAR_NP_X, v * bands + TEAR_NP_Y);
   const dxUv = ((n - 0.5) * amount * 4) / 1000;
   return -dxUv * W;
+}
+
+/**
+ * The tear's band boundaries as scene rows (y down), ascending: the rows where one band ends and
+ * the next begins. The shader's band coordinate is v (y up) with boundaries at v = k / bands for
+ * k = 1..bands−1; in scene rows, y = H·(1 − v).
+ */
+export function tearBandBoundaries(tear, H) {
+  if (!tear || !(H > 0)) return [];
+  const bands = Number(tear.bands);
+  if (!(bands > 1) || !Number.isFinite(bands)) return [];
+  const out = [];
+  for (let k = bands - 1; k >= 1; k--) out.push(H * (1 - k / bands));
+  return out;
+}
+
+/**
+ * How a mark divides at the tear's band boundaries — #2474 rift slice 2 (Matt's ruling 2 of 3 on
+ * #2474, 2026-12-09): a mark CROSSING a band boundary divides in two at the band; two marks live
+ * on where there was one (a mark crossing two boundaries divides in three — the same law, once
+ * per crossing). "Parting along the band" was considered and not chosen — that is the shear's
+ * behaviour, slice 1. Returns null when no boundary crosses the mark's extent, else the pieces
+ * in top-to-bottom order: `{ offFrac, share }` — offFrac is the piece centre's offset from the
+ * mark's centre in units of the mark's height (so a later scale fold composes), share the
+ * piece's fraction of the height. The extent is the mark's ink box: centre ± h/2.
+ */
+export function riftSplitPieces(y, h, tear, H) {
+  if (!tear || !(H > 0) || !(h > 0) || !Number.isFinite(y)) return null;
+  const top = y - h / 2;
+  const bot = y + h / 2;
+  const cuts = tearBandBoundaries(tear, H).filter((b) => b > top && b < bot);
+  if (!cuts.length) return null;
+  const edges = [top, ...cuts, bot];
+  const pieces = [];
+  for (let j = 0; j + 1 < edges.length; j++) {
+    pieces.push({
+      offFrac: ((edges[j] + edges[j + 1]) / 2 - y) / h,
+      share: (edges[j + 1] - edges[j]) / h,
+    });
+  }
+  return pieces;
+}
+
+/**
+ * The per-slot split map for a placed SoA: an array aligned with the SoA holding each mark's
+ * pieces (riftSplitPieces) or null — or null overall when no mark splits. A mark's height is
+ * its ink box, 100 × scaleY (the scene contract's central cell box — the full quad is ±100
+ * units, the ink lives in the middle hundred; the presence audit's measure). Marks pinned
+ * still never split: the artist's pin holds the whole mark, as it holds it against the shear.
+ */
+export function riftSplitMap(soa, tear, H, stillMarks = null) {
+  if (!soa || !tear || !(H > 0)) return null;
+  let out = null;
+  for (let k = 0; k < soa.n; k++) {
+    if (stillMarks && stillMarks[k] === 1) continue;
+    const h = 100 * (soa.scaleY ? soa.scaleY[k] : soa.scale[k]);
+    const pieces = riftSplitPieces(soa.y[k], h, tear, H);
+    if (pieces) {
+      if (!out) out = new Array(soa.n).fill(null);
+      out[k] = pieces;
+    }
+  }
+  return out;
+}
+
+/**
+ * Expand built items at the marks the split claims: each claimed item is replaced by its
+ * pieces. Piece 0 keeps the item's key — the morph pairing and the cast list's marks count
+ * keep their one anchor per placed mark — and further pieces carry `rift-<key>-<j>`. Each
+ * piece is centred on its part of the mark, scaled to its share of the height, and sheared by
+ * ITS OWN band's shear (a split mark never takes the centre shear: the caller skips it in
+ * applyRiftShear). Items the split does not claim pass through by reference; the input items
+ * are never mutated, and the same array returns when nothing is claimed.
+ */
+export function expandRiftSplits(items, splitsByItem, tear, W, H, strength) {
+  if (!items || !splitsByItem || !splitsByItem.size || !tear) return items;
+  const s = clamp01(strength);
+  let any = false;
+  for (const item of items) {
+    if (splitsByItem.has(item)) {
+      any = true;
+      break;
+    }
+  }
+  if (!any) return items;
+  const out = [];
+  for (const item of items) {
+    const pieces = splitsByItem.get(item);
+    if (!pieces) {
+      out.push(item);
+      continue;
+    }
+    const scaleY = item.scaleY ?? item.scale;
+    const h = 100 * scaleY;
+    for (let j = 0; j < pieces.length; j++) {
+      const y = item.y + pieces[j].offFrac * h;
+      out.push({
+        ...item,
+        x: item.x + riftShearAt(item.x, y, tear, W, H) * s,
+        y,
+        scaleY: scaleY * pieces[j].share,
+        key: j === 0 ? item.key : `rift-${item.key}-${j}`,
+      });
+    }
+  }
+  return out;
 }
 
 /**

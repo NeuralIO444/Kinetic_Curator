@@ -2,9 +2,20 @@
 // #1183 rift slice 1 — the TEAR above a layer shears the marks below it. Off at 0 / no tear / key absent
 // (byte-identical, the frame hash unchanged), the shear equals what the tear shader does to the picture,
 // per frame and never accumulating, still marks stay put, and the nearest visible tear above is the one.
+// #2474 rift slice 2 — the SPLIT (Matt's ruling 2 of 3, 2026-12-09): a mark crossing a band boundary
+// divides at the band. The live-frame section below was re-pinned for the new law when the split
+// landed: an on-frame now has MORE items than the off frame, and a split mark's pieces — not its
+// centre shear — carry the tear.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { riftShearAt, applyRiftShear } from './riftShear.mjs';
+import {
+  riftShearAt,
+  applyRiftShear,
+  tearBandBoundaries,
+  riftSplitPieces,
+  riftSplitMap,
+  expandRiftSplits,
+} from './riftShear.mjs';
 import { nearestRiftAbove, riftArgs, RIFT_KEY } from '../gl/dishRift.mjs';
 import { refVnoise } from '../gl/effects/chunkReference.mjs';
 import { createLiveResolver } from '../gl/liveResolve.mjs';
@@ -157,20 +168,56 @@ const frame = (over) => itemsOf(createLiveResolver().resolveLayers(input(over)))
   );
 }
 
-// on: marks move sideways by the tear's shear, nothing else changes, per frame never accumulating
+// on: unsplit marks shear as slice 1 left them; a mark crossing a band boundary DIVIDES at the
+// band (slice 2) — its pieces tile its extent, each sheared by its own band. Per frame, never
+// accumulating. (Re-pinned for the split, 2026-12-09: the pre-split law asserted one item per
+// mark; the ruling changed the law, not the shear.)
 {
   const off = frame();
   const on = frame({ layoutParams: lp({ [RIFT_KEY]: 1 }) });
-  assert.equal(on.length, off.length);
-  let moved = 0;
-  for (let k = 0; k < off.length; k++) {
-    assert.equal(on[k].y, off[k].y, 'X-only');
-    assert.equal(on[k].scale, off[k].scale);
-    assert.equal(on[k].alpha, off[k].alpha);
-    assert.equal(String(on[k].tint ?? on[k].color), String(off[k].tint ?? off[k].color), 'colour untouched');
-    if (Math.abs(on[k].x - off[k].x) > 1e-6) moved += 1;
+  assert.ok(on.length > off.length, `the split adds items (${off.length} -> ${on.length})`);
+  // group the on items by the mark they came from: piece 0 keeps the mark's key, the rest are rift-<key>-<j>
+  const byOrigin = new Map();
+  for (const it of on) {
+    const m = /^rift-(.+)-\d+$/.exec(it.key);
+    const origin = m ? m[1] : it.key;
+    if (!byOrigin.has(origin)) byOrigin.set(origin, []);
+    byOrigin.get(origin).push(it);
   }
-  assert.ok(moved > off.length * 0.8, `the rift really shears the marks (${moved}/${off.length})`);
+  assert.equal(byOrigin.size, off.length, 'every placed mark is accounted for exactly once');
+  let splitMarks = 0;
+  let moved = 0;
+  for (const o of off) {
+    const pieces = byOrigin.get(o.key);
+    assert.ok(pieces && pieces.length >= 1, `${o.key} survives`);
+    assert.equal(pieces[0].key, o.key, 'piece 0 keeps the mark\u2019s key');
+    assert.equal(String(pieces[0].tint ?? pieces[0].color), String(o.tint ?? o.color), 'colour untouched');
+    if (pieces.length === 1) {
+      const p = pieces[0];
+      assert.equal(p.y, o.y, 'X-only');
+      assert.equal(p.scaleY, o.scaleY);
+      assert.equal(p.alpha, o.alpha);
+      assert.ok(Math.abs(p.x - (o.x + riftShearAt(o.x, o.y, TEAR, W, H))) < 0.05, 'the centre shear, as slice 1');
+      if (Math.abs(p.x - o.x) > 1e-6) moved += 1;
+    } else {
+      splitMarks += 1;
+      const h = 100 * o.scaleY;
+      const shareSum = pieces.reduce((sum, p) => sum + p.scaleY, 0);
+      assert.ok(Math.abs(shareSum - o.scaleY) < 1e-3, `pieces tile the mark's height (${shareSum} vs ${o.scaleY})`);
+      for (const p of pieces) {
+        assert.ok(p.y > o.y - h / 2 && p.y < o.y + h / 2, 'each piece centres inside the mark\u2019s extent');
+        assert.equal(p.alpha, o.alpha, 'pieces keep the mark\u2019s alpha');
+        assert.equal(p.assetId, o.assetId);
+        assert.ok(
+          Math.abs(p.x - (o.x + riftShearAt(o.x, p.y, TEAR, W, H))) < 0.05,
+          'each piece is sheared by its own band',
+        );
+      }
+      moved += 1;
+    }
+  }
+  assert.ok(splitMarks > off.length * 0.5, `most marks cross a band at 18 bands (${splitMarks}/${off.length})`);
+  assert.ok(moved > off.length * 0.8, `the rift really moves the marks (${moved}/${off.length})`);
   const r = createLiveResolver();
   const args = { layoutParams: lp({ [RIFT_KEY]: 1 }) };
   const first = hash(itemsOf(r.resolveLayers(input(args))));
@@ -184,6 +231,65 @@ const frame = (over) => itemsOf(createLiveResolver().resolveLayers(input(over)))
     layoutParams: lp({ [RIFT_KEY]: 1 }),
   });
   assert.equal(hash(two), hash(on), "the nearest tear above is the layer's rift");
+}
+
+// 5. the split's geometry (slice 2): boundaries are the band rows; a crossing divides, an
+//    edge-touch does not; pieces are fold-invariant fractions of the mark's height.
+{
+  assert.deepEqual(tearBandBoundaries({ bands: 4 }, 700), [175, 350, 525]);
+  assert.deepEqual(tearBandBoundaries({ bands: 2 }, 700), [350]);
+  assert.deepEqual(tearBandBoundaries({ bands: 1 }, 700), [], 'one band has no boundary');
+  assert.deepEqual(tearBandBoundaries(null, 700), []);
+  const two = riftSplitPieces(350, 100, { bands: 4 }, 700);
+  assert.equal(two.length, 2, 'a mark centred on a boundary divides in two');
+  assert.ok(Math.abs(two[0].share - 0.5) < 1e-12 && Math.abs(two[1].share - 0.5) < 1e-12);
+  assert.ok(Math.abs(two[0].offFrac + 0.25) < 1e-12 && Math.abs(two[1].offFrac - 0.25) < 1e-12);
+  assert.equal(riftSplitPieces(100, 40, { bands: 4 }, 700), null, 'fully inside one band: no split');
+  assert.equal(
+    riftSplitPieces(300, 100, { bands: 4 }, 700),
+    null,
+    'a boundary at the extent\u2019s edge is not a crossing',
+  );
+  const four = riftSplitPieces(350, 400, { bands: 4 }, 700);
+  assert.equal(four.length, 4, 'three crossings divide in four — the same law once per crossing');
+  assert.ok(Math.abs(four.reduce((s, p) => s + p.share, 0) - 1) < 1e-12, 'shares sum to the whole mark');
+  for (let j = 1; j < four.length; j++) assert.ok(four[j].offFrac > four[j - 1].offFrac, 'pieces run top to bottom');
+  assert.equal(riftSplitPieces(350, 0, { bands: 4 }, 700), null, 'no height, no split');
+  assert.equal(riftSplitPieces(350, 100, null, 700), null);
+}
+
+// 6. the split map + item expansion (slice 2): still marks never split; piece 0 keeps the key;
+//    each piece takes its own band's shear; inputs are never mutated.
+{
+  const soa = {
+    n: 3,
+    x: new Float32Array([100, 400, 700]),
+    y: new Float32Array([350, 100, 350]),
+    scale: new Float32Array([1, 1, 1]),
+    scaleY: new Float32Array([1, 0.4, 1]),
+  };
+  const TEAR4 = { bands: 4, amount: 12 }; // boundaries at 175 / 350 / 525 on H = 700
+  const still = new Uint8Array([0, 0, 1]);
+  const map = riftSplitMap(soa, TEAR4, H, still);
+  assert.ok(map && map[0] && map[0].length === 2, 'the crossing mark splits');
+  assert.equal(map[1], null, 'the mark inside one band does not');
+  assert.equal(map[2], null, 'the pinned mark does not split');
+  assert.equal(riftSplitMap(soa, TEAR4, H, new Uint8Array([1, 1, 1])), null, 'all pinned: no map at all');
+  const item = { x: 100, y: 350, scale: 1, scaleY: 1, rotation: 0, alpha: 80, key: 'p0-asset', color: '#112233' };
+  const byItem = new Map([[item, map[0]]]);
+  const out = expandRiftSplits([item], byItem, TEAR4, W, H, 1);
+  assert.equal(out.length, 2, 'two marks live on');
+  assert.equal(out[0].key, 'p0-asset', 'piece 0 keeps the key');
+  assert.equal(out[1].key, 'rift-p0-asset-1');
+  assert.ok(Math.abs(out[0].scaleY + out[1].scaleY - 1) < 1e-12, 'the pieces tile the height');
+  assert.ok(Math.abs(out[0].y - 325) < 1e-9 && Math.abs(out[1].y - 375) < 1e-9, 'piece centres on their parts');
+  for (const p of out)
+    assert.ok(Math.abs(p.x - (100 + riftShearAt(100, p.y, TEAR4, W, H))) < 1e-9, 'each piece sheared by its band');
+  assert.equal(item.x, 100, 'the input item is never mutated');
+  assert.equal(item.scaleY, 1);
+  const plain = [{ ...item, key: 'p9-x' }];
+  assert.equal(expandRiftSplits(plain, byItem, TEAR4, W, H, 1), plain, 'nothing claimed: the same array back');
+  assert.equal(expandRiftSplits(plain, null, TEAR4, W, H, 1), plain);
 }
 
 console.log('riftShear selfcheck: ok');
