@@ -37,7 +37,12 @@ import { GenomeTimeline } from '../components/GenomeTimeline.jsx'; // #1870
 import { LineageTree } from '../components/LineageTree.jsx'; // #2030
 import { CreatureCultivate } from '../components/CreatureCultivate.jsx'; // #1872
 import { cultivationNote } from '../components/cultivate.model.mjs'; // #2488 — the chip press derives the note it writes
-import { TEST_DRIVE_KINDS, TEST_DRIVE_DEFAULT_KIND } from '../components/cultivate.model.mjs'; // issue 2342 — the test drive's gaits
+import {
+  TEST_DRIVE_KINDS,
+  TEST_DRIVE_DEFAULT_KIND,
+  TEST_DRIVE_MOODS,
+  TEST_DRIVE_DEFAULT_MOOD,
+} from '../components/cultivate.model.mjs'; // issue 2342 — the test drive's gaits; issue 2343 — its moods
 import { CreatureMiniature } from '../components/CreatureMiniature.jsx'; // #1872 — the stage is this, scaled up (#2034)
 import { lineageTree } from '../components/lineageTree.model.mjs'; // #2030 — a tile's generation is derived, never stored
 import { sanitizeRig } from '../engine/creatureRig.js';
@@ -624,13 +629,30 @@ export function WetLab({ assetId, onClose }) {
                       seed={seed}
                       svgOf={stageSvgOf}
                       size={232}
-                      testDrive={testDrive && testDrive.id === selRecord.id ? { kind: testDrive.kind } : null}
+                      testDrive={
+                        testDrive && testDrive.id === selRecord.id
+                          ? { kind: testDrive.kind, mood: testDrive.mood }
+                          : null
+                      }
                     />
                   </div>
                   <TestDriveRow
                     recordId={selRecord.id}
                     kind={testDrive && testDrive.id === selRecord.id ? testDrive.kind : null}
-                    onChange={(kind) => setTestDrive(kind ? { id: selRecord.id, kind } : null)}
+                    mood={testDrive && testDrive.id === selRecord.id ? testDrive.mood : null}
+                    onChange={(kind) =>
+                      setTestDrive((d) =>
+                        kind
+                          ? {
+                              id: selRecord.id,
+                              kind,
+                              // issue 2343 — the mood rides a gait switch; a fresh drive starts as bred
+                              mood: d && d.id === selRecord.id ? d.mood : TEST_DRIVE_DEFAULT_MOOD,
+                            }
+                          : null,
+                      )
+                    }
+                    onMood={(mood) => setTestDrive((d) => (d && d.id === selRecord.id ? { ...d, mood } : d))}
                   />
                   <div style={{ textAlign: 'center', fontSize: 11, color: 'var(--ink)', letterSpacing: '0.06em' }}>
                     <span style={caps}>{selRecord.id}</span> · <span style={caps}>{genText(selGen)}</span> ·{' '}
@@ -1587,45 +1609,73 @@ const caps = { textTransform: 'uppercase' };
 const lower = { textTransform: 'lowercase' }; // DS §5: casing lives in style, JSX stays lowercase
 const noteText = { fontSize: 10, color: 'var(--dim)', alignSelf: 'center', letterSpacing: '0.06em' };
 
+// issue 2343 (T2) — the mood row's labels: the record as bred, then each DRIVE gene by its own name.
+const TEST_DRIVE_MOOD_LABELS = Object.freeze({ bred: 'as bred' });
+const moodTitle = (recordId, mood) =>
+  mood === 'bred'
+    ? `Play ${recordId} in its own mood — the DRIVE genes it was bred with`
+    : `Play ${recordId} with its ${mood} drive pushed high — see what ${mood} does to the gait`;
+
 /**
  * TEST DRIVE T1 (issue 2342) — the preview card's toggle and one button per Canon default gait (the pressed one is
  * the gait the sketch wears). Off, the row is the toggle alone. Labels are the Canon kinds' own names.
+ * T2 (issue 2343): under the gaits, the mood row — as bred, then each drive pushed high — the pressed one the mood.
  */
-function TestDriveRow({ recordId, kind, onChange }) {
+function TestDriveRow({ recordId, kind, mood, onChange, onMood }) {
   const on = !!kind;
+  const row = { display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' };
   return (
-    <div
-      data-testid="test-drive"
-      style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' }}
-    >
-      <button
-        type="button"
-        className={`chip-btn act${on ? ' active' : ''}`}
-        aria-pressed={on}
-        data-testid="test-drive-toggle"
-        title={
-          on
-            ? `Stop the test drive — ${recordId} plays as it would on its own`
-            : `Test drive ${recordId} — play it through its style's default gaits on the beat`
-        }
-        onClick={() => onChange(on ? null : TEST_DRIVE_DEFAULT_KIND)}
-      >
-        test drive
-      </button>
-      {on &&
-        TEST_DRIVE_KINDS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            className={`chip-btn act${kind === k ? ' active' : ''}`}
-            aria-pressed={kind === k}
-            data-testid={`test-drive-${k}`}
-            title={`Play ${recordId} through its style's ${k} gait, on the beat`}
-            onClick={() => onChange(k)}
-          >
-            {k}
-          </button>
-        ))}
+    <div data-testid="test-drive" style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
+      <div style={row}>
+        <button
+          type="button"
+          className={`chip-btn act${on ? ' active' : ''}`}
+          aria-pressed={on}
+          data-testid="test-drive-toggle"
+          title={
+            on
+              ? `Stop the test drive — ${recordId} plays as it would on its own`
+              : `Test drive ${recordId} — play it through its style's default gaits on the beat`
+          }
+          onClick={() => onChange(on ? null : TEST_DRIVE_DEFAULT_KIND)}
+        >
+          test drive
+        </button>
+        {on &&
+          TEST_DRIVE_KINDS.map((k) => (
+            <button
+              key={k}
+              type="button"
+              className={`chip-btn act${kind === k ? ' active' : ''}`}
+              aria-pressed={kind === k}
+              data-testid={`test-drive-${k}`}
+              title={`Play ${recordId} through its style's ${k} gait, on the beat`}
+              onClick={() => onChange(k)}
+            >
+              {k}
+            </button>
+          ))}
+      </div>
+      {on && (
+        <div style={row} data-testid="test-drive-moods" role="group" aria-label="test drive mood">
+          {TEST_DRIVE_MOODS.map((m) => {
+            const pressed = (mood || TEST_DRIVE_DEFAULT_MOOD) === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                className={`chip-btn act${pressed ? ' active' : ''}`}
+                aria-pressed={pressed}
+                data-testid={`test-drive-mood-${m}`}
+                title={moodTitle(recordId, m)}
+                onClick={() => onMood(m)}
+              >
+                {TEST_DRIVE_MOOD_LABELS[m] || m}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

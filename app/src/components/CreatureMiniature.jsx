@@ -21,10 +21,11 @@ const r2 = (n) => Math.round(n * 100) / 100;
  * @param {{ subject: { kind: 'record', record: object, bodyAsset: object|null } |
  *                      { kind: 'linkage', measures: object },
  *           stageIds?: string[], overlay?: Array, seed?: number,
- *           svgOf?: (id: string) => string|null, size?: number, testDrive?: { kind: string }|null }} props
+ *           svgOf?: (id: string) => string|null, size?: number, testDrive?: { kind: string, mood?: string }|null }} props
  *   svgOf resolves an asset id to its SVG drawing (the pool's, plus the creature tile's own id).
  *   testDrive (issue 2342, TEST DRIVE T1): the Canon default gait the record wears in the sketch, on the gait clock —
  *   the room's beat tempo, the default with no audio. Reduced motion holds the drive at its rest pose (the clock still).
+ *   testDrive.mood (issue 2343, T2): 'bred' (the record's own DRIVE genes, the default) or a drive pushed high.
  */
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 function prefersReducedMotion() {
@@ -109,7 +110,9 @@ export function CreatureMiniature({
       overlay,
       seed,
       palette,
-      testDrive: testDrive ? { kind: testDrive.kind, bpm: beatBpm, driverSec: shownT, reducedMotion } : null,
+      testDrive: testDrive
+        ? { kind: testDrive.kind, mood: testDrive.mood, bpm: beatBpm, driverSec: shownT, reducedMotion }
+        : null,
     },
     shownT,
   );
@@ -122,6 +125,7 @@ export function CreatureMiniature({
       aria-label="creature body-language sketch"
       data-testid="creature-miniature"
       data-test-drive={testDrive ? testDrive.kind : undefined}
+      data-test-drive-mood={testDrive ? testDrive.mood || 'bred' : undefined}
       data-test-drive-still={holdStill ? 'true' : undefined}
       style={{ background: '#0a0a0a', border: '1px solid var(--line)', display: 'block' }}
     >

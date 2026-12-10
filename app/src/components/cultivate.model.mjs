@@ -42,6 +42,12 @@ import { sanitizeOverlay } from '../assets/overlay.js';
 import { creatureGaitStyle } from '../engine/creatureGait.mjs';
 import { canonGaits, CANON_GAIT_KINDS } from '../data/canon/gaits.js';
 import { GAIT_DEFAULT_BPM } from '../engine/gait.js';
+import {
+  CULTURE_MOOD_DRIVES,
+  cultureMoodMultipliers,
+  cultureMoodPresets,
+  moodGait,
+} from '../engine/cultureTestDrive.mjs';
 
 /**
  * A record's skeleton as the ATTACH points it was assembled from (head → H, limbs → L, joints plain) —
@@ -162,7 +168,7 @@ export function sketchInstancesAt(
 ) {
   const [tile] = sanitizeOverlay([creatureTile(record, bodyAsset || null)]);
   if (!tile) return [];
-  const drive = testDriveOf(tile, bodyAsset, testDrive); // #2342 — null: the sketch is exactly what it was
+  const drive = testDriveOf(tile, bodyAsset, testDrive, record); // #2342 — null: the sketch is exactly what it was
   const inst = (asset, key) => ({
     asset,
     key,
@@ -204,22 +210,57 @@ export const TEST_DRIVE_DEFAULT_KIND = 'idle';
 /** The miniature's frame (its viewBox span): the gait's drift is measured against it, as the stage's against its canvas. */
 export const TEST_DRIVE_FRAME = 110;
 
+// ── TEST DRIVE T2 (issue 2343): moods from DRIVE genes ──────────────────────────────────────────────────────────
+// The gait the drive wears takes a mood: the creature's DRIVE genes (approval, crowding, strain, boredom) through the
+// engine's own mapping (engine/cultureTestDrive.mjs cultureMoodMultipliers → moodGait; bounded, documented, and the
+// neutral mood returns the gait itself). "as bred" is the record's own drives — a creature born at the norm plays its
+// gait unchanged; each drive button is that drive pushed high (cultureMoodPresets), so the artist sees what it does.
+// Applied only here, in the test drive; nothing is written.
+
+/** The moods a test drive offers: the record as bred, then each drive pushed high, in the genome's drive order. */
+export const TEST_DRIVE_MOODS = Object.freeze(['bred', ...CULTURE_MOOD_DRIVES]);
+/** A test drive starts as bred: the creature's own mood. */
+export const TEST_DRIVE_DEFAULT_MOOD = 'bred';
+
+/** A record's DRIVE genes as gains, { approval, crowding, strain, boredom }: the first gene of each drive, if finite. */
+export function recordDrives(record) {
+  const out = {};
+  for (const g of Array.isArray(record?.genome) ? record.genome : []) {
+    if (g && g.family === 'DRIVE' && CULTURE_MOOD_DRIVES.includes(g.id) && !(g.id in out) && Number.isFinite(g.value))
+      out[g.id] = g.value;
+  }
+  return out;
+}
+
+/** The drives a mood reads: the record's own as bred, else that drive's preview (an unknown mood reads as bred). */
+export function testDriveMoodDrives(record, mood) {
+  if (mood && mood !== 'bred' && TEST_DRIVE_MOODS.includes(mood)) return cultureMoodPresets()[mood];
+  return recordDrives(record);
+}
+
 /**
- * The test drive a sketch wears, or null for none. `testDrive`: { kind, bpm?, driverSec, reducedMotion? }.
+ * The test drive a sketch wears, or null for none. `testDrive`: { kind, mood?, bpm?, driverSec, reducedMotion? };
+ * `record` supplies the DRIVE genes "as bred" reads (T2). The gait carries the mood (moodGait); `mood` and `mult`
+ * report it.
  * Returns { style, kind, gait, bpm, wear }: `wear` is the gaitWorn the expansion reads (the tile wearing the gait at
  * the beat), or null under reduced motion: the gait's rest pose is the identity (as engine/cultureTestDrive.mjs poses it),
  * so the creature wears nothing and the caller holds its own clock still.
  */
-export function testDriveOf(tile, bodyAsset, testDrive) {
+export function testDriveOf(tile, bodyAsset, testDrive, record = null) {
   if (!testDrive || !tile || !TEST_DRIVE_KINDS.includes(testDrive.kind)) return null;
   const style = creatureGaitStyle(tile, (id) => (bodyAsset && bodyAsset.id === id ? bodyAsset : null));
-  const gait = style ? canonGaits(style)?.[testDrive.kind] : null;
-  if (!gait) return null;
+  const canon = style ? canonGaits(style)?.[testDrive.kind] : null;
+  if (!canon) return null;
+  const mood = TEST_DRIVE_MOODS.includes(testDrive.mood) ? testDrive.mood : TEST_DRIVE_DEFAULT_MOOD;
+  const mult = cultureMoodMultipliers(testDriveMoodDrives(record, mood));
+  const gait = moodGait(canon, mult); // the neutral mood returns the Canon gait itself
   const bpm = Number.isFinite(testDrive.bpm) && testDrive.bpm > 0 ? testDrive.bpm : GAIT_DEFAULT_BPM;
   const sec = Number.isFinite(testDrive.driverSec) && testDrive.driverSec > 0 ? testDrive.driverSec : 0;
   return {
     style,
     kind: testDrive.kind,
+    mood,
+    mult,
     gait,
     bpm,
     wear: testDrive.reducedMotion
