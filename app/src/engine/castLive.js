@@ -34,6 +34,7 @@ function castSignature({
   room,
   hold,
   epoch = 0,
+  deal = 0,
   lockSlots = null,
   support = CAST_SUPPORT_STEP,
   muted = null,
@@ -79,6 +80,7 @@ function castSignature({
     ...(leanMap ? ['lean', Object.entries(leanMap).sort(([a], [b]) => (a < b ? -1 : 1))] : []), // #2691 — only when a style leans
     ...(muted ? ['mute', muted] : []), // C11 — only when the hand has muted something
     ...(support !== CAST_SUPPORT_STEP ? ['support', support] : []), // C10 — only when DAVIS has stepped the contrast
+    ...(deal > 0 ? ['deal', deal] : []), // the deal-on-enable slice (2728) — only when a turn-on deal stands
   ]);
 }
 
@@ -100,6 +102,9 @@ export const castSeedFor = (seed, epoch) => (epoch > 0 ? (seed ^ Math.imul(epoch
  *   hold            the caller's per-layer holder `{}` — reused while the signature stands
  *   locks           heroes held from an earlier cast (C9); absent → none
  *   epoch           C9 (#2604) — the QUEEN's recast count: a new epoch is a new cast (the seed folds it in); 0 → today
+ *   deal            the deal-on-enable slice (2728) — the loop's count of CAST turn-ons: each off→on deals one fresh
+ *                   cast, folded into the seed by the same castSeedFor the epoch uses (a press's reseed, cast-scoped);
+ *                   0 / absent → the standing derivation, byte-identical
  *   steps           C10 (#2605) — TASTE's recorded steps `{ count, room, contrast }` (counts of steps handed to LOIS / DAVIS): the
  *                   effective count and room move by them (the signature sees that), the supporting scale by supportStepFor
  *   lean            #2691 — the hero-style weights (`heroStyleWeights`: chapter style 2, each Voice style +1) as castStage's `lean`:
@@ -123,6 +128,7 @@ export function castForLayer({
   locks = null,
   stamp = null,
   epoch = 0,
+  deal = 0,
   lockSlots = null,
   steps = null,
   mute = null,
@@ -141,6 +147,7 @@ export function castForLayer({
   const leanMap = cleanLean(lean);
   const muted = Array.isArray(mute) && mute.length ? [...mute].filter((x) => typeof x === 'string').sort() : null;
   const ep = Number.isFinite(epoch) && epoch > 0 ? Math.floor(epoch) : 0;
+  const dl = Number.isFinite(deal) && deal > 0 ? Math.floor(deal) : 0;
   const slots =
     Array.isArray(lockSlots) && lockSlots.length ? [...lockSlots].filter((x) => typeof x === 'string').sort() : null;
   const sig = castSignature({
@@ -154,6 +161,7 @@ export function castForLayer({
     room,
     hold,
     epoch: ep,
+    deal: dl,
     lockSlots: slots,
     support,
     muted,
@@ -175,10 +183,13 @@ export function castForLayer({
   const useLocks = locks || (pinned && pinned.length ? pinned : null);
   const mirrorState = typeof lp.mirror === 'boolean' ? (lp.mirror ? 'x' : 'off') : (lp.mirror ?? 'off');
   const safeCount = caps ? clampCount(lp.count, mirrorState, caps) : lp.count;
+  // 2728 — the deal folds after the epoch through the same castSeedFor: dl 0 is the identity, so an undealt cast
+  // derives exactly as today; each turn-on deal re-seeds the cast (and only the cast), as a press's reseed would.
+  const dealSeed = castSeedFor(castSeedFor(seed, ep), dl);
   const points = computeGeometrySoA({
     mode: lp.mode,
     count: Math.ceil(safeCount),
-    seed: castSeedFor(seed, ep),
+    seed: dealSeed,
     seedOffsets,
     jitter: lp.jitter,
     density: lp.density,
@@ -201,7 +212,7 @@ export function castForLayer({
       poem: muted && (muted.includes('type') || muted.includes('heroes')) ? null : lp.fieldForm || null,
       scaleRange: Array.isArray(lp.scale) ? lp.scale : lp.scale && lp.scale.x ? lp.scale.x : null,
       symmetry: mirrorState === 'off' ? null : mirrorState,
-      seed: castSeedFor(seed, ep),
+      seed: dealSeed,
       seedOffsets,
       canvasW,
       canvasH,

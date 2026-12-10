@@ -519,6 +519,8 @@ export function createLiveLoop(
   // late; the list rides the NEXT resolve as the RECORDED input.dishContactStamps, so live == replay on any device.
   let gpuContactsHost = null;
   let castStamp = null; // Casting C6 (#2601) — the casts the last resolve stood on, stamped on the next input
+  let castWasOn = false; // the deal-on-enable slice (2728) — the CAST gate as the last built frame saw it
+  let castDealCount = 0; // 2728 — the deals turning CAST on has dealt this session: each off→on deals one fresh cast
   let lastConstructDealt = constructPiecesDealtTotal(); // #2327 review: pieces on stage = the counter moved this frame
   let gpuContactsDead = false;
   const disposeDishFluidMagnets = installDishFluidMagnets(canvas, getState);
@@ -1167,6 +1169,12 @@ export function createLiveLoop(
     const handPen = handPresent && handSample.penDown;
     if (handPen) noteTouch('hand', 1); // the performer touched the instrument (#1923's bus, the pointer's parity)
     const handMode = handPen ? s.handMode : null;
+    // the deal-on-enable slice (2728) — turning CAST on deals a cast: an off→on transition bumps the deal count,
+    // which rides the input below (and so the take) and folds into the cast's seed, as a press's reseed would.
+    // Seen here, where every frame's gate is read, so a toggle, a recipe, an undo — any path that turns CAST
+    // on — deals exactly once.
+    if (s.castOn === true && !castWasOn) castDealCount += 1;
+    castWasOn = s.castOn === true;
     let resolved = resolver.resolveLayers({
       ...(worldNow ? { world: worldNow } : {}),
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
@@ -1303,6 +1311,9 @@ export function createLiveLoop(
       // is on and something leans, so a take replays the weights the pick used.
       ...(s.castOn === true && castLeanOf(s) ? { castLean: castLeanOf(s) } : {}),
       ...(s.castOn === true && muteKeysOf(s.castHand).length ? { castMute: muteKeysOf(s.castHand) } : {}),
+      // the deal-on-enable slice (2728) — the turn-on deal count, only while CAST is on and a deal stands, so a
+      // frame without it carries exactly the older input shape; a take records the deal it ran with and replays it.
+      ...(s.castOn === true && castDealCount > 0 ? { castDeal: castDealCount } : {}),
       // #2329 (gait M3) — the moving gaits the constructs wear, with the tempo: stamped only while pieces may deal and
       // some gait moves, so a frame without it carries the older input shape. A take replays the stamp; nothing re-picks.
       ...(s.constructLead === true && !s.constructCollapse && gaitStampOf(s.gaitAssignments, s.beatBpm)

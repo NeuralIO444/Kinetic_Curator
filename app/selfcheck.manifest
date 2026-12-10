@@ -910,6 +910,7 @@ node src/gl/liveResolve.gait.selfcheck.mjs
 node src/gl/liveResolve.gaitBreakup.selfcheck.mjs
 node src/gl/liveResolve.castType.selfcheck.mjs
 node src/gl/liveResolve.castTake.selfcheck.mjs
+node src/gl/liveResolve.castDeal.selfcheck.mjs
 node src/data/castChapter.selfcheck.mjs
 node src/curator/castRecast.selfcheck.mjs
 node src/gl/liveResolve.castRecast.selfcheck.mjs
