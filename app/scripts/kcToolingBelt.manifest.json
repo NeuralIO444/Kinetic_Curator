@@ -1216,6 +1216,15 @@
             "testCount": 4
           },
           {
+            "file": "app/e2e/wetlab-test-drive-mood.spec.js",
+            "describes": [],
+            "tests": [
+              "test drive moods: as bred first; each mood changes the pose at the same moment",
+              "reduced motion: the rest pose wins in every mood"
+            ],
+            "testCount": 2
+          },
+          {
             "file": "app/e2e/wetlab-test-drive.spec.js",
             "describes": [],
             "tests": [
@@ -1225,8 +1234,8 @@
             "testCount": 2
           }
         ],
-        "specCount": 65,
-        "testCount": 155,
+        "specCount": 66,
+        "testCount": 157,
         "support": [
           {
             "file": "app/e2e/agent-stress.baseline.json",
