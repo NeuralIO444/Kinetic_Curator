@@ -30,6 +30,7 @@ import { applyGroundNudge } from './groundNudge.js'; // #1183 tile-edge nudge
 import { applyRiftShear } from './riftShear.mjs'; // #1183 rift: marks shear with the tear above them
 import { applyGroundSnap } from './groundSnap.js'; // #1183 palette snap
 import { applyWeatherFade, weatherAlphaScale } from './weatherAir.mjs'; // #1183 weather slice 1: haze as air
+import { applyMathTone } from './dishMath.mjs'; // #2474 dishMath: the MATH layer above retints the marks
 
 // #1183 weather — the per-call fade scratch: grown to the largest placement set seen and reused,
 // never per-frame allocated (the #1250 scratch discipline). It is fully rewritten for k < soa.n on
@@ -370,6 +371,9 @@ export function buildPlacements({
   // #1183 rift slice 1 — { bands, amount, strength, W, H } from gl/dishRift.mjs when an FX layer above carries a
   // tear and this layer's RIFT dial is up: marks shear sideways by what the shader shears the picture. null = off.
   rift = null,
+  // #2474 dishMath — { ops, strength } from gl/dishMath.mjs when a MATH layer above carries a declared op and
+  // this layer's MATH dial is up: the declared tone ops retint the marks (engine/dishMath.mjs). null = off.
+  dishMath = null,
   // #1923 Phase 2 slice A — the DISH LIFE coupling's first consumer: SCALE. Ephemeral per-frame
   // input — NEVER in geometrySignature (the kineme deal): cultureScale = { coupling, sampler },
   // the dial already shed-folded by the resolver and a sampler over the field culture's published
@@ -657,6 +661,17 @@ export function buildPlacements({
         accents = faded.accents;
       }
     }
+  }
+
+  // #2474 dishMath — after the dish's own responses (snap, lean, weather): the MATH stratum sits
+  // ABOVE the FX, so its declared tone ops are the last word on a mark's colour. Fresh arrays out
+  // (dishMath.mjs), the bind cache keeps the base colours; no dishMath → the arrays pass through
+  // untouched, byte-identical. The kineme palette-breath below captures these arrays, so a
+  // breathing palette starts from the retinted colour, never a stale base.
+  if (dishMath) {
+    const toned = applyMathTone({ colors, accents, ops: dishMath.ops, strength: dishMath.strength });
+    colors = toned.colors;
+    accents = toned.accents;
   }
 
   // Kineme living-motion drivers (slice 2): per-instance scale/position deltas folded into the stage-C channels.

@@ -117,6 +117,7 @@ for (const name of Object.keys(RECIPES)) check(usedRecipes.has(name), `bridge re
 // each exempt key is pinned against the component that reads it that way.
 const READ_DEFAULTED_KEYS = {
   riftShear: 'panels/layout/LayerRows.jsx', // #2607 — moved beside the layer stack
+  dishMath: 'panels/layout/LayerRows.jsx', // #2474 — the MATH dial, read with the same ?? fallback
   accumScan: 'panels/layout/AccumFamily.jsx',
   accumScanFlip: 'panels/layout/AccumFamily.jsx',
 };
@@ -180,22 +181,25 @@ for (const c of UI_CONTROLS) {
 // equal PARAM_STOPS and its range must match PARAM_SPEC, with three documented
 // exception classes, each pinned exactly rather than waived:
 //   · LP_STOPS_NO_TABLE — riftShear is exiled from the stop table by design (it adds
-//     no default layout key); its stops are a literal in its panel row, pinned here
-//     against that literal, which must also appear in the source component.
+//     no default layout key); dishMath (#2474) is exiled the same way, for the same
+//     reason. Their stops are literals in their panel rows, pinned here against
+//     those literals, which must also appear in the source component.
 //   · LP_RANGE_EDITOR_SPANS — PARAM_SPEC is the project-load trust boundary; the
 //     registry range is the panel editor's span, which is narrower for two rows:
 //     swarmCohesion's editor max is 0.6 (#272 retune, per the PARAM_STOPS comment)
 //     and leaveFade's editor spans its usable 0..0.2. The span is pinned exactly
 //     AND must live inside the spec bounds.
-//   · LP_RANGE_NO_SPEC — the two keys with no PARAM_SPEC entry at all (accumScan's
-//     exile is documented at layout-modes.js; riftShear likewise): panel span pinned.
-const LP_STOPS_NO_TABLE = { riftShear: '[0, 0.25, 0.55, 1]' };
+//   · LP_RANGE_NO_SPEC — the keys with no PARAM_SPEC entry at all (accumScan's
+//     exile is documented at layout-modes.js; riftShear and dishMath likewise):
+//     panel span pinned.
+const LP_STOPS_NO_TABLE = { riftShear: '[0, 0.25, 0.55, 1]', dishMath: '[0, 0.25, 0.55, 1]' };
 const LP_RANGE_EDITOR_SPANS = {
   swarmCohesion: { min: 0, max: 0.6 },
   leaveFade: { min: 0, max: 0.2 },
 };
 const LP_RANGE_NO_SPEC = {
   riftShear: { min: 0, max: 1 },
+  dishMath: { min: 0, max: 1 },
   accumScan: { min: 0, max: 1 },
 };
 for (const c of UI_CONTROLS) {

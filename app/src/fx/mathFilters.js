@@ -297,6 +297,40 @@ export const MATH_EFFECT_DEFS = {
 
 export const MATH_OP_KINDS = Object.keys(MATH_EFFECT_DEFS);
 
+/**
+ * #2474 (one-dish remainder, Matt's ruling 1 of 3, 2026-12-09) — what each op does to the MARKS
+ * BELOW its layer, through the dishMath seam (gl/dishMath.mjs + engine/dishMath.mjs). Per-op split,
+ * not one law for all ops: 'tone' = the marks retint by the op (the op's own colour maths, applied
+ * to the mark's colour); 'force' = the op pushes the marks. This table is the seam's half of the
+ * catalog; the post-pass fold above is untouched by it — a MATH layer still grades the finished
+ * picture exactly as before, whatever it also does to the marks.
+ *
+ * Every pointwise op declares 'tone': its maths is a pure colour function with no spatial
+ * component, so there is no direction it could push in. Vignette is the catalog's one spatial op
+ * (a radial field) and the one genuinely ambiguous declaration — a centre-pull force and a
+ * position-darkening tone are both direct readings of it, and the force's magnitude law has no
+ * source in the op's own maths. It is therefore NOT declared here: it sits in
+ * MATH_OP_ACTIONS_PENDING awaiting Matt's ruling, and the seam skips an undeclared op (the marks
+ * below feel nothing from it) rather than guessing. Declaring it later is a one-line change here
+ * plus its response in engine/dishMath.mjs.
+ */
+export const MATH_OP_ACTIONS = {
+  gain: 'tone',
+  lift: 'tone',
+  contrast: 'tone',
+  saturate: 'tone',
+  threshold: 'tone',
+  quantize: 'tone',
+  knee: 'tone',
+  tempTint: 'tone',
+  channelMix: 'tone',
+  hueRotate: 'tone',
+  levelsFixed: 'tone',
+};
+
+/** Ops whose dishMath declaration awaits Matt's ruling (see MATH_OP_ACTIONS). The seam skips them. */
+export const MATH_OP_ACTIONS_PENDING = ['vignette'];
+
 /** Default chain on a new MATH track: GAIN → CONTRAST, the set-glue two-knob grade. */
 export function defaultMathEffects() {
   return [
