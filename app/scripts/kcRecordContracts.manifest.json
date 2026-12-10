@@ -2035,13 +2035,25 @@
             "params": []
           }
         ],
-        "act": [],
-        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "act": [
+          {
+            "source": {
+              "module": "app/src/gl/perfLive.mjs",
+              "export": "setPerfFlag"
+            },
+            "params": [
+              "win",
+              "key",
+              "on"
+            ]
+          }
+        ],
         "otherExports": [
           "PERF_SCHEMA",
           "PERF_CAPTURE",
           "perfWindowSecs",
           "summarizeGaps",
+          "PERF_FLAGS",
           "perfFlagStates",
           "governorEventsSince",
           "startPerfCapture"

@@ -48,6 +48,8 @@ This measures what you actually see: the time between painted frames. It runs fo
 
 Between runs, reload the page (the flags are read at load). Let the scene settle for ~10 s before pasting the probe.
 
+**No-console alternative (the ?perf=1 capture).** Add `?perf=1` to the URL and the page runs the same probe itself: the readout records one window and prints the statistics, the governor events, and the flag states as page text. Under the text sits a **GPU FLAGS toggle row** — one button per flag; the hosts read the window properties live, so a tap is effective from the next frame, with no console and no reload. Run E's console line is the gpuFluid + gpuCulture toggles; the post-probe "did the GPU paths stay on" check is the toggle row's live labels (a path that failed switches itself off, and its label falls back to off). One capture runs per page load, so still reload between runs — that starts the next window, not the flags.
+
 **Runs E and J only count if the GPU paths stayed on.** The fluid's GPU path runs only while FERROFLUID is on, and a GPU path that fails switches itself off and falls back to the CPU. After the probe, type `[window.__KC_GPU_FLUID, window.__KC_GPU_CULTURE]` in the console: both must read `true`. If one reads `false`, copy the `[gpuFluid]` or `[gpuCulture]` warning above it.
 
 **While each run plays, watch for and note:** a quality drop the governor makes (the quality tier changes on its own), a "slow render" or PERF PAUSED notice, and anything that looks wrong (swarm character, contacts that feel late — the takeover's one known feel risk is a contact met one frame late).
