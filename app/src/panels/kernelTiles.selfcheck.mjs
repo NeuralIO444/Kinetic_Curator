@@ -14,7 +14,9 @@ import { FEATURES } from '../engine/kernel/feature/registry.js';
 import { makeNoiseField } from '../engine/kernel/field/index.js';
 import { tileFace, tileRowsFor, registryTileRows, registryCounts, probeField } from './kernelTiles.mjs';
 
-// --- the live roster: six fields + the first weather module, two rows ---
+// --- the live roster: seven fields + the weather modules, two rows ---
+//     (#2474 re-pin: grain-settle joined the weather row when grain became weather; the
+//     roster below moved with it, per the roster-pin convention.)
 {
   const rows = registryTileRows();
   assert.strictEqual(rows.length, 2, `expected the field + weather rows, got ${rows.map((r) => r.family)}`);
@@ -23,13 +25,14 @@ import { tileFace, tileRowsFor, registryTileRows, registryCounts, probeField } f
   assert.strictEqual(weatherRow.family, 'weather');
   assert.deepStrictEqual(
     weatherRow.tiles.map((t) => t.id),
-    ['haze-air'],
-    'weather row carries its first module (#1183)',
+    ['haze-air', 'grain-settle'],
+    'weather row carries its modules (#1183 haze-air; #2474 grain-settle)',
   );
+  const weatherFaces = { 'haze-air': 'HAZE', 'grain-settle': 'GRAI' };
   for (const t of weatherRow.tiles) {
-    assert.strictEqual(t.face, 'HAZE');
-    assert.strictEqual(t.tier, 1, 'haze-air declares cost tier 1');
-    assert.ok(t.decl && typeof t.decl.create === 'function', 'haze-air: tile must carry the registry declaration');
+    assert.strictEqual(t.face, weatherFaces[t.id], `${t.id}: face`);
+    assert.strictEqual(t.tier, 1, `${t.id} declares cost tier 1`);
+    assert.ok(t.decl && typeof t.decl.create === 'function', `${t.id}: tile must carry the registry declaration`);
   }
   assert.deepStrictEqual(
     row.tiles.map((t) => t.id),
@@ -82,12 +85,16 @@ import { tileFace, tileRowsFor, registryTileRows, registryCounts, probeField } f
 {
   const empty = createRegistry('weather', { payloadKey: 'create', defaults: { reads: [], writes: [], costTier: 1 } });
   assert.deepStrictEqual(tileRowsFor([empty]), [], 'empty registry must yield no rows');
-  assert.deepStrictEqual(WEATHER.list(), ['haze-air'], 'weather registry carries its first module (#1183)');
+  assert.deepStrictEqual(
+    WEATHER.list(),
+    ['haze-air', 'grain-settle'],
+    'weather registry carries its modules (#1183, #2474)',
+  );
   assert.deepStrictEqual(FEATURES.list(), [], 'feature registry starts empty');
   const counts = registryCounts();
   assert.deepStrictEqual(counts, [
     { family: 'field', n: 7 }, // 6 + nodes (#1794)
-    { family: 'weather', n: 1 },
+    { family: 'weather', n: 2 }, // haze-air + grain-settle (#2474)
     { family: 'feature', n: 0 },
   ]);
 }
