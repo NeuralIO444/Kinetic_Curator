@@ -30,7 +30,7 @@ import { applyGroundNudge } from './groundNudge.js'; // #1183 tile-edge nudge
 import { applyRiftShear, riftSplitMap, expandRiftSplits } from './riftShear.mjs'; // #1183 rift: marks shear with the tear above them; #2474: and split at its bands
 import { applyGroundSnap } from './groundSnap.js'; // #1183 palette snap
 import { applyWeatherFade, weatherAlphaScale } from './weatherAir.mjs'; // #1183 weather slice 1: haze as air
-import { applyMathTone } from './dishMath.mjs'; // #2474 dishMath: the MATH layer above retints the marks
+import { applyMathTone, applyMathPull } from './dishMath.mjs'; // #2474 dishMath: the MATH layer above retints the marks (tone) and pulls them (force)
 
 // #1183 weather — the per-call fade scratch: grown to the largest placement set seen and reused,
 // never per-frame allocated (the #1250 scratch discipline). It is fully rewritten for k < soa.n on
@@ -386,7 +386,8 @@ export function buildPlacements({
   // tear and this layer's RIFT dial is up: marks shear sideways by what the shader shears the picture. null = off.
   rift = null,
   // #2474 dishMath — { ops, strength } from gl/dishMath.mjs when a MATH layer above carries a declared op and
-  // this layer's MATH dial is up: the declared tone ops retint the marks (engine/dishMath.mjs). null = off.
+  // this layer's MATH dial is up: the declared tone ops retint the marks and the declared force ops
+  // (vignette, ruling 4) pull their positions toward centre (engine/dishMath.mjs). null = off.
   dishMath = null,
   // #1923 Phase 2 slice A — the DISH LIFE coupling's first consumer: SCALE. Ephemeral per-frame
   // input — NEVER in geometrySignature (the kineme deal): cultureScale = { coupling, sampler },
@@ -738,6 +739,15 @@ export function buildPlacements({
     for (let k = 0; k < soa.n; k++) shearSkip[k] = (stillMarks && stillMarks[k] === 1) || riftSplits[k] ? 1 : 0;
   }
   const undoRift = rift ? applyRiftShear(soa, rift, rift.W, rift.H, rift.strength, shearSkip) : null;
+  // #2474 dishMath force — after the rift: the MATH stratum sits above the FX stratum, so a
+  // declared force op (vignette's centre-pull, ruling 4) has the last strata word on a mark's
+  // position, and the transport below treats the pulled position as home exactly as it treats
+  // the sheared one. Still-pinned marks are exempt, as from every position pass. Per frame,
+  // undone below; a chain with no force op (or no dishMath) never runs it and the SoA is
+  // untouched — the tone-only seam stays byte-identical.
+  const undoMathPull = dishMath
+    ? applyMathPull(soa, { ops: dishMath.ops, strength: dishMath.strength, W: canvasW, H: canvasH }, stillMarks)
+    : null;
   // #1574 — the transport pass runs LAST: home is the presented placement
   // (post rhythm/drivers/nudge), and the sim's offsets fold on top. The
   // gate is the parity contract: no ephemeral input, 'still', or leash 0
@@ -1409,6 +1419,7 @@ export function buildPlacements({
   if (undoSurge) undoSurge(); // #1576 — reverse of application
   if (undoParallaxDrift) undoParallaxDrift(); // #1576 — reverse of application
   if (undoTravel) undoTravel(); // #1574 — reverse of application
+  if (undoMathPull) undoMathPull(); // #2474 dishMath force — reverse of application
   if (undoRift) undoRift(); // #1183 rift — reverse of application
   if (undoNudge) undoNudge(); // #1183 — reverse of application
   if (undoKineme) undoKineme();
