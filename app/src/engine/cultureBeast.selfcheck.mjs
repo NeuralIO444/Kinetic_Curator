@@ -568,22 +568,27 @@ const recipeWith = (base, patch) =>
     // citizens hash folds every recipe dial, so it moves again (was, at lean 0 = Phase 6B's: 2760788251, 2284435313,
     // 4286813388, 3374000142, 3500107867, 193247732 — still reproduced at lean 0 by the lean-0 loop below). The swarm and
     // gait hashes are UNCHANGED from origin/main 75985b0 — no room, no morsel, so the gene is never read.
+    // (#2473: the TAKE rows' citizens values below moved again — the beast's trail folds in; their swarm/gait stand.)
     // [sheet, seed, swarm hash, citizens hash, gait hash] — room off, 1,200 steps
     [CULTURE_CAST_SHEET, 7, 13186533, 434725841, 1766681291],
     [CULTURE_CAST_SHEET, 42, 1934605904, 2907873094, 1766681291],
     [ROSTER_5B, 7, 736812686, 2333414505, 1766681291],
     [ROSTER_5B, 42, 223519438, 2003383088, 1766681291],
-    [CULTURE_TAKE_SHEET, 7, 2791955768, 1180817175, 1766681291],
-    [CULTURE_TAKE_SHEET, 42, 735201613, 1897956750, 1766681291],
+    [CULTURE_TAKE_SHEET, 7, 2791955768, 2393554225, 1766681291],
+    [CULTURE_TAKE_SHEET, 42, 735201613, 4023811360, 1766681291],
   ];
   // lean 0 (the native gene in every citizen): Phase 6B's citizens hashes, to the bit.
+  // LOUD RE-PIN (#2473, 2026-12-09 — new life state, not a changed law): the strandbeest's trail
+  // (its banks' stamped turns and living stamps) folds into the citizens hash, so the TAKE sheet's
+  // citizens pins move (were 3500107867, 193247732). The cast sheet and the 5B roster carry no
+  // strandbeest — their pins above still reproduce 6B's to the bit, as do every swarm/gait pin.
   const quietPinsLeanZero = [
     [CULTURE_CAST_SHEET, 7, 2760788251],
     [CULTURE_CAST_SHEET, 42, 2284435313],
     [ROSTER_5B, 7, 4286813388],
     [ROSTER_5B, 42, 3374000142],
-    [CULTURE_TAKE_SHEET, 7, 3500107867],
-    [CULTURE_TAKE_SHEET, 42, 193247732],
+    [CULTURE_TAKE_SHEET, 7, 2923449965],
+    [CULTURE_TAKE_SHEET, 42, 1603724954],
   ];
   for (const [sheet, seed, cit] of quietPinsLeanZero) {
     const w = createCultureWorld({ seed });
