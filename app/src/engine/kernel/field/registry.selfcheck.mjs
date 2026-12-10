@@ -63,10 +63,12 @@ assert.strictEqual(FIELDS.get('scent').costTier, 0, 'scent is tier 0 (structural
   assert.ok(v >= 0 && v <= 1, `quadtree field out of range: ${v}`);
 }
 
-// --- weather + feature registries: the shape holds --- weather carries its first module
-//     (haze-air, #1183 weather slice 1); feature is still empty, awaiting its own.
+// --- weather + feature registries: the shape holds --- weather carries its modules
+//     (haze-air, #1183 weather slice 1; grain-settle, #2474 weather slice 2 — the baseline
+//     below moved when grain landed, per the roster-pin convention); feature is still
+//     empty, awaiting its own.
 for (const [reg, family, payloadKey, baseline] of [
-  [WEATHER, 'weather', 'create', ['haze-air']],
+  [WEATHER, 'weather', 'create', ['haze-air', 'grain-settle']],
   [FEATURES, 'feature', 'create', []],
 ]) {
   assert.strictEqual(reg.family, family);

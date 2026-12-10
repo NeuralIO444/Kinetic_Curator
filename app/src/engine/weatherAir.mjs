@@ -101,3 +101,15 @@ registerCostTier('weather/haze-air', {
   notes:
     '#1183 weather slice 1 (haze as air): measured 0.60 ms @800 marks in the resolver (2-octave field samples + pre-parsed veil mix, bit-identical to applyLean; cost ruling 2026-10-19). Tier 1 — the marks\u2019 weather response sheds with the finishes; the haze look itself never sheds (#192).',
 });
+
+// #2474 weather slice 2 (grain as settle): the response is the thin alone — one field sample
+// and one weatherAlphaScale per mark, no colour work at all. Measured 2026-12-09 on the same
+// class of harness: 800 samples of the 1-octave settle field + the alpha scale ≈0.34 ms,
+// inside the haze response's budget; the field sample is the whole cost.
+registerCostTier('weather/grain-settle', {
+  tier: 1,
+  memoryBytes: 0,
+  timeMs: 0.35,
+  notes:
+    '#2474 weather slice 2 (grain as settle): measured ≈0.35 ms @800 marks in the resolver (1-octave fine-field samples + the shared alpha-thin). Tier 1 — the marks\u2019 weather response sheds with the finishes; the grain look itself never sheds (#192).',
+});

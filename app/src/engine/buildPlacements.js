@@ -41,6 +41,14 @@ function airFadeScratch(n) {
   if (_airFadeScratch.length < n) _airFadeScratch = new Float32Array(n);
   return _airFadeScratch;
 }
+// #2474 weather slice 2 — the grain settle's own scratch, same discipline. It must NOT share the
+// air buffer: both weathers can stand over one layer in the same call, and each fade is read at
+// item build, after both are written.
+let _grainFadeScratch = new Float32Array(0);
+function grainFadeScratch(n) {
+  if (_grainFadeScratch.length < n) _grainFadeScratch = new Float32Array(n);
+  return _grainFadeScratch;
+}
 // #1575 — the travel stretch scratch (the deform triple applyTransport
 // fills: amount + the perpendicular axis), same grown-and-reused
 // discipline. Fully rewritten by applyTransport on every call that hands
@@ -368,6 +376,12 @@ export function buildPlacements({
   // air = 0 (or no dish.air) → today's path exactly.
   air = 0,
   airVeil = null,
+  // #2474 weather slice 2 — grain as settle. `grain` (0..1) is the EFFECTIVE strength (the grain
+  // amount of the nearest FX layer above × this layer's WEATHER dial, resolved by
+  // gl/dishWeather.mjs); dish.grain(x, y) samples the settle field and the marks THIN by it —
+  // alpha only, the dish's existing thin verb; no colour change, no jitter.
+  // grain = 0 (or no dish.grain) → today's path exactly.
+  grain = 0,
   // #1183 rift slice 1 — { bands, amount, strength, W, H } from gl/dishRift.mjs when an FX layer above carries a
   // tear and this layer's RIFT dial is up: marks shear sideways by what the shader shears the picture. null = off.
   rift = null,
@@ -620,6 +634,9 @@ export function buildPlacements({
   // #1183 weather: this call's per-mark fade (strength × mist under the mark), consumed by the
   // item build below; null whenever the weather is inactive, which keeps both item paths exact.
   let airFade = null;
+  // #2474 weather slice 2: this call's per-mark settle (strength × grain field under the mark),
+  // consumed the same way; null whenever grain is inactive.
+  let grainFade = null;
   if (dish) {
     const entities = new Array(soa.n);
     for (let k = 0; k < soa.n; k++) {
@@ -660,6 +677,13 @@ export function buildPlacements({
         colors = faded.colors;
         accents = faded.accents;
       }
+    }
+    // #2474 weather slice 2 — the settle: sampled at the same placement position as the mist.
+    // Grain changes NO colour (the ruling is thinning only); the item build below thins alpha
+    // by weatherAlphaScale(grainFade[k]) — the same thin verb the mist uses, composed with it.
+    if (dish.grain && grain > 0) {
+      grainFade = grainFadeScratch(soa.n);
+      for (let k = 0; k < soa.n; k++) grainFade[k] = grain * dish.grain(soa.x[k], soa.y[k]);
     }
   }
 
@@ -854,6 +878,7 @@ export function buildPlacements({
       // #1183 weather: thin by this call's fade — multiplied into the alpha just assigned from
       // stage C, never accumulated across pooled frames (the fieldMap no-accumulation rule).
       if (airFade) item.alpha *= weatherAlphaScale(airFade[k]);
+      if (grainFade) item.alpha *= weatherAlphaScale(grainFade[k]); // #2474: the settle thins too, composed
       // #1575 — travel stretch: the deform triple is this call's, never
       // accumulated (the same rule). Placement items carry no deform of
       // their own, so the fields are travel-owned here: set when the
@@ -879,7 +904,11 @@ export function buildPlacements({
         scale: soa.scale[k],
         scaleY: soa.scaleY[k], // #1202
         rotation: soa.rotation[k],
-        alpha: airFade ? soa.alpha[k] * weatherAlphaScale(airFade[k]) : soa.alpha[k], // #1183 weather: mist thins
+        // #1183 weather: mist thins; #2474: the grain settle thins by the same verb, composed.
+        alpha:
+          soa.alpha[k] *
+          (airFade ? weatherAlphaScale(airFade[k]) : 1) *
+          (grainFade ? weatherAlphaScale(grainFade[k]) : 1),
         index: soa.index[k],
         t: soa.t[k],
         zTier: soa.zTier[k],
