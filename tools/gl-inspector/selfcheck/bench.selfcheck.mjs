@@ -130,6 +130,13 @@ function ok(cond, msg) {
       PINNED_SCENE.evolve === false,
     'the recipe is the stage-measurement target scene',
   );
+  ok(
+    PINNED_SCENE.magnets.length === 3 &&
+      PINNED_SCENE.magnets.every((m) => m.x > 0 && m.x < 1 && m.y > 0 && m.y < 1) &&
+      Object.isFrozen(PINNED_SCENE.magnets) &&
+      PINNED_SCENE.magnets.every((m) => Object.isFrozen(m)),
+    'the bench scene adds 3 magnets, inside the dish, frozen (ruling 2026-12-10)',
+  );
   ok(Object.isFrozen(PINNED_SCENE) && Object.isFrozen(VARIANTS), 'recipe and variants are frozen');
   ok(
     VARIANTS.A.query === '' && VARIANTS.C.query === 'gpuSwarmLive=1' && VARIANTS.E.console.__KC_GPU_FLUID === true,
@@ -143,8 +150,21 @@ function ok(cond, msg) {
     dishLife: true,
     dishFluid: true,
     evolveMode: false,
+    dishFluidMagnets: PINNED_SCENE.magnets.map((m) => ({ ...m })),
   };
   ok(verifyPinned(good).length === 0, 'an exact readback passes');
+  const two = verifyPinned({ ...good, dishFluidMagnets: good.dishFluidMagnets.slice(0, 2) });
+  ok(two.length === 1 && /got 2 placed, want 3/.test(two[0]), 'a missing magnet is named by count');
+  const moved = verifyPinned({
+    ...good,
+    dishFluidMagnets: [good.dishFluidMagnets[0], { x: 0.71, y: 0.42 }, good.dishFluidMagnets[2]],
+  });
+  ok(moved.length === 1 && /dishFluidMagnets\[1\]/.test(moved[0]), 'a moved magnet is named by index');
+  ok(verifyPinned({ ...good, dishFluidMagnets: null }).length === 1, 'an unreadable magnet list fails the load check');
+  ok(
+    verifyPinned({ ...good, dishFluidMagnets: [] }, { ...PINNED_SCENE, magnets: [] }).length === 0,
+    'a no-magnet control recipe verifies against an empty dish',
+  );
   ok(verifyPinned({ ...good, seed: 0xd3bc97b4 | 0 }).length === 0, 'a signed-int seed readback is the same seed');
   const bad = verifyPinned({
     ...good,
@@ -152,8 +172,9 @@ function ok(cond, msg) {
     layoutParams: { mode: 'fibonacci', count: 264 },
     evolveMode: true,
     seedOffsets: { color: 3 },
+    dishFluidMagnets: [],
   });
-  ok(bad.length === 4, `every wrong field is named (${bad.length}: ${bad.join('; ')})`);
+  ok(bad.length === 5, `every wrong field is named (${bad.length}: ${bad.join('; ')})`);
   const fpA = sceneFingerprint(good, { frame0: 'abc' });
   const fpB = sceneFingerprint({ ...good, layoutParams: { alpha: 1, count: 264, mode: 'swarm' } }, { frame0: 'abc' });
   ok(fpA === fpB, 'the fingerprint ignores key order');
@@ -164,6 +185,10 @@ function ok(cond, msg) {
       layoutParams: { ...good.layoutParams, alpha: 0.5 },
     }) !== sceneFingerprint(good),
     'the fingerprint sees every layout param',
+  );
+  ok(
+    sceneFingerprint({ ...good, dishFluidMagnets: good.dishFluidMagnets.slice(1) }) !== sceneFingerprint(good),
+    'the fingerprint sees the magnets',
   );
 }
 

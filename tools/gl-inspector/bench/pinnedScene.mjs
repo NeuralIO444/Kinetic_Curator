@@ -3,7 +3,11 @@
 //
 // The scene (Ember's spec for #2703, after docs/STAGE_MEASUREMENT_CHECKLIST.md §0):
 // SWARM BOIDS layout, BONE DUST palette, seed d3bc97b4, 264 nodes, DISH LIFE on,
-// FERROFLUID on, Evolve OFF.
+// FERROFLUID on, Evolve OFF — plus MAGNETS (Matt's ruling, 2026-12-10, on #2703).
+// Without magnets the fluid moves nothing visible and the snapshot could not see
+// DISH LIFE or FERROFLUID at all (measured on the first baseline: either one off left
+// the picture within noise). The stage-measurement checklist keeps its original,
+// magnet-free recipe; only the bench scene adds them.
 //
 // There is no set-seed control in the UI, so the recipe goes through the agent-UI
 // bridge (window.__KC_UI__) only — every write is a registered control acting on
@@ -27,8 +31,12 @@
 //   3. transport.dish-life → on, transport.ferro → on — in the SAME task as the
 //      still's start: a paused stage still ticks its loop clock, which DISH LIFE's
 //      idle clock and field cycle ride, so the forces must not see any paused frames.
+//      Then the magnets, one transport.ferro-magnet-place act each (#2790 — the same
+//      store action the stage gesture performs), in that same task. The dish must be
+//      empty first: the bridge has no clear control, so a dish that already holds
+//      magnets is a refusal, never a guess. A factory boot holds none.
 //   4. directors.evolve → only if evolve is on (it is a toggle with no explicit-off
-//      payload); the readback asserts evolveMode === false.
+//      payload); the readback asserts evolveMode === false and the exact magnet list.
 // Then the fixed-step still (window.__kcStill, a test hook) renders frames at 1/60 s
 // from t = 0, and the readback (verifyPinned) compares the registered read surface to
 // the recipe, field by field. The governor is held off (window.__KC_GOVERNOR_OFF, the
@@ -53,6 +61,12 @@ export const PINNED_SCENE = Object.freeze({
   dishLife: true,
   dishFluid: true,
   evolve: false,
+  // Dish coordinates (0..1, y down), the placement act's own. Placed in this order.
+  magnets: Object.freeze([
+    Object.freeze({ x: 0.3, y: 0.38 }),
+    Object.freeze({ x: 0.7, y: 0.42 }),
+    Object.freeze({ x: 0.5, y: 0.7 }),
+  ]),
 });
 
 /** The stage-measurement checklist runs (§2) as URL flags + console flags. The bench
@@ -99,6 +113,17 @@ export async function applyPinnedInPage(recipe, phase) {
   } else if (phase === 'forces') {
     must(ui.act('transport.dish-life', recipe.dishLife));
     must(ui.act('transport.ferro', recipe.dishFluid));
+    const magnets = recipe.magnets || [];
+    if (magnets.length) {
+      const already = ui.state(['dishFluidMagnets']);
+      if (!already || already.ok === false) throw new Error(`bridge state() refused: ${already && already.error}`);
+      if ((already.dishFluidMagnets || []).length) {
+        throw new Error(
+          `the dish already holds ${already.dishFluidMagnets.length} magnet(s) and the bridge has no clear control — boot fresh`,
+        );
+      }
+      for (const m of magnets) must(ui.act('transport.ferro-magnet-place', undefined, { x: m.x, y: m.y }));
+    }
     if (!!ui.state(['evolveMode']).evolveMode !== recipe.evolve) must(ui.act('directors.evolve'));
     // `cast` (optional, #2792): the CAST gate, flipped through its own control — on, the loop's
     // deal-on-enable deals a cast exactly as a performer's flip does (in this task, so the deal is
@@ -123,6 +148,7 @@ export function readPinnedInPage() {
     'running',
     'enabledAssets',
     'castOn',
+    'dishFluidMagnets',
   ]);
   return {
     seed: s.seed,
@@ -133,6 +159,7 @@ export function readPinnedInPage() {
     dishLife: s.dishLife,
     dishFluid: s.dishFluid,
     evolveMode: s.evolveMode,
+    dishFluidMagnets: s.dishFluidMagnets,
     running: s.running,
     enabledAssets: s.enabledAssets,
     castOn: s.castOn,
@@ -169,6 +196,14 @@ export function verifyPinned(read, recipe = PINNED_SCENE) {
       bad.push(`enabledAssets: got [${got.join(', ')}], want [${want.join(', ')}]`);
   }
   if (typeof recipe.cast === 'boolean') eq('castOn', read.castOn === true, recipe.cast);
+  const want = recipe.magnets || [];
+  const got = Array.isArray(read.dishFluidMagnets) ? read.dishFluidMagnets : [];
+  if (got.length !== want.length) bad.push(`dishFluidMagnets: got ${got.length} placed, want ${want.length}`);
+  else
+    want.forEach((m, i) => {
+      if (got[i].x !== m.x || got[i].y !== m.y)
+        bad.push(`dishFluidMagnets[${i}]: got ${JSON.stringify(got[i])}, want ${JSON.stringify({ x: m.x, y: m.y })}`);
+    });
   return bad;
 }
 
@@ -192,6 +227,7 @@ export function sceneFingerprint(read, extra = {}) {
       dishLife: !!read.dishLife,
       dishFluid: !!read.dishFluid,
       evolveMode: !!read.evolveMode,
+      dishFluidMagnets: read.dishFluidMagnets || [],
       ...extra,
     }),
   );

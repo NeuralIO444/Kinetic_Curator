@@ -645,6 +645,16 @@ async function main() {
       process.exitCode = 2;
       return;
     }
+    // A baseline is a picture of ONE recipe. A plain run against a baseline taken for a
+    // different pinned recipe (e.g. before the magnets ruling) is not a regression check
+    // — refuse. A --override control run differs from the baseline on purpose.
+    if (base && !opts.override && JSON.stringify(base.pinned) !== JSON.stringify(opts.recipe)) {
+      console.error(
+        '[bench] the baseline was recorded for a different pinned recipe (bench/pinnedScene.mjs changed since) — re-save it with --save-baseline.',
+      );
+      process.exitCode = 2;
+      return;
+    }
     if (base && base.env && base.env.key !== key) {
       console.error(
         `[bench] the baseline was recorded on ${base.env.key}, not ${key}: a different machine is a different baseline, not a regression. Refusing to judge.`,
