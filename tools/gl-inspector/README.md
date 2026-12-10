@@ -71,23 +71,38 @@ for this environment · `3` the scene did not load exactly or did not repeat ·
 **The pinned scene** (`bench/pinnedScene.mjs`) is the stage-measurement target:
 SWARM BOIDS, BONE DUST, seed `d3bc97b4`, 264 nodes, DISH LIFE on, FERROFLUID on,
 Evolve off. There is no set-seed control, so the recipe drives the agent-UI
-bridge (`window.__KC_UI__`) only: pause the stage, load a keep record through
-the DAVIS shelf door (`shelf.load` → seed, zero offsets, layout, palette in one
-write), switch DISH LIFE and FERROFLUID on. The readback checks every field, and
-the recipe and the fixed-step still (`window.__kcStill`, 1/60 s from t = 0) run in
-one task, so the measured frames are a function of the scene alone.
+bridge (`window.__KC_UI__`) only, in two phases:
+
+1. pause the stage and load a keep record through the DAVIS shelf door
+   (`shelf.load` → seed, zero offsets, layout, palette in one write);
+2. after a paused settle (5 s wall, `--settle-ms`) for the new atlas bake, switch
+   DISH LIFE and FERROFLUID on and start the fixed-step still
+   (`window.__kcStill`, 1/60 s from t = 0) in the same task.
+
+The first 150 still frames are warm-up (the palette/mode change lands as a 2 s
+MIX); the last 30 are timed and the frame after them is the snapshot. The
+governor is held off with the `__KC_GOVERNOR_OFF` test hook — its sheds follow
+wall-clock FPS, so the bench measures the scene's full cost instead. Why each
+step exists (each one fixed a measured divergence) is in the module header.
 
 **Determinism proof**: every run does the recipe twice in fresh browser
-contexts and requires the same scene state (all recipe fields + full
-`layoutParams` + the frame-0 hash) and the same still (16×16 mean-colour grid
-within 2 mean / 16 max /255; measured noise ≤ 0.6 / 6.4; controls: seed + 1 moves
-it 7.7 / 122, FERROFLUID off 1.6 / 91). A run that fails this is not judged.
+contexts and requires the same scene state (every recipe field, the full
+`layoutParams`, the frame-0 hash) and the same picture: the presented frame
+(`window.__kcPresentedGrid`, the loop's own readback at render size) as a 32×32
+mean-colour grid, within 1 mean / 8 max /255. A run that fails this is not
+judged. (The canvas screenshot is saved beside the baseline for eyes, not
+judged: the canvas's on-page size moves with the panels around it.) `--override '{"seed":…}'` runs a control
+(a perturbed recipe judged against the baseline: it must come out CHANGED).
 
-**What is timed**: the scene's presented-frame gaps during the fixed-step still
+**What is timed**: the scene's presented-frame gaps over the timed still frames
 (the checklist probe's math), and the house effect measurer
 (`app/src/gl/debug/measureCosts.mjs` — 41 FX / ACCUM / renderer / math shaders at
 512² RGBA16F, worst-case params, readback-forced draws; fastest of 5 × 90-draw
-batches). Tolerances: scene ±25% (and > 2 ms), effects ±30% (and > 0.5 ms/draw).
+batches). Effects are judged after dividing out the whole machine's drift (the median
+cost ratio to the baseline, reported); an effect that still reads slower is
+re-measured twice and keeps its fastest pass. Tolerances: scene p50 and mean ±25% (and > 2 ms; p95/max reported, not judged), effects ±30% (and > 0.5 ms/draw). A busy
+machine (> 50% CPU before the bench starts) gets a warning, and
+`--save-baseline` refuses there (`--allow-busy` overrides).
 
 **Baselines are per environment** (GPU + OS/arch + CPU): a SwiftShader number is
 never judged against a Metal one. The committed baseline is this repo's

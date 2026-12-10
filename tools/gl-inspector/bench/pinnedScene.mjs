@@ -17,21 +17,32 @@
 //      264, palette 'bone-dust' — one atomic write, the same one a kept Look uses.
 //      (The layout tile's MODE_LOAD is not used: it opens a timed MIX that only
 //      lands while the loop runs, which step 1 forbids.)
-//   3. transport.dish-life → on, transport.ferro → on.
+//   — settle: the stage stays paused for a fixed wall time (default 5 s) so the atlas
+//      bake for the new palette and layout finishes. The mode/palette change rides the
+//      MIX crossfade, whose start waits on the bake (paletteMix bakeReady); a bake that
+//      lands at a wall-paced frame inside the still starts the dissolve and the swarm's
+//      morph at a different frame each run, and the chaotic swarm amplifies that
+//      (measured: identical at frame 0, 32 /255 mean apart by frame 120). Settled
+//      first, the runs converge to identical frames once the MIX lands (≤ 120 frames).
+//   3. transport.dish-life → on, transport.ferro → on — in the SAME task as the
+//      still's start: a paused stage still ticks its loop clock, which DISH LIFE's
+//      idle clock and field cycle ride, so the forces must not see any paused frames.
 //   4. directors.evolve → only if evolve is on (it is a toggle with no explicit-off
 //      payload); the readback asserts evolveMode === false.
-// Then the readback (verifyPinned) compares the registered read surface to the
-// recipe, field by field. The fixed-step still (window.__kcStill, a test hook) then
-// renders N frames at 1/60 s from t = 0, so the measured frames are a function of
-// (scene, N), not of wall pacing.
+// Then the fixed-step still (window.__kcStill, a test hook) renders frames at 1/60 s
+// from t = 0, and the readback (verifyPinned) compares the registered read surface to
+// the recipe, field by field. The governor is held off (window.__KC_GOVERNOR_OFF, the
+// #655 test hook): its sheds are driven by wall-clock FPS, so it would cut a
+// different scene on every machine and every run — the bench measures the scene's
+// full cost, not the governor's reaction to it.
 //
 // Everything page-side here is a self-contained function: Playwright serializes it
 // into the page, so it may not close over module scope.
 
 export const PINNED_SCENE = Object.freeze({
-  id: "stage-measurement-target",
-  layoutMode: "swarm", // LAYOUT_MODES 'swarm' — on screen "swarm boids"
-  paletteId: "bone-dust", // on screen "BONE DUST"
+  id: 'stage-measurement-target',
+  layoutMode: 'swarm', // LAYOUT_MODES 'swarm' — on screen "swarm boids"
+  paletteId: 'bone-dust', // on screen "BONE DUST"
   seed: 0xd3bc97b4,
   count: 264,
   dishLife: true,
@@ -44,49 +55,46 @@ export const PINNED_SCENE = Object.freeze({
  *  baseline. A GPU run only counts if its flags are still on after the run — a GPU
  *  path that fails switches itself off (checklist §2), and the bench says so. */
 export const VARIANTS = Object.freeze({
-  A: { query: "", console: {} },
-  B: { query: "gpuSwarm=1", console: {} },
-  C: { query: "gpuSwarmLive=1", console: {} },
-  D: { query: "gpuSwarmLive=1&gpuContacts=1", console: {} },
+  A: { query: '', console: {} },
+  B: { query: 'gpuSwarm=1', console: {} },
+  C: { query: 'gpuSwarmLive=1', console: {} },
+  D: { query: 'gpuSwarmLive=1&gpuContacts=1', console: {} },
   E: {
-    query: "gpuSwarmLive=1&gpuContacts=1",
+    query: 'gpuSwarmLive=1&gpuContacts=1',
     console: { __KC_GPU_FLUID: true, __KC_GPU_CULTURE: true },
   },
 });
 
-/** Page-side: apply the recipe through window.__KC_UI__. Resolves the act() results. */
-export async function applyPinnedInPage(recipe) {
+/** Page-side: apply the recipe through window.__KC_UI__, in two phases (see the header):
+ *  'scene' = pause + the keep record (seed, layout, palette); 'forces' = DISH LIFE,
+ *  FERROFLUID, Evolve. Resolves the act() results. No await inside, so a caller can
+ *  start the still in the same task. */
+export async function applyPinnedInPage(recipe, phase) {
   const ui = window.__KC_UI__;
-  if (!ui)
-    throw new Error(
-      "window.__KC_UI__ is missing — the agent-UI bridge did not install",
-    );
+  if (!ui) throw new Error('window.__KC_UI__ is missing — the agent-UI bridge did not install');
   const acts = [];
   const must = (r) => {
     acts.push({ id: r.id, ok: r.ok, noop: !!r.noop, error: r.error || null });
     if (!r.ok) throw new Error(`bridge act ${r.id} failed: ${r.error}`);
     return r;
   };
-  must(ui.act("transport.run", false));
-  const snap = ui.state(["layoutParams", "evolveMode"]);
-  if (!snap || snap.ok === false)
-    throw new Error(`bridge state() refused: ${snap && snap.error}`);
-  const layout = {
-    ...snap.layoutParams,
-    mode: recipe.layoutMode,
-    count: recipe.count,
-  };
-  must(
-    ui.act("shelf.load", undefined, {
-      seed: recipe.seed,
-      seedOffsets: {},
-      config: { layout, palette: { id: recipe.paletteId } },
-    }),
-  );
-  must(ui.act("transport.dish-life", recipe.dishLife));
-  must(ui.act("transport.ferro", recipe.dishFluid));
-  if (!!ui.state(["evolveMode"]).evolveMode !== recipe.evolve)
-    must(ui.act("directors.evolve"));
+  if (phase === 'scene') {
+    must(ui.act('transport.run', false));
+    const snap = ui.state(['layoutParams']);
+    if (!snap || snap.ok === false) throw new Error(`bridge state() refused: ${snap && snap.error}`);
+    const layout = { ...snap.layoutParams, mode: recipe.layoutMode, count: recipe.count };
+    must(
+      ui.act('shelf.load', undefined, {
+        seed: recipe.seed,
+        seedOffsets: {},
+        config: { layout, palette: { id: recipe.paletteId } },
+      }),
+    );
+  } else if (phase === 'forces') {
+    must(ui.act('transport.dish-life', recipe.dishLife));
+    must(ui.act('transport.ferro', recipe.dishFluid));
+    if (!!ui.state(['evolveMode']).evolveMode !== recipe.evolve) must(ui.act('directors.evolve'));
+  } else throw new Error(`unknown recipe phase ${phase}`);
   return acts;
 }
 
@@ -95,18 +103,18 @@ export async function applyPinnedInPage(recipe) {
 export function readPinnedInPage() {
   const ui = window.__KC_UI__;
   const s = ui.state([
-    "seed",
-    "seedOffsets",
-    "paletteId",
-    "layoutParams",
-    "dishLife",
-    "dishFluid",
-    "evolveMode",
-    "running",
+    'seed',
+    'seedOffsets',
+    'paletteId',
+    'layoutParams',
+    'dishLife',
+    'dishFluid',
+    'evolveMode',
+    'running',
   ]);
   return {
     seed: s.seed,
-    seedHex: (s.seed >>> 0).toString(16).padStart(8, "0"),
+    seedHex: (s.seed >>> 0).toString(16).padStart(8, '0'),
     seedOffsets: s.seedOffsets,
     paletteId: s.paletteId,
     layoutParams: s.layoutParams,
@@ -123,29 +131,17 @@ export function readPinnedInPage() {
 export function verifyPinned(read, recipe = PINNED_SCENE) {
   const bad = [];
   const eq = (name, got, want) => {
-    if (got !== want)
-      bad.push(
-        `${name}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`,
-      );
+    if (got !== want) bad.push(`${name}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
   };
-  eq("seed", read.seed >>> 0, recipe.seed >>> 0);
-  eq(
-    "layoutParams.mode",
-    read.layoutParams && read.layoutParams.mode,
-    recipe.layoutMode,
-  );
-  eq(
-    "layoutParams.count",
-    read.layoutParams && read.layoutParams.count,
-    recipe.count,
-  );
-  eq("paletteId", read.paletteId, recipe.paletteId);
-  eq("dishLife", !!read.dishLife, recipe.dishLife);
-  eq("dishFluid", !!read.dishFluid, recipe.dishFluid);
-  eq("evolveMode", !!read.evolveMode, recipe.evolve);
+  eq('seed', read.seed >>> 0, recipe.seed >>> 0);
+  eq('layoutParams.mode', read.layoutParams && read.layoutParams.mode, recipe.layoutMode);
+  eq('layoutParams.count', read.layoutParams && read.layoutParams.count, recipe.count);
+  eq('paletteId', read.paletteId, recipe.paletteId);
+  eq('dishLife', !!read.dishLife, recipe.dishLife);
+  eq('dishFluid', !!read.dishFluid, recipe.dishFluid);
+  eq('evolveMode', !!read.evolveMode, recipe.evolve);
   const offs = read.seedOffsets || {};
-  for (const [k, v] of Object.entries(offs))
-    if (v !== 0) bad.push(`seedOffsets.${k}: got ${v}, want 0`);
+  for (const [k, v] of Object.entries(offs)) if (v !== 0) bad.push(`seedOffsets.${k}: got ${v}, want 0`);
   return bad;
 }
 
@@ -153,7 +149,7 @@ export function verifyPinned(read, recipe = PINNED_SCENE) {
  *  the recipe fields, the full layoutParams, and the post-still node count. */
 export function sceneFingerprint(read, extra = {}) {
   const sortKeys = (o) =>
-    o && typeof o === "object" && !Array.isArray(o)
+    o && typeof o === 'object' && !Array.isArray(o)
       ? Object.fromEntries(
           Object.keys(o)
             .sort()

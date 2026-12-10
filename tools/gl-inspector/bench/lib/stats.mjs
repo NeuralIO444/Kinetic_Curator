@@ -32,8 +32,7 @@ export function summarizeGaps(gaps) {
 /** Pool several runs' gap lists into one summary (each run's first gap dropped). */
 export function summarizeRuns(runs) {
   const pooled = [];
-  for (const gaps of runs)
-    if (Array.isArray(gaps) && gaps.length > 1) pooled.push(...gaps.slice(1));
+  for (const gaps of runs) if (Array.isArray(gaps) && gaps.length > 1) pooled.push(...gaps.slice(1));
   return pooled.length ? summarizeGaps([NaN, ...pooled]) : null;
 }
 
@@ -50,12 +49,12 @@ function round2(x) {
 
 function slug(s, max = 40) {
   return (
-    String(s || "unknown")
+    String(s || 'unknown')
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
       .slice(0, max)
-      .replace(/-+$/g, "") || "unknown"
+      .replace(/-+$/g, '') || 'unknown'
   );
 }
 
@@ -63,52 +62,42 @@ function slug(s, max = 40) {
  *  software rasterizer must never share a baseline with a real GPU); otherwise
  *  the part inside ANGLE(...) after the vendor, slugged. */
 export function gpuSlug(renderer) {
-  const r = String(renderer || "");
-  if (/swiftshader/i.test(r)) return "swiftshader";
-  if (/llvmpipe/i.test(r)) return "llvmpipe";
+  const r = String(renderer || '');
+  if (/swiftshader/i.test(r)) return 'swiftshader';
+  if (/llvmpipe/i.test(r)) return 'llvmpipe';
   const angle = r.match(/ANGLE \(([^)]*)\)/);
   if (angle) {
-    const parts = angle[1].split(",").map((p) => p.trim());
+    const parts = angle[1].split(',').map((p) => p.trim());
     const part = parts[1] || parts[0];
     // 'ANGLE Metal Renderer: Apple M2 Max' → the device after the colon.
-    return slug(
-      part.includes(":") ? part.slice(part.indexOf(":") + 1) : part,
-      32,
-    );
+    return slug(part.includes(':') ? part.slice(part.indexOf(':') + 1) : part, 32);
   }
   return slug(r, 32);
 }
 
 /** True when the renderer string names a software rasterizer. */
 export function isSoftwareRenderer(renderer) {
-  return /swiftshader|llvmpipe|software|basic render/i.test(
-    String(renderer || ""),
-  );
+  return /swiftshader|llvmpipe|software|basic render/i.test(String(renderer || ''));
 }
 
 /** The environment key: GPU + OS/arch + CPU model. Numbers from one key are never
  *  compared against another key's baseline — a different machine is a different
  *  baseline, not a regression. */
 export function envKey({ renderer, platform, arch, cpu }) {
-  return [
-    gpuSlug(renderer),
-    `${slug(platform, 12)}-${slug(arch, 8)}`,
-    slug(cpu, 28),
-  ].join("--");
+  return [gpuSlug(renderer), `${slug(platform, 12)}-${slug(arch, 8)}`, slug(cpu, 28)].join('--');
 }
 
 /** The verdict for one timed quantity against its baseline.
  *  tol is fractional (0.25 = 25%); floorMs is an absolute slack under which a
  *  change is never called (tiny numbers are all noise). */
 export function judge(current, base, { tol = 0.25, floorMs = 0 } = {}) {
-  if (!Number.isFinite(current)) return { verdict: "missing", current, base };
-  if (!Number.isFinite(base) || base <= 0)
-    return { verdict: "new", current, base: null };
+  if (!Number.isFinite(current)) return { verdict: 'missing', current, base };
+  if (!Number.isFinite(base) || base <= 0) return { verdict: 'new', current, base: null };
   const delta = current - base;
   const pct = delta / base;
-  let verdict = "same";
-  if (pct > tol && delta > floorMs) verdict = "slower";
-  else if (pct < -tol && -delta > floorMs) verdict = "faster";
+  let verdict = 'same';
+  if (pct > tol && delta > floorMs) verdict = 'slower';
+  else if (pct < -tol && -delta > floorMs) verdict = 'faster';
   return {
     verdict,
     current,
@@ -121,13 +110,7 @@ export function judge(current, base, { tol = 0.25, floorMs = 0 } = {}) {
 /** Mean and max absolute channel difference between two mean-colour grids
  *  (the __kcPresentedGrid shape: [r,g,b, r,g,b, ...] in 0..255). */
 export function gridDiff(a, b) {
-  if (
-    !Array.isArray(a) ||
-    !Array.isArray(b) ||
-    a.length !== b.length ||
-    a.length === 0
-  )
-    return null;
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || a.length === 0) return null;
   let sum = 0;
   let max = 0;
   for (let i = 0; i < a.length; i++) {
@@ -138,8 +121,18 @@ export function gridDiff(a, b) {
   return { mean: round2(sum / a.length), max: round2(max) };
 }
 
-/** The snapshot verdict: a grid within tolerance of the baseline is 'same'. */
+/** The picture verdict: a grid within tolerance of the other is 'same'; no grid to
+ *  compare is 'missing' (the caller treats that as a failure, never a pass). */
 export function judgeSnapshot(diff, { meanTol, maxTol }) {
-  if (!diff) return "missing";
-  return diff.mean > meanTol || diff.max > maxTol ? "changed" : "same";
+  if (!diff) return 'missing';
+  return diff.mean > meanTol || diff.max > maxTol ? 'changed' : 'same';
+}
+
+/** The whole-machine drift between an effects run and its baseline: the median of the
+ *  per-effect cost ratios (current / baseline). 1 when nothing is comparable. */
+export function effectDrift(results, baseResults) {
+  const ratios = Object.entries(results || {})
+    .filter(([id, r]) => baseResults && baseResults[id] && baseResults[id].ms > 0 && Number.isFinite(r.ms))
+    .map(([id, r]) => r.ms / baseResults[id].ms);
+  return ratios.length ? median(ratios) : 1;
 }
