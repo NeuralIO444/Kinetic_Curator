@@ -52,6 +52,7 @@
       "dishFluidCouple",
       "dishFluidFlow",
       "dishFluidMagnetArm",
+      "dishFluidMagnets",
       "dishFluidPull",
       "dishLife",
       "dishLifeAssets",
@@ -242,6 +243,7 @@
       "transport.ferro-pull",
       "transport.ferro-couple",
       "transport.ferro-magnets",
+      "transport.ferro-magnet-place",
       "transport.constructs",
       "transport.hit-recall",
       "transport.hit-duplicate",
@@ -564,7 +566,7 @@
         "id": "transport",
         "label": "Bottom transport bar",
         "where": "RUN, takes, budget, undo, dish life, ferrofluid, constructs, hits",
-        "controls": 23
+        "controls": 24
       }
     ],
     "controls": [
@@ -1099,6 +1101,21 @@
           "dishFluidMagnetArm"
         ],
         "source": "components/FerroFluidChip.jsx"
+      },
+      {
+        "id": "transport.ferro-magnet-place",
+        "panel": "transport",
+        "label": "Ferrofluid MAGNET place",
+        "kind": "button",
+        "does": "Places one ferrofluid magnet at a point on the dish — the placement act itself, through the same store action the stage gesture performs.",
+        "stress": "probe",
+        "channelKind": "store",
+        "family": true,
+        "reads": [
+          "dishFluidMagnets"
+        ],
+        "note": "act param = { x, y } in dish coordinates (0..1, y down) — the same coordinates the stage gesture passes. The store action sanitizes (clamps into the dish, drops non-finite points) and caps the list at MAX_MAGNETS (8 in engine/dishFluid.mjs); past the cap the placement is a no-op, exactly as a tap on a full dish is. Arming (transport.ferro-magnets) is the performer’s hand state and is not required: the bridge performs the placement act, not the gesture.",
+        "source": "gl/dishFluidMagnetsDom.mjs"
       },
       {
         "id": "transport.constructs",
@@ -5284,6 +5301,19 @@
       }
     },
     {
+      "id": "transport.ferro-magnet-place",
+      "source": "gl/dishFluidMagnetsDom.mjs",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "dishFluidMagnets": {
+            "description": "the live value at dishFluidMagnets"
+          }
+        }
+      }
+    },
+    {
       "id": "transport.constructs",
       "source": "components/ConstructsChip.jsx",
       "output": {
@@ -7876,6 +7906,9 @@
           },
           "dishFluidMagnetArm": {
             "description": "the live value at dishFluidMagnetArm"
+          },
+          "dishFluidMagnets": {
+            "description": "the live value at dishFluidMagnets"
           },
           "dishFluidPull": {
             "description": "the live value at dishFluidPull"
@@ -10829,6 +10862,79 @@
         "a toggle actuated with the state it already holds is a no-op success (noop: true), not a failure"
       ],
       "stress": "walk"
+    },
+    {
+      "id": "transport.ferro-magnet-place",
+      "panel": "transport",
+      "kind": "button",
+      "description": "Places one ferrofluid magnet at a point on the dish — the placement act itself, through the same store action the stage gesture performs.",
+      "source": "gl/dishFluidMagnetsDom.mjs",
+      "channel": {
+        "kind": "store",
+        "action": "placeDishFluidMagnet",
+        "args": [
+          "$param.x",
+          "$param.y"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "the actuation value, in the units the control's channel emits"
+          },
+          "param": {
+            "description": "the family instance key — which instance of the repeated control (see the entry's note)"
+          }
+        },
+        "required": [
+          "param"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "probe",
+      "family": true,
+      "note": "act param = { x, y } in dish coordinates (0..1, y down) — the same coordinates the stage gesture passes. The store action sanitizes (clamps into the dish, drops non-finite points) and caps the list at MAX_MAGNETS (8 in engine/dishFluid.mjs); past the cap the placement is a no-op, exactly as a tap on a full dish is. Arming (transport.ferro-magnets) is the performer’s hand state and is not required: the bridge performs the placement act, not the gesture."
     },
     {
       "id": "transport.constructs",

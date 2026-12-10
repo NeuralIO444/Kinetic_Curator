@@ -22,7 +22,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AGENT_UI_SCHEMA, PANELS, UI_CONTROLS, UI_PROBLEMS, buildManifest, controlById } from './uiRegistry.mjs';
-import { MODULE_CHANNELS, MODULE_READS, RECIPES, STATE_READ_PATHS, stateSnapshot } from './uiBridge.mjs';
+import { MODULE_CHANNELS, MODULE_READS, RECIPES, STATE_READ_PATHS, act, read, stateSnapshot } from './uiBridge.mjs';
+import { MAX_MAGNETS } from '../engine/dishFluid.mjs';
 import { Events } from '../composition/eventBus.js';
 import * as Actions from '../state/actions.js';
 import { useStore } from '../state/store.js';
@@ -292,6 +293,80 @@ check(
     const r = stateSnapshot([bad]);
     check(r && r.ok === false, `state() must refuse unregistered key ${bad}`);
   }
+}
+
+// ── transport.ferro-magnet-place: the magnet placement act, behaviourally ───
+// The bench harness (#2703) needs to place dish magnets through the bridge: the
+// MAGNETS control only arms the stage gesture, and the magnet list was not a
+// registered read. The place control's channel is the store's own
+// placeDishFluidMagnet fed by the two '$param.x' / '$param.y' templates (the
+// '$param.a.b' form the header documents) — no new bridge mechanism. These
+// checks drive the REAL bridge act()/read() against the REAL store.
+{
+  const entry = controlById('transport.ferro-magnet-place');
+  check(!!entry, 'transport.ferro-magnet-place missing from the registry');
+  if (entry) {
+    check(
+      entry.channel?.kind === 'store' && entry.channel?.action === 'placeDishFluidMagnet',
+      'ferro-magnet-place: channel is not the store placeDishFluidMagnet action',
+    );
+    check(
+      JSON.stringify(entry.channel?.args) === JSON.stringify(['$param.x', '$param.y']),
+      `ferro-magnet-place: args ${JSON.stringify(entry.channel?.args)} != ['$param.x', '$param.y']`,
+    );
+    check(
+      (entry.reads ?? []).includes('dishFluidMagnets'),
+      'ferro-magnet-place: dishFluidMagnets is not a registered read on the control',
+    );
+  }
+  check(STATE_READ_PATHS.includes('dishFluidMagnets'), 'dishFluidMagnets missing from the state() allowlist');
+
+  const st = useStore.getState();
+  st.setDishFluidMagnets([]);
+  const placed = act('transport.ferro-magnet-place', undefined, { x: 0.25, y: 0.75 });
+  check(placed.ok === true, `ferro-magnet-place act failed: ${placed.error ?? '?'}`);
+  check(
+    JSON.stringify(useStore.getState().dishFluidMagnets) === JSON.stringify([{ x: 0.25, y: 0.75 }]),
+    `ferro-magnet-place: store holds ${JSON.stringify(useStore.getState().dishFluidMagnets)}, expected [{x:0.25,y:0.75}]`,
+  );
+  check(
+    JSON.stringify(placed.after?.dishFluidMagnets) === JSON.stringify([{ x: 0.25, y: 0.75 }]),
+    'ferro-magnet-place: act() readback does not show the placed magnet',
+  );
+  // Sanitization rides the store action: out-of-dish coordinates clamp, a
+  // non-finite point is dropped — the control adds no sanitizer of its own.
+  act('transport.ferro-magnet-place', undefined, { x: 1.4, y: -0.2 });
+  check(
+    JSON.stringify(useStore.getState().dishFluidMagnets[1]) === JSON.stringify({ x: 1, y: 0 }),
+    `ferro-magnet-place: clamped magnet is ${JSON.stringify(useStore.getState().dishFluidMagnets[1])}, expected {x:1,y:0}`,
+  );
+  act('transport.ferro-magnet-place', undefined, { x: NaN, y: 0.5 });
+  check(
+    useStore.getState().dishFluidMagnets.length === 2,
+    'ferro-magnet-place: a non-finite point was not dropped by the store sanitizer',
+  );
+  // The registered read path returns the live list, through read() and state().
+  const viaRead = read('transport.ferro-magnet-place');
+  check(
+    viaRead.ok === true &&
+      JSON.stringify(viaRead.values?.dishFluidMagnets) === JSON.stringify(useStore.getState().dishFluidMagnets),
+    'ferro-magnet-place: read() does not return the live magnet list',
+  );
+  check(
+    JSON.stringify(stateSnapshot(['dishFluidMagnets'])?.dishFluidMagnets) ===
+      JSON.stringify(useStore.getState().dishFluidMagnets),
+    "state(['dishFluidMagnets']) does not return the live magnet list",
+  );
+  // The MAX_MAGNETS cap holds through the control, as it does for a stage tap.
+  st.setDishFluidMagnets([]);
+  for (let i = 0; i < MAX_MAGNETS + 2; i += 1) {
+    act('transport.ferro-magnet-place', undefined, { x: 0.1 + i * 0.05, y: 0.5 });
+  }
+  check(
+    useStore.getState().dishFluidMagnets.length === MAX_MAGNETS,
+    `ferro-magnet-place: cap breached — ${useStore.getState().dishFluidMagnets.length} magnets > MAX_MAGNETS ${MAX_MAGNETS}`,
+  );
+  st.setDishFluidMagnets([]);
 }
 
 // ── source pins: the component exists and names the channel literal ──────────

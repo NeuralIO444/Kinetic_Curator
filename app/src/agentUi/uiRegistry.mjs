@@ -626,6 +626,21 @@ const UI_CONTROLS_1 = Object.freeze([
       source: 'components/FerroFluidChip.jsx',
     },
   ),
+  ctl(
+    'transport.ferro-magnet-place',
+    'transport',
+    'Ferrofluid MAGNET place',
+    'button',
+    'Places one ferrofluid magnet at a point on the dish — the placement act itself, through the same store action the stage gesture performs.',
+    {
+      family: true,
+      channel: store('placeDishFluidMagnet', ['$param.x', '$param.y']),
+      reads: R('dishFluidMagnets'),
+      stress: 'probe',
+      note: 'act param = { x, y } in dish coordinates (0..1, y down) — the same coordinates the stage gesture passes. The store action sanitizes (clamps into the dish, drops non-finite points) and caps the list at MAX_MAGNETS (8 in engine/dishFluid.mjs); past the cap the placement is a no-op, exactly as a tap on a full dish is. Arming (transport.ferro-magnets) is the performer’s hand state and is not required: the bridge performs the placement act, not the gesture.',
+      source: 'gl/dishFluidMagnetsDom.mjs',
+    },
+  ),
   ctl('transport.constructs', 'transport', 'CONSTRUCTS', 'toggle', 'Lets banked constructs lead on the stage.', {
     channel: store('setConstructLead', ['$toggle']),
     reads: R('constructLead'),
