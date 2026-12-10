@@ -27,9 +27,10 @@ import { fillDishPoints } from './kernel/dish.js';
 import { applyCultureScale, applyCultureLife } from './dishLifeCouple.mjs'; // #1923 Phase 2 — the culture coupling's scale fold
 import { applyFluidDrift, applyPoemLean } from './dishFluidDrift.mjs'; // one force seam slice 1 — the ferrofluid leans the stage's own marks
 import { applyGroundNudge } from './groundNudge.js'; // #1183 tile-edge nudge
-import { applyRiftShear } from './riftShear.mjs'; // #1183 rift: marks shear with the tear above them
+import { applyRiftShear, riftSplitMap, expandRiftSplits } from './riftShear.mjs'; // #1183 rift: marks shear with the tear above them; #2474: and split at its bands
 import { applyGroundSnap } from './groundSnap.js'; // #1183 palette snap
 import { applyWeatherFade, weatherAlphaScale } from './weatherAir.mjs'; // #1183 weather slice 1: haze as air
+import { applyMathTone } from './dishMath.mjs'; // #2474 dishMath: the MATH layer above retints the marks
 
 // #1183 weather — the per-call fade scratch: grown to the largest placement set seen and reused,
 // never per-frame allocated (the #1250 scratch discipline). It is fully rewritten for k < soa.n on
@@ -39,6 +40,14 @@ let _airFadeScratch = new Float32Array(0);
 function airFadeScratch(n) {
   if (_airFadeScratch.length < n) _airFadeScratch = new Float32Array(n);
   return _airFadeScratch;
+}
+// #2474 weather slice 2 — the grain settle's own scratch, same discipline. It must NOT share the
+// air buffer: both weathers can stand over one layer in the same call, and each fade is read at
+// item build, after both are written.
+let _grainFadeScratch = new Float32Array(0);
+function grainFadeScratch(n) {
+  if (_grainFadeScratch.length < n) _grainFadeScratch = new Float32Array(n);
+  return _grainFadeScratch;
 }
 // #1575 — the travel stretch scratch (the deform triple applyTransport
 // fills: amount + the perpendicular axis), same grown-and-reused
@@ -367,9 +376,18 @@ export function buildPlacements({
   // air = 0 (or no dish.air) → today's path exactly.
   air = 0,
   airVeil = null,
+  // #2474 weather slice 2 — grain as settle. `grain` (0..1) is the EFFECTIVE strength (the grain
+  // amount of the nearest FX layer above × this layer's WEATHER dial, resolved by
+  // gl/dishWeather.mjs); dish.grain(x, y) samples the settle field and the marks THIN by it —
+  // alpha only, the dish's existing thin verb; no colour change, no jitter.
+  // grain = 0 (or no dish.grain) → today's path exactly.
+  grain = 0,
   // #1183 rift slice 1 — { bands, amount, strength, W, H } from gl/dishRift.mjs when an FX layer above carries a
   // tear and this layer's RIFT dial is up: marks shear sideways by what the shader shears the picture. null = off.
   rift = null,
+  // #2474 dishMath — { ops, strength } from gl/dishMath.mjs when a MATH layer above carries a declared op and
+  // this layer's MATH dial is up: the declared tone ops retint the marks (engine/dishMath.mjs). null = off.
+  dishMath = null,
   // #1923 Phase 2 slice A — the DISH LIFE coupling's first consumer: SCALE. Ephemeral per-frame
   // input — NEVER in geometrySignature (the kineme deal): cultureScale = { coupling, sampler },
   // the dial already shed-folded by the resolver and a sampler over the field culture's published
@@ -616,6 +634,9 @@ export function buildPlacements({
   // #1183 weather: this call's per-mark fade (strength × mist under the mark), consumed by the
   // item build below; null whenever the weather is inactive, which keeps both item paths exact.
   let airFade = null;
+  // #2474 weather slice 2: this call's per-mark settle (strength × grain field under the mark),
+  // consumed the same way; null whenever grain is inactive.
+  let grainFade = null;
   if (dish) {
     const entities = new Array(soa.n);
     for (let k = 0; k < soa.n; k++) {
@@ -657,6 +678,24 @@ export function buildPlacements({
         accents = faded.accents;
       }
     }
+    // #2474 weather slice 2 — the settle: sampled at the same placement position as the mist.
+    // Grain changes NO colour (the ruling is thinning only); the item build below thins alpha
+    // by weatherAlphaScale(grainFade[k]) — the same thin verb the mist uses, composed with it.
+    if (dish.grain && grain > 0) {
+      grainFade = grainFadeScratch(soa.n);
+      for (let k = 0; k < soa.n; k++) grainFade[k] = grain * dish.grain(soa.x[k], soa.y[k]);
+    }
+  }
+
+  // #2474 dishMath — after the dish's own responses (snap, lean, weather): the MATH stratum sits
+  // ABOVE the FX, so its declared tone ops are the last word on a mark's colour. Fresh arrays out
+  // (dishMath.mjs), the bind cache keeps the base colours; no dishMath → the arrays pass through
+  // untouched, byte-identical. The kineme palette-breath below captures these arrays, so a
+  // breathing palette starts from the retinted colour, never a stale base.
+  if (dishMath) {
+    const toned = applyMathTone({ colors, accents, ops: dishMath.ops, strength: dishMath.strength });
+    colors = toned.colors;
+    accents = toned.accents;
   }
 
   // Kineme living-motion drivers (slice 2): per-instance scale/position deltas folded into the stage-C channels.
@@ -688,7 +727,17 @@ export function buildPlacements({
   const undoNudge =
     dish && dish.groundCell && nudge > 0 ? applyGroundNudge(soa, dish.groundCell, nudge, stillMarks) : null;
   // #1183 rift — after the nudge: the presented mark shears with the tear above it. Per frame, undone below.
-  const undoRift = rift ? applyRiftShear(soa, rift, rift.W, rift.H, rift.strength, stillMarks) : null;
+  // #2474 rift slice 2 — the split is decided here too, on the placed SoA: a mark crossing a band
+  // boundary divides at the band when its items expand below, so it skips the centre shear (each
+  // piece takes its own band's). The Riso field's dealt icons are not loose marks (the FIELD-form
+  // exemption the dish responses above observe), so the split never arms for that Look.
+  const riftSplits = rift && preset.id !== RISO_FIELD_LOOK_ID ? riftSplitMap(soa, rift, rift.H, stillMarks) : null;
+  let shearSkip = stillMarks;
+  if (riftSplits) {
+    shearSkip = new Uint8Array(soa.n);
+    for (let k = 0; k < soa.n; k++) shearSkip[k] = (stillMarks && stillMarks[k] === 1) || riftSplits[k] ? 1 : 0;
+  }
+  const undoRift = rift ? applyRiftShear(soa, rift, rift.W, rift.H, rift.strength, shearSkip) : null;
   // #1574 — the transport pass runs LAST: home is the presented placement
   // (post rhythm/drivers/nudge), and the sim's offsets fold on top. The
   // gate is the parity contract: no ephemeral input, 'still', or leash 0
@@ -829,6 +878,7 @@ export function buildPlacements({
       // #1183 weather: thin by this call's fade — multiplied into the alpha just assigned from
       // stage C, never accumulated across pooled frames (the fieldMap no-accumulation rule).
       if (airFade) item.alpha *= weatherAlphaScale(airFade[k]);
+      if (grainFade) item.alpha *= weatherAlphaScale(grainFade[k]); // #2474: the settle thins too, composed
       // #1575 — travel stretch: the deform triple is this call's, never
       // accumulated (the same rule). Placement items carry no deform of
       // their own, so the fields are travel-owned here: set when the
@@ -854,7 +904,11 @@ export function buildPlacements({
         scale: soa.scale[k],
         scaleY: soa.scaleY[k], // #1202
         rotation: soa.rotation[k],
-        alpha: airFade ? soa.alpha[k] * weatherAlphaScale(airFade[k]) : soa.alpha[k], // #1183 weather: mist thins
+        // #1183 weather: mist thins; #2474: the grain settle thins by the same verb, composed.
+        alpha:
+          soa.alpha[k] *
+          (airFade ? weatherAlphaScale(airFade[k]) : 1) *
+          (grainFade ? weatherAlphaScale(grainFade[k]) : 1),
         index: soa.index[k],
         t: soa.t[k],
         zTier: soa.zTier[k],
@@ -903,6 +957,17 @@ export function buildPlacements({
     }),
     { seed, canvasW, canvasH },
   );
+
+  // #2474 rift slice 2 — remember which built items the split claims, keyed by the item itself:
+  // `mapped` is still slot-aligned here, and the overlap sort below reorders the array, never the
+  // objects, so the claim survives it. The expansion itself runs after the pool stash (the pool
+  // keeps its slot-indexed list exactly) and before the mirror (a torn mark's reflection is torn
+  // the same way). Form stamps and cast heroes join after this point and are never claimed.
+  let riftSplitByItem = null;
+  if (riftSplits) {
+    riftSplitByItem = new Map();
+    for (let k = 0; k < soa.n; k++) if (riftSplits[k]) riftSplitByItem.set(mapped[k], riftSplits[k]);
+  }
 
   // #2008 (option 1, Matt 2026-11-09) — the Riso field Look: when the
   // layer's resolved Look IS the Riso field Look, the layer's content is
@@ -1156,6 +1221,10 @@ export function buildPlacements({
     // items (the aliasing law the FIELD form's sort guard states above).
     cache.itemPool = pooled;
   }
+
+  // #2474 rift slice 2 — the split expands here: after the pool stash (the pool stays
+  // slot-indexed; the expansion is a fresh array of fresh piece objects), before the mirror.
+  if (riftSplitByItem) mapped = expandRiftSplits(mapped, riftSplitByItem, rift, rift.W, rift.H, rift.strength);
 
   // #1202 — 4-state reflection via the shared helper (off/x/y/xy).
   // Casting C3 (rule 6) — heroes never copy: only the ordinary items reflect. The originals keep their order (the

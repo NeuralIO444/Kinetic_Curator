@@ -6,7 +6,13 @@
 // Matt's ruling on #2709 (2026-12-09): KINETIC may deal math freely — add a track as well as re-deal one.
 // That deal is a later slice; nothing here deals, adds or removes a track. TASTE reads the ops through
 // curator/contentFeatures.mjs (the v5 batch, #2709).
-import { MATH_OP_KINDS, isMathLayer, sanitizeMathEffects } from './mathFilters.js';
+import {
+  MATH_OP_KINDS,
+  MATH_OP_ACTIONS,
+  MATH_OP_ACTIONS_PENDING,
+  isMathLayer,
+  sanitizeMathEffects,
+} from './mathFilters.js';
 
 export const MATH_KIND_VOCAB = MATH_OP_KINDS;
 
@@ -15,6 +21,31 @@ const KNOWN = new Set(MATH_KIND_VOCAB);
 /** Whether `kind` is a math op the instrument knows. */
 export function isMathKind(kind) {
   return KNOWN.has(kind);
+}
+
+/**
+ * #2474 — an op's declared action on the marks below its layer (Matt's per-op split ruling,
+ * 2026-12-09): 'tone', 'force', or null when the op is undeclared — unknown, or pending Matt's
+ * ruling (MATH_OP_ACTIONS_PENDING). The dishMath seam acts only on declared ops.
+ */
+export function mathOpAction(kind) {
+  return Object.hasOwn(MATH_OP_ACTIONS, kind) ? MATH_OP_ACTIONS[kind] : null;
+}
+
+/** Whether `kind`'s dishMath declaration is still awaiting Matt's ruling. */
+export function isMathActionPending(kind) {
+  return MATH_OP_ACTIONS_PENDING.includes(kind);
+}
+
+/**
+ * A sanitized chain reduced to the ops the dishMath seam may act on: declared ops only, in chain
+ * order, optionally narrowed to one action. Undeclared ops are skipped, never guessed at.
+ */
+export function declaredMathEffects(effects, action = null) {
+  return sanitizeMathEffects(effects).filter((fx) => {
+    const a = mathOpAction(fx.kind);
+    return a !== null && (action === null || a === action);
+  });
 }
 
 /** The visible MATH layers of a stack, reduced to what a re-render needs: each layer's sanitized ops. */

@@ -1,5 +1,6 @@
-// LayerRows — #2607: the six BUILD rows that act BETWEEN layers, not on the layout. GROUND · EDGE · SHADOW · SNAP
-// need a PATTERN layer below this one; WEATHER an FX layer with HAZE above; RIFT an FX layer with a TEAR above. They
+// LayerRows — #2607: the BUILD rows that act BETWEEN layers, not on the layout. GROUND · EDGE · SHADOW · SNAP
+// need a PATTERN layer below this one; WEATHER an FX layer with HAZE above; RIFT an FX layer with a TEAR above;
+// MATH (#2474) a MATH layer with a declared op above. They
 // lived in ① LAYOUT, where — inert — they filled most of the section; now they sit in ② CAST beside the layer stack
 // and appear only when the layer they need exists. When a group is hidden, one quiet line names what wakes it (#272:
 // never a silent absence). Params, locks, stops and defaults are unchanged — the rows moved, nothing else.
@@ -12,6 +13,7 @@ import { useStore } from '../../state/store.js';
 import { nearestPatternBelow } from '../../pattern/ground.js'; // #1183: is there ground under this layer?
 import { nearestWeatherAbove } from '../../gl/dishWeather.mjs'; // #1183 weather: is there haze over this layer?
 import { nearestRiftAbove } from '../../gl/dishRift.mjs'; // #1183 rift: is there a tear over this layer?
+import { nearestMathAbove } from '../../gl/dishMath.mjs'; // #2474 dishMath: is there a MATH layer over this one?
 import { layerRowsHint } from './layerRows.mjs';
 
 export function LayerRows({ layoutParams, lockedParams }) {
@@ -20,7 +22,8 @@ export function LayerRows({ layoutParams, lockedParams }) {
   const hasGround = useStore((st) => !!nearestPatternBelow(st.layers, st.activeLayerId));
   const hasWeather = useStore((st) => !!nearestWeatherAbove(st.layers, st.activeLayerId));
   const hasRift = useStore((st) => !!nearestRiftAbove(st.layers, st.activeLayerId));
-  const hint = layerRowsHint({ hasGround, hasWeather, hasRift });
+  const hasMath = useStore((st) => !!nearestMathAbove(st.layers, st.activeLayerId));
+  const hint = layerRowsHint({ hasGround, hasWeather, hasRift, hasMath });
 
   return (
     <div className="slider-stack" data-testid="layer-rows">
@@ -179,6 +182,35 @@ export function LayerRows({ layoutParams, lockedParams }) {
                 unit="%"
                 defaultValue={0}
                 onChange={(v) => set('riftShear', Math.round(v) / 100)}
+              />
+            )}
+          />
+        </>
+      )}
+      {hasMath && (
+        <>
+          {/* #2474 dishMath: the declared ops of the nearest MATH layer above retint this layer's marks
+                (engine/dishMath.mjs). Per layer; 0 (or no key) is today's frame exactly. The dial adds no
+                default layout key (no hash moves), so it reads `?? 0`. Shown only with a MATH layer above
+                carrying a declared op (#2607). */}
+          <ModeRow
+            label="MATH"
+            display={`${Math.round((layoutParams.dishMath ?? 0) * 100)}%`}
+            value={layoutParams.dishMath ?? 0}
+            stops={[0, 0.25, 0.55, 1]}
+            onSelect={(v) => set('dishMath', v)}
+            locked={lockedParams.dishMath}
+            onToggleLock={() => lock('dishMath')}
+            onOpen={() => (
+              <SliderEditor
+                ariaLabel="Math: how far marks answer to the MATH layer above them"
+                value={Math.round((layoutParams.dishMath ?? 0) * 100)}
+                min={0}
+                max={100}
+                step={1}
+                unit="%"
+                defaultValue={0}
+                onChange={(v) => set('dishMath', Math.round(v) / 100)}
               />
             )}
           />

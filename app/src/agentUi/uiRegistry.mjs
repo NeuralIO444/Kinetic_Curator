@@ -1238,6 +1238,18 @@ export const UI_CONTROLS_3 = Object.freeze([
     note: 'Shown only when an FX layer with TEAR sits above (#2607); the param itself always lands.',
     source: 'panels/layout/LayerRows.jsx',
   }),
+  lpRow(
+    'math',
+    'MATH',
+    'dishMath',
+    'How much the marks answer to the MATH layer above — its declared ops retint them.',
+    {
+      stops: Object.freeze([0, 0.25, 0.55, 1]),
+      range: rng(0, 1, 0.01),
+      note: 'Shown only when a MATH layer with a declared op sits above (#2607); the param itself always lands.',
+      source: 'panels/layout/LayerRows.jsx',
+    },
+  ),
   ctl(
     'build.divergence',
     'build',

@@ -103,6 +103,7 @@
       "layoutParams.damping",
       "layoutParams.density",
       "layoutParams.dish",
+      "layoutParams.dishMath",
       "layoutParams.dishTempo",
       "layoutParams.echoes",
       "layoutParams.fieldMapAmount",
@@ -290,6 +291,7 @@
       "build.snap",
       "build.weather",
       "build.rift",
+      "build.math",
       "build.divergence",
       "build.mirror",
       "build.symmetry",
@@ -514,7 +516,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 98
+        "controls": 99
       },
       {
         "id": "play",
@@ -1848,6 +1850,20 @@
           "layoutParams.riftShear"
         ],
         "note": "Shown only when an FX layer with TEAR sits above (#2607); the param itself always lands.",
+        "source": "panels/layout/LayerRows.jsx"
+      },
+      {
+        "id": "build.math",
+        "panel": "build",
+        "label": "MATH",
+        "kind": "segmented",
+        "does": "How much the marks answer to the MATH layer above — its declared ops retint them.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.dishMath"
+        ],
+        "note": "Shown only when a MATH layer with a declared op sits above (#2607); the param itself always lands.",
         "source": "panels/layout/LayerRows.jsx"
       },
       {
@@ -5710,6 +5726,19 @@
       }
     },
     {
+      "id": "build.math",
+      "source": "panels/layout/LayerRows.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.dishMath": {
+            "description": "the live value at layoutParams.dishMath"
+          }
+        }
+      }
+    },
+    {
       "id": "build.divergence",
       "source": "panels/layout/LayoutSliders.jsx",
       "output": {
@@ -8000,6 +8029,9 @@
           },
           "layoutParams.dish": {
             "description": "the live value at layoutParams.dish"
+          },
+          "layoutParams.dishMath": {
+            "description": "the live value at layoutParams.dishMath"
           },
           "layoutParams.dishTempo": {
             "description": "the live value at layoutParams.dishTempo"
@@ -14459,6 +14491,88 @@
       ],
       "stress": "walk",
       "note": "Shown only when an FX layer with TEAR sits above (#2607); the param itself always lands."
+    },
+    {
+      "id": "build.math",
+      "panel": "build",
+      "kind": "segmented",
+      "description": "How much the marks answer to the MATH layer above — its declared ops retint them.",
+      "source": "panels/layout/LayerRows.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "dishMath",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "the actuation value, in the units the control's channel emits: a segment stop, or an exact value inside the range (the exact editor)",
+            "anyOf": [
+              {
+                "enum": [
+                  0,
+                  0.25,
+                  0.55,
+                  1
+                ]
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            ]
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk",
+      "note": "Shown only when a MATH layer with a declared op sits above (#2607); the param itself always lands."
     },
     {
       "id": "build.divergence",
