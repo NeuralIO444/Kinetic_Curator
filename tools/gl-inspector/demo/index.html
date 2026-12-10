@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>gl-inspector — demo</title>
+    <style>
+      body { margin: 0; background: #101014; color: #ccc; font: 13px/1.5 system-ui, sans-serif; }
+      #wrap { padding: 16px; }
+      canvas { display: block; background: #000; border: 1px solid #333; }
+      button { margin: 10px 8px 0 0; padding: 6px 10px; background: #22262a; color: #ddd; border: 1px solid #444; border-radius: 4px; cursor: pointer; }
+      p { max-width: 640px; }
+      code { color: #9fd49f; }
+    </style>
+  </head>
+  <body>
+    <div id="wrap">
+      <canvas id="gl" width="720" height="460"></canvas>
+      <div>
+        <button id="add-tex">Add a 512×512 texture</button>
+        <button id="toggle">Toggle inspector (or press `)</button>
+        <button id="capture">Capture next frame</button>
+        <button id="download" disabled>Download capture JSON</button>
+      </div>
+      <p>
+        A raw WebGL2 scene — one textured, spinning cube — with the gl-inspector hooked in.
+        The overlay (top right) shows live FPS, frame time, CPU/GPU split, draw calls,
+        triangles, texture binds and the resource census. Add textures and watch the
+        estimated GPU memory climb; the count is an estimate and is labeled as one.
+      </p>
+      <p>
+        <strong>Frame capture:</strong> “Capture next frame” records that frame’s whole
+        command stream — every call, and at the draw, the active program with its shader
+        sources and the bound texture/buffers. The summary appears below; the full
+        stream downloads as JSON.
+      </p>
+      <pre id="capture-out" style="max-width:720px; overflow:auto; background:#0b0d10; border:1px solid #333; padding:10px 12px; font:11px/1.55 ui-monospace,Menlo,monospace; color:#b9d9b0; white-space:pre-wrap;">no capture yet</pre>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
