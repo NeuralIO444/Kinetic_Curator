@@ -1213,10 +1213,19 @@
               "phone width: the strip wraps and the lab never scrolls sideways"
             ],
             "testCount": 4
+          },
+          {
+            "file": "app/e2e/wetlab-test-drive.spec.js",
+            "describes": [],
+            "tests": [
+              "test drive: one button per Canon gait, the current one pressed; switching gaits changes the motion",
+              "reduced motion: the test drive holds the gait at rest"
+            ],
+            "testCount": 2
           }
         ],
-        "specCount": 64,
-        "testCount": 153,
+        "specCount": 65,
+        "testCount": 155,
         "support": [
           {
             "file": "app/e2e/agent-stress.baseline.json",
