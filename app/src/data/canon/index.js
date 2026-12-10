@@ -22,7 +22,7 @@ import { canonMotionForStyle } from './motion.js';
 export * from './styles.js';
 export * from './motion.js';
 export * from './baselines.js'; // #2048 — the first baselines (op-art, warhol, davis)
-export * from './content.js'; // #2709 — the content kinds (patterns, creatures; beasts and math to join)
+export * from './content.js'; // #2709 — the content kinds: patterns, creatures, effects, beasts, math
 
 const uniq = (xs) => [...new Set(xs.filter((x) => typeof x === 'string' && x))];
 
