@@ -13,6 +13,8 @@ export interface OverlayData {
   gpuTimerAvailable: boolean;
   /** The last finished frame capture's summary (slice 2), if any. */
   capture?: { calls: number; drawCalls: number; triangles: number } | null;
+  /** Shader helpers (slice 3): explained failures + static warnings. */
+  shaders?: { errors: number; warnings: number } | null;
 }
 
 const mb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -69,7 +71,7 @@ export class Overlay {
   }
 
   private render(): void {
-    const { stats, resources, gpuTimerAvailable, capture } = this.read();
+    const { stats, resources, gpuTimerAvailable, capture, shaders } = this.read();
     if (!stats) {
       this.el.textContent = 'GL INSPECTOR\nwaiting for frames…';
       return;
@@ -89,6 +91,9 @@ export class Overlay {
       `programs       ${resources.programs}`,
       `gpu mem (est)  ${mb(resources.gpuMemoryEstimateBytes)}`,
     ];
+    if (shaders) {
+      lines.push(`shaders        ${shaders.errors} error${shaders.errors === 1 ? '' : 's'} · ${shaders.warnings} warning${shaders.warnings === 1 ? '' : 's'}`);
+    }
     if (capture) {
       lines.push(`last capture   ${capture.calls} calls · ${capture.drawCalls} draws`);
     }

@@ -150,3 +150,60 @@ export interface CapturedFrame {
    *  is incomplete and says so, never silently truncated. */
   truncated: boolean;
 }
+
+// ---- shader helpers (slice 3) ------------------------------------------
+
+export type ShaderKind = 'vertex' | 'fragment' | 'other';
+
+/** One located line of a driver info log. `text` is the source line. */
+export interface ShaderErrorEntry {
+  line: number;
+  column: number | null;
+  severity: 'error' | 'warning';
+  message: string;
+  text: string;
+}
+
+/** A compile or link failure, explained. `message` is the plain-language
+ *  reading; `rawLog` is the driver's log, unchanged — always attached. */
+export interface ShaderError {
+  kind: 'compile' | 'link';
+  /** The failing shader's display name (link: the shader of the first
+   *  declaration the log names, or the one that failed to compile). */
+  shader: string | null;
+  shaderKind: ShaderKind | null;
+  /** The program's display name (link failures only). */
+  program: string | null;
+  /** The failing source line (1-based), or null when the log names none. */
+  line: number | null;
+  lineText: string | null;
+  message: string;
+  entries: ShaderErrorEntry[];
+  rawLog: string;
+  /** Link failures: every declaration the log names, in either shader. */
+  related: { shader: string; shaderKind: ShaderKind; line: number; text: string; identifier: string }[];
+}
+
+/** A static warning computed from a shader's source. */
+export interface ShaderWarning {
+  rule: 'highp-unneeded' | 'sample-in-loop' | 'sample-in-branch' | 'unused-uniform';
+  shader: string;
+  shaderKind: ShaderKind;
+  line: number;
+  lineText: string;
+  message: string;
+}
+
+/** The outcome of a live reload. On failure nothing live changed. */
+export interface ReloadResult {
+  ok: boolean;
+  shader: string | null;
+  /** Programs re-linked with the new source. */
+  relinked: string[];
+  /** Why the reload did not happen (off, unknown shader, compile/link). */
+  reason: string | null;
+  error: ShaderError | null;
+  /** Things the host may need to know after a successful reload (an
+   *  attribute location that moved under a cached value, …). */
+  notes: string[];
+}

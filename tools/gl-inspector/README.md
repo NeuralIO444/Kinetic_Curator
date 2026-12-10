@@ -31,6 +31,9 @@ function frame() {
 | `resources.ts` | Live census of textures / buffers / programs with estimated GPU memory (estimates are labeled as estimates everywhere). |
 | `overlay.ts` | Plain-DOM toggleable overlay rendering the stats + census at 4 Hz. |
 | `capture.ts` | Frame capture (slice 2): arms on request, records the next frame's command stream with serialized args + per-draw state snapshots (active program and shader sources, bound textures/buffers, framebuffer, viewport). Plain JSON-safe data — `captureToJson()` exports it. Host phase markers (`inspector.markPhase(name)`) group the stream. |
+| `shaderTools.ts` | Shader helpers (slice 3): the shader **registry** (each shader's source, which program holds it — the capture reads this, so a draw snapshot, an error and a warning name the same shader), explained compile/link failures, warnings, and opt-in live reload. |
+| `shaderDiagnostics.ts` | Pure: a driver info log (ANGLE, Mesa, generic) → a plain-language error naming the shader and the failing line, raw log attached. Link logs rarely carry lines, so the explainer finds every interface name the log mentions in the attached shaders and names those declarations. |
+| `shaderLint.ts` | Pure: static warnings read from the source — see below. |
 | `index.ts` | `createInspector` / `createNoopInspector` and the frame bracket API. |
 
 Frame capture use:
@@ -42,11 +45,53 @@ const frame = inspector.lastCapture(); // { calls, summary, truncated }
 download(captureToJson(frame));        // the full stream as JSON
 ```
 
+Shader helpers use (slice 3):
+
+```ts
+const inspector = createInspector(gl, { liveReload: true }); // liveReload: dev-only, default false
+
+inspector.shaderErrors();   // explained failures: { kind, shader, line, lineText, message, rawLog, related }
+inspector.shaderWarnings(); // static warnings:    { rule, shader, line, lineText, message }
+inspector.nameShader(fs, 'bloom.fs');   // or `#define SHADER_NAME bloom.fs` / `// @name bloom.fs` in the source
+inspector.reloadShader('bloom.fs', editedSource); // → { ok, relinked, reason, error, notes }
+```
+
+- **Errors**: on by default. `shaders: { checks: 'eager' }` (default) asks
+  COMPILE_STATUS / LINK_STATUS right after each compile / link — a sync
+  point that defeats `KHR_parallel_shader_compile`, fine for dev.
+  `'passive'` asks nothing and explains a failure when the host asks for the
+  status and gets false. Each failure is `console.error`ed with the raw log
+  (`logErrors: false` mutes it) and handed to `onError`. The host's own
+  queries answer exactly as before; nothing is thrown.
+- **Warnings** (each pinned by a selfcheck case that fires and one that stays silent):
+  `highp-unneeded` (a fragment shader sets `precision highp float` with no
+  gl_FragCoord, no texel addressing and no literal ≥ 2048 — mediump would
+  likely do), `sample-in-loop` (a sample inside a loop, with its per-pixel count
+  when the bounds are constants), `sample-in-branch` (an implicit-derivative
+  sample inside a branch whose condition can differ per pixel; textureLod /
+  textureGrad / texelFetch and uniform-only conditions are exempt),
+  `unused-uniform` (declared, never used — compiled away, so its location is null).
+- **Live reload** is all-or-nothing. The new source is compiled and linked in
+  scratch objects first; only if both succeed is the live shader re-sourced and
+  every program holding it re-linked. A broken edit reports its explained error
+  and the running program keeps drawing. Re-linking invalidates every uniform
+  location and zeroes every uniform (measured in Chromium), so with liveReload
+  on the layer forwards the host's cached locations to the fresh ones and
+  replays each uniform's last value. A host's *own* relink is left alone: its
+  stale locations fail as they would without the inspector. Off (the default),
+  the uniform setters are not even wrapped; the no-op inspector refuses.
+
 ## Demo
 
 `npm install && npm run demo` — a raw WebGL2 textured cube with the
 overlay live. Add 512×512 textures from the button and watch the census
-and memory estimate move.
+and memory estimate move. The shader panel edits the cube's shaders live:
+*Break it* shows an explained error (the cube keeps spinning), *Tint it red*
+reloads a good edit, *Load a 9-tap blur* brings its loop warning.
+
+`npm run demo:smoke` drives that page headless on a real WebGL2 context
+(Chromium + SwiftShader, borrowed from `app/node_modules`): real driver
+logs, a real relink, a real cached uniform location, real pixels.
 
 ## Bench: the pinned scene + baselines (slice 4)
 
@@ -114,7 +159,7 @@ SwiftShader sandbox; Matt's Mac Studio / iPad baselines come from running
 1. **Foundation**: hook, stats, resources, overlay, demo.
 2. **Frame capture**: one frame's command stream, active shaders, bound
    resources (Spector-style), exportable as JSON.
-3. Shader helpers: compile/link errors with source context, optional
+3. **Shader helpers**: compile/link errors with source context, optional
    live reload, static warnings (precision, heavy sampling, dead
    uniforms).
 4. Targeted benchmarks for KC-1's main effects + visual regression
