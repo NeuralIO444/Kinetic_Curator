@@ -453,6 +453,10 @@
             "title": "Studio Assistant — scoping note (Matt, 2026-11-09, voice)"
           },
           {
+            "file": "docs/design/teamlab-spec.md",
+            "title": "teamLab loot: slow, organic, dreamy (epic #2717)"
+          },
+          {
             "file": "docs/design/topbar-legibility-spec-2026-11-09.md",
             "title": "Top bar legibility — scoping note (Matt, 2026-11-09)"
           },
@@ -485,7 +489,7 @@
             "title": "DESIGN (deferred) — Worker-thread kernel"
           }
         ],
-        "docCount": 52,
+        "docCount": 53,
         "subdirectoryFiles": [
           "docs/design/assets-rebuild/score-complex.json"
         ],
