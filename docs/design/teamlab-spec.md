@@ -185,3 +185,15 @@ The caps are modest ("Choices for Matt"). The arc should be felt across a set, n
 | #2707 / #2709 integration surface | TL2.2 and TL4.4 land on it. TASTE features batch into v5. |
 | #2180 Full WebGL program | The bloom pyramid and line trails follow its GL contract. |
 | #2110 motion map | Slice 1's survey. |
+
+## 10. Phase issues
+
+| Slice | Phases |
+|---|---|
+| 1 Motion law #2718 | TL1.1 #2732 · TL1.2 #2733 · TL1.3 #2734 · TL1.4 #2735 |
+| 2 Bloom #2719 | TL2.1 #2736 · TL2.2 #2737 · TL2.3 #2738 |
+| 3 Lifecycles #2720 | TL3.1 #2739 · TL3.2 #2740 · TL3.3 #2741 |
+| 4 Trails #2721 | TL4.1 #2742 · TL4.2 #2743 · TL4.3 #2744 · TL4.4 #2745 |
+| 5 Propagation #2722 | TL5.1 #2746 · TL5.2 #2747 · TL5.3 #2751 |
+| 6 Rock in the stream #2723 | TL6.1 #2752 · TL6.2 #2753 · TL6.3 #2748 |
+| 7 Seasons #2724 | TL7.1 #2749 · TL7.2 #2750 |
