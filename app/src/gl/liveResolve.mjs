@@ -60,6 +60,7 @@ import { createFeedLive } from '../engine/kernel/tracks/feedLive.js';
 import { createResolverDish, creatureGround, groundArgs } from './dishGround.mjs'; // #1183: the dish, and the ground a layer rests on
 import { weatherArgs } from './dishWeather.mjs'; // #1183 weather: the haze in the air over a layer
 import { riftArgs, RIFT_KEY } from './dishRift.mjs'; // #1183 rift: the tear above a layer shears its marks
+import { mathArgs, MATH_KEY } from './dishMath.mjs'; // #2474 dishMath: the MATH layer above a layer acts on its marks
 import { applyMod, motionMetrics, MAX_TRACKS } from '../engine/kernel/tracks/trackGraph.js';
 // #1307 — SoA slice 2/5: FIELD/FEED column loops (zero per-point allocation,
 // bit-identical to the map-based path they replace — see the module header).
@@ -1692,6 +1693,8 @@ export function createLiveResolver() {
           }),
           // #1183 rift — { rift } when an FX layer above carries a tear and this layer's RIFT dial is up, else nothing.
           ...riftArgs({ layers: input.layers, layerId: layer.id, rift: layoutParams[RIFT_KEY], W, H }),
+          // #2474 dishMath — { dishMath } when a MATH layer above carries a declared op and this layer's MATH dial is up, else nothing.
+          ...mathArgs({ layers: input.layers, layerId: layer.id, math: layoutParams[MATH_KEY] }),
         }).items;
         // Casting C11 (#2606) — the Cast list's MARKS count: the ordinary marks this layer placed (heroes ride h-keys, never p-keys).
         if (cast) (frameMarks || (frameMarks = {}))[layer.id] = items.filter((i) => i && /^p\d+-/.test(i.key)).length;
