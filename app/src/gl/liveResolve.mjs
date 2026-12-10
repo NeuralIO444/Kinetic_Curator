@@ -1600,6 +1600,7 @@ export function createLiveResolver() {
           hold: cacheFor(layer.id).castHold || (cacheFor(layer.id).castHold = {}),
           stamp: input.casts && typeof input.casts === 'object' ? input.casts[layer.id] : null,
           epoch: input.castRecast ? input.castRecast.epoch : 0, // C9 (#2604) — the QUEEN's recast count
+          deal: input.castDeal, // the deal-on-enable slice (2728) — the loop's turn-on deal count; folds into the cast seed
           lockSlots: Array.isArray(input.castLocks) ? input.castLocks : null, // C9 — heroes the hand pinned
           steps: input.castSteps && typeof input.castSteps === 'object' ? input.castSteps : null, // C10 — TASTE's recorded steps
           mute: Array.isArray(input.castMute) ? input.castMute : null, // C11 — the Cast list's muted kinds
