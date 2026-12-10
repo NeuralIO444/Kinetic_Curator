@@ -405,6 +405,10 @@
             "title": "CULTURE — a physics-creature foundation for KC-1 (draft spec)"
           },
           {
+            "file": "docs/design/pigment-survey.md",
+            "title": "Pigment survey: every site where KC-1 mixes colour today (PG0)"
+          },
+          {
             "file": "docs/design/project-folders.md",
             "title": "Projects as folders (#1567): research and build plan"
           },
@@ -493,7 +497,7 @@
             "title": "DESIGN (deferred) — Worker-thread kernel"
           }
         ],
-        "docCount": 54,
+        "docCount": 55,
         "subdirectoryFiles": [
           "docs/design/assets-rebuild/score-complex.json"
         ],
