@@ -1217,6 +1217,32 @@ export const UI_CONTROLS_3 = Object.freeze([
     stops: Object.freeze([10, 40, 78, 100]),
     range: rng(10, 100, 1),
   }),
+  ctl(
+    'build.cast',
+    'build',
+    'CAST',
+    'toggle',
+    'Turns the cast on or off: on, a cast of heroes — the lead, supporting heroes and the type — is placed on the stage and given room; flipping on deals a fresh cast.',
+    {
+      channel: bus('CAST_TOGGLE', '$toggle'),
+      reads: R('castOn'),
+      source: 'panels/layout/CastList.jsx',
+      note: 'The chip emits CAST_TOGGLE with the wanted state; the dispatch lands on the store’s setCastOn (state/applyAction.js) — the bridge actuates that same emit, so the loop’s deal-on-enable (#2728) counts the flip exactly as a performer’s. No performed component calls setCastOn directly, so the emit is the control’s lawful channel. The cast dials (layoutParams.castCount / castRoom) sit in the panel beside the list and are separate rows, not this gate.',
+    },
+  ),
+  ctl(
+    'build.cast-list',
+    'build',
+    'Cast list (counts)',
+    'readout',
+    'The Cast list’s rows — LEAD · HEROES · TYPE · CONSTRUCTS · CREATURES · BEASTS · MARKS — and their live counts, read from the standing cast the loop last resolved.',
+    {
+      stress: 'probe',
+      reads: R('module:curator/castTasteLive.js#getCastBase', 'module:curator/castTasteLive.js#getCastMarks'),
+      source: 'panels/layout/CastList.jsx',
+      note: 'A readout: it changes no state, so there is no channel. The counts’ home is curator/castTasteLive.js — the loop hands the resolver’s standing casts (and each layer’s ordinary-mark count) to that module every frame (setCastBase), and the panel derives each row’s count from them with panels/layout/castList.mjs (rowCount over the cast’s heroes; MARKS from the stage). The bridge reads the same two module getters the panel reads. While CAST is off the hand-off is null and every count is 0 — the undealt state.',
+    },
+  ),
   lpRow('ground', 'GROUND', 'groundLean', 'How hard marks lean on the pattern ground beneath them.', {
     stops: Object.freeze([0, 0.25, 0.55, 1]),
     range: rng(0, 1, 0.01),

@@ -25,6 +25,11 @@ import { AGENT_UI_SCHEMA, PANELS, UI_CONTROLS, UI_PROBLEMS, buildManifest, contr
 import { MODULE_CHANNELS, MODULE_READS, RECIPES, STATE_READ_PATHS, act, read, stateSnapshot } from './uiBridge.mjs';
 import { MAX_MAGNETS } from '../engine/dishFluid.mjs';
 import { Events } from '../composition/eventBus.js';
+import { wireEventBus } from '../composition/wireEventBus.js';
+import { applyAction } from '../state/applyAction.js';
+import { createLiveResolver, getLastCasts, getLastCastMarks } from '../gl/liveResolve.mjs';
+import { setCastBase } from '../curator/castTasteLive.js';
+import { castListRows } from '../panels/layout/castList.mjs';
 import * as Actions from '../state/actions.js';
 import { useStore } from '../state/store.js';
 import { DEFAULT_LAYOUT_PARAMS, PARAM_SPEC, PARAM_STOPS } from '../data/layout-modes.js';
@@ -367,6 +372,162 @@ check(
     `ferro-magnet-place: cap breached — ${useStore.getState().dishFluidMagnets.length} magnets > MAX_MAGNETS ${MAX_MAGNETS}`,
   );
   st.setDishFluidMagnets([]);
+}
+
+// ── build.cast: the CAST gate and the standing-cast read, behaviourally ────
+// The capture rig (#2781) needs to turn CAST on through the bridge and verify
+// a deal landed — the owed #2606 captures failed exactly there (counts at 0
+// because no cast was dealt). The gate's channel is the chip's own emit
+// (CAST_TOGGLE → wireEventBus → dispatch → setCastOn); the counts' home is
+// curator/castTasteLive.js, which the loop feeds every frame via setCastBase
+// and the panel reads through the same two getters registered here. These
+// checks wire the bus exactly as the app boots it, drive the REAL bridge
+// act()/read()/state() against the REAL store, and deal through the REAL
+// resolver under the loop's discipline (the castDeal pattern: the off→on
+// transition counts one deal on the input, the resolve publishes, the loop
+// hands the standing casts to castTasteLive).
+{
+  const CAST_BASE_KEY = 'module:curator/castTasteLive.js#getCastBase';
+  const CAST_MARKS_KEY = 'module:curator/castTasteLive.js#getCastMarks';
+  const toggle = controlById('build.cast');
+  check(!!toggle, 'build.cast missing from the registry');
+  if (toggle) {
+    check(
+      toggle.channel?.kind === 'bus' &&
+        toggle.channel?.event === 'CAST_TOGGLE' &&
+        toggle.channel?.payload === '$toggle',
+      'build.cast: channel is not the CAST_TOGGLE bus emit with a $toggle payload',
+    );
+    check((toggle.reads ?? []).includes('castOn'), 'build.cast: castOn is not a registered read on the control');
+  }
+  const list = controlById('build.cast-list');
+  check(!!list, 'build.cast-list missing from the registry');
+  if (list) {
+    check(!list.channel, 'build.cast-list: a readout carries no channel');
+    for (const p of [CAST_BASE_KEY, CAST_MARKS_KEY])
+      check((list.reads ?? []).includes(p), `build.cast-list: ${p} is not a registered read on the readout`);
+  }
+  for (const p of ['castOn', CAST_BASE_KEY, CAST_MARKS_KEY])
+    check(STATE_READ_PATHS.includes(p), `${p} missing from the state() allowlist`);
+
+  wireEventBus(applyAction); // the app's own boot wiring: the chip's emit reaches the slice
+  const freshStore = () => useStore.setState(useStore.getInitialState(), true);
+  const undoDepth = () => useStore.getState().historyUndoStack.length;
+  freshStore();
+  setCastBase(null, null);
+
+  // Off is the undealt state — and asking for off while off changes nothing:
+  // no flip, no undo step, no cast standing on the read.
+  const offAct = act('build.cast', false);
+  check(offAct.ok === true && offAct.noop === true, 'build.cast: act(off) while off is not a no-op success');
+  check(useStore.getState().castOn === false && undoDepth() === 0, 'build.cast: act(off) while off moved the store');
+  const offRead = read('build.cast-list');
+  check(
+    offRead.ok === true && offRead.values?.[CAST_BASE_KEY] == null,
+    'build.cast-list: a cast stands while CAST is off',
+  );
+
+  // off→on flips castOn through the real chain (emit → dispatch → setCastOn),
+  // exactly one undo step — the slice action's own.
+  const onAct = act('build.cast', true);
+  check(onAct.ok === true, `build.cast act(on) failed: ${onAct.error ?? '?'}`);
+  check(useStore.getState().castOn === true, 'build.cast: castOn did not flip on');
+  check(onAct.after?.castOn === true, 'build.cast: act() readback does not show castOn on');
+  check(undoDepth() === 1, `build.cast: the flip pushed ${undoDepth()} undo steps, expected exactly 1`);
+
+  // The deal: one frame through the real resolver under the loop's discipline
+  // (the castDeal fixture: the seed never moves, only the toggle deals), then
+  // the loop's own hand-off — after which the registered read reports the
+  // dealt cast with the nonzero counts the Cast list shows.
+  const HEROES = [
+    { id: 'user:cn-00000001', category: 'construct', weight: 'medium', svg: '<g><circle cx="50" cy="50" r="30"/></g>' },
+    {
+      id: 'user:cn-00000003',
+      category: 'construct',
+      weight: 'medium',
+      svg: '<g><rect x="20" y="20" width="60" height="60"/></g>',
+    },
+  ];
+  const resolver = createLiveResolver();
+  resolver.resolveLayers({
+    canvasW: 1000,
+    canvasH: 700,
+    layers: [{ id: 'lyr-a', name: 'a', visible: true, layerBlendMode: 'normal', layerOpacity: 1 }],
+    activeLayerId: 'lyr-a',
+    layerSnapshots: {},
+    seed: 7,
+    paletteId: 'bone',
+    userPalettes: [],
+    enabledAssets: {
+      geo_circle_01: true,
+      geo_square_01: true,
+      org_blob_01: true,
+      [HEROES[0].id]: true,
+      [HEROES[1].id]: true,
+    },
+    assetWeightOverrides: {},
+    customAssets: HEROES,
+    lockedParams: {},
+    scaleMul: 1,
+    alphaBoost: 0,
+    assetAttach: {},
+    loopTimeMs: 11 * (1000 / 60),
+    dtSec: 1 / 60,
+    layoutParams: {
+      ...DEFAULT_LAYOUT_PARAMS,
+      mode: 'grid',
+      count: 60,
+      scale: [0.4, 0.8],
+      kinemeBreath: 0,
+      kinemePulse: 0,
+      kinemeDrift: 0,
+    },
+    castOn: true,
+    castDeal: 1, // the one deal the off→on flip counted, riding the input as the loop rides it
+  });
+  setCastBase(getLastCasts(), getLastCastMarks()); // liveLoop's hand-off, verbatim
+  resolver.dispose();
+  const dealt = read('build.cast-list');
+  check(dealt.ok === true, `build.cast-list read failed: ${dealt.error ?? '?'}`);
+  const casts = dealt.values?.[CAST_BASE_KEY];
+  const marks = dealt.values?.[CAST_MARKS_KEY];
+  check(!!casts && typeof casts === 'object', 'build.cast-list: no standing cast after the deal');
+  const layerIds = casts ? Object.keys(casts) : [];
+  check(layerIds.length > 0, 'build.cast-list: the standing cast names no layer');
+  const entry = layerIds.length ? casts[layerIds[0]] : null;
+  const rows = castListRows({
+    cast: entry?.cast ?? null,
+    marks: entry ? (marks?.[layerIds[0]] ?? 0) : 0,
+    hand: useStore.getState().castHand,
+  });
+  const heroes = rows.find((r) => r.row === 'heroes');
+  check(
+    !!entry?.cast && !!heroes && heroes.count > 0,
+    `build.cast-list: the dealt cast counts ${heroes?.count ?? 0} heroes, expected nonzero`,
+  );
+  check(
+    JSON.stringify(stateSnapshot([CAST_BASE_KEY])?.[CAST_BASE_KEY]) === JSON.stringify(casts ?? null),
+    `state(['${CAST_BASE_KEY}']) does not return the standing cast`,
+  );
+
+  // on→off (a bare toggle act): the gate flips back, and the loop's off
+  // hand-off — null, as liveLoop hands it — returns the read to the undealt
+  // state: no cast standing, every row counting 0, as the panel shows it.
+  const off2 = act('build.cast');
+  check(off2.ok === true && useStore.getState().castOn === false, 'build.cast: the toggle did not flip back off');
+  setCastBase(null, null);
+  const backRead = read('build.cast-list');
+  check(
+    backRead.values?.[CAST_BASE_KEY] == null,
+    'build.cast-list: the cast still stands after CAST off and the off hand-off',
+  );
+  check(
+    castListRows({ cast: null, marks: 0, hand: useStore.getState().castHand }).every((r) => r.count === 0),
+    'build.cast-list: the undealt rows do not all count 0',
+  );
+
+  freshStore();
+  setCastBase(null, null);
 }
 
 // ── source pins: the component exists and names the channel literal ──────────
