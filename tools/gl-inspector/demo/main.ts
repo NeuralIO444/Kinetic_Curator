@@ -4,7 +4,7 @@
 // per frame this scene makes exactly 1 draw call, 36 triangles' worth
 // of vertices (12 triangles), and binds its texture once per draw.
 
-import { createInspector } from 'gl-inspector';
+import { captureToJson, createInspector } from 'gl-inspector';
 
 const canvas = document.getElementById('gl') as HTMLCanvasElement;
 const gl = canvas.getContext('webgl2');
@@ -103,8 +103,51 @@ document.getElementById('add-tex')!.addEventListener('click', () => {
 });
 document.getElementById('toggle')!.addEventListener('click', () => inspector.overlay.toggle());
 
+// Frame capture (slice 2): arm it, and the next frame's command stream
+// is recorded. The readout shows the summary + the draw call's state
+// snapshot; the download hands over the full stream as JSON.
+const captureOut = document.getElementById('capture-out')!;
+const downloadBtn = document.getElementById('download') as HTMLButtonElement;
+let shownCapture: object | null = null;
+document.getElementById('capture')!.addEventListener('click', () => {
+  inspector.requestCapture();
+  captureOut.textContent = 'capture armed — recording the next frame…';
+});
+downloadBtn.addEventListener('click', () => {
+  const frame = inspector.lastCapture();
+  if (!frame) return;
+  const blob = new Blob([captureToJson(frame)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'gl-capture.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+function showCaptureIfNew() {
+  const frame = inspector.lastCapture();
+  if (!frame || frame === shownCapture) return;
+  shownCapture = frame;
+  downloadBtn.disabled = false;
+  const draw = frame.calls.find((c) => c.draw);
+  const lines = [
+    `captured ${frame.capturedAt} — ${frame.summary.calls} calls, ${frame.summary.drawCalls} draw(s), ${frame.summary.triangles} triangles${frame.truncated ? ' (TRUNCATED at the call cap)' : ''}`,
+    `phases: ${frame.summary.phases.map((p) => `${p.name} (${p.calls} calls, ${p.drawCalls} draws)`).join(' · ')}`,
+  ];
+  if (draw?.draw) {
+    const d = draw.draw;
+    lines.push(
+      `draw: ${draw.name} mode=${d.mode} program=#${d.program?.id ?? '—'} shaders=[${(d.program?.shaders ?? []).map((s) => `${s.type} ${s.source.length}B`).join(', ')}]`,
+      `  textures: ${d.textures.map((t) => `unit${t.unit} #${t.id} ${t.width}×${t.height}`).join(' · ') || 'none'}`,
+      `  buffers: ${d.buffers.map((b) => `${b.target} #${b.id} ${b.bytes}B`).join(' · ') || 'none'}`,
+      `  framebuffer: ${d.framebuffer === null ? 'default (canvas)' : '#' + d.framebuffer} · viewport: ${d.viewport?.join(', ') ?? '—'}`,
+    );
+  }
+  captureOut.textContent = lines.join('\n');
+}
+
 function frame(t: number) {
   inspector.beginFrame();
+  inspector.markPhase('scene');
   gl!.viewport(0, 0, canvas.width, canvas.height);
   gl!.clearColor(0.04, 0.04, 0.06, 1);
   gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT);
@@ -112,6 +155,7 @@ function frame(t: number) {
   gl!.uniformMatrix4fv(uMvp, false, mvp(t));
   gl!.drawElements(gl!.TRIANGLES, idx.length, gl!.UNSIGNED_SHORT, 0);
   inspector.endFrame();
+  showCaptureIfNew();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -90,6 +90,27 @@ export class ResourceTracker {
     if (info) info.shaderBytes += sourceBytes;
   }
 
+  /** The tracker's id for a live object, or null if untracked.
+   *  Read-only lookups for the frame capture's state snapshots. */
+  idOf(obj: unknown): number | null {
+    if (obj == null) return null;
+    return (
+      this.textures.get(obj as WebGLTexture)?.id ??
+      this.buffers.get(obj as WebGLBuffer)?.id ??
+      this.programs.get(obj as WebGLProgram)?.id ??
+      null
+    );
+  }
+  textureInfo(tex: WebGLTexture | null): TextureInfo | undefined {
+    return tex ? this.textures.get(tex) : undefined;
+  }
+  bufferInfo(buf: WebGLBuffer | null): BufferInfo | undefined {
+    return buf ? this.buffers.get(buf) : undefined;
+  }
+  programInfo(prog: WebGLProgram | null): ProgramInfo | undefined {
+    return prog ? this.programs.get(prog) : undefined;
+  }
+
   totals(): ResourceTotals {
     let bytes = 0;
     for (const t of this.textures.values()) bytes += t.bytesEstimate;

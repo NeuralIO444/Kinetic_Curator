@@ -30,7 +30,9 @@ export interface HookHandle {
   dispose(): void;
 }
 
-function trianglesFor(gl: GL, mode: number, count: number): number {
+/** Exported for the frame capture, which counts triangles with the
+ *  same honest mode math instead of growing a second copy. */
+export function trianglesFor(gl: GL, mode: number, count: number): number {
   switch (mode) {
     case gl.TRIANGLES:
       return Math.floor(count / 3);

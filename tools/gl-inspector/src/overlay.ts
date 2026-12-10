@@ -11,6 +11,8 @@ export interface OverlayData {
   stats: FrameStats | null;
   resources: ResourceTotals;
   gpuTimerAvailable: boolean;
+  /** The last finished frame capture's summary (slice 2), if any. */
+  capture?: { calls: number; drawCalls: number; triangles: number } | null;
 }
 
 const mb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -67,13 +69,13 @@ export class Overlay {
   }
 
   private render(): void {
-    const { stats, resources, gpuTimerAvailable } = this.read();
+    const { stats, resources, gpuTimerAvailable, capture } = this.read();
     if (!stats) {
       this.el.textContent = 'GL INSPECTOR\nwaiting for frames…';
       return;
     }
     const gpu = gpuTimerAvailable ? `${ms(stats.gpuMs?.p50)} / ${ms(stats.gpuMs?.p95)} ms` : 'n/a (no timer ext)';
-    this.el.textContent = [
+    const lines = [
       'GL INSPECTOR',
       `fps            ${stats.fps.toFixed(0)}`,
       `frame p50/p95  ${ms(stats.frameMs.p50)} / ${ms(stats.frameMs.p95)} ms`,
@@ -86,7 +88,11 @@ export class Overlay {
       `buffers        ${resources.buffers}`,
       `programs       ${resources.programs}`,
       `gpu mem (est)  ${mb(resources.gpuMemoryEstimateBytes)}`,
-    ].join('\n');
+    ];
+    if (capture) {
+      lines.push(`last capture   ${capture.calls} calls · ${capture.drawCalls} draws`);
+    }
+    this.el.textContent = lines.join('\n');
   }
 
   dispose(): void {
