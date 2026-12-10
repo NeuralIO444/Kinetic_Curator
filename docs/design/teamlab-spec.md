@@ -248,3 +248,5 @@ A homage-and-reuse pass (`docs/research-notes/teamlab-homage-2026-12-09.md`, 28 
 
 ### Imitation line
 No koi, flowers-on-contact sprites, crows, orchids, lamps or glowing-sphere lattices; no brush-stroke or enso trails; never draw the neighbour chain; no teamLab work titles in any on-screen name, palette name or Canon display name (code comments and Canon `reference` may cite honestly). Watch for the Japan chapter + trails + kanji + black ground + bloom combination in review (Choice for Matt: forbid it in KINETIC's deal while TRAILS > 0).
+
+**New slice issues (§11):** TL8.1 #2755 · TL8.2 #2756 · TL9.1 #2757 · TL10.1 #2758 · TL10.2 #2759. TL1.4 #2735 relabelled `model:opus` (one-writer files).
