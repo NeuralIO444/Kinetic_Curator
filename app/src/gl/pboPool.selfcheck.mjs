@@ -1,15 +1,25 @@
 // node src/gl/pboPool.selfcheck.mjs
 // #2801 follow-up — the GPU hosts' readback PBOs must not be re-specified (bufferData) on every
 // acquire. Before the pool, gpuFluidHost and gpuCultureHost each re-allocated their PBO per
-// readback per frame, recycled buffers included. This suite drives the shared pool AND both hosts
-// end to end against a recording mock GL and proves: one allocation per size, reuse after that,
-// a size change allocates exactly once more — and, at the host level, one bufferData across 30
-// readback frames where the old shape made 30. (The host groups fail on the pre-fix hosts.)
+// readback per frame, recycled buffers included; the follow-up slice brought the two CULTURE-phase
+// hosts (cultureFluidHost, cultureLifeHost) onto the same pool. This suite drives the shared pool
+// AND all four hosts end to end against a recording mock GL and proves: one allocation per size,
+// reuse after that, a size change allocates exactly once more — and, at the host level, one
+// bufferData across 30 readback frames where the old shape made 30. (The host groups fail on the
+// pre-fix hosts.)
 import assert from 'node:assert/strict';
 import { createPboPool } from './pboPool.mjs';
 import { createGpuFluidHost } from './gpuFluidHost.mjs';
 import { createGpuCultureHost } from './gpuCultureHost.mjs';
+import { createCultureFluidHost } from './cultureFluidHost.mjs';
+import { createCultureLifeHost } from './cultureLifeHost.mjs';
 import { FLUID_GRID_STEP_DIVISOR } from '../engine/dishFluid.mjs';
+import {
+  createCultureWorld,
+  stepCultureWorld,
+  CULTURE_FLUID_STEP_DIVISOR,
+  CULTURE_LIFE_STEP_DIVISOR,
+} from '../engine/cultureWorld.mjs';
 
 function makeMockGl() {
   const counts = { createBuffer: 0, bufferData: 0, deleteBuffer: 0 };
@@ -181,6 +191,40 @@ let groups = 0;
   assert.equal(gl.counts.bufferData, 1, 'culture host: storage specified once, then reused');
   host.dispose();
   assert.equal(gl.counts.deleteBuffer, 1, 'culture host: dispose deletes the pooled PBO');
+  groups++;
+}
+
+// G (culture fluid host, end to end): thirty frames of the culture world's GPU fluid mirror,
+// each advancing the world's fluid by exactly one step, queue thirty readbacks; the pool serves
+// all of them from ONE allocation. The pre-fix host re-specified on every frame (bufferData = 30).
+{
+  const gl = makeMockGl();
+  const host = createCultureFluidHost(gl);
+  const w = createCultureWorld({ seed: 7 });
+  for (let i = 0; i < 30; i++) {
+    for (let s = 0; s < CULTURE_FLUID_STEP_DIVISOR; s++) stepCultureWorld(w);
+    host.frame(w);
+  }
+  assert.equal(gl.counts.createBuffer, 1, 'culture fluid host: one PBO created across 30 readbacks');
+  assert.equal(gl.counts.bufferData, 1, 'culture fluid host: storage specified once, then reused');
+  host.dispose();
+  assert.equal(gl.counts.deleteBuffer, 1, 'culture fluid host: dispose deletes the pooled PBO');
+  groups++;
+}
+// H (culture life host, end to end): the same law on the culture mirror's grid readbacks —
+// thirty generations, one world generation per frame call, thirty readbacks, one allocation.
+{
+  const gl = makeMockGl();
+  const host = createCultureLifeHost(gl);
+  const w = createCultureWorld({ seed: 7 });
+  for (let i = 0; i < 30; i++) {
+    for (let s = 0; s < CULTURE_LIFE_STEP_DIVISOR; s++) stepCultureWorld(w);
+    host.frame(w);
+  }
+  assert.equal(gl.counts.createBuffer, 1, 'culture life host: one PBO created across 30 readbacks');
+  assert.equal(gl.counts.bufferData, 1, 'culture life host: storage specified once, then reused');
+  host.dispose();
+  assert.equal(gl.counts.deleteBuffer, 1, 'culture life host: dispose deletes the pooled PBO');
   groups++;
 }
 
