@@ -51,13 +51,16 @@ export function summarizeGaps(gaps) {
 
 /** The five GPU flags a measurement run is judged by: each key, the
  *  window property its host reads, and the URL param that also asks
- *  for it (null where no param exists). This table is the single
- *  source the readout's display and its toggle row both read, so what
+ *  for it (null where no param exists). `defaultOn` marks the one
+ *  flag whose host runs it without being asked — gpuSwarm, on by
+ *  default since Matt's 2026-12-10 ruling on #2801 (an explicit
+ *  property of false is its off). This table is the single source
+ *  the readout's display and its toggle row both read, so what
  *  the panel shows is what the hosts see. */
 export const PERF_FLAGS = [
   { key: 'gpuFluid', prop: '__KC_GPU_FLUID', param: null },
   { key: 'gpuCulture', prop: '__KC_GPU_CULTURE', param: null },
-  { key: 'gpuSwarm', prop: '__KC_GPU_SWARM', param: 'gpuSwarm' },
+  { key: 'gpuSwarm', prop: '__KC_GPU_SWARM', param: 'gpuSwarm', defaultOn: true },
   { key: 'gpuSwarmLive', prop: '__KC_GPU_SWARM_LIVE', param: 'gpuSwarmLive' },
   { key: 'gpuContacts', prop: '__KC_GPU_CONTACTS', param: 'gpuContacts' },
 ];
@@ -65,17 +68,23 @@ export const PERF_FLAGS = [
 /** The GPU flag states a measurement run is judged by, read off a
  *  window-like object. A flag is on when its window property is set
  *  OR its URL param asks — the hosts' own rule (gpuSwarmWanted and
- *  kin), so the displayed state is the effective state. (A per-Look
- *  layout param can also ask for the swarm/contacts flags; that
- *  channel is per-Look data, not window state, and is not read here.)
- *  The fluid/culture hosts also clear their own property on a GPU
- *  failure (fail soft), so a flag that reads off here is really off. */
+ *  kin), so the displayed state is the effective state. gpuSwarm is
+ *  the one default-on flag: it also reads on whenever its property
+ *  has not been explicitly set to false (the toggle row's off),
+ *  mirroring gpuSwarmWanted exactly. (A per-Look layout param can
+ *  also ask for the swarm/contacts flags; that channel is per-Look
+ *  data, not window state, and is not read here.) The fluid/culture
+ *  hosts also clear their own property on a GPU failure (fail
+ *  soft), so a flag that reads off here is really off. */
 export function perfFlagStates(win) {
   const search = (win && win.location && win.location.search) || '';
   const params = new URLSearchParams(search);
   const states = {};
-  for (const { key, prop, param } of PERF_FLAGS) {
-    states[key] = !!(win && win[prop]) || (param !== null && params.get(param) === '1');
+  for (const { key, prop, param, defaultOn } of PERF_FLAGS) {
+    states[key] =
+      !!(win && win[prop]) ||
+      (param !== null && params.get(param) === '1') ||
+      (!!defaultOn && !!win && win[prop] !== false);
   }
   return states;
 }

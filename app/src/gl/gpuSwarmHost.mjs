@@ -1,5 +1,7 @@
-// K3 wiring slice (#2188) — the GPU swarm in SHADOW. OFF unless asked for: the per-Look layout param `gpuSwarm`, the
-// window flag __KC_GPU_SWARM, or `?gpuSwarm=1` in the URL. When on, each eligible swarm layer's state is handed to the GPU
+// K3 wiring slice (#2188) — the GPU swarm in SHADOW. ON by default since 2026-12-10 (Matt's ruling on #2801, after the
+// real-GPU stage measurement: the shadow alone ran 52.7 fps against the 40.4 fps all-off baseline): the per-Look layout
+// param `gpuSwarm`, the window flag __KC_GPU_SWARM, or `?gpuSwarm=1` in the URL also ask for it, and an explicit
+// __KC_GPU_SWARM === false (what the ?perf=1 toggle row writes) turns it off. When on, each eligible swarm layer's state is handed to the GPU
 // kernel before the JS ParticleSystem steps, the GPU takes one step with the SAME params, and after the JS step the two
 // are compared. The JS swarm stays authoritative (K0 R4: JS kernels are the reference); NOTHING from the GPU reaches the
 // screen or the take. What this buys: real-input parity numbers and per-frame GPU cost + readback cost on the stage
@@ -18,13 +20,19 @@ import { isOrganismMode } from '../data/layout-modes.js';
 import { dishCurrentsFor, ATTRACTOR_DRIFT_SPEED, attractorDriftSign } from '../engine/dishCurrents.mjs';
 import { resolveBehave, resolveSeekGain, resolveWindMode } from '../engine/organisms/behave.js';
 
-/** Is the shadow asked for? Layout param, window flag, or URL, in that order of authority (any one turns it on). */
+/** Is the shadow wanted? ON by default (Matt's ruling on #2801, 2026-12-10). The layout param, a truthy window
+ *  flag, or `?gpuSwarm=1` in the URL each ask for it, exactly as before; the one new state is the explicit off —
+ *  __KC_GPU_SWARM === false, which is what the ?perf=1 toggle row writes — and it beats the default (but not an
+ *  explicit ask: a layout param or a URL `gpuSwarm=1` still turns it on, the toggle row's documented honesty).
+ *  No window at all (node, a headless probe) still means no shadow: there is no GPU to shadow on. */
 export function gpuSwarmWanted(layoutParams, win) {
   if (layoutParams && layoutParams.gpuSwarm) return true;
   if (!win) return false;
   if (win.__KC_GPU_SWARM) return true;
   const search = win.location && typeof win.location.search === 'string' ? win.location.search : '';
-  return /(?:^|[?&])gpuSwarm=1(?:&|$)/.test(search);
+  if (/(?:^|[?&])gpuSwarm=1(?:&|$)/.test(search)) return true;
+  if (win.__KC_GPU_SWARM === false) return false;
+  return true;
 }
 
 /**

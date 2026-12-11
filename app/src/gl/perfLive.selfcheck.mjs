@@ -51,7 +51,10 @@ const fake = {
 assert.deepEqual(perfFlagStates(fake), {
   gpuFluid: true,
   gpuCulture: false,
-  gpuSwarm: false,
+  // gpuSwarm reads ON here since Matt's 2026-12-10 default flip (#2801):
+  // its property was never set on this window, and only an explicit
+  // false turns the default-on flag off.
+  gpuSwarm: true,
   gpuSwarmLive: true,
   gpuContacts: true,
 });
@@ -89,20 +92,29 @@ assert.deepEqual(
 
 // Flipping a toggle sets/clears the matching window property, and the
 // displayed state (perfFlagStates) is the effective state after every
-// flip — the other four flags are never disturbed.
+// flip — the other four flags are never disturbed. A fresh window's
+// states are the defaults: gpuSwarm ON (Matt's 2026-12-10 ruling on
+// #2801), the other four off — and the toggle row can still turn
+// gpuSwarm off, because the off writes an explicit false.
+const FRESH_STATES = {
+  gpuFluid: false,
+  gpuCulture: false,
+  gpuSwarm: true,
+  gpuSwarmLive: false,
+  gpuContacts: false,
+};
+assert.deepEqual(perfFlagStates({ location: { search: '?perf=1' } }), FRESH_STATES);
 for (const { key, prop } of PERF_FLAGS) {
   const win = { location: { search: '?perf=1' } };
-  assert.equal(perfFlagStates(win)[key], false);
+  assert.equal(perfFlagStates(win)[key], FRESH_STATES[key]);
   assert.equal(setPerfFlag(win, key, true), true);
   assert.equal(win[prop], true);
   assert.equal(perfFlagStates(win)[key], true);
-  assert.deepEqual(
-    Object.entries(perfFlagStates(win)).filter(([k, v]) => k !== key && v),
-    [],
-  );
+  assert.deepEqual(perfFlagStates(win), { ...FRESH_STATES, [key]: true });
   assert.equal(setPerfFlag(win, key, false), false);
   assert.equal(win[prop], false);
   assert.equal(perfFlagStates(win)[key], false);
+  assert.deepEqual(perfFlagStates(win), { ...FRESH_STATES, [key]: false });
 }
 
 // A URL param that asks for a flag keeps the EFFECTIVE state on even
@@ -119,7 +131,7 @@ assert.equal(setPerfFlag(untouched, 'gpuNope', true), false);
 assert.deepEqual(perfFlagStates(untouched), {
   gpuFluid: false,
   gpuCulture: false,
-  gpuSwarm: false,
+  gpuSwarm: true, // the default-on flag (#2801): an untouched window runs the shadow
   gpuSwarmLive: false,
   gpuContacts: false,
 });
