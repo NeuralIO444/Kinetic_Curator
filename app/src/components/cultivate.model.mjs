@@ -48,6 +48,7 @@ import {
   cultureMoodPresets,
   moodGait,
 } from '../engine/cultureTestDrive.mjs';
+import { breedCreature, sourceRecord, BREED_PARENTS } from '../engine/creatureBreed.js';
 
 /**
  * A record's skeleton as the ATTACH points it was assembled from (head → H, limbs → L, joints plain) —
@@ -248,12 +249,16 @@ export function testDriveMoodDrives(record, mood) {
  */
 export function testDriveOf(tile, bodyAsset, testDrive, record = null) {
   if (!testDrive || !tile || !TEST_DRIVE_KINDS.includes(testDrive.kind)) return null;
-  const style = creatureGaitStyle(tile, (id) => (bodyAsset && bodyAsset.id === id ? bodyAsset : null));
-  const canon = style ? canonGaits(style)?.[testDrive.kind] : null;
-  if (!canon) return null;
   const mood = TEST_DRIVE_MOODS.includes(testDrive.mood) ? testDrive.mood : TEST_DRIVE_DEFAULT_MOOD;
-  const mult = cultureMoodMultipliers(testDriveMoodDrives(record, mood));
-  const gait = moodGait(canon, mult); // the neutral mood returns the Canon gait itself
+  // T3 (issue 2344): a baby wears its parent's gait as given ({ style, gait, mult } from testDriveGaitFor), never its own
+  const given = testDrive.wearing && typeof testDrive.wearing.gait === 'object' ? testDrive.wearing : null;
+  const style = given
+    ? given.style
+    : creatureGaitStyle(tile, (id) => (bodyAsset && bodyAsset.id === id ? bodyAsset : null));
+  const canon = given ? given.gait : style ? canonGaits(style)?.[testDrive.kind] : null;
+  if (!canon) return null;
+  const mult = given ? given.mult : cultureMoodMultipliers(testDriveMoodDrives(record, mood));
+  const gait = given ? given.gait : moodGait(canon, mult); // the neutral mood returns the Canon gait itself
   const bpm = Number.isFinite(testDrive.bpm) && testDrive.bpm > 0 ? testDrive.bpm : GAIT_DEFAULT_BPM;
   const sec = Number.isFinite(testDrive.driverSec) && testDrive.driverSec > 0 ? testDrive.driverSec : 0;
   return {
@@ -272,6 +277,51 @@ export function testDriveOf(tile, bodyAsset, testDrive, record = null) {
           canvasH: TEST_DRIVE_FRAME,
         },
   };
+}
+
+// ── TEST DRIVE T3 (issue 2344): the baby preview ───────────────────────────────────────────────────────────────────
+// Ruling §1.2 as amended (Matt, 2026-12-11, option A): the performer picks TWO bank creatures to make a trio with the
+// creature on the card; the child is bred through engine/creatureBreed.js breedCreature — the parents made legal by
+// sourceRecord and bred under the project seed, exactly as the BREED button does, so the preview IS the baby that
+// trio would bank. It is never banked: nothing here writes the bank, a take or the stage. The child is drawn small
+// beside its parent and wears the parent's gait as the drive plays it (style, kind and mood — testDriveGaitFor), not a
+// gait of its own; reduced motion holds both still (the miniature's rest pose).
+
+/** How many bank creatures the performer picks: the trio breedCreature needs, less the creature on the card. */
+export const TEST_DRIVE_BABY_PICKS = BREED_PARENTS - 1;
+/** The baby's size beside its parent, as a fraction of the parent's miniature. */
+export const TEST_DRIVE_BABY_SCALE = 0.5;
+
+/** The bank creatures a baby can be bred with: every banked record but the one on the card, in bank order. */
+export function testDriveBabyChoices(records, selfId) {
+  return (Array.isArray(records) ? records : []).filter((r) => r && typeof r.id === 'string' && r.id !== selfId);
+}
+
+/**
+ * The baby preview: the child `record` and the two picked bank creatures would have. `picks`: ids ('' = empty).
+ * Returns { status, child, parents }: 'pick' (fewer than two distinct bank creatures picked, besides the card's own),
+ * 'refused' (breedCreature declined the trio), or 'ok' with the child record. Pure: the bank is only read.
+ */
+export function testDriveBaby(record, picks, records, seed = 0) {
+  const bank = Array.isArray(records) ? records : [];
+  const ids = [...new Set((Array.isArray(picks) ? picks : []).filter((id) => id && record && id !== record.id))];
+  const others = ids.map((id) => bank.find((r) => r && r.id === id)).filter(Boolean);
+  if (!record || others.length !== TEST_DRIVE_BABY_PICKS) return { status: 'pick', child: null, parents: [] };
+  const parents = [record, ...others].map((r) => sourceRecord({ kind: 'creature', record: r }, seed));
+  const child = parents.some((p) => !p) ? null : breedCreature(parents, seed);
+  return child
+    ? { status: 'ok', child, parents: parents.map((p) => p.id) }
+    : { status: 'refused', child: null, parents: [] };
+}
+
+/**
+ * The gait a record's test drive wears ({ style, gait, mult }), or null — what its baby is handed as `wearing`, so the
+ * child moves with the same gait as the parent beside it. Pure.
+ */
+export function testDriveGaitFor(record, bodyAsset, testDrive) {
+  const [tile] = sanitizeOverlay([creatureTile(record, bodyAsset || null)]);
+  const d = tile ? testDriveOf(tile, bodyAsset, { ...testDrive, wearing: null }, record) : null;
+  return d ? { style: d.style, gait: d.gait, mult: d.mult } : null;
 }
 
 /**

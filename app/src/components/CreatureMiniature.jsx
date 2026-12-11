@@ -26,6 +26,8 @@ const r2 = (n) => Math.round(n * 100) / 100;
  *   testDrive (issue 2342, TEST DRIVE T1): the Canon default gait the record wears in the sketch, on the gait clock —
  *   the room's beat tempo, the default with no audio. Reduced motion holds the drive at its rest pose (the clock still).
  *   testDrive.mood (issue 2343, T2): 'bred' (the record's own DRIVE genes, the default) or a drive pushed high.
+ *   testDrive.wearing (issue 2344, T3): a parent's worn gait ({ style, gait, mult }, testDriveGaitFor) — a baby wears it.
+ *   testId: the miniature's test handle (the T3 baby beside its parent has its own).
  */
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 function prefersReducedMotion() {
@@ -44,6 +46,7 @@ export function CreatureMiniature({
   svgOf = () => null,
   size = 176,
   testDrive = null,
+  testId = 'creature-miniature',
 }) {
   // #2568 slice 1 — the miniature's stage is the room: its palette is the standing palette, so the sketch
   // wears the same figure ink the stage gives the creature (the model's expansion assigns it; below, the
@@ -111,7 +114,14 @@ export function CreatureMiniature({
       seed,
       palette,
       testDrive: testDrive
-        ? { kind: testDrive.kind, mood: testDrive.mood, bpm: beatBpm, driverSec: shownT, reducedMotion }
+        ? {
+            kind: testDrive.kind,
+            mood: testDrive.mood,
+            wearing: testDrive.wearing || null,
+            bpm: beatBpm,
+            driverSec: shownT,
+            reducedMotion,
+          }
         : null,
     },
     shownT,
@@ -123,7 +133,7 @@ export function CreatureMiniature({
       height={size}
       role="img"
       aria-label="creature body-language sketch"
-      data-testid="creature-miniature"
+      data-testid={testId}
       data-test-drive={testDrive ? testDrive.kind : undefined}
       data-test-drive-mood={testDrive ? testDrive.mood || 'bred' : undefined}
       data-test-drive-still={holdStill ? 'true' : undefined}

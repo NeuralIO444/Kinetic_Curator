@@ -375,6 +375,8 @@ ok('4. zero behaviour change on stage: assembling moves only the record bank, an
     'components/testDrive.selfcheck.mjs',
     // issue 2343 — TEST DRIVE T2 assembles a creature to drive its moods (a test, not a stage reader)
     'components/testDriveMood.selfcheck.mjs',
+    // issue 2344 — TEST DRIVE T3 assembles a trio to breed its baby preview (a test, not a stage reader)
+    'components/testDriveBaby.selfcheck.mjs',
     // #2008: the Riso field Look suite assembles creatures to prove the picker-only Look stays off the
     // assembler's dice (a test, not a stage reader)
     'gl/risoFieldLook.selfcheck.mjs',
