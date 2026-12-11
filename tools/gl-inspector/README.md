@@ -154,6 +154,38 @@ never judged against a Metal one. The committed baseline is this repo's
 SwiftShader sandbox; Matt's Mac Studio / iPad baselines come from running
 `--gpu --save-baseline` there.
 
+## Capture rig: review stills at two widths (#2781)
+
+One command loads a named scene and writes full-app stills at desktop (1440×900)
+and phone (390×844) width, each proven byte-stable across two fresh runs:
+
+```sh
+cd tools/gl-inspector
+npm run capture -- --scene cast-on     # → docs/captures-2606-cast-list/
+npm run capture -- --scene cast-on --out some/dir --once
+```
+
+- **Scenes** live in `rig/scenes.mjs`: a recipe in the bench's pinned format
+  (applied by the bench's own machinery, `bench/lib/scenePage.mjs`, with its
+  determinism rules), a warm-up / frame count, the element to bring into view, and
+  a condition that must hold at capture time. The format gained two optional
+  fields for it: `assets` (the keep record's asset list) and `cast` (the CAST gate).
+- **The stage is the presented frame**, read through the app's own presented-frame
+  path (`__kcPresentedGrid` at one cell per pixel — pixel-exact, pinned in the
+  selfcheck), never a canvas scrape. It is put back into the page as a 2D canvas
+  cloned from the stage canvas, so the page's own layout, letterboxing and overlays
+  frame it, and then the page is screenshotted.
+- The app's **wall-clock readouts** (the master bar's frame-cost pill and fps
+  meter) are blanked — they measure the capturing machine, not the scene; the
+  capture's JSON lists them.
+- **Honest failure**: a capture is refused, with a named code and nothing written,
+  if the still doesn't finish, the scene didn't load exactly, its condition didn't
+  hold, there is no presented frame (or a blank one, or one older than the still),
+  the frame isn't the canvas's size, the screenshot fails, the page threw, or two
+  runs differ by a single byte (both runs are left in a temp folder to compare).
+- Next to each width's still: the stage alone (`--<width>-stage-WxH.png`) and a
+  `--capture.json` with the recipe, build, cast counts and each file's hash.
+
 ## Roadmap (epic #2703)
 
 1. **Foundation**: hook, stats, resources, overlay, demo.

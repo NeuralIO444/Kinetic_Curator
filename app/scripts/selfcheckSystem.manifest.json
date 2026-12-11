@@ -33,7 +33,7 @@
       },
       {
         "id": "src/gl",
-        "suites": 184
+        "suites": 185
       },
       {
         "id": "src/hooks",
@@ -5825,12 +5825,18 @@
       },
       {
         "order": 948,
+        "command": "node src/gl/stillBakeWait.selfcheck.mjs",
+        "file": "src/gl/stillBakeWait.selfcheck.mjs",
+        "family": "src/gl"
+      },
+      {
+        "order": 949,
         "command": "node src/panels/layout/layerRows.selfcheck.mjs",
         "file": "src/panels/layout/layerRows.selfcheck.mjs",
         "family": "src/panels"
       },
       {
-        "order": 949,
+        "order": 950,
         "command": "node src/panels/layout/structureToggles.selfcheck.mjs",
         "file": "src/panels/layout/structureToggles.selfcheck.mjs",
         "family": "src/panels"
@@ -6873,6 +6879,7 @@
               "src/engine/stageBirthsCap.selfcheck.mjs",
               "src/gl/stageCreatureFigures.selfcheck.mjs",
               "src/gl/exportPool.selfcheck.mjs",
+              "src/gl/stillBakeWait.selfcheck.mjs",
               "src/panels/layout/layerRows.selfcheck.mjs",
               "src/panels/layout/structureToggles.selfcheck.mjs"
             ],

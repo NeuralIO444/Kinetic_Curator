@@ -2070,6 +2070,17 @@ export function createLiveLoop(
     // after the requested frame count — so the frame is a function of (scene, count), not of wall pacing.
     if (stillRun && stillRun.left <= 0) return;
     if (stillRun && !getState().running) getState().setRunning(true); // the FPS watchdog may trip mid-still in headless GL
+    // #2703/#2781 — a still frame that needs a bake waits for it: while a
+    // bake is in flight this tick does no frame work at all (no clock
+    // advance, no present, no countdown), so the counted frames stay a
+    // function of (scene, count) alone. The same rule the export path
+    // already lives by — waitForReady/waitForSettled resolve only once
+    // !building and captureFrame refuses while building. Without the
+    // hold, a bake landing a frame earlier or later on wall-clock time
+    // changes which atlas generation the last counted frame draws from
+    // (~1 load in 3–4 in the #2703 bench scene). Live play never sets
+    // stillRun, so the running loop is untouched.
+    if (stillRun && building) return;
     const now = performance.now();
     if (prevTime === 0) prevTime = now; // first frame after start/restore
     const rawDtMs = stillRun ? 1000 / 60 : now - prevTime;
@@ -2533,7 +2544,12 @@ export function createLiveLoop(
       }
       lastPresentedSig = sig; // #2486: the canvas now shows this scene
       frameCount++;
-      if (stillRun && --stillRun.left <= 0) stillRun.done(frameCount); // test-only still (#2477)
+      // #2703/#2781 — the frame whose own buildFrame STARTED a bake
+      // presents with the pre-bake atlas (spine B: new combos do not draw
+      // until baked), so it must not count toward the still. With the
+      // tick-top hold above, every counted frame is presented with no
+      // bake in flight and draws from a landed atlas.
+      if (stillRun && !building && --stillRun.left <= 0) stillRun.done(frameCount); // test-only still (#2477)
       // #266 — the tick presented cleanly; counts toward honest recovery.
       // Ticks that return early (bake in flight / paused with an unchanged
       // scene) never reach here, so they neither trip nor clear the fault —
