@@ -13,15 +13,35 @@ import { SWARM_CORE_CLOUD, ATTRACTOR_GAIN } from '../swarmSim.mjs';
 import { BEHAVE_IDS, resolveBehave, resolveSeekGain } from '../../engine/organisms/behave.js';
 import { openHarnessPage, closeGlDriver } from './glDriver.mjs';
 
-// ---- pure: the flag (OFF by default; any one of layout param / window flag / URL turns it on)
+// ---- pure: the flag (ON by default since Matt's 2026-12-10 ruling on #2801; layout param / window flag / URL
+// still ask for it, and an explicit window false — the ?perf=1 toggle row's off — beats the default)
 {
-  assert.equal(gpuSwarmWanted({}, null), false);
-  assert.equal(gpuSwarmWanted({}, { location: { search: '' } }), false);
+  assert.equal(gpuSwarmWanted({}, null), false, 'no window, no shadow');
+  assert.equal(gpuSwarmWanted({}, { location: { search: '' } }), true, 'the default: on with nothing asked');
   assert.equal(gpuSwarmWanted({ gpuSwarm: true }, null), true, 'the per-Look layout param');
   assert.equal(gpuSwarmWanted({}, { __KC_GPU_SWARM: true }), true, 'the window flag');
   assert.equal(gpuSwarmWanted({}, { location: { search: '?a=1&gpuSwarm=1' } }), true, 'the URL override');
-  assert.equal(gpuSwarmWanted({}, { location: { search: '?gpuSwarm=10' } }), false, 'exact value only');
-  console.log('  [ok] the flag is off unless asked for');
+  assert.equal(
+    gpuSwarmWanted({}, { location: { search: '?gpuSwarm=10' } }),
+    true,
+    'a non-1 URL value does not ask — and does not veto the default either',
+  );
+  assert.equal(
+    gpuSwarmWanted({}, { __KC_GPU_SWARM: false, location: { search: '' } }),
+    false,
+    'the explicit off (the toggle row writes false) beats the default',
+  );
+  assert.equal(
+    gpuSwarmWanted({}, { __KC_GPU_SWARM: false, location: { search: '?gpuSwarm=1' } }),
+    true,
+    'an explicit URL ask still beats the property off (the toggle row’s documented honesty)',
+  );
+  assert.equal(
+    gpuSwarmWanted({ gpuSwarm: true }, { __KC_GPU_SWARM: false }),
+    true,
+    'the per-Look layout param still beats the property off',
+  );
+  console.log('  [ok] the flag is on by default, off only on an explicit false');
 }
 
 // ---- pure: eligibility — only what the kernel fully covers
