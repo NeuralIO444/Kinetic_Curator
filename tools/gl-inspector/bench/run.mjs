@@ -60,6 +60,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { serveStatic } from './lib/serve.mjs';
+import { openScenePage, loadAndStill, readScene, presentedGrid } from './lib/scenePage.mjs';
 import {
   summarizeRuns,
   median,
@@ -70,14 +71,7 @@ import {
   judgeSnapshot,
   effectDrift,
 } from './lib/stats.mjs';
-import {
-  PINNED_SCENE,
-  VARIANTS,
-  applyPinnedInPage,
-  readPinnedInPage,
-  verifyPinned,
-  sceneFingerprint,
-} from './pinnedScene.mjs';
+import { PINNED_SCENE, VARIANTS, sceneFingerprint } from './pinnedScene.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..', '..');
@@ -203,78 +197,27 @@ async function probeRenderer(browser) {
 
 async function sceneRun(browser, baseUrl, variant, opts, shotPath) {
   const v = VARIANTS[variant];
-  const ctx = await browser.newContext({
+  // Boot, recipe and still: the shared scene machinery (lib/scenePage.mjs — also the capture rig's).
+  const { ctx, page, errors } = await openScenePage(browser, baseUrl, {
     viewport: VIEWPORT,
-    deviceScaleFactor: 1,
+    query: v.query,
+    consoleFlags: v.console,
   });
-  const page = await ctx.newPage();
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(String((e && e.message) || e)));
-  await page.addInitScript(`window.__kcBenchApply = ${applyPinnedInPage.toString()};`);
-  await page.addInitScript((flags) => {
-    window.__KC_EXPOSE_STORE = true; // the still / frame-0 test hooks
-    window.__KC_GOVERNOR_OFF = true; // #655 hook: no wall-clock sheds (pinnedScene.mjs header)
-    for (const [k, val] of Object.entries(flags)) window[k] = val;
-    try {
-      localStorage.setItem('kc:first-run-seen', '1');
-    } catch {
-      /* ignore */
-    }
-  }, v.console);
-  const url = `${baseUrl}?boot=factory${v.query ? `&${v.query}` : ''}`;
   try {
-    await page.goto(url);
-    await page.waitForFunction(() => !!window.__KC_UI__ && !!window.__kcStill && !!window.__kcFrame0Hash, null, {
-      timeout: 90_000,
+    const timed = await loadAndStill(page, opts.recipe, {
+      settleMs: opts.settleMs,
+      warmup: opts.warmup,
+      frames: opts.frames,
     });
-    await page.locator('.app').waitFor({ state: 'visible', timeout: 60_000 });
-    // Phase 1: pause + the keep record, then hold paused while the atlas bake lands (pinnedScene.mjs header).
-    const sceneActs = await page.evaluate(({ recipe }) => window.__kcBenchApply(recipe, 'scene'), {
-      recipe: opts.recipe,
-    });
-    await page.waitForTimeout(opts.settleMs);
-    // Phase 2: the forces and the still in ONE task: the bridge writes are synchronous, and the still's
-    // first fixed-step frame is the next frame the loop draws. A paused stage still ticks its loop clock
-    // (DISH LIFE's idle clock and field cycle ride it), so paused frames between the forces and the
-    // still would be wall-paced and differ per run — measured: one run in four diverged by 8.6 /255
-    // mean with a gap, every run within 0.6 /255 without one.
-    const timed = await page.evaluate(
-      async ({ recipe, frames, warmup }) => {
-        const gaps = [];
-        let last = performance.now();
-        let on = true;
-        const tick = (t) => {
-          gaps.push(t - last);
-          last = t;
-          if (on) requestAnimationFrame(tick);
-        };
-        const acts = await window.__kcBenchApply(recipe, 'forces'); // no await inside: resolves before the next frame
-        requestAnimationFrame(tick);
-        const t0 = performance.now();
-        const done = await Promise.race([
-          window.__kcStill(warmup + frames).then(() => 'ok'),
-          new Promise((r) => setTimeout(() => r('TIMEOUT'), 600_000)),
-        ]);
-        const wallMs = performance.now() - t0; // warmup included
-        on = false;
-        // Only the last `frames` presented frames are timed (+1: summarizeGaps drops the first).
-        const timedGaps = gaps.slice(-(frames + 1));
-        return { acts, done, wallMs, gaps: timedGaps, timedMs: timedGaps.slice(1).reduce((a, b) => a + b, 0) };
-      },
-      { recipe: opts.recipe, frames: opts.frames, warmup: opts.warmup },
-    );
-    const acts = [...sceneActs, ...timed.acts];
-    const loaded = await page.evaluate(readPinnedInPage);
-    const mismatches = verifyPinned(loaded, opts.recipe);
-    const frame0 = await page.evaluate(() => window.__kcFrame0Hash());
+    const { loaded, mismatches, frame0 } = await readScene(page, opts.recipe);
     if (timed.done !== 'ok') throw new Error(`the still did not finish ${opts.warmup + opts.frames} frames`);
     const after = loaded;
     const gpuFlags = await page.evaluate(() => ({
       gpuFluid: !!window.__KC_GPU_FLUID,
       gpuCulture: !!window.__KC_GPU_CULTURE,
     }));
-    const grid = await page.evaluate((c) => window.__kcPresentedGrid(c), GRID_CELLS);
-    if (!grid || !Array.isArray(grid.grid)) throw new Error('no presented frame to read after the still');
+    const grid = await presentedGrid(page, GRID_CELLS);
+    if (!grid) throw new Error('no presented frame to read after the still');
     {
       const handle = await page.evaluateHandle(
         () => [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0],
@@ -284,7 +227,7 @@ async function sceneRun(browser, baseUrl, variant, opts, shotPath) {
       await el.screenshot({ path: shotPath });
     }
     return {
-      acts,
+      acts: timed.acts,
       mismatches,
       frame0,
       loaded,
