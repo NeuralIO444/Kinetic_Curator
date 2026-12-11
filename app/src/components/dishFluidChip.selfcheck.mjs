@@ -16,6 +16,7 @@ import {
   saveFerroPref,
 } from './dishFluidChip.model.mjs';
 import { HELP_TOPICS } from '../data/helpCopy.js';
+import { MAGNET_STARTERS, sanitizeMagnets } from '../engine/dishFluid.mjs';
 
 let n = 0;
 const ok = (name, fn) => {
@@ -87,10 +88,53 @@ ok('the store carries the mode, the dials, the magnets and the arm', async () =>
   assert.equal(useStore.getState().dishFluidMagnets.length, 8, 'the kernel cap holds at the store');
   s.setDishFluidMagnetArm(true);
   assert.equal(useStore.getState().dishFluidMagnetArm, true);
+  // (the dish is full here, so the #2791 starter drop correctly does not fire)
   // reset for any later suite sharing this process state
   s.setDishFluidMagnets([]);
   s.setDishFluidMagnetArm(false);
   s.setDishFluidFlow(0.5);
+});
+
+ok('arming an empty dish drops the starter set; a laid-out dish is never stomped', async () => {
+  const { useStore } = await import('../state/store.js');
+  const s = useStore.getState();
+  const magnets = () => useStore.getState().dishFluidMagnets;
+  s.setDishFluidMagnetArm(false);
+  s.setDishFluidMagnets([]);
+  // the off→on flip on an empty dish drops exactly the starters, through the same
+  // placeDishFluidMagnet path a tap takes (so they read back sanitized, like taps)
+  s.setDishFluidMagnetArm(true);
+  assert.equal(useStore.getState().dishFluidMagnetArm, true);
+  assert.deepEqual(magnets(), sanitizeMagnets(MAGNET_STARTERS));
+  // affirming an already-on arm is not a flip — no second drop
+  s.setDishFluidMagnetArm(true);
+  assert.equal(magnets().length, 3);
+  // disarm + re-arm over a standing layout adds nothing
+  s.setDishFluidMagnetArm(false);
+  s.setDishFluidMagnetArm(true);
+  assert.deepEqual(magnets(), sanitizeMagnets(MAGNET_STARTERS));
+  // emptying the dish by hand while still armed does not re-drop — the drop rides the flip
+  while (magnets().length) s.removeDishFluidMagnet(0);
+  assert.equal(magnets().length, 0);
+  // disarm + re-arm on the emptied dish drops again
+  s.setDishFluidMagnetArm(false);
+  s.setDishFluidMagnetArm(true);
+  assert.deepEqual(magnets(), sanitizeMagnets(MAGNET_STARTERS));
+  // a dish the performer laid out by hand (one tapped magnet) is never stomped
+  s.setDishFluidMagnetArm(false);
+  s.setDishFluidMagnets([]);
+  s.placeDishFluidMagnet(0.12, 0.2);
+  s.setDishFluidMagnetArm(true);
+  assert.deepEqual(magnets(), [{ x: 0.12, y: 0.2 }]);
+  // the starters count through the same cap as taps
+  s.setDishFluidMagnetArm(false);
+  s.setDishFluidMagnets([]);
+  s.setDishFluidMagnetArm(true);
+  for (let i = 0; i < 10; i++) s.placeDishFluidMagnet(0.1, 0.1);
+  assert.equal(magnets().length, 8, 'the kernel cap counts the starters like taps');
+  // reset for any later suite sharing this process state
+  s.setDishFluidMagnets([]);
+  s.setDishFluidMagnetArm(false);
 });
 
 console.log(`dishFluidChip.selfcheck: ok (${n} groups)`);

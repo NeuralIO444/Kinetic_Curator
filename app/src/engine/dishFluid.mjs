@@ -147,6 +147,15 @@ export const CULTURE_KILL_DROP = 0.008;
 export const MAGNET_RADIUS = 0.085;
 /** Most magnets the dish holds. */
 export const MAX_MAGNETS = 8;
+/** #2791 — the starter set that drops when magnet placement arms on an empty dish:
+ * three points spread across the dish (the spread the #2703 bench scene proved
+ * visible). Adjustable defaults; placed through placeDishFluidMagnet, so they are
+ * ordinary magnets in every way downstream. */
+export const MAGNET_STARTERS = [
+  { x: 0.3, y: 0.38 },
+  { x: 0.7, y: 0.42 },
+  { x: 0.5, y: 0.7 },
+];
 /** The FLOW dial's feed multiplier range: feed × (MIN + (MAX − MIN) × flow). */
 export const FLOW_FEED_MIN = 0.5;
 export const FLOW_FEED_MAX = 1.5;

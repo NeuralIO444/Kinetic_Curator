@@ -7,6 +7,8 @@
 //   C manners   a disarmed press is not consumed (the canvas's standing gestures keep it);
 //               an armed press on the canvas IS consumed (stopPropagation), so the stage's
 //               own press consumers never also fire
+//   D drop      the #2791 starter set the arm drops on an empty dish is indistinguishable
+//               downstream: the gesture holds and lifts starters like tapped magnets
 import assert from 'node:assert/strict';
 import { installDishFluidMagnets, magnetHitIndex, magnetDistance, MAGNET_HIT } from './dishFluidMagnetsDom.mjs';
 
@@ -106,6 +108,49 @@ ok('a full dish places nothing more', () => {
   installDishFluidMagnets(rig.canvas, rig.getState);
   assert.equal(rig.fire({ x: 0.55, y: 0.2 }), false, 'no ninth magnet, press not consumed');
   assert.deepEqual(rig.calls, []);
+});
+
+ok('the starter set the arm drops (#2791) is held and lifted like tapped magnets', async () => {
+  const { useStore } = await import('../state/store.js');
+  const s = useStore.getState();
+  s.setDishFluidMagnetArm(false);
+  s.setDishFluidMagnets([]);
+  s.setDishFluid(true);
+  s.setDishFluidMagnetArm(true); // the flip on an empty dish drops the starters
+  const mags = useStore.getState().dishFluidMagnets;
+  assert.equal(mags.length, 3, 'arming the empty dish dropped the starters');
+  const listeners = new Map();
+  const canvas = {
+    addEventListener: (t, fn) => listeners.set(t, fn),
+    removeEventListener: (t) => listeners.delete(t),
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 700 }),
+  };
+  const dispose = installDishFluidMagnets(canvas, () => useStore.getState());
+  const press = (m, alt) => {
+    let stopped = false;
+    listeners.get('pointerdown')?.({
+      target: canvas,
+      clientX: m.x * 1000,
+      clientY: m.y * 700,
+      altKey: !!alt,
+      stopPropagation: () => {
+        stopped = true;
+      },
+      preventDefault: () => {},
+    });
+    return stopped;
+  };
+  // a press on a starter takes hold of it (a drag) — it does not place a fourth magnet
+  assert.equal(press(mags[0], false), true, 'the press on a starter is consumed as a hold');
+  assert.equal(useStore.getState().dishFluidMagnets.length, 3, 'no new magnet was placed');
+  // alt-press lifts a starter off the dish, like any tapped magnet
+  press(mags[0], true);
+  assert.equal(useStore.getState().dishFluidMagnets.length, 2, 'alt-press removes a starter');
+  dispose();
+  // reset for any later suite sharing this process state
+  s.setDishFluidMagnets([]);
+  s.setDishFluidMagnetArm(false);
+  s.setDishFluid(false);
 });
 
 console.log(`dishFluidMagnets.selfcheck: ok (${n} groups)`);
