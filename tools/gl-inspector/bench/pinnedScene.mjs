@@ -36,6 +36,11 @@
 // different scene on every machine and every run — the bench measures the scene's
 // full cost, not the governor's reaction to it.
 //
+// Two optional recipe fields serve the capture rig (#2781) and stay absent from the bench's
+// own PINNED_SCENE: `assets` (the keep record's asset list, applied by the same shelf.load
+// write) and `cast` (the CAST gate, #2792, flipped in the forces phase). verifyPinned
+// checks each one only when the recipe carries it.
+//
 // Everything page-side here is a self-contained function: Playwright serializes it
 // into the page, so it may not close over module scope.
 
@@ -87,13 +92,18 @@ export async function applyPinnedInPage(recipe, phase) {
       ui.act('shelf.load', undefined, {
         seed: recipe.seed,
         seedOffsets: {},
-        config: { layout, palette: { id: recipe.paletteId } },
+        // `assets` (optional): the keep record's cast — the assets on stage — exactly as a kept Look carries it.
+        config: { layout, palette: { id: recipe.paletteId }, ...(recipe.assets ? { assets: [...recipe.assets] } : {}) },
       }),
     );
   } else if (phase === 'forces') {
     must(ui.act('transport.dish-life', recipe.dishLife));
     must(ui.act('transport.ferro', recipe.dishFluid));
     if (!!ui.state(['evolveMode']).evolveMode !== recipe.evolve) must(ui.act('directors.evolve'));
+    // `cast` (optional, #2792): the CAST gate, flipped through its own control — on, the loop's
+    // deal-on-enable deals a cast exactly as a performer's flip does (in this task, so the deal is
+    // the still's first frame, not a wall-paced paused one).
+    if (typeof recipe.cast === 'boolean') must(ui.act('build.cast', recipe.cast));
   } else throw new Error(`unknown recipe phase ${phase}`);
   return acts;
 }
@@ -111,6 +121,8 @@ export function readPinnedInPage() {
     'dishFluid',
     'evolveMode',
     'running',
+    'enabledAssets',
+    'castOn',
   ]);
   return {
     seed: s.seed,
@@ -122,6 +134,8 @@ export function readPinnedInPage() {
     dishFluid: s.dishFluid,
     evolveMode: s.evolveMode,
     running: s.running,
+    enabledAssets: s.enabledAssets,
+    castOn: s.castOn,
     stage: ui.stage(),
   };
 }
@@ -142,6 +156,19 @@ export function verifyPinned(read, recipe = PINNED_SCENE) {
   eq('evolveMode', !!read.evolveMode, recipe.evolve);
   const offs = read.seedOffsets || {};
   for (const [k, v] of Object.entries(offs)) if (v !== 0) bad.push(`seedOffsets.${k}: got ${v}, want 0`);
+  if (Array.isArray(recipe.assets)) {
+    const on = read.enabledAssets && typeof read.enabledAssets === 'object' ? read.enabledAssets : null;
+    const got = on
+      ? Object.keys(on)
+          .filter((k) => on[k])
+          .sort()
+      : null;
+    const want = [...recipe.assets].sort();
+    if (!got) bad.push('enabledAssets: unreadable');
+    else if (got.join(',') !== want.join(','))
+      bad.push(`enabledAssets: got [${got.join(', ')}], want [${want.join(', ')}]`);
+  }
+  if (typeof recipe.cast === 'boolean') eq('castOn', read.castOn === true, recipe.cast);
   return bad;
 }
 
