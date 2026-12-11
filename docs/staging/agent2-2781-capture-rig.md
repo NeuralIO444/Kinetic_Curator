@@ -1,6 +1,6 @@
 # Staging — #2781 capture rig: BUILT, acceptance captures BLOCKED (two app-side reasons)
 
-Branch `agent2/2781-capture-rig`, off main `5778f4a`. Refs #2781, #2606.
+Branch `agent2/2781-capture-rig`, built off main `5778f4a`, rebased onto main `32aafba` (2026-12-11; #2802, #2804–#2806 in, the bake-wait fix #2803 still not). Refs #2781, #2606.
 No app files change. Everything lives in `tools/gl-inspector/`.
 
 **Status:** the rig is built, selfchecked and proven live at both widths. The acceptance captures are **not** committed, for two reasons, both app-side:
