@@ -30,6 +30,11 @@ export function observeClock(loopTimeMs, bpm) {
   if (r.restarted) {
     clearPending();
     resetEnvelope();
+    // #2781: the same restart reaches the stateful drivers whose stamps the loop reads every frame (the QUEEN's
+    // recast epoch, TASTE's steps). They cannot wait for the next downbeat to notice — a still captured right
+    // after the restart would inherit their leftover phase — so the restart is published here, where the bus
+    // drops what was waiting, and each driver resets its own state on it.
+    emit(Events.CLOCK_RESTART, stampOf(r), { cause: 'clock' });
   } // a restarted scene starts a fresh take's sequence
   for (const t of r.ticks) {
     if (t.type === 'beat') {
@@ -49,4 +54,5 @@ export function resetClock() {
   loopMs = 0;
   clearPending();
   resetEnvelope();
+  emit(Events.CLOCK_RESTART, stampOf(clock.now()), { cause: 'clock' }); // #2781: a fresh clock is a restart
 }
