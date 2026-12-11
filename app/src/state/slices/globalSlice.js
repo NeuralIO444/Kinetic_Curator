@@ -25,7 +25,13 @@ import {
 } from '../../assets/overlay.js';
 import {} from '../projectNormalize.js';
 import { clampCycleGens, FIELD_CYCLE_GENS } from '../../engine/dishLifeField.mjs'; // #1923 Phase 4: the re-seed interval's detents
-import { sanitizeMagnets, clampFluidDial, clampFluidRung, MAX_MAGNETS } from '../../engine/dishFluid.mjs'; // #1997: the ferrofluid's stamped-state sanitizers
+import {
+  sanitizeMagnets,
+  clampFluidDial,
+  clampFluidRung,
+  MAX_MAGNETS,
+  MAGNET_STARTERS,
+} from '../../engine/dishFluid.mjs'; // #1997: the ferrofluid's stamped-state sanitizers
 import { emit, Events } from '../../composition/eventBus.js';
 import { watchdogGraceDeadline, faultWatchdogReading } from '../watchdogLaw.mjs'; // #2481: resume grace + trip readings
 import { clampShedFps, clampRecoverFps, reconcileThresholdPair } from '../governorThresholds.mjs'; // #2482: the threshold pair's law
@@ -826,9 +832,18 @@ export const createGlobalSlice = (set, get) => ({
       return { dishFluidMagnets: st.dishFluidMagnets.filter((_, j) => j !== i) };
     }),
   /** #1997 — while true, canvas presses place / drag / remove magnets (the chip's MAGNETS arm).
-   * A transient hand state, never stamped — the acts are what the take records. Runtime only. */
+   * A transient hand state, never stamped — the acts are what the take records. Runtime only.
+   * #2791 — the off→on flip on an EMPTY dish drops the starter set (MAGNET_STARTERS) through
+   * placeDishFluidMagnet itself, so the drop is recorded exactly like tapped magnets; a dish
+   * that already holds magnets is the performer's layout and is never stomped. The rule lives
+   * here, in the action, so every arming path (chip, bridge, any future surface) gets it. */
   dishFluidMagnetArm: false,
-  setDishFluidMagnetArm: (on) => set({ dishFluidMagnetArm: !!on }),
+  setDishFluidMagnetArm: (on) => {
+    const flip = !!on && !get().dishFluidMagnetArm;
+    set({ dishFluidMagnetArm: !!on });
+    if (flip && get().dishFluidMagnets.length === 0)
+      for (const m of MAGNET_STARTERS) get().placeDishFluidMagnet(m.x, m.y);
+  },
   /** #1997 — the governor's shed over the fluid, index into FLUID_SHED_RUNGS (0 full .. 7 held;
    * steps shed before resolution). The live loop reads it onto every fluid stamp; a render-only
    * overlay in the dishLifeShed class — never serialized. */
