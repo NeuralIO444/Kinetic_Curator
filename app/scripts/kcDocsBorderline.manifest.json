@@ -505,7 +505,7 @@
             "title": "DESIGN (deferred) — Worker-thread kernel"
           }
         ],
-        "docCount": 56,
+        "docCount": 57,
         "subdirectoryFiles": [
           "docs/design/assets-rebuild/score-complex.json"
         ],
