@@ -281,6 +281,10 @@
             "title": "Deferred kernel upgrades — build order"
           },
           {
+            "file": "docs/design/beat-clock-spec.md",
+            "title": "Beat clock: one clock for everything that moves (spec)"
+          },
+          {
             "file": "docs/design/canon-world-record-spec.md",
             "title": "Canon — a world record: ground, ink, boil clock and finish that every style stands in (#2104)"
           },
@@ -497,7 +501,7 @@
             "title": "DESIGN (deferred) — Worker-thread kernel"
           }
         ],
-        "docCount": 55,
+        "docCount": 56,
         "subdirectoryFiles": [
           "docs/design/assets-rebuild/score-complex.json"
         ],
