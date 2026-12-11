@@ -432,6 +432,9 @@ ok('4. zero behaviour change on stage: assembling moves only the record bank, an
     // #2569: the restage-head suite — a test: it deals through the stage deal's own core to prove
     // the closed gate leaves the deal byte-identical; not a stage reader
     'curator/restageHead.selfcheck.mjs',
+    // #2362 slice B: the cut-rank suite — a test: it seeds an empty creature bank in its fixture
+    // state reset and never reads or banks a record; not a stage reader
+    'state/cutRank.selfcheck.mjs',
   ]);
   const hits = [];
   const walk = (dir) => {
