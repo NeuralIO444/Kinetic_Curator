@@ -42,14 +42,17 @@ cd app && npm install && npm run dev
 - **CULTURE** — the dish ecology is live: fluid, culture and swarm kernels, Life as invisible ground, citizens that feed, starve, breed and decay
 - **Persona Kernel + Adapters** — kc-persona/1 records, callsigns on every performed surface, and heads that learn from Matt's keeps behind an earn-in gate (the CULTURE dieOff head has earned in)
 - Motion Core complete: one motion API for kinemes, creatures, beasts and figures
+- **Casting complete** — heroes, a lead and room on the stage; CAST deals the moment it turns on
+- **One list per kind** — shared FX / pattern / creature / beast / math lists; TASTE v5 reads 43 content features; Canon holds 42 records
+- **Diagnostic tools** — the gl-inspector bench replays a pinned scene against per-machine baselines; shader helpers explain compile errors; TEST DRIVE previews WetLab creatures on the beat
 - Shipped presets: KILN COLUMNS, VORTEX RWB
 - Render quality pillars: one kernel, one seed; finals off-store; sidecar honesty
 - Organism contacts (bounce / swap / breed), moth-body ladders, overlay QA
-- In flight: Casting (heroes, a lead and room on the stage) and Rebuild (kc-rebuild/1)
+- Landed since the last sync: Casting, the Rebuild B0–B4, the CULTURE remainders, the #2444 contract migration, and the persona interface (manifest + MCP server)
 
 ## Since 0.9.0 (2026-10-01)
 
-Pipeline SETUP/STAGE with an authored canvas, assignable audio routes, the Director panel, the CHIAROSCURO sun, kinemes, per-node uniqueness. Since the 2026-11-11 sync: CULTURE, the Persona Kernel, never-pause, Motion Core complete, the WetLab ladder + Constructs, scene recipes, projects as folders, and the Full WebGL kernels built behind flags. See [CHANGELOG](../CHANGELOG.md).
+Pipeline SETUP/STAGE with an authored canvas, assignable audio routes, the Director panel, the CHIAROSCURO sun, kinemes, per-node uniqueness. Since the 2026-11-11 sync: CULTURE, the Persona Kernel, never-pause, Motion Core complete, the WetLab ladder + Constructs, scene recipes, projects as folders, and the Full WebGL kernels built behind flags. Since the 2026-12-01 sync: Casting complete, one list per kind (TASTE v5, Canon at 42 records), TEST DRIVE, the CULTURE remainders, the contract migration complete, the persona interface, and the diagnostic tools. See [CHANGELOG](../CHANGELOG.md).
 
 ## Earlier (0.8.0)
 
@@ -57,4 +60,4 @@ Pipeline SETUP/STAGE with an authored canvas, assignable audio routes, the Direc
 - Setlist morph, weight mix, gloss LOD
 - CI: `npm run selfcheck` + Playwright smoke
 
-*Version: 0.9.0 · synced 2026-12-01*
+*Version: 0.9.0 · synced 2026-12-11*
