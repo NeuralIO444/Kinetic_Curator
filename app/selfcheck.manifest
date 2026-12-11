@@ -186,6 +186,7 @@ node src/components/strandBank.selfcheck.mjs
 node src/components/cultivate.selfcheck.mjs
 node src/components/cultivatePress.selfcheck.mjs
 node src/components/testDrive.selfcheck.mjs
+node src/components/testDriveBaby.selfcheck.mjs
 node src/components/testDriveMood.selfcheck.mjs
 node src/engine/beastSettings.selfcheck.mjs
 node src/state/enabledAssetsRoundTrip.selfcheck.mjs

@@ -1216,6 +1216,16 @@
             "testCount": 4
           },
           {
+            "file": "app/e2e/wetlab-test-drive-baby.spec.js",
+            "describes": [],
+            "tests": [
+              "baby preview: pick two bank creatures; the baby appears small, moves with the gait, and is never banked",
+              "reduced motion: the baby holds still",
+              "phone width: the baby sits beside its parent"
+            ],
+            "testCount": 3
+          },
+          {
             "file": "app/e2e/wetlab-test-drive-mood.spec.js",
             "describes": [],
             "tests": [
@@ -1234,8 +1244,8 @@
             "testCount": 2
           }
         ],
-        "specCount": 66,
-        "testCount": 157,
+        "specCount": 67,
+        "testCount": 160,
         "support": [
           {
             "file": "app/e2e/agent-stress.baseline.json",
