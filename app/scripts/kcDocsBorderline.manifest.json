@@ -353,6 +353,10 @@
             "title": "GAIT — motion records for kineme (spec)"
           },
           {
+            "file": "docs/design/garden-spec.md",
+            "title": "GARDEN: the teamLab × Joshua Davis motion system (spec)"
+          },
+          {
             "file": "docs/design/gpu-field-eval.md",
             "title": "DESIGN (deferred) — GPU field evaluation"
           },
