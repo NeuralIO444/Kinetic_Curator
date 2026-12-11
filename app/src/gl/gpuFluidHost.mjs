@@ -17,6 +17,7 @@ import {
 } from '../engine/dishFluid.mjs';
 import { fluidSeedState } from '../engine/dishFluidStage.mjs';
 import { createGpuFluid } from './fluidSim.mjs';
+import { createPboPool } from './pboPool.mjs';
 
 /**
  * Pure: what the GPU must do this frame, mirroring the JS stage's own bookkeeping (target = stamp step / divisor, bounded
@@ -79,17 +80,11 @@ export function createGpuFluidHost(gl) {
   const BYTES = cols * rows * 4 * 4;
   let held = null; // { wakeMs, seed, step }
   const pending = []; // in-flight readbacks: { pbo, sync, step }
-  const freePbos = [];
+  const pbos = createPboPool(gl);
   let latest = null; // { step, density }
   let epoch = 0; // bumped on reseed: readbacks from an older epoch are discarded
 
-  const acquirePbo = () => {
-    const b = freePbos.pop() || gl.createBuffer();
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b);
-    gl.bufferData(gl.PIXEL_PACK_BUFFER, BYTES, gl.STREAM_READ);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    return b;
-  };
+  const acquirePbo = () => pbos.acquire(BYTES, gl.STREAM_READ);
   const poll = () => {
     while (pending.length) {
       const p = pending[0];
@@ -104,7 +99,7 @@ export function createGpuFluidHost(gl) {
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
         latest = { step: p.step, density: densityFromRGBA(rgba) };
       }
-      freePbos.push(p.pbo);
+      pbos.release(p.pbo);
     }
   };
 
@@ -147,9 +142,8 @@ export function createGpuFluidHost(gl) {
     },
     dispose() {
       for (const p of pending) gl.deleteSync(p.sync);
-      for (const b of [...freePbos, ...pending.map((p) => p.pbo)]) gl.deleteBuffer(b);
+      pbos.dispose();
       pending.length = 0;
-      freePbos.length = 0;
     },
   };
 }

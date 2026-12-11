@@ -900,6 +900,7 @@ node src/gl/parity/dishContacts.selfcheck.mjs
 node src/gl/parity/dishContactsResolve.selfcheck.mjs
 node src/gl/simBackends.selfcheck.mjs
 node src/gl/gpuFluidHost.selfcheck.mjs
+node src/gl/pboPool.selfcheck.mjs
 node src/gl/cultureFluidHost.selfcheck.mjs
 node src/gl/cultureLifeHost.selfcheck.mjs
 node src/gl/cultureSwarmHost.selfcheck.mjs
