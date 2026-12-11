@@ -1,7 +1,21 @@
-# Staging — #2703 bench magnets: BLOCKED at the determinism proof (item 3)
+# Staging — #2703 bench magnets: the 12-load proof and the GPU baseline are owed on a real-GPU machine
 
-Branch `agent2/2703-bench-magnets`, off main `e9aa040` (with #2788, #2789 and #2790 merged). Refs #2703.
+Branch `agent2/2703-bench-magnets`, rebased 2026-12-11 onto main `571b5ed` (the bake-wait fix, #2803). It was first built off `e9aa040`. Refs #2703.
 No app files change. The stage-measurement checklist recipe is untouched.
+
+## Re-run after the bake-wait fix (2026-12-11) — BLOCKED in the sandbox, owed on a real GPU
+
+- **Rebase:** onto `571b5ed`, which is the bake-wait fix itself (`571b5ed9`, confirmed in the tree). There was one conflict, in `bench/pinnedScene.mjs`. Main's capture rig (#2808) added the `enabledAssets` / `castOn` read and checks, and this branch adds the magnet read and checks. Both are kept. On the rebased tree, gl-inspector selfchecks are green (capture, bench 44/44, shaders 73, rig 49/49) and typecheck is clean.
+- **The 12-load proof: 0 of 12 loads finished.** I ran `node bench/run.mjs --only scene --reps 12`. Load 1 hit the harness's **600 s still budget** (`lib/scenePage.mjs` `timeoutMs`), so the harness errored with "the still did not finish 180 frames" (exit 4). Nothing was judged against the picture bound (1 mean / 8 max). This is a timeout, not a picture verdict.
+- **Why the sandbox can't finish a load:** it is SwiftShader-only (no `/dev/dri`, 2 cores). Since the fix, a test still holds every frame for a pending atlas bake. With magnets the combination set churns, so the 1728² atlas rebakes every few frames, and each bake takes seconds on SwiftShader. The fix's own report (`docs/staging/ember-2703-bake-wait.md`, v2) measured this scene at ~1.6 presented frames/s here and called the budget "impossible here".
+- **No baseline saved.** The committed baseline is still the magnet-free one, and the bench still refuses it for this recipe (exit 2). `--gpu` refuses a software renderer by design (exit 4), and I did not substitute a SwiftShader save.
+- **Owed, on a real-GPU machine (Matt's Mac), not another sandbox attempt:**
+  1. `node bench/run.mjs --only scene --reps 12 --gpu`: all 12 loads within the picture bound.
+  2. Only if all 12 pass: `node bench/run.mjs --gpu --save-baseline`. Commit the baseline and its snapshot PNG.
+
+The original slice report follows, unchanged. Its item 3 block was the race that #2803 fixed.
+
+---
 
 **Status: items 1 and 2 are done. Item 3 fails honestly: the amended scene does not repeat within the standing bound on about 1 load in 3–4.** The cause is app-side (below). I did **not** re-save the SwiftShader baseline. The committed baseline is still the magnet-free one, and with this branch the bench refuses it ("the baseline was recorded for a different pinned recipe", exit 2) rather than judging a different scene. **Do not publish this branch until the fix below lands.** After that it needs only the determinism re-run and `--save-baseline`.
 
