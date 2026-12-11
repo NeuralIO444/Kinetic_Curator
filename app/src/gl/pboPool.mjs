@@ -1,5 +1,5 @@
 // pboPool.mjs — a recycling pool for PIXEL_PACK_BUFFER readback buffers, shared by the GPU hosts
-// (gpuFluidHost, gpuCultureHost).
+// (gpuFluidHost, gpuCultureHost, cultureFluidHost, cultureLifeHost).
 //
 // A buffer's storage is specified (bufferData) only when the pool hands it out at a size different
 // from the one it already holds; a recycled right-sized buffer is reused exactly as it stands.

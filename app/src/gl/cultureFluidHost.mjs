@@ -23,6 +23,7 @@ import { CULTURE_FLUID_GPU_BACKEND, CULTURE_COUPLING, CULTURE_WORLD_ASPECT_HW } 
 import { cultureFieldMagnets, CULTURE_FIELD_FLUID_PULL } from '../engine/cultureFields.mjs';
 import { createGpuFluid } from './fluidSim.mjs';
 import { densityFromRGBA } from './gpuFluidHost.mjs';
+import { createPboPool } from './pboPool.mjs';
 
 /** The backend id this host stamps on everything it hands out. */
 export const CULTURE_FLUID_HOST_BACKEND = CULTURE_FLUID_GPU_BACKEND;
@@ -60,17 +61,11 @@ export function createCultureFluidHost(gl) {
   const BYTES = cols * rows * 4 * 4;
   let held = null; // { seed, step }
   const pending = []; // in-flight readbacks: { pbo, sync, step, epoch }
-  const freePbos = [];
+  const pbos = createPboPool(gl);
   let latest = null; // { fluidStep, density, backend }
   let epoch = 0; // bumped on reseed: readbacks from an older epoch are discarded
 
-  const acquirePbo = () => {
-    const b = freePbos.pop() || gl.createBuffer();
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b);
-    gl.bufferData(gl.PIXEL_PACK_BUFFER, BYTES, gl.STREAM_READ);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    return b;
-  };
+  const acquirePbo = () => pbos.acquire(BYTES, gl.STREAM_READ);
   const poll = () => {
     while (pending.length) {
       const p = pending[0];
@@ -85,7 +80,7 @@ export function createCultureFluidHost(gl) {
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
         latest = { fluidStep: p.step, density: densityFromRGBA(rgba), backend: CULTURE_FLUID_HOST_BACKEND };
       }
-      freePbos.push(p.pbo);
+      pbos.release(p.pbo);
     }
   };
 
@@ -137,9 +132,8 @@ export function createCultureFluidHost(gl) {
     },
     dispose() {
       for (const p of pending) gl.deleteSync(p.sync);
-      for (const b of [...freePbos, ...pending.map((p) => p.pbo)]) gl.deleteBuffer(b);
+      pbos.dispose();
       pending.length = 0;
-      freePbos.length = 0;
     },
   };
 }

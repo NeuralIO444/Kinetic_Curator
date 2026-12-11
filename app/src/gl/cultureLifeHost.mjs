@@ -34,6 +34,7 @@ import { seedRandom, CULTURE_RULE } from '../engine/dishLife.mjs';
 import { STAGE_COLS, STAGE_ROWS } from '../engine/dishLifeStage.mjs';
 import { CULTURE_COUPLING, CULTURE_LIFE_GPU_BACKEND, CULTURE_LIFE_SEED_DENSITY } from '../engine/cultureWorld.mjs';
 import { createGpuCulture } from './cultureSim.mjs';
+import { createPboPool } from './pboPool.mjs';
 
 /** The backend id this host stamps on everything it hands out. */
 export const CULTURE_LIFE_HOST_BACKEND = CULTURE_LIFE_GPU_BACKEND;
@@ -74,17 +75,11 @@ export function createCultureLifeHost(gl) {
   const BYTES = cols * rows;
   let held = null; // { seed, gen }
   const pending = []; // in-flight readbacks: { pbo, sync, gen, epoch }
-  const freePbos = [];
+  const pbos = createPboPool(gl);
   let latest = null; // { gen, grid, backend }
   let epoch = 0; // bumped on reseed: readbacks from an older epoch are discarded
 
-  const acquirePbo = () => {
-    const b = freePbos.pop() || gl.createBuffer();
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b);
-    gl.bufferData(gl.PIXEL_PACK_BUFFER, BYTES, gl.STREAM_READ);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    return b;
-  };
+  const acquirePbo = () => pbos.acquire(BYTES, gl.STREAM_READ);
   const poll = () => {
     while (pending.length) {
       const p = pending[0];
@@ -99,7 +94,7 @@ export function createCultureLifeHost(gl) {
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
         latest = { gen: p.gen, grid, backend: CULTURE_LIFE_HOST_BACKEND };
       }
-      freePbos.push(p.pbo);
+      pbos.release(p.pbo);
     }
   };
 
@@ -146,9 +141,8 @@ export function createCultureLifeHost(gl) {
     },
     dispose() {
       for (const p of pending) gl.deleteSync(p.sync);
-      for (const b of [...freePbos, ...pending.map((p) => p.pbo)]) gl.deleteBuffer(b);
+      pbos.dispose();
       pending.length = 0;
-      freePbos.length = 0;
     },
   };
 }
