@@ -1,0 +1,387 @@
+// stillBakeWait.selfcheck.mjs — a test still waits for a pending atlas bake (#2703/#2781).
+//
+// The defect: the atlas bake is async (startStaticBuild), and while it
+// runs the frame machinery keeps presenting from the last landed atlas
+// (spine B) — instances whose combos are not in the landed atlas do not
+// draw. __kcStill counted presented frames without ever looking at the
+// bake, so WHICH frame the bake landed on — a wall-clock fact — leaked
+// into the frozen picture: a still that starts while a rebake is in
+// flight freezes whatever generation happened to be landed at the
+// count, and two loads of the same scene freeze different pictures.
+// The #2703 bench measured it in the wild: its pinned scene without
+// the settle workaround diverges 32/255 mean by frame 120 across loads
+// (tools/gl-inspector/bench/pinnedScene.mjs header), and the magnets
+// variant froze a frame drawn from an atlas one generation older or
+// newer in ~1 load in 3–4, up to ~18/255 off. No harness can fix that
+// from outside; the export path never had the race because it already
+// waits — waitForReady/waitForSettled resolve only once !building and
+// captureFrame refuses while building.
+//
+// The fix (liveLoop.mjs, still path only): while a still run is active,
+// a tick that finds a bake in flight does no frame work (no clock
+// advance, no present), and the frame whose own buildFrame STARTED a
+// bake — it presents with the pre-bake atlas — does not count toward
+// the still. Every counted frame is therefore presented with no bake
+// in flight, the bake's landing is ordered by counted frames rather
+// than wall time, and the still is a function of (scene, count) again.
+// Live play never sets stillRun; both edits gate on it.
+//
+//   A source    pins: both gates exist in liveLoop.mjs and are scoped
+//               to the still path (stillRun &&).
+//   B browser   (skipped when no Playwright browser is present) the
+//               BUILT app, K = 5 fresh contexts. Each load first
+//               SETTLES a seeded scene (seed d3bc97b4, grid, 48 marks,
+//               BONE DUST), then races a pure rebake against a still.
+//
+//               The settle is one LONG still (180 frames), not a chain
+//               of short ones: __kcStill rewinds loopTimeMs to 0 on
+//               every call, and the palette MIX's progress reads that
+//               clock, so short stills keep presenting the mix's start
+//               pose — the random boot palette blended in — and a
+//               chain of them "converges" on the wrong picture
+//               (measured: settled scenes 58.7 mean apart across loads,
+//               while two seeds of the same scene sat 0.356 apart).
+//               One long still lets the mix run its course and commit
+//               BONE DUST. Landed is read off the field itself: the
+//               presented grid's modal cell (the field colour) must be
+//               IDENTICAL across two consecutive long-still rounds —
+//               each round advances the mix's clock by 3 s of loop
+//               time, so a mix still in flight moves the field between
+//               rounds, while a committed mix holds it. (The field's
+//               resting colour is a derived colour, not the raw
+//               palette bg — BONE DUST's #e7dcbf presents as
+//               [199,196,187] in this scene, measured stable across
+//               rounds — and whole-grid agreement between stills
+//               cannot read landed either: the ambient wash/breath
+//               phase at a different loopTime puts a stable per-load
+//               offset of 0.65–1.50 mean between a long still and a
+//               short one, landed or not.) The landed field colour itself varies
+//               per load ([199,196,187] in two loads, [212,210,203] in
+//               a third — a standing wash tint the shelf load does not
+//               reset), so no cross-load picture comparison is sound
+//               at tight tolerance; the race verdict below is therefore
+//               WITHIN each load.
+//
+//               The race: a second shelf load with the SAME seed and
+//               palette but count 48 -> 120 (a pure rebake — the combo
+//               multiset changes, #2638; a palette change would not
+//               rebake at all since spine D's live mask tint, and
+//               seed+1 is pictorially identical at 0.356 mean, both
+//               measured) and __kcStill(12) start in the same task, so
+//               the still's first frame is the one whose buildFrame
+//               starts the rebake. A reference still(30) with no
+//               further change then freezes the fully-baked scene —
+//               the picture the race was supposed to freeze. On the
+//               pre-fix code the raced still counts through the bake's
+//               flight and freezes the part-baked (48-mark) picture
+//               whenever the bake lands after the count, and the two
+//               grids disagree by the whole marks delta. On the fixed
+//               code the raced still's counted frames all present
+//               post-bake, and the grids agree. A third assertion —
+//               the raced grid must differ from the settled 48-mark
+//               grid by a real margin — keeps the race honest: if the
+//               second load silently failed to take, race and
+//               reference would agree vacuously on the old scene.
+//               The scene's combos are stable once baked (grid layout,
+//               no culture forces), which isolates the seam: the
+//               bench's own swarm scene churns combos continuously
+//               and each churn cycle costs one bake wait under the
+//               fix, so in this sandbox (SwiftShader, ~1.6 presented
+//               frames/s measured on that scene) a long still of it
+//               does not finish in a suite budget. The bench harness
+//               remains the swarm scene's determinism proof; this
+//               suite proves the seam it and the #2781 capture rig
+//               both stand on.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+let n = 0;
+const ok = (name, fn) => {
+  fn();
+  n++;
+  console.log(`  [ok] ${name}`);
+};
+
+const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+// ---- A: source pins
+{
+  const src = readFileSync(path.join(APP, 'src', 'gl', 'liveLoop.mjs'), 'utf8');
+  ok('the tick-top bake hold exists and is scoped to the still path', () => {
+    assert.ok(src.includes('if (stillRun && building) return;'), 'tick-top still/bake hold not found in liveLoop.mjs');
+  });
+  ok('the still countdown is gated on no bake in flight', () => {
+    assert.ok(
+      src.includes('if (stillRun && !building && --stillRun.left <= 0) stillRun.done(frameCount);'),
+      'bake-gated still countdown not found in liveLoop.mjs',
+    );
+  });
+}
+
+// ---- B: browser (built-app, bridge-driven) section
+let skipped = false;
+let chromium = null;
+try {
+  ({ chromium } = await import('playwright'));
+  const probe = await chromium
+    .launch({ args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+    .catch((e) => {
+      if (/Executable doesn't exist/.test(String(e?.message || e))) {
+        skipped = true;
+        return null;
+      }
+      throw e;
+    });
+  if (probe) await probe.close();
+} catch (e) {
+  if (/Executable doesn't exist/.test(String(e?.message || e))) skipped = true;
+  else throw e;
+}
+
+if (!skipped) {
+  // Always build: the pin tests the current tree, not whatever dist happens to lie around.
+  execFileSync('npm', ['run', 'build'], { cwd: APP, stdio: 'pipe' });
+
+  const DIST = path.join(APP, 'dist');
+  const MIME = {
+    '.html': 'text/html',
+    '.js': 'text/javascript',
+    '.css': 'text/css',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.ico': 'image/x-icon',
+    '.json': 'application/json',
+    '.wasm': 'application/wasm',
+  };
+  const server = http.createServer(async (req, res) => {
+    try {
+      let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      if (p.startsWith('/Kinetic_Curator/')) p = p.slice('/Kinetic_Curator'.length);
+      if (p === '/' || p === '') p = '/index.html';
+      let file = path.normalize(path.join(DIST, p));
+      if (!file.startsWith(DIST)) {
+        res.writeHead(403);
+        res.end();
+        return;
+      }
+      let data;
+      try {
+        data = await readFile(file);
+      } catch {
+        file = path.join(DIST, 'index.html'); // SPA fallback for extensionless routes
+        data = await readFile(file);
+      }
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+      res.end(data);
+    } catch {
+      res.writeHead(404);
+      res.end('nf');
+    }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}/Kinetic_Curator/`;
+
+  const browser = await chromium.launch({
+    args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  });
+
+  const SETTLE_FRAMES = 180;
+  const RACE_FRAMES = 12;
+  const LOADS = 5;
+  // Agreement bound for frozen grids within a load (0..255 cell
+  // means). The ambient-phase floor between stills of different
+  // lengths is ~0.8–1.5 mean (see the header), the part-baked race
+  // picture differs by the presence of 72 marks (several mean at
+  // least), and the wild defect reads 18–32 mean.
+  const MEAN_TOL = 2;
+  // The mean carries the verdict: a part-baked freeze differs by the
+  // whole 72-mark delta (the change magnitude, 2.9–13.1 measured),
+  // which lands squarely in the mean. The max is a gross-error guard
+  // only — a single cell's ambient jitter (a mark's breath phase at a
+  // cell boundary between the two stills' end phases) measured up to
+  // 52 on fixed code, so a tight max would flag the ambient, not the
+  // seam.
+  const MAX_TOL = 64;
+  // The raced grid must differ from the settled 48-mark grid by at
+  // least this mean, or the race verdict is vacuous. Measured real
+  // changes: 2.88–7.59 across loads (coverage varies); a vacuous race
+  // (second load did not take) reads at the ambient floor, ~0.15.
+  const CHANGE_MIN = 1.5;
+  const MODAL_TOL = 2; // per-channel modal drift between rounds that still reads as "the field held"
+
+  const meanDiff = (a, b) => {
+    let sum = 0;
+    let max = 0;
+    for (let k = 0; k < a.length; k++) {
+      const d = Math.abs(a[k] - b[k]);
+      sum += d;
+      if (d > max) max = d;
+    }
+    return { mean: sum / a.length, max };
+  };
+  const gridOf = async (page) => {
+    const g = await page.evaluate(() => window.__kcPresentedGrid(32));
+    return g && g.grid ? g.grid : null;
+  };
+  // The most common cell colour in the grid — the field (background),
+  // as in bgWhiteScene's grid stats.
+  const modalOf = (grid) => {
+    const counts = new Map();
+    for (let i = 0; i < grid.length; i += 3) {
+      const k = [grid[i], grid[i + 1], grid[i + 2]].map((v) => Math.round(v)).join(',');
+      counts.set(k, (counts.get(k) || 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])[0][0]
+      .split(',')
+      .map(Number);
+  };
+  const modalHeld = (a, b) => a.every((v, ch) => Math.abs(v - b[ch]) <= MODAL_TOL);
+  const still = async (page, frames) => {
+    const settled = await page.evaluate(
+      ({ f, budget }) =>
+        Promise.race([
+          window.__kcStill(f).then(() => 'resolved'),
+          new Promise((r) => setTimeout(() => r('timeout'), budget)),
+        ]),
+      // The budget is a hang detector, not a pace expectation: under
+      // SwiftShader on a contended runner a frame costs seconds, and
+      // the 180-frame settle still was measured at ~9 minutes in this
+      // sandbox. A still that never resolves is a defect (the hold
+      // must release when the bake lands); a slow one is not.
+      { f: frames, budget: 1500000 },
+    );
+    assert.equal(settled, 'resolved', `still(${frames}) did not resolve (${settled})`);
+  };
+  const shelfLoad = (page, count) =>
+    page.evaluate((c) => {
+      const ui = window.__KC_UI__;
+      const layout = { ...ui.state(['layoutParams']).layoutParams, mode: 'grid', count: c };
+      const r = ui.act('shelf.load', undefined, {
+        seed: 0xd3bc97b4,
+        seedOffsets: {},
+        config: { layout, palette: { id: 'bone-dust' } },
+      });
+      return r;
+    }, count);
+
+  // One fresh-context load: settle the seeded scene, then race a rebake.
+  const loadAndRace = async (idx) => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error' && m.text().includes('[gl-live] frame error')) errs.push(m.text());
+    });
+    page.on('pageerror', (e) => errs.push('pageerror: ' + String(e)));
+    try {
+      await page.addInitScript(() => {
+        localStorage.setItem('kc:first-run-seen', '1');
+        window.__KC_EXPOSE_STORE = true;
+        window.__KC_GOVERNOR_OFF = true; // governor sheds are wall-clock driven; the bench holds it off too
+      });
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction('!!window.__kcStore && !!window.__KC_UI__ && !!window.__kcStill', null, {
+        timeout: 30000,
+      });
+      const paused = await page.evaluate(() => window.__KC_UI__.act('transport.run', false));
+      assert.ok(paused.ok, `transport.run act failed: ${paused.error}`);
+      const loaded = await shelfLoad(page, 48);
+      assert.ok(loaded.ok, `shelf.load failed: ${loaded.error}`);
+      // Settle: long stills let the palette MIX run its course on an
+      // unrewound clock; landed is the field colour holding across
+      // two consecutive rounds.
+      let settledGrid = null;
+      let prevModal = null;
+      for (let round = 0; round < 4 && !settledGrid; round++) {
+        await still(page, SETTLE_FRAMES);
+        await still(page, 6);
+        const g = await gridOf(page);
+        assert.ok(g, `load ${idx}: no presented grid after the settle stills`);
+        const m = modalOf(g);
+        console.log(`    load ${idx}: settle round ${round + 1}: field modal ${JSON.stringify(m)}`);
+        if (prevModal && modalHeld(m, prevModal)) settledGrid = g;
+        prevModal = m;
+      }
+      assert.ok(settledGrid, `load ${idx}: the palette MIX never landed (field colour never held across rounds)`);
+      // THE RACE: the count-change shelf load and the still start in
+      // one task, so the still's first frame is the one whose
+      // buildFrame starts the rebake.
+      const raced = await page.evaluate(
+        async ({ frames }) => {
+          const ui = window.__KC_UI__;
+          const layout = { ...ui.state(['layoutParams']).layoutParams, mode: 'grid', count: 120 };
+          const r = ui.act('shelf.load', undefined, {
+            seed: 0xd3bc97b4,
+            seedOffsets: {},
+            config: { layout, palette: { id: 'bone-dust' } },
+          });
+          if (!r.ok) return 'act-failed';
+          return Promise.race([
+            window.__kcStill(frames).then(() => 'resolved'),
+            new Promise((res) => setTimeout(() => res('timeout'), 600000)),
+          ]);
+        },
+        { frames: RACE_FRAMES },
+      );
+      assert.equal(raced, 'resolved', `load ${idx}: raced still did not resolve (${raced})`);
+      const raceGrid = await gridOf(page);
+      assert.ok(raceGrid, `load ${idx}: no presented grid after the raced still`);
+      // The reference: no further change — a fresh still freezes the
+      // fully-baked scene, the picture the race was supposed to freeze.
+      await still(page, 30);
+      const refGrid = await gridOf(page);
+      assert.ok(refGrid, `load ${idx}: no presented grid after the reference still`);
+      assert.deepEqual(errs, [], `load ${idx}: frame errors: ${(errs[0] || '').slice(0, 160)}`);
+      return { settledGrid, raceGrid, refGrid };
+    } finally {
+      await ctx.close();
+    }
+  };
+
+  try {
+    for (let i = 0; i < LOADS; i++) {
+      const { settledGrid, raceGrid, refGrid } = await loadAndRace(i + 1);
+      const distinct = new Set(raceGrid.map((v) => Math.round(v / 8))).size;
+      const change = meanDiff(raceGrid, settledGrid);
+      const verdict = meanDiff(raceGrid, refGrid);
+      console.log(
+        `    load ${i + 1}/${LOADS}: race-vs-settled mean ${change.mean.toFixed(3)}, race-vs-reference mean ${verdict.mean.toFixed(3)} max ${verdict.max.toFixed(2)}`,
+      );
+      ok(`load ${i + 1}/${LOADS}: the raced still froze a real scene (not a flat field)`, () => {
+        // Sanity floor only — a flat field reads 1; observed real
+        // scenes read 5–17 depending on the load's colour spread. The
+        // change/verdict assertions below carry the actual proof.
+        assert.ok(distinct >= 3, `load ${i + 1}: grid reads flat (coarse distinct ${distinct})`);
+      });
+      ok(
+        `load ${i + 1}/${LOADS}: the rebake actually changed the frozen picture (mean ${change.mean.toFixed(3)})`,
+        () => {
+          assert.ok(
+            change.mean >= CHANGE_MIN,
+            `load ${i + 1}: raced grid barely differs from the settled 48-mark grid (mean ${change.mean.toFixed(3)} < ${CHANGE_MIN}) — the count change did not land in the picture, so the race verdict would be vacuous`,
+          );
+        },
+      );
+      ok(
+        `load ${i + 1}/${LOADS}: the raced still froze the post-bake picture (mean ${verdict.mean.toFixed(3)}, max ${verdict.max.toFixed(2)})`,
+        () => {
+          assert.ok(
+            verdict.mean <= MEAN_TOL && verdict.max <= MAX_TOL,
+            `load ${i + 1}: raced still froze a part-baked picture: race-vs-reference mean ${verdict.mean.toFixed(3)} (tol ${MEAN_TOL}), max ${verdict.max.toFixed(2)} (tol ${MAX_TOL}) — the bake's landing frame leaked into the frozen picture`,
+          );
+        },
+      );
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+console.log(`stillBakeWait.selfcheck: ok (${n} groups${skipped ? ', browser skipped' : ''})`);
