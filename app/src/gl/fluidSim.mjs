@@ -170,11 +170,23 @@ export function createGpuFluid(gl, cols, rows) {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RG, gl.FLOAT, d);
     },
     setCulture(level, cw, ch) {
-      gl.deleteTexture(cultureTex);
+      // #2801 — the host calls this EVERY frame with the culture's latest published field. The texture's
+      // CONTENTS are the contract, not its identity: at unchanged dimensions the new level uploads in place
+      // (texSubImage2D), and the texture is re-created only when the dimensions actually change (or the
+      // coupling switches off). The previous shape deleted and re-allocated the texture on every call — a
+      // full R32F allocation + upload per frame on the renderer's shared context for values that usually
+      // had not changed shape at all. What the step shader samples is byte-identical either way.
       if (level && cw > 0 && ch > 0) {
-        cultureTex = mkTex(cw, ch, 'r', gl.FLOAT, level);
-        cultureDims = [cw, ch];
-      } else {
+        if (cultureDims[0] === cw && cultureDims[1] === ch) {
+          gl.bindTexture(gl.TEXTURE_2D, cultureTex);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cw, ch, gl.RED, gl.FLOAT, level);
+        } else {
+          gl.deleteTexture(cultureTex);
+          cultureTex = mkTex(cw, ch, 'r', gl.FLOAT, level);
+          cultureDims = [cw, ch];
+        }
+      } else if (cultureDims[0] !== 0 || cultureDims[1] !== 0) {
+        gl.deleteTexture(cultureTex);
         cultureTex = mkTex(1, 1, 'r', gl.FLOAT, new Float32Array([0]));
         cultureDims = [0, 0];
       }
