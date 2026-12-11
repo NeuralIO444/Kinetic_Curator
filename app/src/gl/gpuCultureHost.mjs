@@ -10,6 +10,7 @@
 // Two halves: the pure scheduler (planCultureSteps — node-testable) and the GL half (createGpuCultureHost).
 import { SHED_STEPS } from '../engine/dishLifeStage.mjs';
 import { createGpuCulture } from './cultureSim.mjs';
+import { createPboPool } from './pboPool.mjs';
 
 /**
  * Pure: what the GPU must do this frame, mirroring the JS stage's bookkeeping (target = the stamp's gen, at most
@@ -38,17 +39,11 @@ export function createGpuCultureHost(gl, cols, rows) {
   const BYTES = cols * rows;
   let held = null; // { key, gen }
   const pending = []; // in-flight readbacks: { pbo, sync, gen, epoch }
-  const freePbos = [];
+  const pbos = createPboPool(gl);
   let latest = null; // { gen, grid }
   let epoch = 0; // bumped on reseed: readbacks from an older epoch are discarded
 
-  const acquirePbo = () => {
-    const b = freePbos.pop() || gl.createBuffer();
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b);
-    gl.bufferData(gl.PIXEL_PACK_BUFFER, BYTES, gl.STREAM_READ);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    return b;
-  };
+  const acquirePbo = () => pbos.acquire(BYTES, gl.STREAM_READ);
   const poll = () => {
     while (pending.length) {
       const p = pending[0];
@@ -63,7 +58,7 @@ export function createGpuCultureHost(gl, cols, rows) {
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
         latest = { gen: p.gen, grid };
       }
-      freePbos.push(p.pbo);
+      pbos.release(p.pbo);
     }
   };
 
@@ -105,9 +100,8 @@ export function createGpuCultureHost(gl, cols, rows) {
     },
     dispose() {
       for (const p of pending) gl.deleteSync(p.sync);
-      for (const b of [...freePbos, ...pending.map((p) => p.pbo)]) gl.deleteBuffer(b);
+      pbos.dispose();
       pending.length = 0;
-      freePbos.length = 0;
     },
   };
 }
