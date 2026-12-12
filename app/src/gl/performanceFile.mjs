@@ -23,6 +23,7 @@ import {
   DEFAULT_SIM_BACKENDS,
 } from '../engine/kernel/simBackends.js';
 import { sanitizeWorld } from '../data/world.js';
+import { LIVE_MOTION_LAW, motionLawStamp, checkMotionLawStamp } from '../engine/motionLaw.mjs';
 
 export const PERFORMANCE_FORMAT = 'kc-performance';
 // Version 3 (#2178, Matt's clean-break ruling on the issue): the ferrofluid's body left the
@@ -224,8 +225,12 @@ export function createPerformanceRecorder({
   maxFrames = MAX_FRAMES,
   initialState = null,
   world = null,
+  motionLaw = LIVE_MOTION_LAW,
 } = {}) {
   if (initialState != null) checkInitialState(initialState);
+  // teamLab TL1.1 (#2732, R9) — the motion law the take runs under, read once at its start and stamped by finish().
+  // Default: the law the stage runs (LIVE_MOTION_LAW, 0 until TL1.2–TL1.4 wire v1). The stamp is empty for v0.
+  const stampedMotionLaw = motionLawStamp(motionLaw);
   // #2104 step 3 — the world the take is dealt under, read once at the take's start and stamped
   // by finish(). Through the door here, so what lands in the file is always the record's
   // canonical shape (checkWorld's fixed point); a null or malformed option stamps nothing.
@@ -314,6 +319,11 @@ export function createPerformanceRecorder({
         // consume it and the frame hash never sees it, so a stamped take's checkpoints are the
         // very ones the same take would have carried unstamped.
         ...(stampedWorld ? { world: stampedWorld } : {}),
+        // teamLab TL1.1 (#2732, R9) — the motion-law stamp: absent for law v0 (every take before the stamp, and every
+        // take while the stage runs v0), so those files are exactly what they always were. A note in the header, like
+        // the world: the frame hash never sees it, so a stamped take's checkpoints are the ones it would carry unstamped.
+        // Optional key; PERFORMANCE_VERSION is untouched (spec §11: a bump would stop every old take loading).
+        ...stampedMotionLaw,
       };
     },
   };
@@ -346,6 +356,12 @@ export function checkPerformance(p) {
   }
   if (p.initialState != null) checkInitialState(p.initialState);
   if (p.world != null) checkWorld(p.world); // #2104 step 3 — absent is lawful (every take before the stamp, and world-less takes)
+  // teamLab TL1.1 (#2732, R9) — the motion-law stamp: absent is lawful (law v0); a present one must be a known law.
+  try {
+    checkMotionLawStamp(p.motionLaw);
+  } catch (e) {
+    throw new PerformanceFileError(e.message);
+  }
   return p;
 }
 

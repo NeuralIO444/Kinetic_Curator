@@ -24,6 +24,7 @@ import { sanitizeCanvasSpec, isInstrumentCanvas } from '../data/canvasPresets.js
 import { DEFAULT_BANK_NAME, sanitizeMidiBanks, sanitizeMidiActiveBank, activeBankMap } from '../midi/banks.mjs';
 import { sanitizeCastHand, castHandEmpty } from '../engine/castHand.js'; // Casting C11 (#2606)
 import { sanitizeMathMacros } from '../curator/mathMacros.js';
+import { LIVE_MOTION_LAW, sanitizeMotionLawStamp } from '../engine/motionLaw.mjs'; // teamLab TL1.1 (#2732)
 import {
   sanitizeEnabledAssets,
   sanitizeAssetWeightOverrides,
@@ -101,6 +102,8 @@ export function countRepairedFields(raw, doc) {
     !sameJson(raw.enabledAssets, doc.enabledAssets)
   )
     n++;
+  // teamLab TL1.1 (#2732) — a malformed motion-law stamp is dropped (read as v0)
+  if (raw.motionLaw !== undefined && raw.motionLaw !== 0 && doc.motionLaw !== raw.motionLaw) n++;
   // assetWeightOverrides / paletteLocks: dropped keys
   if (
     raw.assetWeightOverrides != null &&
@@ -222,6 +225,10 @@ export function serializeProject(state) {
   if (!castHandEmpty(state.castHand)) doc.castHand = sanitizeCastHand(state.castHand); // Casting C11 (#2606) — only when the hand holds something
   if (state.castOn === true) doc.castOn = true; // Casting C1 (#2596) — the CAST gate, only when on: an off project serializes as before
   if (state.cultureDish === true) doc.cultureDish = true; // CULTURE Phase 0 — the dish gate, only when on: a gate-off project serializes as before
+  // teamLab TL1.1 (#2732, R9) — the motion law this build's stage runs, stamped only when it is not v0 (absent = v0):
+  // while the stage runs v0, a project serializes exactly as before. A note of the law the document was written
+  // under; TL1.1 loads nothing from it (no store field, no behaviour).
+  if (LIVE_MOTION_LAW !== 0) doc.motionLaw = LIVE_MOTION_LAW;
   // #2328 — gait records. Written only when there are some: a project with none exports as before.
   const gaits = sanitizeGaitRecords(state.gaitRecords);
   if (gaits.length) doc.gaitRecords = gaits;
@@ -308,6 +315,7 @@ export const DOC_FIELD_CLASS = Object.freeze({
   castHand: 'scene', // Casting C11 (#2606) — the Cast list's mutes and locks travel with the scene
   castOn: 'scene', // Casting C1 (#2596) — the CAST gate is a property of the scene, so it travels with a recipe
   cultureDish: 'scene', // CULTURE Phase 0 — the dish gate is a property of the world the scene runs in, so it travels with the scene
+  motionLaw: 'scene', // teamLab TL1.1 (#2732) — the law the stage moved under travels with what was on it (Choice for Matt: scene vs rig)
   gaitRecords: 'scene', // #2328 (gait-spec: scene, so share links carry gaits)
   gaitLocks: 'scene', // #2329 follow-up — the user's gait locks travel with the scene (and so with recipes)
   kitTriad: 'scene',
@@ -537,6 +545,10 @@ export function parseProject(raw) {
   // (loadedMessage names them). Absent when nothing trimmed, so a clean
   // load's doc is exactly the doc it was before the skeleton.
   if (trims && trims.length) doc.layerTrims = trims;
+  // teamLab TL1.1 (#2732, R9) — the motion-law stamp: kept only when it names a non-v0 law this build knows. Absent,
+  // v0 and malformed all read as v0 and add no key, so a clean load's doc is exactly the doc it was before the stamp.
+  const motionLaw = sanitizeMotionLawStamp(raw.motionLaw);
+  if (motionLaw) doc.motionLaw = motionLaw;
   landLegacyCreatureCount(raw, doc);
   return { ok: true, doc, sanitized: countRepairedFields(raw, doc) };
 }

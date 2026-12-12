@@ -9,8 +9,8 @@
 //      change without regeneration fails here (#2444 ruling 4)
 //   C  coverage: the sections stated are exactly the registry parsed from
 //      PerformanceButton.jsx (names, factories, order), joined both ways to their record
-//      modules; the core fields stated are exactly the key universe three recorder runs
-//      produce (plain / world-stamped / initialState), and every key in both fixtures is
+//      modules; the core fields stated are exactly the key universe four recorder runs
+//      produce (plain / world-stamped / initialState / motion-law-stamped), and every key in both fixtures is
 //      accounted for; the fixture list is the fixtures directory
 //   D  the contract minimum: every Act with invocation + typed input + output + failure
 //      modes; every Query with a typed output; Verify readback stated, naming verify:take
@@ -27,6 +27,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MOTION_LAW_VERSION } from '../engine/motionLaw.mjs';
 import { SURFACE_CONTRACT_FORMAT } from '../personas/personaManifest.mjs';
 import {
   ATTACHED_SOURCES,
@@ -148,6 +149,11 @@ await ok('C2 the stated core fields are exactly the key universe the recorder it
   };
   const plain = finishKeys({});
   const world = finishKeys({ world: HOUSE_WORLD });
+  const law = finishKeys({ motionLaw: MOTION_LAW_VERSION }); // teamLab TL1.1 (#2732) — the motion-law stamp
+  assert.ok(
+    law.includes('motionLaw') && !plain.includes('motionLaw'),
+    'motionLaw is optional: only a stamped finish has it',
+  );
   const resolver = createLiveResolver();
   let mid;
   try {
@@ -157,7 +163,7 @@ await ok('C2 the stated core fields are exactly the key universe the recorder it
   } finally {
     resolver.dispose();
   }
-  const universe = [...new Set([...plain, ...world, ...mid])];
+  const universe = [...new Set([...plain, ...world, ...mid, ...law])];
   const fields = MANIFEST.discover.header.fields;
   assert.deepEqual(
     fields.map((f) => f.key).sort(),
@@ -386,6 +392,7 @@ await ok('F2 the generator reads only the format modules, the record modules and
     '../engine/kernel/replay/inputLog.js',
     '../engine/kernel/simBackends.js',
     '../engine/kernel/version.js',
+    '../engine/motionLaw.mjs', // teamLab TL1.1 (#2732) — the motion-law stamp's format module
     '../personas/bandRecord.mjs',
     '../personas/personaActionRecord.mjs',
     '../personas/personaManifest.mjs',

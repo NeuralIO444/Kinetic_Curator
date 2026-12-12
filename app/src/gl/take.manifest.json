@@ -184,6 +184,12 @@
           "presence": "optional",
           "source": "gl/performanceFile.mjs",
           "note": "the world the take was dealt under (#2104), stamped at its start in its door’s own shape — a stored world must be a fixed point of sanitizeWorld; a note, like the machine keys: verification does not consume it and the frame hash never sees it"
+        },
+        {
+          "key": "motionLaw",
+          "presence": "optional",
+          "source": "gl/performanceFile.mjs + engine/motionLaw.mjs",
+          "note": "the motion law the take ran under (teamLab TL1.1 #2732, R9: old takes replay as recorded) — an integer law version from engine/motionLaw.mjs; absent means law v0 (today’s motion), and a v0 take carries no key, so its file is exactly what it was before the stamp. Checked fail-closed (a law this build does not know is refused); a note: the frame hash never sees it. Never a PERFORMANCE_VERSION bump"
         }
       ],
       "law": [
