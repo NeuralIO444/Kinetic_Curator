@@ -2106,6 +2106,7 @@
             "initialState.snapshot",
             "inputs",
             "kernelVersion",
+            "motionLaw",
             "simBackends",
             "simLaw",
             "version",

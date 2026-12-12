@@ -78,6 +78,7 @@ import {
   SIM_KERNELS,
 } from '../engine/kernel/simBackends.js';
 import { HOUSE_WORLD } from '../data/world.js';
+import { MOTION_LAW_VERSION } from '../engine/motionLaw.mjs';
 import { STRESS_RECORD_VERSION } from '../curator/stressRecord.js';
 import { FORMATION_RECORD_VERSION } from '../curator/formation.js';
 import { SHIFT_RECORD_VERSION } from '../curator/davisShift.js';
@@ -259,11 +260,14 @@ const FIELD_NOTES = {
     'the mid-session start (#1367): the resolver snapshot, the chain seed and the session frame at the boundary the input log begins, so the take verifies from the snapshot instead of from launch; validated fail-closed, shared by the recorder and the checker',
   world:
     'the world the take was dealt under (#2104), stamped at its start in its door’s own shape — a stored world must be a fixed point of sanitizeWorld; a note, like the machine keys: verification does not consume it and the frame hash never sees it',
+  motionLaw:
+    'the motion law the take ran under (teamLab TL1.1 #2732, R9: old takes replay as recorded) — an integer law version from engine/motionLaw.mjs; absent means law v0 (today’s motion), and a v0 take carries no key, so its file is exactly what it was before the stamp. Checked fail-closed (a law this build does not know is refused); a note: the frame hash never sees it. Never a PERFORMANCE_VERSION bump',
 };
 const FIELD_SOURCES = {
   inputs: 'gl/performanceFile.mjs + engine/kernel/replay/inputLog.js',
   simLaw: 'gl/performanceFile.mjs + engine/kernel/simBackends.js',
   simBackends: 'gl/performanceFile.mjs + engine/kernel/simBackends.js',
+  motionLaw: 'gl/performanceFile.mjs + engine/motionLaw.mjs',
 };
 
 /** One synthetic frame through the recorder — the file's own code stating its key set. */
@@ -277,7 +281,10 @@ function finishKeys(opts) {
 function coreFields() {
   const always = finishKeys({});
   const worldKeys = finishKeys({ world: HOUSE_WORLD });
-  const derivedOptional = worldKeys.filter((k) => !always.includes(k));
+  // teamLab TL1.1 (#2732) — the motion-law stamp, derived the same way (a law-stamped finish; it lands after world).
+  const lawKeys = finishKeys({ world: HOUSE_WORLD, motionLaw: MOTION_LAW_VERSION });
+  const derivedOptional = lawKeys.filter((k) => !always.includes(k));
+  if (!worldKeys.every((k) => lawKeys.includes(k))) throw new Error('takeManifest: the law-stamped run lost a key');
   // Emission order in finish(): the always keys (inputs last), then initialState, then
   // world. `world` is derived from the world-stamped run; `initialState` is stated in its
   // emission position (see the header note) and pinned by the drift selfcheck's third run.
