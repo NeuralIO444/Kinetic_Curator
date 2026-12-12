@@ -1147,6 +1147,7 @@
               "app/e2e/wetlab-paint.spec.js",
               "app/e2e/wetlab-rail.spec.js",
               "app/e2e/wetlab-shape.spec.js",
+              "app/e2e/wetlab-test-drive-baby.spec.js",
               "app/e2e/wetlab-test-drive-mood.spec.js",
               "app/e2e/wetlab-test-drive.spec.js"
             ],

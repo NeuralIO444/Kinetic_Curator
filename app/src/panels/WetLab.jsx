@@ -42,7 +42,12 @@ import {
   TEST_DRIVE_DEFAULT_KIND,
   TEST_DRIVE_MOODS,
   TEST_DRIVE_DEFAULT_MOOD,
-} from '../components/cultivate.model.mjs'; // issue 2342 — the test drive's gaits; issue 2343 — its moods
+  TEST_DRIVE_BABY_PICKS,
+  TEST_DRIVE_BABY_SCALE,
+  testDriveBaby,
+  testDriveBabyChoices,
+  testDriveGaitFor,
+} from '../components/cultivate.model.mjs'; // issue 2342 — the test drive's gaits; 2343 — its moods; 2344 — the baby
 import { CreatureMiniature } from '../components/CreatureMiniature.jsx'; // #1872 — the stage is this, scaled up (#2034)
 import { lineageTree } from '../components/lineageTree.model.mjs'; // #2030 — a tile's generation is derived, never stored
 import { sanitizeRig } from '../engine/creatureRig.js';
@@ -171,6 +176,7 @@ export function WetLab({ assetId, onClose }) {
   const [cultivateBeastId, setCultivateBeastId] = useState(''); // #1872 — the beast tile whose cultivate panel is open
   // TEST DRIVE T1 (issue 2342) — { id, kind }: the record on the stage card plays its style's Canon gait of `kind`.
   // Panel-local and per record (another record starts undriven); nothing here writes a take, the bank or the stage.
+  // T2 (2343) adds `mood`; T3 (2344) adds `baby`: the two bank creature ids picked to preview a baby ('' = empty).
   const [testDrive, setTestDrive] = useState(null);
   const [slots, setSlots] = useState([EMPTY_SLOT, EMPTY_SLOT, EMPTY_SLOT]);
   const [lookPick, setLookPick] = useState(''); // #1871 — the bank's Look strand ('' = dealt from the seed)
@@ -277,6 +283,24 @@ export function WetLab({ assetId, onClose }) {
     return (id) => byId.get(id) || null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the tile is a pure function of the record + body
   }, [assets, selRecord, selBodyAsset && selBodyAsset.id]);
+  // TEST DRIVE T3 (issue 2344) — the baby preview: the card's creature and two picked bank creatures, bred through
+  // breedCreature as the BREED button would (never banked), drawn small beside the parent wearing the parent's gait
+  const drivingSel = testDrive && selRecord && testDrive.id === selRecord.id ? testDrive : null;
+  const babyPicks = drivingSel
+    ? Array.from({ length: TEST_DRIVE_BABY_PICKS }, (_, i) => {
+        const id = (drivingSel.baby || [])[i] || '';
+        return bankIds.has(id) ? id : ''; // a pick since removed from the bank reads as empty
+      })
+    : [];
+  const baby = drivingSel ? testDriveBaby(selRecord, babyPicks, allRecords, seed) : null;
+  const babyChild = baby && baby.child;
+  const babyBodyAsset = babyChild ? assets.find((a) => a.id === babyChild.body) || null : null;
+  const babyWearing =
+    babyChild && drivingSel
+      ? testDriveGaitFor(selRecord, selBodyAsset, { kind: drivingSel.kind, mood: drivingSel.mood })
+      : null;
+  const babyTile = babyChild ? creatureTile(babyChild, babyBodyAsset) : null;
+  const babySvgOf = (id) => (babyTile && id === babyTile.id ? babyTile.svg : stageSvgOf(id));
 
   if (!asset && assetId) return null; // a named shape that is not in the pool: nothing to open (the empty lab has no name)
   const points = asset ? (isOwn ? own : autoAttachPoints(asset.svg)) : [];
@@ -621,7 +645,7 @@ export function WetLab({ assetId, onClose }) {
                 />
               ) : selRecord ? (
                 <>
-                  <div style={{ display: 'flex', justifyContent: 'center' }}>
+                  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', gap: 8 }}>
                     <CreatureMiniature
                       subject={{ kind: 'record', record: selRecord, bodyAsset: selBodyAsset }}
                       stageIds={partIds}
@@ -635,6 +659,24 @@ export function WetLab({ assetId, onClose }) {
                           : null
                       }
                     />
+                    {babyChild && (
+                      <div
+                        data-testid="test-drive-baby"
+                        data-baby-id={babyChild.id}
+                        title={`${babyChild.id} — the baby ${selRecord.id} would have, wearing its gait; previewed, never banked`}
+                      >
+                        <CreatureMiniature
+                          subject={{ kind: 'record', record: babyChild, bodyAsset: babyBodyAsset }}
+                          stageIds={partIds}
+                          overlay={labOverlay}
+                          seed={seed}
+                          svgOf={babySvgOf}
+                          size={Math.round(232 * TEST_DRIVE_BABY_SCALE)}
+                          testId="test-drive-baby-miniature"
+                          testDrive={{ kind: drivingSel.kind, mood: drivingSel.mood, wearing: babyWearing }}
+                        />
+                      </div>
+                    )}
                   </div>
                   <TestDriveRow
                     recordId={selRecord.id}
@@ -648,12 +690,30 @@ export function WetLab({ assetId, onClose }) {
                               kind,
                               // issue 2343 — the mood rides a gait switch; a fresh drive starts as bred
                               mood: d && d.id === selRecord.id ? d.mood : TEST_DRIVE_DEFAULT_MOOD,
+                              // issue 2344 — the baby's picks ride a gait switch too; a fresh drive starts with none
+                              baby: d && d.id === selRecord.id ? d.baby || [] : [],
                             }
                           : null,
                       )
                     }
                     onMood={(mood) => setTestDrive((d) => (d && d.id === selRecord.id ? { ...d, mood } : d))}
                   />
+                  {drivingSel && (
+                    <TestDriveBabyRow
+                      recordId={selRecord.id}
+                      choices={testDriveBabyChoices(allRecords, selRecord.id)}
+                      picks={babyPicks}
+                      baby={baby}
+                      onPick={(i, id) =>
+                        setTestDrive((d) => {
+                          if (!d || d.id !== selRecord.id) return d;
+                          const next = Array.from({ length: TEST_DRIVE_BABY_PICKS }, (_, k) => (d.baby || [])[k] || '');
+                          next[i] = id;
+                          return { ...d, baby: next };
+                        })
+                      }
+                    />
+                  )}
                   <div style={{ textAlign: 'center', fontSize: 11, color: 'var(--ink)', letterSpacing: '0.06em' }}>
                     <span style={caps}>{selRecord.id}</span> · <span style={caps}>{genText(selGen)}</span> ·{' '}
                     {lookName(selRecord.look)} · {voiceName(selRecord.voice)}
@@ -1615,6 +1675,59 @@ const moodTitle = (recordId, mood) =>
   mood === 'bred'
     ? `Play ${recordId} in its own mood — the DRIVE genes it was bred with`
     : `Play ${recordId} with its ${mood} drive pushed high — see what ${mood} does to the gait`;
+
+/**
+ * TEST DRIVE T3 (issue 2344) — the baby row, under the moods while the drive is on: two selects pick the bank creatures
+ * that make a trio with the card's creature (the house's parent picker), and a status line says what the preview shows.
+ * The baby itself is drawn beside the parent on the card. Copy is a draft, unsigned (Matt signs it at review).
+ */
+function TestDriveBabyRow({ recordId, choices, picks, baby, onPick }) {
+  const row = { display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' };
+  const enough = choices.length >= TEST_DRIVE_BABY_PICKS;
+  const note = !enough
+    ? `bank ${TEST_DRIVE_BABY_PICKS - choices.length} more ${
+        TEST_DRIVE_BABY_PICKS - choices.length === 1 ? 'creature' : 'creatures'
+      } to preview a baby`
+    : baby && baby.status === 'ok'
+      ? `baby ${baby.child.id} · previewed, never banked`
+      : baby && baby.status === 'refused'
+        ? "no baby — these three can't breed"
+        : 'pick two bank creatures to preview a baby';
+  return (
+    <div
+      data-testid="test-drive-baby-row"
+      style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center' }}
+    >
+      {enough && (
+        <div style={row} role="group" aria-label="test drive baby">
+          <span style={{ ...noteText, ...caps }}>baby with</span>
+          {picks.map((value, i) => (
+            <select
+              key={i}
+              aria-label={`Baby parent ${i + 2}`}
+              data-testid={`test-drive-baby-pick-${i + 1}`}
+              title={`Pick a bank creature to breed with ${recordId} — the baby is previewed, never banked`}
+              value={value}
+              onChange={(e) => onPick(i, e.target.value)}
+            >
+              <option value="">pick a creature</option>
+              {choices
+                .filter((r) => r.id === value || !picks.includes(r.id))
+                .map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.id}
+                  </option>
+                ))}
+            </select>
+          ))}
+        </div>
+      )}
+      <span style={noteText} role="status" aria-live="polite" data-testid="test-drive-baby-note">
+        {note}
+      </span>
+    </div>
+  );
+}
 
 /**
  * TEST DRIVE T1 (issue 2342) — the preview card's toggle and one button per Canon default gait (the pressed one is
