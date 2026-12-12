@@ -119,9 +119,10 @@ ok('composePattern stays INSIDE the vibe: moods, tempo, swing, intensity, bed ke
 
 ok('the set: grow OFF (default) picks exactly as before; grow ON picks from the crate too and composes', () => {
   // the default pick is choosePattern over BEATS — the same function, the same arguments as before #2389
+  // (#2709 adds only the stage's mood `leans`, which read nothing extra when no leanable kind stands — beatsLeans.selfcheck)
   const src = read('./setLive.js');
   assert.match(src, /grow = \(\) => false/);
-  assert.match(src, /else current = choosePattern\(\{ vibes, bpm, seed: getSeed\(\), slot: s \}\);/);
+  assert.match(src, /else current = choosePattern\(\{ vibes, bpm, seed: getSeed\(\), slot: s, leans \}\);/);
   for (let seed = 1; seed < 30; seed++) {
     const vibes = ['drive'];
     const def = choosePattern({ vibes, bpm: 124, seed, slot: 2 });

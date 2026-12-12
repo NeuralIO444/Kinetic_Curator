@@ -12,6 +12,7 @@ import { createSourceArbiter } from './sourceArbiter.mjs';
 import { getMusicalTime } from '../composition/clockLive.js';
 import { hashU01 } from '../engine/kernel/rng.js';
 import { setSetMagnitude } from './swayView.mjs';
+import { leanFor, moodVotes } from './beatsLeans.mjs';
 
 /** Which moods the room asks for (Davis's state), widest first. */
 const VIBES_FOR = Object.freeze({
@@ -31,15 +32,18 @@ const barOf = (t) => t.bar;
 
 /**
  * Choose a pattern: vibe match first, tempo fit second, seeded among the best so the same dish gives the same set.
+ * #2709: `leans` (beatsLeans.moodVotes of the standing stage) adds the ruled mood leans to each candidate's score —
+ * the same candidates, the same dice; absent or empty, the score is exactly what it was.
  * Pure (exported for the selfcheck).
  */
-export function choosePattern({ vibes, bpm, seed, slot, lib = BEATS }) {
+export function choosePattern({ vibes, bpm, seed, slot, lib = BEATS, leans = null }) {
   const want = Array.isArray(vibes) && vibes.length ? vibes : DEFAULT_VIBES;
   const score = (p) => {
     const vibe = Math.max(0, ...p.vibes.map((v) => (want.includes(v) ? 2 - want.indexOf(v) * 0.5 : 0)));
     const mid = (p.bpm[0] + p.bpm[1]) / 2;
     const fit = bpm >= p.bpm[0] && bpm <= p.bpm[1] ? 1 : Math.max(0, 1 - Math.abs(bpm - mid) / 60);
-    return vibe + fit;
+    const lean = leanFor(p.vibes, leans);
+    return lean > 0 ? vibe + fit + lean : vibe + fit;
   };
   const ranked = lib.map((p) => ({ p, s: score(p) })).sort((a, b) => b.s - a.s || (a.p.id < b.p.id ? -1 : 1));
   const top = ranked.filter((r) => r.s >= ranked[0].s - 0.5).slice(0, 4);
@@ -54,12 +58,23 @@ export function choosePattern({ vibes, bpm, seed, slot, lib = BEATS }) {
  * @param getRoom      () => { davis: 'FLOW' | ... | null, lois: 'AWAY' | ... | null }
  * @param getBand      () => 'relax' | 'normal' | 'tighten' | null
  * @param getSeed      () => the document seed
+ * @param getStage     () => the standing stage as TASTE reads it (contentFeatures.liveScene) — #2709: its kinds lean
+ *                     the pick by mood (beatsLeans). Absent, null or unreadable: no lean, the pick as before.
  * @param grow         () => boolean — #2389 (P9): her library grows (the crate joins the shelf and each pick is a
  *                     seeded variation inside its vibe). Off (the default, and whenever the band is off): BEATS only,
  *                     the exact pick as before.
  * @returns { feed(loopMs), stop() }
  */
-export function createSet({ getBpm, getIdleMs, getRealLevel, getRoom, getBand, getSeed, grow = () => false }) {
+export function createSet({
+  getBpm,
+  getIdleMs,
+  getRealLevel,
+  getRoom,
+  getBand,
+  getSeed,
+  grow = () => false,
+  getStage = () => null,
+}) {
   const arbiter = createSourceArbiter();
   let current = null;
   let slot = -1;
@@ -86,10 +101,20 @@ export function createSet({ getBpm, getIdleMs, getRealLevel, getRoom, getBand, g
       } catch {
         grown = false;
       }
+      let leans;
+      try {
+        leans = moodVotes(getStage()); // #2709: read only at the pick, from the standing stage; never written
+      } catch {
+        leans = null;
+      }
       if (grown) {
         const seed = getSeed();
-        current = composePattern(choosePattern({ vibes, bpm, seed, slot: s, lib: [...BEATS, ...BEAT_CRATE] }), seed, s);
-      } else current = choosePattern({ vibes, bpm, seed: getSeed(), slot: s });
+        current = composePattern(
+          choosePattern({ vibes, bpm, seed, slot: s, lib: [...BEATS, ...BEAT_CRATE], leans }),
+          seed,
+          s,
+        );
+      } else current = choosePattern({ vibes, bpm, seed: getSeed(), slot: s, leans });
     }
     const intensity = INTENSITY_FOR[getBand()] ?? INTENSITY_FOR.normal;
     const lv = playLevels(current, t.pos, { intensity });
