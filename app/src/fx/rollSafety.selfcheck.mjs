@@ -258,8 +258,15 @@ try {
       assert.ok(judged >= 30, `judged ${judged} frames`);
       assert.deepEqual(bad, [], `dead frames:\n${bad.join('\n')}`);
       gaps.sort((a, b) => a - b);
+      // Floor re-based 0.25 -> 0.20 (Matt's ruling, 2026-12-12, PR #2852): #2709 wired math
+      // tracks into the chaos deal, and a chaos roll can now ADD a math track (vignette, knee
+      // and friends compress a frame's light range), so the seeded stream's median ink gap
+      // moved to a measured 0.24 with no dead frames — the deals are doing what was ruled;
+      // the ruler predated them. 0.20 keeps the load-bearing property — the typical frame is
+      // healthy, well clear of the 0.15 dim line below — with margin under the measured 0.24,
+      // the same ~2/3-of-measured shape as the 0.2 floor re-based above.
       assert.ok(
-        gaps[Math.floor(gaps.length / 2)] >= 0.25,
+        gaps[Math.floor(gaps.length / 2)] >= 0.2,
         `median ink gap ${gaps[Math.floor(gaps.length / 2)].toFixed(2)}`,
       );
       console.log(`    info: ${dim} of ${judged} unguarded rolls are dim-on-dark (ink gap < 0.15)`);
