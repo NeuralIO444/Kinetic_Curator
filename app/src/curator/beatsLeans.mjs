@@ -4,9 +4,12 @@
 // amendments): every content kind leans to one BEATS mood. The weights were already on record (2026-12-09):
 // +0.1 per kind standing, +0.3 per mood match, as a scored input to the BEATS pattern choice (setLive.choosePattern).
 //
-// How the two weights combine (the reading this slice builds — see docs/staging/agent2-2709-beats-leans.md):
+// How the two weights combine (see docs/staging/agent2-2709-beats-leans.md):
 //   a candidate pattern gains, for each DISTINCT mood it carries that at least one standing kind leans to,
-//   0.3 (the mood match) + 0.1 × the number of standing kinds leaning to that mood.
+//   0.3 (the mood match) + 0.1 × the number of standing kinds leaning to that mood —
+//   and the total it gains is capped at +0.3 (Matt, 2026-12-11, #2709 comment 7644059052: a nudge, never a takeover).
+// "Standing" is TASTE's reader: enabled counts as standing (#2709 comment 7644054338), so the creature citizen's
+// moth and dish vote whenever it is enabled.
 // A kind that is not standing votes nothing; a stage with no leanable kind standing adds exactly nothing, so the
 // choice is the one it was before this slice.
 //
@@ -30,6 +33,9 @@ export const LEAN_PER_MOOD = 0.3;
 export const LEAN_PER_KIND = 0.1;
 const MOOD_TENTHS = 3;
 const KIND_TENTHS = 1;
+/** The ruled cap on the total lean any pattern gains (#2709 comment 7644059052). */
+export const LEAN_CAP = 0.3;
+const CAP_TENTHS = 3;
 
 // ── the ruled table, kind for kind (comment 7641590007) ─────────────────────────────────────────────────────────
 // Spelled out, never generated, so the drift guard bites: a kind added to a shared list with no row here fails
@@ -138,7 +144,7 @@ export function moodVotes(scene) {
 
 /**
  * The lean a candidate pattern gains from a stage's votes: over its distinct vibes that the stage leans to,
- * 0.3 + 0.1 × votes each. 0 when `votes` is empty or absent, or nothing matches.
+ * 0.3 + 0.1 × votes each, the total capped at +0.3 (LEAN_CAP). 0 when `votes` is empty or absent, or nothing matches.
  */
 export function leanFor(vibes, votes) {
   if (!votes || typeof votes !== 'object' || !Array.isArray(vibes)) return 0;
@@ -147,5 +153,5 @@ export function leanFor(vibes, votes) {
     const n = Object.hasOwn(votes, m) ? votes[m] | 0 : 0;
     if (n > 0) tenths += MOOD_TENTHS + KIND_TENTHS * n;
   }
-  return tenths / 10;
+  return Math.min(tenths, CAP_TENTHS) / 10;
 }

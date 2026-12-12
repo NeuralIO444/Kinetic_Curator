@@ -39,42 +39,50 @@ and never votes.)
 
 The suite holds a transcription of the ruling's text and asserts the code equals it, family by family.
 
-## How the two weights combine (a reading; please confirm)
+## How the two weights combine, and the cap
 
-The ruling fixes the numbers, not the formula. As built: **a candidate pattern gains, for each distinct mood it carries
-that at least one standing kind leans to, 0.3 + 0.1 × the number of standing kinds leaning to that mood.** A kind counts
-once however many tracks carry it. Worked examples: one calm kind standing gives a calm pattern +0.4; two calm kinds and
-one sparse give a calm/sparse pattern +0.5 + 0.4 = +0.9. There's no cap, since none is ruled. Five kinds of one mood
-add +0.8, which is a lot next to the room's vibe score (0–2) and tempo fit (0–1).
+As built: **a candidate pattern gains, for each distinct mood it carries that at least one standing kind leans to,
+0.3 + 0.1 × the number of standing kinds leaning to that mood, and the total it gains is capped at +0.3.** A kind counts
+once however many tracks carry it. The cap is `LEAN_CAP` in `beatsLeans.mjs`; the weights are unchanged.
 
-## Choices for Matt
+What the cap does in practice: one mood match is already 0.3 + 0.1 = 0.4, so **any matched pattern gains exactly
++0.3**, whatever and however much stands. The per-kind +0.1 never shows on its own. A pattern either leans (+0.3) or
+doesn't (0). Before the cap, six weird kinds gave a weird pattern +0.9; now it gets +0.3.
 
-1. **The default stage leans.** "Standing" is TASTE's reader, so the creature citizen counts as standing whenever the
-   pool allows it, and it's on by default (family both). A default stage therefore votes **calm 1 + lift 1** on every
-   pick. A stage picks exactly as before only when nothing leanable stands: citizen off, no effect, math or pattern
-   track, no WetLab tile. Measured at 120 BPM, 3,200 picks per room:
-   - The mix of choices moves by about one candidate. FLOW loses four-floor and gains shuffle, and stays drive-led.
-     SEEDLING/AWAY gain half-time and lose glitch. UGLY goes from glitch-only to tick/glitch/pulse. BLOOM is unchanged.
-   - Per seed, though, most picks land differently (FLOW 100%, UGLY 66%, STUCK 25%, BLOOM 0%). The dice are the same,
-     but they index a reordered top 4.
+## Rulings (formerly open questions)
 
-   If the citizen's allow-switch shouldn't count as "standing" for BEATS, that's a ruling. The code would then need a
-   different creature reader than TASTE's.
+1. **Lean cap. RULED by Matt 2026-12-11, #2709 comment 7644059052:** the total lean is capped at +0.3, "a nudge, never a
+   takeover". The per-kind and per-mood weights are unchanged. Built in this amendment.
+2. **Standing semantics. RULED by Matt 2026-12-11, #2709 comment 7644054338:** enabled counts as standing. The leans
+   keep TASTE's reader as built, so the moth and dish vote whenever the creature citizen is enabled (on by default), and
+   the default stage carries a constant calm + lift lean. Ember's alternative (vote only when actually dealt) was not
+   taken. No code change.
 
-2. The combination formula above.
+   Measured with the cap on the default stage (calm 1 + lift 1), 120 BPM, 3,200 picks per room:
+   - FLOW: same four patterns (drop, broken, four-floor, eighths) in a reshuffled order; 75% of seeds land differently.
+   - SEEDLING: glitch gives way to half-time; 100% of seeds land differently.
+   - STUCK: glitch gives way to half-time; 25% differ.
+   - UGLY: from glitch only to glitch/tick, about half each; 50% differ.
+   - BLOOM: unchanged.
+
+   The dice are the same throughout; they index a reordered top 4.
 
 ## Verified (all on the branch tree)
 
-- `beatsLeans.selfcheck`: **12 checks, green on 5 consecutive runs, identical output.** Covers:
+- `beatsLeans.selfcheck`: **13 checks, green on 5 consecutive runs, identical output** (after the cap amendment). Covers:
   - the table equals the ruling (42 rows, weights 0.1/0.3), and the drift guard finds nothing unmapped or extra
   - every table mood is one of the shelf's six, and the shelf's moods are exactly those six
   - standing reads: visible tracks, the citizen (on, family-narrowed, off), an assembled tile, a beast tile; hidden
     tracks vote nothing; one kind counts once
-  - the weight arithmetic
+  - the weight arithmetic with the cap: uncapped 0.4/0.5/0.9 all hold at 0.3, and no shelf pattern exceeds +0.3 even
+    with every kind standing
+  - **the cap:** a stage stacked with one mood (six weird kinds) adds exactly +0.3 to every weird pattern, not the
+    uncapped +0.9. Over the full grid it picks identically to a stage with one weird kind (10,368 picks). A mutation
+    check confirms this proof fails if the cap is removed.
   - **identity:** an empty stage picks exactly as today across 6 rooms × 6 tempos × 24 seeds × 6 slots × both shelves
     (10,368 picks)
-  - every leaned pick comes from the given shelf, and the leans tilt picks over time (weird picks 2,884 → 8,447 with
-    five weird kinds standing)
+  - every leaned pick comes from the given shelf, and the leans tilt picks over time (weird picks 2,884 → 4,605 with
+    five weird kinds standing, capped)
   - purity: a deep-frozen stage is read without change
   - **replay law, two ways:**
     - the pure pick: a JSON-recorded stage is re-read fresh, 5 independent runs over the full grid, identical
@@ -87,7 +95,11 @@ add +0.8, which is a lot next to the room's vibe score (0–2) and tempo fit (0�
   leanLive (7), paceLive (5), roundTable (14), roundWiring (5), curate, contentFeatures (10), canon content (9).
 - `npm run lint`: 0 errors (11 warnings; the 3 in App.jsx are identical on clean main). `npm run format:check`: clean.
   `npm run build`: green.
-- Full selfcheck sweep (continue-on-error manifest loop): **952 / 952 pass on the rebased branch.** See below.
+- Full selfcheck sweep (continue-on-error manifest loop): **952 / 952 pass on the rebased branch** before the cap
+  amendment; see below. The amendment changes only `beatsLeans.mjs` and its own suite.
+  The only other suites that reach that module (through `setLive.js`) are `setLive` and `beatSynth`; both were rerun.
+  After the amendment I also reran the new suite ×5, the other neighbours above plus `creatureKinds`, the manifest
+  regenerator (no diff), lint, format:check and build. All are green.
 
 ## Captures
 

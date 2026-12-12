@@ -10,6 +10,7 @@ import {
   BEATS_MOODS,
   LEAN_PER_KIND,
   LEAN_PER_MOOD,
+  LEAN_CAP,
   LEAN_FAMILY_VOCABS,
   unmappedKinds,
   moodOfKind,
@@ -57,6 +58,7 @@ ok('the table mirrors the ruling kind for kind: 42 kinds, five families, no row 
   assert.equal(total, 42);
   assert.equal(LEAN_PER_KIND, 0.1);
   assert.equal(LEAN_PER_MOOD, 0.3);
+  assert.equal(LEAN_CAP, 0.3, 'the cap ruled 2026-12-11 (comment 7644059052)');
 });
 
 ok('drift guard: every kind on the five shared lists has a row, and every row names a listed kind', () => {
@@ -107,14 +109,22 @@ ok(
   },
 );
 
-ok('the weights: per distinct matched mood 0.3 + 0.1 per standing kind leaning to it; nothing matched → 0', () => {
-  assert.equal(leanFor(['calm', 'sparse'], {}), 0);
-  assert.equal(leanFor(['calm', 'sparse'], null), 0);
-  assert.equal(leanFor(['drive'], { calm: 3 }), 0);
-  assert.equal(leanFor(['calm', 'sparse'], { calm: 2 }), 0.5);
-  assert.equal(leanFor(['calm', 'sparse'], { calm: 2, sparse: 1 }), 0.9);
-  assert.equal(leanFor(['calm', 'calm'], { calm: 1 }), 0.4, 'a mood a pattern names twice matches once');
-});
+ok(
+  'the weights: per distinct matched mood 0.3 + 0.1 per standing kind, the total capped at +0.3; nothing matched → 0',
+  () => {
+    assert.equal(leanFor(['calm', 'sparse'], {}), 0);
+    assert.equal(leanFor(['calm', 'sparse'], null), 0);
+    assert.equal(leanFor(['drive'], { calm: 3 }), 0);
+    // uncapped these would be 0.4, 0.5 and 0.9 — the cap holds every one at +0.3
+    assert.equal(leanFor(['calm'], { calm: 1 }), 0.3);
+    assert.equal(leanFor(['calm', 'sparse'], { calm: 2 }), 0.3);
+    assert.equal(leanFor(['calm', 'sparse'], { calm: 2, sparse: 1 }), 0.3);
+    assert.equal(leanFor(['calm', 'calm'], { calm: 1 }), 0.3, 'a mood a pattern names twice matches once');
+    // never above the cap, whatever stands
+    const all = Object.fromEntries(BEATS_MOODS.map((m) => [m, 19]));
+    for (const p of [...BEATS, ...BEAT_CRATE]) assert.ok(leanFor(p.vibes, all) <= LEAN_CAP);
+  },
+);
 
 // the grid the identity and replay proofs sweep: every room's vibes, tempos in and out of range, many seeds and slots
 const VIBE_SETS = [undefined, ['drive'], ['calm', 'sparse'], ['shift', 'weird'], ['sparse', 'calm'], ['lift', 'drive']];
@@ -127,6 +137,29 @@ const sweep = (fn) => {
     for (const vibes of VIBE_SETS)
       for (const bpm of BPMS) for (const seed of SEEDS) for (const slot of SLOTS) fn({ vibes, bpm, seed, slot, lib });
 };
+
+ok('the cap: a stage stacked with one mood (six weird kinds) adds exactly +0.3, not the uncapped +0.9', () => {
+  const stacked = stage([
+    fx('f', ['invert', 'solarize', 'rgbSplit', 'feedbackWarp']),
+    pattern('p', 'GLYPH'),
+    math('m', ['quantize']),
+  ]);
+  const votes = moodVotes(stacked);
+  assert.deepEqual({ ...votes }, { weird: 6 });
+  const weird = [...BEATS, ...BEAT_CRATE].filter((p) => p.vibes.includes('weird'));
+  assert.ok(weird.length > 0);
+  for (const p of weird) assert.equal(leanFor(p.vibes, votes), 0.3, `${p.id}: capped (uncapped would be 0.9)`);
+  // and in the pick itself: the stacked stage picks exactly as a stage with ONE weird kind standing. Uncapped those
+  // add +0.9 and +0.4 (different picks); capped, both add +0.3, so every pick over the grid agrees.
+  const one = moodVotes(stage([fx('f', ['invert'])]));
+  assert.deepEqual({ ...one }, { weird: 1 });
+  let count = 0;
+  sweep((a) => {
+    assert.equal(choosePattern({ ...a, leans: votes }), choosePattern({ ...a, leans: one }));
+    count++;
+  });
+  assert.ok(count > 10000);
+});
 
 ok(
   'a stage with no leanable kind standing picks exactly as today (every room, tempo, seed, slot, both shelves)',
