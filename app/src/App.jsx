@@ -77,6 +77,7 @@ import { startMindRoom, getMindRoom } from './curator/mindRoom.js'; // #1145: th
 import { startCanonBus } from './curator/canonBus.mjs'; // #2049: Canon records on the core buses
 import { isPlaybackActive, setPlaybackFrameTap, subscribePlayback } from './gl/playback.mjs'; // #1462: a take's decisions replay
 import { createSet } from './curator/setLive.js'; // #1475: her set
+import { liveScene } from './curator/contentFeatures.mjs'; // #2709: the standing stage, for her mood leans
 import { setSourceFeed, peekSourceFeed } from './gl/sourceFeed.mjs';
 import { startPace } from './curator/paceLive.js'; // #1460: the tempo ease
 import { startBreak } from './curator/breakLive.js'; // #2116: the assemble trigger
@@ -513,6 +514,7 @@ function AppInner() {
       getBand: () => getStressState().band,
       getSeed: () => useStore.getState().seed,
       grow: bandOn, // #2389: with the band on, her library grows (the crate + seeded variations); off, the set is unchanged
+      getStage: () => liveScene(useStore.getState()), // #2709: what stands on stage leans her pick by mood (beatsLeans)
     });
     // #2389 — her set, audible: OFF by default (DEV flag), and even on it waits for a user gesture; synthesized from the
     // pattern the set plays, it yields the moment live audio is on. Output only: it writes nothing back.
