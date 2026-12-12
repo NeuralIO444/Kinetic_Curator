@@ -143,3 +143,15 @@ untouched (the parser still refuses v3 — there is no legacy path). Result: 177
 sha256 0ad7ddd7…; the migrated file is deep-equal to the v3 fixture apart from the version
 field — all 16 checkpoint hashes byte-identical, recorded inputs unchanged — and the gate
 verifies them against the current resolver.
+
+**#2168 checkpoint refresh (2026-12-11, Matt's ruling 6 on #2168: the new look rewrites old takes;
+the dish conversion ordered the same day, issue comment 7638842029):** the dish creature became
+pure rig — its slime discs (the rim/body/gloss trio and the eye) retired, one dealt stage part
+riding each disc. This take hosts a dish creature, so every checkpoint that draws it rehashes.
+The rig's physics is untouched (engine/dishRig.selfcheck.mjs pins the disc bodies to the
+pre-conversion hashes). Checkpoint-only refresh via `scripts/refreshFixtureCheckpoints.mjs
+--write`: sha256 42ea7667… → 2b4dd051… (17761 → 17755 bytes); deep diff = 15 of 16 checkpoint
+hashes changed (checkpoint 0 stands — frame 0 precedes any creature draw), recorded inputs
+byte-identical, nothing else (nonCheckpointDiffs []). Control: the same tool on the clean tree
+(main 4a28fd3, the change stashed) reports originalVerifies true and an identical outSha — nothing
+to refresh; the branch refresh is deterministic (the tool's two-run check).

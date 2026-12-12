@@ -129,7 +129,7 @@ for (const [id, want] of Object.entries(PINNED_COST)) {
   assert.equal(ENGRAVE_SEAM_REL, 0.55);
 }
 
-// 3. F2's landed contract, pinned deliberately: every dish item's accent is the palette ink,
+// 3. F2's landed contract, pinned deliberately (restated by #2168: the accent is now the outfit's partner swatch, not the ink): every dish item's accent is the palette ink,
 //    never its own colour — the split that lets a disc's interior art (drawn in the asset's
 //    accent slot) show against the disc's swatch fill (STAGING-REPORT.md, fork F2, landed).
 {
@@ -157,14 +157,17 @@ for (const [id, want] of Object.entries(PINNED_COST)) {
   }
   const items = e[0].items.filter((i) => i._creature);
   assert.ok(items.length > 0, 'the dish creature drew');
+  // #2168 (Matt, 2026-11-13 ruling 2; built 2026-12-11) — the slime discs and their ink accent are retired: the
+  // dish creature's parts are dealt and wear the stage-colour law (the rig moth's figureInkFamily outfit), so the
+  // accent is the outfit's partner swatch, not the ink. F2's purpose stands and stays pinned: the accent is split
+  // from the fill, so a dealt part's detail renders.
   assert.ok(
-    items.every((i) => i.accent === PAL.ink),
-    'dish items: accent === palette ink (the F2 split)',
+    items.every((i) => PAL.swatches.includes(i.accent)),
+    'dish parts: accent is a palette swatch (the stage-colour law)',
   );
-  const discs = items.filter((i) => !i.key.endsWith(':eye')); // the eye is ink on ink by design, before and after
   assert.ok(
-    discs.length > 0 && discs.every((i) => i.accent !== i.color),
-    'dish discs: accent split from colour, so disc detail renders',
+    items.every((i) => i.accent !== i.color),
+    'dish parts: accent split from colour, so part detail renders',
   );
 }
 

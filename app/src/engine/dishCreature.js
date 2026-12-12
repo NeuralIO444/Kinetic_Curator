@@ -44,8 +44,24 @@
 // `dishTraits` are read ONCE when the creature is born — body scales the disc radii the compound is
 // declared from, swatch shifts the palette ranks the slime wears. A trait that changes mid-life
 // changes nothing: the stamp is the animal.
+//
+// #2168 — THE DISH CREATURE BECOMES PURE RIG (Matt, 2026-11-13 rulings 2, 3, 5, 6; the conversion ordered
+// 2026-12-11, knowing CULTURE takeover 1 (#2828) retires this path later). The physics stays and IS the rig:
+// the disc chain, the limbs, the solver, the lag — all exactly as above, now invisible. The slime skin is
+// gone (the rim/body/gloss trio and the eye): every visible part is DEALT FROM THE STAGE by Davis's role deal
+// (engine/creatureRig.js dealPart / dealBodyPart, the moth's #2585 deal) and rides its disc rigidly, its
+// "up" along the link that carries it. The head disc wears a head-fit part; the spine discs are the body,
+// dealt as one body-fit chain (related parts down the trunk, never one shape repeated while the pile
+// allows); each limb is its own chain. The pile is the top layer's own placed shapes (the creature
+// expansion's pile rule); an empty stage deals from the pilot disc, so a dish creature alone still appears.
+// Colour is the STAGE-colour law (#2568 figureInkFamily: body darkest, head the accent, limbs the mid tone),
+// replacing the slime's vividness ranks; the band's material still plumps / starves the parts and dries
+// their colour toward the ink. The Governor's rungs stand on the rig (dishRigShed). Ruling 6: no gate —
+// a recorded take replays its physics exactly and draws the rig creature.
 import { solveDishLinks } from './dishLinks.mjs';
 import { hoverPose, groundTreatment, normalizeTraits } from './creature.js';
+import { dealPart, dealBodyPart, davisFitOf, figureInkFamily } from './creatureRig.js'; // #2168 — the deal + the stage-colour law
+import { mothRigShed } from './mothRig.mjs'; // #2168 — the Governor's rung read (input-only, shared with the moth)
 import { creaturePose } from './creaturePose.js';
 import { attachPointsFor } from './autoAttach.js';
 import { hashU01 } from './kernel/rng.js';
@@ -149,8 +165,66 @@ export const DISH_CREATURE = Object.freeze({
   limbDamp: 0.88, // velocity kept per frame by a limb disc (a little whip behind the root)
   limbMass: 0.6, // a limb disc in the solve: lighter than a body disc, it is carried
   dryMix: 0.45, // slice 4: at full wither (pose dim 0.5), the slime's colour dries this far toward the ink
-  coreMatte: 0.35, // slice 4: the gloss core's alpha floor factor — a withered slime goes matte, never fully dull
+  coreMatte: 0.35, // slice 4 (retired by #2168 with the slime gloss core; kept so the record shape holds)
 });
+
+/**
+ * #2168 — the rig's dress. A dealt part's box spans its disc's diameter × `partFill` (the slime body drew at the
+ * diameter; the dealt mark sits on the same footprint). The rungs: 'trimmed' sheds each limb's discs from
+ * `trimDepth` down, 'frozen' sheds the limbs (head + body stand), 'collapsed' is the head alone.
+ */
+export const DISH_RIG = Object.freeze({
+  partFill: 1.15, // a dealt mark is not round: a touch over the diameter so the parts still read as one body
+  trimDepth: 3, // 'trimmed': limb discs at this depth and below shed (5-disc limbs keep root, mid)
+  pilot: 'org_blob_01', // the empty-stage pile of one (the old disc asset): never a wardrobe on a real stage
+});
+
+// #2168 — the role-deal fit lookup, memoized module-wide (the moth's #2585 perf fix): a pure function of the id.
+const dishFitBase = davisFitOf(new Map());
+const dishFitCache = new Map();
+const dishFitOf = (id) => {
+  let v = dishFitCache.get(id);
+  if (v === undefined) {
+    v = dishFitBase(id);
+    dishFitCache.set(id, v);
+  }
+  return v;
+};
+
+/** #2168 — the Governor's rung for the dish rig this frame: the moth's read of the input (full/trimmed/frozen/collapsed). */
+export const dishRigShed = (input) => mothRigShed(input);
+
+/**
+ * #2168 — the creature's dealt outfit: one part id per disc (head, the spine as one body chain, each limb a
+ * chain), a pure function of (seed, pin, pile, limb count). Exported for the suite.
+ */
+export function dealDishOutfit(pile, seed, pinIndex, limbCount) {
+  const hand = `d${pinIndex}`;
+  const roleDeal = { fitOf: dishFitOf };
+  const head = dealPart(pile, seed, hand, { role: 'head', id: 'h', len: 0 }, null, 0, roleDeal);
+  // the spine is the BODY: a body-fit chain — each depth its own draw, never repeating up the trunk while the pile allows
+  const body = DISH_CREATURE.bodyR.map((_, k) => dealBodyChain(pile, seed, hand, k));
+  const limbs = [];
+  for (let j = 0; j < limbCount; j++) {
+    const chain = [];
+    for (let k = 0; k < DISH_LIMB_RADII.length; k++)
+      chain.push(dealPart(pile, seed, hand, { role: 'limb', chain: j, id: `${j}.${k}`, len: 0 }, null, k, roleDeal));
+    limbs.push(chain);
+  }
+  return { head, body, limbs };
+}
+
+/** Down the spine: depth 0 is dealBodyPart's own pick; each deeper disc re-draws by body fit, skipping what the trunk already wears. */
+function dealBodyChain(pile, seed, hand, depth) {
+  const worn = [];
+  let pick = null;
+  for (let d = 0; d <= depth; d++) {
+    const left = pile.length > d ? pile.filter((id) => !worn.includes(id)) : pile;
+    pick = dealBodyPart(left, seed, `${hand}|s${d}`, dishFitOf);
+    worn.push(pick);
+  }
+  return pick;
+}
 
 /** One limb's disc radii, root first (slice 3). */
 export const DISH_LIMB_RADII = DISH_CREATURE.limbR;
@@ -190,21 +264,6 @@ export function dishCompoundLinks() {
 }
 
 const easeOut = (t) => 1 - (1 - t) * (1 - t) * (1 - t);
-
-/** How colourful a #rrggbb is: max channel minus min channel. Anything else reads 0. (The moth's rule.) */
-function chroma(hex) {
-  const m = /^#([0-9a-f]{6})$/i.exec(String(hex));
-  if (!m) return 0;
-  const v = parseInt(m[1], 16);
-  return Math.max((v >> 16) & 255, (v >> 8) & 255, v & 255) - Math.min((v >> 16) & 255, (v >> 8) & 255, v & 255);
-}
-
-/** Scale a #rrggbb toward black (f < 1) or white (f > 1 mixes up): the slime's shades, derived, never picked. */
-function shade(hex, f) {
-  const c = hexToRgb255(hex);
-  const m = (v) => Math.round(f <= 1 ? v * f : v + (255 - v) * (f - 1));
-  return rgb255ToHex([m(c[0]), m(c[1]), m(c[2])]);
-}
 
 /** Mix two #rrggbb colours, t of the second (slice 4: the slime drying toward the ink as the band dims). */
 function mixHex(a, b, t) {
@@ -334,8 +393,9 @@ function birthState(seed, pinIndex, pin, limbDirs, sig, rawTraits, rawGenome = n
  */
 /**
  * #2327 (the shared piece cap) — an upper bound on the items createDishCreatureBuilder().append adds for this input:
- * per live hosted pin, the rim/body/core trio on every disc plus the head's eye, and the trio on every limb disc of
- * every limb the host asset's L anchors grow. A pure function of the input and the pool; never below the real count.
+ * per live hosted pin, one dealt part per disc (#2168: the slime trio and the eye are retired) — every body disc
+ * and every limb disc the host asset's L anchors grow. A pure function of the input and the pool; never below the
+ * real count.
  */
 export function dishCreatureItemBound(input, pool) {
   const pins = input && input.dishPins;
@@ -349,7 +409,7 @@ export function dishCreatureItemBound(input, pool) {
   }
   if (!live) return 0;
   const limbs = dishLimbDirs(pool, input.assetAttach).length;
-  return live * (N_DISCS * 3 + 1 + limbs * LIMB_N * 3);
+  return live * (N_DISCS + limbs * LIMB_N);
 }
 
 export function dishLimbDirs(pool, assetAttach) {
@@ -431,6 +491,7 @@ export function createDishCreatureBuilder() {
   const states = []; // per pin: birthState() | null
   let frameBodies = []; // the last appended frame's discs, per pin: [{ x, y, r, head }] | null
   let frame = 0; // slice 4 — the builder's own frame count (the pose's time), like the moth's: every append counts
+  const outfitCache = new Map(); // #2168 — dealt outfits by (seed, pin, pile signature, limb count): the deal is pure, a standing stage is dealt once
 
   const growthOf = (st, k) => {
     const t = (st.age - k * DISH_CREATURE.stagger) / DISH_CREATURE.growFrames;
@@ -464,22 +525,22 @@ export function createDishCreatureBuilder() {
       const pal = top.palette || {};
       const swatches = pal.swatches || [];
       const ink = typeof pal.ink === 'string' ? pal.ink : '#101418';
-      const ranked = swatches
-        .map((c, n) => ({ c, n }))
-        .sort((a, b) => chroma(b.c) - chroma(a.c) || a.n - b.n)
-        .map((e) => e.c);
-      const pick = (r) => ranked[Math.min(ranked.length - 1, Math.max(0, r))] || ink;
-      // Slime's colours, all from the palette (the 4x4x4 discipline: no ad-hoc picks): the head wears the
-      // most vivid swatch, the spine the next rank down; shades are derived from those two, never chosen.
-      // (Slice 4: each pin's ranks shift by its birth-stamped swatch trait — the picks happen per pin.)
-      // Slice 4 — the frame's material, from the band's pose: bodyScale plumps or starves the drawn
-      // discs, dim dries the slime (colour toward the ink, the gloss core matte). No band on the input:
-      // no pose, the neutral material — the stage is byte-identical to the pre-slice animal.
+      const bg = typeof pal.bg === 'string' ? pal.bg : '#000000';
+      // #2168 — DAVIS'S DEAL: the pile is the stage's own placed shapes on this layer (the marks the resolver
+      // just placed — moths and other creatures excluded — distinct and sorted: the creature expansion's pile
+      // rule). An empty layer deals from the pilot disc, so a dish creature alone on an empty stage appears.
+      const stagePile = [
+        ...new Set(top.items.filter((it) => it && !it._creature && it.assetId).map((it) => String(it.assetId))),
+      ].sort();
+      const pile = stagePile.length ? stagePile : [DISH_RIG.pilot];
+      const pileSig = pile.join(',');
+      const shed = dishRigShed(input); // #2168 — the Governor's rung on the rig
+      // Slice 4 — the frame's material, from the band's pose: bodyScale plumps or starves the dealt parts,
+      // dim dries their colour toward the ink. No band on the input: no pose, the neutral material.
       const pose = creaturePose({ band: input.band, stress: input.smoothed, frame: myFrame });
       const matScale = pose ? pose.bodyScale : 1;
       const matDim = pose ? pose.dim : 1;
       const dryT = (1 - matDim) * DISH_CREATURE.dryMix;
-      const coreAlpha = Math.round(100 * (DISH_CREATURE.coreMatte + (1 - DISH_CREATURE.coreMatte) * matDim));
       const motion = input.reducedMotion || typeof motionFor !== 'function' ? null : motionFor(top);
       const ground = typeof groundFor === 'function' ? groundFor(top) : null;
       // Slice 3: the host asset's L anchors for this frame. A change in the set rebirths the creature,
@@ -516,8 +577,21 @@ export function createDishCreatureBuilder() {
           st = birthState(input.seed, i, pin, limbDirs, limbSig, input.dishTraits && input.dishTraits[i], rawGenome);
           states[i] = st;
         }
-        const headBase = pick(st.swatch);
-        const bodyBase = pick(st.swatch + 1);
+        // #2168 — the STAGE-colour law (#2568's figure law, as the moth wears it): a coherent swatch family
+        // from this layer's palette by the creature's own seed (pin + birth-stamped swatch trait); no palette
+        // swatches: every role wears the ink.
+        const outfit = figureInkFamily('dish', `d${i}:${st.swatch}`, { swatches, bg }) || {
+          body: ink,
+          head: ink,
+          limb: ink,
+        };
+        const dealKey = `${input.seed}|${i}|${pileSig}|${st.limbDirs.length}`;
+        let dealt = outfitCache.get(dealKey);
+        if (!dealt) {
+          dealt = dealDishOutfit(pile, input.seed, i, st.limbDirs.length);
+          if (outfitCache.size > 128) outfitCache.clear();
+          outfitCache.set(dealKey, dealt);
+        }
         st.age += 1;
         const sys = st.sys;
         // Born discs are alive for the solver; unborn ones wait at the head, weightless to the gate.
@@ -639,108 +713,84 @@ export function createDishCreatureBuilder() {
         let turn = ((target - st.headingDeg + 540) % 360) - 180;
         st.headingDeg += turn * 0.18;
         if (facingOn) st.alignment = flowW > 0 ? Math.cos(((st.headingDeg - flowDeg) * Math.PI) / 180) : 0; // the dot product
-        const headRad = (st.headingDeg * Math.PI) / 180;
-        // DRAW: three items a disc — a deepened underlay (the wet rim), the body, a bright core (the gloss) —
-        // plus the head's eye. All _creature, so the animal never feeds the crowd that formed it.
-        // #1735 — an ALife creature wears its chemistry on top of the band's material; a hatching one is dim, eyes shut.
+        // DRAW (#2168): one DEALT part per disc, riding it rigidly — its box the disc's diameter × the fill,
+        // its "up" along the link that carries it (the head's along its heading). The physics is the rig and
+        // stays unseen; nothing of the creature's own is drawn. All _creature, so the animal never feeds the
+        // crowd that formed it. #1735 — an ALife creature wears its chemistry on top of the band's material.
         let pinScale = matScale;
         let pinDryT = dryT;
-        let pinCore = coreAlpha;
-        const hatching = !!pol && st.age <= HATCH_FRAMES;
         if (pol) {
           const cm = materialFor(st.chem);
-          const d = matDim * cm.dim * (hatching ? 0.7 : 1);
+          const d = matDim * cm.dim * (pol && st.age <= HATCH_FRAMES ? 0.7 : 1);
           pinScale = matScale * cm.bodyScale;
           pinDryT = (1 - d) * DISH_CREATURE.dryMix;
-          pinCore = Math.round(100 * (DISH_CREATURE.coreMatte + (1 - DISH_CREATURE.coreMatte) * d));
         }
         const mine = [];
         const discs = [];
-        for (let k = 0; k < N_DISCS; k++) {
+        const part = (sIdx, r, g, rot, assetId, role, key) => {
+          const [wet, accent] = gt.recolor(
+            role === 'head' ? outfit.head : role === 'limb' ? outfit.limb : outfit.body,
+            role === 'body' ? outfit.head : outfit.body, // the moth's pairing: head/body, limb/body, body/head
+          );
+          const s = ((2 * r * DISH_RIG.partFill) / 100) * g * hover.scale * pinScale;
+          mine.push({
+            x: sys.x[sIdx],
+            y: sys.y[sIdx],
+            scale: s,
+            scaleY: s,
+            rotation: rot + 90,
+            alpha: 100,
+            assetId,
+            color: mixHex(wet, ink, pinDryT), // slice 4: the band dries the part's colour toward the ink
+            accent,
+            key,
+            zTier: 0,
+            seedOffset: 0,
+            glass: false,
+            _creature: true,
+          });
+        };
+        // the limbs draw first (under the body), as in the creature expansion; 'frozen' and 'collapsed' shed them
+        if (shed !== 'frozen' && shed !== 'collapsed') {
+          for (let j = 0; j < st.limbDirs.length; j++) {
+            for (let k = 0; k < LIMB_N; k++) {
+              const p = st.grown[j] * LIMB_N - k;
+              if (p <= 0) continue;
+              if (shed === 'trimmed' && k >= DISH_RIG.trimDepth) continue;
+              const sIdx = N_DISCS + j * LIMB_N + k;
+              const px = k === 0 ? sys.x[0] : sys.x[sIdx - 1];
+              const py = k === 0 ? sys.y[0] : sys.y[sIdx - 1];
+              const rot = (Math.atan2(sys.y[sIdx] - py, sys.x[sIdx] - px) * 180) / Math.PI;
+              part(
+                sIdx,
+                st.limbRadii[k],
+                easeOut(Math.min(1, p)),
+                rot,
+                dealt.limbs[j][k],
+                'limb',
+                `dish:${i}:limb${j}:${k}`,
+              );
+            }
+          }
+        }
+        // the body, tail first so the head sits on top; 'collapsed' is the head alone
+        for (let k = N_DISCS - 1; k >= 0; k--) {
           const g = growthOf(st, k);
-          discs.push({ x: sys.x[k], y: sys.y[k], r: st.radii[k], head: k === 0 });
           if (g <= 0) continue;
-          const base = k === 0 ? headBase : bodyBase;
-          const [wet] = gt.recolor(base, ink);
-          const color = mixHex(wet, ink, pinDryT); // slice 4: the band dries the slime toward the ink
-          const s = ((2 * st.radii[k]) / 100) * g * hover.scale * pinScale;
+          if (k > 0 && shed === 'collapsed') continue;
           const rot =
             k === 0 ? st.headingDeg : (Math.atan2(sys.y[k] - sys.y[k - 1], sys.x[k] - sys.x[k - 1]) * 180) / Math.PI;
-          const put = (scaleMul, col, alpha, tag, ox = 0, oy = 0) =>
-            mine.push({
-              x: sys.x[k] + ox,
-              y: sys.y[k] + oy,
-              scale: s * scaleMul,
-              scaleY: s * scaleMul,
-              rotation: rot,
-              alpha,
-              assetId: DISH_CREATURE.asset,
-              color: col,
-              accent: ink,
-              key: `dish:${i}:${k}:${tag}`,
-              zTier: 0,
-              seedOffset: 0,
-              glass: false,
-              _creature: true,
-            });
-          put(1.14, shade(color, 0.55), 96, 'rim');
-          put(1, color, 98, 'body');
-          put(0.52, shade(color, 1.5), pinCore, 'core', -st.radii[k] * 0.16 * g, -st.radii[k] * 0.16 * g);
-          if (k === 0 && !hatching) {
-            mine.push({
-              x: sys.x[0] + Math.cos(headRad) * st.radii[0] * 0.38 * g,
-              y: sys.y[0] + Math.sin(headRad) * st.radii[0] * 0.38 * g,
-              scale: s * 0.17,
-              scaleY: s * 0.17,
-              rotation: 0,
-              alpha: 100,
-              assetId: DISH_CREATURE.asset,
-              color: ink,
-              accent: ink,
-              key: `dish:${i}:0:eye`,
-              zTier: 0,
-              seedOffset: 0,
-              glass: false,
-              _creature: true,
-            });
-          }
+          part(
+            k,
+            st.radii[k],
+            g,
+            rot,
+            k === 0 ? dealt.head : dealt.body[k - 1],
+            k === 0 ? 'head' : 'body',
+            `dish:${i}:${k}`,
+          );
         }
-        // Slice 3 — DRAW the limbs: the same slime trio per disc (rim, body, gloss core), smaller and
-        // wearing the spine's colour rank. A disc draws once growth has crossed its band, easing out.
-        for (let j = 0; j < st.limbDirs.length; j++) {
-          const [lwet] = gt.recolor(bodyBase, ink);
-          const lcolor = mixHex(lwet, ink, pinDryT);
-          for (let k = 0; k < LIMB_N; k++) {
-            const p = st.grown[j] * LIMB_N - k;
-            if (p <= 0) continue;
-            const sIdx = N_DISCS + j * LIMB_N + k;
-            const g = easeOut(Math.min(1, p));
-            const s = ((2 * st.limbRadii[k]) / 100) * g * hover.scale * pinScale;
-            const px = k === 0 ? sys.x[0] : sys.x[sIdx - 1];
-            const py = k === 0 ? sys.y[0] : sys.y[sIdx - 1];
-            const rot = (Math.atan2(sys.y[sIdx] - py, sys.x[sIdx] - px) * 180) / Math.PI;
-            const put = (scaleMul, col, alpha, tag, ox = 0, oy = 0) =>
-              mine.push({
-                x: sys.x[sIdx] + ox,
-                y: sys.y[sIdx] + oy,
-                scale: s * scaleMul,
-                scaleY: s * scaleMul,
-                rotation: rot,
-                alpha,
-                assetId: DISH_CREATURE.asset,
-                color: col,
-                accent: ink,
-                key: `dish:${i}:limb${j}:${k}:${tag}`,
-                zTier: 0,
-                seedOffset: 0,
-                glass: false,
-                _creature: true,
-              });
-            put(1.14, shade(lcolor, 0.55), 96, 'rim');
-            put(1, lcolor, 98, 'body');
-            put(0.52, shade(lcolor, 1.5), pinCore, 'core', -st.limbRadii[k] * 0.16 * g, -st.limbRadii[k] * 0.16 * g);
-          }
-        }
+        for (let k = 0; k < N_DISCS; k++) discs.push({ x: sys.x[k], y: sys.y[k], r: st.radii[k], head: k === 0 });
         if (facingOn) discs[0].facing = st.alignment; // #1732 — the head's alignment with the flow, for the suite and a debugger
         if (pol) discs[0].mode = MODES[st.mode];
         frameBodies[i] = discs;

@@ -102,9 +102,11 @@ ok('with creatures on stage the cap holds: construct pieces + creature items nev
   const none = run({ frames: 10 });
   assert.ok(none[9].pieces > 0 && none[9].moth === 0, 'no creatures: the constructs deal as pieces');
   // #2168 — full = the largest pin count whose combined creature BOUND still fits the cap: with the
-  // 15-item rig moth, 132 moths + one hosted dish creature (bound 16 in this fixture) = 1996 ≤ 2000;
-  // one more pin and the population's own bound overshoots the cap before any construct deals.
-  const full = Math.floor((HIER_GLOBAL_BUDGET - 16) / MOTH_ITEMS_MAX) + 1;
+  // 15-item rig moth, 133 moths + one hosted dish creature (bound 5 in this fixture: the rig dish creature
+  // draws one dealt part per disc — the slime's 16 retired with it) = 2000 ≤ 2000; one more pin and the
+  // population's own bound overshoots the cap before any construct deals.
+  const DISH_BOUND = 5;
+  const full = Math.floor((HIER_GLOBAL_BUDGET - DISH_BOUND) / MOTH_ITEMS_MAX) + 1;
   for (const pins of [4, full - 2, full - 1, full]) {
     const rows = run({ pins, hosted: 1, limbs: 2, frames: 60 });
     for (const r of rows) {

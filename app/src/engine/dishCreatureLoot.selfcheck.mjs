@@ -105,8 +105,10 @@ const sig = (r) => JSON.stringify(r.e[0].items) + JSON.stringify(r.b.lastBodies(
   const toward = (over) => {
     const r = run(300, over);
     const h = r.b.lastBodies()[0][0];
-    const eye = r.e[0].items.find((i) => i.key === 'dish:0:0:eye');
-    return Math.cos(Math.atan2(eye.y - h.y, eye.x - h.x) - Math.atan2(350 - h.y, 990 - h.x));
+    // #2168 — the eye is retired with the slime: the head's dealt part carries the heading (its "up" = heading + 90)
+    const head = r.e[0].items.find((i) => i.key === 'dish:0:0');
+    const heading = ((head.rotation - 90) * Math.PI) / 180;
+    return Math.cos(heading - Math.atan2(350 - h.y, 990 - h.x));
   };
   const attr = { x: 990, y: 350 };
   assert.ok(
@@ -121,14 +123,26 @@ const alife =
   (keeps = () => 0) =>
   (f) => ({ creatureAlife: true, creatureFacing: true, dishGenomes: [G, null], creatureKeeps: keeps(f) });
 {
-  // hatching: dreaming (no eye) through HATCH_FRAMES, resting; then it opens its eyes and behaves
+  // hatching: dreaming through HATCH_FRAMES, resting, its dealt parts dimmed toward the ink; then it wakes and
+  // behaves. #2168 — the eye is retired with the slime (nothing of the creature's own is drawn), so waking reads
+  // as the parts' colour coming back up from the ink.
+  const inkDist = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    const m = parseInt(PAL.ink.slice(1), 16);
+    return Math.hypot(
+      ((n >> 16) & 255) - ((m >> 16) & 255),
+      ((n >> 8) & 255) - ((m >> 8) & 255),
+      (n & 255) - (m & 255),
+    );
+  };
+  const headColor = (r) => r.e[0].items.find((i) => i.key === 'dish:0:0').color;
   const early = run(HATCH_FRAMES - 10, alife());
-  assert.ok(!early.e[0].items.some((i) => i.key === 'dish:0:0:eye'), 'a hatching creature draws no eye');
-  assert.equal(early.b.lastBodies()[0][0].mode, 'rest', 'and rests');
+  assert.ok(!early.e[0].items.some((i) => /:eye$/.test(i.key)), 'no eye is ever drawn (#2168)');
+  assert.equal(early.b.lastBodies()[0][0].mode, 'rest', 'a hatching creature rests');
   const later = run(HATCH_FRAMES + 40, alife());
   assert.ok(
-    later.e[0].items.some((i) => i.key === 'dish:0:0:eye'),
-    'after hatching it opens its eyes',
+    inkDist(headColor(early)) < inkDist(headColor(later)),
+    'hatching dims the parts toward the ink; after hatching the colour comes back',
   );
   // the newborn already knows its instincts; records are per pin, round-trip, null where no genome
   const recs = later.b.getCreatureRecords();
@@ -145,7 +159,11 @@ const alife =
     ASSETS,
     motionFor(HATCH_FRAMES + 40),
   );
-  assert.ok(!e[0].items.some((i) => i.key === 'dish:0:0:eye'), 'a new genome is born again');
+  assert.equal(
+    e[0].items.filter((i) => i.key && i.key.startsWith('dish:0:')).length,
+    1,
+    'a new genome is born again (the head alone, re-sprouting)',
+  );
 }
 {
   // keeps consolidate: a keep serial that rises folds short-term into long-term weights (LTW moves)
