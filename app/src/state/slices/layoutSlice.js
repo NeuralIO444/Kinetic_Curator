@@ -99,6 +99,8 @@ import { castForChapter, clampLookCast } from '../../data/castChapter.js'; // Ca
 import { loopClock } from '../../gl/loopClock.js';
 import { isTapeFull } from '../tapeBudget.js';
 import { rollPatternLayers } from '../../pattern/patternRoll.js'; // PATTERN is part of the KIN and CURATOR systems
+import { rollMathLayers } from '../../fx/mathRoll.mjs'; // #2709: MATH tracks are dealt too (deal freely, 2026-12-09)
+import { rollCreatureFamily } from '../../curator/creatureFamilyRoll.mjs'; // #2709: a set creature family may be re-dealt
 import { getDirector } from '../../curator/director.js'; // #1145: the room scales the candidate count
 import { getPhase, PHASE_REFINE } from '../../curator/phase.js'; // #1144: refine mutates around what landed
 import { mutateKey, DEFAULT_SPREAD } from '../../curator/refineMutate.js';
@@ -2058,6 +2060,14 @@ export const createLayoutSlice = (set) => ({
         rngForIndex(state.seed, CH.curate, press + 0x10000, state.seedOffsets),
         { owner: state.poemDoctrine === 'greiman' ? 'greiman' : null }, // #2385 P5: a standing HYBRID owns GLYPH and TIDES
       );
+      // #2709 — MATH tracks are curated too, on their own seeded stream (press + 0x40000): a standing
+      // track's chain is dealt fresh from the shared op list. CURATOR never adds one — adding is the
+      // chaos roll's, under the deal-freely ruling's one-per-roll cap.
+      const mat = rollMathLayers(
+        pat.layers,
+        'curate',
+        rngForIndex(state.seed, CH.curate, press + 0x40000, state.seedOffsets),
+      );
       // #1365 Q2 — REFINE varies colour gently around the palette that was kept: a fresh small hue + warmth deal from
       // the ANCHOR on every press (never a walk), on the colour channel keyed by (seed, press #), locked swatches held.
       // Same store update as the layout pick, so one press is still one undo step. Explore never touches it here.
@@ -2158,8 +2168,8 @@ export const createLayoutSlice = (set) => ({
         }
       }
       return {
-        ...(pat.changed ? pushToUndo(state, true, UNDO_KIND_LAYERS) : pushToUndo(state, true)),
-        ...(pat.changed ? { layers: pat.layers } : {}),
+        ...(pat.changed || mat.changed ? pushToUndo(state, true, UNDO_KIND_LAYERS) : pushToUndo(state, true)),
+        ...(pat.changed || mat.changed ? { layers: mat.changed ? mat.layers : pat.layers } : {}),
         ...colour,
         // #1857 — the advanced funnel commits with the press that advanced it (one undo step, like
         // everything else this press does). No settled board, no field: the press leaves the
@@ -2296,6 +2306,19 @@ export const createLayoutSlice = (set) => ({
         owner: state.poemDoctrine === 'greiman' ? 'greiman' : null, // #2385 P5: a standing HYBRID owns GLYPH and TIDES
       }).layers;
 
+      // #2709 — MATH tracks are dealt too, from their own stream off this roll's seed (deal freely,
+      // Matt's ruling 2026-12-09): a standing track's chain is dealt fresh, and on some rolls one is
+      // added when none stands (fx/mathRoll.mjs holds the chance and the caps).
+      layers = rollMathLayers(layers, 'chaos', mkRng((seed ^ 0x27d4eb2f) >>> 0 || 1), {
+        canAdd: !isTapeFull({ ...state, layers }),
+        makeId: () => `mt-${seed.toString(36)}`,
+      }).layers;
+
+      // #2709 — the creature citizen's family, when the artist set one, is re-dealt with the pool
+      // (its own stream off the roll's seed). Enablement is never written here: creatures are never
+      // turned on by a roll.
+      const fam = rollCreatureFamily(state, mkRng((seed ^ 0x85ebca6b) >>> 0 || 1));
+
       // #1918 ruling 1 — every KINETIC press re-deals the poem (HOLD passes it by).
       // #2006 — the roll commits a fresh seed and pool in this same commit, so
       // the shadow review measures the landing under the commit's own seed and
@@ -2327,6 +2350,7 @@ export const createLayoutSlice = (set) => ({
         fieldGateRefusal: poem.fieldGateRefusal,
         fieldReview: poem.fieldReview,
         enabledAssets: deal.enabledAssets || finalEnabled,
+        ...(fam ? { assetOptions: fam.assetOptions } : {}),
         stageDealPress: deal.stageDealPress,
         ...(deal.constructRecords ? { constructRecords: deal.constructRecords } : {}),
         ...(deal.stageBirths ? { stageBirths: deal.stageBirths } : {}),
@@ -2366,14 +2390,31 @@ export const createLayoutSlice = (set) => ({
       // PATTERN tracks are structure too: a new tessellation of the same kind (what the retired RULES pass dealt).
       // The entry is a whole-document one when a track moved, an edit one otherwise.
       const pat = rollPatternLayers(state.layers, 'rules', mkRng(die(0x7fffffff) || 1));
+      // #2709 — MATH tracks are structure too: the standing chain's settings are re-stepped (the
+      // rules deal in fx/mathRoll.mjs). Adding is the chaos roll's alone. The stream is a pure
+      // function of (seed, stageDealPress) — the #2037 birth-die pattern — so it consumes none of
+      // this pass's dice: the poem landing and the stage deal below draw exactly what they drew
+      // before this wiring.
+      const mat = rollMathLayers(
+        pat.layers,
+        'rules',
+        mkRng(((state.seed ^ 0x3c6ef372) + Math.imul(state.stageDealPress + 1, 0x9e3779b9)) >>> 0 || 1),
+      );
+      // #2709 — the creature citizen's family, when the artist set one, is re-dealt with the pool
+      // this pass deals. Enablement is never written here. Same stream law as the math deal above.
+      const fam = rollCreatureFamily(
+        state,
+        mkRng(((state.seed ^ 0xda3e7b19) + Math.imul(state.stageDealPress + 1, 0x9e3779b9)) >>> 0 || 1),
+      );
       // #2006 — the flip commits the chapter's pool in this same commit; the
       // shadow review measures the landing in that pool, not the standing one.
       const poem = landPoem(state, r.layoutParams, {
         buildEnabledAssets: Object.keys(r.enabledAssets).length ? r.enabledAssets : state.enabledAssets,
       }); // #1918 ruling 1 — the press re-deals the poem
       const next = {
-        ...(pat.changed ? pushToUndo(state, true, UNDO_KIND_LAYERS) : pushToUndo(state, true)),
-        ...(pat.changed ? { layers: pat.layers } : {}),
+        ...(pat.changed || mat.changed ? pushToUndo(state, true, UNDO_KIND_LAYERS) : pushToUndo(state, true)),
+        ...(pat.changed || mat.changed ? { layers: mat.changed ? mat.layers : pat.layers } : {}),
+        ...(fam ? { assetOptions: fam.assetOptions } : {}),
         layoutParams: poem.layoutParams,
         poemDeal: poem.poemDeal,
         fieldGateRefusal: poem.fieldGateRefusal,
@@ -2444,6 +2485,15 @@ export const createLayoutSlice = (set) => ({
             ambient: 0.2 + dieRng() * 0.5,
           })
         : state.light;
+      // #2709 — MATH tracks breathe with the weather too: the standing chain's settings drift a
+      // little (the weather deal in fx/mathRoll.mjs). The stream is a pure function of (seed,
+      // kineticBirthPress) — the #2037 birth-die pattern — so it consumes none of this pass's
+      // dice: the round and the poem landing below draw exactly what they drew before this wiring.
+      const mat = rollMathLayers(
+        pat.layers,
+        'weather',
+        mkRng(((state.seed ^ 0x51ed270b) + Math.imul(state.kineticBirthPress + 1, 0x9e3779b9)) >>> 0 || 1),
+      );
       // #1856 — the deal is complete, so the table sits in this same update (runRound): open, LOIS's
       // slot, his spend (D2: kill, redeal from the chapter deck minus the killed look) or his pass,
       // and the automatic settle (D4). A kill's redeal overrides the layout and pool below.
@@ -2472,8 +2522,8 @@ export const createLayoutSlice = (set) => ({
       // LOIS spent, else the standing pool this pass holds).
       const birth = landBirth(state, round.enabledAssets ?? state.enabledAssets);
       return {
-        ...(pat.changed ? pushToUndo(state, true, UNDO_KIND_LAYERS) : pushToUndo(state, true)),
-        ...(pat.changed ? { layers: pat.layers } : {}),
+        ...(pat.changed || mat.changed ? pushToUndo(state, true, UNDO_KIND_LAYERS) : pushToUndo(state, true)),
+        ...(pat.changed || mat.changed ? { layers: mat.changed ? mat.layers : pat.layers } : {}),
         light,
         layoutParams: poem.layoutParams,
         poemDeal: poem.poemDeal,

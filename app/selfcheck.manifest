@@ -359,6 +359,7 @@ node src/fx/stipple.selfcheck.mjs
 node src/fx/gradientMap.selfcheck.mjs
 node src/fx/slicer.selfcheck.mjs
 node src/fx/mathFilters.selfcheck.mjs
+node src/fx/mathRoll.selfcheck.mjs
 node src/fx/rollSafety.selfcheck.mjs
 node src/fx/rollGuard.selfcheck.mjs
 node src/fx/wetCeiling.selfcheck.mjs
@@ -539,6 +540,7 @@ node src/engine/creatureChem.selfcheck.mjs
 node src/engine/creaturePolicy.selfcheck.mjs
 node src/engine/creatureDream.selfcheck.mjs
 node src/curator/creatureBreeding.selfcheck.mjs
+node src/curator/creatureFamilyRoll.selfcheck.mjs
 node src/engine/dishCreatureLoot.selfcheck.mjs
 node src/engine/dishRig.selfcheck.mjs
 node src/engine/skeleton.selfcheck.mjs
