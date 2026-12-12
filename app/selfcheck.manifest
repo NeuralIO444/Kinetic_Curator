@@ -839,6 +839,7 @@ node src/state/chapterWalk.selfcheck.mjs
 node src/state/roundTable.selfcheck.mjs
 node src/curator/loisCut.selfcheck.mjs
 node src/state/roundWiring.selfcheck.mjs
+node src/state/cutRank.selfcheck.mjs
 node src/state/chapterNarrow.selfcheck.mjs
 node src/state/chapterNarrowWiring.selfcheck.mjs
 node src/state/fieldDeal.selfcheck.mjs

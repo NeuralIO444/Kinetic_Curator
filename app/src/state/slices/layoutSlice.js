@@ -85,6 +85,7 @@ import { shownHeat } from '../../panels/layout/kineticHeat.mjs'; // #2452: the r
 import { scopeDecks, sanitizeScope, CURATED_SETS, SCOPE_CYCLE } from '../kineticScope.mjs'; // #1772: the START pill is the ceiling
 import { dealLanding, chapterScopeDeck, effectiveChapterScope } from '../chapterWalk.mjs'; // #1855: the landing
 import { openRound, openJudgement, passCut, spendCut, settle, absorbWarmTap, closeRound } from '../roundTable.mjs'; // #1856: the round (BOOK S3)
+import { rankedCutLook } from '../cutRank.mjs'; // #2362 slice B — the ranker binding at the cut (null below the earn-in bar)
 import { judgeDeal } from '../../curator/loisCut.mjs'; // #1856: LOIS judges the round's deal
 import { reviewLanding, reviewExemption } from '../../curator/fieldReview.mjs'; // #2006 slice 1: the shadow review of a landed poem
 import { pickRevisionDecision, FIELD_REVISION_KNOBS } from '../../curator/fieldRevision.mjs'; // #2151: the standing poem's critical pass
@@ -276,9 +277,17 @@ function runRound(state, r) {
       scopeDeck = chapterScopeDeck(landing.chapterId, scope, { records });
       pool = scopeDeck.looks.filter((l) => l.id !== lookId);
     }
+    // #2362 slice B — the ranker binding at the cut (shape 1, Matt's ruling 2026-12-11):
+    // with LOIS's adjust head earned in, the cut enumerates its candidate re-deals and
+    // deals the one carrying the head's top-ranked move (state/cutRank.mjs). Below the
+    // earn-in bar rankedCutLook returns null before generating anything — no extra die
+    // is drawn and the pick below is today's single draw, byte for byte.
+    const ranked = pool.length
+      ? rankedCutLook(getTaste(), { state, dealtParams: r.layoutParams, pool, deck: scopeDeck })
+      : null;
     const redeal = pool.length
       ? lookPass({ ...state, layoutParams: r.layoutParams }, dieRng, {
-          looks: pool,
+          looks: ranked ? [ranked.look] : pool,
           pool: scopeDeck.poolKind,
           sets: scopeDeck.sets,
           records: scopeDeck.records,
