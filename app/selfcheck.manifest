@@ -731,6 +731,7 @@ node src/curator/rhythmSection.selfcheck.mjs
 node src/curator/beatPlayer.selfcheck.mjs
 node src/curator/sourceArbiter.selfcheck.mjs
 node src/curator/setLive.selfcheck.mjs
+node src/curator/beatsLeans.selfcheck.mjs
 node src/gl/routesStartEmpty.selfcheck.mjs
 node src/hooks/motionMeterTap.selfcheck.mjs
 node src/curator/clockRecord.selfcheck.mjs
