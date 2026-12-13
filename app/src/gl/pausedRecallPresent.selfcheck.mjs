@@ -128,9 +128,10 @@ const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..
     );
   });
   ok('the slowRender clock rollback does not double-roll a paused fall-through', () => {
+    // TL1.4 (#2735): frozenOf / advMs — the same wrapper and rollback, now relax-aware
     assert.match(
       src,
-      /if \(!paused\) \{\s*\n\s*if \(getState\(\)\.slowRender\) \{\s*\n\s*loopTimeMs -= clampedDtMs;/,
+      /if \(!paused\) \{\s*\n\s*if \(frozenOf\(getState\(\)\)\) \{\s*\n\s*loopTimeMs -= advMs;/,
       'the #823 rollback must sit inside a !paused wrapper so a paused still is not rolled back twice',
     );
   });
