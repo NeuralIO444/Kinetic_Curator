@@ -70,6 +70,18 @@ let _fx = null;
 let _fy = null;
 
 /**
+ * teamLab TL1.3 (#2734) — the world swarm's params under a motion law: the standing params with the law's culture-swarm
+ * speed ceiling (speed.cultureSwarm). Under v0 (or no law) this IS CULTURE_SWARM_PARAMS (8.0 is the v0 row), the same
+ * frozen object, so a v0 world steps exactly as before.
+ */
+export function cultureSwarmParamsFor(law) {
+  const cap = law && law.speed ? law.speed.cultureSwarm : CULTURE_SWARM_PARAMS.maxSpeed;
+  return cap === CULTURE_SWARM_PARAMS.maxSpeed
+    ? CULTURE_SWARM_PARAMS
+    : Object.freeze({ ...CULTURE_SWARM_PARAMS, maxSpeed: cap });
+}
+
+/**
  * One swarm step over a body table { count, alive, x, y, vx, vy, mass } (the world's
  * table shape; extra columns are ignored). Dead bodies (alive 0) neither exert nor
  * feel forces and integrate nothing — the #167 law from particles.js. Advances

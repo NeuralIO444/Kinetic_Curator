@@ -15,6 +15,7 @@
 // MOD-steered layers are covered by the force seam. An organism layer is not (its behaviour set has to move together). Anything else is skipped
 // and counted, never half-simulated.
 import { createGpuSwarm, SWARM_CORE_CLOUD, ATTRACTOR_GAIN } from './swarmSim.mjs';
+import { lawFor } from '../engine/motionLaw.mjs'; // teamLab TL1.3 (#2734)
 import { hashBase, CH } from '../engine/kernel/rng.js';
 import { isOrganismMode } from '../data/layout-modes.js';
 import { dishCurrentsFor, ATTRACTOR_DRIFT_SPEED, attractorDriftSign } from '../engine/dishCurrents.mjs';
@@ -63,6 +64,9 @@ export function swarmIneligibleReason(system, lp, ctx, { organisms = false } = {
   return null;
 }
 
+/** teamLab TL1.3 (#2734) — the GPU swarm's speed ceiling under a law table (absent = v0: SWARM_CORE_CLOUD's own 8.0). */
+const lawSwarmMax = (law) => (law && law.speed ? law.speed.swarm : lawFor(0).speed.swarm);
+
 /** The core params the kernel takes for this layer's step — the same mapping the parity selfcheck pins. */
 export function swarmCoreParams(lp, ctx, system) {
   const off = (axis) =>
@@ -82,6 +86,8 @@ export function swarmCoreParams(lp, ctx, system) {
   const attCur = inDish ? dishCurrentsFor((lp.gravityWells ?? 1) * Math.abs(seekMul)) : null;
   return {
     ...SWARM_CORE_CLOUD,
+    // teamLab TL1.3 (#2734): the kernel's speed cap (u_maxSpeed) is the frame's law (speed.swarm); no law named = v0, today's 8.0
+    maxSpeed: lawSwarmMax(ctx.law),
     sepW: 1.8 * mul('sep'),
     aliW: 1.0 * mul('ali'),
     cohW: (lp.swarmCohesion ?? 1.5) * mul('coh'),
@@ -122,6 +128,7 @@ export function organismCoreParams(c, fallbackNoiseSeed) {
   const base = hashBase(c.seed >>> 0, CH.dyn);
   return {
     ...SWARM_CORE_CLOUD,
+    maxSpeed: lawSwarmMax(c.law), // teamLab TL1.3 (#2734): the same law particles.js stepped under
     sepR: c.sepRadius,
     aliR: c.aliRadius,
     cohR: c.cohRadius,

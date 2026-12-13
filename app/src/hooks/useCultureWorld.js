@@ -1,3 +1,4 @@
+import { LIVE_MOTION_LAW } from '../engine/motionLaw.mjs';
 import { useEffect, useRef } from 'react';
 import { useStore } from '../state/store.js';
 import {
@@ -47,7 +48,7 @@ export function runCultureShell(on, seed, host) {
     setStandingCultureWorld(null);
     return undefined;
   }
-  const world = createCultureWorld({ seed });
+  const world = createCultureWorld({ seed, motionLaw: LIVE_MOTION_LAW }); // teamLab TL1.3 (#2734): the live dish steps under the live law
   castCultureTake(world, CULTURE_TAKE_SHEET);
   onWorld(world);
   setStandingCultureWorld(world);
