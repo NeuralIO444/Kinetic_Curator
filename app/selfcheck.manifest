@@ -419,6 +419,7 @@ node src/gl/wetFeed.selfcheck.mjs
 node src/gl/wetFrame.selfcheck.mjs
 node src/gl/wetLook.selfcheck.mjs
 node src/gl/wetSoak.selfcheck.mjs
+node src/gl/overlapMode.selfcheck.mjs
 node src/gl/wetWarmup.selfcheck.mjs
 node src/gl/squash.selfcheck.mjs
 node src/gl/audioRoutes.selfcheck.mjs
