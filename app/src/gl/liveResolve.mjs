@@ -90,6 +90,13 @@ import { dishPigmentShed } from './sceneContract.js'; // #1412: the tier-2 shed 
 import { blendItems, planMorph, planMorphByKey, matchItems } from '../engine/kernel/itemMorph.mjs';
 import { sanitizeFieldForm, fieldFormInkBBox, reviewAdjustedForm } from '../poets/fieldForm.js'; // #2006 slice 3 — the review morph's janky pose; slice 4 — the adjusted form's room zone
 import { morphEase } from './paletteMix.mjs';
+import {
+  LIVE_MOTION_LAW,
+  isMotionLawVersion,
+  lawFor,
+  lawMixSeconds,
+  lawSqueezedSeconds,
+} from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733): the transition floors
 import { readMeterBandLevels } from '../hooks/audioMeterTap.js'; // #720 — default audio drive for DLA/Eden growth
 import { ensureAggregate, GrowthHooks } from '../engine/kernel/sample/growth.js'; // #793 — biology regrow
 import { assessAggregate, decideLifecycle, recordLifecycleState } from '../biology/lifecycle.js';
@@ -547,7 +554,11 @@ export function setLiveWetSampler(fn) {
   liveWetSampler = typeof fn === 'function' ? fn : null;
 }
 
-export function createLiveResolver() {
+export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
+  // teamLab TL1.2 (#2733, R9) — the motion law this resolver runs: the live law by default (the loop's resolver), the
+  // take's stamped law for a replay (verifyPerformance). A frame may name its own law (input.motionLaw: playback of a
+  // take on the live resolver), which wins for that frame. lawFor refuses an unknown version here, at construction.
+  const resolverLaw = lawFor(motionLaw);
   const placementCaches = new Map();
   const swarmState = new Map();
   const feedLive = createFeedLive(CANVAS_W, CANVAS_H);
@@ -2094,7 +2105,12 @@ export function createLiveResolver() {
     // effects always see true simulated positions, never a blended
     // in-transition frame; only the final presented item list is swapped.
     const nowMs = input.loopTimeMs ?? 0;
-    const mixSeconds = Math.max(0, Number(input.mixSeconds) || 0);
+    // teamLab TL1.2 (#2733) — the motion law floors the transition. Under v1 a MIX never plays shorter than
+    // max(1 beat, 0.75 s) (input.beatMs is the BEAT clock's beat, stamped by the loop), so MIX 0, a fast BEAT and a
+    // SHUFFLE (seed rides the morph sig, #471) all dissolve instead of cutting. Under v0 lawMixSeconds is today's
+    // Math.max(0, mixSeconds) exactly, so a v0 take replays byte-identical.
+    const law = isMotionLawVersion(input.motionLaw) ? lawFor(input.motionLaw) : resolverLaw;
+    const mixSeconds = lawMixSeconds(law, input.mixSeconds, input.beatMs);
     for (const e of content) {
       const prevShown = lastShown.get(e.id);
       if (prevShown && prevShown.sig !== e.morphSig && mixSeconds > 0) {
@@ -2106,15 +2122,17 @@ export function createLiveResolver() {
         // cost O(n^2) and flipped near-tied pairs mid-flight — items
         // darted across their group instead of gliding one straight line.
         // #951: rapid clicks accelerate — each retarget of an in-flight
-        // transition squeezes the new duration (x0.65, floored at one
-        // beat), so mashing chips rushes the choreography forward but it
+        // transition squeezes the new duration (x0.65, floored at half the
+        // MIX), so mashing chips rushes the choreography forward but it
         // always glides, never hard-cuts.
+        // teamLab TL1.2 (#2733) — the squeeze factor and its relative floor are the law's rows (v0 and v1 alike), and
+        // v1 adds an absolute floor: a mashed transition never plays shorter than squeezeFloorBeats (one beat).
         const inFlight = morphState.get(e.id);
-        const squeeze = inFlight ? Math.max(0.5, (inFlight.squeeze || 1) * 0.65) : 1;
+        const squeeze = inFlight ? Math.max(law.squeeze.floor, (inFlight.squeeze || 1) * law.squeeze.factor) : 1;
         morphState.set(e.id, {
           fromItems: prevShown.items,
           startMs: nowMs,
-          dur: mixSeconds * squeeze,
+          dur: lawSqueezedSeconds(law, mixSeconds, squeeze, input.beatMs),
           squeeze,
           // #564 — the director's stagger is seeded off the layer seed, so a
           // given seed always replays the same wave across the canvas.

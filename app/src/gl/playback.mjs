@@ -12,6 +12,7 @@
 //     (homes, formed, limbs, traits, scaleMul) ride the recorded inputs exactly as they did live
 import { replayInputs } from '../engine/kernel/replay/inputLog.js';
 import { checkPerformance } from './performanceFile.mjs';
+import { checkMotionLawStamp } from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733): a take plays under its own law
 import { sanitizeWorld } from '../data/world.js'; // #2104: a take's recorded world, stood back up in step 4
 import { checkRouteRecord, routesAt } from './routeRecord.mjs';
 import { checkGestureRecord, frozenAt } from './gestureRecord.mjs';
@@ -83,7 +84,11 @@ export function startPlayback(perf) {
   // this): it stands on the stage while the take plays. A take with no stamp was recorded
   // world-less and plays world-less (null), never under a leftover live world.
   const world = sanitizeWorld(p.world);
-  active = { perf: p, frames, index: 0, ended: false, pendingSeek: 0, routes, gestures, gNext: 0, world };
+  // teamLab TL1.2 (#2733, R9) — the motion law the take was recorded under (absent = v0). The loop's resolver runs the
+  // live law; every played frame names the take's own (input.motionLaw wins for that frame), so a v0 take played on a
+  // v1 build moves exactly as it did, and a v1 take keeps its floors. checkPerformance already refused a bad stamp.
+  const motionLaw = checkMotionLawStamp(p.motionLaw);
+  active = { perf: p, frames, index: 0, ended: false, pendingSeek: 0, routes, gestures, gNext: 0, world, motionLaw };
   if (gestures) {
     emit(Events.ACCUM_GESTURE, { action: 'freeze', value: frozenAt(gestures, 0) }, { cause: 'playback' });
   }
@@ -159,7 +164,7 @@ export function playbackStep(liveInput) {
   let rewind = false;
   if (a.pendingSeek !== null) {
     rewind = true;
-    catchUp = a.frames.slice(0, a.pendingSeek);
+    catchUp = a.frames.slice(0, a.pendingSeek).map((f) => ({ ...f, motionLaw: a.motionLaw })); // TL1.2: under the take's law
     a.pendingSeek = null;
   }
   const held = !!(liveInput && liveInput.slowRender); // the loop's own pause / shed: hold the cursor and the picture
@@ -178,7 +183,8 @@ export function playbackStep(liveInput) {
   // #2104 step 4 — a take recorded since worlds ride the resolve input carries its world per
   // frame (a landing mid-take replays exactly); an older stamped take's frames carry none,
   // so the stamp fills in. The recorded frame object is never mutated.
-  const input = base.world !== undefined ? base : { ...base, world: a.world };
+  const withWorld = base.world !== undefined ? base : { ...base, world: a.world };
+  const input = { ...withWorld, motionLaw: a.motionLaw }; // teamLab TL1.2 (#2733): the take's law, per frame
   if (!held) {
     if (a.index < a.frames.length - 1) {
       a.index += 1;

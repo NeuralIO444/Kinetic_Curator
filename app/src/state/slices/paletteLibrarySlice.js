@@ -3,7 +3,7 @@
 import { getCatalogPalette, normalizeHex } from '../../data/palettes.js';
 import { noteSessionOnly } from '../sessionOnly.mjs';
 import { validWeights } from '../../data/swatchWeights.js';
-import { sanitizeMixSeconds, MIX_DEFAULT } from '../../gl/paletteMix.mjs';
+import { lawStoredMixSeconds, MIX_DEFAULT } from '../../gl/paletteMix.mjs';
 
 export const USER_PALETTES_KEY = 'kc:user-palettes:v1';
 
@@ -62,7 +62,8 @@ export const createPaletteLibrarySlice = (set, get) => ({
   userPalettes: readStored(),
   paletteMixSeconds: MIX_DEFAULT,
 
-  setPaletteMixSeconds: (v) => set({ paletteMixSeconds: sanitizeMixSeconds(v) }),
+  // teamLab TL1.2 (#2733) — floored at the motion law's shortest transition for the current BEAT (v1: max(1 beat, 0.75 s))
+  setPaletteMixSeconds: (v) => set((st) => ({ paletteMixSeconds: lawStoredMixSeconds(v, st.beatBpm) })),
 
   saveUserPalette: (name) =>
     set((state) => {

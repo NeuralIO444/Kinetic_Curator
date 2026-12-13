@@ -18,6 +18,8 @@
  * paletteMix.selfcheck.mjs.
  */
 
+import { LIVE_MOTION_LAW, lawFor, mixFloorSecondsFor } from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733)
+
 export const MIX_MIN = 0;
 export const MIX_MAX = 8;
 export const MIX_DEFAULT = 2;
@@ -27,6 +29,17 @@ export function sanitizeMixSeconds(v) {
   const n = Number(v);
   if (!Number.isFinite(n)) return MIX_DEFAULT;
   return Math.min(MIX_MAX, Math.max(MIX_MIN, n));
+}
+
+/**
+ * teamLab TL1.2 (#2733) — a MIX value as the store keeps it under the motion law: sanitized to 0–8 s, then floored at
+ * the law's shortest transition, max(1 beat, 0.75 s) under v1 (the BEAT clock's tempo sets the beat). The setters
+ * (the MIX action, the BEAT clock) store this; the resolver floors again at play, so a value set before the law, or
+ * a voice MIX, can never cut either. Under v0 the floor is 0 and this is sanitizeMixSeconds exactly.
+ */
+export function lawStoredMixSeconds(v, beatBpm, law = lawFor(LIVE_MOTION_LAW)) {
+  const bpm = Number(beatBpm);
+  return Math.max(sanitizeMixSeconds(v), mixFloorSecondsFor(law, bpm > 0 ? 60000 / bpm : null));
 }
 
 /**

@@ -147,7 +147,7 @@ await ok('C2 the stated core fields are exactly the key universe the recorder it
     r.onOutput({});
     return Object.keys(r.finish());
   };
-  const plain = finishKeys({});
+  const plain = finishKeys({ motionLaw: 0 }); // TL1.2 (#2733): a law-v0 baseline (the live law is v1, which stamps)
   const world = finishKeys({ world: HOUSE_WORLD });
   const law = finishKeys({ motionLaw: MOTION_LAW_VERSION }); // teamLab TL1.1 (#2732) — the motion-law stamp
   assert.ok(
