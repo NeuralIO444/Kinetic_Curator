@@ -857,6 +857,9 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         davis: typeof doc.davisMood === 'string' ? doc.davisMood : null, // #1949 — Davis's live state
         // #1867 — the beast's travelling home. `beastRoam: false` (or window.__KC_BEAST_ROAM_OFF = true) walks it in place;
         // an object overrides the ruled tuning (turnGain, holdMin/holdMax, …); window.__KC_BEAST_ROAM tunes the live app
+        // teamLab TL1.3 (#2734) — the law the beast roams under (engine/creatureRig.js caps its crank rate and turn gain).
+        // The live loop's doc names none, so the stage gets the live law; a pinned golden names v0.
+        motionLaw: doc.motionLaw,
         beastRoam:
           doc.beastRoam === false || globalThis.__KC_BEAST_ROAM_OFF === true
             ? false

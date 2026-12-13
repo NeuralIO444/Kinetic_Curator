@@ -31,6 +31,9 @@ import {
   BEAM_ID,
 } from './beastRig.js';
 import { roamAt, sanitizeRoam } from './beastRoam.js'; // #1867 — the travelling home
+import { lawRoamOpt } from './beastRoamLaw.mjs'; // teamLab TL1.3 (#2734)
+import { LIVE_MOTION_LAW, lawFor } from './motionLaw.mjs'; // teamLab TL1.3 (#2734)
+const LIVE_LAW = lawFor(LIVE_MOTION_LAW);
 import { traceMarks } from './beastTrace.js'; // #1868 S5b — the dish writing
 import { COMPOSITION_PRESETS } from '../data/presets.js'; // #2568 slice 1 — the LOOK deck the figure gate validates against
 import { libraryTraits } from '../data/assetDescriptor.js'; // the baked traits of the library
@@ -870,6 +873,7 @@ function expandBeast(
     glow,
     phase,
     roamOpt,
+    roamLaw = LIVE_LAW,
     trace,
     poseFigureFn,
     motion,
@@ -882,7 +886,10 @@ function expandBeast(
   const linkage = { ...rig.linkage, phase: rig.linkage.phase + phase };
   // #1867 — the travelling home: the body advances by its own stance stroke and steers by differential crank phase
   // (engine/beastRoam.js). A frozen frame is home at rest; `roamOpt === false` is the A/B switch (S3b's walk in place).
-  const params = sanitizeRoam(roamOpt);
+  // teamLab TL1.3 (#2734): the motion law caps the roam's crank rate and turn gain (engine/beastRoamLaw.mjs). The beast is
+  // drawn from the scene contract, never replayed, so the stage hands the live law (expandCreatureInstances' motionLaw
+  // option; a pinned golden can name v0); an option the law doesn't bind comes back untouched.
+  const params = sanitizeRoam(lawRoamOpt(roamOpt, roamLaw));
   const spec = { seedKey: `${seed >>> 0}|${hand}|${it.key}`, stride: strideTileUnits(rig.linkage.measures), params };
   const roam = roamOpt === false ? null : roamAt(spec, frozen ? 0 : t);
   const crank = roam ? { a: roam.phaseA, b: roam.phaseB } : null;
@@ -1076,6 +1083,7 @@ export function expandCreatureInstances(
     pileOnly = null,
     beastRoam = null,
     beastTrace = null,
+    motionLaw = LIVE_MOTION_LAW, // teamLab TL1.3 (#2734): the law the beast roams under (the live stage: the live law)
     poseFigure = null,
     sourcePalette = null,
     pullField = null,
@@ -1204,6 +1212,7 @@ export function expandCreatureInstances(
           glow,
           phase,
           roamOpt: beastRoam,
+          roamLaw: lawFor(motionLaw), // TL1.3 (#2734)
           trace: beastTrace,
           poseFigureFn,
           motion: poseFigureFn

@@ -295,7 +295,9 @@ import {
   cultureSwarmHash,
   CULTURE_SWARM_WORLD_W,
   CULTURE_SWARM_WORLD_H,
+  cultureSwarmParamsFor,
 } from './cultureSwarm.mjs';
+import { lawFor } from './motionLaw.mjs'; // teamLab TL1.3 (#2734): the swarm's speed ceiling
 import { stepCultureSolver, createCultureStatics, createCultureLinks, cultureSolverHash } from './cultureSolver.mjs';
 import {
   createCultureFields,
@@ -461,13 +463,16 @@ export function cultureDishOn(holder) {
  *
  * @param {{ seed?: number }} opts
  */
-export function createCultureWorld({ seed = 0 } = {}) {
+export function createCultureWorld({ seed = 0, motionLaw = 0 } = {}) {
   const cap = CULTURE_BODY_CAP;
   const seedU = seed >>> 0;
   return {
     seed: seedU,
     backend: CULTURE_WORLD_BACKEND,
     simLaw: CULTURE_WORLD_SIM_LAW,
+    // teamLab TL1.3 (#2734) — the motion law the swarm steps under (speed.cultureSwarm). Written only when it is not v0,
+    // so a v0 world is exactly the object it was; lawFor refuses an unknown version here, at birth.
+    ...(lawFor(motionLaw).version !== 0 ? { motionLaw } : {}),
     /**
      * The dish fluid (Phase 1 K1): the Gray-Scott field the citizens will live in, born
      * seeded from the world seed alone (fluidSeedKey(seed, 0) — no wake, no magnets) and
@@ -636,7 +641,7 @@ export function stepCultureWorld(world) {
     // the performer's hand — the hand stays last among forces (the override).
     stepCultureCitizens(world.bodies, world.citizens, world.life.field, world.step);
     stepCultureHandCurrents(world.bodies, world.hand);
-    stepCultureSwarm(world.bodies);
+    stepCultureSwarm(world.bodies, cultureSwarmParamsFor(lawFor(world.motionLaw))); // TL1.3 (#2734): the world's law
     // One body across the seam (Phase 5A): the swarm wraps each disc alone;
     // a citizen's parts are brought to its anchor's side before the solver joins.
     rehomeCultureCitizens(world.bodies, world.citizens);

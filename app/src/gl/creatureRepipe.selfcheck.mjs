@@ -126,7 +126,9 @@ function goldenScenarios(extra = {}) {
   const bOver = overlayOf(beastTileRec);
   const bFit = davisFitOf(bOver);
   const run = (scene, over, opts) => {
-    const out = expandCreatureInstances(scene, over, { ...opts, ...extra });
+    // teamLab TL1.3 (#2734): these goldens are the pre-re-pipe code's expansions — law-v0 goldens (old goldens run at law
+    // v0): the beast roams under v0's crank rate and turn gain here; the v1 caps are motionCeilings.selfcheck's
+    const out = expandCreatureInstances(scene, over, { ...opts, motionLaw: 0, ...extra });
     assertFiniteDeep(out);
     return roundTrip(out);
   };
@@ -151,7 +153,8 @@ function goldenScenarios(extra = {}) {
 // (the deal cannot fire — Davis's palette is empty — so the hash pins the re-pipe alone) ──
 function contractScene() {
   const contract = buildSceneContract({
-    doc: { seed: 7, kinemeTime: 0.9, customAssets: [creatureTileRec, beastTileRec] },
+    // teamLab TL1.3 (#2734): a law-v0 golden — the beast in this contract roams under v0's crank rate and turn gain
+    doc: { seed: 7, kinemeTime: 0.9, customAssets: [creatureTileRec, beastTileRec], motionLaw: 0 },
     resolvedLayers: [
       {
         id: 'L',

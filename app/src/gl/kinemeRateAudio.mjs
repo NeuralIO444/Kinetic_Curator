@@ -17,6 +17,8 @@
 // 0 (no route in the table / default table) leaves the rate untouched, so
 // today's render is bit-identical.
 
+import { LIVE_MOTION_LAW, lawFor, clampSpeed } from '../engine/motionLaw.mjs'; // teamLab TL1.3 (#2734)
+
 /** Clamp a route kinemeRate output to a finite rate multiplier. Never trust the caller. */
 export function sanitizeKinemeRateAudio(v) {
   if (!Number.isFinite(v)) return 1;
@@ -29,9 +31,12 @@ export function sanitizeKinemeRateAudio(v) {
  * Pure function of its inputs (no mutation — the clock owns its anchors).
  * Returns the effective rate for kinemeClock.at().
  */
-export function applyKinemeRateAudio(baseRate, routeOut) {
+export function applyKinemeRateAudio(baseRate, routeOut, law = lawFor(LIVE_MOTION_LAW)) {
   const mult = sanitizeKinemeRateAudio(routeOut);
-  const base = Number.isFinite(baseRate) ? Math.max(0, baseRate) : 1;
+  // teamLab TL1.3 (#2734) — the motion law's kineme-rate ceiling caps the BASE rate (the KINEME RATE dial) before the audio
+  // multiplier, matching the resolver's driver clock (gl/liveResolve.mjs). This is the renderer's clock (never replayed),
+  // so its law is the live law. v0's ceiling is the dial's own max (4): a v0 base passes untouched.
+  const base = clampSpeed('kinemeRate', Number.isFinite(baseRate) ? Math.max(0, baseRate) : 1, law);
   if (mult === 1) return base;
   return base * mult;
 }

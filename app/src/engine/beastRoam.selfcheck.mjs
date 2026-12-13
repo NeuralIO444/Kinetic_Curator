@@ -165,7 +165,9 @@ near(stride, (ev.step / ev.duty) * LINKAGE_TILE_K, 1e-9, 'the stride is the stan
   });
   const scene = [...stage.map((id, i) => inst(id, `s${i}`, 60 + i * 150)), inst('user:beast', 'b', 400)];
   const at = (t, extra = {}) => {
-    const out = expandCreatureInstances(scene, overlay, { seed: 7, t, ...extra });
+    // teamLab TL1.3 (#2734): these pin the roam's mechanics under law v0 (the ruled tuning, uncapped); the v1 caps are
+    // motionCeilings.selfcheck's
+    const out = expandCreatureInstances(scene, overlay, { seed: 7, t, motionLaw: 0, ...extra });
     const parts = out.filter((i) => i.key.startsWith('b#') && !i.key.startsWith('b#trace'));
     const beam = parts.find((p) => p.key === 'b#beam');
     return { parts, beam, out };
@@ -218,7 +220,9 @@ near(stride, (ev.step / ev.duty) * LINKAGE_TILE_K, 1e-9, 'the stride is the stan
   assert.deepEqual(zero, at(0, walkOpts).out, 'at t=0 the roam is exactly the S3b pose');
   const mirror = (t) => {
     const sc = scene.map((i) => (i.key === 'b' ? { ...i, scaleX: -3 } : i));
-    return expandCreatureInstances(sc, overlay, { seed: 7, t, ...walkOpts }).find((p) => p.key === 'b#beam');
+    return expandCreatureInstances(sc, overlay, { seed: 7, t, motionLaw: 0, ...walkOpts }).find(
+      (p) => p.key === 'b#beam',
+    );
   };
   assert.ok(mirror(30).x < mirror(0).x - 100 || mirror(30).x > mirror(0).x + 100, 'a mirrored beast travels too');
   assert.ok(mirror(30).x !== t30.beam.x, 'mirrored: the other way');
