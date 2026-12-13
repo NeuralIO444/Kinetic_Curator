@@ -322,10 +322,11 @@ await ok(
     // lawStoredMixSeconds, and the BEAT clock), playback (a take's own law per frame) and the retro ring's stamp.
     // TL1.3 (#2734) added the ceilings: particles.js (cloud/moth speed, turn), the GPU swarm host (u_maxSpeed), the
     // CULTURE world, its GPU mirror and the live hook that births it, creatureRig (the beast roam; the scene contract only
-    // passes the doc's law through) and the renderer's kineme clock. The governor relax (TL1.4) still has no reader.
+    // passes the doc's law through) and the renderer's kineme clock. TL1.4 (#2735) added the governor relax: engine/governorRelax.mjs (the curve) and hooks/governorCuts.js (cut 6's copy).
     assert.deepStrictEqual(importers, [
       'engine/creatureRig.js',
       'engine/cultureWorld.mjs',
+      'engine/governorRelax.mjs',
       'engine/particles.js',
       'gl/cultureSwarmHost.mjs',
       'gl/gpuSwarmHost.mjs',
@@ -336,6 +337,7 @@ await ok(
       'gl/playback.mjs',
       'gl/retroCapture.mjs',
       'gl/takeManifest.mjs',
+      'hooks/governorCuts.js',
       'hooks/useCultureWorld.js',
       'state/projectDocument.js',
       'state/slices/layoutSlice.js', // the BEAT clock; both MIX setters floor through paletteMix.lawStoredMixSeconds

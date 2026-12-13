@@ -48,6 +48,8 @@ import {
   FRAME_STALL_MS,
   measureLoopRate,
   CRAWL_MAX_LOOP_RATIO,
+  cut6Relaxes,
+  LIVE_GOVERNOR_LAW,
 } from './governorCuts.js';
 import { getFrameDeltas, clearFrameDeltas } from './useFpsMeter.js';
 import {
@@ -313,6 +315,7 @@ export function usePerformanceGovernor() {
       travelActive,
       travelShed,
       slowRender,
+      motionLaw: LIVE_GOVERNOR_LAW, // TL1.4 (#2735): the law names cut 6's copy (freeze under v0, relax under v1)
       constructPiecesActive,
       constructCollapse,
       gpuSaturated,
@@ -404,7 +407,12 @@ export function usePerformanceGovernor() {
       recordGovernorEvent({
         type: 'restore',
         cutKind: kind,
-        label: kind === 'watchdog' ? 'watchdog hard stop cleared' : 'freeze frame off — motion back',
+        label:
+          kind === 'watchdog'
+            ? 'watchdog hard stop cleared'
+            : cut6Relaxes({ motionLaw: LIVE_GOVERNOR_LAW })
+              ? 'drift off — motion back'
+              : 'freeze frame off — motion back',
         ...(detail ? { detail } : {}),
         fps: { at: effFps, threshold: recoverFps, sustainedMs: 0 },
       });
@@ -774,7 +782,12 @@ export function usePerformanceGovernor() {
       recordCutEvent({
         type: 'restore',
         cutKind: cut.kind,
-        label: cut.kind === 'quality' ? `tier restored → ${qualityShedFrom}` : cut.restoredLabel,
+        label:
+          cut.kind === 'quality'
+            ? `tier restored → ${qualityShedFrom}`
+            : cut.kind === 'slowRender' && cut6Relaxes({ motionLaw: LIVE_GOVERNOR_LAW })
+              ? cut.restoredLabelRelax
+              : cut.restoredLabel,
         fps: { at: effFps, threshold: recoverFps, sustainedMs: 0 },
       });
     }

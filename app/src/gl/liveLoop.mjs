@@ -25,6 +25,7 @@
  * store's setNodeCount.
  */
 
+import { createGovernorRelax } from '../engine/governorRelax.mjs'; // TL1.4 (#2735): cut 6 relaxes under the v1 law
 import { getCastEpoch } from '../curator/castRecastLive.js'; // Casting C9 (#2604)
 import { muteKeysOf } from '../engine/castHand.js'; // Casting C11 (#2606)
 import { castForChapter, heroStyleWeights } from '../data/castChapter.js'; // #2691 — the chapter / Voice style lean
@@ -419,6 +420,13 @@ export function createLiveLoop(
   // behind real time the simulation has fallen. The MIX driver's bounded
   // crawl (#1935) reads it via loopClock; nothing else consumes it yet.
   let presentedMs = 0;
+  // TL1.4 (#2735) — the cut-6 relax: under the v1 law the freeze eases to a drift (engine/governorRelax.mjs). relaxOn is
+  // true on every tick the relax runs (live or held): a relaxed frame is never the slowRender frame (that path pins static
+  // layouts to their seed pose, so alternating it with live ticks would flicker). frozenOf is the one place a frame asks
+  // "is the sim held?". Under v0 the relax is off and frozenOf is exactly `s.slowRender`.
+  const relax = createGovernorRelax();
+  let relaxOn = false;
+  const frozenOf = (st) => !!st.slowRender && !relaxOn;
 
   // Static resources (atlas), uploaded once per combo set.
   // cells is a plain object: "asset|tint|accent" -> {u0,v0,u1,v1}, exactly
@@ -846,7 +854,7 @@ export function createLiveLoop(
     // loop is its only honest source; the resolver's amounts ride the frame tap on their own
     // path (composition/motionLive folds this note into the strip's levels). Read-only: a note,
     // not a route.
-    noteLifeBreath(s.slowRender || !s.running ? 0 : Math.abs(breathScaleSmoothed - 1) / LIFE_FULL);
+    noteLifeBreath(frozenOf(s) || !s.running ? 0 : Math.abs(breathScaleSmoothed - 1) / LIFE_FULL);
 
     const glow = routes.glow;
 
@@ -934,7 +942,7 @@ export function createLiveLoop(
     // frames — stamps 0, and the resolver reads the frame exactly as it
     // did before Q3.
     let surgeTrigger = 0;
-    if (!s.slowRender && s.running) {
+    if (!frozenOf(s) && s.running) {
       const nx = nextSurgeStamp(queenSeenKeeps, s.keeps);
       surgeTrigger = nx.stamp;
       queenSeenKeeps = nx.seen;
@@ -1241,7 +1249,7 @@ export function createLiveLoop(
       assetThin: s.assetThin,
       // Pausing freezes the instrument: swarm physics halts (same slot the
       // governor's slowRender uses) and the tick holds the last frame.
-      slowRender: s.slowRender || !s.running,
+      slowRender: frozenOf(s) || !s.running,
       // #1151 — OS reduced-motion damps palette-breath to zero (DS rule 7).
       // Read per frame: the preference can change at runtime.
       reducedMotion: typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
@@ -1475,7 +1483,7 @@ export function createLiveLoop(
         customAssets: stagePool(s),
         assetThin: s.assetThin,
         perfClamp: !!s.perfClampOverride,
-        slowRender: s.slowRender || !s.running,
+        slowRender: frozenOf(s) || !s.running,
         reducedMotion:
           typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
         regionBudget: regionBudgetForDevice(isIpadClassDevice()),
@@ -1628,7 +1636,7 @@ export function createLiveLoop(
       shed: s.perfTier1 ? 'perfTier1' : null,
       degradedOk: dishWet.present,
       wetness: layoutParams.accumulationWetness,
-      freeze: accumFrozen || s.running === false || !!s.slowRender,
+      freeze: accumFrozen || s.running === false || frozenOf(s),
       seed: s.seed,
       width: canvasW,
       height: canvasH,
@@ -2087,13 +2095,30 @@ export function createLiveLoop(
     const rawDtMs = stillRun ? 1000 / 60 : now - prevTime;
     prevTime = now;
     const clampedDtMs = Math.max(8, Math.min(50, rawDtMs));
-    const dtSec = clampedDtMs / 1000;
-    loopTimeMs += clampedDtMs;
+    // TL1.4 (#2735): under the v1 law a cut-6 tick is HELD (nothing advances, nothing is presented) or LIVE (the sim
+    // steps by the relax's dt). Off (v0, watchdog, pause, no cut): advMs is the whole clamped dt and nothing differs.
+    const relaxSt = getState();
+    const rx = relax.step({
+      slowRender: !!relaxSt.slowRender,
+      source: relaxSt.slowRenderSource,
+      running: relaxSt.running !== false,
+      beatMs: relaxSt.beatBpm > 0 ? 60000 / relaxSt.beatBpm : null,
+      dtMs: clampedDtMs,
+    });
+    relaxOn = rx.active;
+    const relaxHeld = rx.active && !rx.live;
+    // A HELD relaxed tick advances nothing (dt 0, the loop clock stands) and presents nothing: the canvas keeps the last
+    // frame, the way a paused tick does, so the picture is exactly the last live one and the tick costs no render.
+    const advMs = rx.active ? (rx.live ? rx.dtMs : 0) : clampedDtMs;
+    const dtSec = advMs / 1000;
+    loopTimeMs += advMs;
     // #1935: credit the presented-wall sibling (see the declaration). The
     // per-frame cap keeps one stall (GC, tab restore) from counting as
     // minutes of audience time; at any presentation rate of 4 fps or
     // better the credit is exact.
-    const presentedDtMs = Math.min(rawDtMs, PRESENTED_FRAME_MAX_MS);
+    // A live relaxed tick credits the wall sibling what it credited the loop clock, so the DRAGGING measure does not
+    // read the intended drift as lag (a held tick rolls both back, as the freeze always did).
+    const presentedDtMs = relaxOn ? advMs : Math.min(rawDtMs, PRESENTED_FRAME_MAX_MS);
     presentedMs += presentedDtMs;
 
     // #421 — buildFrame unconditionally advances loopLifeT, ballistics, and
@@ -2133,9 +2158,10 @@ export function createLiveLoop(
 
     try {
       const frame = buildFrame(dtSec, loopTimeMs);
+      if (frame && relaxHeld) return; // TL1.4: a held relaxed tick — recorded as an honest dt-0 frame, never presented
       if (!frame) {
         // Cold boot: atlas not baked yet (!cells). Roll back loopTimeMs since frame did not simulate/present.
-        loopTimeMs -= clampedDtMs;
+        loopTimeMs -= advMs;
         presentedMs -= presentedDtMs;
         rollBackLifeClocks();
         return;
@@ -2168,7 +2194,7 @@ export function createLiveLoop(
 
       if (paused) {
         // Spine B (#388): paused holds the last presented frame; roll back loopTimeMs since physics did not step.
-        loopTimeMs -= clampedDtMs;
+        loopTimeMs -= advMs;
         presentedMs -= presentedDtMs;
         rollBackLifeClocks();
         // #2486 — present-on-change: the hold stands, but a scene write
@@ -2223,8 +2249,8 @@ export function createLiveLoop(
       // clock backwards a second step. (The inner block keeps its #823
       // shape verbatim; clock.freeze pins it.)
       if (!paused) {
-        if (getState().slowRender) {
-          loopTimeMs -= clampedDtMs;
+        if (frozenOf(getState())) {
+          loopTimeMs -= advMs;
           presentedMs -= presentedDtMs;
         }
       }

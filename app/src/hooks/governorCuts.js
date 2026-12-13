@@ -111,6 +111,8 @@
 // and that no FX-culling cut exists.
 
 import { tier1ShedIds } from '../gl/costTiers.mjs';
+import { lawFor, LIVE_MOTION_LAW, isMotionLawVersion } from '../engine/motionLaw.mjs'; // TL1.4 (#2735): cut 6's copy and relax follow the law
+import { lawRelaxes } from '../engine/governorRelax.mjs';
 import { FLUID_SHED_RUNGS } from '../engine/dishFluid.mjs'; // #1997: the ferrofluid's rung ladder (steps, then resolution)
 
 /**
@@ -237,6 +239,7 @@ export const GOVERNOR_RESTORE_CUTS = [
     // watchdog hard stop (source 'watchdog') needs manual resume.
     needsRestore: (s, ctx) => ctx.healthy && !!s.slowRender && s.slowRenderSource === 'cut6',
     restoredLabel: 'freeze frame off — motion back',
+    restoredLabelRelax: 'drift off — motion back', // TL1.4: the copy when the cut was a relax (law v1)
   },
   {
     kind: 'constructCollapse',
@@ -246,6 +249,18 @@ export const GOVERNOR_RESTORE_CUTS = [
     restoredLabel: 'constructs back as live pieces',
   },
 ];
+
+/**
+ * TL1.4 (#2735) — does cut 6 RELAX (ease to a drift) rather than freeze, for a snapshot? The snapshot's optional
+ * `motionLaw` names the law; absent is v0, so older callers and their pinned walks keep the freeze and its copy.
+ */
+export function cut6Relaxes(s) {
+  const v = s && s.motionLaw;
+  return isMotionLawVersion(v) && lawRelaxes(lawFor(v));
+}
+
+/** The live stage's snapshot field: callers spread this so the governor's copy follows the live law. */
+export const LIVE_GOVERNOR_LAW = LIVE_MOTION_LAW;
 
 /** Dynamic resolution ladder — the primary shed. GPU headroom means the
  *  live canvas can drop pixels before it drops anything visible. */
@@ -437,7 +452,10 @@ export function nextGovernorCut(s) {
   // Cut 6: freeze motion. Reuses the tested slowRender path (pauses
   // evolve/ambient-drift/ACCUM/swarm). A still instrument beats a dead one.
   if (!s.slowRender) {
-    return { kind: 'slowRender', label: 'FREEZE FRAME — motion held' };
+    return {
+      kind: 'slowRender',
+      label: cut6Relaxes(s) ? 'EASE DOWN — motion drifts' : 'FREEZE FRAME — motion held',
+    };
   }
 
   // Cut 6.5 (#2327, gait ruling 5: freeze → pin → collapse to the flat tile → zero): constructs drawn as live pieces
@@ -679,7 +697,7 @@ export function shedSummary(s) {
   if (s.perfTier1) out.push('shine off');
   if (s.assetThin) out.push('dead weight cut');
   if (s.perfClampOverride) out.push(`crowd control → ${s.perfClampOverride.count}`);
-  if (s.slowRender) out.push('freeze frame');
+  if (s.slowRender) out.push(cut6Relaxes(s) && s.slowRenderSource === 'cut6' ? 'motion drifting' : 'freeze frame');
   if (s.watchdogTripped) out.push('watchdog — hard stop');
   return out.length ? out : null;
 }
