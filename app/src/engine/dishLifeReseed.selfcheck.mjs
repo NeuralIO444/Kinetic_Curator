@@ -34,6 +34,9 @@ import { seedFromMarks, coverageField } from './dishLifeSeed.mjs';
 import { createCulture, stepCulture, CULTURE_RULE } from './dishLife.mjs';
 import { createLiveResolver, checkResolverSnapshot } from '../gl/liveResolve.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
+// teamLab TL1.2 (#2733): this suite's timings and stage reads are law-v0 goldens (old goldens run at law v0, spec §11):
+// every resolver here is built under v0. The v1 transition floors have their own suite (motionTransitions.selfcheck.mjs).
+const LAW_V0 = Object.freeze({ motionLaw: 0 });
 
 let n = 0;
 const ok = (name, fn) => {
@@ -391,8 +394,8 @@ const streamInput = (f, over = {}) =>
   });
 
 ok('resolver, dial 0: the loop wakes, steps and re-seeds while every frame stays plain', () => {
-  const plain = createLiveResolver();
-  const looped = createLiveResolver();
+  const plain = createLiveResolver(LAW_V0);
+  const looped = createLiveResolver(LAW_V0);
   for (let f = 0; f < 30; f++) {
     const p = plain.resolveLayers(baseInput({ loopTimeMs: f * DT, dtSec: DT / 1000 }));
     const q = looped.resolveLayers(streamInput(f, { dishFieldCoupling: 0 }));
@@ -408,16 +411,16 @@ ok('resolver, dial 0: the loop wakes, steps and re-seeds while every frame stays
 
 ok('resolver: the boundary re-seed derives from the stage as it stands at the boundary', () => {
   // the stream's scene changes exactly at the boundary (a new deal rides a new seed)
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   for (let f = 0; f < 20; f++) r.resolveLayers(streamInput(f, { dishFieldCoupling: 0, seed: f < 15 ? 4242 : 777 }));
   const marksAfter = r.snapshotState().dishField.marks;
   r.dispose();
-  const fresh = createLiveResolver();
+  const fresh = createLiveResolver(LAW_V0);
   for (let f = 0; f < 5; f++)
     fresh.resolveLayers(baseInput({ loopTimeMs: f * DT, dtSec: DT / 1000, dishField: rstamp(f, 0), seed: 777 }));
   const marksFresh = fresh.snapshotState().dishField.marks;
   fresh.dispose();
-  const before = createLiveResolver();
+  const before = createLiveResolver(LAW_V0);
   for (let f = 0; f < 5; f++)
     before.resolveLayers(baseInput({ loopTimeMs: f * DT, dtSec: DT / 1000, dishField: rstamp(f, 0), seed: 4242 }));
   const marksBefore = before.snapshotState().dishField.marks;
@@ -439,22 +442,22 @@ ok('resolver: replay across two boundaries, restore mid-cycle and at a boundary,
     for (let f = from; f < to; f++) acc.push(hash(r.resolveLayers(input(f))));
     return acc;
   };
-  const whole = run(createLiveResolver(), 0, 45, []);
-  assert.deepEqual(run(createLiveResolver(), 0, 45, []), whole, 'a fresh resolver replays the stream exactly');
+  const whole = run(createLiveResolver(LAW_V0), 0, 45, []);
+  assert.deepEqual(run(createLiveResolver(LAW_V0), 0, 45, []), whole, 'a fresh resolver replays the stream exactly');
   for (const cut of [22, 30]) {
     // 22 = mid-cycle 2; 30 = the first frame of cycle 3 (a boundary snapshot)
-    const a = createLiveResolver();
+    const a = createLiveResolver(LAW_V0);
     run(a, 0, cut, []);
     const snap = JSON.parse(JSON.stringify(a.snapshotState()));
     assert.equal(checkResolverSnapshot(snap), true, `cut ${cut}: the snapshot is well-formed`);
-    const b = createLiveResolver();
+    const b = createLiveResolver(LAW_V0);
     b.restoreState(snap);
     assert.deepEqual(run(b, cut, 45, []), whole.slice(cut), `cut ${cut}: restored and continued bit-identically`);
     a.dispose();
     b.dispose();
   }
   // the consumers acted in BOTH cycles: coupled frames differ from plain on each side of the boundary
-  const plain = createLiveResolver();
+  const plain = createLiveResolver(LAW_V0);
   for (const f of [10, 25, 40]) {
     const p = plain.resolveLayers(baseInput({ loopTimeMs: f * DT, dtSec: DT / 1000 }));
     assert.notEqual(whole[f], hash(p), `frame ${f}: the coupling is live on the re-seeded field`);
@@ -463,7 +466,7 @@ ok('resolver: replay across two boundaries, restore mid-cycle and at a boundary,
 });
 
 ok('resolver: the snapshot validator takes the terrain rider and refuses a malformed one', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   for (let f = 0; f < 5; f++) r.resolveLayers(streamInput(f, { dishFieldCoupling: 0.5 }));
   const snap = JSON.parse(JSON.stringify(r.snapshotState()));
   r.dispose();

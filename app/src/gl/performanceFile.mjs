@@ -369,13 +369,16 @@ export function checkPerformance(p) {
  * Replay a performance through a FRESH resolver and compare every checkpoint.
  * `firstMismatchFrame` is the first CHECKPOINT whose chain differs: the differing frame is at or before it, after
  * the previous checkpoint.
+ * The resolver is built under the take's motion law (`resolverFactory({ motionLaw })`, TL1.2 #2733): v0 takes replay
+ * under v0, v1 takes under v1.
  * @returns {{ ok, frames, checked, firstMismatchFrame, kernelMismatch, simLaw, simBackends, simUnrunnable }}
  */
 export function verifyPerformance(perf, { resolverFactory = createLiveResolver } = {}) {
   const p = checkPerformance(perf);
   const sim = checkSimStamp(p.simLaw, p.simBackends); // checkPerformance already refused a malformed stamp
   const want = new Map(p.checkpoints.map((c) => [c.frame, c.hash]));
-  const resolver = resolverFactory();
+  // teamLab TL1.2 (#2733, R9) — a take replays under the motion law it was recorded under: its stamp, absent = v0.
+  const resolver = resolverFactory({ motionLaw: checkMotionLawStamp(p.motionLaw) });
   // #1367 — a mid-session take: the fresh resolver starts from the snapshot, and the chain from the seed,
   // so the take's checkpoints (relative to its own input log) compare exactly like a from-launch take's.
   // A snapshot the resolver refuses makes the take unverifiable — fail closed, like a malformed file.

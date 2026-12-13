@@ -14,6 +14,9 @@ import { createLiveResolver } from './liveResolve.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { ASSETS } from '../data/assets/index.js';
 import { createNoise } from '../engine/noise.js';
+// teamLab TL1.2 (#2733): this suite's timings and stage reads are law-v0 goldens (old goldens run at law v0, spec §11):
+// every resolver here is built under v0. The v1 transition floors have their own suite (motionTransitions.selfcheck.mjs).
+const LAW_V0 = Object.freeze({ motionLaw: 0 });
 
 function baseInput(over = {}) {
   return {
@@ -52,7 +55,7 @@ function baseInput(over = {}) {
 }
 
 test('content layers resolve to assetId-bearing items; fx layers are markers', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const out = r.resolveLayers(baseInput());
   const content = out.find((l) => l.id === 'lyr-a');
   assert.ok(content && !content.isFx);
@@ -68,7 +71,7 @@ test('content layers resolve to assetId-bearing items; fx layers are markers', (
 });
 
 test('non-active layers resolve from their snapshots', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const input = baseInput({
     layers: [
       { id: 'lyr-a', name: 'A', visible: true },
@@ -94,7 +97,7 @@ test('non-active layers resolve from their snapshots', () => {
 });
 
 test('live swarm modes advance real particle physics', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const input = baseInput({
     layers: [{ id: 'lyr-s', name: 'S', visible: true }],
     activeLayerId: 'lyr-s',
@@ -116,7 +119,7 @@ test('live swarm modes advance real particle physics', () => {
 });
 
 test('perfTier1 sheds mirror on every visible layer', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const input = baseInput({
     layers: [{ id: 'lyr-a', name: 'A', visible: true }],
     perfTier1: true,
@@ -134,7 +137,7 @@ test('known asset ids resolve (pool sanity)', () => {
 });
 
 test('#269: null layers are skipped, not thrown', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const out = r.resolveLayers(
     baseInput({
       layers: [null, { id: 'lyr-a', name: 'A', visible: true }],
@@ -147,7 +150,7 @@ test('#269: null layers are skipped, not thrown', () => {
 });
 
 test('#269: rotate:null degrades to zero rotation', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const out = r.resolveLayers(
     baseInput({
       layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'scatter', count: 40, rotate: null },
@@ -160,7 +163,7 @@ test('#269: rotate:null degrades to zero rotation', () => {
 });
 
 test('#269: negative particleCount floors to 0 instead of RangeError', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const out = r.resolveLayers(
     baseInput({
       layers: [{ id: 'lyr-s', name: 'S', visible: true }],
@@ -203,8 +206,8 @@ function modInput(patch) {
 test('#343: MOD patch perturbs the target when the source track has motion', () => {
   // #457 — patch.to is a stable layer id now, not an ordinal into the
   // visible-only content list; 'lyr-a' is this test's source layer.
-  const off = createLiveResolver().resolveLayers(modInput(null));
-  const on = createLiveResolver().resolveLayers(modInput({ mode: 'mod', to: 'lyr-a', strength: 1 }));
+  const off = createLiveResolver(LAW_V0).resolveLayers(modInput(null));
+  const on = createLiveResolver(LAW_V0).resolveLayers(modInput({ mode: 'mod', to: 'lyr-a', strength: 1 }));
   const bOff = off.find((l) => l.id === 'lyr-b');
   const bOn = on.find((l) => l.id === 'lyr-b');
   assert.equal(bOff.items.length, bOn.items.length, 'MOD does not add/remove items, only perturbs them');
@@ -260,8 +263,8 @@ test('#457: patch target resolves by stable layer id, not an ordinal into the vi
     });
   const targetItems = (out) => out.find((l) => l.id === 'lyr-target').items;
 
-  const decoyShown = targetItems(createLiveResolver().resolveLayers(mk(true)));
-  const decoyHidden = targetItems(createLiveResolver().resolveLayers(mk(false)));
+  const decoyShown = targetItems(createLiveResolver(LAW_V0).resolveLayers(mk(true)));
+  const decoyHidden = targetItems(createLiveResolver(LAW_V0).resolveLayers(mk(false)));
   assert.deepEqual(
     decoyHidden,
     decoyShown,
@@ -270,8 +273,8 @@ test('#457: patch target resolves by stable layer id, not an ordinal into the vi
 });
 
 test('#343: MOD is a no-op when strength is 0', () => {
-  const off = createLiveResolver().resolveLayers(modInput(null));
-  const zero = createLiveResolver().resolveLayers(modInput({ mode: 'mod', to: 'lyr-a', strength: 0 }));
+  const off = createLiveResolver(LAW_V0).resolveLayers(modInput(null));
+  const zero = createLiveResolver(LAW_V0).resolveLayers(modInput({ mode: 'mod', to: 'lyr-a', strength: 0 }));
   const bOff = off.find((l) => l.id === 'lyr-b');
   const bZero = zero.find((l) => l.id === 'lyr-b');
   for (let i = 0; i < bOff.items.length; i++) {
@@ -286,7 +289,7 @@ test('#343: MOD is a no-op when strength is 0', () => {
 // Plumbing proof only: the steering effect itself is pinned in
 // particles.selfcheck (identity byte-identical, active bends).
 test('#509: MOD steering record/apply loop runs without breaking the pipeline', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const t1 = r.resolveLayers(modInput({ mode: 'mod', to: 'lyr-a', strength: 1 }));
   const t2 = r.resolveLayers(modInput({ mode: 'mod', to: 'lyr-a', strength: 1 }));
   const b1 = t1.find((l) => l.id === 'lyr-b');
@@ -321,7 +324,7 @@ test('#509: shared scent field carries across ticks without breaking the pipelin
       layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'hype', behave: 'mold', count: 12, particleCount: 12 },
       layerSnapshots: { 'lyr-m1': moldSnap(101), 'lyr-m2': moldSnap(202) },
     });
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const t1 = r.resolveLayers(mk());
   const t2 = r.resolveLayers(mk());
   for (const id of ['lyr-m1', 'lyr-m2']) {
@@ -378,7 +381,7 @@ function input425(over = {}) {
 }
 
 test('#425: per-layer life drift is byte-identical across a focus swap', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const snapOf = (params, locks, seed) => ({
     seed,
     paletteId: 'bone',
@@ -447,7 +450,7 @@ test('#425: life drift pauses with batch exports / slowRender / low lifeDrift', 
     layerSnapshots: {},
   };
   const driftOf = (over) => {
-    const r = createLiveResolver();
+    const r = createLiveResolver(LAW_V0);
     const out = r.resolveLayers(input425({ ...base, ...over }));
     const lp = out.find((l) => l.id === 'lyr-a').layoutParams;
     r.dispose();
@@ -472,7 +475,7 @@ test('#425: life drift pauses with batch exports / slowRender / low lifeDrift', 
 });
 
 test('#425: focus swap keeps the shared weather; a genuine reseed re-rolls it', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const snapA = {
     seed: 111,
     paletteId: 'bone',
@@ -529,7 +532,7 @@ test('#425: focus swap keeps the shared weather; a genuine reseed re-rolls it', 
 });
 
 test('#419: chip morph plans once at the click, blends, then lands raw', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const mk = (mode, loopTimeMs) =>
     baseInput({
       layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode, count: 24, lifeDrift: 0, kinemeBreath: 0, kinemeDrift: 0 },
@@ -541,7 +544,7 @@ test('#419: chip morph plans once at the click, blends, then lands raw', () => {
   const start = lyr(r.resolveLayers(mk('grid', 1000))); // chip click: plan built, t=0
   const mid = lyr(r.resolveLayers(mk('grid', 1250))); // t=0.5, plan in use
   const done = lyr(r.resolveLayers(mk('grid', 1600))); // past mixSeconds: landed
-  const raw = lyr(createLiveResolver().resolveLayers(mk('grid', 1600)));
+  const raw = lyr(createLiveResolver(LAW_V0).resolveLayers(mk('grid', 1600)));
 
   assert.deepEqual(start, before, 'first frame after the click still presents the old layout');
   assert.notDeepEqual(mid, raw, 'mid-transition presents a blend, not the raw target layout');
@@ -593,7 +596,7 @@ function midMove(mid, raw) {
 }
 
 test('#564: swapping an overlay asset SVG under the same id fires the director', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   // Same array identity per call for a given svg, as the store hands it over.
   const poolV1 = [userAsset('<path d="M0 0 L10 10"/>')];
   const poolV2 = [userAsset('<circle cx="5" cy="5" r="4"/>')];
@@ -616,7 +619,7 @@ test('#564: swapping an overlay asset SVG under the same id fires the director',
   const start = lyr(r.resolveLayers(mk(poolV2, 1000))); // the SWAP
   const mid = lyr(r.resolveLayers(mk(poolV2, 1250)));
   const done = lyr(r.resolveLayers(mk(poolV2, 1600)));
-  const raw = lyr(createLiveResolver().resolveLayers(mk(poolV2, 1600)));
+  const raw = lyr(createLiveResolver(LAW_V0).resolveLayers(mk(poolV2, 1600)));
 
   assert.ok(dipped(mid, raw), 'the swap shrinks nodes through it — it no longer snaps');
   assert.ok(
@@ -628,7 +631,7 @@ test('#564: swapping an overlay asset SVG under the same id fires the director',
 });
 
 test('#564: an asset weight edit fires the director', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const mk = (assetWeightOverrides, loopTimeMs) =>
     baseInput({
       layoutParams: {
@@ -649,7 +652,7 @@ test('#564: an asset weight edit fires the director', () => {
   lyr(r.resolveLayers(mk({ [ASSETS[0].id]: 'light' }, 1000)));
   const mid = lyr(r.resolveLayers(mk({ [ASSETS[0].id]: 'light' }, 1250)));
   const done = lyr(r.resolveLayers(mk({ [ASSETS[0].id]: 'light' }, 1600)));
-  const raw = lyr(createLiveResolver().resolveLayers(mk({ [ASSETS[0].id]: 'light' }, 1600)));
+  const raw = lyr(createLiveResolver(LAW_V0).resolveLayers(mk({ [ASSETS[0].id]: 'light' }, 1600)));
 
   assert.ok(dipped(mid, raw), 'a weight edit re-rolls which asset each slot draws — it must not snap');
   assert.deepEqual(done, raw, 'and it lands raw');
@@ -660,7 +663,7 @@ test('#564: a governor asset shed is NOT a transition — different class', () =
   // assetThin drops the most expensive assets under load. The sig is taken
   // BEFORE the thin on purpose: a shed must not spend a MIX-long swap wave
   // on top of the load that caused it.
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const mk = (assetThin, loopTimeMs) =>
     baseInput({
       layoutParams: {
@@ -678,7 +681,7 @@ test('#564: a governor asset shed is NOT a transition — different class', () =
   const lyr = (out) => out.find((l) => l.id === 'lyr-a').items;
   lyr(r.resolveLayers(mk(false, 0)));
   const shed = lyr(r.resolveLayers(mk(true, 1000)));
-  const rawShed = lyr(createLiveResolver().resolveLayers(mk(true, 1000)));
+  const rawShed = lyr(createLiveResolver(LAW_V0).resolveLayers(mk(true, 1000)));
   assert.deepEqual(shed, rawShed, 'the shed presents its raw items immediately, no transition');
   r.dispose();
 });
@@ -692,7 +695,7 @@ test('#564: a governor asset shed is NOT a transition — different class', () =
 
 /** Baseline at t=0, change params at t=1000; return the mid, landed and raw frames. */
 function mirrorRun(from, to, mode = 'scatter') {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const mk = (lp, loopTimeMs) =>
     baseInput({
       layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode, count: 24, particleCount: 24, lifeDrift: 0, ...lp },
@@ -704,7 +707,7 @@ function mirrorRun(from, to, mode = 'scatter') {
   lyr(r.resolveLayers(mk(to, 1000)));
   const mid = lyr(r.resolveLayers(mk(to, 1250)));
   const done = lyr(r.resolveLayers(mk(to, 1600)));
-  const raw = lyr(createLiveResolver().resolveLayers(mk(to, 1600)));
+  const raw = lyr(createLiveResolver(LAW_V0).resolveLayers(mk(to, 1600)));
   r.dispose();
   return { mid, done, raw };
 }
@@ -736,7 +739,7 @@ test('#564: a governor perfTier1 clamp of mirror is NOT a transition — differe
   // perfTier1 forces mirror off inside the resolver. The sig reads the
   // AUTHORED mirror, so the clamp must not spend a swap wave on the load
   // that caused it — the clamped frame presents its raw items immediately.
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const mk = (perfTier1, loopTimeMs) =>
     baseInput({
       layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'scatter', count: 24, lifeDrift: 0, mirror: true },
@@ -747,7 +750,7 @@ test('#564: a governor perfTier1 clamp of mirror is NOT a transition — differe
   const lyr = (out) => out.find((l) => l.id === 'lyr-a').items;
   const before = lyr(r.resolveLayers(mk(false, 0)));
   const clamped = lyr(r.resolveLayers(mk(true, 1000)));
-  const rawClamped = lyr(createLiveResolver().resolveLayers(mk(true, 1000)));
+  const rawClamped = lyr(createLiveResolver(LAW_V0).resolveLayers(mk(true, 1000)));
   assert.ok(
     before.some((it) => it._mirrored),
     'baseline really was mirrored',
@@ -762,7 +765,7 @@ test('#564: a governor perfTier1 clamp of mirror is NOT a transition — differe
 // shrink to zero and regrow on a palette-only change. Colours now cut in one frame
 // (interim — the colour transitions are the Sleight v2 modes, #624/#625).
 test('#622: a palette-only change is NOT a transition — no scale swap, colours land at once', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const mk = (paletteId, loopTimeMs) =>
     baseInput({
       paletteId,
@@ -780,12 +783,12 @@ test('#622: a palette-only change is NOT a transition — no scale swap, colours
   const lyr = (out) => out.find((l) => l.id === 'lyr-a').items;
   const before = lyr(r.resolveLayers(mk('praystation', 0)));
   const colors = (its) => [...new Set(its.map((it) => it.color))].sort().join(',');
-  const rawNew = lyr(createLiveResolver().resolveLayers(mk('hydra', 1000)));
+  const rawNew = lyr(createLiveResolver(LAW_V0).resolveLayers(mk('hydra', 1000)));
   assert.notEqual(colors(before), colors(rawNew), 'the two palettes really differ (test is not vacuous)');
   // Every frame of what would have been the MIX presents the raw new-palette items.
   for (const t of [1000, 1250, 1500, 2000, 3100]) {
     const frame = lyr(r.resolveLayers(mk('hydra', t)));
-    const raw = lyr(createLiveResolver().resolveLayers(mk('hydra', t)));
+    const raw = lyr(createLiveResolver(LAW_V0).resolveLayers(mk('hydra', t)));
     assert.deepEqual(frame, raw, `t=${t - 1000}ms: palette change presents the raw items, no morph`);
     assert.ok(!dipped(frame, raw), `t=${t - 1000}ms: no node below its resting size`);
   }
@@ -794,7 +797,7 @@ test('#622: a palette-only change is NOT a transition — no scale swap, colours
 
 test('#622: mode still fires the director while palette does not', () => {
   // The other sig fields are untouched: a mode change alongside is still a transition.
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const mk = (mode, paletteId, loopTimeMs) =>
     baseInput({
       paletteId,
@@ -806,7 +809,7 @@ test('#622: mode still fires the director while palette does not', () => {
   lyr(r.resolveLayers(mk('scatter', 'praystation', 0)));
   lyr(r.resolveLayers(mk('grid', 'hydra', 1000)));
   const mid = lyr(r.resolveLayers(mk('grid', 'hydra', 1250)));
-  const raw = lyr(createLiveResolver().resolveLayers(mk('grid', 'hydra', 1250)));
+  const raw = lyr(createLiveResolver(LAW_V0).resolveLayers(mk('grid', 'hydra', 1250)));
   assert.ok(
     midMove(mid, raw),
     'a mode change (with a palette change) still fires the director — nodes play their moves through the swap',
@@ -820,7 +823,7 @@ test('#471: a seed change alone now glides through item-morph, not a hard snap',
   // directly with no morph anywhere (the one pure-snap path); folding
   // seed into morphSig routes it through the same blendItems/morphEase
   // glide every other chip-triggered field already gets.
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const mk = (seed, loopTimeMs) =>
     baseInput({
       seed,
@@ -840,7 +843,7 @@ test('#471: a seed change alone now glides through item-morph, not a hard snap',
   const start = lyr(r.resolveLayers(mk(2222, 1000))); // seed change (EVOLVE-style): plan built, t=0
   const mid = lyr(r.resolveLayers(mk(2222, 1250))); // t=0.5, plan in use
   const done = lyr(r.resolveLayers(mk(2222, 1600))); // past mixSeconds: landed
-  const raw = lyr(createLiveResolver().resolveLayers(mk(2222, 1600)));
+  const raw = lyr(createLiveResolver(LAW_V0).resolveLayers(mk(2222, 1600)));
 
   assert.deepEqual(start, before, 'first frame after a seed change still presents the old placement');
   assert.notDeepEqual(mid, raw, 'mid-transition presents a blend, not the raw new-seed placement');
@@ -853,7 +856,7 @@ test('#471: a seed change alone now glides through item-morph, not a hard snap',
 });
 
 test('#451: overlap:false sorts by pre-breath baseScale — draw order does not flip on every breath crossing', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const mk = (loopTimeMs) =>
     baseInput({
       layers: [{ id: 'lyr-s', name: 'S', visible: true }],
@@ -896,7 +899,7 @@ test('#451: overlap:false sorts by pre-breath baseScale — draw order does not 
 });
 
 test('#455: a continuously-lerped paletteOverrides during an auto-MIX must not retrigger the item-morph every frame', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   // A tint value that differs on literally every call, same shape voices.js
   // produces every frame while an auto voice/preset MIX is in flight.
   const lerpOverrides = (ms) => ({
@@ -924,14 +927,14 @@ test('#455: a continuously-lerped paletteOverrides during an auto-MIX must not r
     r.resolveLayers(mk('grid', ms, lerpOverrides(ms)));
   }
   const done = lyr(r.resolveLayers(mk('grid', 1600, lerpOverrides(1600))));
-  const raw = lyr(createLiveResolver().resolveLayers(mk('grid', 1600, lerpOverrides(1600))));
+  const raw = lyr(createLiveResolver(LAW_V0).resolveLayers(mk('grid', 1600, lerpOverrides(1600))));
 
   assert.deepEqual(done, raw, 'the morph must land on schedule despite paletteOverrides changing every frame');
   r.dispose();
 });
 
 test('#427: adopt-on-enter — a chip into a live swarm mode starts from the prior positions, not a fresh seed scatter', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   // Same asset pool for both modes (a curated voice restricted to these
   // shapes) — the scenario matchItems' nearest-same-asset pairing is meant
   // for. A disjoint pool (e.g. default full asset set vs. murmuration's
@@ -1025,7 +1028,7 @@ function assertWarpMatches(staticPos, after, { seed, noiseFreq, displacement, nt
 
 test('#442: warp phase — a mid-stream speed change is continuous (bounded by elapsed real time), not retroactive (bounded by absolute session time)', () => {
   const seed = 4242;
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const mk = (loopTimeMs, noiseSpeed) => baseInput({ seed, layoutParams: { ...WARP442_LP, noiseSpeed }, loopTimeMs });
 
   // 600s of real elapsed time at speed 0.5 -- a large absolute session
@@ -1047,7 +1050,7 @@ test('#442: warp phase — a mid-stream speed change is continuous (bounded by e
   // live warp), so the reference must match `after`'s noiseSpeed -- a
   // fresh resolver's first-ever call still has wp.base = 0 (zero live
   // delta) regardless of which noiseSpeed it's called with.
-  const staticPos = warp442Items(createLiveResolver().resolveLayers(mk(0, 2.8)));
+  const staticPos = warp442Items(createLiveResolver(LAW_V0).resolveLayers(mk(0, 2.8)));
 
   const nt0 = (seed & 0xffff) * 0.02;
   const expectedBase = 600 * 0.5 + 1 * 2.8; // seconds elapsed * speed, per segment
@@ -1062,7 +1065,7 @@ test('#442: warp phase — a mid-stream speed change is continuous (bounded by e
 
 test('#442: warp phase — a backward loopTimeMs (a rejected/rolled-back frame, #421-style) does not rewind the accumulated phase', () => {
   const seed = 777;
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const speed = 1;
   const mk = (loopTimeMs) => baseInput({ seed, layoutParams: { ...WARP442_LP, noiseSpeed: speed }, loopTimeMs });
 
@@ -1101,7 +1104,7 @@ test('#442: warp phase — a backward loopTimeMs (a rejected/rolled-back frame, 
 
 test('#474: warpPhase does not lump-sum-credit a slowRender freeze once it lifts', () => {
   const seed = 5151;
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const speed = 1;
   const mk = (loopTimeMs, slowRender) =>
     baseInput({
@@ -1150,7 +1153,7 @@ test('#450: warpPhase persists across a layer being hidden and re-shown — no p
     });
 
   // Continuously visible: 0 -> 1000 -> 3000ms, no hide in between.
-  const rContinuous = createLiveResolver();
+  const rContinuous = createLiveResolver(LAW_V0);
   warp442Items(rContinuous.resolveLayers(mk(true, 0)));
   warp442Items(rContinuous.resolveLayers(mk(true, 1000)));
   const continuousAfter = warp442Items(rContinuous.resolveLayers(mk(true, 3000)));
@@ -1161,7 +1164,7 @@ test('#450: warpPhase persists across a layer being hidden and re-shown — no p
   // `out` at all, prune() runs against a visible-only aliveIds that
   // excludes it) -> 3000 (visible again). World time (loopTimeMs) keeps
   // advancing throughout; only this one layer's visibility toggles.
-  const rHidden = createLiveResolver();
+  const rHidden = createLiveResolver(LAW_V0);
   rHidden.resolveLayers(mk(true, 0));
   rHidden.resolveLayers(mk(true, 1000));
   rHidden.resolveLayers(mk(false, 2000));

@@ -42,6 +42,9 @@ import { createLiveResolver, checkResolverSnapshot } from '../gl/liveResolve.mjs
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { defaultPattern } from '../state/patternTrack.js';
 import { patternKey } from '../pattern/patternSource.js';
+// teamLab TL1.2 (#2733): this suite's timings and stage reads are law-v0 goldens (old goldens run at law v0, spec §11):
+// every resolver here is built under v0. The v1 transition floors have their own suite (motionTransitions.selfcheck.mjs).
+const LAW_V0 = Object.freeze({ motionLaw: 0 });
 
 let n = 0;
 const ok = (name, fn) => {
@@ -423,27 +426,27 @@ ok('resolver: a stream with a press replays byte-identically; a post-press snaps
     for (let f = from; f < to; f++) acc.push(hash(r.resolveLayers(input(f))));
     return acc;
   };
-  const whole = run(createLiveResolver(), 0, 45, []);
-  assert.deepEqual(run(createLiveResolver(), 0, 45, []), whole, 'a fresh resolver replays the press exactly');
-  const a = createLiveResolver();
+  const whole = run(createLiveResolver(LAW_V0), 0, 45, []);
+  assert.deepEqual(run(createLiveResolver(LAW_V0), 0, 45, []), whole, 'a fresh resolver replays the press exactly');
+  const a = createLiveResolver(LAW_V0);
   run(a, 0, 25, []);
   const snap = JSON.parse(JSON.stringify(a.snapshotState()));
   assert.equal(checkResolverSnapshot(snap), true, 'the post-press snapshot is well-formed');
   assert.equal(snap.dishField.seedEpoch, 1, 'the press stands in the snapshot’s wake');
-  const b = createLiveResolver();
+  const b = createLiveResolver(LAW_V0);
   b.restoreState(snap);
   assert.deepEqual(run(b, 25, 45, []), whole.slice(25), 'restored after the press, continued bit-identically');
   a.dispose();
   b.dispose();
   // the consumers acted on the post-press field too
-  const plain = createLiveResolver();
+  const plain = createLiveResolver(LAW_V0);
   const p40 = plain.resolveLayers(baseInput({ loopTimeMs: 40 * DT, dtSec: DT / 1000 }));
   assert.notEqual(whole[40], hash(p40), 'frame 40: the coupling is live on the pressed seed');
   plain.dispose();
 });
 
 ok('resolver: the snapshot validator takes the seed-epoch rider and refuses a malformed one', () => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   for (let f = 0; f < 25; f++) r.resolveLayers(streamInput(f, { dishFieldCoupling: 0.5 }));
   const snap = JSON.parse(JSON.stringify(r.snapshotState()));
   r.dispose();
@@ -458,8 +461,8 @@ ok('resolver: the snapshot validator takes the seed-epoch rider and refuses a ma
 });
 
 ok('resolver, dial 0: a press re-seeds the field underneath while every frame stays plain', () => {
-  const plain = createLiveResolver();
-  const looped = createLiveResolver();
+  const plain = createLiveResolver(LAW_V0);
+  const looped = createLiveResolver(LAW_V0);
   for (let f = 0; f < 30; f++) {
     // both resolvers get the IDENTICAL input sequence — including the re-deal from a new seed
     // exactly at the press frame (frame 20) — except the plain one carries no field keys at all,
@@ -474,7 +477,7 @@ ok('resolver, dial 0: a press re-seeds the field underneath while every frame st
   const marksAfter = snap.dishField.marks;
   plain.dispose();
   looped.dispose();
-  const fresh = createLiveResolver();
+  const fresh = createLiveResolver(LAW_V0);
   for (let f = 0; f < 5; f++)
     fresh.resolveLayers(baseInput({ loopTimeMs: f * DT, dtSec: DT / 1000, dishField: rstamp(f, 0), seed: 777 }));
   assert.deepEqual(marksAfter, fresh.snapshotState().dishField.marks, 'the pressed seed is the press frame’s stage');

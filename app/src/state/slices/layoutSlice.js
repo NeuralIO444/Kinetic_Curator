@@ -42,8 +42,9 @@ import {
   normalizeSeedOffsets,
   rngForIndex,
 } from '../../engine/kernel/rng.js';
-import { sanitizeMixSeconds } from '../../gl/paletteMix.mjs';
-import { BEAT_DEFAULT_BPM, sanitizeBeatBpm, beatSeconds, beatIsHardCut } from '../../gl/beatClock.mjs';
+import { lawStoredMixSeconds } from '../../gl/paletteMix.mjs';
+import { LIVE_MOTION_LAW, lawFor, lawBeatHardCut } from '../../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733)
+import { BEAT_DEFAULT_BPM, sanitizeBeatBpm, beatSeconds } from '../../gl/beatClock.mjs';
 import { MOTION_KEYS, armedMotionParams, pinRollScope } from '../rollScope.mjs';
 import { fieldDealReport } from '../../poets/fieldForm.js'; // #1904 — FIELD: the shuffle deals a poet
 import {
@@ -1398,18 +1399,21 @@ export const createLayoutSlice = (set) => ({
 
   setMotionSmoothing: (smoothing) => set({ motionSmoothing: smoothing }),
   /** VJ MIX (#278): palette-switch crossfade seconds, clamped 0–8. */
-  setPaletteMixSeconds: (seconds) => set({ paletteMixSeconds: sanitizeMixSeconds(seconds) }),
+  setPaletteMixSeconds: (seconds) => set((st) => ({ paletteMixSeconds: lawStoredMixSeconds(seconds, st.beatBpm) })), // TL1.2 (#2733): the law's floor
   /**
    * BEAT master clock (#950): set the BPM. Drives paletteMixSeconds (the
-   * transition clock) as 2 beats; past ~160 BPM the beat time falls through
-   * the glitch ceiling and transitions hard-cut instead of morphing.
+   * transition clock) as 2 beats. Under motion law v0, past ~160 BPM the beat
+   * time fell through the glitch ceiling and transitions hard-cut; teamLab
+   * TL1.2 (#2733, R1) retires that zone under v1: a fast BEAT gives the law's
+   * shortest dissolve, max(1 beat, 0.75 s), never a cut.
    */
   setBeatBpm: (bpm) => {
     const clean = sanitizeBeatBpm(bpm);
     const secs = beatSeconds(clean);
+    const law = lawFor(LIVE_MOTION_LAW);
     set({
       beatBpm: clean,
-      paletteMixSeconds: beatIsHardCut(secs) ? 0 : secs,
+      paletteMixSeconds: lawBeatHardCut(law, secs) ? 0 : lawStoredMixSeconds(secs, clean, law),
     });
   },
   /** Sleight-of-hand v2 (#624, #625): FADE | WASH | INJECT. Unknown values fall back to FADE. */

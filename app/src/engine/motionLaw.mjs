@@ -17,21 +17,21 @@
 //        TL1.2 (transitions), TL1.3 (speed + turn ceilings) and TL1.4 (governor cut 6 relaxes) wire them, and each
 //        may retune its own rows before it moves LIVE_MOTION_LAW.
 //
-// TL1.1 IS NO BEHAVIOUR CHANGE. Nothing on stage reads this table yet, and LIVE_MOTION_LAW — the law the stage
-// actually runs — stays 0. The stamps (performance file, project document) record LIVE_MOTION_LAW, and are written
-// only when it is not 0 (absent = v0), so every take and project this build writes is byte-for-byte what it was.
-// A take stamped with a law its recorder did not run would replay under the wrong law once TL1.2 lands; stamping
-// the live law, not the newest defined one, is what keeps R9 honest.
+// TL1.1 tabled the law with no behaviour change. TL1.2 (#2733) made the stage run it: LIVE_MOTION_LAW is 1, the
+// transition rows bind (the resolver's item morph, the MIX setter, the BEAT clock), and the stamps (performance file,
+// project document) record LIVE_MOTION_LAW — written only when it is not 0 (absent = v0). A take replays under the
+// law it was stamped with (verifyPerformance, playback), so every v0 take still replays byte-identical.
 import { morphEase } from './kernel/easing.mjs';
 
 /** The newest law this build DEFINES. */
 export const MOTION_LAW_VERSION = 1;
 
 /**
- * The law the stage RUNS. 0 until TL1.2–TL1.4 wire the v1 rows; the slice that makes the stage obey v1 moves this,
- * and with it every new take and project starts carrying `motionLaw: 1`.
+ * The law the stage RUNS. TL1.2 (#2733) moved this to 1: the transition rows (MIX floor, squeeze floor, the retired
+ * BEAT glitch zone) bind live, and every new take and project carries `motionLaw: 1`. The speed/turn rows (TL1.3)
+ * and the governor relax (TL1.4) are still read by nothing: their slices wire them under this same law.
  */
-export const LIVE_MOTION_LAW = 0;
+export const LIVE_MOTION_LAW = 1;
 
 /** Every law version this build knows, oldest first. */
 export const MOTION_LAW_VERSIONS = Object.freeze([0, 1]);
@@ -132,6 +132,46 @@ export function easeTransition(t, law = lawFor(LIVE_MOTION_LAW)) {
   const ease = EASES[law.ease];
   if (!ease) throw new Error(`easeTransition: unknown ease ${String(law.ease)}`);
   return ease(t);
+}
+
+// ── transitions (TL1.2, #2733) ──────────────────────────────────────────────────────────────────────────────────
+// The resolver, the store and the BEAT clock all read these, so the floor is one arithmetic everywhere. `beatMs` is
+// the BEAT clock's beat length (the resolver input carries it since TL1.2); unknown (null, 0, non-finite) means the
+// beat terms drop out and only the seconds terms stand — a v0 take's inputs never carried a beat, and v0 has no
+// beat terms anyway.
+
+/** One beat in seconds from a beat length in ms, or 0 when the beat is unknown. */
+export function beatSecondsOf(beatMs) {
+  const ms = Number(beatMs);
+  return Number.isFinite(ms) && ms > 0 ? ms / 1000 : 0;
+}
+
+/** The shortest transition the law allows: max(mixFloorBeats beats, mixFloorSeconds). 0 under v0. */
+export function mixFloorSecondsFor(law, beatMs) {
+  return Math.max(law.mixFloorBeats * beatSecondsOf(beatMs), law.mixFloorSeconds);
+}
+
+/**
+ * The transition length a MIX of `mixSeconds` plays at under `law`: never below the floor. Under v0 this is today's
+ * `Math.max(0, mixSeconds)` exactly (0 = the hard cut v0 keeps).
+ */
+export function lawMixSeconds(law, mixSeconds, beatMs) {
+  const raw = Math.max(0, Number(mixSeconds) || 0);
+  return Math.max(raw, mixFloorSecondsFor(law, beatMs));
+}
+
+/**
+ * A retargeted (mashed) transition's length: the MIX length × the squeeze, floored at squeezeFloorBeats beats.
+ * Under v0 the beat floor is 0, so this is today's `mixSeconds * squeeze` exactly.
+ */
+export function lawSqueezedSeconds(law, mixSeconds, squeeze, beatMs) {
+  return Math.max(mixSeconds * squeeze, law.squeezeFloorBeats * beatSecondsOf(beatMs));
+}
+
+/** BEAT: whether a transition of `seconds` falls through the law's glitch ceiling into a hard cut. Never under v1. */
+export function lawBeatHardCut(law, seconds) {
+  const s = Number(seconds);
+  return Number.isFinite(s) && s < law.glitchCeilingSeconds;
 }
 
 // ── the stamp (R9) ──────────────────────────────────────────────────────────────────────────────────────────────

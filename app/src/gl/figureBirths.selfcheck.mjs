@@ -25,6 +25,9 @@ import { assembleCreature, creatureTile } from '../engine/creatureAssembler.js';
 import { sanitizeOverlay } from '../assets/overlay.js';
 import { ASSETS } from '../data/assets/index.js';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
+// teamLab TL1.2 (#2733): this suite's timings and stage reads are law-v0 goldens (old goldens run at law v0, spec §11):
+// every resolver here is built under v0. The v1 transition floors have their own suite (motionTransitions.selfcheck.mjs).
+const LAW_V0 = Object.freeze({ motionLaw: 0 });
 
 let n = 0;
 const ok = (name, fn) => {
@@ -134,8 +137,8 @@ const ENTER = 30; // the tile joins the pool at this frame — the deal frame
 const FRAMES = 100;
 /** One session: frames [0, ENTER) without the tile, then with it. Returns per-frame facts. */
 function session({ recordTake = false, pool = [tile] } = {}) {
-  const recorder = recordTake ? createPerformanceRecorder() : null;
-  const resolver = recordTake ? withResolveTap(createLiveResolver) : createLiveResolver();
+  const recorder = recordTake ? createPerformanceRecorder(LAW_V0) : null;
+  const resolver = recordTake ? withResolveTap(() => createLiveResolver(LAW_V0)) : createLiveResolver(LAW_V0);
   if (recorder) {
     setResolveTap((i) => recorder.onInput(i));
     setResolveOutputTap((o) => recorder.onOutput(o));
@@ -209,7 +212,7 @@ ok('replay: the same input sequence resolved twice yields identical publications
 ok('replay: a recorded take replays the identical contract sequence', () => {
   const rec = session({ recordTake: true });
   assert.deepEqual(rec.contracts, live.contracts, 'the recorded run matches the plain run');
-  const resolver = createLiveResolver();
+  const resolver = createLiveResolver(LAW_V0);
   const frames = [...replayInputs(rec.perf.inputs)];
   // the performance format ends a take on its last checkpoint (performanceFile.mjs), so the take
   // carries a prefix of the session — long enough to cover the deal and the whole beat window
@@ -281,7 +284,7 @@ ok('replay: a recorded take replays the identical contract sequence', () => {
 });
 
 ok('replay: a snapshot/restore mid-beat continues identically', () => {
-  const r1 = createLiveResolver();
+  const r1 = createLiveResolver(LAW_V0);
   const pubsA = [];
   let snap = null;
   for (let f = 0; f < FRAMES; f++) {
@@ -290,7 +293,7 @@ ok('replay: a snapshot/restore mid-beat continues identically', () => {
     if (f === firstStanding + 3) snap = r1.snapshotState();
   }
   assert.ok(snap && snap.figureBirths, 'the snapshot carries the births in flight');
-  const r2 = createLiveResolver();
+  const r2 = createLiveResolver(LAW_V0);
   assert.ok(r2.restoreState(snap), 'the snapshot restores');
   const pubsB = [];
   for (let f = firstStanding + 4; f < FRAMES; f++) {
@@ -303,7 +306,7 @@ ok('replay: a snapshot/restore mid-beat continues identically', () => {
 });
 
 ok('frozen at a birth frame = the exact rest pose; an ungated tile never births', () => {
-  const resolver = createLiveResolver();
+  const resolver = createLiveResolver(LAW_V0);
   let pub = null;
   let out = null;
   for (let f = 0; f <= firstStanding; f++) {
@@ -323,7 +326,7 @@ ok('frozen at a birth frame = the exact rest pose; an ungated tile never births'
   const without = buildSceneContract({ doc: frozenDoc, resolvedLayers: out });
   assert.deepEqual(withBeat.instances, without.instances, 'frozen: the beat offsets nothing — the rest pose stands');
   // the ungated twin (a pre-#2568 tile: rig, no look) stands but never births
-  const r2 = createLiveResolver();
+  const r2 = createLiveResolver(LAW_V0);
   for (let f = 0; f < 40; f++) {
     r2.resolveLayers(input(f, [tileNoLook]));
     assert.equal(getLastFigureBirths(), null, `frame ${f}: no gate, no publication`);
@@ -376,7 +379,7 @@ ok('resolver: a stray look on a beast or a mobile never births — the fold gate
     ['beast', strayBeast],
     ['mobile', strayMobile],
   ]) {
-    const r = createLiveResolver();
+    const r = createLiveResolver(LAW_V0);
     for (let f = 0; f < 40; f++) {
       r.resolveLayers(input(f, [stray]));
       assert.equal(getLastFigureBirths(), null, `${name} frame ${f}: no tree rig, no publication`);

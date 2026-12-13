@@ -28,6 +28,7 @@ import {
   createHashChain,
 } from '../src/gl/performanceFile.mjs';
 import { createLiveResolver } from '../src/gl/liveResolve.mjs';
+import { checkMotionLawStamp } from '../src/engine/motionLaw.mjs';
 import { replayInputs } from '../src/engine/kernel/replay/inputLog.js';
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -35,7 +36,9 @@ const sha = (b) => createHash('sha256').update(b).digest('hex');
 /** Recompute a performance's checkpoints by replaying its own inputs. Returns a new performance object. */
 export function refreshCheckpoints(perf, { resolverFactory = createLiveResolver } = {}) {
   const p = checkPerformance(JSON.parse(JSON.stringify(perf)));
-  const resolver = resolverFactory();
+  // teamLab TL1.2 (#2733, R9) — re-record under the law the take was recorded under (its stamp; absent = v0), never
+  // the build's live law: a refresh moves checkpoint hashes for new params, not for a law the take never ran.
+  const resolver = resolverFactory({ motionLaw: checkMotionLawStamp(p.motionLaw) });
   if (p.initialState && !resolver.restoreState(p.initialState.snapshot))
     throw new Error('initialState snapshot refused');
   const chain = createHashChain(p.initialState ? p.initialState.chainSeed : null);

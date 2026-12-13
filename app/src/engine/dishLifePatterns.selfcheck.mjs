@@ -51,6 +51,9 @@ import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { defaultPattern } from '../state/patternTrack.js';
 import { patternPixels, patternKey } from '../pattern/patternSource.js';
 import { assignTides, tidesCells } from '../pattern/tides.js';
+// teamLab TL1.2 (#2733): this suite's timings and stage reads are law-v0 goldens (old goldens run at law v0, spec §11):
+// every resolver here is built under v0. The v1 transition floors have their own suite (motionTransitions.selfcheck.mjs).
+const LAW_V0 = Object.freeze({ motionLaw: 0 });
 
 let n = 0;
 const ok = (name, fn) => {
@@ -328,7 +331,7 @@ const sceneInput = (patterns, over = {}) =>
     ...over,
   });
 const runScene = (frames, { coupling, shed = 0, patterns = mkPatterns(), over = {} } = {}) => {
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const outs = [];
   for (let f = 0; f < frames; f++)
     outs.push(
@@ -350,7 +353,7 @@ ok('off shapes are byte-identical: dial 0 and publication alone leave every bloc
   const plain = runScene(12, { patterns });
   const dial0 = runScene(12, { coupling: 0, patterns });
   const fieldOnly = (() => {
-    const r = createLiveResolver();
+    const r = createLiveResolver(LAW_V0);
     const outs = [];
     for (let f = 0; f < 12; f++)
       outs.push(r.resolveLayers(sceneInput(patterns, { loopTimeMs: f * DT, dtSec: DT / 1000, dishField: fstamp(f) })));
@@ -407,7 +410,7 @@ ok('the drift fold: frame 0 untouched, frame 1 exactly ×½ (generation 0 has no
 
 ok('TIDES: the descriptor arrives with the first publication and renders exactly the shadow stage’s snapshot', () => {
   const patterns = mkPatterns();
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   const shadow = createDishLifeStage();
   for (let f = 0; f < 12; f++) {
     const out = r.resolveLayers(
@@ -513,7 +516,7 @@ ok(
     // identically and the renderer's upload gate (key equality ⇒ skip) kept the old cycle's texture
     // for a generation interval. The resolver output was never wrong; the texture was stale.
     const patterns = mkPatterns();
-    const r = createLiveResolver();
+    const r = createLiveResolver(LAW_V0);
     const WAKE2 = 12000; // FIELD_CYCLE_GENS (48) at FIELD_GPS (4/s): the stamp clock's cycle, in ms
     let tick = 0;
     const frame = (stamp, seed) =>
@@ -567,7 +570,7 @@ ok('the stored pattern is never written: a frozen pattern resolves folded, and s
 
 ok('a pattern-only scene grows no culture: patterns are never seeded, so the dial has nothing to read', () => {
   const patterns = mkPatterns();
-  const r = createLiveResolver();
+  const r = createLiveResolver(LAW_V0);
   for (let f = 0; f < 8; f++) {
     const out = r.resolveLayers(
       baseInput({
@@ -616,7 +619,7 @@ ok('composition: marks + patterns in one scene — all three consumers act, each
       `the breath consumer never touches the ${key} block`,
     );
   const marksOnly = (() => {
-    const r = createLiveResolver();
+    const r = createLiveResolver(LAW_V0);
     const outs = [];
     for (let i = 0; i < 6; i++)
       outs.push(
@@ -639,14 +642,14 @@ ok('composition: marks + patterns in one scene — all three consumers act, each
 ok('snapshot/restore: a take that begins mid-coupling continues bit-identically, patterns included', () => {
   const patterns = mkPatterns();
   const uninterrupted = runScene(20, { coupling: 0.8, patterns });
-  const a = createLiveResolver();
+  const a = createLiveResolver(LAW_V0);
   for (let f = 0; f < 10; f++)
     a.resolveLayers(
       sceneInput(patterns, { loopTimeMs: f * DT, dtSec: DT / 1000, dishField: fstamp(f), dishFieldCoupling: 0.8 }),
     );
   const snap = JSON.parse(JSON.stringify(a.snapshotState()));
   assert.equal(checkResolverSnapshot(snap), true, 'the mid-coupling snapshot is well-formed');
-  const b = createLiveResolver();
+  const b = createLiveResolver(LAW_V0);
   b.restoreState(snap);
   for (let f = 10; f < 20; f++) {
     const out = b.resolveLayers(

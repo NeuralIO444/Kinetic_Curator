@@ -261,7 +261,7 @@ const FIELD_NOTES = {
   world:
     'the world the take was dealt under (#2104), stamped at its start in its door’s own shape — a stored world must be a fixed point of sanitizeWorld; a note, like the machine keys: verification does not consume it and the frame hash never sees it',
   motionLaw:
-    'the motion law the take ran under (teamLab TL1.1 #2732, R9: old takes replay as recorded) — an integer law version from engine/motionLaw.mjs; absent means law v0 (today’s motion), and a v0 take carries no key, so its file is exactly what it was before the stamp. Checked fail-closed (a law this build does not know is refused); a note: the frame hash never sees it. Never a PERFORMANCE_VERSION bump',
+    'the motion law the take ran under (teamLab TL1.1 #2732, R9: old takes replay as recorded) — an integer law version from engine/motionLaw.mjs; absent means law v0, and a v0 take carries no key. Since TL1.2 (#2733) the live law is v1, so every take recorded live carries motionLaw: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed (a law this build does not know is refused); the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
 };
 const FIELD_SOURCES = {
   inputs: 'gl/performanceFile.mjs + engine/kernel/replay/inputLog.js',
@@ -279,7 +279,9 @@ function finishKeys(opts) {
 }
 
 function coreFields() {
-  const always = finishKeys({});
+  // teamLab TL1.2 (#2733) — the baseline run is a law-v0 take: the live law is v1 now, so a default run carries the
+  // stamp, but the key is still optional (every v0 take lacks it). The law-stamped run below derives it as optional.
+  const always = finishKeys({ motionLaw: 0 });
   const worldKeys = finishKeys({ world: HOUSE_WORLD });
   // teamLab TL1.1 (#2732) — the motion-law stamp, derived the same way (a law-stamped finish; it lands after world).
   const lawKeys = finishKeys({ world: HOUSE_WORLD, motionLaw: MOTION_LAW_VERSION });

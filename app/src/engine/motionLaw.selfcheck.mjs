@@ -129,11 +129,15 @@ await ok(
     assert.strictEqual(V0.mixFloorSeconds, MIX_MIN, 'paletteMix.mjs MIX_MIN (0 = a hard cut)');
     assert.strictEqual(V0.mixFloorBeats, 0);
     assert.strictEqual(V0.glitchCeilingSeconds, BEAT_GLITCH_CEILING_S, 'beatClock.mjs BEAT_GLITCH_CEILING_S');
-    const resolve = read('gl/liveResolve.mjs'); // one-writer: read, never touched
-    const m = /Math\.max\(([\d.]+), \(inFlight\.squeeze \|\| 1\) \* ([\d.]+)\)/.exec(resolve);
-    assert.ok(m, 'the item-morph squeeze literal is in liveResolve.mjs');
-    assert.strictEqual(V0.squeeze.floor, Number(m[1]), 'squeeze floor');
-    assert.strictEqual(V0.squeeze.factor, Number(m[2]), 'squeeze factor');
+    // TL1.2 (#2733) moved the #951 squeeze literals (0.5 / 0.65) into the law: the resolver now reads law.squeeze.*
+    // for v0 and v1 alike, so the table IS the source. Pin the read and the values #951 shipped.
+    const resolve = read('gl/liveResolve.mjs');
+    assert.ok(
+      /Math\.max\(law\.squeeze\.floor, \(inFlight\.squeeze \|\| 1\) \* law\.squeeze\.factor\)/.test(resolve),
+      'the item-morph squeeze reads the law’s rows',
+    );
+    assert.strictEqual(V0.squeeze.floor, 0.5, 'squeeze floor (#951)');
+    assert.strictEqual(V0.squeeze.factor, 0.65, 'squeeze factor (#951)');
     assert.strictEqual(V0.squeezeFloorBeats, 0, 'no absolute floor today');
     assert.ok(/cut 6: freeze motion via slowRender/.test(read('hooks/governorCuts.js')), 'cut 6 still freezes');
     assert.strictEqual(V0.relaxBeats, 0);
@@ -168,14 +172,15 @@ await ok(
         assert.strictEqual(clampSpeed(k, cap * 0.37, law), cap * 0.37);
         assert.strictEqual(clampSpeed(k, 0, law), 0);
       }
-    assert.strictEqual(clampSpeed('cloud', 7.99), 7.99, 'default law = the live law (v0): 7.99 < 8 passes');
-    assert.strictEqual(clampSpeed('cloud', 9), 8);
+    assert.strictEqual(clampSpeed('cloud', 7.99, V0), 7.99, 'v0: 7.99 < 8 passes');
+    assert.strictEqual(clampSpeed('cloud', 9, V0), 8);
+    assert.strictEqual(clampSpeed('cloud', 9), V1.speed.cloud, 'default law = the live law (v1 since TL1.2)');
     assert.throws(() => clampSpeed('koi', 1), /unknown speed class/);
   },
 );
 
 await ok('D2 the stamp doors: v0 writes nothing; the take door is fail-closed; the project door sanitizes', () => {
-  assert.deepStrictEqual(motionLawStamp(), {}, 'the live law (v0) stamps nothing');
+  assert.deepStrictEqual(motionLawStamp(), { motionLaw: 1 }, 'the live law (v1 since TL1.2) stamps itself');
   assert.deepStrictEqual(motionLawStamp(0), {});
   assert.deepStrictEqual(motionLawStamp(1), { motionLaw: 1 });
   assert.throws(() => motionLawStamp(7), /not a known law version/);
@@ -190,13 +195,15 @@ await ok('D2 the stamp doors: v0 writes nothing; the take door is fail-closed; t
 });
 
 // ── E ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-await ok('E1 the stage runs law v0: TL1.1 moves nothing', () => {
-  assert.strictEqual(LIVE_MOTION_LAW, 0, 'TL1.2–TL1.4 move LIVE_MOTION_LAW when they wire v1; TL1.1 never does');
+await ok('E1 the stage runs law v1 since TL1.2 (#2733); v0 stays the law an unstamped take replays under', () => {
+  assert.strictEqual(LIVE_MOTION_LAW, 1, 'TL1.2 moved the live law to v1');
+  assert.strictEqual(lawFor(undefined), V0);
 });
 
 /** Record a take's own inputs through a FRESH resolver, as the live loop does: onInput, resolve, onOutput. */
 function rerecord(perf, opts) {
-  const resolver = createLiveResolver();
+  // TL1.2 (#2733) — the standing fixtures are v0 takes: re-record them under their own law (v0), as verify does
+  const resolver = createLiveResolver({ motionLaw: 0 });
   const rec = createPerformanceRecorder({ checkpointEvery: perf.checkpointEvery, ...opts });
   try {
     for (const input of replayInputs(perf.inputs)) {
@@ -234,13 +241,15 @@ await ok(
     for (const f of FIXTURES) {
       const perf = await unpackPerformance(new Uint8Array(readFileSync(join(SRC, 'gl/fixtures', f))));
       if (perf.initialState) continue; // a mid-session take needs its snapshot; none stands today
-      const plain = rerecord(perf, {});
+      const plain = rerecord(perf, { motionLaw: 0 });
       const zero = rerecord(perf, { motionLaw: 0 });
       const lawed = rerecord(perf, { motionLaw: MOTION_LAW_VERSION });
       assert.deepStrictEqual(plain.checkpoints, perf.checkpoints, `${f}: identical outputs, every checkpoint`);
       assert.deepStrictEqual(lawed.checkpoints, perf.checkpoints, `${f}: the law stamp is outside the frame hash`);
-      assert.ok(!('motionLaw' in plain), `${f}: a default (v0) take carries no motionLaw key`);
+      assert.ok(!('motionLaw' in plain), `${f}: a v0 take carries no motionLaw key`);
       assert.strictEqual(JSON.stringify(zero), JSON.stringify(plain), `${f}: an explicit v0 take is the same bytes`);
+      // a default recorder stamps the live law (v1 since TL1.2) — the stamp a live take carries
+      assert.strictEqual(rerecord(perf, {}).motionLaw, LIVE_MOTION_LAW, `${f}: a default take carries the live law`);
       assert.strictEqual(lawed.motionLaw, MOTION_LAW_VERSION, `${f}: a law-stamped take carries the stamp`);
       const { motionLaw, ...rest } = lawed;
       assert.strictEqual(motionLaw, 1);
@@ -274,14 +283,14 @@ await ok(
 
 // ── F ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 await ok(
-  'F1 project: a v0 build writes and reads no motionLaw key; a v1 stamp round-trips; a malformed one is a repair',
+  'F1 project: this build stamps the live law (v1); an unstamped project reads as v0; a malformed stamp is a repair',
   () => {
     assert.strictEqual(DOC_FIELD_CLASS.motionLaw, 'scene', 'the field is classed (Choice for Matt: scene vs rig)');
     const blank = parseProject({ version: 1, seed: 42 });
     assert.ok(blank.ok);
     assert.ok(!('motionLaw' in blank.doc), 'an unstamped project parses with no key');
     const doc = serializeProject({ ...blank.doc, enabledAssets: blank.doc.enabledAssets });
-    assert.ok(!('motionLaw' in doc), 'a v0 build serializes no key: the file is what it was');
+    assert.strictEqual(doc.motionLaw, LIVE_MOTION_LAW, 'TL1.2: a project saved by this build carries the live law');
     const re = parseProject(JSON.parse(JSON.stringify(doc)));
     assert.strictEqual(JSON.stringify(serializeProject(re.doc)), JSON.stringify(doc), 'save → load → save is stable');
     assert.ok(!('motionLaw' in parseProject({ version: 1, seed: 42, motionLaw: 0 }).doc), 'an explicit v0 adds no key');
@@ -299,7 +308,7 @@ await ok(
 
 // ── G ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 await ok(
-  'G1 nothing performs the law yet: its only runtime importers are the stamp writers and the take contract',
+  'G1 the law’s runtime readers are exactly the stamp writers, the take contract and TL1.2’s transition sites',
   () => {
     const walk = (dir) =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -310,7 +319,19 @@ await ok(
       .filter((p) => /from '[^']*motionLaw\.mjs'/.test(readFileSync(p, 'utf8')))
       .map((p) => relative(SRC, p).replaceAll('\\', '/'))
       .sort();
-    assert.deepStrictEqual(importers, ['gl/performanceFile.mjs', 'gl/takeManifest.mjs', 'state/projectDocument.js']);
+    // TL1.2 (#2733) added the transition sites: the resolver (item morph), the MIX/BEAT store floor (paletteMix's
+    // lawStoredMixSeconds, and the BEAT clock), playback (a take's own law per frame) and the retro ring's stamp. Speed and turn
+    // rows (TL1.3) and the governor relax (TL1.4) still have no reader.
+    assert.deepStrictEqual(importers, [
+      'gl/liveResolve.mjs',
+      'gl/paletteMix.mjs',
+      'gl/performanceFile.mjs',
+      'gl/playback.mjs',
+      'gl/retroCapture.mjs',
+      'gl/takeManifest.mjs',
+      'state/projectDocument.js',
+      'state/slices/layoutSlice.js', // the BEAT clock; both MIX setters floor through paletteMix.lawStoredMixSeconds
+    ]);
   },
 );
 

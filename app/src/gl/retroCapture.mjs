@@ -35,6 +35,7 @@ import {
   MACHINE_KEYS,
 } from './performanceFile.mjs';
 import { sanitizeWorld } from '../data/world.js';
+import { LIVE_MOTION_LAW, motionLawStamp } from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733)
 
 export const RETRO_DEFAULTS = Object.freeze({
   checkpointEvery: CHECKPOINT_EVERY,
@@ -57,6 +58,7 @@ export const RETRO_DEFAULTS = Object.freeze({
 export function createRetroCapture({
   snapshotProvider,
   worldProvider = null,
+  motionLaw = LIVE_MOTION_LAW,
   checkpointEvery = RETRO_DEFAULTS.checkpointEvery,
   snapshotEvery = RETRO_DEFAULTS.snapshotEvery,
   maxSnapshots = RETRO_DEFAULTS.maxSnapshots,
@@ -64,6 +66,7 @@ export function createRetroCapture({
   if (typeof snapshotProvider !== 'function') throw new TypeError('[retroCapture] a snapshotProvider is required');
   if (worldProvider != null && typeof worldProvider !== 'function')
     throw new TypeError('[retroCapture] worldProvider must be a function when given');
+  const lawStamp = motionLawStamp(motionLaw); // TL1.2 — throws on an unknown law, at creation
   if (!Number.isInteger(checkpointEvery) || checkpointEvery < 1)
     throw new RangeError('[retroCapture] checkpointEvery must be a positive integer');
   if (!Number.isInteger(snapshotEvery) || snapshotEvery < checkpointEvery || snapshotEvery % checkpointEvery !== 0) {
@@ -183,6 +186,9 @@ export function createRetroCapture({
       inputs: { ...rebased, frames, steps: rebased.steps.slice(0, frames) },
       ...(entry ? { initialState: { atFrame: startFrame, chainSeed: entry.chainSeed, snapshot: entry.snapshot } } : {}),
       ...(world ? { world } : {}),
+      // teamLab TL1.2 (#2733, R9) — the motion law the ring's frames were resolved under (the live resolver's: the
+      // live law by default). Without it a v1 window would verify under v0 and its floored transitions would diverge.
+      ...lawStamp,
     });
   }
 
