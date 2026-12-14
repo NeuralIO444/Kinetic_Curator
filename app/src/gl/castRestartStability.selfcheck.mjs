@@ -35,8 +35,10 @@
 //      defect's signature (~66k stage pixels, the cast record itself different) blows through every bound
 //      below by orders of magnitude, so the bounds fail loudly on the bug and pass on the fixed tree with
 //      margin on both renderers measured (SwiftShader worst 0.31, CI GPU worst 0.21). CAST-off pairs run as
-//      the control under the same bounds. Skipped when no Playwright chromium is available, like the other
-//      still suites.
+//      the control under the same bounds, after a settle gate: toggling CAST re-deals the placement set,
+//      and the control stills until two consecutive grids agree within bounds before measuring (the first
+//      CI run's control pair caught the toggle mid-transition — two different stages). Skipped when no
+//      Playwright chromium is available, like the other still suites.
 //      Two scene guards keep this section measuring THIS defect and not its neighbours: the mode load must
 //      have landed (the standing cast's signature says the pinned mode — a late mode load re-deals the cast
 //      by itself), and a warm-up still runs before the pairs (on a base without the #2803 bake-wait, a fresh
@@ -289,8 +291,7 @@ const appRoot = path.join(here, '..', '..');
       // defect's signature (the cast record moved; ~66k stage pixels) fails every bound by orders of
       // magnitude; the fixed tree's measured shimmer (<=12 of 432 channels, worst 0.31) passes each with
       // margin. A failure prints its stats so the next reader starts from numbers, not a bare mismatch.
-      const assertSameStage = (a, b, label) => {
-        assert.ok(Array.isArray(a) && Array.isArray(b) && a.length === b.length, `${label}: both grids read`);
+      const residue = (a, b) => {
         let worst = 0;
         let diffs = 0;
         let sum = 0;
@@ -302,11 +303,18 @@ const appRoot = path.join(here, '..', '..');
             sum += d;
           }
         }
-        const frac = diffs / a.length;
-        const mean = sum / a.length;
+        return { frac: diffs / a.length, mean: sum / a.length, worst };
+      };
+      const withinBounds = (a, b) => {
+        const r = residue(a, b);
+        return r.frac <= 0.05 && r.mean <= 0.005 && r.worst <= 0.4;
+      };
+      const assertSameStage = (a, b, label) => {
+        assert.ok(Array.isArray(a) && Array.isArray(b) && a.length === b.length, `${label}: both grids read`);
+        const r = residue(a, b);
         assert.ok(
-          frac <= 0.05 && mean <= 0.005 && worst <= 0.4,
-          `${label}: presented grids the same stage (differing channels ${(frac * 100).toFixed(1)}% <= 5%, mean diff ${mean.toFixed(4)} <= 0.005, worst channel ${worst.toFixed(3)} <= 0.40)`,
+          withinBounds(a, b),
+          `${label}: presented grids the same stage (differing channels ${(r.frac * 100).toFixed(1)}% <= 5%, mean diff ${r.mean.toFixed(4)} <= 0.005, worst channel ${r.worst.toFixed(3)} <= 0.40)`,
         );
       };
 
@@ -338,7 +346,18 @@ const appRoot = path.join(here, '..', '..');
       // stamps neither driver while CAST is off, so there is nothing to inherit). Its own warm-up first:
       // toggling the cast changes the placement set, and a cold first still is the bake-wait neighbour again.
       await page.evaluate(() => window.__KC_UI__.act('build.cast', false));
-      await stillGrid(200, CELLS);
+      // Settle before measuring: toggling CAST re-deals the placement set, and on a loaded runner the
+      // first stills after the toggle can land mid-transition (the first CI run's control pair was two
+      // different stages — 98.8% of channels apart). Still until two consecutive grids agree within the
+      // bounds the pairs are judged by, so the control measures the off path, not the toggle.
+      let prevGrid = await stillGrid(200, CELLS);
+      let settledOff = false;
+      for (let round = 0; round < 6 && !settledOff; round++) {
+        const nextGrid = await stillGrid(200, CELLS);
+        settledOff = withinBounds(prevGrid, nextGrid);
+        prevGrid = nextGrid;
+      }
+      assert.ok(settledOff, 'CAST-off control: the stage settles after the toggle before the pairs are measured');
       for (let pair = 1; pair <= 2; pair++) {
         const a = await stillGrid(SHORT, CELLS);
         await stillGrid(HISTORY, CELLS);
