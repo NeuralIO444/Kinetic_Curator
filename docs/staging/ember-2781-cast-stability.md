@@ -123,6 +123,14 @@ the rig's (bake-wait, recipe-pinned, warm) scene remains the guard that the driv
   no more than an immediate re-still pair (plus the same bounded residue), which is the property the fix
   must preserve on the off path. All five CAST-on pairs passed CI under the bounded residue in round 2,
   and the cast-record deep-equal has passed on every run.
+- **Correction 3 (coordinator, 2026-12-14, PR #2856 round 3):** the relative control also failed, with
+  numbers that settle the question — re-still pairs with CAST off already differ in 93% of channels on
+  the runner, and history pairs span deal boundaries a re-still does not (worst channel 1.875). The
+  off-path stage re-deals between stills regardless of this fix, so pixel stability is not a property
+  the off path has and no pixel control can honestly assert it. The control is removed; the off-path
+  invariant (while CAST is off the loop stamps neither driver, so a restart inherits nothing) is proven
+  at the driver level in section B, which passes everywhere. The CAST-on pixel pairs and the exact
+  cast-record deep-equal — the proof for the path the fix changes — are untouched.
 
 ## What this does not do
 

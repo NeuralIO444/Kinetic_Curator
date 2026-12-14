@@ -34,11 +34,10 @@
 //      no clock restart is involved in, under the design law that the stage never fully freezes (#721). The
 //      defect's signature (~66k stage pixels, the cast record itself different) blows through every bound
 //      below by orders of magnitude, so the bounds fail loudly on the bug and pass on the fixed tree with
-//      margin on both renderers measured (SwiftShader worst 0.31, CI GPU worst 0.21). CAST-off pairs run as
-//      a RELATIVE control: the off-path stage keeps moving between stills on the runner (it never
-//      converged under a 6x200-frame settle gate), so the control asserts history adds nothing beyond
-//      the stage's own still-to-still movement — the property the fix must preserve on the off path.
-//      Skipped when no Playwright chromium is available, like the other still suites.
+//      margin on both renderers measured (SwiftShader worst 0.31, CI GPU worst 0.21). There is no CAST-off
+//      pixel control: three CI rounds proved the off-path stage re-deals between stills regardless of this
+//      fix, so pixel stability is not a property the off path has; its invariant is proven at the driver
+//      level in section B. Skipped when no Playwright chromium is available, like the other still suites.
 //      Two scene guards keep this section measuring THIS defect and not its neighbours: the mode load must
 //      have landed (the standing cast's signature says the pinned mode — a late mode load re-deals the cast
 //      by itself), and a warm-up still runs before the pairs (on a base without the #2803 bake-wait, a fresh
@@ -342,31 +341,13 @@ const appRoot = path.join(here, '..', '..');
         assertSameStage(b, c, `CAST-on pair ${pair} (immediate re-still)`);
       }
 
-      // The control: CAST off — the loop stamps neither driver while CAST is off, so there is nothing for a
-      // restart to inherit, and the fix must leave the off path exactly as it was. The control is RELATIVE,
-      // not absolute: measured on the CI runner, the off-path stage does not sit still between stills at
-      // all (a settle gate of 6x200 frames never converged; the first run's naive pair was 98.8% of channels
-      // apart — the placement set keeps moving under repeated stills for reasons outside this fix, in both
-      // directions, pre- and post-fix). What the fix must not do is make history matter: a pair with 400
-      // frames of history in between may diverge no more than an immediate re-still pair, beyond the same
-      // bounded residue the CAST-on pairs are judged by.
-      await page.evaluate(() => window.__KC_UI__.act('build.cast', false));
-      await stillGrid(200, CELLS); // warm-up: toggling the cast changes the placement set
-      for (let pair = 1; pair <= 2; pair++) {
-        const a = await stillGrid(SHORT, CELLS);
-        await stillGrid(HISTORY, CELLS);
-        const b = await stillGrid(SHORT, CELLS);
-        const c = await stillGrid(SHORT, CELLS);
-        const hist = residue(a, b);
-        const restill = residue(b, c);
-        assert.ok(
-          hist.frac - restill.frac <= 0.05 && hist.mean - restill.mean <= 0.005 && hist.worst <= 0.4 + restill.worst,
-          `CAST-off control pair ${pair}: history adds nothing beyond the stage's own still-to-still movement (history ${hist.frac.toFixed(2)}/${hist.mean.toFixed(4)}/${hist.worst.toFixed(3)} vs re-still ${restill.frac.toFixed(2)}/${restill.mean.toFixed(4)}/${restill.worst.toFixed(3)})`,
-        );
-      }
-      console.log(
-        'castRestartStability C (browser): ok — 5 CAST-on pairs within the bounded residue + 2 CAST-off relative control pairs',
-      );
+      // No CAST-off pixel control: an earlier version of this section measured one, and three CI rounds
+      // proved its premise false — with CAST off, the stage re-deals between stills regardless of this fix
+      // (consecutive stills 93% of channels apart on the runner; a settle gate never converged; history
+      // spans deal boundaries a re-still does not). The off path's invariant lives at the mechanism level
+      // and section B proves it there: while CAST is off, the loop stamps neither driver, so a restart has
+      // nothing to inherit. The pixel proof above covers the path the fix actually changes.
+      console.log('castRestartStability C (browser): ok — 5 CAST-on pairs within the bounded residue');
     } finally {
       await browser.close();
       server.close();
