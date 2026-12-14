@@ -258,7 +258,7 @@
         },
         "title": "KineticCurator Asset Categories",
         "opening": "This document describes the visual asset categories used in the KineticCurator system. Categories are used to filter and weight assets during composition generation, enabling different aesthetic modes.",
-        "lineCount": 133,
+        "lineCount": 155,
         "version": null,
         "governs": "the visual asset categories used to filter and weight assets during composition generation",
         "executableCounterpart": null,
