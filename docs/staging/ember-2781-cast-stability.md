@@ -115,6 +115,14 @@ the rig's (bake-wait, recipe-pinned, warm) scene remains the guard that the driv
   assertion is recalibrated to a bounded residue (≤5% of channels differing, mean ≤0.005, worst ≤0.40);
   the defect's signature (~66k pixels, cast record moved) fails every bound by orders of magnitude, and
   the cast-record deep-equal stays exact. The suite header carries the full calibration note.
+- **Correction 2 (coordinator, 2026-12-13, PR #2856 round 2):** CI also failed the lint job on
+  `eventRegistry` — CLOCK_RESTART was never entered in the event registry; it is now, with its two
+  handlers named. And the CAST-off control: the first CI run's naive absolute pair was 98.8% of channels
+  apart, and a settle gate (6×200 frames) never converged — the off-path stage keeps moving between
+  stills on the runner, pre- and post-fix alike. The control is now relative: a history pair may diverge
+  no more than an immediate re-still pair (plus the same bounded residue), which is the property the fix
+  must preserve on the off path. All five CAST-on pairs passed CI under the bounded residue in round 2,
+  and the cast-record deep-equal has passed on every run.
 
 ## What this does not do
 
