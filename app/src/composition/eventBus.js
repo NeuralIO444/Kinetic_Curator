@@ -302,6 +302,7 @@ export const Events = {
   DIRECTOR_ROOM: 'director:room', // #1145: { verdict, n, lois, davis, intensity: low|mid|peak, relaxing, phase } when the Director's room changes (no gains)
   CLOCK_BEAT: 'clock:beat', // #1458: { bar, beat, bpm } every whole beat of the loop clock
   CLOCK_BAR: 'clock:bar', // #1458: { bar, bpm } every downbeat
+  CLOCK_RESTART: 'clock:restart', // #2781: { bar, beat, bpm } the loop clock restarted (a fresh take's sequence) — clockLive publishes it where the bus drops what was waiting; stateful drivers whose stamps are read every frame (the QUEEN's recast, TASTE's steps) reset on it
   ACTIVITY_HEARTBEAT: 'activity:heartbeat', // #1390 (G8): { ts, idleMs } — loisActivity publishes while the artist is active
   DISH_DENSITY: 'dish:density', // #1412: { field } — the shared grid's contact-density field for the frame (engine/dishDensity.mjs; counts are that tick's, read-only)
   // #2010 — RAY GUN treatment bus records (D4: the bus before the engines). ANNOUNCEMENTS, never state: the record
