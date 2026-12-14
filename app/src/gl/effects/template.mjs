@@ -74,6 +74,25 @@ export function validateDescriptor(kind, descriptor) {
   if (descriptor.animated !== undefined && typeof descriptor.animated !== 'boolean') {
     fail('animated must be a boolean');
   }
+  // #2736 — an optional mip GLOW pre-pass: a second shader renders into a scratch target at 1/div size, the
+  // hardware builds the mip chain, and the main shader reads it as `u_glow` (unit 1). `inert` names a param
+  // that, at or under 0, makes the whole effect draw nothing (an early return, not a weight-0 blend).
+  if (descriptor.glow !== undefined) {
+    if (
+      !isRecord(descriptor.glow) ||
+      !Number.isInteger(descriptor.glow.div) ||
+      descriptor.glow.div < 1 ||
+      descriptor.glow.div > 16
+    ) {
+      fail('glow must be { div: integer 1..16 }');
+    }
+  }
+  if (
+    descriptor.inert !== undefined &&
+    (typeof descriptor.inert !== 'string' || !descriptor.params?.[descriptor.inert])
+  ) {
+    fail('inert must name one of the params');
+  }
   const params = descriptor.params ?? {};
   if (!isRecord(params)) fail('params must be an object');
   for (const [name, p] of Object.entries(params)) {
@@ -120,6 +139,8 @@ export function validateDescriptor(kind, descriptor) {
     hint: descriptor.hint || '',
     pad,
     animated: !!descriptor.animated,
+    ...(descriptor.glow ? { glow: Object.freeze({ div: descriptor.glow.div }) } : {}),
+    ...(descriptor.inert ? { inert: descriptor.inert } : {}),
     params: Object.freeze({ ...params }),
   });
 }
@@ -198,6 +219,7 @@ export function uniformDecls(descriptor) {
     u_res: { kind: 'vec2' },
   };
   if (descriptor.animated) decls.u_time = { kind: 'float' };
+  if (descriptor.glow) decls.u_glow = { kind: 'sampler', unit: 1 };
   for (const [name, p] of Object.entries(descriptor.params)) {
     decls[`u_${name}`] = { kind: PARAM_GLTYPES[p.type] };
   }
@@ -205,13 +227,14 @@ export function uniformDecls(descriptor) {
 }
 
 /** Uniform names the runner uploads for one step: `{ u_tex, u_res, u_time?, u_<param> }`. */
-export function uploadUniformsFor(descriptor, { readTex, width, height, time, params }) {
+export function uploadUniformsFor(descriptor, { readTex, width, height, time, params, glowTex }) {
   const clean = sanitizeParams(descriptor, params);
   const out = {
     u_tex: readTex,
     u_res: [width, height],
   };
   if (descriptor.animated) out.u_time = time;
+  if (descriptor.glow) out.u_glow = glowTex ?? null;
   for (const [name, p] of Object.entries(descriptor.params)) {
     out[`u_${name}`] = paramToUniform(p, clean[name]);
   }
@@ -251,6 +274,7 @@ function declaredUniformNames(fsSource) {
 function expectedUniformNames(descriptor) {
   const names = new Set(['u_tex', 'u_res']);
   if (descriptor.animated) names.add('u_time');
+  if (descriptor.glow) names.add('u_glow');
   for (const name of Object.keys(descriptor.params)) names.add(`u_${name}`);
   return names;
 }
@@ -270,6 +294,18 @@ export function auditEffectSource(fsSource, descriptor) {
   };
 }
 
+/**
+ * #2736 — static audit of a GLOW pre-pass source: it may declare only names inside the contract and read
+ * only `u_tex` (the glow pass never samples its own output). Params it does not use are not an error.
+ * @returns {{ extraInShader: string[] }}
+ */
+export function auditGlowSource(fsSource, descriptor) {
+  const declared = declaredUniformNames(fsSource);
+  const allowed = expectedUniformNames(descriptor);
+  allowed.delete('u_glow');
+  return { extraInShader: [...declared].filter((u) => !allowed.has(u)) };
+}
+
 const registry = new Map(); // kind -> { descriptor, decls, rec, file, warnings }
 
 /**
@@ -287,7 +323,7 @@ const registry = new Map(); // kind -> { descriptor, decls, rec, file, warnings 
  * recompiles the program on its own session. Re-registering onto the SAME
  * bridge is still a fail-closed authoring error.
  */
-export function registerTemplateEffect(bridge, gl, kind, { fs, descriptor, file } = {}) {
+export function registerTemplateEffect(bridge, gl, kind, { fs, fsGlow, descriptor, file } = {}) {
   const known = registry.get(kind);
   if (known) {
     if (typeof bridge.hasEffect === 'function' && bridge.hasEffect(kind)) {
@@ -308,9 +344,24 @@ export function registerTemplateEffect(bridge, gl, kind, { fs, descriptor, file 
         `extra in shader: [${staticAudit.extraInShader.join(', ')}]`,
     );
   }
+  if (d.glow && (typeof fsGlow !== 'string' || !fsGlow.includes('void main'))) {
+    throw new Error(`[gl-template] effect "${kind}": a glow descriptor needs fsGlow, a fragment shader source`);
+  }
+  if (!d.glow && fsGlow !== undefined) {
+    throw new Error(`[gl-template] effect "${kind}": fsGlow given but the descriptor declares no glow`);
+  }
+  if (d.glow) {
+    const glowAudit = auditGlowSource(fsGlow, d);
+    if (glowAudit.extraInShader.length) {
+      throw new Error(
+        `[gl-template] effect "${kind}": glow uniform audit failed at load — extra in shader: [${glowAudit.extraInShader.join(', ')}]`,
+      );
+    }
+  }
   const entry = {
     descriptor: d,
     decls: uniformDecls(d),
+    fsGlow: d.glow ? fsGlow : null,
     fs,
     file: file || `effect:${kind}`,
     rec: null,
@@ -327,7 +378,7 @@ export function registerTemplateEffect(bridge, gl, kind, { fs, descriptor, file 
  * remembers the validated descriptor so a fresh bridge can re-wire it.
  */
 function wireTemplateEffect(bridge, gl, kind, entry) {
-  const { descriptor: d, decls, fs, file } = entry;
+  const { descriptor: d, decls, fs, fsGlow, file } = entry;
   const programName = `fx/${kind}`;
   // The shared chunk library (common.glsl) is injected into every template
   // effect before compile — effects call kc_* helpers instead of redefining
@@ -338,21 +389,47 @@ function wireTemplateEffect(bridge, gl, kind, entry) {
     uniforms: decls,
     file,
   });
+  const mainPass = {
+    uniforms: (step, { read, wTarget, time, glow }) =>
+      uploadUniformsFor(d, {
+        readTex: read.tex,
+        width: wTarget.w,
+        height: wTarget.h,
+        time,
+        params: step.params,
+        glowTex: glow ? glow.tex : null,
+      }),
+  };
+  const passes = [mainPass];
+  if (d.glow) {
+    // The glow pre-pass is its own program: u_tex, u_res (the SCRATCH size) and the params it reads. It is
+    // declared with every param (so the shader may use any), minus u_glow, which it never samples.
+    const glowName = `${programName}/glow`;
+    const glowDecls = { ...decls };
+    delete glowDecls.u_glow;
+    bridge.registerProgram(glowName, TEMPLATE_VS, injectCommon(fsGlow), { uniforms: glowDecls, file: `${file}:glow` });
+    passes.unshift({
+      program: glowName,
+      scratch: { div: d.glow.div },
+      uniforms: (step, { read, wTarget, time }) => {
+        const u = uploadUniformsFor(d, {
+          readTex: read.tex,
+          width: wTarget.w,
+          height: wTarget.h,
+          time,
+          params: step.params,
+        });
+        delete u.u_glow;
+        return u;
+      },
+    });
+  }
+  const inertName = d.inert;
   bridge.defineEffect(kind, {
     program: programName,
     pad: d.pad,
-    passes: [
-      {
-        uniforms: (step, { read, wTarget, time }) =>
-          uploadUniformsFor(d, {
-            readTex: read.tex,
-            width: wTarget.w,
-            height: wTarget.h,
-            time,
-            params: step.params,
-          }),
-      },
-    ],
+    passes,
+    ...(inertName ? { inert: (params) => !(sanitizeParams(d, params)[inertName] > 0) } : {}),
   });
   // Runtime audit through the #193 debug harness: catches uniforms the
   // compiler optimized out or names the uploader never set.

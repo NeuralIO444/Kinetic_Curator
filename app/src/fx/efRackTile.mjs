@@ -32,6 +32,7 @@ export const KIND_FACE = {
   stipple: { abbr: 'STP', word: 'stipple' }, // #2038 — the dot screen's face
   riso: { abbr: 'RSO', word: 'riso' },
   halo: { abbr: 'HAL', word: 'halo' },
+  bloom: { abbr: 'BLM', word: 'bloom' }, // #2736
 };
 
 export function efTileFace(slot, kind) {

@@ -52,6 +52,7 @@ const FX_DESCRIBE = Object.freeze({
   rgbSplit: { tradition: null, reference: null },
   displace: { tradition: null, reference: null },
   halo: { tradition: null, reference: null },
+  bloom: { tradition: null, reference: null }, // #2736 — the chroma-gated bloom has no single named origin
   grade: { tradition: null, reference: null },
   gradientMap: { tradition: null, reference: 'the Photoshop gradient-map move (fx/gradientMap.mjs)' },
   sharpen: { tradition: null, reference: null },

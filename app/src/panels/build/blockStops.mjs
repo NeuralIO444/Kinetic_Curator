@@ -90,6 +90,11 @@ export const FX_PARAM_STOPS = {
   'halo.radius': { stops: [1, 8, 18, 64] }, // a setting: how far the light spreads
   'halo.threshold': { stops: [0, 0.2, 0.45, 0.75] }, // a setting: the bloom cut point
   'halo.vignette': { stops: [0, 0.3, 0.6, 1] },
+  // #2736 — bloom (colour as light): settings, defaults among the stops; taste values, Choices for Matt.
+  'bloom.gate': { stops: [0, 0.08, 0.2, 0.4] }, // a setting: how saturated a mark must be to emit
+  'bloom.intensity': { stops: [0, 0.5, 1, 2] },
+  'bloom.radius': { stops: [4, 24, 56, 128] }, // a setting: stops ascend from the floor
+  'bloom.soften': { stops: [0, 0.35, 0.65, 1] },
   // invert / solarize / edge carry no params — no entries, by census.
 };
 
