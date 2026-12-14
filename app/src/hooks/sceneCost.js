@@ -40,6 +40,7 @@ export const FX_KIND_TO_COST_ID = {
   solarize: 'fx/solarize',
   edge: 'fx/edge',
   halo: 'fx/halo',
+  bloom: 'fx/bloom', // #2736 — the bloom pass's registered tier (gl/effects/fxShaders.mjs)
   sharpen: 'fx/sharpen',
   haze: 'fx/haze',
   grade: 'fx/grade',

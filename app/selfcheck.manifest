@@ -888,6 +888,7 @@ node src/engine/motionCore/kinemeSources.selfcheck.mjs
 node src/engine/motionCore/figurePose.selfcheck.mjs
 node src/engine/motionCeilings.selfcheck.mjs
 node src/engine/governorRelax.selfcheck.mjs
+node src/fx/bloom.selfcheck.mjs
 node src/engine/motionLaw.selfcheck.mjs
 node src/gl/motionTransitions.selfcheck.mjs
 node src/engine/mobileFigure.selfcheck.mjs

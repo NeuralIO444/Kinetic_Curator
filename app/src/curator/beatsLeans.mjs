@@ -74,6 +74,7 @@ export const KIND_MOOD = Object.freeze({
     slice: 'drive',
     posterize: 'drive',
     halo: 'lift',
+    bloom: 'lift', // #2736 — light added, like halo
     riso: 'lift',
     scanlines: 'sparse',
     dither: 'sparse',

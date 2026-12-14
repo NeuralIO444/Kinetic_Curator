@@ -88,6 +88,48 @@ export const FX_EFFECT_DEFS = {
       vignette: { label: 'Vignette', min: 0, max: 1, step: 0.05, def: 0, hint: 'Edge falloff. 0 is off.' },
     },
   },
+  // #2736 TL2.1 — GL renders bloom as a gated mip-chain glow added in linear light and fitted along the ray
+  // from black (fx/bloomMath.mjs is the law); this SVG builder is an APPROXIMATION (see buildBloom). Halo is
+  // untouched; the two stack. No chroma dial and no luminance threshold: a dial that can wash to white
+  // contradicts #2414's "full chroma, never white" ruling.
+  bloom: {
+    label: 'Bloom',
+    hint: 'Colour as light: coloured marks glow at their own chroma and never wash to white. Grey and white marks do not bloom. Defaults are identity.',
+    params: {
+      gate: {
+        label: 'Gate',
+        min: 0,
+        max: 0.4,
+        step: 0.01,
+        def: 0.08,
+        hint: 'Minimum OKLCH chroma for a mark to be a bloom source. Grey and white sit under it.',
+      },
+      intensity: {
+        label: 'Intensity',
+        min: 0,
+        max: 2,
+        step: 0.05,
+        def: 0,
+        hint: 'Glow strength. 0 is the layer untouched.',
+      },
+      radius: {
+        label: 'Radius',
+        min: 4,
+        max: 128,
+        step: 1,
+        def: 24,
+        hint: 'How far the light spreads, in pixels. It reaches out through the mip chain.',
+      },
+      soften: {
+        label: 'Soften',
+        min: 0,
+        max: 1,
+        step: 0.05,
+        def: 0.35,
+        hint: 'Dissolves a coloured mark’s edge into its glow. 0 keeps the mark crisp.',
+      },
+    },
+  },
   // #591 — GL grades in OKLCH; this SVG builder is an APPROXIMATION (see
   // buildGrade). The two backends agree on intent, not on pixels.
   grade: {
@@ -1056,7 +1098,75 @@ function buildRiso(params, ctx, rid, src) {
   ];
 }
 
+/**
+ * #2736 — the SVG half of BLOOM, an honest approximation like halo and grade. The GL pass gates sources by
+ * OKLCH chroma, reads a hardware mip chain and fits the sum along the ray from black; SVG has none of that,
+ * so this builds the same INTENT from filter primitives:
+ *   - the chroma gate: |src - gray(src)| per channel (two arithmetic composites), summed into alpha and
+ *     ramped by the gate, then `in` keeps the source colour only where that mask is on (grey/white drop out);
+ *   - the glow: a gaussian of the gated source, radius * 0.6 (SVG has no mip chain; GL deliberately has no gaussian);
+ *   - the add: arithmetic k2 = intensity, k3 = 1. SVG clips per channel here (the GL pass does not), so the
+ *     print path can wash a very hot core where GL cannot. Intent matches, pixels do not.
+ * Kept in sync because an unknown kind is DROPPED by sanitizeFxEffects: a GL-only bloom would silently
+ * vanish from the print path. Intensity 0 emits the identity pass-through.
+ */
+function buildBloom(params, ctx, rid, src) {
+  const intensity = Math.min(2, Math.max(0, Number(params.intensity) || 0));
+  if (intensity <= 0) return [{ prim: 'feOffset', attrs: { in: src, dx: 0, dy: 0 } }];
+  const rawG = Number(params.gate);
+  const gate = Math.min(0.4, Math.max(0, Number.isFinite(rawG) ? rawG : 0.08));
+  const rawR = Number(params.radius);
+  const radius = Math.min(128, Math.max(4, Number.isFinite(rawR) ? rawR : 24));
+  const rawS = Number(params.soften);
+  const soften = Math.min(1, Math.max(0, Number.isFinite(rawS) ? rawS : 0.35));
+  const gray = rid();
+  const up = rid();
+  const down = rid();
+  const dsum = rid();
+  const mask = rid();
+  const gated = rid();
+  const blur = rid();
+  const arith = (a, b, k2, k3, result) => ({
+    prim: 'feComposite',
+    attrs: { in: a, in2: b, operator: 'arithmetic', k1: 0, k2, k3, k4: 0, ...(result ? { result } : {}) },
+  });
+  const out = [];
+  out.push({ prim: 'feColorMatrix', attrs: { in: src, type: 'saturate', values: '0', result: gray } });
+  out.push(arith(src, gray, 1, -1, up));
+  out.push(arith(gray, src, 1, -1, down));
+  out.push(arith(up, down, 1, 1, dsum));
+  // Ramp: alpha = K * (|dR|+|dG|+|dB|) - K * 3 * gate, K wide enough that the mask is on a little above the gate.
+  const K = r3(1 / 0.04 / 3);
+  out.push({
+    prim: 'feColorMatrix',
+    attrs: {
+      in: dsum,
+      type: 'matrix',
+      values: `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${K} ${K} ${K} 0 ${r3(-gate * 3 * K)}`,
+      result: mask,
+    },
+  });
+  out.push({ prim: 'feComposite', attrs: { in: src, in2: mask, operator: 'in', result: gated } });
+  out.push({ prim: 'feGaussianBlur', attrs: { in: gated, stdDeviation: r3(radius * 0.6), result: blur } });
+  let base = src;
+  if (soften > 0) {
+    const edge = rid();
+    const lessOwn = rid();
+    const soft = rid();
+    out.push({
+      prim: 'feGaussianBlur',
+      attrs: { in: gated, stdDeviation: r3(Math.max(1, radius * 0.12)), result: edge },
+    });
+    out.push(arith(src, gated, 1, r3(-soften), lessOwn));
+    out.push(arith(lessOwn, edge, 1, r3(soften), soft));
+    base = soft;
+  }
+  out.push(arith(blur, base, r3(intensity), 1));
+  return out;
+}
+
 const BUILDERS = {
+  bloom: buildBloom,
   sharpen: buildSharpen,
   haze: buildHaze,
   rgbSplit: buildRgbSplit,

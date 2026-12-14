@@ -59,7 +59,7 @@ ok('one bump: v5, and the key set is read from the five shared lists in order', 
     ...MATH_KIND_VOCAB.map((k) => `math_${k}`),
   ];
   assert.deepEqual([...CONTENT_NUMERIC_KEYS], want);
-  assert.equal(want.length, 19 + 7 + 3 + 1 + 1 + 12);
+  assert.equal(want.length, 20 + 7 + 3 + 1 + 1 + 12);
   const num = recipeFeatures({ layoutParams: {} }).num;
   for (const k of want) assert.equal(num[k], 0, `${k} reads 0 on an empty scene`);
   assert.ok(!CONTENT_NUMERIC_KEYS.some((k) => /type/i.test(k)), 'type is never a content numeric');

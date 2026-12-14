@@ -1,0 +1,189 @@
+{
+ "ground": "#050505",
+ "scenes": {
+  "swarm-neon": {
+   "recipe": {
+    "name": "swarm-neon",
+    "layoutMode": "swarm",
+    "paletteId": "neon-brood",
+    "seed": 240294,
+    "count": 300
+   },
+   "variants": {
+    "before/none": {
+     "top5LuminanceChromaOKLCH": 0.1092,
+     "meanLuma8bit": 47.988,
+     "fx": [],
+     "pageErrors": 0
+    },
+    "before/halo": {
+     "top5LuminanceChromaOKLCH": 0.0336,
+     "meanLuma8bit": 62.361,
+     "fx": [
+      [
+       "halo"
+      ]
+     ],
+     "pageErrors": 0
+    },
+    "after/none": {
+     "top5LuminanceChromaOKLCH": 0.1092,
+     "meanLuma8bit": 47.988,
+     "fx": [],
+     "pageErrors": 0
+    },
+    "after/halo": {
+     "top5LuminanceChromaOKLCH": 0.0336,
+     "meanLuma8bit": 62.358,
+     "fx": [
+      [
+       "halo"
+      ]
+     ],
+     "pageErrors": 0
+    },
+    "after/bloom": {
+     "top5LuminanceChromaOKLCH": 0.091,
+     "meanLuma8bit": 55.59,
+     "fx": [
+      [
+       "bloom"
+      ]
+     ],
+     "pageErrors": 0
+    },
+    "after/both": {
+     "top5LuminanceChromaOKLCH": 0.0336,
+     "meanLuma8bit": 65.202,
+     "fx": [
+      [
+       "halo",
+       "bloom"
+      ]
+     ],
+     "pageErrors": 0
+    },
+    "after/noneAgain": {
+     "top5LuminanceChromaOKLCH": 0.1092,
+     "meanLuma8bit": 47.989,
+     "fx": [],
+     "pageErrors": 0
+    }
+   },
+   "fullRes": {
+    "swarm-neon--before--none.png": "2bc6fa8c0f5b92606a7daac55e39af09a2ed9417a060894f800409ab2f8b8a3c",
+    "swarm-neon--before--halo.png": "99d76e848d201782565d725c7a17e41c893bf0dff8fe1e9fbb874ed48062c9a1",
+    "swarm-neon--after--none.png": "7a04b68f09fcc44c8d1ac5817d92a031c781c89fd3bf70e41ff030049104783a",
+    "swarm-neon--after--halo.png": "e09dd087d0aacf5933c33fa323856c435742085d1747ee01dbc37640e46585e5",
+    "swarm-neon--after--bloom.png": "0c1d76a02aaf416405979c92e0d8a7d25a8d5ee7f09b142599b9b8c641574f17",
+    "swarm-neon--after--both.png": "fb64e41ed980a66689045492bc3f6e2163b4ec099906d62574bc1b1f516ebf91",
+    "swarm-neon--after--noneAgain.png": "d0a53b43e45b89c1ae8e4ae3270cdb7f4def94945aab2e93e9f2a85fa5a0b1fc"
+   },
+   "files": {
+    "sheet": "swarm-neon--contact-sheet.png",
+    "bloomMinusNone": "swarm-neon--bloom-minus-none-x4-half.png",
+    "haloMinusNone": "swarm-neon--halo-minus-none-x4-half.png"
+   },
+   "legacy": {
+    "noneBeforeEqualsAfter": false,
+    "haloBeforeEqualsAfter": false,
+    "meanAbsDelta_noneBeforeVsAfter": 0.0054,
+    "meanAbsDelta_haloBeforeVsAfter": 0.0146,
+    "runToRunNoiseFloor_noneVsNoneAgain": 0.0692
+   },
+   "meanAbsDelta_bloomVsNone": 7.6382
+  },
+  "fibonacci-neon": {
+   "recipe": {
+    "name": "fibonacci-neon",
+    "layoutMode": "fibonacci",
+    "paletteId": "neon-brood",
+    "seed": 240294,
+    "count": 160
+   },
+   "variants": {
+    "before/none": {
+     "top5LuminanceChromaOKLCH": 0.0705,
+     "meanLuma8bit": 55.352,
+     "fx": [],
+     "pageErrors": 0
+    },
+    "before/halo": {
+     "top5LuminanceChromaOKLCH": 0.036,
+     "meanLuma8bit": 69.012,
+     "fx": [
+      [
+       "halo"
+      ]
+     ],
+     "pageErrors": 0
+    },
+    "after/none": {
+     "top5LuminanceChromaOKLCH": 0.0705,
+     "meanLuma8bit": 55.358,
+     "fx": [],
+     "pageErrors": 0
+    },
+    "after/halo": {
+     "top5LuminanceChromaOKLCH": 0.036,
+     "meanLuma8bit": 69.009,
+     "fx": [
+      [
+       "halo"
+      ]
+     ],
+     "pageErrors": 0
+    },
+    "after/bloom": {
+     "top5LuminanceChromaOKLCH": 0.0759,
+     "meanLuma8bit": 59.737,
+     "fx": [
+      [
+       "bloom"
+      ]
+     ],
+     "pageErrors": 0
+    },
+    "after/both": {
+     "top5LuminanceChromaOKLCH": 0.037,
+     "meanLuma8bit": 72.097,
+     "fx": [
+      [
+       "halo",
+       "bloom"
+      ]
+     ],
+     "pageErrors": 0
+    },
+    "after/noneAgain": {
+     "top5LuminanceChromaOKLCH": 0.0705,
+     "meanLuma8bit": 55.354,
+     "fx": [],
+     "pageErrors": 0
+    }
+   },
+   "fullRes": {
+    "fibonacci-neon--before--none.png": "337a4e6d61975daa116317ab15525fc8923a7ee676318b97589edbcaebce4894",
+    "fibonacci-neon--before--halo.png": "37351877edd20880ec575078484d1f255188a13a57208ab08580cc0f35442d1d",
+    "fibonacci-neon--after--none.png": "74b610b264f51198551048821ab22cac1727ffb710dff0a3b20b081b83efb5d5",
+    "fibonacci-neon--after--halo.png": "16731d687c4ee75bed644deaf715acdec1af397832cbbefea91462bfe7abd9c0",
+    "fibonacci-neon--after--bloom.png": "5397f95a8187f762252054df04577fa26f44c1068f8b77196a4333def674014e",
+    "fibonacci-neon--after--both.png": "1ecf9636dd02f39c77fa3c6c6c8f83efcb7c245c446ba4327fe6e6e4e185bf6d",
+    "fibonacci-neon--after--noneAgain.png": "687d775c662f6c76b3e34259932579aef664596781604e21ea1dd40ab5974e23"
+   },
+   "files": {
+    "sheet": "fibonacci-neon--contact-sheet.png",
+    "bloomMinusNone": "fibonacci-neon--bloom-minus-none-x4-half.png",
+    "haloMinusNone": "fibonacci-neon--halo-minus-none-x4-half.png"
+   },
+   "legacy": {
+    "noneBeforeEqualsAfter": false,
+    "haloBeforeEqualsAfter": false,
+    "meanAbsDelta_noneBeforeVsAfter": 0.0375,
+    "meanAbsDelta_haloBeforeVsAfter": 0.0157,
+    "runToRunNoiseFloor_noneVsNoneAgain": 0.0302
+   },
+   "meanAbsDelta_bloomVsNone": 4.3594
+  }
+ }
+}

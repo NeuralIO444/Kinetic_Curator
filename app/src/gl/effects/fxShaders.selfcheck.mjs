@@ -185,7 +185,10 @@ ok('all template kinds are declared', () => {
   // template effect alongside dither).
   // Re-pinned for #2443 (cause: the gradient map ships as a template
   // effect in EF-3 Tonal).
+  // Re-pinned for #2736 (cause: bloom, the chroma-gated colour-as-light pass, registers as a template
+  // effect with a mip glow pre-pass).
   assert.deepEqual([...FX_SHADER_KINDS].sort(), [
+    'bloom',
     'displace',
     'dither',
     'edge',

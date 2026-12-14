@@ -39,7 +39,7 @@ ok('the v5 key set is pinned to the vocabulary', () => {
   assert.deepEqual(
     [...FX_KIND_VOCAB].sort(),
     (
-      'displace dither edge feedbackWarp grade gradientMap grain halo haze invert posterize rgbSplit riso ' +
+      'bloom displace dither edge feedbackWarp grade gradientMap grain halo haze invert posterize rgbSplit riso ' +
       'scanlines sharpen slice solarize stipple tear'
     ).split(' '),
   );

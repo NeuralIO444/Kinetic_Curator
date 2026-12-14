@@ -66,6 +66,10 @@ export const MEASURED_COSTS = {
   'fx/edge': { ms: 0.3, method: 'wall', draws: 90 },
   'fx/grade': { ms: 0.3333, method: 'wall', draws: 90 },
   'fx/halo': { ms: 0.3333, method: 'wall', draws: 90 },
+  // #2736 — bloom is a TWO-pass template effect (glow base + composite), which the single-pass sweep lab
+  // cannot measure, so `npm run measure-costs` does not emit it. Hand-committed at the family ceiling pending
+  // a reference-rig measurement; the sandbox A/B (software GL) put it at ~2.2x halo's wall time.
+  'fx/bloom': { ms: 0.3333, method: 'estimate', draws: 90 },
   // #1022 — added by hand, not re-measured: both are a handful of taps of pure
   // ALU like fx/edge and fx/solarize (tier 3, no cost band), so the number is
   // informational. Re-bless with `npm run measure-costs` on a real GPU.
