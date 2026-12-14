@@ -438,8 +438,12 @@ ok('CENSUS A — ordinary rooms: seeded press/look/voice/curator deals, every ve
   // Same mechanism as the #2107 re-pin above: the look pass deals different looks per seed, so four (seed, pass)
   // combos that banked a landing now deal a look that banks none in that pass. The janky count (11), their gate
   // (all markCover) and every pinned margin below are unchanged — re-derived on this branch.
-  assert.equal(c.total, 152, 'census A size, pinned exactly');
-  assert.equal(c.judged, 152, 'every ordinary landing judged, none exempt');
+  // #2771 re-pin: the deck grew by one look (NEO BRUTALISM); census A moves 152 -> 148 landings (clean 141 -> 137).
+  // Same mechanism as the #2252 re-pin above: the look pass deals different looks per seed, so four (seed, pass)
+  // combos that banked a landing now deal a look that banks none in that pass. The janky count (11), their gate
+  // (all markCover) and every pinned margin below are unchanged — re-derived on this branch.
+  assert.equal(c.total, 148, 'census A size, pinned exactly');
+  assert.equal(c.judged, 148, 'every ordinary landing judged, none exempt');
   // #2006 slice 3 re-pin (proven in STAGING-REPORT-2006-S3): the ladder
   // now ACTS on the 11 janky landings — 3 repaired (their records keep
   // the 'janky' judgment) and 8 cut (verdict 'cut') — so the banked
@@ -454,8 +458,8 @@ ok('CENSUS A — ordinary rooms: seeded press/look/voice/curator deals, every ve
   // distribution again, by rescue rather than by inaction.
   assert.deepEqual(
     c.dist,
-    { clean: 141, janky: 11 },
-    'census A outcomes, pinned exactly (slice 4; #2107: +12 clean; #2252: −4 clean on the deal rotation)',
+    { clean: 137, janky: 11 },
+    'census A outcomes, pinned exactly (slice 4; #2107: +12 clean; #2252: −4 clean on the deal rotation; #2771: −4 clean, same mechanism)',
   );
   assert.equal(
     records.filter((r) => r.verdict === 'janky' || r.verdict === 'cut').length,
@@ -489,8 +493,12 @@ ok('CENSUS B — mirror rooms: the mirror manufactures self-overlap, and its mar
   // Exact pins, same discipline as census A.
   assert.equal(c.total, 20, 'census B size, pinned exactly');
   assert.equal(c.judged, 20, 'every mirror landing judged, none exempt');
-  assert.deepEqual(c.dist, { clean: 9, janky: 11 }, 'census B verdicts, pinned exactly');
-  assert.deepEqual(c.gates, { markCover: 6, selfOverlap: 5 }, 'census B gates, pinned exactly');
+  // #2771 re-pin: the deck grew by one look (NEO BRUTALISM); census B's size is unchanged but the deal
+  // rotation moves one landing across the line — verdicts {clean 9, janky 11} -> {clean 10, janky 10},
+  // gates {markCover 6, selfOverlap 5} -> {markCover 5, selfOverlap 5}. Same mechanism as census A's
+  // #2771 re-pin above; the margins below are unchanged.
+  assert.deepEqual(c.dist, { clean: 10, janky: 10 }, 'census B verdicts, pinned exactly');
+  assert.deepEqual(c.gates, { markCover: 5, selfOverlap: 5 }, 'census B gates, pinned exactly');
   assert.ok(near(c.maxM1, 0.3434605193277934, 1e-12), `the mirror manufactures landed self-overlap (${c.maxM1})`);
   // #2046 re-pin (0.4152138545092997 → 0.3788928107981849): these presses land with a Book chapter standing, and
   // the CURATE pick now reads that chapter's feel (curator/taste.js chapterLeans), so a handful of the 20 picks

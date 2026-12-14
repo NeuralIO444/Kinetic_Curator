@@ -16,7 +16,7 @@
 //   3. the ladder — rung 3 in its canonical slot, applicable only
 //      against the markCover gate at its point in the walk, and never
 //      offered after a re-deal (§3.6: a re-dealt form receives rungs
-//      1–2 only) — proven on seed 217's drowned landing (#2107 re-pin: was 227), the same form
+//      1–2 only) — proven on seed 210's drowned landing (#2771 re-pin: was 217; #2107: was 227), the same form
 //      the quiet rescues fresh and the exclusion cuts re-dealt;
 //   4. the render seam — the plate's one suppression path, borrowed:
 //      in-zone marks at PLATE_ROOM_ALPHA (unmirrored and mirrored),
@@ -31,7 +31,7 @@
 //      the room."), the act fence, and proposals that may now name
 //      the quiet among the rungs;
 //   7. calibration + replay — censuses A/B re-run with rung 3 live
-//      (full before/after in STAGING-REPORT-2006-S4), and seed 217's
+//      (full before/after in STAGING-REPORT-2006-S4), and seed 210's
 //      banked adjustment re-derives bit-for-bit from its landing.
 import assert from 'node:assert/strict';
 import { useStore } from '../state/store.js';
@@ -57,7 +57,7 @@ const ok = (name, fn) => {
 
 // ---------------------------------------------------------------------------
 // Harness — slice 1's census machinery, exact-pinned (the ladder suite's
-// copies, plus a capture hook for seed 217's drowned commit — #2107 re-pin, was 227).
+// copies, plus a capture hook for seed 210's drowned commit — #2771 re-pin, was 217; #2107, was 227).
 // ---------------------------------------------------------------------------
 const CENSUS_EPOCH = 1_800_000_000_000;
 const withPinnedTime = (fn) => {
@@ -100,8 +100,12 @@ const setup = (seed, extraParams = {}) => {
 // commit (poem:1). On the grown deck (12 looks + 19 voices) seed 227's look pass deals a look that commits no poem, and
 // 252 likewise; seed 217 poem:1 is the first drowned landing census A now produces (markCover, m2 0.9851, walk
 // [1, 2, 3], rescued at rung 3) — the same kind of landing, re-derived seed by seed against origin/main.
-const DROWNED_SEED = 217;
-const DROWNED_STREAM = 'poem:1';
+// #2771 re-pin: the fixture moves again, on the same mechanism — the deck grew by NEO BRUTALISM and seed 217's
+// commits no longer land drowned; the first drowned landing census A now produces is seed 210's second voice-pass
+// commit (poem:2, markCover, m2 1.0000, walk [1, 2, 3], rescued at rung 3) — the same kind of landing, re-derived
+// seed by seed on this branch.
+const DROWNED_SEED = 210;
+const DROWNED_STREAM = 'poem:2';
 let capturedDrowned = null;
 const collectTagged = (seeds, actions, extraParams = {}) =>
   withPinnedTime((step) => {
@@ -163,10 +167,10 @@ const outcomes = (tagged) => {
 };
 
 // The calibration run happens ONCE, up front: §3's ladder proofs and
-// §6's voice pin consume seed 217's harvested commit, §7 pins the
+// §6's voice pin consume seed 210's harvested commit, §7 pins the
 // distributions of this same run.
 const taggedA = censusA();
-assert.ok(capturedDrowned, 'seed 217’s drowned commit was captured from the census run');
+assert.ok(capturedDrowned, 'seed 210’s drowned commit was captured from the census run');
 const harvest = (() => {
   const rawForm = { ...capturedDrowned.form };
   delete rawForm.review;
@@ -355,8 +359,9 @@ ok('ladder: post-re-deal exclusion — a re-dealt form receives rungs 1–2 only
   // The SAME drowned form the quiet rescues fresh (§3 above), received
   // as a re-deal under a coverageLow lead: shrink and shift fail it
   // again, and its walk ends at the cut — rung 3, which would have
-  // cleared it (m2 0.24 against the 0.5 gate), is never offered.
+  // cleared it (m2 0.26 against the 0.5 gate), is never offered.
   // #2107 re-pin: 0.31 -> 0.24, the rung-3 trial m2 of the new fixture (seed 217 poem:1), re-derived from the run.
+  // #2771 re-pin: 0.24 -> 0.26, the rung-3 trial m2 of the new fixture (seed 210 poem:2), re-derived from the run.
   const fab = { ...harvest.landing, gate: 'coverageLow' };
   const acted = runReviewLadder(state, harvest.params, fab, {
     redeal: () => ({ form: harvest.rawForm, stream: 'poem:99' }),
@@ -619,9 +624,10 @@ ok('voice: an acted quiet resolution speaks its act — and only its act', () =>
   const rv = rulesVoice(rec);
   assert.equal(rv.persona, 'lois');
   // #2107 re-pin: 94% -> 99% — the fixture's landing m2 is now seed 217 poem:1's 0.9851 (was 227 poem:0's 0.9375).
+  // #2771 re-pin: 99% -> 100% — the fixture's landing m2 is now seed 210 poem:2's 1.0000.
   assert.equal(
     rv.line,
-    'The marks are eating the poem. 99% of its ink is covered — 50% is the limit. Quieted the room.',
+    'The marks are eating the poem. 100% of its ink is covered — 50% is the limit. Quieted the room.',
     'the §3.5 idiom: the gate, the figure against its limit, the act in past tense',
   );
   assert.deepEqual(rv.rungOrder, [1, 2, 3, 4, 5], 'the spoken order is the plan that ran, rung 3 in its slot');
@@ -643,7 +649,8 @@ ok('voice: an acted quiet resolution speaks its act — and only its act', () =>
 ok('voice: an unacted proposal may name the quiet among the rungs; a clean proposal may not name it at all', () => {
   const landing = harvest.landing; // janky markCover, rung null — nothing acted yet
   // #2107 re-pin: 94% -> 99%, the new fixture's own landing figure (m2 0.9851).
-  const line = 'Buried at 99% — over the 50% line. Would quiet the room.';
+  // #2771 re-pin: 99% -> 100%, the new fixture's own landing figure (m2 1.0000).
+  const line = 'Buried at 100% — over the 50% line. Would quiet the room.';
   assert.deepEqual(validateReviewProposal({ line, rungOrder: [3, 1] }, landing), {
     line,
     rungOrder: [3, 1],
@@ -683,19 +690,31 @@ ok('census A (slice 4): the quiet rescues every drowned room; no landing’s out
   // #2252 re-pin: the deck grew by one look (SLIT SCAN) — 156 -> 152 landings and 145 -> 141 cleans, on the
   // same deal-rotation mechanism as the #2107 re-pin above. The janky count (11), the rung split ({ 2: 7, 3: 4 }),
   // zero cuts and seed 217's drowned set below are all unchanged — re-derived on this branch.
-  assert.equal(taggedA.length, 152);
-  assert.equal(o.clean, 141, 'the cleans are untouched');
+  // #2771 re-pin: the deck grew by one look (NEO BRUTALISM) — 152 -> 148 landings and 141 -> 137 cleans, on
+  // the same deal-rotation mechanism. The janky count (11) and zero cuts are unchanged; the rung split moves
+  // { 2: 7, 3: 4 } -> { 2: 5, 3: 6 } and the drowned set below is re-dealt whole — re-derived on this branch.
+  assert.equal(taggedA.length, 148);
+  assert.equal(o.clean, 137, 'the cleans are untouched');
   assert.equal(o.unactedJanky, 0);
   assert.equal(o.repaired, 11);
-  assert.deepEqual(o.byRung, { 2: 7, 3: 4 });
+  assert.deepEqual(o.byRung, { 2: 5, 3: 6 });
   assert.equal(o.cut, 0, 'slice 3 cut 8; the quiet leaves none');
   // The drowned landings, named — every one repaired at rung 3, poem standing.
   // #2107 re-pin: seeds 227 and 252 (four streams each, 8) -> seed 217's poem:1/poem:2/poem:3 (3; its look-pass
   // poem:0 lands clean), the only drowned room census A now deals.
-  const drowned = taggedA.filter((e) => e.seed === DROWNED_SEED && e.rec.adjustment);
+  // #2771 re-pin: the drowned rooms are seed 210's poem:2/poem:3 and seed 252's four (poem:0-3) — six landings,
+  // named by seed and stream (the set no longer lives under one seed, so the filter is the rung itself).
+  const drowned = taggedA.filter((e) => e.rec.rung === 3 && e.rec.adjustment);
   assert.deepEqual(
-    drowned.map((e) => e.rec.stream),
-    ['poem:1', 'poem:2', 'poem:3'],
+    drowned.map((e) => [e.seed, e.rec.stream]),
+    [
+      [210, 'poem:2'],
+      [210, 'poem:3'],
+      [252, 'poem:0'],
+      [252, 'poem:1'],
+      [252, 'poem:2'],
+      [252, 'poem:3'],
+    ],
   );
   for (const e of drowned) {
     assert.equal(e.rec.rung, 3, `seed ${e.seed} ${e.rec.stream} resolves at the quiet`);
@@ -703,15 +722,18 @@ ok('census A (slice 4): the quiet rescues every drowned room; no landing’s out
     assert.equal(e.rec.adjustment.final.quietZone, true);
     assert.equal(e.hasForm, true, 'the poem stands');
   }
-  // Seed 239's three repairs: two at rung 2 as slice 3 had them, and
-  // poem:3 — slice 3's rung-4 repair — one rung earlier, at the quiet.
-  const s239 = taggedA.filter((e) => e.seed === 239 && e.rec.adjustment);
+  // The rung-2 repairs, named — the partly-covered rooms the shrink and shift settle before the quiet.
+  // (This block pinned seed 239's three repairs through #2252; #2771's rotation deals 239 no janky
+  // landing at all, and the rung-2 set is now the five below — re-derived on this branch.)
+  const rung2 = taggedA.filter((e) => e.rec.rung === 2 && e.rec.adjustment);
   assert.deepEqual(
-    s239.map((e) => [e.rec.stream, e.rec.rung]),
+    rung2.map((e) => [e.seed, e.rec.stream, e.rec.rung]),
     [
-      ['poem:1', 2],
-      ['poem:2', 2],
-      ['poem:3', 3],
+      [204, 'poem:1', 2],
+      [204, 'poem:3', 2],
+      [210, 'poem:1', 2],
+      [238, 'poem:0', 2],
+      [238, 'poem:3', 2],
     ],
   );
 });
@@ -723,9 +745,11 @@ ok('census B (slice 4): the mirrored distribution is slice 3’s, unchanged — 
     `  census B ladder outcomes (mirrored): ${taggedB.length} landings — ${o.clean} clean, ${o.repaired} repaired ` +
       `(by rung ${JSON.stringify(o.byRung)}), ${o.cut} cut`,
   );
-  assert.equal(o.clean, 9);
-  assert.equal(o.repaired, 11);
-  assert.deepEqual(o.byRung, { 1: 5, 2: 6 });
+  // #2771 re-pin: census B's rotation (see fieldReview's census B note) — 9 -> 10 clean, 11 -> 10
+  // repaired, the rung split { 1: 5, 2: 6 } -> { 1: 5, 2: 5 }.
+  assert.equal(o.clean, 10);
+  assert.equal(o.repaired, 10);
+  assert.deepEqual(o.byRung, { 1: 5, 2: 5 });
   assert.equal(o.cut, 0);
   for (const { rec } of taggedB) {
     if (rec.adjustment) {
@@ -737,7 +761,7 @@ ok('census B (slice 4): the mirrored distribution is slice 3’s, unchanged — 
   }
 });
 
-ok('replay: seed 217’s banked adjustment re-derives bit-for-bit from its landing (§3.8)', () => {
+ok('replay: seed 210’s banked adjustment re-derives bit-for-bit from its landing (§3.8)', () => {
   const acted = runReviewLadder(capturedDrowned.state, harvest.params, harvest.landing, { redeal: () => null });
   assert.deepEqual(
     acted.record,

@@ -5,8 +5,9 @@
 // absent, or 'overprint'), its contract carriage (content layers only,
 // carried only while 'overprint'), and the renderer path that prints an
 // overprint layer's marks one at a time onto the accumulation below
-// with true multiply. Arming a shipped Look is OV2 (#2771); the loot
-// law is OV3 (#2772) — this suite pins that no Look carries the mode yet.
+// with true multiply. OV2 (#2771) arms exactly one shipped Look —
+// NEO BRUTALISM, the trend experiment's proof build — and this suite
+// pins that arming (below); the loot law is OV3 (#2772).
 //
 // Node (no GL):
 // - normalizeLayoutParams: absent stays absent (the #1804 hash rule);
@@ -19,8 +20,9 @@
 //   one key on the content layer.
 // - assertSceneContract: an overlap mode on a non-content layer, or a
 //   carried value other than 'overprint', fails closed.
-// - No shipped Look carries overlapMode (OV1 scope line; OV2 changes
-//   this deliberately).
+// - Exactly one shipped Look carries overlapMode (OV2, #2771):
+//   NEO BRUTALISM, with the proof build's shape (grid mode, the TRANSIT
+//   pairing, alpha 100%), and its arming reaches the scene contract.
 //
 // Browser (skipped when the Playwright browser is absent), rawResolve
 // data space (the accumInput precedent: presentation resolve is
@@ -50,7 +52,7 @@ const okAsync = async (name, fn) => {
 // --- Node: the param door ---------------------------------------------------
 
 const { normalizeLayoutParams, validateLayoutParams } = await import('../data/layout-modes.js');
-const { STYLE_LOOKS } = await import('../data/styleLooks.js');
+const { LOOKS_OFF_CREATURE_DICE } = await import('../data/styleLooks.js');
 
 ok('normalize: absent stays absent; alpha canonicalizes to absent; overprint survives', () => {
   assert.ok(!Object.hasOwn(normalizeLayoutParams({}), 'overlapMode'), 'no default key (the #1804 hash rule)');
@@ -145,12 +147,39 @@ ok('contract validation: the mode is content-only and only ever overprint', () =
   assert.throws(() => assertSceneContract(carriedAlpha), /only ever 'overprint'/);
 });
 
-// --- Node: OV1 arms no Look (that is OV2's slice) ----------------------------
+// --- Node: OV2 arms exactly one Look — NEO BRUTALISM (#2771) ------------------
 
-ok('no shipped Look carries overlapMode yet (arming is OV2, #2771)', () => {
-  for (const look of STYLE_LOOKS) {
-    assert.ok(!Object.hasOwn(look.params || {}, 'overlapMode'), `${look.id} must not arm overprint in OV1`);
-  }
+const { COMPOSITION_PRESETS } = await import('../data/presets.js');
+
+ok('exactly one shipped Look carries overlapMode: NEO BRUTALISM, armed overprint (OV2, #2771)', () => {
+  const armed = COMPOSITION_PRESETS.filter((p) => Object.hasOwn(p.params || {}, 'overlapMode'));
+  assert.deepEqual(
+    armed.map((p) => p.id),
+    ['neo-brutalism'],
+    'one arming Look, no silent second',
+  );
+  assert.equal(armed[0].params.overlapMode, 'overprint');
+});
+
+ok('the arming Look carries the Neo-Brutalism proof build’s shape (grid, TRANSIT, alpha 100%)', () => {
+  const look = COMPOSITION_PRESETS.find((p) => p.id === 'neo-brutalism');
+  assert.equal(look.params.mode, 'grid');
+  assert.equal(look.paletteId, 'transit');
+  assert.deepEqual(look.params.alpha, [100, 100]);
+  assert.deepEqual(look.categories, ['geometric']);
+});
+
+ok('the arming reaches the contract: the Look’s own params carry the mode onto the content layer', () => {
+  const look = COMPOSITION_PRESETS.find((p) => p.id === 'neo-brutalism');
+  const armedContract = buildContract(normalizeLayoutParams({ ...look.params, composition: look.id }));
+  assert.equal(armedContract.layers[0].overlapMode, 'overprint');
+  const { overlapMode: _drop, ...disarmedParams } = look.params;
+  const disarmedContract = buildContract(normalizeLayoutParams({ ...disarmedParams, composition: look.id }));
+  assert.ok(!Object.hasOwn(disarmedContract.layers[0], 'overlapMode'), 'the same Look disarmed carries nothing');
+});
+
+ok('the arming Look stays off the creature dice (the #2107 rule for post-catalogue looks)', () => {
+  assert.ok(LOOKS_OFF_CREATURE_DICE.includes('neo-brutalism'));
 });
 
 // --- Browser: the printed pixels ----------------------------------------------

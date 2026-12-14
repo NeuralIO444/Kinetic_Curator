@@ -39,6 +39,7 @@ export const LOOKS_OFF_CREATURE_DICE = Object.freeze([
   'colony',
   'cell-wall',
   'root-run',
+  'neo-brutalism', // #2771 — the overprint Look joins the rack after the dice froze, so it stays off them like its #2107 group-mates
 ]);
 
 export const STYLE_LOOKS = [
@@ -1436,6 +1437,55 @@ export const STYLE_LOOKS = [
       lifeDrift: 0.1,
       noiseSpeed: 0.14,
       wind: 0.12,
+      behave: 'cruise',
+    },
+  },
+  // ── #2771 OV2 (#2415) — NEO BRUTALISM: the Look that arms overprint, appended in the tail ────────────────────────
+  // The trend experiment's third Neo-Brutalism build (docs/research/trend-experiment-2408, proof
+  // 07-neo-brutalism.png) as a shipped Look: grid mode, the TRANSIT pairing, alpha 100%, no FX in the recipe,
+  // big flat geometry on paper — and `overlapMode: 'overprint'` in its params, so its marks print with true
+  // multiply (OV1, #2770): crossings darken to the product, black prints full, white prints nothing. It says
+  // blendMode 'normal' outright like the other ink-on-paper looks (the header rule above): the multiply lives
+  // INSIDE the content layer, not in the layer's blend. Two placement facts, both deliberate:
+  // - Group is Bauhaus, not Techno: inside a group no two looks share a mode, and READOUT already owns grid in
+  //   Techno (RASTER owns it in Swiss). Bauhaus had no grid look, and the proof marks are the library's
+  //   geometric poster shapes (the 47 sort bauhaus/techno/swiss by style, every one in the geometric category).
+  // - It stands in the tail, not in the Bauhaus run: the pre-#2107 70-look reconstruction in canon.selfcheck
+  //   reads the first 69 records, so a post-#2107 addition lives after them (the #2107 / #2252 convention).
+  // The recorded limit rides with it (OV1): multiply over a dark ground is invisible, so this Look wants its
+  // paper pairing; a chaos roll that pairs it with a dark palette gets the roll guard's re-deal, the same
+  // answer every dealt look meeting a foreign palette gets. Coalescence and the contact shadow do not run on
+  // an overprint layer (OV1) — a poster build does not miss them. Off the creature dice (above).
+  {
+    id: 'neo-brutalism',
+    name: 'NEO BRUTALISM',
+    group: 'bauhaus',
+    desc: 'The poster wall — big flat geometry printed over itself on paper, red over navy over black, every crossing darker than its parts. Pair with TRANSIT.',
+    categories: ['geometric'],
+    styles: ['bauhaus', 'techno', 'swiss'],
+    paletteShift: 'band',
+    paletteId: 'transit',
+    params: {
+      blendMode: 'normal',
+      overlapMode: 'overprint',
+      mode: 'grid',
+      count: 150,
+      scale: [1, 2.2],
+      rotate: [0, 0],
+      alpha: [100, 100],
+      zTiers: 3,
+      jitter: 10,
+      density: 100,
+      bleed: true,
+      mirror: false,
+      overlap: true,
+      displacement: 0,
+      // the motion numbers sit at the Bauhaus measured centre (data/canon/baselines.js), not at
+      // rail-yard's: a new member of a measured family holds the family's centre, so the Canon
+      // settings and baselines do not move (canonBaselines pins them to ±0.01 and the shift mode)
+      lifeDrift: 0.17,
+      noiseSpeed: 0.26,
+      wind: 0.46,
       behave: 'cruise',
     },
   },

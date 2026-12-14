@@ -5,8 +5,10 @@
 // anchor, pools strictly shrink, no pool ever contains a foreign chapter's look (a single
 // cross-chapter candidate fails the suite), widening restores the wider pool EXACTLY (the same
 // frozen array), and a press at the floor is refused with the identical object. Depth is honest:
-// anchors whose keywords all cover their chapter (specimen-drawer, weaving-workshop) do not
-// narrow, and the suite pins that rather than letting the machine borrow depth.
+// anchors whose keywords all cover their chapter (specimen-drawer) do not narrow, and the suite
+// pins that rather than letting the machine borrow depth. (weaving-workshop stood in that class
+// until #2771: NEO BRUTALISM joined bauhaus carrying the 'swiss' style, so 'swiss' now selects
+// the pair honestly and both anchors narrow — pinned at full strength below, not borrowed back.)
 import assert from 'node:assert/strict';
 import {
   NOTCH_CHAPTER,
@@ -76,8 +78,27 @@ const eq = (a, b, msg) => {
     'kunstformen narrows to linework',
   );
 
+  // #2771 RE-PIN: weaving-workshop used to not narrow (the bridge look's keywords were
+  // whole-chapter or singleton). NEO BRUTALISM joined bauhaus carrying the 'swiss' style —
+  // the trend proof's pool styles are bauhaus/techno/swiss — so 'swiss' now honestly selects
+  // the pair, and both anchors narrow through it to their own hands. The old fact is gone;
+  // the new one is pinned at the same strength, from both sides.
   const ww = openNarrowing('bauhaus', 'weaving-workshop');
-  eq(ww.genre, null, 'weaving-workshop does not narrow — the bridge look’s keywords are whole-chapter or singleton');
+  eq(
+    ww.genre,
+    { keyword: 'swiss', members: ['weaving-workshop', 'neo-brutalism'] },
+    'weaving-workshop narrows to swiss since #2771 — neo-brutalism carries the style too',
+  );
+  eq(ww.hand, { keyword: 'linework', members: ['weaving-workshop'] }, 'the weaving hand is the artist alone');
+  eq(narrowDepth(ww), 2, 'weaving-workshop narrows twice since #2771');
+  const nb = openNarrowing('bauhaus', 'neo-brutalism');
+  eq(
+    nb.genre,
+    { keyword: 'swiss', members: ['weaving-workshop', 'neo-brutalism'] },
+    'neo-brutalism narrows to swiss — the same genre from the other anchor',
+  );
+  eq(nb.hand, { keyword: 'techno', members: ['neo-brutalism'] }, 'the neo-brutalism hand is the artist alone');
+  eq(narrowDepth(nb), 2, 'neo-brutalism narrows twice');
   const de = openNarrowing('bauhaus', 'dessau');
   eq(de.genre, { keyword: 'radial', members: ['dessau', 'point-line-plane'] }, 'dessau narrows to radial');
 
