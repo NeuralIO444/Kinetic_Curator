@@ -258,6 +258,7 @@ ok('#310/#704: add-menu stays curated, roster stays renderable', () => {
     'sharpen',
     'haze',
     'feedbackWarp',
+    'bloom', // #2737 (TL2.2): bloom joins — KINETIC can deal it
   ]);
   assert.ok(!FX_EFFECT_KINDS.includes('blur'), 'blur is cut from the roster');
   for (const k of FX_MENU_KINDS) assert.ok(FX_EFFECT_KINDS.includes(k), `${k} stays in the roster`);

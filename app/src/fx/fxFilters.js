@@ -446,7 +446,12 @@ export const FX_RACK = [
   { slot: 'EF-3', label: 'Tonal', kinds: ['posterize', 'solarize', 'invert', 'grade', 'gradientMap'], stubs: [] },
   // #2038 — stipple is built: EF-4's stub list is empty, the rack holds no
   // planned kinds any more.
-  { slot: 'EF-4', label: 'Finish', kinds: ['grain', 'scanlines', 'halo', 'dither', 'riso', 'stipple'], stubs: [] },
+  {
+    slot: 'EF-4',
+    label: 'Finish',
+    kinds: ['grain', 'scanlines', 'bloom', 'halo', 'dither', 'riso', 'stipple'],
+    stubs: [],
+  },
 ];
 
 /**
@@ -474,6 +479,9 @@ export const FX_MENU_KINDS = [
   'sharpen',
   'haze',
   'feedbackWarp',
+  // #2737 (TL2.2) — bloom joins: a loot effect must be dealable by KINETIC (the #2466 law). It sits BEFORE halo in
+  // EF-4 and in every stack order (bloomBeforeHalo): halo first would wash the colour bloom then reads (TL2.1 QA).
+  'bloom',
 ];
 
 export function isFxLayer(layer) {
@@ -519,7 +527,28 @@ export function fxEffectInsertIndex(kind, effects) {
     const eSlot = FX_RACK.findIndex((s) => s.kinds.includes(e.kind));
     return eSlot > slotIdx;
   });
-  return i < 0 ? (effects || []).length : i;
+  const at = i < 0 ? (effects || []).length : i;
+  // #2737 — bloom stands before halo (halo first washes the colour bloom reads): a new bloom lands ahead of a halo.
+  if (kind === 'bloom') {
+    const h = (effects || []).findIndex((e) => e && e.kind === 'halo');
+    if (h >= 0 && h < at) return h;
+  }
+  return at;
+}
+
+/**
+ * #2737 — the order law for a whole stack: bloom comes BEFORE halo. A stack with both and halo first has the
+ * bloom moved to just ahead of the halo; every other effect keeps its place. Returns the same array when the
+ * order already holds, so a legacy stack is untouched.
+ */
+export function bloomBeforeHalo(effects) {
+  const list = effects || [];
+  const h = list.findIndex((e) => e && e.kind === 'halo');
+  const b = list.findIndex((e) => e && e.kind === 'bloom');
+  if (h < 0 || b < 0 || b < h) return list;
+  const out = list.filter((_, i) => i !== b);
+  out.splice(h, 0, list[b]);
+  return out;
 }
 
 /** Default stack for a newly added FX layer: empty rack, designer builds from scratch. */

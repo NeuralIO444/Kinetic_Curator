@@ -32,7 +32,7 @@ import { liveScene } from '../../curator/contentFeatures.mjs';
 import { hasChain, markovPick } from '../../curator/transitions.js';
 import { getCatalogPalette, normalizeHex, resolvePalette, paletteRollPoolIds } from '../../data/palettes.js';
 import { COMPOSITION_PRESETS } from '../../data/presets.js';
-import { isFxLayer, FX_MENU_KINDS } from '../../fx/fxFilters.js';
+import { isFxLayer, FX_MENU_KINDS, bloomBeforeHalo } from '../../fx/fxFilters.js';
 import { rollFxKinds, rollFxParams, rollBlend } from '../../fx/rollSafety.js';
 import { isMathLayer } from '../../fx/mathFilters.js';
 import { buildHarmony, applyWithLocks } from '../../engine/harmony.js';
@@ -2309,7 +2309,7 @@ export const createLayoutSlice = (set) => ({
         selectedFxLayerId = fxLayer.id;
       }
       const fxKinds = shuffle(rollFxKinds(FX_MENU_KINDS)).slice(0, die(4)); // #1107: never INVERT in a roll
-      const effects = fxKinds.map((kind) => ({ kind, params: rollFxParams(kind) })); // ... and a gentle HAZE
+      const effects = bloomBeforeHalo(fxKinds.map((kind) => ({ kind, params: rollFxParams(kind) }))); // #2737: bloom before halo; ... and a gentle HAZE
       // The LOWEST content layer composites over the bare canvas background, so it has nothing to blend
       // with and stays normal (fx/rollSafety.js says why, with the measurements).
       const bottomContent = layers.find((l) => !isFxLayer(l) && !isMathLayer(l));

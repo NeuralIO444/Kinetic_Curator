@@ -20,7 +20,12 @@ import { defaultFxParams } from './fxFilters.js';
 export const ROLL_EXCLUDED_FX = Object.freeze(['invert']);
 
 /** Param overrides for kinds whose defaults wash the picture out. */
-const ROLL_FX_PARAMS = Object.freeze({ haze: Object.freeze({ amount: 0.15, lift: 0.1 }) });
+// #2737 — bloom's default intensity is 0 (identity, inert until placed), so a dealt bloom needs a lit one or the
+// deal would hand out a dead effect. 1 is a modest taste value (Choices for Matt).
+const ROLL_FX_PARAMS = Object.freeze({
+  haze: Object.freeze({ amount: 0.15, lift: 0.1 }),
+  bloom: Object.freeze({ intensity: 1 }),
+});
 
 /** The kinds a roll may pick from. */
 export const rollFxKinds = (menuKinds) => menuKinds.filter((k) => !ROLL_EXCLUDED_FX.includes(k));
