@@ -1,0 +1,100 @@
+{
+  "recipe": "docs/research/trend-experiment-2408/recipes.txt §07 (final build v3), booted via #r=",
+  "warmupFrames": "per-frame: see frames.*.stillFrames (the overprint still is priced per mark per frame in software GL, so the stills are short; the deal is a grid poster, formed from the first frame)",
+  "frames": {
+    "before-alpha": {
+      "fullRes": "neo-brutalism--before-alpha--full.png",
+      "sha256": "072de061a35bd256bdc506f0a640d3eddaa79c9fc1abda9be3a351180b525551",
+      "width": 1000,
+      "height": 700,
+      "n": 8,
+      "readback": {
+        "seed": 240827,
+        "paletteId": "transit",
+        "paletteOverrides": {
+          "bg": "#f5f2ea",
+          "ink": "#111111",
+          "swatches": [
+            "#e63946",
+            "#1d3557",
+            "#111111",
+            "#e63946",
+            "#1d3557",
+            "#111111",
+            "#f5f2ea",
+            "#111111"
+          ]
+        },
+        "composition": "rail-yard",
+        "mode": "grid",
+        "overlapMode": null,
+        "count": 150
+      },
+      "pageErrors": 0,
+      "stillFrames": 6
+    },
+    "after-overprint": {
+      "fullRes": "neo-brutalism--after-overprint--full.png",
+      "sha256": "252e44343f804a651fc2265fd6961ace1ecd5af570d81543132c9e943d3fb54e",
+      "width": 1000,
+      "height": 700,
+      "n": 9,
+      "readback": {
+        "seed": 240827,
+        "paletteId": "transit",
+        "paletteOverrides": {
+          "bg": "#f5f2ea",
+          "ink": "#111111",
+          "swatches": [
+            "#e63946",
+            "#1d3557",
+            "#111111",
+            "#e63946",
+            "#1d3557",
+            "#111111",
+            "#f5f2ea",
+            "#111111"
+          ]
+        },
+        "composition": "rail-yard",
+        "mode": "grid",
+        "overlapMode": "overprint",
+        "count": 150
+      },
+      "pageErrors": 0,
+      "stillFrames": 6
+    },
+    "look": {
+      "fullRes": "neo-brutalism--look--full.png",
+      "sha256": "9f5ef1a650c165774e7b707b58966a221b0c36345b2e7c23f35c6a21dfbc32b7",
+      "width": 1000,
+      "height": 700,
+      "n": 4,
+      "readback": {
+        "seed": 240827,
+        "paletteId": "transit",
+        "paletteOverrides": null,
+        "composition": "neo-brutalism",
+        "mode": "grid",
+        "overlapMode": "overprint",
+        "count": 150,
+        "castEnabled": 47
+      },
+      "pageErrors": 0,
+      "stillFrames": 2
+    }
+  },
+  "files": {
+    "neo-brutalism--before-alpha--half.png": "a1ff43c15c6ecf71",
+    "neo-brutalism--after-overprint--half.png": "771b7ae6e09a9c07",
+    "neo-brutalism--look--half.png": "76853b6b807e4331",
+    "neo-brutalism--contact-sheet.png": "a26622900e353525"
+  },
+  "fullResDir": "/home/hatch/workspace/ov2-captures-full (outside the repo): full-resolution PNG + raw RGB sidecar per frame; sha256 of each full frame in frames.*",
+  "meanDeltaBeforeAfter": 19.4,
+  "driftControl": {
+    "note": "the BEFORE frame was also grabbed after a 45-frame still (full-res kept with the other full frames); the mean per-channel delta between the 6-frame and 45-frame BEFORE frames — the deal’s own drift across that span, no mode change",
+    "meanDeltaBefore6vs45": 6.59
+  },
+  "lookDoor": "store direct setters (setSeed/setPaletteId/setLayoutParam) — the MIX morph's end state, set directly; cast untouched (presets are layout-only)"
+}
