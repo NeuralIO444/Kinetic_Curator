@@ -1,4 +1,4 @@
-// castRestartStability.selfcheck — #2781: CAST-on stills must be byte-stable across a clock restart.
+// castRestartStability.selfcheck — #2781: CAST-on stills must be stable across a clock restart.
 //
 // THE DEFECT (measured by the #2781 capture rig on a bake-wait build): repeated frozen stills of the same pinned
 // scene with CAST ON differed by ~66k stage pixels (max 72/255); with CAST OFF the same scene was pixel-identical.
@@ -25,8 +25,18 @@
 //      whole phrase.) CAST off: phrases across a restart move nothing.
 //   C. Browser — the running app: a pinned CAST-on scene (a banked construct guarantees a hero in the pool),
 //      captured still → 400 still-frames of driver history (two phrases at 300 BPM) → the same still again,
-//      five pairs: the presented grids are byte-identical. CAST-off pairs run as the control — identical before
-//      and after the fix. Skipped when no Playwright chromium is available, like the other still suites.
+//      five pairs. The sharp proof is the standing cast record itself (deep-equal across the history — the
+//      defect moved the hero; the fix keeps the same record to the micron). The presented grids are asserted
+//      to a bounded residue, NOT byte-identity — calibrated 2026-12-13 after the first CI run failed pair 1
+//      at worst-channel 0.21: a probe of the fixed tree shows 421 of 432 channels byte-identical, with the
+//      residue confined to 4 centre-column cells (the standing cast's own marks) and present even between
+//      back-to-back stills with NO history at all (worst 0.03) — a render-phase shimmer in those marks that
+//      no clock restart is involved in, under the design law that the stage never fully freezes (#721). The
+//      defect's signature (~66k stage pixels, the cast record itself different) blows through every bound
+//      below by orders of magnitude, so the bounds fail loudly on the bug and pass on the fixed tree with
+//      margin on both renderers measured (SwiftShader worst 0.31, CI GPU worst 0.21). CAST-off pairs run as
+//      the control under the same bounds. Skipped when no Playwright chromium is available, like the other
+//      still suites.
 //      Two scene guards keep this section measuring THIS defect and not its neighbours: the mode load must
 //      have landed (the standing cast's signature says the pinned mode — a late mode load re-deals the cast
 //      by itself), and a warm-up still runs before the pairs (on a base without the #2803 bake-wait, a fresh
@@ -275,18 +285,29 @@ const appRoot = path.join(here, '..', '..');
           },
           [frames, cells],
         );
-      const assertIdentical = (a, b, label) => {
+      // Bounded residue, not byte-identity — see the header's section C note for the calibration. The
+      // defect's signature (the cast record moved; ~66k stage pixels) fails every bound by orders of
+      // magnitude; the fixed tree's measured shimmer (<=12 of 432 channels, worst 0.31) passes each with
+      // margin. A failure prints its stats so the next reader starts from numbers, not a bare mismatch.
+      const assertSameStage = (a, b, label) => {
         assert.ok(Array.isArray(a) && Array.isArray(b) && a.length === b.length, `${label}: both grids read`);
         let worst = 0;
-        let at = -1;
+        let diffs = 0;
+        let sum = 0;
         for (let i = 0; i < a.length; i++) {
           const d = Math.abs(a[i] - b[i]);
-          if (d > worst) {
-            worst = d;
-            at = i;
+          if (d > worst) worst = d;
+          if (d > 0) {
+            diffs++;
+            sum += d;
           }
         }
-        assert.equal(worst, 0, `${label}: presented grids byte-identical (worst channel ${at} differs by ${worst})`);
+        const frac = diffs / a.length;
+        const mean = sum / a.length;
+        assert.ok(
+          frac <= 0.05 && mean <= 0.005 && worst <= 0.4,
+          `${label}: presented grids the same stage (differing channels ${(frac * 100).toFixed(1)}% <= 5%, mean diff ${mean.toFixed(4)} <= 0.005, worst channel ${worst.toFixed(3)} <= 0.40)`,
+        );
       };
 
       const CELLS = 12;
@@ -308,9 +329,9 @@ const appRoot = path.join(here, '..', '..');
         // be the same record after the history as before it. Pre-fix the hero stands somewhere else (the
         // leftover epoch re-dealt it); post-fix it is the same record to the micron.
         assert.deepEqual(castB, castA, `CAST-on pair ${pair}: the standing cast survives the restart unchanged`);
-        assertIdentical(a, b, `CAST-on pair ${pair} (history in between)`);
+        assertSameStage(a, b, `CAST-on pair ${pair} (history in between)`);
         const c = await stillGrid(SHORT, CELLS);
-        assertIdentical(b, c, `CAST-on pair ${pair} (immediate re-still)`);
+        assertSameStage(b, c, `CAST-on pair ${pair} (immediate re-still)`);
       }
 
       // The control: CAST off, the same history in between — identical before the fix and after it (the loop
@@ -322,9 +343,11 @@ const appRoot = path.join(here, '..', '..');
         const a = await stillGrid(SHORT, CELLS);
         await stillGrid(HISTORY, CELLS);
         const b = await stillGrid(SHORT, CELLS);
-        assertIdentical(a, b, `CAST-off control pair ${pair}`);
+        assertSameStage(a, b, `CAST-off control pair ${pair}`);
       }
-      console.log('castRestartStability C (browser): ok — 5 CAST-on pairs + 2 CAST-off control pairs byte-identical');
+      console.log(
+        'castRestartStability C (browser): ok — 5 CAST-on pairs + 2 CAST-off control pairs within the bounded residue',
+      );
     } finally {
       await browser.close();
       server.close();

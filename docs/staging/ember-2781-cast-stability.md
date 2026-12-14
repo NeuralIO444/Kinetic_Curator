@@ -69,7 +69,8 @@ single glyph, so its ~10 px move barely moves the coarse grid — the pixel magn
 proof above and in the rig's full scene, where an epoch change re-deals the cast and every mark placed
 around it. The in-app fact the table pins is the mechanism itself: pre-fix, the standing cast after a
 restart + history is a different record (history wrote it); post-fix it is the same record to the micron.
-The suite's browser section asserts both surfaces — the cast record deep-equal and the grids byte-equal.
+The suite's browser section asserts both surfaces — the cast record deep-equal (exact) and the grids
+within a bounded residue (calibrated 2026-12-13; see the correction at the end of this report).
 
 Both warm pairs sit at the twin-still noise floor (two back-to-back identical stills in this sandbox
 differ by a few channels ≤ ~0.4 — SwiftShader shimmer; on the CI runner the house still suites assert
@@ -102,12 +103,18 @@ the rig's (bake-wait, recipe-pinned, warm) scene remains the guard that the driv
 - `npm run lint`: 0 errors (11 pre-existing warnings). `npm run format:check`: clean (after removing
   scratch files). `npm run build`: green.
 - Section C in this sandbox: run in probe form (identical flow, one warm pair + control, the suite runs
-  five pairs + two control pairs). Post-fix pair at the twin-still noise floor (above); the suite's
-  byte-exact grid assertion is calibrated for the CI runner, where the house still suites assert exact
-  pixel equality and pass — this sandbox's SwiftShader shimmer (≤0.38 across a handful of channels between
-  provably identical frames) would trip a byte-exact assertion here without indicating any defect. The
-  cast-record assertion in section C is environment-independent and was verified in both directions here:
-  moved pre-fix, identical post-fix.
+  five pairs + two control pairs). Post-fix pair at the twin-still noise floor (above). The cast-record
+  assertion in section C is environment-independent and was verified in both directions here: moved
+  pre-fix, identical post-fix.
+- **Correction (coordinator, 2026-12-13, at PR #2856):** the original claim that the byte-exact grid
+  assertion was "calibrated for the CI runner" was WRONG — CI's first run failed pair 1 at worst-channel
+  0.21. A coordinator probe on the fixed tree (both renderers) shows the residue is real but small and
+  not this defect: 421/432 channels byte-identical, the rest confined to 4 centre-column cells (the
+  standing cast's own marks), and present between back-to-back stills with no history at all (worst
+  0.03) — a render-phase shimmer under the never-fully-frozen design law (#721). Section C's grid
+  assertion is recalibrated to a bounded residue (≤5% of channels differing, mean ≤0.005, worst ≤0.40);
+  the defect's signature (~66k pixels, cast record moved) fails every bound by orders of magnitude, and
+  the cast-record deep-equal stays exact. The suite header carries the full calibration note.
 
 ## What this does not do
 
