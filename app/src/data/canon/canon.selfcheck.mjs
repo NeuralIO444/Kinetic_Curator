@@ -180,8 +180,8 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   const withoutStyle = CHAPTERS.map(({ style: _style, settings: _settings, ...rest }) => rest); // #2046 added `settings`
   assert.equal(
     sha(withoutStyle),
-    '09890812861018c5', // #2107 re-pin: Now's lookGroups gain techno, pixel, organic (the only field that moved, verified against main) · #2105 re-pin: engraving, swiss and grunge gain their families (haeckel, letterforms, riso); every chapter deck is unchanged
-    'chapter records are the old records plus `style` (#2044), `settings` (#2046) and the #2105 families',
+    'ee481e359f163487', // #2107 re-pin: Now's lookGroups gain techno, pixel, organic (the only field that moved, verified against main) · #2105 re-pin: engraving, swiss and grunge gain their families (haeckel, letterforms, riso); every chapter deck is unchanged · #2773 re-pin: Now's assetFamilies gain scene and figure (FM1 registers both families empty — the only field that moved, verified field-by-field against main; every chapter deck is unchanged)
+    'chapter records are the old records plus `style` (#2044), `settings` (#2046) and the #2105/#2773 families',
   );
 }
 

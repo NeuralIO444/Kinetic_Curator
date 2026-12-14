@@ -44,10 +44,20 @@ for (const a of ASSETS) for (const t of a.tags) assert.ok(canonTag(t), `${a.id}:
 assert.ok(TAG_VOCAB.length <= 40, `the vocabulary stays small (${TAG_VOCAB.length})`);
 
 // 3. every style and every library family is actually used (no dead entries)
+// #2773 FM1 — scene and figure are the written exception: both are registered EMPTY on purpose, so pool
+// weights and #2416 bindings can address them before any asset exists. FM2/FM3 draft their batches, held
+// undealt until Matt's keep/cut at asset level. The exemption is pinned at exactly zero assets below, so a
+// family quietly gaining an asset (or the registration quietly vanishing) fails here, not silently.
+const REGISTERED_EMPTY_FAMILIES = ['scene', 'figure'];
 const byStyle = countBy(records, 'style');
 for (const s of STYLES) assert.ok(byStyle[s] > 0, `style ${s} has assets`);
 const byFamily = countBy(records, 'family');
-for (const f of FAMILIES.filter((x) => x !== 'imported')) assert.ok(byFamily[f] > 0, `family ${f} has assets`);
+for (const f of FAMILIES.filter((x) => x !== 'imported' && !REGISTERED_EMPTY_FAMILIES.includes(x)))
+  assert.ok(byFamily[f] > 0, `family ${f} has assets`);
+for (const f of REGISTERED_EMPTY_FAMILIES) {
+  assert.ok(FAMILIES.includes(f), `family ${f} is registered (#2773)`);
+  assert.equal(byFamily[f] ?? 0, 0, `family ${f} holds exactly 0 assets while registered empty (#2773)`);
+}
 
 // 4. the read API: filters compose (all named dimensions), exclusion works, empty filter = everything
 const japanese = assetsWhere(records, { styles: ['japanese'] });
