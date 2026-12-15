@@ -9,6 +9,7 @@ import {
   BLEND_MODES,
   LAYOUT_MODES,
   SCANO_KEYS,
+  OVERLAP_KEYS,
 } from '../../data/layout-modes.js';
 import { createGrid, stepGrid } from '../../engine/ca-engine.js';
 import {
@@ -1454,6 +1455,15 @@ export const createLayoutSlice = (set) => ({
           changed = true;
         }
       }
+      // #2770 OV1: the same reset for the overlap mode — overprint is the
+      // standing Look's alone (NEO BRUTALISM arms it, #2771); a Look that
+      // follows it must not inherit the multiply print. A locked key survives.
+      for (const k of OVERLAP_KEYS) {
+        if (!(k in incoming) && !state.lockedParams[k] && k in merged) {
+          delete merged[k];
+          changed = true;
+        }
+      }
       // Presets are layout-only: their palette / asset pairings (#284) are ignored
       // so color and shapes stay on their own chip axes.
       if (!changed && state.layoutParams.composition === preset.id) return {};
@@ -2246,6 +2256,13 @@ export const createLayoutSlice = (set) => ({
         merged = { ...state.layoutParams, composition: preset.id };
         for (const [k, v] of Object.entries(preset.params)) {
           if (!state.lockedParams[k] && merged[k] !== v) merged[k] = v;
+        }
+        // #2770 OV1: overprint is the dealt Look's alone — a roll that deals
+        // past NEO BRUTALISM removes the mode it left standing, or the
+        // multiply print lands on whatever ground this roll dealt and a
+        // dark palette comes out a dead frame (#1107). A locked key survives.
+        for (const k of OVERLAP_KEYS) {
+          if (!(k in preset.params) && !state.lockedParams[k]) delete merged[k];
         }
       }
       // #964: pin the armed roll scope over whatever the roll dealt.

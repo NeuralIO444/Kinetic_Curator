@@ -23,6 +23,10 @@
 // - Exactly one shipped Look carries overlapMode (OV2, #2771):
 //   NEO BRUTALISM, with the proof build's shape (grid mode, the TRANSIT
 //   pairing, alpha 100%), and its arming reaches the scene contract.
+// - The Look-reset law (the #2252 scanography reset, extended): every
+//   road a Look lands by — applyPreset, lookPass, kineticRoll — removes
+//   the mode when the landed Look does not declare it, so overprint is
+//   the standing Look's alone and never leaks into a later deal.
 //
 // Browser (skipped when the Playwright browser is absent), rawResolve
 // data space (the accumInput precedent: presentation resolve is
@@ -180,6 +184,105 @@ ok('the arming reaches the contract: the Look’s own params carry the mode onto
 
 ok('the arming Look stays off the creature dice (the #2107 rule for post-catalogue looks)', () => {
   assert.ok(LOOKS_OFF_CREATURE_DICE.includes('neo-brutalism'));
+});
+
+// --- Node: the Look-reset law, every road a Look lands by ---------------------
+// Overprint is the standing Look's alone (the #2252 scanography reset,
+// extended): the param has no default, so a merge that only overlays the
+// next Look's declared keys leaks 'overprint' into every later deal — and
+// multiply over a dark ground is a dead frame (rollSafety caught exactly
+// that: a seeded chaos stream dealt NEO BRUTALISM, then three dark rolls
+// rendered coverage 0.00). Each landing road removes the key when the
+// landed Look does not declare it; a locked key survives.
+
+await okAsync('applyPreset: the next Look stands overprint down (removed, not defaulted)', async () => {
+  const { useStore } = await import('../state/store.js');
+  const { DEFAULT_LAYOUT_PARAMS } = await import('../data/layout-modes.js');
+  const S = () => useStore.getState();
+  const neo = COMPOSITION_PRESETS.find((p) => p.id === 'neo-brutalism');
+  const plain = COMPOSITION_PRESETS.find((p) => p.id !== 'neo-brutalism' && !('overlapMode' in (p.params || {})));
+  const land = (preset) => {
+    S().applyPreset(preset);
+    if (S().voiceMix) S().commitVoiceMix();
+  };
+  useStore.setState({
+    layoutParams: { ...DEFAULT_LAYOUT_PARAMS },
+    lockedParams: {},
+    voiceMix: null,
+    armedMotion: null,
+  });
+  land(neo);
+  assert.equal(S().layoutParams.overlapMode, 'overprint', 'NEO BRUTALISM up: overprint armed');
+  land(plain);
+  assert.ok(!('overlapMode' in S().layoutParams), 'the next Look removes it, not defaults it');
+});
+
+await okAsync('lookPass: a dealt non-overprint Look removes the standing mode', async () => {
+  const { lookPass } = await import('../state/kineticSweep.mjs');
+  const { DEFAULT_LAYOUT_PARAMS } = await import('../data/layout-modes.js');
+  const { assetRecords } = await import('../data/assetStyle.js');
+  const { ASSETS } = await import('../data/assets/index.js');
+  const { mkRng } = await import('../engine/prng.js');
+  const records = assetRecords(ASSETS);
+  const plain = COMPOSITION_PRESETS.find((p) => p.id !== 'neo-brutalism' && !('overlapMode' in (p.params || {})));
+  const st = {
+    layoutParams: { ...DEFAULT_LAYOUT_PARAMS, composition: 'neo-brutalism', overlapMode: 'overprint' },
+    lockedParams: {},
+    armedMode: null,
+    armedMotion: null,
+  };
+  const r = lookPass(st, mkRng(77), { looks: [plain], records });
+  assert.equal(r.lookId, plain.id);
+  assert.ok(!('overlapMode' in r.layoutParams), 'removed by the deal');
+});
+
+await okAsync('kineticRoll: overprint stands only while NEO BRUTALISM stands (the rollSafety stream)', async () => {
+  const { useStore } = await import('../state/store.js');
+  const { DEFAULT_LAYOUT_PARAMS } = await import('../data/layout-modes.js');
+  const mulberry32 = (a) => () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const realRandom = Math.random;
+  useStore.setState({
+    seed: 0xc0ffee,
+    paletteId: 'praystation',
+    paletteOverrides: null,
+    layoutParams: { ...DEFAULT_LAYOUT_PARAMS },
+    layers: [
+      {
+        id: 'kc0',
+        name: 'KC-1',
+        type: 'content',
+        visible: true,
+        layerBlendMode: 'normal',
+        layerOpacity: 1,
+        patch: { mode: 'off', to: null, strength: 0.16 },
+      },
+    ],
+    activeLayerId: 'kc0',
+    layerSnapshots: {},
+    lockedParams: {},
+  });
+  let neoDealt = 0;
+  Math.random = mulberry32(31337); // rollSafety's own stream: NEO BRUTALISM deals at roll 55
+  try {
+    for (let i = 0; i < 90; i++) {
+      useStore.getState().kineticRoll();
+      const lp = useStore.getState().layoutParams;
+      if (lp.composition === 'neo-brutalism') neoDealt += 1;
+      assert.ok(
+        lp.overlapMode !== 'overprint' || lp.composition === 'neo-brutalism',
+        `roll ${i}: overprint leaked into ${lp.composition}`,
+      );
+    }
+  } finally {
+    Math.random = realRandom;
+  }
+  assert.ok(neoDealt > 0, 'the stream dealt NEO BRUTALISM, so the invariant was exercised');
 });
 
 // --- Browser: the printed pixels ----------------------------------------------

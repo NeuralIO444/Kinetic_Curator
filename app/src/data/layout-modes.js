@@ -413,6 +413,18 @@ export const COMPOSITION_IDS = COMPOSITION_PRESETS.map((p) => p.id);
  */
 export const SCANO_KEYS = Object.freeze(['scanoSmear', 'scanoLength', 'scanoDisplace']);
 
+/**
+ * #2770 OV1 — the overlap mode's key, same class as SCANO_KEYS: no
+ * DEFAULT_LAYOUT_PARAMS entry (absent = 'alpha'), armed only by a Look
+ * that declares it (NEO BRUTALISM, #2771). Named once for the reset
+ * sites (state/slices/layoutSlice.js applyPreset + kineticRoll,
+ * state/kineticSweep.mjs lookPass): a Look that does not declare it
+ * removes it, so the standing Look alone ever arms overprint — a leaked
+ * 'overprint' multiply-prints over whatever ground the next deal lands,
+ * and on a dark palette that is a dead frame (rollSafety, #1107).
+ */
+export const OVERLAP_KEYS = Object.freeze(['overlapMode']);
+
 export const PARAM_SPEC = {
   count: { min: 10, max: 800, int: true },
   jitter: { min: 0, max: 200 },
