@@ -25,7 +25,7 @@ Sections: A table; B transitions to the exact beat by each route; C what each in
 ## Verification
 Sandbox, full manifest sweep (963 suites), run sequentially.
 - **Mine, fixed (this slice is the cause):** `engine/motionLaw.selfcheck` G1 pins the exact list of runtime importers of `motionLaw.mjs`; `lifecycle.mjs` is a new one (it reads `easeTransition`/`lawFor`), so the list gains `engine/lifecycle.mjs` with a comment. Re-run alone: 14 checks pass.
-- **Known environment failures, as listed (not chased):** `gl/stillBakeWait` (timeout; red on clean main's own CI) and `fx/rollSafety` (exit 1 in this sandbox: the Chromium "Target crashed", identical on clean main, A/B from TL2.1). Per your note, `rollSafety` is a real suite in CI since #2857: it touches none of this slice (a pure module nothing imports), but a CI failure on this stack should be read as real. This slice is the only one in the stack whose runtime code does not reach `rollSafety` at all; the TL2.2 slice is the one that edits `rollSafety.js` (a rolled bloom's intensity).
+- **Known environment failures, as listed (not chased):** `gl/stillBakeWait` (timeout; red on clean main's own CI) and `fx/rollSafety` (exit 1 in this sandbox: the Chromium "Target crashed", identical on clean main, A/B from TL2.1). Per your note, `rollSafety` is a real suite in CI since #2857: it touches none of this slice (a pure module nothing imports), but a CI failure on this stack should be read as real. Of this stack, TL2.2 is the slice that edits `rollSafety.js` (a rolled bloom's intensity), so that is where a CI `rollSafety` failure would point first.
 - `gl/bgWhiteScene` passed in this sweep. Everything else PASS.
 - `npm run lint`: 0 errors (11 pre-existing warnings). `format:check`: clean. `build`: exit 0.
 
