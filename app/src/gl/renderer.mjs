@@ -59,6 +59,8 @@ import { registerFxShaders, compileFxShaders } from './effects/fxShaders.mjs';
 import { registerMathShaders, applyMathMod } from './effects/mathShaders.mjs';
 import { createPatternFrames, patternBytes, patternDrawSize } from '../pattern/patternSource.js'; // #1098/#1101: a PATTERN track's frame
 import { boilSec, boilStep } from '../engine/kineme.js'; // #2104 step 4: the world's boil grid, for the clocks it binds
+import { TRAIL_VS, TRAIL_FS } from './trailShaders.mjs'; // teamLab TL4.2 (#2743): the TRAILS line pass
+import { TRAIL_FLOATS } from './trailLines.mjs';
 import { packFieldDensity, fieldBodyDrawCount, FIELD_BODY_VOCAB_MAX } from '../engine/dishFluidChannel.mjs'; // #2178: the field-body channel's packing + budget law
 
 // #520 Phase 2: kept local so renderer.mjs stays browser-safe (the parity
@@ -413,6 +415,26 @@ export const RENDERER_PROGRAMS = [
       timeMs: 0.05,
       notes:
         '#2178 field-body draw: one instanced draw per frame at the top content layer slot, instance count = the channel budget ladder (8192 max); two small textures (RG8 density 96x54, RGBA32F vocabulary 128x2)',
+    },
+  },
+  {
+    // teamLab TL4.2 (#2743) — the TRAILS line pass: one instanced quad per segment of a moving citizen's line, drawn into the
+    // layer's own target right after its clear (BEHIND its marks), crisp analytic edge, no texture. GL-only: the SVG/print path
+    // draws no trails (parity/corpus.mjs KNOWN_DIVERGENCES 'trails-gl-only'). Tier 2 (a quality scaler), shed on the contact
+    // shadow's rung (sceneContract.trailsShed) as one piece; with the dial at 0 nothing is sent and this program never runs.
+    key: 'trailLine',
+    name: 'trailLine',
+    vs: TRAIL_VS,
+    fs: TRAIL_FS,
+    vsFile: 'trailShaders.mjs:TRAIL_VS',
+    fsFile: 'trailShaders.mjs:TRAIL_FS',
+    uniforms: ['u_canvas', 'u_opacity'],
+    cost: {
+      tier: 2,
+      memoryBytes: 64 * 48 * TRAIL_FLOATS * 4,
+      timeMs: 0.15,
+      notes:
+        'teamLab TL4.2 trails: one instanced draw per layer that has lines (<= 64 citizens x 47 segments = 3008 quads, 44 B each), no texture, no pass; off = never entered; shed on the contact shadow rung (perfTier1 + PERF quality)',
     },
   },
   {
@@ -1181,6 +1203,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     return p || quadProgFull;
   }
   const fieldProg = progs.fieldBody; // #2178
+  const trailProg = progs.trailLine; // teamLab TL4.2 (#2743)
   const compProg = progs.composite;
   const resProg = progs.resolve;
   const copyProg = progs.copy;
@@ -1463,6 +1486,10 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   // The density texture re-uploads only when the fluid steps (or the bedrock mask changes
   // identity); the vocabulary texture re-uploads only when its packed contents change.
   let fieldBody = null;
+  // teamLab TL4.2 (#2743) — the TRAILS instances for this frame ({ [layerId]: { data: Float32Array, count } }), out of band.
+  let trailFrame = null;
+  let trailVbo = null;
+  let trailVboBytes = 0;
   let fieldBodyData = null;
   // #2182 WS3 — the field body's display-resolution density read: 0 cell (default), 1 bilinear, 2 bicubic. A QA/review
   // handle, not a dial: which mode becomes the default is Matt's call after he sees the captures.
@@ -1498,6 +1525,45 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     }
   }
+  /**
+   * teamLab TL4.2 (#2743) — draw one layer's trail segments into the bound layer target (BEHIND its marks: called right after the
+   * clear). Fails closed: no instances for this layer → no state touched at all (so TRAILS off leaves GL state exactly as before).
+   */
+  function drawTrails(layerId, w, h, groupOpacity) {
+    const t = trailFrame && layerId !== null ? trailFrame[layerId] : null;
+    if (!t || !t.count) return;
+    if (!trailVbo) trailVbo = gl.createBuffer();
+    gl.useProgram(trailProg);
+    gl.uniform2f(U(trailProg, 'u_canvas'), sceneW, sceneH);
+    gl.uniform1f(U(trailProg, 'u_opacity'), groupOpacity);
+    gl.bindBuffer(gl.ARRAY_BUFFER, trailVbo);
+    if (t.data.byteLength > trailVboBytes) {
+      gl.bufferData(gl.ARRAY_BUFFER, t.data, gl.DYNAMIC_DRAW);
+      trailVboBytes = t.data.byteLength;
+    } else gl.bufferSubData(gl.ARRAY_BUFFER, 0, t.data);
+    const stride = TRAIL_FLOATS * 4;
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, stride, 0);
+    gl.vertexAttribDivisor(1, 1);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, stride, 16);
+    gl.vertexAttribDivisor(2, 1);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 3, gl.FLOAT, false, stride, 32);
+    gl.vertexAttribDivisor(3, 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, cornerVbo);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribDivisor(0, 0);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, t.count);
+    for (const loc of [1, 2, 3]) {
+      gl.vertexAttribDivisor(loc, 0);
+      gl.disableVertexAttribArray(loc);
+    }
+  }
+
   /**
    * #2178 — draw the ferrofluid's pooled body into the currently bound layer target: one
    * instanced draw, no instance buffer — FIELD_VS seats every stamp from gl_InstanceID
@@ -2041,6 +2107,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    drawTrails(layerId, w, h, groupOpacity); // teamLab TL4.2 (#2743): the lines sit BEHIND the layer's marks
     // #1431: the frame clock every strip instance in this layer (and its
     // mask bakes, which flow through here too) packs against.
     // #1433: the same frame state carries the region playback state.
@@ -2281,6 +2348,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     // the channel draws nothing this frame.
     fieldBody = contract.fieldBody || null;
     fieldBodyData = payload.fieldBody || null;
+    trailFrame = payload.trails || null; // teamLab TL4.2 (#2743) — out of band, like the density
     // #1814: the frame's soak field, normalised from the payload's wet
     // packs (the live service result and the warm-up export ferry carry
     // one shape). No packs → null → every composite runs the dry path
@@ -2868,6 +2936,7 @@ export function createRenderer(canvas) {
       dt = 1 / 60,
       stats = false,
       wet = null,
+      ribbon = false, // teamLab TL4.2 (#2743): the ACCUM `ribbon` trail mode, so a still can be compared against TRAILS
     } = {},
   ) {
     if (!frames.length) throw new Error('[gl] renderAccumSequence: no frames');
@@ -2898,6 +2967,7 @@ export function createRenderer(canvas) {
         ageBuffer,
         dt,
         stats,
+        ribbon,
         // #1815 — the warmed field, held for the whole sequence (the
         // wet-frame service's freeze-hold semantics: the field was
         // rehearsed before rendering, it does not step per frame).

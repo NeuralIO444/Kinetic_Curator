@@ -279,7 +279,7 @@ function regionAssetsFor(contract) {
  */
 export function buildRenderPayload(
   contract,
-  { width = 400, height = 280, bg = '#0a0a0a', wet = null, fieldBody = null } = {},
+  { width = 400, height = 280, bg = '#0a0a0a', wet = null, fieldBody = null, trails = null } = {},
 ) {
   const combos = contract.instances.map((it) => ({ asset: it.asset, ink: comboInk(contract, it), accent: it.accent }));
   // #2178 — the field body's vocabulary bakes like any other combo (the descriptor's ink
@@ -309,6 +309,18 @@ export function buildRenderPayload(
           blockedB64: fieldBody.blocked ? Buffer.from(fieldBody.blocked).toString('base64') : null,
           step: fieldBody.step | 0,
         }
+      : null,
+    // teamLab TL4.2 (#2743) — the TRAILS instances ({ [layerId]: { data: Float32Array, count } }), ferried as base64 raw bytes
+    trails: trails
+      ? Object.fromEntries(
+          Object.entries(trails).map(([id, t]) => [
+            id,
+            {
+              count: t.count,
+              b64: Buffer.from(t.data.buffer, t.data.byteOffset, t.data.byteLength).toString('base64'),
+            },
+          ]),
+        )
       : null,
     contract,
     cells,
@@ -355,6 +367,7 @@ export async function renderAccumViaGL(
     dt = 1 / 60, // #1805: show-time seconds per step
     stats = false, // #1807: forwarded to renderAccumSequence
     wet = null, // #1815: the warmed field (wetExportPayload form), forwarded to renderAccumSequence
+    ribbon = false, // TL4.2 (#2743): the ACCUM ribbon trail mode, forwarded to renderAccumSequence
   } = {},
 ) {
   if (!frameContracts.length) throw new Error('[gl] renderAccumViaGL: no frame contracts');
@@ -397,6 +410,7 @@ export async function renderAccumViaGL(
     dt, // #1805: show-time seconds per step
     stats, // #1807: forwarded to renderAccumSequence (buffer statistics)
     wet, // #1815: forwarded to renderAccumSequence (warmed field, held)
+    ribbon, // TL4.2 (#2743): forwarded to renderAccumSequence
     cells,
     atlasB64: b64Pieces(atlas.pixels),
     atlasW: atlas.width,

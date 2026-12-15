@@ -52,6 +52,12 @@ export const KNOWN_DIVERGENCES = Object.freeze([
     svg: 'mask absent → static blend',
     signed: '#1815, #1814',
   }),
+  Object.freeze({
+    id: 'trails-gl-only',
+    gl: "TRAILS (teamLab TL4.2, #2743): moving citizens leave lingering instanced line quads behind their marks; the lines are the live loop's out-of-band payload",
+    svg: 'no trail lines: the print path carries no motion history. Corpus scenes run with TRAILS 0, so they are byte-identical',
+    signed: '#2743',
+  }),
 ]);
 
 // Text is baked into these stamp assets as SVG <text>; keep them out of the

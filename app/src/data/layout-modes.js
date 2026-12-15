@@ -461,6 +461,9 @@ export const PARAM_SPEC = {
   // #594 PR3 squash-and-stretch: how much a moving mark thins across its
   // motion while the #309 smear stretches it along — 1 holds its area.
   squash: { min: 0, max: 1 },
+  // teamLab TL4.2 (#2743): how long a moving citizen's line lingers (0 = off, 1 = the build's four beats)
+  // NO DEFAULT (the scanography precedent: absence = 0 = off, so the epoch-1 recipe defaults and every old link decode as before)
+  trails: { min: 0, max: 1 },
   crooked: { min: 0, max: 1 },
   spectrumMap: { min: 0, max: 3, int: true },
   spectrumScale: { min: 0, max: 1 },
@@ -671,6 +674,7 @@ export const PARAM_STOPS = {
   // ── ④ APPEARANCE ──
   crooked: { stops: [0, 0.25, 0.55, 1] },
   squash: { stops: [0, 0.3, 0.65, 1] },
+  trails: { stops: [0, 0.25, 0.55, 1] },
   growthRate: { stops: [0, 3, 6, 12] },
   growthBranch: { stops: [0, 0.4, 0.8, 1] },
   // ── ④ materials (M4) ──

@@ -893,6 +893,8 @@ node src/engine/lifecycle.selfcheck.mjs
 node src/engine/lifecycleStage.selfcheck.mjs
 node src/engine/lifecycleTouch.selfcheck.mjs
 node src/engine/trail.selfcheck.mjs
+node src/engine/trailStage.selfcheck.mjs
+node src/gl/trails.selfcheck.mjs
 node src/gl/motionTransitions.selfcheck.mjs
 node src/engine/mobileFigure.selfcheck.mjs
 node src/state/lookAccumReset.selfcheck.mjs
