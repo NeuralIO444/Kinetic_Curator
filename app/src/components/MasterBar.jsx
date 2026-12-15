@@ -6,6 +6,7 @@ import { TallyLight } from './TallyLight.jsx';
 import { BudgetKnob } from './BudgetKnob.jsx';
 import { DishLifeChip } from './DishLifeChip.jsx';
 import { ConstructsChip } from './ConstructsChip.jsx';
+import { LifecycleChip } from './LifecycleChip.jsx'; // teamLab TL3.2 (#2740)
 import FerroFluidChip from './FerroFluidChip.jsx'; // #1997: the dish's second mode, beside the culture
 import { activeFxKinds, sceneFxCost } from '../hooks/sceneCost.js';
 import { emit, Events } from '../composition/eventBus.js';
@@ -270,6 +271,7 @@ export function MasterBar() {
 
         <DishLifeChip />
         <ConstructsChip />
+        <LifecycleChip />
         <FerroFluidChip />
       </div>
       <TakeStrip />

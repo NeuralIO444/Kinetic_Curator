@@ -647,6 +647,18 @@ const UI_CONTROLS_1 = Object.freeze([
     source: 'components/ConstructsChip.jsx',
   }),
   ctl(
+    'transport.lifecycle',
+    'transport',
+    'LIFECYCLE',
+    'toggle',
+    'Marks grow in when dealt, wither out when cut, scatter when touched, then regrow.',
+    {
+      channel: store('setLifecycle', ['$toggle']),
+      reads: R('lifecycle'),
+      source: 'components/LifecycleChip.jsx',
+    },
+  ),
+  ctl(
     'transport.hit-recall',
     'transport',
     'Hit pill',

@@ -1,39 +1,41 @@
-# Staging report — TL3.2 (#2740): lifecycle stage wiring — STOPPED AT THE FENCE, no code written
+# TL3.2 (#2740) — LIFECYCLE wiring (supersedes the stop report)
 
-Branch `agent2/2740-lifecycle-wiring`, stacked on `agent2/2739-lifecycle-record` (783becb). **This branch carries only this report.** No code, no toggle, no sweep (nothing to sweep: the tree equals TL3.1's).
-Dispatch rule applied: *"liveLoop.mjs, liveResolve.mjs, particles.js — if the wiring seems to need them, stop and report the exact lines instead of editing; Ember will rule or bridge."* The issue itself names it: **"One-writer `gl/liveResolve.mjs`."** The slice is the fence; nothing in it can land without it, and a stub on the non-fenced side would be dead state with no behaviour to prove (the issue's done-when is behavioural: no citizen appears or vanishes in one frame with LIFECYCLE on).
+Branch `agent2/2740-lifecycle-wiring`, stacked on `agent2/2739-lifecycle-record` (783becb). No PR, no merge.
+Fence ruling (Matt, #2740 comment 7726136153): I own `gl/liveResolve.mjs` and `gl/liveLoop.mjs` for this PR only; `particles.js` untouched.
 
-## Exact lines the wiring needs (all at 783becb)
+## What it does
 
-### `app/src/gl/liveResolve.mjs` (3062 lines)
-| need | where | what |
-|---|---|---|
-| record state | l.584 (`const gaitBreak = createGaitBreakup();`) | `createLifecycle({ seed })` beside it; reset where l.2567 resets `gaitBreak` |
-| frame law / beat | l.1065-1069 (`frameLaw`, once per resolve) | fold: `lifecycle.advance(beatPos)` from the frame's recorded loop beat position; events (deal/cut/touch) arrive as recorded inputs, never read off a wall clock |
-| grow-in | l.2140-2175 (`morphState` / `blendItems(tr.fromItems, e.items, morphEase(raw), tr.plan)` then `lastShown.set`, `e.items = shown`, l.2173-2174) | joiners already arrive through the itemMorph joiner envelope (#564 `planMorph`); the issue says grow-in REUSES it, slowed by the law (floor from `lawMixSeconds`). A joiner's scale/alpha from 0 is `blendItems`' own, so grow may need NO new code for plain marks; it needs the LIFECYCLE gate to choose the slowed duration at l.2147-2150 (`dur: lawSqueezedSeconds(...)`) |
-| decay (wither) | same block | a CUT today gives leavers that vanish with the morph; LIFECYCLE-on needs leavers to persist for `wither` beats (8) and fade, i.e. the shown list must keep withering citizens past `raw >= 1` (l.2160, `morphState.delete`). This is the one real change to the morph: the leaver is held, not dropped |
-| construct scatter (M4 pieces) | l.1925-1962 (`input.constructPieces`, `stageOpts.moving` / `stageOpts.pose` calling `gaitBreak.pose(k, ...)`) and l.2003 (`gaitBreak.sweep`) | a scattering/withering construct must report `moving(it) === true` and pose through `gaitBreak` so its pieces fly; the piece budget there is `taken` (l.1362 `creatureTaken`) — "piece caps shared with gait/creatures" means counting scatter pieces and withering citizens into that same `taken` |
-| plain-mark scatter | the kineme path (`scatter` / `assemble` kinemes, `data/kinemes.js`; assemble read via `motionCore/breakTrigger.js`) | plain marks have no pieces; scatter is a kineme stamp on the kineme clock. Needs an input the resolver reads next to `breakSeq` |
-| regrow near the freed slot | item placement (seeded drift within one slot spacing, `lifecycleSeedFor(seed, id, generation)`) | the freed slot's pose must be remembered while `rest` runs |
-| snapshot / restore | l.2597 (`gaitBreak.snapshot()`), l.2633 (`...(gaitBreakSnap ? { gaitBreak: gaitBreakSnap } : {})`), l.2745 (`gaitBreak.restore(snap.gaitBreak)`) | add `lifecycle` as an OPTIONAL snapshot key, null when empty (`snapshotState()` already is) |
+New LIFECYCLE toggle (project/scene key, default off). Off = early return everywhere: byte-identical frames, takes, projects.
+On: a **deal** grows in from scale/alpha 0; a **cut** is held at its last pose and withers for the full 8 beats; a **touch** scatters (2 beats), rests (4), then **regrows** near its slot with seeded drift (≤ one slot spacing).
+Citizens are keyed `layerId|item.key`. Deal/cut are derived inside the resolver from previous vs current shown lists; a first-seen layer adopts everything live. Touch is a new input.
 
-### `app/src/gl/liveLoop.mjs`
-The resolver input is assembled at l.1300 (`...(s.constructLead === true && !s.constructCollapse ? { constructPieces: true } : {})`). The LIFECYCLE gate, the beat position and the deal/cut/touch events must be stamped onto that input there (and recorded into the take: optional take keys, no `PERFORMANCE_VERSION` bump, as the issue says). `liveLoop.mjs` is fenced too. Note: unlike `motionLaw`, there is no non-fenced route for an input field: `liveLoop` is the only writer of resolver input.
+## Where
 
-### `app/src/engine/particles.js`
-Not obviously needed by this slice; scatter of marks goes through the kineme clock, not the particle sim. Reported for completeness: I found no line in it I would need.
+- `engine/lifecycleStage.mjs` (new): the stage the resolver holds — fold, poses, piece budget, snapshot/restore.
+- `engine/lifecycle.mjs`: added `adopt`, `reset`, `setSeed` (record otherwise untouched).
+- `gl/liveResolve.mjs`: import; stage beside `gaitBreak`; `begin` before the layer loop (budget = `HIER_GLOBAL_BUDGET − creatureTaken`); `apply` after `e.items = shown`; `end` before the REVIEW morph; `reset` beside `gaitBreak.reset`; optional `lifecycle` snapshot key (absent when empty/off); restore.
+- `gl/liveLoop.mjs`: stamps `lifecycle: true` and, with the pen down, `lifecycleHand {x,y}` into the resolver input (recorded in takes like every input; no `PERFORMANCE_VERSION` bump).
+- Toggle: `globalSlice` (`lifecycle`, `setLifecycle`, undoable), `projectDocument` (written only when on; scene-class row; both parse sites), `sceneApply`, `recipeSceneKeys`, `projectWatch`, `uiRegistry` row `transport.lifecycle`, `LifecycleChip` in `MasterBar` beside CONSTRUCTS. UI manifest regenerated.
 
-## What is NOT fenced and could land in a bridge slice, if you want it split (Ember's call)
-- the toggle (`lifecycle` in the project: `state/projectDocument.js` scene/rig row, per the issue's all-phases rule; a store flag; the take stamp via `gl/performanceFile.mjs` as an optional key, written only when on);
-- a pure stage-side helper `engine/lifecycleStage.mjs` that turns a lifecycle `get(id)` into `{scale, alpha, scatter, pieceCount}` and counts withering/scattering citizens against the shared cap, so the fenced edit is a handful of call sites, not logic;
-- the selfchecks for both.
-I did not build these: they would be unreachable until the fenced calls exist, and the issue's behavioural done-when could not be shown. If you rule "build the non-fenced half now", say so and I will.
+## Piece caps
 
-## Questions for Ember (the rulings the wiring needs)
-1. **Bridge or edit?** Allow a scoped `liveResolve.mjs` + `liveLoop.mjs` edit for TL3.2, or bridge it by a different writer.
-2. **What is a "citizen"?** TL3.1 keys by cast/citizen id, but a `liveResolve` layer's items carry `it.key` (used as `${layer.id}|${it.key}` for `gaitBreak`), not cast ids. The wiring must say which one LIFECYCLE keys on. My recommendation: the same `layerId|item.key` the M4 break-up uses (one id for pieces and lifecycle); cast ids only if the cast stage adopts them.
-3. **Events source.** deal = the item enters `e.items`; cut = it leaves (non-touch); touch = a recorded contact (`R4`). Cut/deal are derivable inside the resolver from `prevShown` vs `e.items` (no new input); touch needs an input from the loop.
-4. **Wither vs MIX.** Today a CUT is leavers with a MIX-length glide. LIFECYCLE wants decay as long as the grow. Confirm leavers are held for `wither` beats (8) and that their count enters the piece cap, as the TL3.1 report flagged.
+Ghosts count against the shared budget. Over the cap, a cut scatters (2 beats) instead of withering (8): still no one-frame vanish. A returning key stands as itself (never doubled).
 
-## Carried (unchanged)
-Bloom cost row provisional; bloom-before-halo; TL3.1's lifecycle beats provisional. Known env failures not chased: `stillBakeWait`, `rollSafety` (sandbox), `bgWhiteScene` (under load).
+## Evidence
+
+- `lifecycleStage.selfcheck` (10), `liveResolve.lifecycle.selfcheck` (5: off byte-identical, steady = off, cut/deal, determinism, mid-wither snapshot restore, touch), `lifecycle.selfcheck` re-pinned (its "no importer" check now allows `engine/lifecycleStage.mjs`). Registered in `selfcheck.manifest`; manifests regenerated.
+- Capture (`docs/captures-2740-lifecycle/`): vanish alpha 97.52 → 0.03, appear scale 1.04 → 0.
+- lint 0 errors (11 baseline warnings), format:check clean, build green. Full sweep (970 lines): only the known environment failures remain (`rollSafety` sandbox Chromium, `bgWhiteScene` timeout, `stillBakeWait` — all fail identically on clean main). Seven `scripts/kc*` contract suites failed once, legitimately: the project-format contract lists document fields and I added `lifecycle`; regenerated (`writeKcProjectFormats` + the six dependants), all pass.
+
+## Limitations (honest)
+
+- Scatter is item-level and seeded, **not** the M4 `gaitBreak` pieces nor the `scatter`/`assemble` kinemes (gaitBreak needs a field signal and gait). Constructs do not assemble pieces on deal; ghosts are flat items.
+- Governor shed is not wired explicitly; it lowers item counts, which raises ghost room.
+- Snapshot carries full previous items while LIFECYCLE is on (size).
+- Items without `key` are not citizens. Touch source is a pen-down hand within 0.5×size; no other gesture.
+- Browser capture not filmed (see capture README).
+
+## Choices for Matt (modest defaults)
+
+scatter 0.3, drift 0.5, wither shrink 0.3, touch reach 0.5, over-cap → fast scatter, first-sight adopts, 120 BPM default beat, hand-pen as the touch.
+Opinion: the M4-piece scatter for constructs is worth a follow-up slice; item-level scatter is the honest minimum.
