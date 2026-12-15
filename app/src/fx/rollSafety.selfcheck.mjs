@@ -48,7 +48,9 @@ ok('pure helpers: INVERT is excluded, HAZE is gentle, everything else is untouch
     rollFxParams('haze').amount < defaultFxParams('haze').amount &&
       rollFxParams('haze').lift < defaultFxParams('haze').lift,
   );
-  for (const k of kinds.filter((x) => x !== 'haze'))
+  // TL2.2: a rolled bloom deals at intensity 1 — its default is 0, which would deal a dead effect.
+  assert.deepEqual(rollFxParams('bloom'), { ...defaultFxParams('bloom'), intensity: 1 });
+  for (const k of kinds.filter((x) => x !== 'haze' && x !== 'bloom'))
     assert.deepEqual(rollFxParams(k), defaultFxParams(k), `${k} keeps its defaults`);
   assert.equal(
     rollBlend(true, () => 'screen'),
