@@ -394,6 +394,7 @@ const expandDirect = (entry, opts = {}) => {
     seed: 7,
     t: 0.4,
     fitOf: davisFitOf(map),
+    motionLaw: 0, // teamLab TL1.3 (#2734): these goldens pin the expansion under law v0 (the beast's v0 roam)
     ...opts,
   });
 };

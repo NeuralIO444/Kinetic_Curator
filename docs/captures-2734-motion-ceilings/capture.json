@@ -1,0 +1,308 @@
+{
+  "cases": {
+    "swarm-fast": {
+      "before-v0-ceilings": {
+        "params": {
+          "mode": "swarm",
+          "count": 400,
+          "noiseSpeed": 3,
+          "gravityWells": 5,
+          "damping": 0.99,
+          "wind": 3,
+          "kinemeRate": 1
+        },
+        "grabbedAt": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          30,
+          60
+        ],
+        "consecutiveDeltas": [
+          10.456,
+          10.437,
+          10.606,
+          10.957,
+          10.965,
+          11.314,
+          11.394,
+          11.737
+        ],
+        "meanDeltaPerFrame": 10.983,
+        "pageErrors": 0
+      },
+      "after-v1-ceilings": {
+        "params": {
+          "mode": "swarm",
+          "count": 400,
+          "noiseSpeed": 3,
+          "gravityWells": 5,
+          "damping": 0.99,
+          "wind": 3,
+          "kinemeRate": 1
+        },
+        "grabbedAt": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          30,
+          60
+        ],
+        "consecutiveDeltas": [
+          15.731,
+          14.1,
+          14.633,
+          14.838,
+          14.633,
+          15.01,
+          15.621,
+          15.105
+        ],
+        "meanDeltaPerFrame": 14.959,
+        "pageErrors": 0
+      },
+      "afterOverBefore": 1.362
+    },
+    "moth-fast": {
+      "before-v0-ceilings": {
+        "params": {
+          "mode": "hype",
+          "count": 400,
+          "noiseSpeed": 3,
+          "gravityWells": 5,
+          "damping": 0.99,
+          "wind": 3,
+          "kinemeRate": 1
+        },
+        "grabbedAt": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          30,
+          60
+        ],
+        "consecutiveDeltas": [
+          30.37,
+          24.624,
+          24.802,
+          25.305,
+          23.677,
+          25.414,
+          24.15,
+          24.043
+        ],
+        "meanDeltaPerFrame": 25.298,
+        "pageErrors": 0
+      },
+      "after-v1-ceilings": {
+        "params": {
+          "mode": "hype",
+          "count": 400,
+          "noiseSpeed": 3,
+          "gravityWells": 5,
+          "damping": 0.99,
+          "wind": 3,
+          "kinemeRate": 1
+        },
+        "grabbedAt": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          30,
+          60
+        ],
+        "consecutiveDeltas": [
+          27.69,
+          19.218,
+          20.179,
+          20.086,
+          20.035,
+          19.951,
+          19.821,
+          19.674
+        ],
+        "meanDeltaPerFrame": 20.832,
+        "pageErrors": 0
+      },
+      "afterOverBefore": 0.823
+    },
+    "kineme-rate": {
+      "before-v0-ceilings": {
+        "params": {
+          "mode": "fibonacci",
+          "count": 160,
+          "noiseSpeed": 0.5,
+          "gravityWells": 1,
+          "damping": 0.95,
+          "wind": 1,
+          "kinemeRate": 4
+        },
+        "grabbedAt": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          30,
+          60
+        ],
+        "consecutiveDeltas": [
+          17.87,
+          1.574,
+          1.664,
+          1.761,
+          1.773,
+          1.691,
+          1.505,
+          1.225
+        ],
+        "meanDeltaPerFrame": 3.633,
+        "pageErrors": 0
+      },
+      "after-v1-ceilings": {
+        "params": {
+          "mode": "fibonacci",
+          "count": 160,
+          "noiseSpeed": 0.5,
+          "gravityWells": 1,
+          "damping": 0.95,
+          "wind": 1,
+          "kinemeRate": 4
+        },
+        "grabbedAt": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          30,
+          60
+        ],
+        "consecutiveDeltas": [
+          15.756,
+          1.263,
+          1.089,
+          1.069,
+          1.032,
+          0.954,
+          0.866,
+          0.768
+        ],
+        "meanDeltaPerFrame": 2.85,
+        "pageErrors": 0
+      },
+      "afterOverBefore": 0.784
+    }
+  },
+  "files": {
+    "swarm-fast--before-v0-ceilings--trail-f000-f008-half.png": "e4a7ab483bbf00ca",
+    "swarm-fast--after-v1-ceilings--trail-f000-f008-half.png": "8a7666cfc7a43450",
+    "swarm-fast--contact-sheet.png": "250d0bf51d362d50",
+    "moth-fast--before-v0-ceilings--trail-f000-f008-half.png": "afcee99bdae689ca",
+    "moth-fast--after-v1-ceilings--trail-f000-f008-half.png": "522f52a426749124",
+    "moth-fast--contact-sheet.png": "dfe43c526e63d7a8",
+    "kineme-rate--before-v0-ceilings--trail-f000-f008-half.png": "76d7fc3e98fb8e37",
+    "kineme-rate--after-v1-ceilings--trail-f000-f008-half.png": "eadc933b1bb89131",
+    "kineme-rate--contact-sheet.png": "c447ff7ffc0552c8"
+  },
+  "fullRes": {
+    "swarm-fast--before-v0-ceilings--f000.png": "790e946c22a31ec0445437e0fa5ee0c4543bc61901b9bb61a3d91ee1c3bba21c",
+    "swarm-fast--before-v0-ceilings--f001.png": "7682b4fbf845206ba6c7fd9a54f929ebb173670bd43965f0e56d48644bf88487",
+    "swarm-fast--before-v0-ceilings--f002.png": "232ab3d238c89fa96e1891f79f703b27c1f5c74bf3ad8f53355285263650c7b8",
+    "swarm-fast--before-v0-ceilings--f003.png": "20d3131d993ad97d9465676e0390af36b87f97284282344dc764a408892af874",
+    "swarm-fast--before-v0-ceilings--f004.png": "214f01959c769e20e53c3f0c8b4a0acc6d8059748db78d1c4d617f80a504d8ea",
+    "swarm-fast--before-v0-ceilings--f005.png": "e9bcf024e4f01f51ef117ddddd9023294880c4badb338eacbc2b500f61dd359f",
+    "swarm-fast--before-v0-ceilings--f006.png": "e07d9105226a56c2eb77cdae3e3e47d7ff1012d12c6823e6fbf255c2f07072ba",
+    "swarm-fast--before-v0-ceilings--f007.png": "56fb5674a607c359bea540c3a78cc72d0b52fbe11eebcf3e41e548e33f3e3f2f",
+    "swarm-fast--before-v0-ceilings--f008.png": "30b3791a43e6bf3010216399b18b34ea2495bcefc2e631d963c7e3662f1b9185",
+    "swarm-fast--before-v0-ceilings--f030.png": "7b0f1e06987ebfd9390837f2188b85c86e2b34db85ad599fbc3f978423ac93e3",
+    "swarm-fast--before-v0-ceilings--f060.png": "638379df8720bdf79ef01234f40a8a80d663cfc468ad9874d613fdfb3e066847",
+    "swarm-fast--after-v1-ceilings--f000.png": "ae20f46373245cc5c88c933b7bdc1c583a99a278e1206d4fdbc19b871f0f93f2",
+    "swarm-fast--after-v1-ceilings--f001.png": "215ed47380a67a5c857512050122dfaf0382ea249d60d1427ee51f5cc85ade12",
+    "swarm-fast--after-v1-ceilings--f002.png": "265d4d645f4980e8c106cd345ca4ef6312b9f012c457fdf5dcd6ee67b57e5858",
+    "swarm-fast--after-v1-ceilings--f003.png": "8513f0663f3d0d1a217d2e721ba5ea315f23bbdf7894b5f3c5c5c4dd33da0447",
+    "swarm-fast--after-v1-ceilings--f004.png": "662d154959a8f1998fb26decfe23eca2b5c19ba329ac3f134643c2b295741ff4",
+    "swarm-fast--after-v1-ceilings--f005.png": "84260bc0c65494ef0bddcd99264d6481ebb16afd37e751dc77d47d29c9e8454d",
+    "swarm-fast--after-v1-ceilings--f006.png": "d5bd89e96bcdaa917f4915c05001e57c05ed8d70a6cd2c5c17decc19f5151ec7",
+    "swarm-fast--after-v1-ceilings--f007.png": "129ab6e95912dddf9f298db9a66e84b66627b8442af48ecb30069ec2c1f8121f",
+    "swarm-fast--after-v1-ceilings--f008.png": "518abc471d90b70652ed9c9d433afe3514fe7d79ed5442224c01dcbdcc0f160e",
+    "swarm-fast--after-v1-ceilings--f030.png": "95476b5071ddf06a24ba751f0761a7531a11e5af5e770000a73b78615014eb2c",
+    "swarm-fast--after-v1-ceilings--f060.png": "92cf9243e8b9e97c8ad647473fbb627b76387a30b75625a1aa1067abb9ac48cc",
+    "moth-fast--before-v0-ceilings--f000.png": "cfc0f3f641bf6ac42738ff3dc04ef861a3c71eb21cea63c850f1b274e3d648ee",
+    "moth-fast--before-v0-ceilings--f001.png": "346dfbc21f8c910f46903bf7ed242183ce4b8421b2fc8d3978b3827f9c127a5e",
+    "moth-fast--before-v0-ceilings--f002.png": "4e69fe3fe7d8ad1a5543c665075368b9aa43509b12a2b85a2cc9f2358ab59462",
+    "moth-fast--before-v0-ceilings--f003.png": "64315e9b126f8e59287a5168286d58f2c63f1642efa5fe41d60d8f41eb9090a9",
+    "moth-fast--before-v0-ceilings--f004.png": "d061f9fbbf332ffee83bf1256e8fb05befb6c2f758c040d499434b5cab6389b7",
+    "moth-fast--before-v0-ceilings--f005.png": "69b910e51241980be20a19282f42abb34dd93623641d46fcc6a5ce3af584421a",
+    "moth-fast--before-v0-ceilings--f006.png": "bd9b42b92193ab95e389d03123dc3b7ec46727fe57d4d52dbb23ea8b3ec25cc4",
+    "moth-fast--before-v0-ceilings--f007.png": "3a97fd2578b805698cf2078e0f88e7f2476a393c8c586f9870e67c0aee076537",
+    "moth-fast--before-v0-ceilings--f008.png": "c9b71cf5b3f9abc6a6d948dac478674a83271db3f59872edac94d7c8e3d3400d",
+    "moth-fast--before-v0-ceilings--f030.png": "e60e6e319b308131a2abfe05e7857ec0d46e50edc06fec9db77873adb542644d",
+    "moth-fast--before-v0-ceilings--f060.png": "0e161e7479532e49e355e7aca5c923aefc6c903f988d5b5ab018971c277d17f4",
+    "moth-fast--after-v1-ceilings--f000.png": "507daa80bf4943ba58db1413d624082fe05228496de211082feb2c30820d2386",
+    "moth-fast--after-v1-ceilings--f001.png": "7f4f6ed8b475e179abaa850773150b1cbf63fae0fe4018d22d980b5fdd0418b0",
+    "moth-fast--after-v1-ceilings--f002.png": "c24efaa407adaa5995e3bb5c6ed8648cccb07e59f81f6bab033fce7381cd3ff4",
+    "moth-fast--after-v1-ceilings--f003.png": "57d1a5a53d71ebfe95d3082f12d465dca4364e6cd2c3932e379842d1bcde198d",
+    "moth-fast--after-v1-ceilings--f004.png": "5a257ac4b1bb210ccef018936ab3c7aac40ea6b739e7ef76139f4fa64a40594d",
+    "moth-fast--after-v1-ceilings--f005.png": "47dfb952eb23695eca078fb8ea8f72a6d62aa03cb540c2f5590c63a2f5a16572",
+    "moth-fast--after-v1-ceilings--f006.png": "2cedfb4ffe87ae302a1f1bb64b0f3da5564c9474a7757ad939554caaa97ba6a8",
+    "moth-fast--after-v1-ceilings--f007.png": "0e942f2f329c418878b349682c9d76475243eb0e92d33b47972c7d3b7ff44169",
+    "moth-fast--after-v1-ceilings--f008.png": "89081b7a5fb49e90aee143a6ba1cdbf5704470153ae67c30d7b36bcfc2934178",
+    "moth-fast--after-v1-ceilings--f030.png": "5c7477222cf1b0093b2d585c686d2aac77e4c4458804a236370e5cc44f18c2c5",
+    "moth-fast--after-v1-ceilings--f060.png": "13f730003bbdf0ef1b0ac43ce8f4a79561a23573fd56645ecf08247fece315f7",
+    "kineme-rate--before-v0-ceilings--f000.png": "0e5f3b3a61808c1f5a8cdef5ee4c4523530da9211b9fcef822872c0048f94ade",
+    "kineme-rate--before-v0-ceilings--f001.png": "b48e9fd63b5be819d8a2d22ccbb8a524265375050879170d5e1f89459361c5a6",
+    "kineme-rate--before-v0-ceilings--f002.png": "62afce05fd4ee8507730df17136538869f7da559def58a0502e653ce12a2e236",
+    "kineme-rate--before-v0-ceilings--f003.png": "8f671ea5d36d8fe114e3e8f9419ea2387c267d4a4bf6ee0c81f2192dda990413",
+    "kineme-rate--before-v0-ceilings--f004.png": "995a4b0d40e74cba5da011c70d7ea0b86127419433d47d9ca28a29c3351e85c4",
+    "kineme-rate--before-v0-ceilings--f005.png": "7ea81fb7cfb9607a6dd82a6dfd638ee27ea21d49e6212c172f3ec3b51add12eb",
+    "kineme-rate--before-v0-ceilings--f006.png": "51a2cc8ecad355303eca6deba4ca03142d1be30dc48a3a39a43e35b699df9b57",
+    "kineme-rate--before-v0-ceilings--f007.png": "0dfb7f0cea7a12811a681e1f69c889107c49580f626a694c395a2d6f3134d284",
+    "kineme-rate--before-v0-ceilings--f008.png": "1494852b10fb0f3ba49e124c3f129febc833835f4a315a4019d5d9ba0e936cda",
+    "kineme-rate--before-v0-ceilings--f030.png": "4abe21d3e8bdde1c0462fb3d755bbb8ad7e20f5d4115d895d9d7d87e17cb9226",
+    "kineme-rate--before-v0-ceilings--f060.png": "cd61fe8b2d1dc546861f10888aacd4c312849b114a95f855cfa7997858150766",
+    "kineme-rate--after-v1-ceilings--f000.png": "4e0390c0c72bb2166456748c59d85ccd27e1cc0bdf79604be46d70d0e4007215",
+    "kineme-rate--after-v1-ceilings--f001.png": "cc30481829f2f5cface9a4ff8ec84856796547697688e4aff704aab1a517663a",
+    "kineme-rate--after-v1-ceilings--f002.png": "4609c5226bb3a97a5dfc741a8ef97fa9f7e8779a28ea811b01323f0854346cbe",
+    "kineme-rate--after-v1-ceilings--f003.png": "ebe3e81f7cfed80bffb5c73d381221663e7e08ab601f10f8938f16a179c9cf1b",
+    "kineme-rate--after-v1-ceilings--f004.png": "71c3a303ce91ef5bba451f7ed1f10530d486502aa3daa5b0cc62eef54304bf04",
+    "kineme-rate--after-v1-ceilings--f005.png": "d3710f7478231ab569f60ef39e9415635802997d59152df57584062fc6ca208d",
+    "kineme-rate--after-v1-ceilings--f006.png": "e6ca525e0545c914f750a663b44d722f38c852ca1a05fa907ee86e22bb9d5517",
+    "kineme-rate--after-v1-ceilings--f007.png": "6a75d460adf3bb3e25691bbb1544b990656bc5d0376cc2aca42667f7d14f2331",
+    "kineme-rate--after-v1-ceilings--f008.png": "7103ab19ec63f80dd8836f32898aec06038f2d784da732cc7662a4de813c7450",
+    "kineme-rate--after-v1-ceilings--f030.png": "952c358d64c22d5a8d06f1371ad6258045b55a997b0770589d5ac611b66bc74e",
+    "kineme-rate--after-v1-ceilings--f060.png": "94146775cf4f947e08f7112ba1e17d08cdc04611069528cb2138dfacc278d751"
+  }
+}

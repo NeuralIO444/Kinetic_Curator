@@ -88,6 +88,7 @@ import {
 import { createScentField } from './kernel/field/scent.js';
 import { snapshotParticleSystem, restoreParticleSystem } from './particlesSnapshot.mjs'; // #1367 — state snapshot (the surface lives in its own module)
 import { registerCostTier } from '../gl/costTiers.mjs';
+import { lawFor } from './motionLaw.mjs'; // teamLab TL1.3 (#2734): the speed and turn ceilings come from the motion law
 
 /**
  * #1408 — per-asset contact radius trim: a silhouette factor carried on the
@@ -125,10 +126,11 @@ registerCostTier('engine/graze-tint', {
 
 export const ATTRACTOR_GAIN = 8;
 const TAU = Math.PI * 2;
-// Spine C (#389): MAX_TURN_DEG becomes deg/second. 10 deg/frame at 60 Hz = 600 deg/s.
-const MAX_TURN_DEG_PER_SEC = 600;
-const MAX_SPEED_CLOUD = 8.0;
-const MAX_SPEED_MOTH = 1.65;
+// teamLab TL1.3 (#2734): the turn ceiling (Spine C #389: 600 deg/s, 10 deg/frame at 60 Hz) and the cloud / moth speed
+// ceilings (8.0 / 1.65) moved into the motion law (engine/motionLaw.mjs: turn.degPerSec, speed.cloud, speed.moth). The
+// v0 rows ARE those numbers, so an update() under v0 is today's step exactly; update() takes the frame's law, and a caller
+// that names none gets v0 (absent = v0, R9) — the live stage's resolver always names the frame's own.
+const LAW_V0 = lawFor(0);
 const BOUNCE = 0.62;
 const MARGIN = 8;
 
@@ -1134,7 +1136,7 @@ export class ParticleSystem {
    * values — both deterministic. The ms convention matches the reference
    * engine so the selfcheck comparison stays exact.
    */
-  update(layoutParams, activeAssets, palette, seed, time, attractor, seedOffsets = null, dtSec = 1 / 60) {
+  update(layoutParams, activeAssets, palette, seed, time, attractor, seedOffsets = null, dtSec = 1 / 60, law = LAW_V0) {
     if (this.n === 0) return;
     const T = this._trig; // #1240 — trig source (native Math.* by default)
     this._step += 1;
@@ -1304,7 +1306,7 @@ export class ParticleSystem {
     const lorenzRho = lorenzPhase ? rawProfile.lorenzRho || profile.lorenzRho || 28 : 0;
     const leak = Math.min(1, Math.max(0, Number(palette?.leak) || 0));
     const leakOn = organism && leak > 0;
-    const maxSpeed = organism ? MAX_SPEED_MOTH : MAX_SPEED_CLOUD;
+    const maxSpeed = organism ? law.speed.moth : law.speed.cloud; // TL1.3 (#2734): the law's ceilings
     const damp = organism ? Math.max(damping, 0.97) : damping;
     // #1202 — scale is {x, y} now; the particle system is scalar, so it
     // reads the X range (linked = today's behavior, provable no-op).
@@ -1417,6 +1419,7 @@ export class ParticleSystem {
     if (!gpuStep && typeof layoutParams.gpuStepFn === 'function' && numParticles > 0) {
       const r = layoutParams.gpuStepFn({
         system: this,
+        law, // TL1.3 (#2734): the GPU kernel caps speed under the same law as this step
         n: numParticles,
         organism,
         dtFrames,
@@ -1954,7 +1957,7 @@ export class ParticleSystem {
             const lambda = baseLambda * lambdaScale;
             step = dlt * (1 - Math.exp(-lambda * dtSec));
           }
-          const maxTurn = MAX_TURN_DEG_PER_SEC * dtSec;
+          const maxTurn = law.turn.degPerSec * dtSec; // TL1.3 (#2734): the law's turn ceiling
           if (step > maxTurn) step = maxTurn;
           if (step < -maxTurn) step = -maxTurn;
           this.rotation[i] += step;

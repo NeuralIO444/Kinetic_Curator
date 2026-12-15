@@ -108,13 +108,12 @@ await ok('A3 v1 (provisional) is inside the spec: floors everything, ceilings �
 
 // ── B ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 await ok('B1 v0 speed + turn ceilings are today’s constants, read from their sources', () => {
-  const particles = read('engine/particles.js'); // one-writer: read, never touched
-  assert.strictEqual(V0.speed.cloud, num(particles, /const MAX_SPEED_CLOUD = ([\d.]+);/, 'MAX_SPEED_CLOUD'));
-  assert.strictEqual(V0.speed.moth, num(particles, /const MAX_SPEED_MOTH = ([\d.]+);/, 'MAX_SPEED_MOTH'));
-  assert.strictEqual(
-    V0.turn.degPerSec,
-    num(particles, /const MAX_TURN_DEG_PER_SEC = ([\d.]+);/, 'MAX_TURN_DEG_PER_SEC'),
-  );
+  // TL1.3 (#2734) moved particles.js's three constants (MAX_SPEED_CLOUD 8.0, MAX_SPEED_MOTH 1.65, MAX_TURN_DEG_PER_SEC
+  // 600 — Spine C #389) into this table: the v0 rows are those numbers, and particles.js now reads the law's rows.
+  const particles = read('engine/particles.js');
+  assert.deepStrictEqual([V0.speed.cloud, V0.speed.moth, V0.turn.degPerSec], [8.0, 1.65, 600]);
+  assert.ok(/law\.speed\.moth : law\.speed\.cloud/.test(particles), 'particles.js reads the speed rows');
+  assert.ok(/law\.turn\.degPerSec \* dtSec/.test(particles), 'particles.js reads the turn row');
   assert.strictEqual(V0.speed.swarm, SWARM_CORE_CLOUD.maxSpeed, 'swarmSim.mjs u_maxSpeed');
   assert.strictEqual(V0.speed.cultureSwarm, CULTURE_SWARM_PARAMS.maxSpeed, 'cultureSwarm.mjs maxSpeed');
   assert.strictEqual(V0.speed.kinemeRate, PARAM_SPEC.kinemeRate.max, 'layout-modes.js kinemeRate.max');
@@ -320,15 +319,24 @@ await ok(
       .map((p) => relative(SRC, p).replaceAll('\\', '/'))
       .sort();
     // TL1.2 (#2733) added the transition sites: the resolver (item morph), the MIX/BEAT store floor (paletteMix's
-    // lawStoredMixSeconds, and the BEAT clock), playback (a take's own law per frame) and the retro ring's stamp. Speed and turn
-    // rows (TL1.3) and the governor relax (TL1.4) still have no reader.
+    // lawStoredMixSeconds, and the BEAT clock), playback (a take's own law per frame) and the retro ring's stamp.
+    // TL1.3 (#2734) added the ceilings: particles.js (cloud/moth speed, turn), the GPU swarm host (u_maxSpeed), the
+    // CULTURE world, its GPU mirror and the live hook that births it, creatureRig (the beast roam; the scene contract only
+    // passes the doc's law through) and the renderer's kineme clock. The governor relax (TL1.4) still has no reader.
     assert.deepStrictEqual(importers, [
+      'engine/creatureRig.js',
+      'engine/cultureWorld.mjs',
+      'engine/particles.js',
+      'gl/cultureSwarmHost.mjs',
+      'gl/gpuSwarmHost.mjs',
+      'gl/kinemeRateAudio.mjs',
       'gl/liveResolve.mjs',
       'gl/paletteMix.mjs',
       'gl/performanceFile.mjs',
       'gl/playback.mjs',
       'gl/retroCapture.mjs',
       'gl/takeManifest.mjs',
+      'hooks/useCultureWorld.js',
       'state/projectDocument.js',
       'state/slices/layoutSlice.js', // the BEAT clock; both MIX setters floor through paletteMix.lawStoredMixSeconds
     ]);

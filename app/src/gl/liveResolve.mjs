@@ -96,7 +96,8 @@ import {
   lawFor,
   lawMixSeconds,
   lawSqueezedSeconds,
-} from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733): the transition floors
+  clampSpeed,
+} from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733): the transition floors; TL1.3 (#2734): the ceilings
 import { readMeterBandLevels } from '../hooks/audioMeterTap.js'; // #720 — default audio drive for DLA/Eden growth
 import { ensureAggregate, GrowthHooks } from '../engine/kernel/sample/growth.js'; // #793 — biology regrow
 import { assessAggregate, decideLifecycle, recordLifecycleState } from '../biology/lifecycle.js';
@@ -961,6 +962,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
               slowRender: ctx.slowRender,
               noiseSeed: worldNoise ? worldNoiseSeed || 444 : null,
               dtSec: ctx.dtSec,
+              law: ctx.law, // teamLab TL1.3 (#2734): the GPU kernel caps speed under the frame's law (u_maxSpeed)
             },
             { force: !!ctx.swarmGpu },
           );
@@ -981,6 +983,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
         ctx.attractor,
         ctx.seedOffsets,
         ctx.dtSec,
+        ctx.law, // teamLab TL1.3 (#2734): the frame's law — the cloud/moth speed and turn ceilings
       );
       if (shadowTok) swarmShadow.post(shadowTok, st.system);
       // #2153 — the hand pushes this system's marks: a pen-down frame in
@@ -1059,6 +1062,11 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
   registerSpawnState(spawnState);
 
   function resolveLayers(input) {
+    // teamLab TL1.2 / TL1.3 (#2733, #2734, R9) — the frame's motion law, once per resolve: the frame's own (input.motionLaw:
+    // playback of a take on the live resolver) or the resolver's (the live law; a take's stamped law under verify). Every
+    // law read below — the transition floors, the particle speed/turn ceilings, the GPU swarm's cap, the kineme-rate
+    // ceiling — takes this one table, so a v0 take replays under v0 throughout.
+    const frameLaw = isMotionLawVersion(input.motionLaw) ? lawFor(input.motionLaw) : resolverLaw;
     registerSpawnState(spawnState); // #1694 slice 1 — whichever resolver ran last owns the live channel (the getLastFrameMotion law)
     W = input.canvasW || CANVAS_W;
     H = input.canvasH || CANVAS_H;
@@ -1077,7 +1085,13 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
           .map((a) => [String(a.id), hashStr(String(a.svg || ''))]),
       );
     }
-    const driverSec = driverTimeSec(driverClock, input.loopTimeMs ?? 0, input.layoutParams?.kinemeRate ?? 1);
+    // teamLab TL1.3 (#2734) — the kineme-rate ceiling binds on the driver clock (the renderer's clock caps the same way,
+    // gl/kinemeRateAudio.mjs). v0's ceiling is the slider's own max (4), so a v0 frame's rate passes untouched.
+    const driverSec = driverTimeSec(
+      driverClock,
+      input.loopTimeMs ?? 0,
+      clampSpeed('kinemeRate', input.layoutParams?.kinemeRate ?? 1, frameLaw),
+    );
     // #2104 step 4 — the frame's standing world, through the door once per resolve (the input
     // is recorded data on replay: an unrecorded or malformed world fails closed to none).
     // Only the boil binds here; the ground, finish and pattern/cell clocks read the world
@@ -1513,6 +1527,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
           // Spine A (#387): dt clock + loop time replace Date.now().
           dtSec: input.dtSec ?? 1 / 60,
           loopTimeMs: input.loopTimeMs ?? 0,
+          law: frameLaw, // teamLab TL1.3 (#2734): the speed/turn ceilings the swarm steps under (system.update, the GPU seam)
           // Spine C (#389): forward motionSmoothing.
           motionSmoothing: input.motionSmoothing ?? layoutParams.motionSmoothing,
           // #1410 — forward the stillness flag to the swarm update.
@@ -2109,7 +2124,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
     // max(1 beat, 0.75 s) (input.beatMs is the BEAT clock's beat, stamped by the loop), so MIX 0, a fast BEAT and a
     // SHUFFLE (seed rides the morph sig, #471) all dissolve instead of cutting. Under v0 lawMixSeconds is today's
     // Math.max(0, mixSeconds) exactly, so a v0 take replays byte-identical.
-    const law = isMotionLawVersion(input.motionLaw) ? lawFor(input.motionLaw) : resolverLaw;
+    const law = frameLaw;
     const mixSeconds = lawMixSeconds(law, input.mixSeconds, input.beatMs);
     for (const e of content) {
       const prevShown = lastShown.get(e.id);

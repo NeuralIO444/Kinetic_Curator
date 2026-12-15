@@ -28,7 +28,8 @@
 //
 // Two halves: the pure scheduler (planCultureSwarmSteps — node-testable) and the GL half
 // (createCultureSwarmHost).
-import { CULTURE_SWARM_PARAMS } from '../engine/cultureSwarm.mjs';
+import { cultureSwarmParamsFor } from '../engine/cultureSwarm.mjs';
+import { lawFor } from '../engine/motionLaw.mjs'; // teamLab TL1.3 (#2734)
 import { CULTURE_SWARM_GPU_BACKEND } from '../engine/cultureWorld.mjs';
 import { createGpuSwarm } from './swarmSim.mjs';
 
@@ -44,8 +45,8 @@ export const CULTURE_SWARM_GPU_MAX_STEPS_PER_CALL = 64;
  * same mapping independently from CULTURE_SWARM_PARAMS, so a drift here is a red
  * suite, not a silent fork.
  */
-export function cultureSwarmKernelParams() {
-  const p = CULTURE_SWARM_PARAMS;
+export function cultureSwarmKernelParams(law = null) {
+  const p = cultureSwarmParamsFor(law); // teamLab TL1.3 (#2734): the world's law caps speed (no law = v0, the standing params)
   return {
     dtFrames: 1,
     sepR: p.sepR,
@@ -126,7 +127,7 @@ export function createCultureSwarmHost(gl) {
         return { swarmStep: held.step, state: sim.read(), backend: CULTURE_SWARM_HOST_BACKEND };
       }
       if (!sim) return null;
-      const params = cultureSwarmKernelParams();
+      const params = cultureSwarmKernelParams(lawFor(world.motionLaw)); // TL1.3 (#2734): the same law the JS step reads
       for (let k = 0; k < plan.steps; k++) sim.step(params);
       held.step = plan.from + plan.steps;
       return { swarmStep: held.step, state: sim.read(), backend: CULTURE_SWARM_HOST_BACKEND };
