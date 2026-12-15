@@ -133,6 +133,7 @@ export const RECORD_GROUPS = [
       'kc-gait',
       'kc-pack',
       'kc-rebuild',
+      'kc-trail',
       'kc-wire',
       'kc-wire-feeds',
       'kc-wire-item',
