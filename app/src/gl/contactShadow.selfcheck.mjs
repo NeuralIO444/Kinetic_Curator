@@ -204,7 +204,10 @@ const layerOf = (c, id) => c.layers.find((l) => l.id === id);
     'gated on the contract key',
   );
   assert.equal((r.match(/contactShadow\.apply\(/g) || []).length, 1, 'one call site');
-  assert.equal((r.match(/maskFor\(layer\.id\)/g) || []).length, 1, 'the matte is rendered once per layer');
+  // #2770 OV1: the overprint path renders the matte once and reuses that one mask for every per-mark
+  // print, exactly as the normal path renders it once for its single composite — two call sites, one
+  // render per layer on each path. A third call site, or one inside the per-mark loop, breaks this.
+  assert.equal((r.match(/maskFor\(layer\.id\)/g) || []).length, 2, 'the matte is rendered once per layer on each path');
   assert.match(
     readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8'),
     /perfTier1: !!s\.perfTier1/,

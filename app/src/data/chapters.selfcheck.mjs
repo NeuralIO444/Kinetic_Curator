@@ -65,13 +65,13 @@ const EXPECTED_COUNTS = {
   // look group voiceless, and borrowing was never an option).
   marks: { looks: 5, voices: 8, assets: 18 },
   engraving: { looks: 4, voices: 11, assets: 20 },
-  bauhaus: { looks: 4, voices: 8, assets: 16 },
+  bauhaus: { looks: 5, voices: 8, assets: 16 }, // #2771 RE-PIN: + NEO BRUTALISM — the overprint Look is a Bauhaus-group look (grid was already owned inside Techno and Swiss); voices/assets unchanged
   swiss: { looks: 5, voices: 11, assets: 25 }, // #2150 RE-PIN: 61 − 36 — the typ_* pack leaves the Swiss deck (poem-only now); the chapter CARD keeps its letters (Q6)
   'op-art': { looks: 4, voices: 11, assets: 14 },
   japan: { looks: 5, voices: 11, assets: 25 },
   memphis: { looks: 4, voices: 14, assets: 25 },
   grunge: { looks: 5, voices: 8, assets: 36 }, // #2150 RE-PIN: 39 − 3 — the solo text stamps (stamp_letter_02, stamp_num_04, stamp_num_05) leave the Grunge deck
-  now: { looks: 83, voices: 91, assets: 265 }, // #2107 RE-PIN: + 12 looks and 19 voices (techno, pixel, organic) · #2008: Now sums the grown library (69+1 looks — the picker-only Riso field Look joins the sum; chapters still cannot deal it, chapterScopeDeck ∩ the scope decks) · #2150 RE-PIN: 312 − 47 — the whole glyph set leaves the Now deck · #2252 RE-PIN: + SLIT SCAN
+  now: { looks: 84, voices: 91, assets: 265 }, // #2107 RE-PIN: + 12 looks and 19 voices (techno, pixel, organic) · #2008: Now sums the grown library (69+1 looks — the picker-only Riso field Look joins the sum; chapters still cannot deal it, chapterScopeDeck ∩ the scope decks) · #2150 RE-PIN: 312 − 47 — the whole glyph set leaves the Now deck · #2252 RE-PIN: + SLIT SCAN · #2771 RE-PIN: + NEO BRUTALISM
 };
 for (const c of CHAPTERS) {
   const d = chapterDeck(c);

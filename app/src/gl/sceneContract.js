@@ -767,6 +767,17 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
       ...((on) => (on ? { wetSoak: true } : {}))(
         rl.layer?.wetSoak === true || docLayerById.get(layerId)?.wetSoak === true,
       ),
+      // #2770 OV1 — the content layer's overlap mode (#2415): a per-Look
+      // property carried in layoutParams, default 'alpha' (absent).
+      // Carried ONLY while 'overprint' — absence means the layer's marks
+      // alpha-composite exactly as they always have, so an unflagged
+      // scene's contract — and its hash — is exactly what it was before
+      // the mode existed (the wetSoak rule, mirrored). Content strata
+      // only: the mode governs how a stratum's own marks land on the
+      // ground and on each other. Read from the resolved layer's
+      // layoutParams, where the standing Look's recipe lands (the
+      // blendMode/hueRotate channel above).
+      ...((on) => (on ? { overlapMode: 'overprint' } : {}))(rl.layoutParams?.overlapMode === 'overprint'),
       layout: {
         blendMode: KNOWN_BLENDS.has(itemBlend) ? itemBlend : 'normal',
         hueRotate: Number(rl.layoutParams?.hueRotate) || 0,
@@ -1264,6 +1275,14 @@ export function assertSceneContract(scene) {
       // own blending; FX/MATH/PATTERN strata have no marks to soak).
       if (l.type !== 'content') fail(`layer ${l.id}: only content layers carry a soak flag`);
       if (l.wetSoak !== true) fail(`layer ${l.id}: wetSoak is only ever true (absence = off)`);
+    }
+    if (l.overlapMode !== undefined) {
+      // #2770 OV1 — the overlap mode rides a layer only while
+      // 'overprint', and only a content stratum can carry it (the mode
+      // governs how a stratum's own marks print; FX/MATH/PATTERN strata
+      // have no marks to overprint).
+      if (l.type !== 'content') fail(`layer ${l.id}: only content layers carry an overlap mode`);
+      if (l.overlapMode !== 'overprint') fail(`layer ${l.id}: overlapMode is only ever 'overprint' (absence = alpha)`);
     }
     if (l.rotation !== undefined) {
       // #2038 — the rotation detent rides a layer only while non-zero,
