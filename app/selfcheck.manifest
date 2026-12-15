@@ -895,6 +895,7 @@ node src/fx/bloomLootLaw.selfcheck.mjs
 node src/engine/motionLaw.selfcheck.mjs
 node src/engine/lifecycle.selfcheck.mjs
 node src/engine/lifecycleStage.selfcheck.mjs
+node src/engine/lifecycleTouch.selfcheck.mjs
 node src/gl/motionTransitions.selfcheck.mjs
 node src/engine/mobileFigure.selfcheck.mjs
 node src/state/lookAccumReset.selfcheck.mjs
@@ -937,6 +938,7 @@ node src/gl/liveResolve.castType.selfcheck.mjs
 node src/gl/liveResolve.castTake.selfcheck.mjs
 node src/gl/liveResolve.castDeal.selfcheck.mjs
 node src/gl/liveResolve.lifecycle.selfcheck.mjs
+node src/gl/liveResolve.lifecycleTouch.selfcheck.mjs
 node src/data/castChapter.selfcheck.mjs
 node src/curator/castRecast.selfcheck.mjs
 node src/gl/liveResolve.castRecast.selfcheck.mjs
