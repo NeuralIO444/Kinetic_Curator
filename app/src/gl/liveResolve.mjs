@@ -1378,6 +1378,21 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
         beatMs: input.beatMs,
         touch: input.lifecycleTouch,
         hand: input.lifecycleHand,
+        // TL3.3 (#2741) — the user lock. The ONE lock that governs which kind a mark is is HOLD (lockedParams.fieldForm over a
+        // standing poem form, layoutSlice poemHeld: "locked against re-deals"); a touch's transform is a re-deal of that mark, so a
+        // held layer's citizens are exempt. Read exactly as the layer's own locks are below (active layer: the top-level locks;
+        // the rest: their snapshot). No other lockedParams key governs a mark's kind (count, scale, jitter… are geometry), so no
+        // other lock exempts anyone.
+        lockedLayers: (input.layers || [])
+          .filter((l) => {
+            if (!l || typeof l !== 'object' || l.visible === false) return false;
+            const snap = input.layerSnapshots?.[l.id];
+            const act = l.id === input.activeLayerId;
+            const locks = act ? input.lockedParams : snap ? snap.lockedParams : input.lockedParams;
+            const lp = act ? input.layoutParams : snap ? snap.layoutParams : input.layoutParams;
+            return !!locks?.fieldForm && !!lp?.fieldForm;
+          })
+          .map((l) => l.id),
         budgetLeft: HIER_GLOBAL_BUDGET - creatureTaken,
         seed: input.seed,
       });
