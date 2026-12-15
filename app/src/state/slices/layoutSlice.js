@@ -33,7 +33,7 @@ import { hasChain, markovPick } from '../../curator/transitions.js';
 import { getCatalogPalette, normalizeHex, resolvePalette, paletteRollPoolIds } from '../../data/palettes.js';
 import { COMPOSITION_PRESETS } from '../../data/presets.js';
 import { isFxLayer, FX_MENU_KINDS, bloomBeforeHalo } from '../../fx/fxFilters.js';
-import { rollFxKinds, rollFxParams, rollBlend } from '../../fx/rollSafety.js';
+import { rollFxKinds, rollFxParams, rollBlend, rollScale } from '../../fx/rollSafety.js';
 import { isMathLayer } from '../../fx/mathFilters.js';
 import { buildHarmony, applyWithLocks } from '../../engine/harmony.js';
 import {
@@ -2265,6 +2265,10 @@ export const createLayoutSlice = (set) => ({
           if (!(k in preset.params) && !state.lockedParams[k]) delete merged[k];
         }
       }
+      // #1107: a tiny dealt scale deals marks too small to carry a frame —
+      // the roll lifts it (fx/rollSafety.js, cause 4). A locked scale wins,
+      // and an armed mode keeps the standing params untouched.
+      if (!state.armedMode && !state.lockedParams.scale) merged.scale = rollScale(merged.scale);
       // #964: pin the armed roll scope over whatever the roll dealt.
       merged = pinRollScope(merged, state.armedMode, state.armedMotion);
 
