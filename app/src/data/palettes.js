@@ -407,6 +407,36 @@ export const PALETTES = [
     weights: [0.58, 0.66, 0.62, 0.7, 0.48, 0.6],
     leak: 0.5,
   },
+  // #2738 (TL2.3, teamLab epic) — three light-on-dark records for the bloom kind. SOURCE: hex values authored by
+  // hand for this record, never sampled from press images (the research ruling); sampling Matt's own venue
+  // captures is a Choice for Matt. Names are KC vocabulary, never a work title. The darkest swatch is `bg`.
+  {
+    id: 'bloom-deep-field',
+    name: 'DEEP FIELD',
+    era: 'Light on teal-black · hand-authored',
+    bg: '#031416',
+    ink: '#e8f4f2',
+    swatches: ['#e8f4f2', '#ff4a1c', '#3a2fd0', '#1b5f66', '#0a3a40', '#031416'],
+    weights: [0.43, 0.76, 0.5, 0.31, 0.2, 0.05],
+  },
+  {
+    id: 'bloom-lantern',
+    name: 'LANTERN DRIFT',
+    era: 'Amber, rose and violet light on black · hand-authored',
+    bg: '#050306',
+    ink: '#ffe9d6',
+    swatches: ['#ffb02e', '#ff5f8a', '#8a4dff', '#ff8a4a', '#d94fbf', '#050306'],
+    weights: [1, 0.75, 0.73, 0.86, 0.65, 0.01],
+  },
+  {
+    id: 'bloom-gilt',
+    name: 'GILT FIELD',
+    era: 'Sunflower and cherry on dark gold · hand-authored',
+    bg: '#1a1204',
+    ink: '#fff2c4',
+    swatches: ['#ffc800', '#e8195b', '#ffe27a', '#8a6a14', '#3a2a0a', '#1a1204'],
+    weights: [0.95, 0.59, 0.71, 0.45, 0.16, 0.05],
+  },
 ];
 
 // ── #1365 Q3 (Matt, 2026-10-12): persona palette FAMILIES ───────────────────
