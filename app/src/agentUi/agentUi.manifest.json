@@ -151,6 +151,7 @@
       "layoutParams.transportSurge",
       "layoutParams.tunnelFade",
       "layoutParams.weatherAir",
+      "lifecycle",
       "light",
       "light.ambient",
       "light.bevel",
@@ -248,6 +249,7 @@
       "transport.ferro-magnets",
       "transport.ferro-magnet-place",
       "transport.constructs",
+      "transport.lifecycle",
       "transport.hit-recall",
       "transport.hit-duplicate",
       "transport.hit-delete",
@@ -570,7 +572,7 @@
         "id": "transport",
         "label": "Bottom transport bar",
         "where": "RUN, takes, budget, undo, dish life, ferrofluid, constructs, hits",
-        "controls": 24
+        "controls": 25
       }
     ],
     "controls": [
@@ -1133,6 +1135,19 @@
           "constructLead"
         ],
         "source": "components/ConstructsChip.jsx"
+      },
+      {
+        "id": "transport.lifecycle",
+        "panel": "transport",
+        "label": "LIFECYCLE",
+        "kind": "toggle",
+        "does": "Marks grow in when dealt, wither out when cut, scatter when touched, then regrow.",
+        "stress": "walk",
+        "channelKind": "store",
+        "reads": [
+          "lifecycle"
+        ],
+        "source": "components/LifecycleChip.jsx"
       },
       {
         "id": "transport.hit-recall",
@@ -5360,6 +5375,19 @@
       }
     },
     {
+      "id": "transport.lifecycle",
+      "source": "components/LifecycleChip.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "lifecycle": {
+            "description": "the live value at lifecycle"
+          }
+        }
+      }
+    },
+    {
       "id": "transport.hit-recall",
       "source": "components/FavoritesTray.jsx",
       "output": {
@@ -8266,6 +8294,9 @@
           "layoutParams.weatherAir": {
             "description": "the live value at layoutParams.weatherAir"
           },
+          "lifecycle": {
+            "description": "the live value at lifecycle"
+          },
           "light": {
             "description": "the live value at light"
           },
@@ -11016,6 +11047,73 @@
       "channel": {
         "kind": "store",
         "action": "setConstructLead",
+        "args": [
+          "$toggle"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "boolean",
+            "description": "an explicit target state; omitted, the actuation toggles — the negation of the first registered read"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes",
+        "a toggle actuated with the state it already holds is a no-op success (noop: true), not a failure"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "transport.lifecycle",
+      "panel": "transport",
+      "kind": "toggle",
+      "description": "Marks grow in when dealt, wither out when cut, scatter when touched, then regrow.",
+      "source": "components/LifecycleChip.jsx",
+      "channel": {
+        "kind": "store",
+        "action": "setLifecycle",
         "args": [
           "$toggle"
         ]
