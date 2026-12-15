@@ -117,11 +117,12 @@ for (const [pid, name] of [
 // first, deduped. The strip window always keeps the active palette visible.
 {
   // #1854 re-pin: the catalog grew 37 → 39 (ochre-wall + bone-dust, the Marks chapter's palettes).
-  assert.strictEqual(PALETTES.length, 39, `39 system palettes ship, got ${PALETTES.length}`);
-  assert.strictEqual(new Set(PALETTES.map((p) => p.id)).size, 39, 'system ids unique');
+  // #2738 re-pin: 39 → 42 (the three bloom light-on-dark records, TL2.3).
+  assert.strictEqual(PALETTES.length, 42, `42 system palettes ship, got ${PALETTES.length}`);
+  assert.strictEqual(new Set(PALETTES.map((p) => p.id)).size, 42, 'system ids unique');
 
   const pool = paletteRollPoolIds();
-  assert.strictEqual(pool.length, 39, 'no user palettes → 39');
+  assert.strictEqual(pool.length, 42, 'no user palettes → 42');
   assert.deepStrictEqual(
     pool,
     PALETTES.map((p) => p.id),
@@ -133,13 +134,13 @@ for (const [pid, name] of [
     { id: 'user-abc', name: 'MINE' },
     { id: 'user-def', name: 'YOURS' },
   ]);
-  assert.strictEqual(withUsers.length, 41, '39 + 2 user palettes'); // #1854 re-pin (catalog 39)
+  assert.strictEqual(withUsers.length, 44, '42 + 2 user palettes'); // #2738 re-pin (catalog 42)
   assert.deepStrictEqual(
-    withUsers.slice(0, 39),
+    withUsers.slice(0, 42),
     PALETTES.map((p) => p.id),
     'system first',
   );
-  assert.deepStrictEqual(withUsers.slice(39), ['user-abc', 'user-def'], 'user ids appended');
+  assert.deepStrictEqual(withUsers.slice(42), ['user-abc', 'user-def'], 'user ids appended');
 
   const deduped = paletteRollPoolIds([
     { id: 'v01d', name: 'shadow' }, // shadows a catalog id → one slot
@@ -149,7 +150,7 @@ for (const [pid, name] of [
     { id: '' },
     { name: 'no id' },
   ]);
-  assert.strictEqual(deduped.length, 40, 'shadow + junk collapse to one user slot'); // #1854 re-pin (39 + 1)
+  assert.strictEqual(deduped.length, 43, 'shadow + junk collapse to one user slot'); // #2738 re-pin (42 + 1)
   assert.ok(deduped.includes('user-abc'), 'valid user id kept');
   assert.strictEqual(deduped.filter((x) => x === 'v01d').length, 1, 'no double v01d');
 
