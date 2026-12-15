@@ -110,6 +110,7 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
   let pos = 0; // integrated beats
   let touches = new Set();
   let lockedIds = new Set();
+  let lockedLayers = new Set();
   let sceneSeed0 = seed >>> 0;
   /** id → the assetId a touched citizen regrew as (it stays that kind while it stands). */
   const kinds = new Map();
@@ -156,7 +157,7 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
      * Once per frame, before any layer applies. `loopMs` the frame's loop time, `beatMs` the BEAT clock's beat (0/absent
      * = 120 BPM), `touch` the recorded touch ids, `budgetLeft` the piece budget not already spoken for.
      */
-    begin({ loopMs, beatMs, touch, hand, locked, budgetLeft, seed: sceneSeed } = {}) {
+    begin({ loopMs, beatMs, touch, hand, locked, lockedLayers: heldLayers, budgetLeft, seed: sceneSeed } = {}) {
       if (fin(sceneSeed)) {
         lc.setSeed(sceneSeed);
         sceneSeed0 = sceneSeed >>> 0;
@@ -179,6 +180,8 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
       lc.advance(pos);
       // a USER LOCK protects: ids the resolver names (or an item that carries `locked: true`) are never transformed
       lockedIds = new Set(Array.isArray(locked) ? locked.filter((t) => typeof t === 'string') : []);
+      // …and a whole LAYER the resolver names as held (every citizen standing in it)
+      lockedLayers = new Set(Array.isArray(heldLayers) ? heldLayers.filter((t) => typeof t === 'string') : []);
       touches = new Set(Array.isArray(touch) ? touch.filter((t) => typeof t === 'string') : []);
       // the performer's contact: a pen-down hand (recorded as `lifecycleHand`, canvas px) touches what stands under it
       handAt = hand && fin(hand.x) && fin(hand.y) ? { x: hand.x, y: hand.y } : null;
@@ -213,7 +216,8 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
         if (!(touches.has(id) || (handAt && Math.hypot(it.x - handAt.x, it.y - handAt.y) <= TOUCH_FRAC * sizeOf(it))))
           continue;
         // exempt: type/poem citizens (the TYPE exception), a user-locked citizen, and one already transformed this phrase
-        if (POEM_ONLY_STAMP_IDS.has(it.assetId) || it.locked === true || lockedIds.has(id)) continue;
+        if (POEM_ONLY_STAMP_IDS.has(it.assetId) || it.locked === true || lockedIds.has(id) || lockedLayers.has(layerId))
+          continue;
         if (phraseOf.get(id) === phrase) continue;
         const g0 = lc.get(id);
         if (!g0 || g0.phase !== 'live') continue;

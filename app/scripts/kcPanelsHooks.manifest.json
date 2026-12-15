@@ -414,6 +414,7 @@
               "app/src/composition/eventRegistry.js",
               "app/src/curator/dishPins.selfcheck.mjs",
               "app/src/gl/gestureRecord.selfcheck.mjs",
+              "app/src/gl/liveResolve.lifecycleTouch.selfcheck.mjs",
               "app/src/gl/playback.selfcheck.mjs",
               "app/src/gl/routeRecord.selfcheck.mjs",
               "app/src/hooks/renderStill.selfcheck.mjs",

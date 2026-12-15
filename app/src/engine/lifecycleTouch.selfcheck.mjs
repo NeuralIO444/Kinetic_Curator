@@ -4,6 +4,7 @@
 //   B  exempt: type/poem stamps, a user lock (id or item flag); no pool = no change
 //   C  one transform per citizen per phrase (16 beats); the next phrase may transform again
 //   D  the draw rides the registered `lifecycle-kind` channel: seeded, weighted by the deal, replay-identical
+//   F  a held LAYER (the resolver's lockedLayers) exempts every citizen in it, and only that layer
 //   E  snapshot/restore round-trips the transform; a snapshot with none carries no new key
 import assert from 'node:assert';
 import { createLifecycleStage, LIFECYCLE_KIND_CHANNEL, LIFECYCLE_PHRASE_BEATS } from './lifecycleStage.mjs';
@@ -158,6 +159,25 @@ ok('E: a mid-regrow snapshot restores to the same frames; none carries no new ke
   frame(calm, 1, items);
   const s = calm.snapshotState();
   assert.ok(!s || (!('kinds' in s) && !('phrases' in s) && !('pending' in s)), 'no transform, no key');
+});
+
+ok('F: lockedLayers exempts every citizen of a held layer and no other layer', () => {
+  const st = createLifecycleStage({ seed: 11 });
+  const a = deal();
+  const b = deal();
+  const run = (beats, hand, locked) => {
+    st.begin({ loopMs: beats * BEAT, beatMs: BEAT, seed: 11, hand, lockedLayers: locked });
+    const oa = st.apply('A', a);
+    const ob = st.apply('B', b);
+    st.end();
+    return [oa, ob];
+  };
+  run(0);
+  const [oa1, ob1] = run(1, { x: 0, y: 100 }, ['A']);
+  assert.strictEqual(oa1, a, 'the held layer is untouched');
+  assert.notStrictEqual(ob1, b, 'the other layer still scatters');
+  assert.equal(st.record.get('A|' + a[0].key).phase, 'live');
+  assert.equal(st.record.get('B|' + b[0].key).phase, 'scatter');
 });
 
 console.log(`lifecycleTouch selfcheck: ${n} passed`);

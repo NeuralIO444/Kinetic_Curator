@@ -11,6 +11,9 @@ export function useCanvasViewport(canvasW = CANVAS_W, canvasH = CANVAS_H) {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const dragRef = useRef({ active: false, pointerId: null, startX: 0, startY: 0, startPanX: 0, startPanY: 0 });
   const attractorRef = useRef(null);
+  // teamLab TL3.3 (#2741): where a pointer (mouse/touch/pen) is PRESSED, in the attractor's own world coords, until it lifts.
+  // The loop stamps it as the performer's contact (liveLoop `lifecycleHand`) so a press transforms a citizen like the hand does.
+  const pressRef = useRef(null);
   // #270: pinch is explicitly DISABLED, not implemented. touch-action:none
   // (canvas.css) already stops the browser's pinch-zoom; here we keep only
   // the first pointer as the pan driver so a second finger can never
@@ -34,8 +37,18 @@ export function useCanvasViewport(canvasW = CANVAS_W, canvasH = CANVAS_H) {
         startPanY: pan.y,
       };
       e.target.setPointerCapture(e.pointerId);
+      pressRef.current = attractorPoint(
+        e.clientX,
+        e.clientY,
+        e.currentTarget.getBoundingClientRect(),
+        pan.x,
+        pan.y,
+        zoom,
+        canvasW,
+        canvasH,
+      );
     },
-    [pan.x, pan.y],
+    [pan.x, pan.y, zoom, canvasW, canvasH],
   );
 
   const onPointerMove = useCallback((e) => {
@@ -49,6 +62,7 @@ export function useCanvasViewport(canvasW = CANVAS_W, canvasH = CANVAS_H) {
     if (e.pointerId !== dragRef.current.pointerId) return; // not the pan pointer
     dragRef.current.active = false;
     dragRef.current.pointerId = null;
+    pressRef.current = null;
     try {
       e.target.releasePointerCapture(e.pointerId);
     } catch {
@@ -100,6 +114,7 @@ export function useCanvasViewport(canvasW = CANVAS_W, canvasH = CANVAS_H) {
     setZoom,
     dragRef,
     attractorRef,
+    pressRef,
     onWheel,
     onPointerDown,
     onPointerMove,

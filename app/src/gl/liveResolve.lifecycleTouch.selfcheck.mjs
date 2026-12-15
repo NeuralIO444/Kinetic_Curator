@@ -4,6 +4,7 @@
 //   B  replay: the same recorded hand reproduces the same frames; a mid-flight snapshot restores to the same frames
 //   C  LIFECYCLE off is unaffected by a stray hand; the snapshot has no lifecycle key
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { createLiveResolver } from './liveResolve.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 
@@ -103,6 +104,53 @@ ok('C: off is unaffected by a stray hand and carries no lifecycle snapshot key',
   const withHand = script(r, false, touchOnBeat1).frames;
   assert.deepEqual(off, withHand);
   assert.equal('lifecycle' in r.snapshotState(), false);
+});
+
+ok(
+  'D: only HOLD (lockedParams.fieldForm over a standing poem) exempts; any other lock exempts nobody (no invented locks)',
+  () => {
+    const kindAfter = (over) => {
+      const r = createLiveResolver();
+      const target = items(r, 0, { lifecycle: true, ...over })[3];
+      for (let b = 0.5; b <= 14; b += 0.5)
+        items(r, b, { lifecycle: true, ...over, ...(b === 1 ? { lifecycleHand: { x: target.x, y: target.y } } : {}) });
+      return [target.assetId, items(r, 14.5, { lifecycle: true, ...over }).find((i) => i.key === target.key).assetId];
+    };
+    for (const over of [
+      { lockedParams: { count: true, scale: true, jitter: true } },
+      { lockedParams: { fieldForm: true } },
+    ]) {
+      const [was, now] = kindAfter(over);
+      assert.notEqual(
+        now,
+        was,
+        `not exempt: ${JSON.stringify(over)} (HOLD without a standing poem form is not a hold)`,
+      );
+    }
+    const src = readFileSync(new URL('./liveResolve.mjs', import.meta.url), 'utf8');
+    assert.ok(
+      /lockedLayers:[\s\S]{0,700}locks\?\.fieldForm && !!lp\?\.fieldForm/.test(src),
+      'the resolver feeds lockedLayers from fieldForm AND a standing poem form',
+    );
+  },
+);
+
+ok('E: the pointer press is stamped as the same lifecycleHand (the hand wins when both are down)', () => {
+  const loop = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');
+  assert.ok(/s\.lifecycle === true && handPen \? \{ lifecycleHand: \{ x: handX, y: handY \} \}/.test(loop));
+  assert.ok(
+    /s\.lifecycle === true && !handPen && pressPoint\s*\? \{ lifecycleHand: \{ x: pressPoint\.x, y: pressPoint\.y \} \}/.test(
+      loop,
+    ),
+  );
+  assert.ok(/viewRef\.current\?\.press\?\.current/.test(loop));
+  const hook = readFileSync(new URL('../hooks/useCanvasViewport.js', import.meta.url), 'utf8');
+  assert.ok(
+    /pressRef\.current = attractorPoint\(/.test(hook) && /pressRef\.current = null/.test(hook),
+    'set on press, cleared on lift',
+  );
+  const panel = readFileSync(new URL('../panels/CanvasPanel.jsx', import.meta.url), 'utf8');
+  assert.ok(panel.includes('viewRef.current.press = viewport.pressRef'));
 });
 
 console.log(`liveResolve.lifecycleTouch selfcheck: ${n} passed`);
