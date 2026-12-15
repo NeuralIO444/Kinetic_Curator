@@ -327,6 +327,7 @@ await ok(
       'engine/creatureRig.js',
       'engine/cultureWorld.mjs',
       'engine/governorRelax.mjs',
+      'engine/lifecycle.mjs', // TL3.1 (#2739): the lifecycle record's progress ease (pure, not wired)
       'engine/particles.js',
       'gl/cultureSwarmHost.mjs',
       'gl/gpuSwarmHost.mjs',
