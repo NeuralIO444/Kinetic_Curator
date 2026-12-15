@@ -42,20 +42,20 @@ const RULING = {
     'gain→drive contrast→drive lift→lift saturate→lift knee→calm vignette→calm threshold→sparse levelsFixed→sparse ' +
     'tempTint→shift hueRotate→shift quantize→weird channelMix→weird',
   fx:
-    'grade→calm haze→calm grain→calm sharpen→drive slice→drive posterize→drive halo→lift riso→lift scanlines→sparse ' +
+    'grade→calm haze→calm grain→calm sharpen→drive slice→drive posterize→drive halo→lift bloom→lift riso→lift scanlines→sparse ' +
     'dither→sparse stipple→sparse edge→sparse displace→shift gradientMap→shift tear→shift rgbSplit→weird ' +
     'feedbackWarp→weird invert→weird solarize→weird',
 };
 const parse = (s) => Object.fromEntries(s.split(' ').map((p) => p.split('→')));
 
-ok('the table mirrors the ruling kind for kind: 42 kinds, five families, no row added or missing', () => {
+ok('the table mirrors the ruling kind for kind: 43 kinds, five families, no row added or missing', () => {
   assert.deepEqual(Object.keys(KIND_MOOD).sort(), Object.keys(RULING).sort());
   let total = 0;
   for (const fam of Object.keys(RULING)) {
     assert.deepEqual({ ...KIND_MOOD[fam] }, parse(RULING[fam]), `${fam}: the code's rows equal the ruling's`);
     total += Object.keys(KIND_MOOD[fam]).length;
   }
-  assert.equal(total, 42);
+  assert.equal(total, 43); // #2736: +bloom
   assert.equal(LEAN_PER_KIND, 0.1);
   assert.equal(LEAN_PER_MOOD, 0.3);
   assert.equal(LEAN_CAP, 0.3, 'the cap ruled 2026-12-11 (comment 7644059052)');

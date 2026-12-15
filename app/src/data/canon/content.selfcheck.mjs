@@ -41,10 +41,10 @@ ok('every kind on each shared list has exactly one record, in list order — no 
     );
   assert.deepEqual(
     Object.values(lists).map((l) => l.length),
-    [7, 3, 19, 1, 12],
+    [7, 3, 20, 1, 12], // #2736: bloom joined the effect kinds (19 -> 20)
     'the counts the ruling names',
   );
-  assert.equal(CANON_CONTENT.length, 42);
+  assert.equal(CANON_CONTENT.length, 43); // #2736: +bloom
   assert.equal(new Set(CANON_CONTENT.map((r) => r.id)).size, CANON_CONTENT.length, 'ids are unique');
 });
 

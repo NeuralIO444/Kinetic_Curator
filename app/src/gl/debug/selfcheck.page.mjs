@@ -482,6 +482,25 @@ void main() {
       }
     });
   }
+  // #2736 — a template effect with a mip GLOW pre-pass ships a second program; it goes through the same checked
+  // builders so a compile/link/audit regression there names the effect and file.
+  for (const [kind, def] of FX_SHADER_EFFECTS) {
+    if (!def.fsGlow) continue;
+    log(`coverage: fx/${kind} glow pre-pass compiles + audits clean`, () => {
+      const decls = { ...uniformDecls(def.descriptor) };
+      delete decls.u_glow;
+      const p = buildProgramChecked(gl, TEMPLATE_VS, injectCommon(def.fsGlow), {
+        name: `fx/${kind}/glow`,
+        vsFile: 'template.mjs:TEMPLATE_VS',
+        fsFile: `${def.file}:glow`,
+      });
+      try {
+        auditProgramChecked(gl, p, Object.keys(decls), { name: `fx/${kind}/glow`, file: `${def.file}:glow` });
+      } finally {
+        gl.deleteProgram(p);
+      }
+    });
+  }
   log('coverage: flagPass compiles + audits clean', () => {
     // createFlagPass builds through buildProgramChecked + the checked
     // audit internally — constructing it here exercises both.

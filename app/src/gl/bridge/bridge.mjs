@@ -55,6 +55,29 @@ function makeTarget(gl, w, h) {
   return { tex, fb, w, h };
 }
 
+/**
+ * #2736 — a mip-capable glow scratch target (the sanctioned ACCUM bloom path, gl/accum.mjs: render the base,
+ * let the hardware build the chain with generateMipmap, read a smaller level with textureLod — a smaller mip
+ * IS the blur, so no blur pass exists, #308). RGBA16F like the chain, trilinear, clamped.
+ */
+function makeGlowTarget(gl, w, h) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+    throw new Error('[bridge] glow framebuffer incomplete');
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { tex, fb, w, h };
+}
+
 function deleteTarget(gl, t) {
   gl.deleteTexture(t.tex);
   gl.deleteFramebuffer(t.fb);
@@ -333,6 +356,9 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
     for (const step of steps) {
       const def = effects.get(step.kind);
       if (!def) throw new Error(`[bridge] unknown effect kind "${step.kind}" — register it with defineEffect first`);
+      // #2736 — an effect that declares `inert(params)` and reads true draws NOTHING: the chain's read target
+      // passes through untouched, byte for byte. Off is an early return, never a weight-0 blend.
+      if (typeof def.inert === 'function' && def.inert(step.params || {})) continue;
       const rec = programs.get(def.program);
       if (!rec) throw new Error(`[bridge] program "${def.program}" not compiled`);
       // Padded passes route into the padded pair (allocated when any
@@ -348,6 +374,32 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
           ? def.passes(step.params || {}, { width: firstWrite.w, height: firstWrite.h })
           : def.passes;
       for (const pass of passes) {
+        // #2736 — a SCRATCH pass renders into a bridge-owned mip-capable target at 1/div of the write size and
+        // never swaps the ping-pong; the hardware then builds the chain. The next pass reads it as ctx.glow.
+        if (pass.scratch) {
+          const sw = Math.max(1, Math.round(firstWrite.w / pass.scratch.div));
+          const sh = Math.max(1, Math.round(firstWrite.h / pass.scratch.div));
+          const gk = step.kind;
+          let G = L.glow && L.glow.get(gk);
+          if (!G || G.w !== sw || G.h !== sh) {
+            if (G) deleteTarget(gl, G);
+            G = makeGlowTarget(gl, sw, sh);
+            stats.targetsAllocated++;
+            if (!L.glow) L.glow = new Map();
+            L.glow.set(gk, G);
+          }
+          const srec = programs.get(pass.program);
+          if (!srec) throw new Error(`[bridge] program "${pass.program}" not compiled`);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, G.fb);
+          gl.viewport(0, 0, G.w, G.h);
+          gl.disable(gl.BLEND);
+          gl.useProgram(srec.program);
+          uploadUniforms(srec, programDefs.get(pass.program), pass.uniforms(step, { read, wTarget: G, time }), cache);
+          drawFullscreen();
+          gl.bindTexture(gl.TEXTURE_2D, G.tex);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          continue;
+        }
         const wTarget = padded ? (read === L.padT0 ? L.padT1 : L.padT0) : write;
         gl.bindFramebuffer(gl.FRAMEBUFFER, wTarget.fb);
         gl.viewport(0, 0, wTarget.w, wTarget.h);
@@ -358,7 +410,7 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
         // param descriptor; legacy passes use the builtin u_* set.
         const values =
           typeof pass.uniforms === 'function'
-            ? pass.uniforms(step, { read, wTarget, time })
+            ? pass.uniforms(step, { read, wTarget, time, glow: (L.glow && L.glow.get(step.kind)) || null })
             : {
                 u_src: read.tex,
                 u_effect: pass.mode,
@@ -427,6 +479,7 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
         deleteTarget(gl, L.padT0);
         deleteTarget(gl, L.padT1);
       }
+      if (L.glow) for (const G of L.glow.values()) deleteTarget(gl, G);
     }
     layers.clear();
     if (vbo) {

@@ -621,6 +621,150 @@ void main() {
 }
 `;
 
+/**
+ * #2736 TL2.1 — BLOOM: colour as light. Two passes, both GL; fx/bloomMath.mjs is the CPU statement of the same
+ * law and the selfcheck holds them together.
+ *
+ * Halo (above) is untouched and the two stack. Bloom exists because halo's per-channel `min(lit, src.a)` clip
+ * is the real cause of the pastel wash over dark grounds (#2414): when summed light leaves the gamut, a
+ * per-channel clip drags the colour toward white. Bloom never clips per channel. It adds light in linear
+ * light and, when the sum would leave the gamut, scales ALL channels by one factor along the ray from black,
+ * so the hue and the chroma ratios do not move. "Never white" is a property of the construction, not of a
+ * limiter after the fact (the #1801 shoulder is a limiter, so it is not used here).
+ *
+ * No blur pass (#308 removed blur from the instrument): the glow is the sanctioned ACCUM path (gl/accum.mjs):
+ * a gated bright-pass rendered at 1/4 size into a mip-capable scratch target, the hardware builds the chain,
+ * and a smaller mip level IS the blur. No pyramid of passes is built.
+ *
+ * PASS 1 (glow): each scratch texel is the mean of its 4x4 source block, and every source pixel is first
+ * gated by its OKLCH chroma. Saturation decides which marks are sources: a grey or white mark emits nothing.
+ * PASS 2 (composite): read the mip levels (weights from RADIUS), add, fit along the ray. The add lands on
+ * every pixel, so a grey mark still RECEIVES bloom from a coloured neighbour.
+ */
+export const FX_BLOOM_GLOW_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_tex;
+uniform vec2 u_res;
+uniform float u_gate;
+in vec2 v_cuv;
+out vec4 o;
+void main() {
+  ivec2 sz = textureSize(u_tex, 0);
+  vec2 ratio = vec2(sz) / u_res;
+  vec2 start = floor(gl_FragCoord.xy) * ratio;
+  vec4 acc = vec4(0.0);
+  for (int j = 0; j < 4; j++) {
+    for (int i = 0; i < 4; i++) {
+      ivec2 p = clamp(ivec2(start + (vec2(float(i), float(j)) + 0.5) * ratio * 0.25), ivec2(0), sz - 1);
+      vec4 px = texelFetch(u_tex, p, 0);
+      if (px.a > 1e-5) {
+        vec3 lab = kc_lin2oklab(px.rgb / px.a);
+        float w = smoothstep(u_gate, u_gate + 0.04, length(lab.yz));
+        acc += px * w;
+      }
+    }
+  }
+  o = acc / 16.0;
+}
+`;
+
+export const FX_BLOOM_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_tex;
+uniform sampler2D u_glow;
+uniform vec2 u_res;
+uniform float u_gate;
+uniform float u_intensity;
+uniform float u_radius;
+uniform float u_soften;
+in vec2 v_cuv;
+out vec4 o;
+void main() {
+  vec4 src = texture(u_tex, v_cuv);
+  // Off is an early return (the bridge also draws nothing at intensity 0; this keeps the shader honest alone).
+  if (u_intensity <= 0.0) { o = src; return; }
+  // Level weights: one soft bump out to RADIUS, tilted toward the fine levels so the core stays bright.
+  float reach = clamp(log2(max(u_radius, 1.0) / 4.0), 0.0, 6.0);
+  vec4 glow = vec4(0.0);
+  float wsum = 0.0;
+  vec4 lvl1 = vec4(0.0);
+  for (int k = 0; k < 7; k++) {
+    float wk = clamp(reach + 1.0 - float(k), 0.0, 1.0) * pow(0.5, float(k) * 0.5);
+    vec4 g = textureLod(u_glow, v_cuv, float(k));
+    if (k == 1) lvl1 = g;
+    glow += g * wk;
+    wsum += wk;
+  }
+  glow /= max(wsum, 1e-9);
+  // SOFTEN: a coloured mark hands part of its own crisp light to its softened self, so its edge dissolves
+  // into the glow. Marks under the gate stay crisp.
+  vec4 base = src;
+  if (u_soften > 0.0 && src.a > 1e-5) {
+    vec3 lab = kc_lin2oklab(src.rgb / src.a);
+    float w = smoothstep(u_gate, u_gate + 0.04, length(lab.yz));
+    base.rgb = max(vec3(0.0), src.rgb - u_soften * src.rgb * w + u_soften * lvl1.rgb);
+  }
+  float a = clamp(src.a + u_intensity * glow.a * (1.0 - src.a), 0.0, 1.0);
+  vec3 rgb = base.rgb + u_intensity * glow.rgb;
+  // The ray fit. ONE scalar for all three channels, so chromaticity cannot change; never a per-channel clip.
+  // The ceiling is the output alpha: the chain carries premultiplied alpha and rgb <= a must hold.
+  float peak = max(rgb.r, max(rgb.g, rgb.b));
+  float s = peak > a ? a / peak : 1.0;
+  o = vec4(rgb * s, a);
+}
+`;
+
+export const FX_BLOOM_DESCRIPTOR = {
+  label: 'Bloom',
+  hint: 'Colour as light: coloured marks glow at their own chroma and never wash to white. Grey and white marks do not bloom. Defaults are identity.',
+  pad: 0,
+  animated: false,
+  glow: { div: 4 },
+  inert: 'intensity',
+  params: {
+    gate: {
+      type: 'float',
+      label: 'Gate',
+      min: 0,
+      max: 0.4,
+      step: 0.01,
+      def: 0.08,
+      ui: 'slider',
+      hint: 'Minimum OKLCH chroma for a mark to be a bloom source. Grey and white sit under it.',
+    },
+    intensity: {
+      type: 'float',
+      label: 'Intensity',
+      min: 0,
+      max: 2,
+      step: 0.05,
+      def: 0,
+      ui: 'slider',
+      hint: 'Glow strength. 0 is the layer untouched.',
+    },
+    radius: {
+      type: 'float',
+      label: 'Radius',
+      min: 4,
+      max: 128,
+      step: 1,
+      def: 24,
+      ui: 'slider',
+      hint: 'How far the light spreads, in pixels. It reaches out through the mip chain.',
+    },
+    soften: {
+      type: 'float',
+      label: 'Soften',
+      min: 0,
+      max: 1,
+      step: 0.05,
+      def: 0.35,
+      ui: 'slider',
+      hint: 'Dissolves a coloured mark’s edge into its glow. 0 keeps the mark crisp.',
+    },
+  },
+};
+
 export const FX_HALO_DESCRIPTOR = {
   label: 'Halo',
   hint: 'Soft, wide bloom on the bright parts plus an edge vignette — tuned for dark grounds. Defaults are identity.',
@@ -1086,6 +1230,22 @@ export const FX_SHADER_EFFECTS = [
         memoryBytes: 1920 * 1080 * 8,
         timeMs: 1.1,
         notes: '12 ring taps (two rings of six) + vignette; a quality scaler, not cosmetic — cost is the tap count',
+      },
+    },
+  ],
+  [
+    'bloom',
+    {
+      fs: FX_BLOOM_FS,
+      fsGlow: FX_BLOOM_GLOW_FS,
+      descriptor: FX_BLOOM_DESCRIPTOR,
+      file: 'fxShaders.mjs:bloom',
+      cost: {
+        tier: 2,
+        memoryBytes: Math.round(((1920 * 1080 * 8) / 16) * 1.34),
+        timeMs: 2.0, // sandbox A/B (software GL, 128px, net of upload): bloom 7.1 ms vs halo 3.2 ms vs grade 1.0 — declared at ~2x halo
+        notes:
+          'gated 4x4 bright-pass at 1/4 size (16 taps) + hardware generateMipmap + 7 trilinear mip taps; no blur pass, no pyramid of passes',
       },
     },
   ],

@@ -1,0 +1,16 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>bloom selfcheck page</title></head>
+<body>
+<script type="module">
+import { start } from './bloom.page.mjs';
+try {
+  window.__kcBloom = start();
+  window.__kcBloomReady = true;
+} catch (e) {
+  window.__kcBloomError = String((e && e.stack) || e);
+  window.__kcBloomReady = true;
+}
+</script>
+</body>
+</html>
