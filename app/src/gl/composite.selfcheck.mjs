@@ -170,6 +170,8 @@ ok('harness: RENDERER_PROGRAMS covers all nine renderer programs', () => {
   // #2178 re-pin (cause: the ferrofluid's field-body channel joins the table — FIELD_VS seats
   // the pooled body from gl_InstanceID against the density texture, QUAD_FS shades it; the
   // FIELD stays undrawn, this program draws only the body): eight programs → nine.
+  // teamLab TL4.2 (#2743) re-pin (cause: the TRAILS line pass joins the table — one instanced quad per trail segment,
+  // drawn behind a layer's marks, crisp analytic edge, no texture): nine programs → ten.
   assert.deepEqual(keys, [
     'composite',
     'copy',
@@ -178,6 +180,7 @@ ok('harness: RENDERER_PROGRAMS covers all nine renderer programs', () => {
     'quad',
     'resolve',
     'rotcopy',
+    'trailLine',
     'upscale',
     'wetlook',
   ]);

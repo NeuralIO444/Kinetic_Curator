@@ -131,7 +131,8 @@ import { groundSampler } from '../pattern/disturbTilt.mjs'; // #1796 slice 3: th
 import { sanitizeFigureLook, sanitizeRig, isFigureTreeRig } from '../engine/creatureRig.js'; // #2568 slice 5: the figure gate, for the fold's standing read
 import { createGaitBreakup, checkBreakSnapshot } from '../engine/gaitBreakup.js'; // #2330: the field breaks a construct up; its gait says how
 import { createLifecycleStage } from '../engine/lifecycleStage.mjs'; // teamLab TL3.2 (#2740): LIFECYCLE — deals grow in, cuts wither, touches scatter
-import { HIER_GLOBAL_BUDGET } from '../engine/hierarchy.js'; // TL3.2: the shared piece budget the lifecycle's ghosts count against
+import { HIER_GLOBAL_BUDGET } from '../engine/hierarchy.js';
+import { createTrailStage } from '../engine/trailStage.mjs'; // teamLab TL4.2 (#2743): TRAILS — moving citizens' lingering lines // TL3.2: the shared piece budget the lifecycle's ghosts count against
 
 // #1982 — the kana stamps are catalogue members for the census and the stage
 // atlas, but they are dealt by the FIELD director alone (Teijo's native
@@ -588,6 +589,9 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
   // break-up's own key). One OPTIONAL snapshot key, present only while a citizen is in flight; gated by input.lifecycle
   // (absent = off = this stage is never called and nothing here changes).
   const lifecycleStage = createLifecycleStage();
+  // teamLab TL4.2 (#2743) — the TRAILS stage: the kc-trail/1 record folded from the FINAL shown items (creatures and constructs
+  // included), one line per moving citizen. Off (input.trails absent / 0) it is never called; its snapshot key is then absent.
+  const trailStage = createTrailStage();
   // #2329 follow-up (Matt, 2026-11-18 18:53 PT) — the gait cross-fade fold: a swap, and the drop back to still, ease the
   // driver amounts over one beat. Stateful like the break-up, so it rides the snapshot (an OPTIONAL key) too.
   const gaitBlend = createGaitBlend();
@@ -1397,6 +1401,17 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
         seed: input.seed,
       });
     } else if (lifecycleStage.size) lifecycleStage.reset();
+    // teamLab TL4.2 (#2743) — TRAILS: the dial rides the input (a recorded take replays it) only while > 0; the governor's shed
+    // rung is `trailsShed` (liveLoop, sceneContract.trailsShed). Off is an early return: the stage is emptied and never called.
+    const trailsOn = Number.isFinite(input.trails) && input.trails > 0;
+    if (trailsOn) {
+      trailStage.begin({
+        loopMs: input.loopTimeMs,
+        beatMs: input.beatMs,
+        amount: input.trails,
+        shed: input.trailsShed === true,
+      });
+    } else if (trailStage.size) trailStage.reset();
     for (const layer of (input.layers || []).filter((l) => l && typeof l === 'object' && l.visible !== false)) {
       aliveIds.add(layer.id);
       // #1097/#1098 — a PATTERN track is not a KC track: it has no snapshot (the content path below
@@ -2583,6 +2598,19 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
       }
       lastFigureBirths = figureBirths.step(standing, driverSec);
     }
+    // teamLab TL4.2 (#2743) — TRAILS reads the finished frame (creature and construct items are placed by now) and publishes each
+    // layer's lines as an OPTIONAL `trails` key on its entry; liveLoop turns them into the renderer's instances AFTER WASH/INJECT/FADE
+    // have rewritten the items' colours, so a line is tinted by the same per-instance ink as its mark.
+    if (trailsOn) {
+      for (const e of out)
+        if (e && !e.isFx && !e.isPattern && Array.isArray(e.items)) trailStage.observe(e.id, e.items);
+      trailStage.end();
+      for (const e of out) {
+        if (!e || e.isFx || e.isPattern) continue;
+        const ls = trailStage.lines(e.id);
+        if (ls.length) e.trails = ls;
+      }
+    }
     return out;
   }
 
@@ -2606,6 +2634,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
     dishFluid.reset(); // #1997
     gaitBreak.reset(); // #2330
     lifecycleStage.reset(); // teamLab TL3.2 (#2740)
+    trailStage.reset(); // teamLab TL4.2 (#2743)
     gaitBlend.reset(); // #2329 follow-up
     figureBirths.reset(); // #2568 slice 5
     patternDisturbance.reset(); // #1796 slice 2a
@@ -2637,6 +2666,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
     const dishFluidSnap = dishFluid.snapshot(); // #1997
     const gaitBreakSnap = gaitBreak.snapshot(); // #2330
     const lifecycleSnap = lifecycleStage.snapshotState(); // teamLab TL3.2 (#2740)
+    const trailSnap = trailStage.snapshotState(); // teamLab TL4.2 (#2743)
     const gaitBlendSnap = gaitBlend.snapshot(); // #2329 follow-up
     const figureBirthsSnap = figureBirths.snapshot(); // #2568 slice 5
     const patternDisturbanceSnap = patternDisturbance.snapshot(); // #1796 slice 2a
@@ -2673,6 +2703,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
       ...(dishFieldSnap ? { dishField: dishFieldSnap } : {}), // #1923 Phase 2 — OPTIONAL key on the same terms: present only while a field culture runs
       ...(dishFluidSnap ? { dishFluid: dishFluidSnap } : {}), // #1997 — OPTIONAL key on the same terms: present only while the ferrofluid runs
       ...(gaitBreakSnap ? { gaitBreak: gaitBreakSnap } : {}), // #2330 — OPTIONAL key on the same terms: present only while a construct is broken up
+      ...(trailSnap ? { trails: trailSnap } : {}), // teamLab TL4.2 (#2743) — OPTIONAL key, absent when TRAILS is off or nothing is held
       ...(lifecycleSnap ? { lifecycle: lifecycleSnap } : {}), // teamLab TL3.2 (#2740) — OPTIONAL key on the same terms: present only while LIFECYCLE holds a citizen
       ...(gaitBlendSnap ? { gaitBlend: gaitBlendSnap } : {}), // #2329 follow-up — OPTIONAL key on the same terms: present only while a construct wears a moving gait or eases
       ...(figureBirthsSnap ? { figureBirths: figureBirthsSnap } : {}), // #2568 slice 5 — OPTIONAL key on the same terms: present only while a figure-gated tile stands
@@ -2786,6 +2817,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
     dishLife.restore(snap.dishLife); // #1923 — absent (every pre-DISH-LIFE snapshot) = no culture, as a fresh resolver's
     dishFieldStage.restore(snap.dishField); // #1923 Phase 2 — absent (every pre-Phase-2 snapshot) = no field culture, as a fresh resolver's
     gaitBreak.restore(snap.gaitBreak); // #2330 — absent (every pre-M4 snapshot) = nothing broken up, as a fresh resolver's
+    trailStage.restoreState(snap.trails); // teamLab TL4.2 (#2743) — absent (every pre-TRAILS snapshot) restores empty
     lifecycleStage.restoreState(snap.lifecycle); // teamLab TL3.2 (#2740) — absent (every pre-LIFECYCLE snapshot) = no citizens in flight, as a fresh resolver's
     gaitBlend.restore(snap.gaitBlend); // #2329 follow-up — absent = nothing worn, nothing easing, as a fresh resolver's
     figureBirths.restore(snap.figureBirths); // #2568 slice 5 — absent (every pre-slice snapshot) = no births in flight, as a fresh resolver's

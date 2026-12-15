@@ -74,6 +74,22 @@ export function AppearanceSliders({ layoutParams, lockedParams }) {
           />,
           { hint: 'Moving marks thin across their motion as they stretch — 1 keeps their mass, 0 is stretch only' },
         )}
+        {btn(
+          'TRAILS',
+          `${Math.round((layoutParams.trails ?? 0) * 100)}%`,
+          'trails',
+          <SliderEditor
+            ariaLabel="Trails"
+            value={layoutParams.trails ?? 0}
+            min={0}
+            max={1}
+            step={0.05}
+            format={(v) => `${Math.round(v * 100)}%`}
+            defaultValue={0}
+            onChange={(v, how) => set('trails', v, how)}
+          />,
+          { hint: 'Moving marks leave a line that lingers, then dissolves — 0 is off, 1 lingers a full bar' },
+        )}
         {/* #720: GROWTH RATE / BRANCHING drive the DLA / Eden organisms —
             mode-gated per #272 like DIVERGENCE: visible but inert outside
             dla/eden, with the reason. The audio→growth mapping itself is the

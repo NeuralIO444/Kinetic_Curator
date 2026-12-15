@@ -406,6 +406,14 @@ export function spectrumMarksShed(doc) {
 }
 
 /**
+ * teamLab TL4.2 (#2743) — the TRAILS shed rung: trails stand down on the contact shadow's rung (perfTier1 AND quality PERF), as
+ * ONE piece, after the tier-1 extras and before body counts. The stage then holds nothing (kc-trail/1 `shedTo(0)`).
+ */
+export function trailsShed(doc) {
+  return !!(doc && doc.perfTier1) && String(doc.quality || '') === 'performance';
+}
+
+/**
  * #1431 KINEME C — cell kinemes (strip playback inside the mark) park on
  * cell 0 on the same tier-2 rung as the spectrum marks: after the tier-1
  * extras are gone (perfTier1) AND quality has stepped down to performance.

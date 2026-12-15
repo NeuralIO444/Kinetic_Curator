@@ -5003,11 +5003,15 @@
         },
         "verify": {
           "selfchecks": [
-            "app/src/engine/trail.selfcheck.mjs"
+            "app/src/engine/trail.selfcheck.mjs",
+            "app/src/engine/trailStage.selfcheck.mjs"
           ]
         },
         "appearsIn": [
-          "app/src/engine/trail.mjs"
+          "app/src/engine/trail.mjs",
+          "app/src/engine/trailStage.mjs",
+          "app/src/gl/liveResolve.mjs",
+          "app/src/gl/sceneContract.js"
         ],
         "dataFiles": []
       },
