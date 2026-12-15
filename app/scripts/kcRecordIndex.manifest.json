@@ -244,6 +244,12 @@
         ]
       },
       {
+        "id": "kc-trail",
+        "versions": [
+          1
+        ]
+      },
+      {
         "id": "kc-voice",
         "versions": [
           1
@@ -617,6 +623,7 @@
         ],
         "appearsIn": [
           "app/src/engine/gait.js",
+          "app/src/engine/trail.mjs",
           "app/src/state/slices/globalSlice.js"
         ]
       },
@@ -1219,6 +1226,7 @@
           "app/src/data/rebuilds/xsh07.json",
           "app/src/engine/rebuild.js",
           "app/src/engine/rebuildDecompose.js",
+          "app/src/engine/trail.mjs",
           "app/scripts/bakeRebuilds.mjs",
           "app/scripts/scoreRebuilds.mjs"
         ]
@@ -1452,6 +1460,27 @@
         "selfcheckNote": "no registered selfcheck names this schema or its defining module — stated as-is",
         "appearsIn": [
           "app/src/gl/mlx/schemas.mjs"
+        ]
+      },
+      {
+        "schema": "kc-trail/1",
+        "name": "kc-trail",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/engine/trail.mjs",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/engine/trail.mjs",
+          "exports": [
+            "sanitizeTrailParams"
+          ]
+        },
+        "selfchecks": [
+          "app/src/engine/trail.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/engine/trail.mjs"
         ]
       },
       {
