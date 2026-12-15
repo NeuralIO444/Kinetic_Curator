@@ -28,8 +28,8 @@ export const MOTION_LAW_VERSION = 1;
 
 /**
  * The law the stage RUNS. TL1.2 (#2733) moved this to 1: the transition rows (MIX floor, squeeze floor, the retired
- * BEAT glitch zone) bind live, and every new take and project carries `motionLaw: 1`. The speed/turn rows (TL1.3)
- * and the governor relax (TL1.4) are still read by nothing: their slices wire them under this same law.
+ * BEAT glitch zone) bind live, and every new take and project carries `motionLaw: 1`. TL1.3 (#2734) wired the
+ * speed/turn rows; TL1.4 (#2735) wires the governor relax (engine/governorRelax.mjs).
  */
 export const LIVE_MOTION_LAW = 1;
 

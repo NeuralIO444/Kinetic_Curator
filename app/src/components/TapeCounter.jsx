@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../state/AppContext.jsx';
-import { shedSummary } from '../hooks/governorCuts.js';
+import { shedSummary, LIVE_GOVERNOR_LAW } from '../hooks/governorCuts.js';
 import { activeFxKinds, sceneFxCost } from '../hooks/sceneCost.js';
 import { getGovernorEvents } from '../gl/governorEventLog.mjs';
 import { watchdogReadingShort, watchdogReadingLong } from '../state/watchdogLaw.mjs';
@@ -97,6 +97,8 @@ export function TapeCounter() {
     assetThin,
     perfClampOverride,
     slowRender,
+    slowRenderSource, // TL1.4 (#2735): the badge says "motion drifting" for a cut-6 relax, "freeze frame" for a hard freeze
+    motionLaw: LIVE_GOVERNOR_LAW,
     watchdogTripped: !!lastWatchdogReason,
     quality,
     qualityShedFrom,

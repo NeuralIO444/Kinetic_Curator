@@ -245,7 +245,7 @@ ok("LIFE rides the loop's note: the publisher folds the noted reading in verbati
   assert.match(
     flat(loop),
     fre(
-      /noteLifeBreath\(\(?s\.slowRender \|\| !s\.running\)? \? 0 : Math\.abs\(breathScaleSmoothed - 1\) \/ LIFE_FULL\)/,
+      /noteLifeBreath\(\(?frozenOf\(s\) \|\| !s\.running\)? \? 0 : Math\.abs\(breathScaleSmoothed - 1\) \/ LIFE_FULL\)/,
     ),
     'the loop notes |breathScale − 1| over the span, zeroed while frozen',
   );
