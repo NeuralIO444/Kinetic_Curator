@@ -22,6 +22,8 @@ import {
   SCENE_KEYS,
 } from './playback.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
+import { createTintWash } from './tintWash.mjs';
+import { LIVE_MOTION_LAW } from '../engine/motionLaw.mjs';
 const flat = (s) => s.replace(/\s+/g, '').replace(/,(?=[)\]}])/g, ''); // layout-blind source pins (#1684): whitespace and trailing commas are Prettier's, not the code's
 const fre = (re) => new RegExp(re.source.replace(/\\s[*+?]?/g, '').replace(/ /g, ''), re.flags); // the same pin as a layout-blind pattern
 
@@ -207,6 +209,72 @@ await ok(
     stopPlayback();
   },
 );
+
+// teamLab TL5.2 (#2747) — the take's own colour mode and law stand on the loop's view while it plays, so a replay washes as
+// recorded: a stamped WASH take is WASH while the live setting is FADE, an unstamped take is FADE while the live setting is
+// WASH, and a law-v0 take washes Euclidean (no hop ranks) while a v1 take washes hop-ranked — through the real wash machine.
+await ok('replay: a take plays in its stamped colour mode and its stamped law (not the live ones)', () => {
+  const swatch = (extra) => ({ ...perf, ...extra });
+  const { motionLaw: _law, ...noLaw } = perf;
+  const wash = swatch({ colorMode: 'WASH' });
+  const live = { layers: [L('live')], colorMode: 'FADE' };
+  assert.equal(startPlayback(wash), true);
+  assert.equal(
+    overlayScene(live).colorMode,
+    'WASH',
+    'a stamped WASH take replays as WASH while the live setting is FADE',
+  );
+  stopPlayback();
+  assert.equal(startPlayback(swatch({ colorMode: undefined })), true);
+  assert.equal(overlayScene({ ...live, colorMode: 'WASH' }).colorMode, 'FADE', 'an unstamped take replays FADE');
+  stopPlayback();
+  assert.equal(overlayScene(live).colorMode, 'FADE', 'identity when not playing');
+  assert.equal(startPlayback({ ...noLaw, colorMode: 'WASH' }), true);
+  assert.equal(overlayScene(live).motionLaw, 0, 'an unstamped-law take plays under law v0');
+  const v0 = overlayScene(live);
+  stopPlayback();
+  assert.equal(startPlayback(wash), true);
+  const v1 = overlayScene(live);
+  stopPlayback();
+  // the wash machine, driven the way liveLoop drives it: law comes from the overlaid view.
+  const resolved = (c) => [
+    { id: 'lyr', items: [0, 1, 2, 3].map((i) => ({ x: 480 + i * 40, y: 350, color: c, accent: c })) },
+  ];
+  const run = (view) => {
+    const w = createTintWash();
+    w.update({
+      identity: 'a',
+      mode: view.colorMode,
+      mixSeconds: 2,
+      now: 0,
+      seed: 3,
+      bg: '#000',
+      lastResolved: null,
+      law: view.motionLaw,
+    });
+    return w.update({
+      identity: 'b',
+      mode: view.colorMode,
+      mixSeconds: 2,
+      now: 100,
+      seed: 3,
+      bg: '#000',
+      lastResolved: resolved('#111111'),
+      law: view.motionLaw,
+    });
+  };
+  assert.equal(run(v0).law, 0, 'a v0 take washes under law v0');
+  assert.equal(run(v0).rankByKey, undefined, '…Euclidean: no hop ranks');
+  assert.equal(run(v1).law, perf.motionLaw, 'a stamped-law take washes under its own law');
+  assert.ok(run(v1).rankByKey instanceof Map, '…hop-ranked under law v1');
+  assert.equal(
+    run({ colorMode: 'WASH', motionLaw: undefined }).law,
+    LIVE_MOTION_LAW,
+    'live play: no overlay law → the live law',
+  );
+  const src = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');
+  assert.match(src, /law: s\.motionLaw,/, 'wired: liveLoop hands the view\u2019s law to the tint machines');
+});
 
 await ok(
   'wired: the resolver wrapper substitutes the input; the canvas overlays the scene; the button loads and stops',
