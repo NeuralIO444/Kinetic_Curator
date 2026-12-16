@@ -27,7 +27,16 @@
  * plan-less blends (tests, one-shot calls); the choreo rides planMorph's
  * plan, which is computed once per transition and is universal across
  * systems (grid, fibonacci, CA, swarm — they all resolve to item lists).
+ *
+ * teamLab TL5.3 (#2751) — THE WAVE. With WASH on, a state change (mode, behave,
+ * asset set, mirror, symmetry) travels: each item starts when the front reaches
+ * it, ranked by TL5.1's wave rank from the stage centre instead of from the hero,
+ * and the starts spread over WASH's wave span instead of 3/8. A seed change is a
+ * DEAL and keeps the hero-first schedule above (Matt's ruling, 2026-12-16).
+ * No wave passed → the hero-first plan, the same object shape as ever.
  */
+
+import { waveRanks, euclidRank } from '../wave.mjs'; // teamLab TL5.1 (#2746): the front's rank
 
 /** 16th-note slots inside beat 1: the hero's downbeat + 3 chorus waves. */
 export const CHOREO_SLOTS = 4;
@@ -107,6 +116,42 @@ export function choreoPlan(items) {
     }
   }
   return { hero, slots };
+}
+
+/** TL5.3: the hero keeps the downbeat (delay 0) while everyone else rides the wave. A Choice for Matt: false = the centre leads. */
+export const WAVE_HERO_LEADS = true;
+
+/**
+ * TL5.3: whether a change between two morph signatures is a DEAL. The signature is the resolver's
+ * `mode|behave|seed|assets|mirror|symmetry` (liveResolve.mjs morphSig); a changed seed is a deal. Anything that
+ * does not read as a signature counts as a deal, so a bad input keeps the hero-first law.
+ */
+export function isDealChange(fromSig, toSig) {
+  const seedOf = (sig) => (typeof sig === 'string' ? sig.split('|', 3)[2] : undefined);
+  const from = seedOf(fromSig);
+  return from === undefined || from !== seedOf(toSig);
+}
+
+/**
+ * TL5.3: the plan for one transition. `wave` is null (WASH off) or { law, from, to }: the frame's motion law table and
+ * the two morph signatures. Off, or a deal → choreoPlan exactly. Otherwise the hero-first plan plus `delays`: each
+ * to-item's start, a fraction of the transition = its wave rank × the law's wash.wave span (rank 'hop' under v1,
+ * Euclidean under v0, the same choice WASH makes). One chain over this list, i.e. one per layer.
+ */
+export function transitionPlan(items, wave = null) {
+  const plan = choreoPlan(items);
+  const wash = wave?.law?.wash;
+  if (!wash || isDealChange(wave.from, wave.to)) return plan;
+  const list = Array.isArray(items) ? items : [];
+  const rank = wash.rank === 'hop' ? waveRanks(list).rank : list.map((it) => euclidRank(it?.x, it?.y));
+  const delays = rank.map((r, i) => (WAVE_HERO_LEADS && i === plan.hero ? 0 : r * wash.wave));
+  return { ...plan, delays };
+}
+
+/** TL5.3: an item's window on the wave: it starts at `delay`, with choreoWindow's seeded duration, closed by t=1. */
+export function waveWindow(delay, i, seed = 0) {
+  const d = Math.max(0, Math.min(1, Number(delay) || 0));
+  return { delay: d, dur: Math.min(CHOREO_DUR_MIN + hash01(i * 2 + 1, seed) * CHOREO_DUR_JIT, 1 - d) };
 }
 
 /** xorshift-ish avalanche on (index, seed) — same shape as itemMorph's. */

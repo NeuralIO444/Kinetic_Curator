@@ -1369,6 +1369,7 @@ export function createLiveLoop(
       // Item-morph (chip clicks): same duration the pixel dissolve used to
       // use. mixSeconds<=0 means "instant", same as before.
       mixSeconds,
+      ...(s.colorMode === 'WASH' ? { stateWave: true } : {}), // teamLab TL5.3 (#2751, Matt's 1-line grant): state changes ride the wave
       beatMs: s.beatBpm > 0 ? 60000 / s.beatBpm : null, // teamLab TL1.2 (#2733, Matt's 1-line unfence): the BEAT clock's beat, so the motion law's floors bind in beats
     });
     castStamp = s.castOn === true ? getLastCasts() : null; // Casting C6 — the stamp for the next frame's input
