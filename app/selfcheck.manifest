@@ -680,6 +680,7 @@ node src/pattern/patternKinds.selfcheck.mjs
 node src/engine/creatureKinds.selfcheck.mjs
 node src/engine/beastKinds.selfcheck.mjs
 node src/engine/trailKinds.selfcheck.mjs
+node src/engine/wave.selfcheck.mjs
 node src/fx/mathKinds.selfcheck.mjs
 node src/pattern/patternRoll.selfcheck.mjs
 node src/pattern/elements.selfcheck.mjs
