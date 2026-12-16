@@ -1487,6 +1487,7 @@
           "app/src/engine/cultureBeastTrail.mjs",
           "app/src/engine/cultureWorld.mjs",
           "app/src/engine/trail.mjs",
+          "app/src/engine/trailKinds.mjs",
           "app/src/engine/trailStage.mjs",
           "app/src/gl/effects/measuredCosts.mjs",
           "app/src/gl/liveResolve.mjs",

@@ -27,7 +27,8 @@ import { contentNumerics } from './contentFeatures.mjs';
 // structurally 0 for every normalized recipe. Distances are not
 // comparable across v3/v4; tasteHeads trained on v3 read as stale.
 // v5 (#2707 + #2709, ONE bump for one retrain — Matt's ruling): what the scene carries, curator/contentFeatures.mjs —
-// num.fx_<kind>, pt_<MODE>, cr_<kind>, beast_strandbeest + beast_legs, math_<op>. No v5 file was trained before the
+// num.fx_<kind>, pt_<MODE>, cr_<kind>, beast_strandbeest + beast_legs, math_<op>, trail_line (teamLab TL4.4, #2745: the
+// TRAILS dial is up — registered into this same v5 batch, so still no bump). No v5 file was trained before the
 // batch landed, so the keys joined v5 rather than forcing v6. v4 taste files read as stale: retrain on a fresh pool.
 export const FEATURES_VERSION = 5;
 
@@ -106,6 +107,6 @@ export function recipeFeatures({ layoutParams, paletteId, assets, layers, conten
       ? [...new Set(cast.map((id) => CATEGORY_BY_ID.get(id) || (id.startsWith('user:') ? 'user' : 'unknown')))].sort()
       : null,
     // #2707 / #2709 — what the scene carries (curator/contentFeatures.mjs); `content` is the pool, else the cast
-    num: { ...recipeNumerics(p), ...contentNumerics({ assets, ...content, layers }) },
+    num: { ...recipeNumerics(p), ...contentNumerics({ assets, ...content, layers, trails: p.trails }) },
   };
 }
