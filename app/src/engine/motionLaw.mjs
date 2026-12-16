@@ -64,6 +64,10 @@ const deepFreeze = (o) => {
  *   turn.beastTurnGain               engine/beastRoam.js BEAST_ROAM.turnGain.
  *   ease                             the transition ease: smootherstep (paletteMix mixEase, tintWash smootherstep,
  *                                    kernel morphEase — one curve).
+ *   wash.wave / wash.jitter / wash.adopt  the WASH colour mode's three spans, fractions of one MIX that sum to 1
+ *                                    (gl/tintWash.mjs WASH_WAVE_SPAN / WASH_JITTER_SPAN / WASH_ADOPT_SPAN, TL5.2 #2747).
+ *   wash.rank                        what orders the wash: 'euclid' = the distance from the stage centre (tintWash
+ *                                    waveRank, today); 'hop' = the nearest-neighbour hop count (engine/wave.mjs, TL5.1).
  */
 const LAW_V0 = deepFreeze({
   version: 0,
@@ -77,6 +81,7 @@ const LAW_V0 = deepFreeze({
   speed: { cloud: 8.0, moth: 1.65, swarm: 8.0, cultureSwarm: 8.0, kinemeRate: 4, beastCrankHz: 0.18 },
   turn: { degPerSec: 600, beastTurnGain: 0.5 },
   ease: 'smootherstep',
+  wash: { wave: 0.55, jitter: 0.25, adopt: 0.2, rank: 'euclid' },
 });
 
 /**
@@ -85,6 +90,8 @@ const LAW_V0 = deepFreeze({
  *   MIX floors at max(1 beat, 0.75 s) (spec §2: a beat is 0.2 s at 300 BPM); BEAT's glitch zone retires (no beat
  *   length writes a hard cut); a mashed chip squeezes to one beat at the shortest; cut 6 eases to a drift of 25 %
  *   over two beats and never reaches zero; every speed and turn ceiling starts at 0.6× today (spec: ≤ 0.6×).
+ *   TL5.2 (#2747): WASH keeps today's three spans (a Choice for Matt) and ranks by hop count, so the front travels
+ *   hop by hop from the centre over about one MIX.
  */
 const LAW_V1 = deepFreeze({
   version: 1,
@@ -98,6 +105,7 @@ const LAW_V1 = deepFreeze({
   speed: { cloud: 4.8, moth: 0.99, swarm: 4.8, cultureSwarm: 4.8, kinemeRate: 2.4, beastCrankHz: 0.108 },
   turn: { degPerSec: 360, beastTurnGain: 0.3 },
   ease: 'smootherstep',
+  wash: { wave: 0.55, jitter: 0.25, adopt: 0.2, rank: 'hop' },
 });
 
 const LAWS = Object.freeze([LAW_V0, LAW_V1]);

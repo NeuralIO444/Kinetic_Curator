@@ -344,6 +344,8 @@ export function PerformanceButton() {
         startPerformance({
           // #2104 step 3 — the take is stamped with the world standing at its start.
           world: useStore.getState().world,
+          // teamLab TL5.2 (#2747) — and with the colour mode standing at its start (WAVE is WASH); FADE stamps nothing.
+          colorMode: useStore.getState().colorMode,
           sections: {
             stress: stressSection,
             formation: formationSection,
