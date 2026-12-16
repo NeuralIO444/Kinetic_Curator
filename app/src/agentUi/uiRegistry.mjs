@@ -1724,6 +1724,18 @@ export const UI_CONTROLS_3 = Object.freeze([
     range: rng(0, 5, 0.1),
     source: 'panels/layout/SwarmSliders.jsx',
   }),
+  lpRow('obstacle', 'OBSTACLE', 'obstacle', 'Turns the pointer from a pull into a rock the swarm parts round.', {
+    stops: Object.freeze([0, 0.25, 0.55, 1]),
+    range: rng(0, 1, 0.05),
+    source: 'panels/layout/SwarmSliders.jsx',
+    note: 'Absent from layoutParams at 0.',
+  }),
+  lpRow('obstacle-radius', 'RADIUS', 'obstacleRadius', 'How far round the pointer the swarm parts.', {
+    stops: Object.freeze([120, 160, 200, 280]),
+    range: rng(40, 300, 5),
+    source: 'panels/layout/SwarmSliders.jsx',
+    note: 'Absent from layoutParams at 120. Does nothing while OBSTACLE is 0.',
+  }),
   lpRow('damping', 'DAMPING', 'damping', 'How much the swarm’s motion damps (higher stops = less damping).', {
     stops: Object.freeze([0.95, 0.93, 0.89, 0.83]),
     range: rng(0.8, 0.99, 0.01),

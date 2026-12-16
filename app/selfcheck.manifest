@@ -345,6 +345,7 @@ node src/engine/dishLinks.selfcheck.mjs
 node src/engine/dishThermal.selfcheck.mjs
 node src/engine/dishCurrents.selfcheck.mjs
 node src/engine/obstacle.selfcheck.mjs
+node src/engine/particles.obstacle.selfcheck.mjs
 node src/engine/dishTrails.selfcheck.mjs
 node src/engine/dishWet.selfcheck.mjs
 node src/engine/dishEcology.selfcheck.mjs
