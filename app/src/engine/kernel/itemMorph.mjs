@@ -71,7 +71,7 @@
 
 // #951 — hero-first, beat-quantized choreography. The plan carries the
 // slot schedule (computed once per transition); blendItems reads it.
-import { choreoPlan, choreoWindow } from './beatChoreo.mjs';
+import { choreoPlan, choreoWindow, transitionPlan, waveWindow } from './beatChoreo.mjs';
 
 function dist2(a, b) {
   const dx = a.x - b.x,
@@ -239,8 +239,11 @@ function greedyNearest(fs, ts) {
  * life drift and the displacement warp move targets every frame, and the
  * pairing must not follow them.
  * Returns { pairs: [{ f, g, j }], onlyFrom: [items], onlyTo: [{ g, j }] }.
+ *
+ * teamLab TL5.3 (#2751): `wave` ({ law, from, to }, only while WASH is on) lets a state change start
+ * per item at the wave's arrival; null is the hero-first plan (beatChoreo.transitionPlan decides).
  */
-export function planMorph(fromItems, toItems, seed = 0) {
+export function planMorph(fromItems, toItems, seed = 0, wave = null) {
   const fromGroups = groupByAsset(fromItems || []);
   const toGroups = groupByAsset(toItems || []);
   const pairs = [];
@@ -292,7 +295,7 @@ export function planMorph(fromItems, toItems, seed = 0) {
   // #951: the hero-first slot schedule, planned once here so every frame
   // of the transition reads the same downbeat. Computed over the flat
   // to-list (global to-indices), so blendItems can look it up by index.
-  const choreo = choreoPlan(toItems || []);
+  const choreo = transitionPlan(toItems || [], wave);
   return { pairs, onlyFrom, onlyTo, seed: seed >>> 0, choreo };
 }
 
@@ -427,6 +430,7 @@ function nodeT(t, i, seed) {
  */
 function winFor(plan, i, seed) {
   const c = plan && plan.choreo;
+  if (c && Array.isArray(c.delays) && i >= 0 && i < c.delays.length) return waveWindow(c.delays[i], i, seed); // TL5.3
   if (c && Array.isArray(c.slots) && i >= 0 && i < c.slots.length) {
     return choreoWindow(c.slots[i], i, seed);
   }
@@ -641,8 +645,10 @@ export function blendItems(fromItems, toItems, t, plan = null) {
   // center-out spatial wavefront. The wavefront is computed lazily, once per
   // blend, and only if a wave joiner actually needs it.
   let wf = null;
+  // TL5.3: on a state wave every joiner starts at the wave's arrival — one front, not two.
+  const riding = Array.isArray(resolved.choreo?.delays);
   const joinWindow = (i) => {
-    if (joinMoveFor(i, seed) === JOIN_WAVE) {
+    if (!riding && joinMoveFor(i, seed) === JOIN_WAVE) {
       if (!wf) wf = wavefront(toList);
       return { delay: STAGGER * (wf.ds[i] / wf.maxD), dur: DUR_MIN + DUR_JIT * hash01(i * 2 + 1, seed) };
     }

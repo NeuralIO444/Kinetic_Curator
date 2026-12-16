@@ -2201,7 +2201,12 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
           squeeze,
           // #564 — the director's stagger is seeded off the layer seed, so a
           // given seed always replays the same wave across the canvas.
-          plan: planMorph(prevShown.items, e.items, e.morphSeed),
+          plan: planMorph(
+            prevShown.items,
+            e.items,
+            e.morphSeed,
+            input.stateWave === true ? { law, from: prevShown.sig, to: e.morphSig } : null,
+          ),
         });
       }
       const tr = morphState.get(e.id);
