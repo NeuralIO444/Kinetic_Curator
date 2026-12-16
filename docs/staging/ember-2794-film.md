@@ -3,7 +3,17 @@
 Issue: "Render: FILM — linear light + filmic curve with chroma held (teamLab foundation)".
 Base: origin/main 2319d894. Ships **off**; off is byte-identical (proof below).
 
-## FENCE STOP — one line owed by the liveLoop writer
+## FENCE STOP — RESOLVED (grant: Matt, 2026-12-16, recorded on #2794)
+
+Both granted lines are now applied in `app/src/gl/liveLoop.mjs` (and
+nothing else in that file; `liveResolve.mjs` / `particles.js` untouched):
+the contract-doc line below, plus `s.film` in the paused-frame
+`sceneSignature` (the recon addendum's optional second line — toggling
+FILM while paused now re-presents immediately). The live canvas arms
+FILM off the same contract the stills use; live == stills. Verification
+verdicts are recorded at the end of this report.
+
+## FENCE STOP — one line owed by the liveLoop writer (as first written)
 
 The live contract doc is assembled in the fenced `app/src/gl/liveLoop.mjs`
 (buildSceneContract call, doc literal at lines 1455–1515 on this base:
@@ -102,8 +112,8 @@ ReferenceError). One import line added — the captures below needed it.
   night-migration-sun-low (PLENUM Clean resolve: SWARM voice + bloom + low
   sun), ink-nebula (+grain), hyperbloom-proof (saturated palette + bloom),
   each film-off vs film-on. FILM-on repeat renders byte-identical
-  (stills deterministic; live equality follows once the fence line lands —
-  same contract, same renderer).
+  (stills deterministic; live equality holds now that the fence line has
+  landed — same contract, same renderer).
 - Suites: see handoff for counts. Lint 0 errors / 11 pre-existing
   warnings; format:check clean.
 
@@ -182,3 +192,24 @@ glow (sweepEffects.mjs) — debug.selfcheck 121 cases pass.
   held trails in the old space until fade/reseed (the loop owns reseeds).
 - Scanography feedback not converted (RGBA8 ring stays encoded).
 - Grade preserves HDR under FILM instead of clamping to [0,1].
+
+## Fence-line verification (2026-12-16, after the grant landed)
+
+The two liveLoop lines were applied exactly as granted; `git diff` on the
+file is +2 lines, 0 changed, and the fenced neighbours
+(`liveResolve.mjs`, `particles.js`) carry no edits.
+
+- `sceneContract.selfcheck` — **OK (16 cases)**; `filmCurve.selfcheck` —
+  **10 checks passed**; `filmToggle.selfcheck` — **6 checks passed**,
+  including "the contract: film key present only while on". FILM-off
+  byte-identity still holds: no off-state golden moved and **no suite
+  needed a re-pin** for the contract line.
+- Every suite that references `liveLoop.mjs` was run (72 suites):
+  **68 pass**. The remaining four — `accumFreezeClear`,
+  `pausedRecallPresent`, `quadLean`, `stillBakeWait` — time out at the
+  150 s cap in this sandbox on the edited tree **and identically on the
+  pre-edit tree** (A/B with the two lines stashed), matching this
+  report's earlier full-sweep findings: sandbox-environmental, not
+  caused by the fence lines. CI is authoritative for those four.
+  (`wetSoak` and `wetWarmup` also needed the 150 s cap and pass there.)
+- Lint on `liveLoop.mjs`: eslint 0 errors; `prettier --check` clean.

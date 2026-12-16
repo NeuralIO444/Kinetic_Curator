@@ -1484,6 +1484,7 @@ export function createLiveLoop(
         perfTier1: !!s.perfTier1,
         layers: s.layers,
         light: s.light,
+        film: s.film === true, // #2794 — the render law rides the contract doc
         world: worldNow, // #2104: the standing world (the contract omits the key when none stands)
         squash: squashWithAudio(layoutParams.squash, routes.squash ?? 0),
         assetKineme: s.assetKineme,
@@ -2013,6 +2014,7 @@ export function createLiveLoop(
       s.regionKinemes,
       s.assetKineme,
       s.colorMode,
+      s.film, // #2794 — toggling FILM while paused re-presents on the new render law
       s.quality,
       s.perfTier1,
       s.exposureStops,
