@@ -42,7 +42,7 @@ Four deliberate breaks each fail the suite: the flag on for INJECT, the wave alw
 
 ## Choices for Matt
 
-1. **Hero on slot 0: built as yes.** The first version of this report said "no, the centre leads", but the handoff listed "hero on slot 0" as the default, and Matt's go-ahead confirmed it in those words. To let the centre lead, set `WAVE_HERO_LEADS` to `false` in `beatChoreo.mjs` and update check D2.
+1. **Hero on slot 0: ruled no, the centre leads** (Matt, 2026-12-16). `WAVE_HERO_LEADS` is now `false`: the mark nearest the stage centre starts first, and the hero takes its ranked delay like every other mark. 1e39c73 had it `true`. Check D2 pins the ruling. Hero-first deals (seed changes) and WASH off are not affected.
 2. **One chain per layer.** WASH ranks all layers in one chain, so with several layers, colour and movement can reach a mark at different moments.
 3. **Span 0.55.** The last marks get a 0.45 window, shorter than the hero-first minimum of 0.5.
 

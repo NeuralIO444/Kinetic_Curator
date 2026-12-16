@@ -118,8 +118,8 @@ export function choreoPlan(items) {
   return { hero, slots };
 }
 
-/** TL5.3: the hero keeps the downbeat (delay 0) while everyone else rides the wave. A Choice for Matt: false = the centre leads. */
-export const WAVE_HERO_LEADS = true;
+/** TL5.3: false = the centre leads and the hero waits for the wave like every other mark (Matt's ruling, 2026-12-16, #2751). */
+export const WAVE_HERO_LEADS = false;
 
 /**
  * TL5.3: whether a change between two morph signatures is a DEAL. The signature is the resolver's

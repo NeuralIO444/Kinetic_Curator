@@ -7,7 +7,7 @@
 //   A  the loop: `stateWave` is in the resolver input only while WASH is on
 //   B  off is byte-identical: frame hashes pinned from the tree BEFORE this slice (a3794b6), under both laws
 //   C  a seed change stays hero-first with the wave on, alone or with a mode change (the same pre-slice hashes)
-//   D  every other trigger ripples: ranked from the stage centre, the hero on slot 0, spread over WASH's span, all closed by t=1
+//   D  every other trigger ripples: ranked from the stage centre (the centre leads, the hero waits its turn), spread over WASH's span, all closed by t=1
 //   E  a take replays what it was played with; a snapshot taken mid-ripple restores onto the same frames
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -199,25 +199,25 @@ ok('D1 every non-seed trigger ripples on the stage: mode, behave, asset set, mir
     assert.notEqual(on.hash, off.hash, `${name}: the frames change`);
   }
 });
-ok('D2 starts are the wave rank from the stage centre × WASH’s span; the hero holds slot 0', () => {
+ok('D2 the centre leads: starts are the wave rank from the stage centre × WASH’s span, the hero’s included', () => {
   const items = scatterItems(20);
   const plan = transitionPlan(items, { law: V1, ...SIG });
   const { rank, source } = waveRanks(items);
   assert.equal(source, 'hop');
-  assert.equal(WAVE_HERO_LEADS, true);
+  assert.equal(WAVE_HERO_LEADS, false, 'Matt’s ruling, 2026-12-16');
+  const fromCentre = items.map((it) => euclidRank(it.x, it.y));
+  const centre = fromCentre.indexOf(Math.min(...fromCentre));
   assert.equal(plan.hero, 0);
-  assert.equal(plan.delays[0], 0, 'the hero keeps the downbeat');
-  for (let i = 1; i < items.length; i++) assert.equal(plan.delays[i], rank[i] * V1.wash.wave, `item ${i}`);
-  const last = items.map((it, i) => ({ ...it, scale: i === 7 ? 3 : 1 })); // a hero that is not the last hop
-  assert.equal(
-    Math.max(...transitionPlan(last, { law: V1, ...SIG }).delays),
-    V1.wash.wave,
-    'the last hop starts at the span',
-  );
+  assert.notEqual(centre, plan.hero, 'the fixture keeps the hero off the centre');
+  assert.equal(plan.delays[centre], 0, 'the mark nearest the centre starts first');
+  assert.equal(plan.delays.filter((d) => d === 0).length, 1, 'and it starts alone');
+  assert.ok(plan.delays[plan.hero] > 0, 'the hero waits for the wave');
+  for (let i = 0; i < items.length; i++) assert.equal(plan.delays[i], rank[i] * V1.wash.wave, `item ${i}`);
+  assert.equal(Math.max(...plan.delays), V1.wash.wave, 'the last hop starts at the span');
   assert.ok(V1.wash.wave > CHOREO_MAX_DELAY, 'a wider spread than the hero-first 3/8');
   const v0 = transitionPlan(items, { law: V0, ...SIG });
-  for (let i = 1; i < items.length; i++)
-    assert.equal(v0.delays[i], euclidRank(items[i].x, items[i].y) * V0.wash.wave, `v0 ranks by distance, item ${i}`);
+  for (let i = 0; i < items.length; i++)
+    assert.equal(v0.delays[i], fromCentre[i] * V0.wash.wave, `v0 ranks by distance, item ${i}`);
 });
 ok('D3 drawn: each mark holds still until its arrival and moves after it', () => {
   const from = scatterItems(20, -10);
