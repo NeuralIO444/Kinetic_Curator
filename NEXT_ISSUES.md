@@ -3,6 +3,21 @@
 Drafted from the realtime-core / pause-and-render-high-res direction.
 See `NEXTGEN_SPEC.md` for the full reasoning.
 
+## Live queue snapshot (2026-12-16)
+
+The ledger of record is GitHub's open-issue queue: **101 open issues**, 2 open PRs. The tables below are the historical next-gen ledger (complete); this snapshot is the current state.
+
+**Open PRs**
+- #2866 — teamLab TL3.1, the pure lifecycle record (#2739). Review lane: Matt merges.
+- #2864 — the Look-reset completion on the roll and sweep roads. No-review lane, auto-merge armed; lands on a green browser run.
+
+**teamLab publish train (epic #2717)** — built by Claude on stacked branches, QA'd firsthand by Ember, publishing one PR at a time in order. On main: TL1.1–TL1.4 (motion law), TL2.1–TL2.3 (bloom). In review: TL3.1. Built + QA-green, waiting their turn: TL3.2 (lifecycle stage; owes a wither film with its PR), TL3.3 (touch transforms), TL4.1 (the trail record), TL4.2 (trails render), TL4.3 (beast signature trails), TL4.4 (trails integration law), TL5.1 (the pure wave front), TL5.2 (WASH ripple — its `liveLoop` wiring was granted 2026-12-16 and is being finished). Unbuilt: TL5.3 (#2751), TL6.1 (#2752), TL6.2 (#2753), TL6.3 (#2748), TL7.1 (#2749), TL7.2 (#2750), TL8.1 (#2755), TL8.2 (#2756), TL9.1 (#2757), TL10.1 (#2758), TL10.2 (#2759).
+
+**Waiting on Matt**
+- The TASTE v5 retrain — gates the #2707 CURATOR build.
+- The magnets GPU baseline on the Mac Studio (`tools/gl-inspector` bench) — gates the #2781 Job 3 acceptance captures. The CAST half of that gate cleared 2026-12-14.
+
+
 ## Status
 
 **Kernel v1 complete.** K0–K5 all shipped; epic #57 closed.
