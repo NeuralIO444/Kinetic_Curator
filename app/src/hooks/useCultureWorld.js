@@ -7,6 +7,7 @@ import {
   setStandingCultureWorld,
   standingCultureWorld,
   castCultureTake,
+  setCultureTrails,
 } from '../engine/cultureWorld.mjs';
 import { CULTURE_TAKE_SHEET } from '../engine/cultureLab.mjs';
 import { startCultureRoom } from '../curator/cultureRoomLive.js';
@@ -48,7 +49,8 @@ export function runCultureShell(on, seed, host) {
     setStandingCultureWorld(null);
     return undefined;
   }
-  const world = createCultureWorld({ seed, motionLaw: LIVE_MOTION_LAW }); // teamLab TL1.3 (#2734): the live dish steps under the live law
+  // teamLab TL4.3 (#2744): the dish's beasts write the shared trail record while the TRAILS dial is up (host.trails, 0..1; absent = 0 = off)
+  const world = createCultureWorld({ seed, motionLaw: LIVE_MOTION_LAW, trails: host.trails || 0 }); // teamLab TL1.3 (#2734): the live dish steps under the live law
   castCultureTake(world, CULTURE_TAKE_SHEET);
   onWorld(world);
   setStandingCultureWorld(world);
@@ -76,6 +78,7 @@ export function runCultureShell(on, seed, host) {
 export function useCultureWorld() {
   const on = useStore((s) => s.cultureDish === true);
   const seed = useStore((s) => s.seed);
+  const trails = useStore((s) => s.layoutParams?.trails ?? 0); // teamLab TL4.3 (#2744): the TRAILS dial
   const ref = useRef(null);
 
   useEffect(
@@ -86,9 +89,15 @@ export function useCultureWorld() {
         onWorld: (w) => {
           ref.current = w;
         },
+        trails: useStore.getState().layoutParams?.trails ?? 0, // read at birth: the dial's own effect below moves it after
       }),
     [on, seed],
   );
+
+  // the dial moves the standing world's record on and off without rebuilding the world (the cast is the Lab's, not ours)
+  useEffect(() => {
+    if (ref.current) setCultureTrails(ref.current, trails);
+  }, [trails]);
 
   return ref;
 }

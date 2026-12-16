@@ -1477,12 +1477,18 @@
           ]
         },
         "selfchecks": [
+          "app/src/engine/cultureBeastRecord.selfcheck.mjs",
           "app/src/engine/trail.selfcheck.mjs",
           "app/src/engine/trailStage.selfcheck.mjs"
         ],
         "appearsIn": [
+          "app/src/engine/beastTrails.js",
+          "app/src/engine/cultureBeastRecord.mjs",
+          "app/src/engine/cultureBeastTrail.mjs",
+          "app/src/engine/cultureWorld.mjs",
           "app/src/engine/trail.mjs",
           "app/src/engine/trailStage.mjs",
+          "app/src/gl/effects/measuredCosts.mjs",
           "app/src/gl/liveResolve.mjs",
           "app/src/gl/sceneContract.js"
         ]
