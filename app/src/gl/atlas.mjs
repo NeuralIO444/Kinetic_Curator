@@ -23,6 +23,7 @@ import { applyGradient } from '../assets/gradient.js';
 import { stripFramesFor } from '../data/cellKinemes.js';
 import { buildRegionPartition, regionCellGeometry } from '../assets/regionPartition.js';
 import { canonicalSvg } from '../assets/regionBake.mjs';
+import { srgb2lin, lin2srgb } from './filmCurve.mjs'; // #2794 FILM linear mip filtering
 
 const ASSET_BY_ID = new Map(ASSETS.map((a) => [a.id, a]));
 
@@ -183,7 +184,7 @@ function regionCellsFor(asset, wholePixels, partCache) {
  *   cells: Map<string, {u0,v0,u1,v1, ink: [x0,y0,x1,y1]|null}>}}
  *   cells map key -> atlas UV rect + ink bbox in asset units.
  */
-export function bakeAtlas(combos, { regionAssets = null } = {}) {
+export function bakeAtlas(combos, { regionAssets = null, linearMips = false } = {}) {
   const uniq = [];
   const seen = new Set();
   for (const c of combos) {
@@ -280,8 +281,9 @@ export function bakeAtlas(combos, { regionAssets = null } = {}) {
       ...(b.geo ? { geo: b.geo } : {}),
     });
   }
-  // CPU-generated mipmap chain (box filter on premultiplied sRGB bytes).
-  const mipmaps = buildMipmaps(pixels, width, height);
+  // CPU-generated mipmap chain (box filter on premultiplied sRGB bytes;
+  // #2794 FILM: linear-premultiplied filtering when the scene arms it).
+  const mipmaps = buildMipmaps(pixels, width, height, { linear: linearMips });
   return { pixels, width, height, cells, mipmaps };
 }
 
@@ -292,8 +294,18 @@ export function bakeAtlas(combos, { regionAssets = null } = {}) {
  *
  * We generate mips on the CPU (not gl.generateMipmap) so the filtering
  * is a known-correct box filter on the premultiplied sRGB bytes.
+ *
+ * #2794 FILM (`linear: true`): the box filter runs in linear
+ * premultiplied light — each texel decodes (straight colour -> linear,
+ * weighted by its coverage), the average re-encodes to premultiplied
+ * sRGB bytes for upload. Level 0 is the authored bytes either way;
+ * minified marks keep their authored brightness instead of sinking
+ * through the encoded average. The live mask atlas (liveAtlas.mjs)
+ * deliberately does NOT do this: its texels are ink/accent COVERAGE,
+ * already linear quantities — decoding them would bend the mask
+ * decomposition QUAD_FS reads.
  */
-export function buildMipmaps(pixels, width, height) {
+export function buildMipmaps(pixels, width, height, { linear = false } = {}) {
   const levels = [{ pixels, width, height }];
   let w = width,
     h = height;
@@ -323,10 +335,37 @@ export function buildMipmaps(pixels, width, height) {
           }
         }
         const o = (y * nw + x) * 4;
-        dst[o] = Math.round(r / n);
-        dst[o + 1] = Math.round(g / n);
-        dst[o + 2] = Math.round(b / n);
-        dst[o + 3] = Math.round(a / n);
+        if (linear) {
+          // r/g/b/a above are byte sums; decode per-texel instead.
+          let lr = 0,
+            lg = 0,
+            lb = 0;
+          for (let dy = 0; dy < 2; dy++) {
+            for (let dx = 0; dx < 2; dx++) {
+              const sx = Math.min(w - 1, x * 2 + dx),
+                sy = Math.min(h - 1, y * 2 + dy);
+              const i = (sy * w + sx) * 4;
+              const ta = src[i + 3];
+              if (ta > 0) {
+                lr += srgb2lin(src[i] / ta) * ta;
+                lg += srgb2lin(src[i + 1] / ta) * ta;
+                lb += srgb2lin(src[i + 2] / ta) * ta;
+              }
+            }
+          }
+          const aAvg = a / n;
+          if (aAvg > 0) {
+            dst[o] = Math.round(lin2srgb(lr / n / aAvg) * aAvg);
+            dst[o + 1] = Math.round(lin2srgb(lg / n / aAvg) * aAvg);
+            dst[o + 2] = Math.round(lin2srgb(lb / n / aAvg) * aAvg);
+          }
+          dst[o + 3] = Math.round(aAvg);
+        } else {
+          dst[o] = Math.round(r / n);
+          dst[o + 1] = Math.round(g / n);
+          dst[o + 2] = Math.round(b / n);
+          dst[o + 3] = Math.round(a / n);
+        }
       }
     }
     levels.push({ pixels: dst, width: nw, height: nh });

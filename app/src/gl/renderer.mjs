@@ -50,6 +50,7 @@ import {
 import { RESOLVE_FS } from './resolveFs.mjs';
 import { WET_LOOK, WET_LOOK_FS } from './wetLook.mjs';
 import { bindResolveProbe } from './resolveBind.mjs';
+import { srgb2lin3 } from './filmCurve.mjs'; // #2794 FILM: authored sRGB -> linear at upload
 import { createUniformLocator } from './uniformLocations.mjs';
 import { buildProgramChecked, auditProgramChecked } from './debug/diagnostics.mjs';
 import { createBridge } from './bridge/bridge.mjs';
@@ -335,6 +336,7 @@ export const RENDERER_PROGRAMS = [
       'u_spec',
       'u_specA',
       'u_specN',
+      'u_film', // #2794 FILM decode gate (QUAD_FS)
     ],
     cost: {
       tier: 0,
@@ -367,6 +369,7 @@ export const RENDERER_PROGRAMS = [
       'u_spec',
       'u_specA',
       'u_specN',
+      'u_film', // #2794: the shared QUAD_FS declares it
     ],
     cost: {
       tier: 0,
@@ -408,6 +411,7 @@ export const RENDERER_PROGRAMS = [
       'u_sunMat',
       'u_pool',
       'u_hands',
+      'u_film', // #2794: the shared QUAD_FS declares it
     ],
     cost: {
       tier: 0,
@@ -465,6 +469,8 @@ export const RENDERER_PROGRAMS = [
       'u_soakAmt',
       'u_soakGround',
       'u_soakVelScale',
+      'u_film', // #2794: blend convert-around gate
+      'u_srcFilm', // #2794: pattern-texture decode gate
     ], // hueRotate (#262); strata soak uniforms (#1814)
     cost: {
       tier: 0,
@@ -491,13 +497,18 @@ export const RENDERER_PROGRAMS = [
       'u_light',
       'u_shape',
       'u_present',
+      'u_film', // #2794: filmic curve + the one sRGB encode
     ],
     cost: {
       tier: 0,
       memoryBytes: 1920 * 1080 * 8,
-      timeMs: 0.3,
+      // #2794: the FILM curve (OKLCH sigmoid + gamut scale-back + encode)
+      // is more ALU than the ACES rational fit it replaces — same one-tap
+      // class, no new pass/target, governor tier unchanged. Estimate;
+      // re-bless with measure-costs on hardware.
+      timeMs: 0.4,
       notes:
-        'final resolve: exposure + ACES + dither, one tap; structural, never shed (FXAA is its own governor cut, see renderer/resolve-fxaa)',
+        'final resolve: exposure + ACES (or #2794 FILM curve + sRGB encode) + dither, one tap; structural, never shed (FXAA is its own governor cut, see renderer/resolve-fxaa)',
     },
   },
   {
@@ -1338,6 +1349,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     mask = null,
     hueRotate = 0,
     soak = false,
+    srcFilm = false, // #2794: src still holds encoded bytes (pattern texture)
   ) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, dstWrite.fb);
     gl.viewport(0, 0, dstWrite.w, dstWrite.h);
@@ -1381,6 +1393,10 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       soakOn ? (soakField.velPack * WET_SOAK.smear) / sceneW : 0,
       soakOn ? (soakField.velPack * WET_SOAK.smear) / sceneH : 0,
     );
+    // #2794 FILM gates: blend convert-around + pattern decode. Both 0
+    // on the pre-FILM path, where the shader never converts.
+    gl.uniform1f(u.u_film, filmOn ? 1 : 0);
+    gl.uniform1f(u.u_srcFilm, srcFilm && filmOn ? 1 : 0);
     drawFullscreen(prog);
   }
   const compU = {
@@ -1404,6 +1420,8 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     u_soakAmt: U(compProg, 'u_soakAmt'),
     u_soakGround: U(compProg, 'u_soakGround'),
     u_soakVelScale: U(compProg, 'u_soakVelScale'),
+    u_film: U(compProg, 'u_film'),
+    u_srcFilm: U(compProg, 'u_srcFilm'),
   };
 
   // #1183 — the contact shadow's programs go through the same checked build + uniform audit as the renderer's.
@@ -1440,6 +1458,16 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   /** Draw instance list (Float32Array, 12 floats each) into the bound FBO. */
   // #594: the frame's sun, set by renderFrameInto from the contract (null = off).
   let sun = null;
+  // #2794 FILM: the frame's colour space, set by renderFrameInto from
+  // contract.film (absent = off). On: authored colour decodes to linear
+  // on read and every 16F target holds linear light until the resolve
+  // encodes once. Off: the pre-FILM encoded pipeline, byte-identical.
+  let filmOn = false;
+  // The sun's authored sRGB colour, decoded for the linear pipeline.
+  const sunColor = () => {
+    if (!sun) return [1, 1, 1];
+    return filmOn ? srgb2lin3(sun.color) : sun.color;
+  };
   let hands = { crooked: 0, open: 0 };
   let kinemeTable = null; // #781: the frame's kineme table (null = nothing moves)
   let kinemeTime = 0;
@@ -1648,13 +1676,9 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(p, 'u_distHeat'), distortHeat);
     gl.uniform1f(U(p, 'u_liveTint'), isLive ? 1.0 : 0.0);
     gl.uniform4f(U(p, 'u_sun'), sun ? sun.x : 0, sun ? sun.y : 0, sun ? sun.height : 1, sun ? 1 : 0);
-    gl.uniform4f(
-      U(p, 'u_sunLight'),
-      sun ? sun.color[0] : 1,
-      sun ? sun.color[1] : 1,
-      sun ? sun.color[2] : 1,
-      sun ? sun.intensity : 0,
-    );
+    const sc = sunColor();
+    gl.uniform4f(U(p, 'u_sunLight'), sc[0], sc[1], sc[2], sun ? sun.intensity : 0);
+    gl.uniform1f(U(p, 'u_film'), filmOn ? 1 : 0);
     gl.uniform1f(U(p, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(p, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0);
     gl.uniform1f(U(p, 'u_pool'), sun ? sun.pool || 0 : 0);
@@ -1798,13 +1822,9 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(quadProg, 'u_liveTint'), isLive ? 1.0 : 0.0);
     // #594 the one sun (off → w = 0 and the shader's light term is exactly 1.0).
     gl.uniform4f(U(quadProg, 'u_sun'), sun ? sun.x : 0, sun ? sun.y : 0, sun ? sun.height : 1, sun ? 1 : 0);
-    gl.uniform4f(
-      U(quadProg, 'u_sunLight'),
-      sun ? sun.color[0] : 1,
-      sun ? sun.color[1] : 1,
-      sun ? sun.color[2] : 1,
-      sun ? sun.intensity : 0,
-    );
+    const sc = sunColor();
+    gl.uniform4f(U(quadProg, 'u_sunLight'), sc[0], sc[1], sc[2], sun ? sun.intensity : 0);
+    gl.uniform1f(U(quadProg, 'u_film'), filmOn ? 1 : 0);
     gl.uniform1f(U(quadProg, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(quadProg, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0); // #594 PR2
     gl.uniform1f(U(quadProg, 'u_pool'), sun ? sun.pool || 0 : 0);
@@ -2036,13 +2056,9 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(p, 'u_distHeat'), distortHeat); // #2010 P3: inert here (v_dist = 0), set for the audit's law
     // #594 the one sun — the same uploads the quad draw makes (the shared FS reads u_sunMat/u_pool/u_hands).
     gl.uniform4f(U(p, 'u_sun'), sun ? sun.x : 0, sun ? sun.y : 0, sun ? sun.height : 1, sun ? 1 : 0);
-    gl.uniform4f(
-      U(p, 'u_sunLight'),
-      sun ? sun.color[0] : 1,
-      sun ? sun.color[1] : 1,
-      sun ? sun.color[2] : 1,
-      sun ? sun.intensity : 0,
-    );
+    const sc = sunColor();
+    gl.uniform4f(U(p, 'u_sunLight'), sc[0], sc[1], sc[2], sun ? sun.intensity : 0);
+    gl.uniform1f(U(p, 'u_film'), filmOn ? 1 : 0);
     gl.uniform1f(U(p, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(p, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0);
     gl.uniform1f(U(p, 'u_pool'), sun ? sun.pool || 0 : 0);
@@ -2325,6 +2341,8 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     sceneW = payload.sceneW || 1000; // #606: scene units follow the authored canvas
     sceneH = payload.sceneH || 700;
     sun = contract.light || null;
+    filmOn = !!contract.film; // #2794: absent = off, the pre-FILM pipeline
+    bridge.film = filmOn ? 1 : 0; // template/builtin FX read it as u_film
     hands = contract.hands || { crooked: 0, open: 0 };
     spec = contract.spectrum || null; // #1482 P3
     specUploaded = false;
@@ -2354,7 +2372,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     // one shape). No packs → null → every composite runs the dry path
     // (mask absent → static blend). The ground is the frame's own bg —
     // term (a)'s no-pigment absorption fallback.
-    soakField = soakFieldState(payload.wet, hexToRgb(bg || '#000000'));
+    soakField = soakFieldState(payload.wet, filmOn ? srgb2lin3(hexToRgb(bg || '#000000')) : hexToRgb(bg || '#000000'));
     syncSoakTextures();
     const { atlasTex } = uploaded;
     const { layerT, scratchT, blendT, maskT, mainA, mainB } = T;
@@ -2422,7 +2440,9 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       // input by definition, so they take this clear regardless of the flag.
       gl.clearColor(0, 0, 0, 0);
     } else {
-      const [br, bgc, bb] = hexToRgb(bg);
+      // #2794: the ground is authored sRGB; under FILM the clear is its
+      // linear value, so the backdrop the resolve encodes is the bg hex.
+      const [br, bgc, bb] = filmOn ? srgb2lin3(hexToRgb(bg)) : hexToRgb(bg);
       gl.clearColor(br, bgc, bb, 1);
     }
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -2509,7 +2529,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       // them, so the membrane is part of the layer (its contact shadow silhouettes the fused shape).
       // No `coalesce` key: nothing runs and the frame is pixel-identical.
       if (layer.type === 'content' && layer.coalesce && layer.coalesce.length) {
-        srcTex = dishCoalesce.apply({ srcTex, fields: layer.coalesce, sceneW, sceneH, w, h }).tex;
+        srcTex = dishCoalesce.apply({ srcTex, fields: layer.coalesce, sceneW, sceneH, w, h, film: filmOn }).tex;
       }
       // #1183 — the contact shadow is laid over what is below BEFORE the marks land on top. It writes the shadowed
       // backdrop into blendT (free once the layer's marks are drawn), and the layer composites from there into
@@ -2524,6 +2544,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
           dstWrite: blendT,
           shadow: layer.shadow,
           sun,
+          film: filmOn, // #2794: shadow colour decodes to linear
           opacity: layer.opacity,
           sceneW,
           sceneH,
@@ -2544,6 +2565,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
         mask,
         hueRotate,
         layer.wetSoak === true, // #1814: WET interaction mode — the composite soaks where the field is wet
+        layer.type === 'pattern', // #2794: pattern bytes decode on read under FILM
       );
     };
 
@@ -2597,8 +2619,10 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
         gl.disable(gl.BLEND);
         if (layer.type === 'math' && layer.soloGrade) {
           // #1010 — MATH solo: the grade's contribution only, over neutral
-          // mid-grey. Opaque grey in premultiplied space.
-          gl.clearColor(0.5, 0.5, 0.5, 1);
+          // mid-grey. Opaque grey in premultiplied space. #2794: under
+          // FILM the seed is the linear value of that same authored grey.
+          const grey = filmOn ? srgb2lin3([0.5, 0.5, 0.5])[0] : 0.5;
+          gl.clearColor(grey, grey, grey, 1);
           gl.clear(gl.COLOR_BUFFER_BIT);
         } else if (wrap.rotation) {
           // #2038 — a rotated FX/MATH stratum: the wrap is seeded with
@@ -2706,7 +2730,9 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.useProgram(resProg);
     gl.uniform1i(U(resProg, 'u_src'), bindTex(0, mRead.tex));
     // #741: stills/exports never take the weave offset — they stay exact.
-    bindResolveProbe(gl, (n) => U(resProg, n), { ...resolveOpts, weave: null });
+    // #2794: the resolve's film gate follows the frame's contract
+    // unless a caller explicitly armed it in the options bag.
+    bindResolveProbe(gl, (n) => U(resProg, n), { film: filmOn ? 1 : 0, ...resolveOpts, weave: null });
     drawFullscreen(resProg);
     // #1932 — nothing rides the readback any more: #1928's type plate was composited here (and on the
     // present) because it was not part of the frame; the poem is instances now, already in the frame.
@@ -2812,6 +2838,9 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     disposeBase,
     setResolveOptions,
     getResolveOptions: () => resolveOpts,
+    get filmOn() {
+      return filmOn;
+    },
   };
 }
 
@@ -2876,7 +2905,8 @@ export function createRenderer(canvas) {
     gl.uniform1f(b.U(p, 'u_wetAmt'), display.amount || 0);
     gl.uniform1f(b.U(p, 'u_damp'), display.damp);
     gl.uniform1f(b.U(p, 'u_full'), display.full);
-    const bg = display.bg || [0, 0, 0];
+    const bgRaw = display.bg || [0, 0, 0];
+    const bg = b.filmOn ? srgb2lin3(bgRaw) : bgRaw; // #2794: ground decodes with the frame
     gl.uniform3f(b.U(p, 'u_bg'), bg[0], bg[1], bg[2]);
     gl.uniform1f(b.U(p, 'u_groundSplit'), WET_LOOK.groundSplit);
     gl.uniform1f(b.U(p, 'u_sat'), WET_LOOK.saturation);
@@ -3008,6 +3038,7 @@ export function createRenderer(canvas) {
     const uploaded = uploadStatic(frames[0]);
     const T = allocFrameTargets(w, h);
     const accum = createAccum(gl, bridge, { width: w, height: h });
+    accum.setFilm(!!contract.film); // #2794: feedback space follows the scene
     let subT = null; // #1806 slice 2: the subset render's targets (lazy, freed below)
     try {
       accum.begin(background);
@@ -3263,7 +3294,7 @@ export function createLiveRenderer(canvas) {
     }
     // present: the default framebuffer shows row 0 at the bottom, so it samples the frame un-flipped (a readback
     // target flips so its first row read is the frame's top). Without this the live view is upside-down.
-    bindResolveProbe(gl, (n) => b.U(b.progs.resolve, n), { ...ro, present: true });
+    bindResolveProbe(gl, (n) => b.U(b.progs.resolve, n), { film: b.filmOn ? 1 : 0, ...ro, present: true });
     b.drawFullscreen(b.progs.resolve);
     if (ro.weave) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -3316,7 +3347,8 @@ export function createLiveRenderer(canvas) {
     gl.uniform1f(b.U(p, 'u_wetAmt'), wetLookState.amount || 0);
     gl.uniform1f(b.U(p, 'u_damp'), wetLookState.damp);
     gl.uniform1f(b.U(p, 'u_full'), wetLookState.full);
-    const bg = wetLookState.bg || [0, 0, 0];
+    const bgRaw = wetLookState.bg || [0, 0, 0];
+    const bg = b.filmOn ? srgb2lin3(bgRaw) : bgRaw; // #2794
     gl.uniform3f(b.U(p, 'u_bg'), bg[0], bg[1], bg[2]);
     gl.uniform1f(b.U(p, 'u_groundSplit'), WET_LOOK.groundSplit);
     gl.uniform1f(b.U(p, 'u_sat'), WET_LOOK.saturation);
@@ -3364,7 +3396,8 @@ export function createLiveRenderer(canvas) {
     gl.uniform1f(b.U(p, 'u_wetAmt'), state.amount || 0);
     gl.uniform1f(b.U(p, 'u_damp'), state.damp);
     gl.uniform1f(b.U(p, 'u_full'), state.full);
-    const bg = state.bg || [0, 0, 0];
+    const bgRaw = state.bg || [0, 0, 0];
+    const bg = b.filmOn ? srgb2lin3(bgRaw) : bgRaw; // #2794
     gl.uniform3f(b.U(p, 'u_bg'), bg[0], bg[1], bg[2]);
     gl.uniform1f(b.U(p, 'u_groundSplit'), WET_LOOK.groundSplit);
     gl.uniform1f(b.U(p, 'u_sat'), WET_LOOK.saturation);
@@ -3439,6 +3472,7 @@ export function createLiveRenderer(canvas) {
       accum = createAccum(gl, bridge, { width: w, height: h, resDiv: dprScale });
       accumDprScale = dprScale;
     }
+    accum.setFilm(b.filmOn); // #2794: feedback space follows the scene
     return accum;
   }
 

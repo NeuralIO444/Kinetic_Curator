@@ -27,6 +27,7 @@ export const SCENE_BLOCK_KEYS = Object.freeze([
   'castOn', // Casting C1 (#2596) — the CAST gate is a scene key, so a recipe link carries it
   'cultureDish', // CULTURE Phase 0 — the dish gate is a scene key, so a recipe link carries it like the CONSTRUCTS gate
   'lifecycle', // teamLab TL3.2 (#2740) — the LIFECYCLE gate is a scene key, so a recipe link carries it
+  'film', // #2794 FILM — the render law is a scene key, so a recipe link carries it
   'motionLaw', // teamLab TL1.1 (#2732) — the motion-law stamp is a scene key (written only when the live law is not v0, so today's links are unchanged)
   'gaitRecords',
   'gaitLocks',

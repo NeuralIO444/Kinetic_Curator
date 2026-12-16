@@ -31,6 +31,7 @@ const KANA_IDS = new Set(
   [...ASSETS_KANA, ...ASSETS_KANJI, ...ASSETS_LATIN, ...ASSETS_SERIF, ...ASSETS_ORNAMENTS, ...ASSETS_WEAR, ...ASSETS_BITMAP].map((a) => a.id),
 );
 import { resolveColorTargets } from '../app/src/engine/colorTargets.mjs'; // #2416
+import { getPreset } from '../app/src/data/presets.js'; // #2416 — was referenced below without its import (swarm stills threw)
 import { castForLayer } from '../app/src/engine/castLive.js'; // Casting C4 (#2599)
 import { buildPlacements, clampCount } from '../app/src/engine/buildPlacements.js';
 import { bakeSwarmItems, ensureSwarmWasm } from '../app/src/engine/kernel/bake/index.js';

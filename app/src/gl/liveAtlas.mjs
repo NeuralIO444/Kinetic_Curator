@@ -130,7 +130,11 @@ async function bakeCombo(assetId, svgById, gradientById) {
 
 /** CPU box-filter mipmap chain on premultiplied bytes (mirrors atlas.mjs:
  *  level 0 first, then each halved level — the renderer uploads level 0
- *  from the base pixels and levels 1..n from this array). */
+ *  from the base pixels and levels 1..n from this array).
+ *  #2794 FILM note: no linear variant here, deliberately — live texels
+ *  are ink/accent COVERAGE masks (already linear quantities), and
+ *  QUAD_FS decodes the palette colours the masks weight. The baked
+ *  colour atlas (atlas.mjs) is the one that filters in linear. */
 function buildMipmaps(pixels, width, height) {
   const levels = [{ pixels, width, height }];
   let src = pixels,

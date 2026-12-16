@@ -150,6 +150,8 @@ await ok('C2 the stated core fields are exactly the key universe the recorder it
   const plain = finishKeys({ motionLaw: 0 }); // TL1.2 (#2733): a law-v0 baseline (the live law is v1, which stamps)
   const world = finishKeys({ world: HOUSE_WORLD });
   const law = finishKeys({ motionLaw: MOTION_LAW_VERSION }); // teamLab TL1.1 (#2732) — the motion-law stamp
+  const film = finishKeys({ film: true }); // #2794 — the FILM render-law stamp
+  assert.ok(film.includes('film') && !plain.includes('film'), 'film is optional: only a stamped finish has it');
   assert.ok(
     law.includes('motionLaw') && !plain.includes('motionLaw'),
     'motionLaw is optional: only a stamped finish has it',
@@ -163,7 +165,7 @@ await ok('C2 the stated core fields are exactly the key universe the recorder it
   } finally {
     resolver.dispose();
   }
-  const universe = [...new Set([...plain, ...world, ...mid, ...law])];
+  const universe = [...new Set([...plain, ...world, ...mid, ...law, ...film])];
   const fields = MANIFEST.discover.header.fields;
   assert.deepEqual(
     fields.map((f) => f.key).sort(),

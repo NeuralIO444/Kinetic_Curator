@@ -17,6 +17,7 @@ export const RESOLVE_UNIFORMS = [
   'u_fake',
   'u_light',
   'u_shape',
+  'u_film',
 ];
 
 export function bindResolveProbe(gl, getLoc, opts = {}) {
@@ -30,6 +31,7 @@ export function bindResolveProbe(gl, getLoc, opts = {}) {
     present = false, // true when drawing into the visible canvas (see u_present in resolveFs.mjs)
     fake = null, // [contact, wrap, shoulder], 0 = off
     light = null,
+    film = 0, // #2794: 1 = linear buffer, filmic curve + encode. Absent = off.
   } = opts;
   gl.uniform1f(getLoc('u_aces'), aces ? 1 : 0);
   // #1830 precedence: an explicit linear exposure (probes/goldens) wins;
@@ -53,5 +55,6 @@ export function bindResolveProbe(gl, getLoc, opts = {}) {
   const ly = light && Number.isFinite(light[1]) ? light[1] : 0.7;
   gl.uniform2f(getLoc('u_light'), lx, ly);
   gl.uniform1f(getLoc('u_shape'), 0);
+  gl.uniform1f(getLoc('u_film'), film ? 1 : 0);
   gl.uniform1f(getLoc('u_present'), present ? 1 : 0);
 }

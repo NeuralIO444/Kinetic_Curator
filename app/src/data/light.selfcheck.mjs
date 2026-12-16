@@ -116,8 +116,9 @@ assert.match(readFileSync(join(here, 'light.js'), 'utf8'), /ONE sun, never three
   assert.match(QUAD_FS, /if \(u_sunMat\.x > 0\.0\)/, 'bevel only when strength > 0');
   assert.match(
     QUAD_FS,
-    /\} else \{\s*o\.rgb = min\(o\.rgb \* v_light, vec3\(o\.a\)\);/,
-    'bevel 0 = exactly the PR1 path',
+    // #2794 re-pin: alpha cap gated on u_film; FILM-off identical PR1 ops.
+    /\} else \{\s*o\.rgb = o\.rgb \* v_light;\s*if \(u_film < 0\.5\) o\.rgb = min\(o\.rgb, vec3\(o\.a\)\);/,
+    'bevel 0 = exactly the PR1 path with FILM off',
   );
   const taps = QUAD_FS.match(/texture\(u_atlas, clamp\(/g) || [];
   assert.strictEqual(taps.length, 4, 'four bevel taps, every one clamped to the cell');

@@ -226,6 +226,7 @@ export function createPerformanceRecorder({
   initialState = null,
   world = null,
   motionLaw = LIVE_MOTION_LAW,
+  film = false,
 } = {}) {
   if (initialState != null) checkInitialState(initialState);
   // teamLab TL1.1 (#2732, R9) — the motion law the take runs under, read once at its start and stamped by finish().
@@ -235,6 +236,8 @@ export function createPerformanceRecorder({
   // by finish(). Through the door here, so what lands in the file is always the record's
   // canonical shape (checkWorld's fixed point); a null or malformed option stamps nothing.
   const stampedWorld = sanitizeWorld(world);
+  // #2794 FILM — the render law the take was recorded under, read once at its start. Only `true` stamps.
+  const stampedFilm = film === true;
   const log = createInputLog();
   const checkpoints = [];
   const chain = createHashChain(initialState ? initialState.chainSeed : null);
@@ -324,6 +327,10 @@ export function createPerformanceRecorder({
         // the world: the frame hash never sees it, so a stamped take's checkpoints are the ones it would carry unstamped.
         // Optional key; PERFORMANCE_VERSION is untouched (spec §11: a bump would stop every old take loading).
         ...stampedMotionLaw,
+        // #2794 FILM — absent when off (every take before the stamp, and every un-filmed take), so those
+        // files are exactly what they always were. A note in the header, like the world: the frame hash
+        // never sees it; playback stands the take's own render law up (gl/playback.mjs).
+        ...(stampedFilm ? { film: true } : {}),
       };
     },
   };
@@ -356,6 +363,7 @@ export function checkPerformance(p) {
   }
   if (p.initialState != null) checkInitialState(p.initialState);
   if (p.world != null) checkWorld(p.world); // #2104 step 3 — absent is lawful (every take before the stamp, and world-less takes)
+  if (p.film !== undefined && p.film !== true) throw new PerformanceFileError('film, when stamped, must be true'); // #2794 — absent = off
   // teamLab TL1.1 (#2732, R9) — the motion-law stamp: absent is lawful (law v0); a present one must be a known law.
   try {
     checkMotionLawStamp(p.motionLaw);
