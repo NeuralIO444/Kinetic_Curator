@@ -2264,6 +2264,17 @@ export const createLayoutSlice = (set) => ({
         for (const k of OVERLAP_KEYS) {
           if (!(k in preset.params) && !state.lockedParams[k]) delete merged[k];
         }
+        // The same reset law, completed on the roll road: scanography keys
+        // the dealt preset does not declare are removed (#2252 — applyPreset
+        // and lookPass already do this), and accumulation keys it does not
+        // declare return to defaults (#2102). A roll that deals past a Look
+        // that armed them must not inherit them. Locked keys survive.
+        for (const k of SCANO_KEYS) {
+          if (!(k in preset.params) && !state.lockedParams[k]) delete merged[k];
+        }
+        for (const k of ACCUM_KEYS) {
+          if (!(k in preset.params) && !state.lockedParams[k]) merged[k] = DEFAULT_LAYOUT_PARAMS[k];
+        }
       }
       // #1107: a tiny dealt scale deals marks too small to carry a frame —
       // the roll lifts it (fx/rollSafety.js, cause 4). A locked scale wins,

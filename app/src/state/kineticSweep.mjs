@@ -23,7 +23,7 @@ import { liveScene } from '../curator/contentFeatures.mjs';
 import { VOICE_DECK } from '../data/voiceDeck.js';
 import { resolveVoiceState } from '../data/voices.js';
 import { getCatalogPalette } from '../data/palettes.js';
-import { validateLayoutParams, SCANO_KEYS, OVERLAP_KEYS } from '../data/layout-modes.js';
+import { validateLayoutParams, SCANO_KEYS, OVERLAP_KEYS, DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { RANDOMIZABLE_KEYS } from './paramUtils.js';
 import { REFINE_RANGES, mutateKey } from '../curator/refineMutate.js';
 import { MOTION_KEYS, pinRollScope } from './rollScope.mjs';
@@ -106,6 +106,11 @@ export function lookPass(
     // #2770 OV1: same reset for the overlap mode — overprint is the dealt
     // Look's alone; a leaked 'overprint' on a dark ground is a dead frame.
     for (const k of OVERLAP_KEYS) if (!(k in look.params) && !locked[k]) delete merged[k];
+    // #2102, completed on the deal road: accumulation keys the dealt Look
+    // does not declare return to defaults — applyPreset has always done
+    // this; the sweep road missed it, so a dealt Look inherited the
+    // previous Look's trail. Locked keys survive.
+    for (const k of ACCUM_KEYS) if (!(k in look.params) && !locked[k]) merged[k] = DEFAULT_LAYOUT_PARAMS[k];
   }
   merged = pinRollScope(merged, state.armedMode, state.armedMotion);
   // START: OFF deals the pre-#1767 pool — one curated 4-shape set — instead of a library pool (kineticScope.mjs)
