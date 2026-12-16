@@ -13,12 +13,17 @@
 //
 // Part 2 (#2709 Canon follow-up): effects, beasts and math join, one KINDS row each, under the same rules.
 // Effect and math names come from their catalogs' own labels, never retyped here.
+//
+// Part 3 (teamLab TL4.4, #2745): the trail joins as one kind, `trail:line` (engine/trailKinds.mjs) — the per-citizen
+// line the TRAILS dial draws. No lineage and no reference: no code header names a source for it, and no teamLab work
+// title or imagery is borrowed (the behaviour is a line that lingers and dissolves, nothing more).
 import { PATTERN_KIND_VOCAB, isDealtPatternMode } from '../../pattern/patternKinds.mjs';
 import { CREATURE_KIND_VOCAB } from '../../engine/creatureKinds.mjs';
 import { FX_KIND_VOCAB } from '../../fx/fxKinds.mjs';
 import { FX_EFFECT_DEFS, FX_MENU_KINDS } from '../../fx/fxFilters.js';
 import { BEAST_KIND_VOCAB } from '../../engine/beastKinds.mjs';
 import { MATH_KIND_VOCAB } from '../../fx/mathKinds.mjs';
+import { TRAIL_KIND_VOCAB } from '../../engine/trailKinds.mjs';
 import { MATH_EFFECT_DEFS } from '../../fx/mathFilters.js';
 import { COMPOSITION_PRESETS } from '../presets.js';
 import { CANON_STYLE_IDS, isCanonStyle } from './styles.js';
@@ -78,6 +83,10 @@ const BEAST_DESCRIBE = Object.freeze({
     reference: 'docs/design/strandbeest-linkage-research-2026-10-29.md',
   },
 });
+// Trails: one kind. engine/trail.mjs names no outside source.
+const TRAIL_DESCRIBE = Object.freeze({
+  line: { name: 'Trail line', tradition: null, reference: null },
+});
 // Math: tone ops. No op's code names a source, so every lineage is null.
 // Spelled out (not generated from the list) so the drift guard bites: a new op needs its own descriptor.
 const MATH_DESCRIBE = Object.freeze({
@@ -135,6 +144,13 @@ const KINDS = Object.freeze([
     source: () => MATH_KIND_VOCAB,
     describe: MATH_DESCRIBE,
     name: (kind) => MATH_EFFECT_DEFS[kind].label,
+    extra: () => ({}),
+  },
+  {
+    family: 'trail',
+    owner: 'engine/trailKinds.mjs',
+    source: () => TRAIL_KIND_VOCAB,
+    describe: TRAIL_DESCRIBE,
     extra: () => ({}),
   },
 ]);

@@ -1482,6 +1482,7 @@
         ],
         "appearsIn": [
           "app/src/engine/trail.mjs",
+          "app/src/engine/trailKinds.mjs",
           "app/src/engine/trailStage.mjs",
           "app/src/gl/liveResolve.mjs",
           "app/src/gl/sceneContract.js"
