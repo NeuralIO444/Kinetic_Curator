@@ -2,11 +2,21 @@
 // teamLab TL6.1 (#2752, epic #2717, slice #2723) — the performer as a rock in the stream: the pure force.
 //
 //   A  d = 0 is today's attractor, bit for bit: the reference is particles.js's own attractor block, compiled from the source
-//   B  the rock deflects: the stream keeps its speed, loses what points at the rock, goes round on the side it was passing
+//   B  the rock deflects what approaches: it keeps its speed, loses what points at the rock, goes round on the side it was passing
 //   C  the wake: downstream only, a seeded side that alternates
 //   D  the dial: lerp(attract, part, d); falloff over RADIUS; by inverse mass; still water adds nothing
-//   E  a stream of tracers parts round it, on both sides, all of them get past, and it closes again behind
-//   F  pure, deterministic, not wired
+//   E  bodies carried past it part on both sides, and all of them get past
+//   F  pure, deterministic, imported by the swarm and its GPU gate alone
+//
+// WHAT MOVED IN TL6.2 (#2753), AND WHY. TL6.1 pinned a rock that turned the stream tangent on the way in AND on the way out, with
+// the wind as the stream. Matt ruled (2026-12-16) that the stream is the body's own velocity, so the rock parts a swarm that flocks
+// with no wind. On that stream the way-out half holds bodies at the pointer: hype cruise averaged 1.93 bodies within 50 units, against
+// 1.30 with no pointer and 1.12 turning only what approaches. He approved approach only. So:
+//   B1  the way-out half now pins that leaving motion is untouched (it pinned that it turned)
+//   E1  no longer asks the stream to close again behind: that was the way-out turn at work. The stream is the body's velocity
+//   A1  finds the engine's block by its new first line, the `!rock.on` guard; the block itself is as it was
+//   F2  names the importers (it pinned that there were none)
+// The wired swarm is pinned in particles.obstacle.selfcheck.mjs.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { ATTRACTOR_GAIN } from './particles.js';
@@ -21,6 +31,7 @@ import {
 import {
   NO_OBSTACLE,
   OBSTACLE_COUPLING,
+  OBSTACLE_MAX_SHARE,
   OBSTACLE_RADIUS,
   SHED_STEPS,
   WAKE_CURL,
@@ -51,17 +62,22 @@ function rng(seed) {
 }
 
 // ── A ──
-// The engine's own block, run as written. If particles.js changes its attractor this stops matching, by name; TL6.2 (#2753),
-// which replaces the block with the call, must freeze this reference here when it does.
+// The engine's own block, run as written, with the rock off. If particles.js changes its attractor this stops matching, by name.
 const engineAttractor = (() => {
   const src = readFileSync(new URL('./particles.js', import.meta.url), 'utf8');
-  const from = src.indexOf('      if (\n        attractor &&\n        Number.isFinite(attractor.x)');
+  const from = src.indexOf(
+    '      if (\n        !rock.on &&\n        attractor &&\n        Number.isFinite(attractor.x)',
+  );
   assert.ok(from > 0, 'particles.js still holds the attractor block');
-  assert.equal(src.indexOf('      if (\n        attractor &&', from + 10), -1, 'one attractor block');
+  assert.equal(
+    src.indexOf('        attractor &&\n        Number.isFinite(attractor.x)', from + 60),
+    -1,
+    'one attractor block',
+  );
   const block = src.slice(from, src.indexOf('\n      }\n', from) + 9);
   assert.ok(block.includes('fax += ((dx / d) * forceMag) / m;') && block.includes('advectAxis((dy / d) * drift'));
   const names = 'attractor gravityWells attractMul seekMul attractorCurrents pxi pyi VX VY i m fax fay'.split(' ');
-  const deps = { ATTRACTOR_DRIFT_SPEED, attractorDriftSign, advectAxis, ATTRACTOR_GAIN };
+  const deps = { rock: NO_OBSTACLE, ATTRACTOR_DRIFT_SPEED, attractorDriftSign, advectAxis, ATTRACTOR_GAIN };
   const fn = new Function(...Object.keys(deps), ...names, `${block}\nreturn [fax, fay];`);
   return (o) => fn(...Object.values(deps), ...names.map((n) => o[n]));
 })();
@@ -145,15 +161,25 @@ const at = (rock, rx, ry, ux, uy) => {
   const fall = deflectStream(rock, rx, ry, ux, uy, out);
   return { ...out, fall };
 };
-ok('B1 the deflected stream keeps its speed, and only its part toward or away from the rock is turned', () => {
+ok('B1 what approaches keeps its speed and turns by the falloff; what leaves is untouched', () => {
   const r = rng(7);
+  const seen = { in: 0, out: 0 };
   for (let n = 0; n < 5000; n++) {
     const [rx, ry, ux, uy] = [r() * 400 - 200, r() * 400 - 200, r() * 4 - 2, r() * 4 - 2];
     const w = at(calm, rx, ry, ux, uy);
     const d = Math.hypot(rx, ry);
+    const un = (ux * rx + uy * ry) / d;
     near(Math.hypot(w.x, w.y), Math.hypot(ux, uy), 1e-9, 'speed');
-    near((w.x * rx + w.y * ry) / d, ((ux * rx + uy * ry) / d) * (1 - w.fall), 1e-9, 'normal part');
+    if (un < 0) {
+      near((w.x * rx + w.y * ry) / d, un * (1 - w.fall), 1e-9, 'what is left toward the rock');
+      seen.in += 1;
+    } else {
+      near(w.x, ux, 1e-9, 'leaving, x');
+      near(w.y, uy, 1e-9, 'leaving, y');
+      seen.out += 1;
+    }
   }
+  assert.ok(seen.in > 1000 && seen.out > 1000);
 });
 ok('B2 it goes round on the side it was passing; dead ahead the seeded side decides', () => {
   assert.ok(at(calm, -40, 10, 1, 0).y > 0, 'below the axis goes below');
@@ -249,6 +275,19 @@ ok('D2 part is advectAxis toward the deflected stream, falling off as a gaussian
   const reach = (radius) => Math.hypot(...Object.values(forceAt(1, { x: 350, y: 350, vx: 0, vy: 0, radius })));
   assert.ok(reach(240) > reach(120) && reach(120) > reach(60), 'a wider RADIUS reaches further');
 });
+ok('D2b no body closes more than OBSTACLE_MAX_SHARE of the gap in one step, however light', () => {
+  assert.equal(OBSTACLE_COUPLING, 0.6);
+  assert.equal(OBSTACLE_MAX_SHARE, 0.5);
+  const rock = obstacleFor({ dial: 1, seed: 4 }); // step 0: no wake
+  for (const m of [0.05, 0.4, 1, 1.2, 3]) {
+    const out = { x: 0, y: 0 };
+    // dead on the rock's edge of centre, at full speed, so the falloff is all but 1
+    const w = at(rock, -1, 0.1, 4, 0);
+    pointerForce(rock, { ...WELL, pulls: false }, 499, 350.1, 4, 0, m, 4, 0, out);
+    const share = out.x / (w.x - 4);
+    near(share, Math.min((0.6 * w.fall) / m, 0.5), 1e-9, `mass ${m}`);
+  }
+});
 ok('D3 still water adds nothing: no brake, only what is left of the pull', () => {
   assert.equal(forceAt(1, { ux: 0, uy: 0, well: { ...WELL, pulls: false } }), null, 'nothing to add, says so');
   const half = forceAt(0.5, { ux: 0, uy: 0 });
@@ -268,7 +307,7 @@ ok('D4 no pointer, no rock; junk never reaches a body', () => {
 });
 
 // ── E ──
-/** Bodies carried left to right by a dish wind past a pointer at (500, 350); `force(x, y, vx, vy, step)` is the pointer. */
+/** Bodies carried left to right by a dish wind past a pointer at (500, 350); `force(x, y, vx, vy, step)` is the pointer's. */
 function tracers(force) {
   const runs = [];
   for (let y0 = -80; y0 <= 80; y0 += 8) {
@@ -282,7 +321,7 @@ function tracers(force) {
       closest = Math.min(closest, Math.hypot(x - 500, y - 350));
       if (abreast === null && x >= 500) abreast = y - 350;
     }
-    runs.push({ y0, closest, abreast, end: y - 350, through: x >= 900 });
+    runs.push({ y0, closest, abreast, through: x >= 900 });
   }
   return runs;
 }
@@ -290,11 +329,9 @@ const rockStream = (dial, seed = 5) =>
   tracers((x, y, vx, vy, step) => {
     const out = { x: 0, y: 0 };
     const rock = obstacleFor({ dial, seed, step });
-    return pointerForce(rock, { x: 500, y: 350, pulls: false }, x, y, vx, vy, 1, CURRENT_SPEED, 0, out)
-      ? out
-      : { x: 0, y: 0 };
+    return pointerForce(rock, { x: 500, y: 350, pulls: false }, x, y, vx, vy, 1, vx, vy, out) ? out : { x: 0, y: 0 };
   });
-ok('E1 a stream parts round the rock on both sides, every body gets past, and it closes again behind', () => {
+ok('E1 a stream parts round the rock on both sides and every body gets past', () => {
   const open = rockStream(0);
   assert.ok(
     open.some((t) => t.closest < 1),
@@ -310,7 +347,6 @@ ok('E1 a stream parts round the rock on both sides, every body gets past, and it
   for (const t of runs) {
     if (t.y0 !== 0) assert.equal(Math.sign(t.abreast), Math.sign(t.y0), `y0 ${t.y0}: round its own side`);
     assert.ok(Math.abs(t.abreast) > Math.abs(t.y0) + 10, `y0 ${t.y0}: moved aside`);
-    assert.ok(Math.abs(t.end - t.y0) < 40, `y0 ${t.y0}: closes behind (${t.end})`);
   }
 });
 ok('E2 halfway up the dial it already parts, less', () => {
@@ -323,7 +359,7 @@ ok('F1 deterministic: the same bodies, seed and steps give the same stream', () 
   assert.deepEqual(rockStream(1, 9), rockStream(1, 9));
 });
 ok(
-  'F2 pure and not wired: it imports the currents law alone, reads no clock or dice, and nothing imports it yet',
+  'F2 pure: it imports the currents law alone, reads no clock or dice; the swarm and its GPU gate are the only importers',
   () => {
     const src = readFileSync(new URL('./obstacle.mjs', import.meta.url), 'utf8');
     assert.deepEqual(
@@ -336,7 +372,7 @@ ok(
       .map(String)
       .filter((f) => /\.(mjs|js|jsx)$/.test(f) && !f.endsWith('.selfcheck.mjs'))
       .filter((f) => /from '[^']*\/obstacle\.mjs'/.test(readFileSync(new URL(f.replaceAll('\\', '/'), root), 'utf8')));
-    assert.deepEqual(users, [], 'TL6.2 (#2753) wires it and moves this line');
+    assert.deepEqual(users.map((f) => f.replaceAll('\\', '/')).sort(), ['engine/particles.js', 'gl/gpuSwarmHost.mjs']);
   },
 );
 

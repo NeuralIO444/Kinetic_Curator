@@ -125,6 +125,8 @@
       "layoutParams.mirror",
       "layoutParams.mode",
       "layoutParams.noiseSpeed",
+      "layoutParams.obstacle",
+      "layoutParams.obstacleRadius",
       "layoutParams.overlap",
       "layoutParams.particleCount",
       "layoutParams.phylloDivergence",
@@ -342,6 +344,8 @@
       "build.particles",
       "build.cohesion",
       "build.gravity",
+      "build.obstacle",
+      "build.obstacle-radius",
       "build.damping",
       "build.noise-speed",
       "build.accum",
@@ -526,7 +530,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 102
+        "controls": 104
       },
       {
         "id": "play",
@@ -2472,6 +2476,34 @@
         "reads": [
           "layoutParams.gravityWells"
         ],
+        "source": "panels/layout/SwarmSliders.jsx"
+      },
+      {
+        "id": "build.obstacle",
+        "panel": "build",
+        "label": "OBSTACLE",
+        "kind": "segmented",
+        "does": "Turns the pointer from a pull into a rock the swarm parts round.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.obstacle"
+        ],
+        "note": "Absent from layoutParams at 0.",
+        "source": "panels/layout/SwarmSliders.jsx"
+      },
+      {
+        "id": "build.obstacle-radius",
+        "panel": "build",
+        "label": "RADIUS",
+        "kind": "segmented",
+        "does": "How far round the pointer the swarm parts.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.obstacleRadius"
+        ],
+        "note": "Absent from layoutParams at 120. Does nothing while OBSTACLE is 0.",
         "source": "panels/layout/SwarmSliders.jsx"
       },
       {
@@ -6260,6 +6292,32 @@
       }
     },
     {
+      "id": "build.obstacle",
+      "source": "panels/layout/SwarmSliders.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.obstacle": {
+            "description": "the live value at layoutParams.obstacle"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.obstacle-radius",
+      "source": "panels/layout/SwarmSliders.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.obstacleRadius": {
+            "description": "the live value at layoutParams.obstacleRadius"
+          }
+        }
+      }
+    },
+    {
       "id": "build.damping",
       "source": "panels/layout/SwarmSliders.jsx",
       "output": {
@@ -8243,6 +8301,12 @@
           },
           "layoutParams.noiseSpeed": {
             "description": "the live value at layoutParams.noiseSpeed"
+          },
+          "layoutParams.obstacle": {
+            "description": "the live value at layoutParams.obstacle"
+          },
+          "layoutParams.obstacleRadius": {
+            "description": "the live value at layoutParams.obstacleRadius"
           },
           "layoutParams.overlap": {
             "description": "the live value at layoutParams.overlap"
@@ -17942,6 +18006,170 @@
         "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
       ],
       "stress": "walk"
+    },
+    {
+      "id": "build.obstacle",
+      "panel": "build",
+      "kind": "segmented",
+      "description": "Turns the pointer from a pull into a rock the swarm parts round.",
+      "source": "panels/layout/SwarmSliders.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "obstacle",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "the actuation value, in the units the control's channel emits: a segment stop, or an exact value inside the range (the exact editor)",
+            "anyOf": [
+              {
+                "enum": [
+                  0,
+                  0.25,
+                  0.55,
+                  1
+                ]
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            ]
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk",
+      "note": "Absent from layoutParams at 0."
+    },
+    {
+      "id": "build.obstacle-radius",
+      "panel": "build",
+      "kind": "segmented",
+      "description": "How far round the pointer the swarm parts.",
+      "source": "panels/layout/SwarmSliders.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "obstacleRadius",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "the actuation value, in the units the control's channel emits: a segment stop, or an exact value inside the range (the exact editor)",
+            "anyOf": [
+              {
+                "enum": [
+                  120,
+                  160,
+                  200,
+                  280
+                ]
+              },
+              {
+                "type": "number",
+                "minimum": 40,
+                "maximum": 300
+              }
+            ]
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk",
+      "note": "Absent from layoutParams at 120. Does nothing while OBSTACLE is 0."
     },
     {
       "id": "build.damping",

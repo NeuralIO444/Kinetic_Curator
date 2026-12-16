@@ -88,6 +88,12 @@ import { openHarnessPage, closeGlDriver } from './glDriver.mjs';
   assert.equal(swarmIneligibleReason(sys, { mode: 'hype' }, { slowRender: true }, { organisms: true }), 'slowRender');
   assert.equal(swarmIneligibleReason(sys, { modSteer: {} }, {}), null, 'MOD steering folds into the weights');
   assert.equal(swarmIneligibleReason(sys, {}, { slowRender: true }), 'slowRender');
+  // teamLab TL6.2 (#2753): the kernel has no rock, so a pointer with OBSTACLE up sends the layer to the CPU, shadow and takeover both
+  const hand = { attractor: { x: 1, y: 1 } };
+  assert.equal(swarmIneligibleReason(sys, { obstacle: 0.5 }, hand), 'obstacle');
+  assert.equal(swarmIneligibleReason(sys, { mode: 'hype', obstacle: 1 }, hand, { organisms: true }), 'obstacle');
+  for (const obstacle of [undefined, 0, NaN, -1]) assert.equal(swarmIneligibleReason(sys, { obstacle }, hand), null);
+  assert.equal(swarmIneligibleReason(sys, { obstacle: 1 }, { attractor: null }), null, 'no pointer, no rock');
   console.log('  [ok] eligibility gate');
 }
 
