@@ -268,9 +268,9 @@ await okAsync('kineticRoll: overprint stands only while NEO BRUTALISM stands (th
     lockedParams: {},
   });
   let neoDealt = 0;
-  Math.random = mulberry32(31337); // rollSafety's own stream: NEO BRUTALISM deals at roll 55
+  Math.random = mulberry32(31337); // rollSafety's own stream. NEO BRUTALISM first dealt at roll 55 on the 39-palette pool; TL2.3's three bloom palettes (42-pool) shifted the stream — first deal is now roll 128 (then 154), so the window below runs 200 rolls to exercise the invariant twice. The assertion itself is unchanged.
   try {
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 200; i++) {
       useStore.getState().kineticRoll();
       const lp = useStore.getState().layoutParams;
       if (lp.composition === 'neo-brutalism') neoDealt += 1;
