@@ -27,7 +27,7 @@
 // A beast whose desire dies never turns a crank, and a crank that never turns leaves no trail:
 // standing beasts sign nothing.
 import { cultureBeastFrame, cultureBeastFeet } from './cultureBeast.mjs';
-import { footSignature } from './beastTrails.js';
+import { footSignature, signatureHash } from './beastTrails.js';
 import { BEAST_TRACE } from './beastTrace.js';
 
 /** Stamps alive at once per beast — BEAST_TRACE's count, the stage trace's own bound. */
@@ -67,32 +67,15 @@ export const CULTURE_BEAST_TRAIL_LIFE_STEPS = Math.ceil(
   CULTURE_BEAST_TRAIL_FADE_STEPS * Math.log(CULTURE_BEAST_TRAIL_ALPHA / CULTURE_BEAST_TRAIL_MIN_INK),
 );
 
-const _f64 = new DataView(new ArrayBuffer(8));
-
 /**
  * A family's identity: an FNV-1a hash of the signature curve itself (the foot's closed sweep,
  * bit-exact) — same linkage genes, same curve, same hash; a stillbirth (no curve) hashes 0.
  * Two gene sets that draw the same curve are the same family by this hash, which is the
- * issue's law: the curve is what is shared.
+ * issue's law: the curve is what is shared. The hash lives in beastTrails.js (signatureHash) so the
+ * shared kc-trail/1 record (TL4.3) stamps exactly the value computed here.
  */
 export function cultureBeastSignatureHash(measures) {
-  const curve = footSignature(measures);
-  if (!curve) return 0;
-  let h = 0x811c9dc5;
-  const mix = (byte) => {
-    h ^= byte;
-    h = Math.imul(h, 0x01000193) >>> 0;
-  };
-  const mixFloat = (v) => {
-    _f64.setFloat64(0, v);
-    for (let i = 0; i < 8; i++) mix(_f64.getUint8(i));
-  };
-  mix(curve.length);
-  for (const p of curve) {
-    mixFloat(p.x);
-    mixFloat(p.y);
-  }
-  return h >>> 0;
+  return signatureHash(footSignature(measures));
 }
 
 /**

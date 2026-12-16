@@ -349,4 +349,32 @@ ok('the dial seat: setLingerBeats shortens the linger (clamped to [0.25, the bui
   assert.equal(r.read('a').length, 0, 'older than the shortened linger: gone');
 });
 
+ok(
+  'TL4.3: a ring may carry a signature hash — stamped once, kept, snapshotted; a ring without one is byte-identical',
+  () => {
+    const a = createTrailRecord({});
+    const b = createTrailRecord({});
+    a.advance(0);
+    b.advance(0);
+    for (let i = 0; i < 30; i++) {
+      a.step('x', i * 5, 0, 0xdeadbeef);
+      b.step('x', i * 5, 0);
+    }
+    a.step('y', 0, 0, -1);
+    a.step('z', 0, 0, 1.5);
+    assert.equal(a.signatureOf('x'), 0xdeadbeef >>> 0);
+    assert.equal(b.signatureOf('x'), null);
+    assert.equal(a.signatureOf('y'), null, 'a junk signature is not stamped');
+    assert.equal(a.signatureOf('z'), null);
+    const sa = a.snapshotState();
+    const sb = b.snapshotState();
+    assert.equal(sa.rings.x.sig, 0xdeadbeef >>> 0);
+    assert.ok(!('sig' in sb.rings.x), 'no signature: no key — the snapshot is the TL4.1 shape');
+    const c = createTrailRecord({});
+    c.restoreState(JSON.parse(JSON.stringify(sa)));
+    assert.equal(c.signatureOf('x'), 0xdeadbeef >>> 0, 'restored');
+    assert.deepEqual(a.read('x'), b.read('x'), 'the signature never changes the line itself');
+  },
+);
+
 console.log(`trail selfcheck: ${n} passed`);
