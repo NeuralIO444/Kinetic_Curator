@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { PALETTES, resolvePalette } from './palettes.js';
-import { deriveSwatchWeights, swatchWeights, rankedSwatches, validWeights } from './swatchWeights.js';
+import { deriveSwatchWeights, swatchWeights, rankedSwatches, swatchWarmth, validWeights } from './swatchWeights.js';
 import { sanitizePalette } from '../state/slices/paletteLibrarySlice.js';
 
 let n = 0;
@@ -137,5 +137,17 @@ ok('nothing in the app reads the field yet (no visual change until #1041)', () =
       `${f} reads weights`,
     );
 });
+
+ok(
+  'warmth reads one swatch 0..1: reds and golds warm, greens to blues cool, greys neutral (#1140, moved here by #2749)',
+  () => {
+    for (const c of ['#ff0000', '#ffcc00', '#ff0055']) assert.equal(swatchWarmth(c), 1, c);
+    for (const c of ['#00ffcc', '#0000ff']) assert.equal(swatchWarmth(c), 0, c);
+    for (const c of ['#000000', '#808080', '#ffffff']) assert.equal(swatchWarmth(c), 0.5, c);
+    assert.ok(Math.abs(swatchWarmth('#00ff00') - 0.3) < 1e-12); // hue 120
+    assert.ok(Math.abs(swatchWarmth('#ff00ff') - 50 / 90) < 1e-12); // hue 300
+    assert.equal(swatchWarmth('nope'), null);
+  },
+);
 
 console.log(`swatchWeights.selfcheck: ${n} checks passed`);
