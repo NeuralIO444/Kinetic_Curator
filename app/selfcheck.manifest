@@ -142,6 +142,7 @@ node src/data/labelCase.selfcheck.mjs
 node src/data/palettes.selfcheck.mjs
 node src/data/bloomPalettes.selfcheck.mjs
 node src/data/swatchWeights.selfcheck.mjs
+node src/engine/seasons.selfcheck.mjs
 node src/data/chiaroscuro.selfcheck.mjs
 node src/data/canvasPresets.selfcheck.mjs
 node src/data/cellKinemes.selfcheck.mjs
