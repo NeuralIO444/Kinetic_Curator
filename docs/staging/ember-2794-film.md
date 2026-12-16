@@ -21,6 +21,10 @@ and the renderer keys every linear path off `contract.film`. Until that
 line lands, the **live canvas** does not arm FILM (the toggle is inert
 live; stills of the same scene render filmed). One line, then live ==
 stills. No fake plumbing was invented around the fence.
+(Recon addendum: the paused-frame `sceneSignature` in liveLoop may also
+want `s.film` so toggling while paused re-presents immediately; without
+it the change lands on the next presented frame. Same grant, optional
+second line.)
 
 ## What was built
 
