@@ -11,11 +11,12 @@ Branch `agent2/2747-wash-ripple`, stacked on `agent2/2746-wave-front` (03135f3).
 - **Take stamp.** Optional take key `colorMode` ('WASH' | 'INJECT'; absent = FADE), recorder option, fail-closed read door, `takeManifest` note/source/derived optional key (`gl/take.manifest.json` regenerated). `PERFORMANCE_VERSION` not bumped. Stamped by deliberate takes (`PerformanceButton.jsx`).
 - Captures: `docs/captures-2747-wash-ripple/` (ripple mid-press under WASH, FADE default for comparison, law v0 for the record).
 
-## Fenced — NOT edited, needs Matt's ruling (no grant held)
-Both are in `gl/liveLoop.mjs`, the `tintArgs` object (~l.1435–1448) built for `tintWash.update(tintArgs)`:
-1. **Law pass-through.** `tintArgs` should add `law:` (the frame's / take's motion law). Today it is omitted, so `update()` defaults to `LIVE_MOTION_LAW`: live play is correct, but a **v0 take replays its wash hop-ranked, not Euclidean** until this one key lands.
-2. **Replaying the stamped mode.** `tintArgs.mode` is `s.colorMode` (live store). Replay should read the take's `colorMode` stamp instead; nothing outside the fence can apply it. Until then the stamp is recorded and validated but a take replays in whatever mode the stage is in.
-No edits to `liveLoop.mjs`, `liveResolve.mjs` or `particles.js`.
+## Fenced slice — Matt's grant, applied
+Matt granted `gl/liveLoop.mjs` for the TL5.2 PR only (recorded on #2747), covering the two replay edits. `liveResolve.mjs` and `particles.js` stay untouched.
+- **One line in `liveLoop.mjs`** (`tintArgs`): `law: s.motionLaw`, with a comment. Live play has no overlay law, so it is `undefined` and `tintWash.update` defaults to the live law (v1 hop).
+- **Replay reads the take's stamps through `gl/playback.mjs` `overlayScene`** (not fenced), the same view `liveLoop` already reads as `s`: the overlay now sets `colorMode` (the take's stamp, absent = FADE) and `motionLaw` (the take's law). So `mode: s.colorMode` already replays the stamped mode with no further `liveLoop` edit; the second granted edit was satisfied outside the fence.
+- Result: a stamped WASH take replays as WASH while the live setting is FADE; an unstamped take replays FADE while the live setting is WASH; a law-v0 take washes Euclidean on replay, a v1 take hop-ranked.
+- Pinned in `gl/playback.selfcheck.mjs` ("replay: a take plays in its stamped colour mode and its stamped law"), which drives the real wash machine from the overlaid view and greps the `law: s.motionLaw` wiring.
 
 ## Choices for Matt (not decided)
 1. One FADE / WASH / INJECT control (built, per the research update) vs a separate WAVE toggle.
@@ -24,6 +25,7 @@ No edits to `liveLoop.mjs`, `liveResolve.mjs` or `particles.js`.
 4. Project load now sets `colorMode` (absent → FADE). Previously loading a project left the live mode alone.
 
 ## Limitations
+- Replay: `overlayScene` also sets `motionLaw` on the view; nothing else reads it.
 - The retro ring (`retroCapture`) does not stamp `colorMode`; only deliberate takes do.
 - Capture is resolver-level (no GPU), not a screen recording of the built app.
 - Hop ranks are fixed at wash start; items that join mid-wash fall back to the Euclidean rank.
@@ -32,4 +34,5 @@ No edits to `liveLoop.mjs`, `liveResolve.mjs` or `particles.js`.
 - New: `engine/colorMode.selfcheck.mjs` (7), `gl/tintWash.selfcheck.mjs` (26, 9 new), `engine/motionLaw.selfcheck.mjs` (14, importer allowlist), take-manifest drift selfcheck (colorMode run), `projectDocument.fields` (class row pinned).
 - Pins regenerated: selfcheck manifest, kc pin suites, take manifest.
 - Lint 0 errors (11 baseline warnings), format clean, `npm run build` green.
-- Full sweep: 973 pass; only the known environment failures (rollSafety, stillBakeWait). Grep of all suites for every touched file run via the sweep.
+- Replay follow-up: playback, tintWash, takeManifest, colorMode, motionLaw suites pass, plus every suite that references `liveLoop` / `playback`; lint 0 errors (11 baseline warnings), format clean, build green. Only `stillBakeWait` (known) failed.
+- Full sweep (pre-follow-up, e2c5dbc): 973 pass; only the known environment failures (rollSafety, stillBakeWait). Grep of all suites for every touched file run via the sweep.

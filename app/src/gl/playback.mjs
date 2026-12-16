@@ -13,6 +13,7 @@
 import { replayInputs } from '../engine/kernel/replay/inputLog.js';
 import { checkPerformance } from './performanceFile.mjs';
 import { checkMotionLawStamp } from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733): a take plays under its own law
+import { checkColorModeStamp } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747): a take plays in its own colour mode
 import { sanitizeWorld } from '../data/world.js'; // #2104: a take's recorded world, stood back up in step 4
 import { checkRouteRecord, routesAt } from './routeRecord.mjs';
 import { checkGestureRecord, frozenAt } from './gestureRecord.mjs';
@@ -88,7 +89,21 @@ export function startPlayback(perf) {
   // live law; every played frame names the take's own (input.motionLaw wins for that frame), so a v0 take played on a
   // v1 build moves exactly as it did, and a v1 take keeps its floors. checkPerformance already refused a bad stamp.
   const motionLaw = checkMotionLawStamp(p.motionLaw);
-  active = { perf: p, frames, index: 0, ended: false, pendingSeek: 0, routes, gestures, gNext: 0, world, motionLaw };
+  // teamLab TL5.2 (#2747) — the colour mode the take was played in (absent = FADE), the authority while it plays.
+  const colorMode = checkColorModeStamp(p.colorMode);
+  active = {
+    perf: p,
+    frames,
+    index: 0,
+    ended: false,
+    pendingSeek: 0,
+    routes,
+    gestures,
+    gNext: 0,
+    world,
+    motionLaw,
+    colorMode,
+  };
   if (gestures) {
     emit(Events.ACCUM_GESTURE, { action: 'freeze', value: frozenAt(gestures, 0) }, { cause: 'playback' });
   }
@@ -207,5 +222,10 @@ export function overlayScene(state) {
   // stamp, else none — a take never plays under the live stage's leftover world.
   out.world = rec.world !== undefined ? rec.world : active.world;
   if (active.routes) out.audioRoutes = routesAt(active.routes, active.index); // the take's routes, not today's
+  // teamLab TL5.2 (#2747) — the take's colour mode and motion law, not today's: a stamped WASH take washes on replay even
+  // while the live setting is FADE (and an unstamped take plays FADE), and a v0 take washes Euclidean (liveLoop reads
+  // both for the tint machines).
+  out.colorMode = active.colorMode;
+  out.motionLaw = active.motionLaw;
   return out;
 }
