@@ -254,6 +254,7 @@ node src/engine/cultureSwarm.selfcheck.mjs
 node src/engine/cultureSolver.selfcheck.mjs
 node src/engine/cultureFields.selfcheck.mjs
 node src/engine/cultureHand.selfcheck.mjs
+node src/engine/cultureRock.selfcheck.mjs
 node src/engine/handTrack.selfcheck.mjs
 node src/engine/cultureSoil.selfcheck.mjs
 node src/engine/cultureMotion.selfcheck.mjs

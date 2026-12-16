@@ -1,6 +1,7 @@
 // useCanvasViewport — zoom, pan, wheel, drag, attractor for CanvasPanel
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
+import { publishPointer } from '../engine/pointerBus.mjs';
 import { nextZoom, panFromDrag, attractorPoint } from './viewportMath.mjs';
 
 export const CANVAS_W = 1000;
@@ -78,13 +79,16 @@ export function useCanvasViewport(canvasW = CANVAS_W, canvasH = CANVAS_H) {
       // a zero-size rect yields null ("no attractor this frame"), never a
       // NaN-poisoned point for the physics.
       attractorRef.current = attractorPoint(e.clientX, e.clientY, rect, pan.x, pan.y, zoom, canvasW, canvasH);
+      publishPointer(attractorRef.current, canvasW, canvasH); // teamLab TL6.3 (#2748): the dish's shell reads it there
     },
     [pan.x, pan.y, zoom, canvasW, canvasH],
   );
 
   const clearAttractor = useCallback(() => {
     attractorRef.current = null;
+    publishPointer(null);
   }, []);
+  useEffect(() => () => publishPointer(null), []); // an unmounted canvas has no pointer
 
   const resetView = useCallback(() => {
     setZoom(1);

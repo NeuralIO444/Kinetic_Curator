@@ -58,11 +58,19 @@
 // gesture's size, not a performance's length. The deal order is a pure
 // function of the table's state, so reuse costs no determinism.
 //
+// THE ROCK (teamLab TL6.3, #2748) — a second shape of current. While the pointer is in the room and OBSTACLE is up, the world
+// deals ONE per swarm step through the same performer door, and each retires after its short life: no standing current, the
+// rock is a row of gestures. Its push is not along a flow. It is TL6.1's deflection (engine/obstacle.mjs): each body's own velocity,
+// where it approaches the centre, is turned tangent, so the dish parts round the pointer. So it has no flow of its own and does
+// not travel. Like every push in this table it writes velocity and is NOT divided by mass (the gust's law): a citizen's head weighs
+// 60, and by inverse mass the rock would not be felt. It stays a force: no disc, no contacts, nothing for the solver.
+//
 // LAW — the hand is resolver-class, like the fields and the solver: CPU JS by
 // the Full WebGL program's standing law, a pure function of world state,
 // js-exact, and it stamps nothing of its own. The world's law composition is
 // unchanged by this slice.
 import { CULTURE_FIELD_MAGNET_RADIUS } from './cultureFields.mjs';
+import { pointerForce } from './obstacle.mjs'; // teamLab TL6.3 (#2748): the rock's deflection
 
 /**
  * Hand-current capacity: gestures in flight at once. A hand deals one stroke
@@ -90,6 +98,17 @@ export const CULTURE_HAND_STRENGTH = 0.5;
  * gone.
  */
 export const CULTURE_HAND_LIFE_STEPS = 30;
+/**
+ * TL6.3: how long one rock current lives, in current steps. One is dealt every step, so this is also how many overlap; each turns
+ * what the last left toward the same way round, so overlap firms the turn and cannot overshoot it. 3 is what it takes to move a
+ * strandbeest, the dish's slow walker; swimmers and swarms already part at 1. A Choice for Matt.
+ */
+export const CULTURE_ROCK_LIFE_STEPS = 3;
+/** TL6.3: the rock's strength at OBSTACLE 1, as a share of the stage rock's own coupling (obstacle.mjs). A Choice for Matt. */
+export const CULTURE_ROCK_STRENGTH = 1;
+/** The table's `shape` column: a gust pushes along its flow; a rock deflects what approaches it. */
+export const CULTURE_HAND_GUST = 0;
+export const CULTURE_HAND_ROCK = 1;
 
 /**
  * The hand-currents table: the performer's transient gusts, by slot. A slot
@@ -118,6 +137,10 @@ export function createCultureHandCurrents() {
     age: new Uint32Array(cap),
     /** Steps this dealing pushes on, exactly. */
     life: new Uint32Array(cap),
+    /** TL6.3: CULTURE_HAND_GUST or CULTURE_HAND_ROCK, and a rock's wake: its shedding side (±1) and how far into the turn (0..1). */
+    shape: new Uint8Array(cap),
+    side: new Int8Array(cap),
+    swell: new Float32Array(cap),
   };
 }
 
@@ -131,13 +154,27 @@ export function createCultureHandCurrents() {
  * Queen's); a negative or non-finite strength; a non-positive radius; a life
  * that is not a positive whole number of steps.
  * Returns { x, y, vx, vy, strength, radius, lifeSteps }.
+ *
+ * TL6.3: `shape: 'rock'` is the other shape. It takes no flow (one given is refused: a rock bends the bodies' own), needs a strength
+ * in 0..1 and a wake side of 1 or -1 with a swell in 0..1, and returns those with its shape. Any other shape name is refused.
  */
 export function normalizeCultureHandSpec(spec) {
   const s = spec || {};
   const { x, y, vx, vy } = s;
+  const rock = s.shape === 'rock';
+  if (s.shape !== undefined && !rock) throw new Error(`cultureHand: unknown current shape "${String(s.shape)}"`);
   if (!Number.isFinite(x) || !Number.isFinite(y))
     throw new Error(`cultureHand: bad current position "${String(x)}", "${String(y)}" — finite coordinates`);
-  if (!Number.isFinite(vx) || !Number.isFinite(vy) || (vx === 0 && vy === 0))
+  if (rock) {
+    if (vx !== undefined || vy !== undefined)
+      throw new Error('cultureHand: a rock current has no flow — it bends the flow of the bodies');
+    if (!(s.strength >= 0 && s.strength <= 1))
+      throw new Error(`cultureHand: bad rock strength "${String(s.strength)}" — 0 to 1`);
+    if ((s.side !== 1 && s.side !== -1) || !(s.swell >= 0 && s.swell <= 1))
+      throw new Error(
+        `cultureHand: bad rock wake "${String(s.side)}", "${String(s.swell)}" — side 1 or -1, swell 0 to 1`,
+      );
+  } else if (!Number.isFinite(vx) || !Number.isFinite(vy) || (vx === 0 && vy === 0))
     throw new Error(
       `cultureHand: bad current flow "${String(vx)}", "${String(vy)}" — a finite, non-zero flow vector (direction is the gesture)`,
     );
@@ -150,6 +187,7 @@ export function normalizeCultureHandSpec(spec) {
   const lifeSteps = s.lifeSteps === undefined ? CULTURE_HAND_LIFE_STEPS : s.lifeSteps;
   if (!Number.isInteger(lifeSteps) || lifeSteps <= 0)
     throw new Error(`cultureHand: bad current life "${String(s.lifeSteps)}" — a positive whole number of steps`);
+  if (rock) return { x, y, vx: 0, vy: 0, strength, radius, lifeSteps, shape: 'rock', side: s.side, swell: s.swell };
   return { x, y, vx, vy, strength, radius, lifeSteps };
 }
 
@@ -168,6 +206,10 @@ export function writeCultureHandCurrent(hand, i, s) {
   hand.radius[i] = s.radius;
   hand.age[i] = 0;
   hand.life[i] = s.lifeSteps;
+  const rock = s.shape === 'rock';
+  hand.shape[i] = rock ? CULTURE_HAND_ROCK : CULTURE_HAND_GUST;
+  hand.side[i] = rock ? s.side : 0;
+  hand.swell[i] = rock ? s.swell : 0;
   if (i >= hand.count) hand.count = i + 1;
   return i;
 }
@@ -181,6 +223,28 @@ export function writeCultureHandCurrent(hand, i, s) {
 export function cultureHandDealSlot(hand) {
   for (let i = 0; i < hand.count; i++) if (!hand.active[i]) return i;
   return hand.count < hand.capacity ? hand.count : -1;
+}
+
+/** TL6.3: one rock current's push over the body table: the deflection of each body's own velocity, as a velocity delta. */
+function pushRock(bodies, hand, c) {
+  const rock = {
+    on: true,
+    d: hand.strength[c],
+    radius: hand.radius[c],
+    side: hand.side[c],
+    swell: hand.swell[c],
+  };
+  const well = { x: hand.x[c], y: hand.y[c], pulls: false }; // the dish has no pointer pull to blend with
+  const { count, alive, x, y, vx, vy } = bodies;
+  const out = { x: 0, y: 0 };
+  for (let i = 0; i < count; i++) {
+    if (!alive[i]) continue;
+    const ux = vx[i];
+    const uy = vy[i];
+    if (!pointerForce(rock, well, x[i], y[i], ux, uy, 1, ux, uy, out)) continue;
+    vx[i] += out.x;
+    vy[i] += out.y;
+  }
 }
 
 /**
@@ -200,6 +264,10 @@ export function stepCultureHandCurrents(bodies, hand) {
     hand.age[c] += 1;
     if (hand.age[c] > hand.life[c]) {
       hand.active[c] = 0;
+      continue;
+    }
+    if (hand.shape[c] === CULTURE_HAND_ROCK) {
+      if (hand.strength[c] > 0) pushRock(bodies, hand, c);
       continue;
     }
     const cvx = hand.vx[c];
@@ -242,6 +310,9 @@ const _f64 = new DataView(new ArrayBuffer(8));
  * residue are the same world. Same tables => same hash, on any device.
  * FNV-1a, the cultureFieldsHash discipline — the world hash folds this in
  * whole.
+ *
+ * TL6.3: a living rock folds its shape and wake in after the rest. A gust folds exactly what it always did, so a hand that never
+ * dealt a rock hashes as before.
  */
 export function cultureHandHash(hand) {
   let h = 0x811c9dc5;
@@ -272,6 +343,11 @@ export function cultureHandHash(hand) {
     mixFloat(hand.radius[c]);
     mixU32(hand.age[c]);
     mixU32(hand.life[c]);
+    if (hand.shape[c] !== CULTURE_HAND_GUST) {
+      mix(hand.shape[c]);
+      mix(hand.side[c] & 255);
+      mixFloat(hand.swell[c]);
+    }
   }
   return h >>> 0;
 }

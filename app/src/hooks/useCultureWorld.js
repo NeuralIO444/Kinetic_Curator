@@ -7,8 +7,14 @@ import {
   setStandingCultureWorld,
   standingCultureWorld,
   castCultureTake,
+  setCultureTrails,
+  setCultureRock,
 } from '../engine/cultureWorld.mjs';
 import { CULTURE_TAKE_SHEET } from '../engine/cultureLab.mjs';
+import { CULTURE_SWARM_WORLD_W, CULTURE_SWARM_WORLD_H } from '../engine/cultureSwarm.mjs';
+import { OBSTACLE_RADIUS, clampObstacle } from '../engine/obstacle.mjs';
+import { peekPointer } from '../engine/pointerBus.mjs';
+import { peekHandSample } from '../engine/handBus.mjs';
 import { startCultureRoom } from '../curator/cultureRoomLive.js';
 
 // CULTURE Phase 0 — the app shell's seam for the dish gate (state.cultureDish, carried by
@@ -33,13 +39,48 @@ import { startCultureRoom } from '../curator/cultureRoomLive.js';
 // The effect's body is runCultureShell, exported so the gate is pinned by a selfcheck
 // (hooks/useCultureWorld.selfcheck.mjs) — the hook only hands it the store's gate.
 
+// teamLab TL6.3 — the performer as a rock in the dish: each frame the shell hands the world the performer's place and the OBSTACLE and
+// RADIUS dials (the active layer's, TL6.2's own), and the world deals its rock currents from them (setCultureRock).
+
+/** A hand sample the tracker has not replaced for this long is a hand it stopped reporting (the handBus mirror's freshness rule). */
+export const HAND_STALE_MS = 250;
+
+/**
+ * TL6.3: the performer's place in the dish for this frame, or null. `read()` gives { dial, radius, handOn, canvasW } from the store. At a dial
+ * of 0 nothing else is read. A fresh hand outranks the pointer, as on the stage. Places map by canvas fraction onto the dish's
+ * extent, and RADIUS (canvas px) by the width, so the rock covers the same share of both.
+ */
+export function createDishRock(read) {
+  let sample = null;
+  let since = 0;
+  return (now) => {
+    const { dial, radius, handOn, canvasW } = read();
+    if (clampObstacle(dial) === 0) return null;
+    const pointer = peekPointer();
+    const hand = handOn ? peekHandSample() : null;
+    if (hand !== sample) {
+      sample = hand;
+      since = now;
+    }
+    const at = hand && hand.present && now - since < HAND_STALE_MS ? hand : pointer;
+    if (!at) return null;
+    return {
+      x: at.nx * CULTURE_SWARM_WORLD_W,
+      y: at.ny * CULTURE_SWARM_WORLD_H,
+      dial,
+      radius: ((radius ?? OBSTACLE_RADIUS) * CULTURE_SWARM_WORLD_W) / canvasW,
+    };
+  };
+}
+
 /**
  * The shell's one effect, as a pure-ish function of (gate, seed, host): gate OFF → no world, no
  * cast, no frame request, the standing world cleared; gate ON → a fresh world, cast at birth,
  * registered as standing and fed from the host's frame clock. `host` supplies
  * requestAnimationFrame / cancelAnimationFrame (the window's, in the app) and an optional
  * `onWorld(world | null)` the hook uses to keep its ref, and an optional `listen` (the bus's `on`, the
- * room bridge's subscription door — a suite hands in its own). Returns the cleanup (or undefined).
+ * room bridge's subscription door — a suite hands in its own), and an optional `rock(now)` (TL6.3: the performer's place in the
+ * dish, or null; absent = none). Returns the cleanup (or undefined).
  */
 export function runCultureShell(on, seed, host) {
   const onWorld = host.onWorld || (() => {});
@@ -57,6 +98,7 @@ export function runCultureShell(on, seed, host) {
   let raf = 0;
   let last = null;
   const tick = (now) => {
+    if (host.rock) setCultureRock(world, host.rock(now)); // TL6.3 (#2748)
     if (last !== null) advanceCultureWorld(world, Math.max(0, (now - last) / 1000));
     last = now;
     raf = host.requestAnimationFrame(tick);
@@ -86,6 +128,12 @@ export function useCultureWorld() {
         onWorld: (w) => {
           ref.current = w;
         },
+        rock: createDishRock(() => {
+          const s = useStore.getState();
+          const { obstacle, obstacleRadius } = s.layoutParams || {};
+          return { dial: obstacle, radius: obstacleRadius, handOn: s.handEnabled === true, canvasW: s.canvasW };
+        }),
+        trails: useStore.getState().layoutParams?.trails ?? 0, // read at birth: the dial's own effect below moves it after
       }),
     [on, seed],
   );

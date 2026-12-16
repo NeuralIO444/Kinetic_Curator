@@ -6,7 +6,7 @@
 //   C  the wake: downstream only, a seeded side that alternates
 //   D  the dial: lerp(attract, part, d); falloff over RADIUS; by inverse mass; still water adds nothing
 //   E  bodies carried past it part on both sides, and all of them get past
-//   F  pure, deterministic, imported by the swarm and its GPU gate alone
+//   F  pure, deterministic, imported by the swarm, its GPU gate and the dish alone
 //
 // WHAT MOVED IN TL6.2 (#2753), AND WHY. TL6.1 pinned a rock that turned the stream tangent on the way in AND on the way out, with
 // the wind as the stream. Matt ruled (2026-12-16) that the stream is the body's own velocity, so the rock parts a swarm that flocks
@@ -17,6 +17,8 @@
 //   A1  finds the engine's block by its new first line, the `!rock.on` guard; the block itself is as it was
 //   F2  names the importers (it pinned that there were none)
 // The wired swarm is pinned in particles.obstacle.selfcheck.mjs.
+// TL6.3 (#2748) moved F2 again: the dish deals the same deflection as a hand current, so its hand, world and shell import it too
+// (pinned in cultureRock.selfcheck.mjs).
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { ATTRACTOR_GAIN } from './particles.js';
@@ -359,7 +361,7 @@ ok('F1 deterministic: the same bodies, seed and steps give the same stream', () 
   assert.deepEqual(rockStream(1, 9), rockStream(1, 9));
 });
 ok(
-  'F2 pure: it imports the currents law alone, reads no clock or dice; the swarm and its GPU gate are the only importers',
+  'F2 pure: it imports the currents law alone, reads no clock or dice; the swarm, its GPU gate and the dish are the only importers',
   () => {
     const src = readFileSync(new URL('./obstacle.mjs', import.meta.url), 'utf8');
     assert.deepEqual(
@@ -372,7 +374,13 @@ ok(
       .map(String)
       .filter((f) => /\.(mjs|js|jsx)$/.test(f) && !f.endsWith('.selfcheck.mjs'))
       .filter((f) => /from '[^']*\/obstacle\.mjs'/.test(readFileSync(new URL(f.replaceAll('\\', '/'), root), 'utf8')));
-    assert.deepEqual(users.map((f) => f.replaceAll('\\', '/')).sort(), ['engine/particles.js', 'gl/gpuSwarmHost.mjs']);
+    assert.deepEqual(users.map((f) => f.replaceAll('\\', '/')).sort(), [
+      'engine/cultureHand.mjs',
+      'engine/cultureWorld.mjs',
+      'engine/particles.js',
+      'gl/gpuSwarmHost.mjs',
+      'hooks/useCultureWorld.js',
+    ]);
   },
 );
 
