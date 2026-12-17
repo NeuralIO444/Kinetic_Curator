@@ -330,6 +330,7 @@ uniform sampler2D u_tex;
 uniform vec2 u_res;
 uniform int u_cell;
 uniform float u_amount;
+uniform float u_film;   // #2794: threshold is defined on encoded tone
 in vec2 v_cuv;
 out vec4 o;
 float bayerThreshold(vec2 cellPx) {
@@ -351,6 +352,10 @@ void main() {
   vec2 cellPx = floor(v_cuv * u_res / max(1.0, float(u_cell)));
   float t = bayerThreshold(cellPx);
   vec3 straight = s.a > 0.0 ? clamp(s.rgb / s.a, 0.0, 1.0) : vec3(0.0);
+  // #2794 FILM: the screen thresholds authored (encoded) tone; the
+  // one-bit output is black/white in both spaces, so only the
+  // threshold input encodes. Off: untouched.
+  if (u_film > 0.5) straight = kc_lin2srgb(straight);
   vec3 base = floor(straight);
   vec3 q = clamp(base + vec3(greaterThan(straight - base, vec3(t))), 0.0, 1.0);
   o = vec4(mix(s.rgb, q * s.a, amt), s.a);
@@ -359,6 +364,7 @@ void main() {
 
 export const FX_DITHER_DESCRIPTOR = {
   label: 'Dither',
+  film: true,
   hint: 'Ordered Bayer dithering: tones re-cut into a one-bit dot weave — the print finish. Amount 0 is the layer untouched.',
   pad: 0,
   animated: false,
@@ -405,6 +411,7 @@ uniform sampler2D u_tex;
 uniform vec2 u_res;
 uniform int u_cell;
 uniform float u_amount;
+uniform float u_film;   // #2794: threshold is defined on encoded tone
 in vec2 v_cuv;
 out vec4 o;
 float dotThreshold(vec2 cellPx) {
@@ -421,6 +428,10 @@ void main() {
   vec2 cellPx = floor(v_cuv * u_res) / max(1.0, float(u_cell));
   float t = dotThreshold(cellPx);
   vec3 straight = s.a > 0.0 ? clamp(s.rgb / s.a, 0.0, 1.0) : vec3(0.0);
+  // #2794 FILM: the screen thresholds authored (encoded) tone; the
+  // one-bit output is black/white in both spaces, so only the
+  // threshold input encodes. Off: untouched.
+  if (u_film > 0.5) straight = kc_lin2srgb(straight);
   vec3 base = floor(straight);
   vec3 q = clamp(base + vec3(greaterThan(straight - base, vec3(t))), 0.0, 1.0);
   o = vec4(mix(s.rgb, q * s.a, amt), s.a);
@@ -429,6 +440,7 @@ void main() {
 
 export const FX_STIPPLE_DESCRIPTOR = {
   label: 'Stipple',
+  film: true,
   hint: 'Dot-screen finish: tones re-cut into round stipple dots — dot size follows the tone. Amount 0 is the layer untouched.',
   pad: 0,
   animated: false,
@@ -463,6 +475,7 @@ export const FX_STIPPLE_DESCRIPTOR = {
 // straight space, alpha untouched. Amount 0 returns the source byte-for-byte.
 export const FX_RISO_DESCRIPTOR = {
   label: 'Riso Overprint',
+  film: true,
   hint: 'Risograph finish over the whole frame: a second ink pass, misregistered by the shift detent, multiplying where the passes overlap. Amount 0 is the frame untouched.',
   pad: 0,
   animated: false,
@@ -494,6 +507,7 @@ export const FX_SOLARIZE_FS = `#version 300 es
 precision highp float;
 uniform sampler2D u_tex;
 uniform vec2 u_res;
+uniform float u_film;   // #2794: the table is sRGB-defined; convert around
 in vec2 v_cuv;
 out vec4 o;
 void main() {
@@ -502,13 +516,16 @@ void main() {
   // Applied in straight space like the SVG (posterize precedent).
   vec4 s = texture(u_tex, v_cuv);
   vec3 cs = s.a > 1e-6 ? s.rgb / s.a : vec3(0.0);
+  if (u_film > 0.5) cs = clamp(kc_lin2srgb(cs), 0.0, 1.0);
   vec3 q = clamp(1.0 - abs(cs * 2.0 - 1.0), 0.0, 1.0);
+  if (u_film > 0.5) q = kc_srgb2lin(q);
   o = vec4(q * s.a, s.a);
 }
 `;
 
 export const FX_SOLARIZE_DESCRIPTOR = {
   label: 'Solarize',
+  film: true,
   hint: 'Fold the tonal curve: mid-tones push bright, shadows and highlights stay dark. Psych-poster look.',
   pad: 0,
   animated: false,
@@ -879,6 +896,7 @@ uniform sampler2D u_tex;
 uniform vec2 u_res; // declared for the template contract; a pure colour op does not need it
 uniform float u_amount;
 uniform float u_lift;
+uniform float u_film;   // #2794: veil + luma are authored in encoded space
 in vec2 v_cuv;
 out vec4 o;
 void main() {
@@ -889,8 +907,9 @@ void main() {
     // go furthest (the veil is weaker on bright pixels), so depth reads as
     // distance. Single tap, pure ALU.
     vec3 s = c.rgb / c.a;
-    float l = dot(s, vec3(0.2126, 0.7152, 0.0722));
+    float l = dot(u_film > 0.5 ? kc_lin2srgb(clamp(s, 0.0, 1.0)) : s, vec3(0.2126, 0.7152, 0.0722));
     float veil = mix(0.35, 0.95, clamp(u_lift, 0.0, 1.0));
+    if (u_film > 0.5) veil = kc_srgb2lin(veil);
     float k = clamp(u_amount, 0.0, 1.0) * (1.0 - 0.5 * l);
     o = vec4(mix(s, vec3(veil), k) * c.a, c.a);
   }
@@ -899,6 +918,7 @@ void main() {
 
 export const FX_HAZE_DESCRIPTOR = {
   label: 'Haze',
+  film: true,
   hint: 'A veil of mist over the plate: shadows lift and colour drains toward the veil. Amount 0 is the layer untouched.',
   pad: 0,
   animated: false,
@@ -933,6 +953,7 @@ uniform vec2 u_res;
 uniform float u_hue;
 uniform float u_chroma;
 uniform float u_lift;
+uniform float u_film;   // #2794: buffer already linear — skip the decode/encode pair
 in vec2 v_cuv;
 out vec4 o;
 void main() {
@@ -945,7 +966,7 @@ void main() {
   // alpha, so un-premultiply before the colour math and restore after, or a
   // graded edge pixel darkens against its own alpha.
   float a = max(src.a, 1e-5);
-  vec3 lin = kc_srgb2lin(src.rgb / a);
+  vec3 lin = u_film > 0.5 ? src.rgb / a : kc_srgb2lin(src.rgb / a);
   vec3 lch = kc_oklab2oklch(kc_lin2oklab(lin));
   lch.x = clamp(lch.x * u_lift, 0.0, 1.0);
   lch.y = max(lch.y * u_chroma, 0.0);
@@ -953,13 +974,16 @@ void main() {
   vec3 outLin = kc_oklab2lin(kc_oklch2oklab(lch));
   // Out-of-gamut hues land outside [0,1]; clamp in LINEAR light so the
   // channel that clipped does not drag the others through the sRGB curve.
-  vec3 rgb = kc_lin2srgb(clamp(outLin, 0.0, 1.0));
+  // Under FILM the chain stays linear (HDR survives the grade; the
+  // resolve curve owns the roll-off). Off: the pre-FILM encode.
+  vec3 rgb = u_film > 0.5 ? max(outLin, vec3(0.0)) : kc_lin2srgb(clamp(outLin, 0.0, 1.0));
   o = vec4(rgb * src.a, src.a);
 }
 `;
 
 export const FX_GRADE_DESCRIPTOR = {
   label: 'Grade',
+  film: true,
   hint: 'Colour grade in OKLCH: hue travels without losing brightness. Defaults are identity.',
   pad: 0,
   animated: false,
@@ -1022,6 +1046,7 @@ uniform vec4 u_shadows;
 uniform vec4 u_midtones;
 uniform vec4 u_highlights;
 uniform vec4 u_white_point;
+uniform float u_film;   // #2794: tone + stops are authored in encoded space
 in vec2 v_cuv;
 out vec4 o;
 void main() {
@@ -1029,7 +1054,7 @@ void main() {
   o = c; // strength 0 returns the source byte-for-byte
   if (u_strength > 0.0 && c.a > 1e-6) {
     vec3 s = clamp(c.rgb / c.a, 0.0, 1.0);
-    float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+    float lum = dot(u_film > 0.5 ? kc_lin2srgb(s) : s, vec3(0.2126, 0.7152, 0.0722));
     vec3 stops[5];
     stops[0] = u_black_point.rgb;
     stops[1] = u_shadows.rgb;
@@ -1041,6 +1066,7 @@ void main() {
       float w = clamp(1.0 - abs(lum - float(i) * 0.25) * 4.0, 0.0, 1.0);
       mapped += stops[i] * w;
     }
+    if (u_film > 0.5) mapped = kc_srgb2lin(mapped);
     o = vec4(mix(s, mapped, clamp(u_strength, 0.0, 1.0)) * c.a, c.a);
   }
 }
@@ -1048,6 +1074,7 @@ void main() {
 
 export const FX_GRADIENT_MAP_DESCRIPTOR = {
   label: 'Gradient Map',
+  film: true,
   hint: 'Re-colors the stage by its own luminance through the standing Look’s gradient: shadows, midtones and highlights take the gradient’s colours. Strength is the guard — on flat material a full map goes extreme fast.',
   pad: 0,
   animated: false,

@@ -227,6 +227,18 @@ export const HELP_TOPICS = [
     text: 'The resolve exposure, in stops: half-stop detents from −2 to +2 EV, applied before the filmic curve — photoreal light over a graphic picture. 0 EV is gain exactly 1: the frame as it always resolved. A per-machine display preference, never project content; it rides the live canvas and exports alike.',
   },
   {
+    id: 'output-film',
+    group: 'Pipeline',
+    title: 'film',
+    text: 'FILM renders the scene in linear light through a filmic curve that holds hue and chroma — saturated colour rolls off like film instead of clipping to white. A property of the scene: it saves with the project, rides recipe links, and a take replays under the law it was recorded with. Off is the frame exactly as it always resolved.',
+  },
+  {
+    id: 'output-dither',
+    group: 'Pipeline',
+    title: 'dither',
+    text: 'DITHER picks how the resolve breaks its last bit. BAYER is the classic 4×4 ordered matrix — in slow dark gradients its grid can show as a faint cross-hatch. STBN dithers with a spatiotemporal blue-noise mask instead: the pattern has no grid, and it steps with the frame, so fades shimmer like grain instead of crawling. FILM always resolves with STBN. A property of the scene: it saves with the project, rides recipe links, and a take replays with the dither it was recorded under.',
+  },
+  {
     id: 'output-taste',
     group: 'Pipeline',
     title: 'taste',

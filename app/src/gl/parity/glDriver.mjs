@@ -247,18 +247,20 @@ function b64Pieces(buf) {
   return pieces;
 }
 
-function getAtlas(combos, regionAssets = null) {
+function getAtlas(combos, regionAssets = null, linearMips = false) {
   // #1433: the cache key carries the region-cell demand — the same
   // combos rendered with and without region assignments need different
   // atlases (region cells exist only for assets the contract expands).
+  // #2794: FILM scenes filter mips in linear light — a different chain,
+  // so the flag rides the cache key too.
   const regionKey = regionAssets === null ? '*' : [...regionAssets].sort().join(',');
-  const key = `${regionKey}#${combos
+  const key = `${regionKey}#${linearMips ? 'film#' : ''}${combos
     .map((c) => comboKey(c.asset, c.ink, c.accent))
     .sort()
     .join('|')}`;
   let a = atlasCache.get(key);
   if (!a) {
-    a = bakeAtlas(combos, { regionAssets });
+    a = bakeAtlas(combos, { regionAssets, linearMips });
     atlasCache.set(key, a);
   }
   return a;
@@ -293,7 +295,7 @@ export function buildRenderPayload(
       for (const id of contract.fieldBody.vocab) combos.push({ asset: id, ink: contract.world.ink, accent: fbInk });
     }
   }
-  const atlas = getAtlas(combos, regionAssetsFor(contract));
+  const atlas = getAtlas(combos, regionAssetsFor(contract), !!contract.film);
   const cells = {};
   for (const [k, v] of atlas.cells)
     cells[k] = { u0: v.u0, v0: v.v0, u1: v.u1, v1: v.v1, ...(v.geo ? { geo: v.geo } : {}) }; // #1433: region geometry rides through
@@ -368,6 +370,7 @@ export async function renderAccumViaGL(
     stats = false, // #1807: forwarded to renderAccumSequence
     wet = null, // #1815: the warmed field (wetExportPayload form), forwarded to renderAccumSequence
     ribbon = false, // TL4.2 (#2743): the ACCUM ribbon trail mode, forwarded to renderAccumSequence
+    resolveOpts = null, // #2795: the resolve-options seam (ditherMode/frame), forwarded to the harness
   } = {},
 ) {
   if (!frameContracts.length) throw new Error('[gl] renderAccumViaGL: no frame contracts');
@@ -386,7 +389,11 @@ export async function renderAccumViaGL(
   }
   const regionAssets = new Set();
   for (const contract of frameContracts) for (const id of regionAssetsFor(contract)) regionAssets.add(id);
-  const atlas = getAtlas(combos, regionAssets);
+  const atlas = getAtlas(
+    combos,
+    regionAssets,
+    frameContracts.some((c) => !!c.film),
+  );
   const cells = {};
   for (const [k, v] of atlas.cells)
     cells[k] = { u0: v.u0, v0: v.v0, u1: v.u1, v1: v.v1, ...(v.geo ? { geo: v.geo } : {}) }; // #1433: region geometry rides through
@@ -411,6 +418,7 @@ export async function renderAccumViaGL(
     stats, // #1807: forwarded to renderAccumSequence (buffer statistics)
     wet, // #1815: forwarded to renderAccumSequence (warmed field, held)
     ribbon, // TL4.2 (#2743): forwarded to renderAccumSequence
+    resolveOpts, // #2795: the harness applies it around the sequence's resolve
     cells,
     atlasB64: b64Pieces(atlas.pixels),
     atlasW: atlas.width,
@@ -467,6 +475,7 @@ export async function renderViaGL(contract, opts = {}) {
   // #1806: opts.rawResolve renders in data space (raw premultiplied
   // clamp, no ACES/dither) for pixel-math proofs; see glHarness.html.
   if (opts.rawResolve) payload.rawResolve = true;
+  if (opts.resolveOpts) payload.resolveOpts = opts.resolveOpts; // #2795: the resolve-options seam (ditherMode/frame), see glHarness.html
   const res = await evaluateChunked(page, '__kcRender', payload);
   return { pixels: Buffer.from(res.pixelsB64, 'base64'), width: res.width, height: res.height };
 }
@@ -485,6 +494,7 @@ export async function renderAccumInputViaGL(contract, layerIds, opts = {}) {
   const page = await ensurePage();
   const payload = { ...buildRenderPayload(contract, opts), layerIds: [...(layerIds || [])] };
   if (opts.rawResolve) payload.rawResolve = true; // #1806: data-space proof renders (see renderViaGL)
+  if (opts.resolveOpts) payload.resolveOpts = opts.resolveOpts; // #2795: the resolve-options seam (see renderViaGL)
   const res = await evaluateChunked(page, '__kcAccumInput', payload);
   return { pixels: Buffer.from(res.pixelsB64, 'base64'), width: res.width, height: res.height };
 }
@@ -505,7 +515,9 @@ export async function renderAccumInputViaGL(contract, layerIds, opts = {}) {
  */
 export async function renderExportViaGL(contract, opts = {}) {
   const page = await ensurePage();
-  const { width, height, chunks } = await evaluateChunked(page, '__kcExportBegin', buildRenderPayload(contract, opts));
+  const payload = buildRenderPayload(contract, opts);
+  if (opts.resolveOpts) payload.resolveOpts = opts.resolveOpts; // #2795: the resolve-options seam (see renderViaGL)
+  const { width, height, chunks } = await evaluateChunked(page, '__kcExportBegin', payload);
   try {
     const parts = new Array(chunks);
     for (let i = 0; i < chunks; i++) {

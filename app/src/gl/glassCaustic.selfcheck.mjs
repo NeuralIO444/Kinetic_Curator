@@ -64,7 +64,12 @@ test('unlit path is byte-identical: no caustic evaluation outside the sun block'
   assert.ok(!head.includes('spec *= mix(1.0,'), 'no caustic gate before the sun block');
   // The kc_vnoise *definition* lives in the injected chunk preamble — that is
   // dead code until called, and the unlit branch never calls it.
-  assert.ok(QUAD_FS.includes('o.rgb = min(o.rgb * v_light, vec3(o.a));'), 'the unlit else-branch is untouched');
+  // #2794 re-pin: the alpha cap is gated on u_film (linear HDR specular may pass alpha
+  // under FILM); FILM-off the unlit else-branch runs the identical multiply + min().
+  assert.ok(
+    QUAD_FS.includes('o.rgb = o.rgb * v_light;\n      if (u_film < 0.5) o.rgb = min(o.rgb, vec3(o.a));'),
+    'the unlit else-branch is untouched with FILM off',
+  );
 });
 
 test('per-instance seed offsets the field so bodies do not share a pattern', () => {

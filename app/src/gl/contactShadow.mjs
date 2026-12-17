@@ -30,6 +30,9 @@ export const SHADOW_MAX_OPACITY = 0.8;
 
 const clamp01 = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
 
+import { srgb2lin3 } from './filmCurve.mjs'; // #2794 FILM: shadow colour decodes at upload
+import { injectCommon } from './effects/chunks.mjs'; // #2794: kc_lin2srgb for the matte luma
+
 /** sRGB relative luminance of a #rrggbb hex (0..1), or NaN when it is not a hex colour. */
 export function hexLuminance(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex ?? '').trim());
@@ -98,7 +101,7 @@ const W_GLSL = `float[9](${WEIGHTS.map((v) => v.toFixed(8)).join(', ')})`;
 
 // The renderer's FULL_VS (shaders.mjs) gives v_cuv in [0, 1]; texture y runs bottom-up, scene y top-down.
 
-export const SHADOW_SILHOUETTE_FS = `#version 300 es
+const SHADOW_SILHOUETTE_FS_SRC = `#version 300 es
 precision highp float;
 uniform sampler2D u_src;      // the layer's composited marks (premultiplied), full size, NEAREST
 uniform sampler2D u_mask;     // the layer's matte, full size (bound even when off)
@@ -108,6 +111,7 @@ uniform float u_maskInvert;
 uniform vec2 u_scene;         // scene units (W, H)
 uniform vec4 u_sun;           // x, y, height (scene units), w = on
 uniform vec3 u_throw;         // x = lift, y = max offset, z unused
+uniform float u_film;         // #2794: matte target holds linear light
 in vec2 v_cuv;
 out vec4 o;
 // the matte exactly as COMPOSITE_FS reads it (shaders.mjs: sLum of the un-premultiplied colour, or alpha)
@@ -115,7 +119,11 @@ float sLum(vec3 c) { return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; }
 float matte(ivec2 p) {
   if (u_maskOn < 0.5) return 1.0;
   vec4 M = texelFetch(u_mask, p, 0);
-  float v = u_maskMode == 1 ? (M.a > 1e-6 ? sLum(M.rgb / M.a) : 0.0) : M.a;
+  // #2794: matte luma is defined on encoded colour (COMPOSITE_FS law);
+  // under FILM the mask target is linear, so encode before sLum.
+  float v = u_maskMode == 1
+    ? (M.a > 1e-6 ? sLum(u_film > 0.5 ? kc_lin2srgb(clamp(M.rgb / M.a, 0.0, 1.0)) : M.rgb / M.a) : 0.0)
+    : M.a;
   return u_maskInvert > 0.5 ? 1.0 - v : v;
 }
 void main() {
@@ -138,6 +146,9 @@ void main() {
   }
   o = vec4(a * 0.25, 0.0, 0.0, 1.0);
 }`;
+
+// #2794: kc_ chunks for the FILM matte encode; film off never calls in.
+export const SHADOW_SILHOUETTE_FS = injectCommon(SHADOW_SILHOUETTE_FS_SRC);
 
 export const SHADOW_BLUR_FS = `#version 300 es
 precision highp float;
@@ -173,7 +184,7 @@ export const CONTACT_SHADOW_PROGRAMS = [
     name: 'contact-shadow/silhouette',
     fs: SHADOW_SILHOUETTE_FS,
     fsFile: 'contactShadow.mjs:SHADOW_SILHOUETTE_FS',
-    uniforms: ['u_src', 'u_mask', 'u_maskOn', 'u_maskMode', 'u_maskInvert', 'u_scene', 'u_sun', 'u_throw'],
+    uniforms: ['u_src', 'u_mask', 'u_maskOn', 'u_maskMode', 'u_maskInvert', 'u_scene', 'u_sun', 'u_throw', 'u_film'],
   },
   {
     key: 'blur',
@@ -270,7 +281,7 @@ export function createContactShadow(gl, { buildProgram, drawFullscreen, bindTex 
    * srcTex: the layer's marks (full size). mask: the layer's matte or null. shadow: the contract's
    * { amount, color }. sun: the contract's light or null. opacity: the layer's group opacity.
    */
-  function apply({ srcTex, mask, dstRead, dstWrite, shadow, sun, opacity, sceneW, sceneH, w, h }) {
+  function apply({ srcTex, mask, dstRead, dstWrite, shadow, sun, opacity, sceneW, sceneH, w, h, film = false }) {
     const H = ensureHalf(w, h);
     // 1. silhouette
     pass(progs.silhouette, H.a);
@@ -284,6 +295,7 @@ export function createContactShadow(gl, { buildProgram, drawFullscreen, bindTex 
     const on = sun && Number(sun.height) > 0;
     gl.uniform4f(s.u_sun, on ? Number(sun.x) : 0, on ? Number(sun.y) : 0, on ? Number(sun.height) : 1, on ? 1 : 0);
     gl.uniform3f(s.u_throw, SHADOW_LIFT, SHADOW_MAX_OFFSET, 0);
+    gl.uniform1f(s.u_film, film ? 1 : 0);
     drawFullscreen(progs.silhouette);
     // 2–3. blur x, then y (one tap step = sigma/2, in half-size uv)
     const stepX = SHADOW_SOFT / sceneW / 2; // sigma / 2, in uv (the same at any buffer size)
@@ -298,7 +310,8 @@ export function createContactShadow(gl, { buildProgram, drawFullscreen, bindTex 
     drawFullscreen(progs.blur);
     // 4. lay down over the running composite
     pass(progs.lay, dstWrite);
-    const c = hexRgb01(shadow.color);
+    const cRaw = hexRgb01(shadow.color);
+    const c = film ? srgb2lin3(cRaw) : cRaw; // #2794: shadow colour in linear light
     gl.uniform1i(U.lay.u_shadow, bindTex(0, H.a.tex));
     gl.uniform1i(U.lay.u_dst, bindTex(1, dstRead.tex));
     gl.uniform3f(U.lay.u_color, c[0], c[1], c[2]);

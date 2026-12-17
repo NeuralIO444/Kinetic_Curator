@@ -22,6 +22,7 @@ export const UNIFORMS = {
   u_res: { kind: 'vec2' }, // not declared by EFFECT_FS (null location → skipped)
   u_clip: { kind: 'vec4' },
   u_clipOn: { kind: 'float' },
+  u_film: { kind: 'float' }, // #2794: linear-buffer flag for EFFECT_FS convert-arounds
 };
 
 /** One 1080p RGBA16F write target of transient working set. */

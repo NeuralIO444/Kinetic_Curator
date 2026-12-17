@@ -19,6 +19,7 @@
 // the layer: the pass never runs and the frame is exactly what it was.
 
 import { hexRgb01 } from './contactShadow.mjs';
+import { srgb2lin3 } from './filmCurve.mjs'; // #2794 FILM: pair tints decode at upload
 
 /**
  * The finish's uniform-array size. Must equal COALESCE_MAX_FIELDS in
@@ -129,7 +130,7 @@ export function createCoalesceFinish(gl, { buildProgram, drawFullscreen, bindTex
    * the owned target, returns it (the caller composites from its tex).
    * fields: the contract's [{ x, y, r, f, tint }] in scene units.
    */
-  function apply({ srcTex, fields, sceneW, sceneH, w, h }) {
+  function apply({ srcTex, fields, sceneW, sceneH, w, h, film = false }) {
     const T = ensureOut(w, h);
     const n = Math.min(fields.length, COALESCE_MAX_FIELDS);
     fieldBuf.fill(0);
@@ -140,7 +141,8 @@ export function createCoalesceFinish(gl, { buildProgram, drawFullscreen, bindTex
       fieldBuf[k * 4 + 1] = f.y;
       fieldBuf[k * 4 + 2] = f.r;
       fieldBuf[k * 4 + 3] = f.f;
-      const c = hexRgb01(f.tint);
+      const cRaw = hexRgb01(f.tint);
+      const c = film ? srgb2lin3(cRaw) : cRaw; // #2794: membrane tint in linear light
       colorBuf[k * 3] = c[0];
       colorBuf[k * 3 + 1] = c[1];
       colorBuf[k * 3 + 2] = c[2];

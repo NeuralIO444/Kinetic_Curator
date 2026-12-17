@@ -440,7 +440,9 @@ ok('noise comes from the shared chunk library — never reimplemented', () => {
   assert.deepEqual(used.displace.sort(), ['kc_fbm']);
   assert.deepEqual(used.tear.sort(), ['kc_vnoise']);
   assert.deepEqual(used.scanlines.sort(), ['kc_fbm']);
-  assert.deepEqual(used.solarize, []);
+  // #2794 FILM: solarize's table is sRGB-defined, so it converts around
+  // via the shared chunks when the chain buffer is linear.
+  assert.deepEqual(used.solarize.sort(), ['kc_lin2srgb', 'kc_srgb2lin']);
   assert.deepEqual(used.edge, []);
   for (const [kind, def] of FX_SHADER_EFFECTS) {
     const local = /float\s+kc_\w+\s*\(|vec2\s+kc_\w+\s*\(/.test(def.fs);

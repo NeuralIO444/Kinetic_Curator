@@ -2101,6 +2101,8 @@
             "checkpoints",
             "checkpoints.frame",
             "checkpoints.hash",
+            "dither",
+            "film",
             "format",
             "frames",
             "initialState",

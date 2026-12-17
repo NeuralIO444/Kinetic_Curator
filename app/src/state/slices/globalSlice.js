@@ -548,6 +548,26 @@ export const createGlobalSlice = (set, get) => ({
     }),
   cultureDish: false, // CULTURE Phase 0 — the dish gate: on, the shell runs the CULTURE world behind the gate (default off = the stage exactly as before; engine/cultureWorld.mjs)
   setCultureDish: (on) => set({ cultureDish: !!on }),
+  film: false, // #2794 FILM — linear light + filmic curve (default off = every golden, take and still exactly as before). Scene class, so it rides a recipe
+  // One undo step (a scene entry, like setCastOn); flipping to the value it already has is a no-op. No argument = toggle.
+  setFilm: (on) =>
+    set((state) => {
+      if (on !== undefined && on !== null && typeof on !== 'boolean') return {};
+      const next = typeof on === 'boolean' ? on : state.film !== true;
+      if (next === (state.film === true)) return {};
+      return { ...pushSceneUndo(state), film: next };
+    }),
+  dither: 'bayer', // #2795 — the resolve's dither: 'bayer' (the 4x4 ordered matrix, default = every golden byte-identical) or 'stbn' (the spatiotemporal blue-noise TPDF). Scene class, so it rides a recipe. FILM on selects 'stbn' at the resolve regardless (resolveFs/renderer)
+  // One undo step (a scene entry, like setFilm); setting the mode it already has is a no-op.
+  // No argument (or null) = flip; any other value is a hostile payload and is ignored, like setFilm.
+  setDither: (mode) =>
+    set((state) => {
+      const cur = state.dither === 'stbn' ? 'stbn' : 'bayer';
+      if (mode !== undefined && mode !== null && mode !== 'stbn' && mode !== 'bayer') return {};
+      const next = mode === 'stbn' || mode === 'bayer' ? mode : cur === 'stbn' ? 'bayer' : 'stbn';
+      if (next === cur) return {};
+      return { ...pushSceneUndo(state), dither: next };
+    }),
   constructRecords: [], // #2108 — construct records (recipes); their tiles are drawn from them, never saved
   gaitRecords: [], // #2328 — gait records (kc-gait/1); assigned only by a test until M3
   /** #2329 (gait M3) — { target: { gaitId, by, locked } }: the gait each construct wears now. Session-only (not in the

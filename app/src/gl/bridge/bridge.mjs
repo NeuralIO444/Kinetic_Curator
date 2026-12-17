@@ -98,6 +98,11 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
     H = height,
     DPR = dpr;
   let lost = false;
+  // #2794 FILM: 1 while the chain buffers hold linear light. The
+  // renderer sets it from the scene contract each frame; template
+  // effects that declare `film: true` and the builtin EFFECT_FS read
+  // it as u_film. Default 0 = the pre-FILM encoded pipeline.
+  let film = 0;
 
   // Program defs survive context loss (sources needed to recompile);
   // live handles are dropped and rebuilt.
@@ -417,6 +422,7 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
                 u_p: pass.params(step.params || {}, { width: wTarget.w, height: wTarget.h }),
                 u_texel: [1 / wTarget.w, 1 / wTarget.h],
                 u_res: [wTarget.w, wTarget.h],
+                u_film: film,
                 ...(clip ? { u_clip: clip, u_clipOn: 1 } : { u_clipOn: 0 }),
               };
         uploadUniforms(rec, progDef, values, cache);
@@ -531,6 +537,12 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
     stats: () => ({ ...stats }),
     get lost() {
       return lost;
+    },
+    get film() {
+      return film;
+    },
+    set film(v) {
+      film = v ? 1 : 0;
     },
     dispose,
   };
