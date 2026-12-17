@@ -1,30 +1,38 @@
 # teamLab TL8.1 (#2755): stillness grows, the pure lean
 
-Branch `agent2/2755-stillness-lean`, stacked on 6a86461 (TL7.2). No PR, no merge. Builder: agent2 (Opus 5.5); QA must be a different model. Read on 2026-12-16: the issue body, its one comment (the three grill rulings) and spec §11.
+Branch `agent2/2755-stillness-lean`, stacked on 6a86461 (TL7.2). Pushed, no PR, no merge. Builder: agent2 (Opus 5.5); QA must be a different model. Read on 2026-12-16: the issue body, its comments (the three grill rulings, then the three rulings on the first handoff) and spec §11.
 
 **Nothing is wired, so nothing on stage changes.** TL8.2 (#2756) performs it.
 
-**How the stop rule was read.** The done-when is met without reaching the resolver, as in TL6.1 and TL7.1, so the pure module is built and committed. Reaching the resolver does need `liveLoop.mjs` and `liveResolve.mjs`. Those edits were not made; the exact lines are below. If you meant report only, drop the code commit and keep this one.
+**How the stop rule was read.** The done-when is met without reaching the resolver, as in TL6.1 and TL7.1, so the pure module is built and committed. Reaching the resolver does need `liveLoop.mjs` and `liveResolve.mjs`. Those edits were not made; the exact lines are below.
 
-## Needs a ruling before TL8.2
+## Rulings since the first handoff (Matt, 2026-12-16, on #2755)
 
-1. **The regrow lean reaches almost nobody.** A touched citizen is back after 8 beats, which is 4 s at 120 BPM. The idle window is 8 s, so every slot has regrown before the lean begins.
+1. **The regrow lean has its own short window: applied.** It starts 1 s into stillness and is full by 3 s. Before this it opened at 8 s, after nearly every slot had already regrown. Density keeps its 8 s window and 30 s ramp: compared with the first commit over ten minutes of mixed input, its value is the same on all 36,000 frames.
 
-| what                | 60 BPM         | 80 BPM | 100 BPM | 120 BPM |
-| ------------------- | -------------- | ------ | ------- | ------- |
-| touched, stands in  | 8 s            | 6 s    | 4.8 s   | 4 s     |
-| withered, stands in | 14 s → 13.96 s | 10.5 s | 8.4 s   | 7 s     |
+| stands again after  | 60 BPM    | 80 BPM    | 100 BPM   | 120 BPM   |
+| ------------------- | --------- | --------- | --------- | --------- |
+| touched, no lean    | 8 s       | 6 s       | 4.8 s     | 4 s       |
+| touched, with lean  | **6.1 s** | **4.7 s** | **3.9 s** | **3.3 s** |
+| withered, no lean   | 14 s      | 10.5 s    | 8.4 s     | 7 s       |
+| withered, with lean | **12 s**  | **9 s**   | **7.2 s** | **6 s**   |
 
-One number means the lean changed nothing. **Recommended:** give the regrow lean its own short window (about 1 s, full by 3 s) and keep 8 s for density. The ruling says both start past the idle window, so this was not done.
+One thing had to follow: regrow now eases out over 1 s, not 2 s. At 2 s it would still have been falling when its own window opened again.
 
-2. **On a layout of marks, stillness grows nothing by itself.** Your TL7.2 ruling is that marks only fade, never get added. So there it can only give back what a cool season thinned. Swarms do fill: 120 bodies become 135. **Recommended:** accept it for TL8.2.
+2. **Marks grow too, by filling reserved vacancies: for TL8.2, not built here.**
+   - Layouts hold a share of their slots empty.
+   - When a density lean rises (stillness, or the season's warm half), new marks grow into those empty slots in place, from scale 0, by the TL3.2 lifecycle.
+   - Standing marks never move: no re-layout, no jumps, no edge creep.
+   - Density down still only fades. This replaces TL7.2's fade-only rule for marks.
+   - The reservation is layout-level work, in TL8.2's build or in its own slice if it grows.
+   - The resolver lines below stand as written, per the ruling. They carry the lean; they do not reserve or fill a vacancy. Until that exists, `composedSeason` only gives marks back what a cool season thinned.
 
 ## What was built
 
 `app/src/engine/stillness.mjs`, pure.
 
-- **Full stillness (ruling 1).** It runs its own `dishLifePhase` clock. Any of these restarts it: a bus touch (pointer, key, MIDI, pen-down hand), a held press, a moving hand with the pen up, a deal, a roll.
-- **The ramp (ruling 2).** Zero at 8 s, then both leans rise together for 30 s to their caps: regrow +50 %, density +12 %. After an action they ease out over 2 s, only ever falling, so no body pops.
+- **Full stillness (ruling 1).** It runs its own `dishLifePhase` clocks, one per lean. Any of these restarts both: a bus touch (pointer, key, MIDI, pen-down hand), a held press, a moving hand with the pen up, a deal, a roll.
+- **The ramps (ruling 2, as amended).** Regrow: zero at 1 s, +50 % by 3 s. Density: zero at 8 s, +12 % after 30 s more. After an action they ease out (regrow 1 s, density 2 s), only ever falling, so no body pops.
 - **Composing (ruling 3).** Season and stillness density add. Each keeps its own cap; the sum is not held at either. The cast range or governor cap is the one ceiling. A locked count holds both off.
 - **Movement.** A moving hand names the line it travelled. Citizens within reach of it are cut to `wither`, the slow decay of TL3.1's record. A still or trembling hand withers nothing.
 
@@ -119,7 +127,7 @@ const safeParticles = composedParticles(askedParticles, {
 });
 ```
 
-Line 1904, replaced. Why: marks read the composed thinning here.
+Line 1904, replaced. Why: marks read the composed density here.
 
 ```js
           season: composedSeason(input.season, input.stillness), // TL8.2 (#2756)
@@ -131,19 +139,18 @@ Outside the fence, TL8.2 also needs a small `engine/stillnessInput.mjs` (store f
 
 ## Suites
 
-- `stillness` 36 checks. 28 deliberate breaks, all caught; the first run missed one, and A2 was tightened.
-- 267 related suites pass, 0 fail: every suite that names the lifecycle, DISH LIFE, season, obstacle, motion-law, resolver, loop or take modules, plus every `scripts/*.selfcheck.mjs`. The rest of the manifest (990 in all) was not run.
+- `stillness` 38 checks, rerun after the regrow change. 36 deliberate breaks, all caught.
+- 267 related suites passed, 0 failed, on the first commit: every suite that names the lifecycle, DISH LIFE, season, obstacle, motion-law, resolver, loop or take modules, plus every `scripts/*.selfcheck.mjs`. The rest of the manifest (990 in all) was not run. After the regrow change, 18 were rerun and pass: the stillness, lifecycle, season, obstacle and DISH LIFE suites and the generated-manifest checks.
 - Lint 0 errors, the 11 baseline warnings. `format:check` clean. Build green.
 - `liveLoop.mjs`, `liveResolve.mjs`, `particles.js`: zero diff.
 
 ## Choices for Matt
 
 1. **Lean amounts:** regrow +50 %, density +12 % (the season's own amount).
-2. **Idle window:** 8 s, DISH LIFE's value.
-3. **Ramp:** 30 s from the window to full.
-4. **Release:** 2 s. The count restarts at once; only the fall is eased.
-5. **Wither reach:** 120 px either side of the hand's path, the rock's RADIUS default. In the scratch run one 400 px sweep took a grid to 84 % ink, whole again 7 s later.
-6. **Does a mouse hover count as the hand?** Yes by default, because it is the recorded pointer. It could be the camera hand only.
-7. **Tremor:** under 12 px of travel is still.
-8. **Audio is not an action.** If it were, loud music would hold the lean off all night. DISH LIFE still counts it.
-9. **A persona's own deal also resets the count,** because the store does not say who dealt. TL7.2 has the same limit.
+2. **Windows and ramps:** ruled. Regrow 1 s to 3 s; density 8 s, then 30 s.
+3. **Release:** density 2 s, regrow 1 s. The counts restart at once; only the fall is eased.
+4. **Wither reach:** 120 px either side of the hand's path, the rock's RADIUS default. In the scratch run one 400 px sweep took a grid to 84 % ink, whole again about 6 s after the sweep.
+5. **Does a mouse hover count as the hand?** Yes by default, because it is the recorded pointer. It could be the camera hand only.
+6. **Tremor:** under 12 px of travel is still. So a hand drifting slower than about 12 px a second lets some regrow lean in; density stays at 0 until the drift falls under about 1.5 px a second.
+7. **Audio is not an action.** If it were, loud music would hold the lean off all night. DISH LIFE still counts it.
+8. **A persona's own deal also resets the count,** because the store does not say who dealt. TL7.2 has the same limit.

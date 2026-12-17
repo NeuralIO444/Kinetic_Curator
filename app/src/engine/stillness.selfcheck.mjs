@@ -3,7 +3,7 @@
 //
 //   A  LIFECYCLE off is zero, exactly, and forgets
 //   B  full stillness: every recorded action restarts the clock; the room's audio and a tremor do not
-//   C  the ramp: nothing at the window, rises to the caps and no further, never steps, eases out
+//   C  the ramps: density from 8 s over 30 s, regrow from 1 s full by 3 s; to the caps and no further, never a step, eased out
 //   D  deterministic from recorded inputs, whatever the frame rate; the stamp is the whole record
 //   E  the shared proof: season and stillness add, and the cast and governor caps are the one ceiling
 //   F  the regrow lean on the lifecycle record: freed slots only, bounded, rate 1 bit for bit
@@ -14,6 +14,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import {
   HAND_STILL_PX,
   NO_STILLNESS,
+  REGROW_IDLE_MS,
+  REGROW_RAMP_MS,
   STILL_CAPS,
   STILL_RAMP_MS,
   STILL_RELEASE_MS,
@@ -62,6 +64,7 @@ const play = (st, from, to, at = () => ({}), step = STEP, each = () => {}) => {
   return out;
 };
 const density = (out) => out.stillness?.density ?? 0;
+const regrow = (out) => out.stillness?.regrow ?? 0;
 
 // ── A ──
 ok('A1 LIFECYCLE off: one frozen empty object, whatever else arrives, so the input gains no key', () => {
@@ -80,9 +83,11 @@ ok('A2 switching off at full lean is zero on that frame, and on again starts a n
   assert.equal(density(play(st, 0, FULL)), STILL_CAPS.density);
   assert.deepEqual(st.input({ lifecycle: false, loopMs: FULL + 16 }), {});
   const on = FULL + 5 * IDLE_MS;
-  play(st, on, on + IDLE_MS - STEP, undefined, STEP, (t, o) =>
-    assert.deepEqual(o, {}, `${t}: the time spent off is not stillness, and the old lean does not come back`),
-  );
+  play(st, on, on + IDLE_MS - STEP, undefined, STEP, (t, o) => {
+    const why = `${t}: the time spent off is not stillness, and the old lean does not come back`;
+    if (t < on + REGROW_IDLE_MS) assert.deepEqual(o, {}, why);
+    assert.equal(density(o), 0, why);
+  });
   assert.ok(density(play(st, on + IDLE_MS, on + FULL)) > 0);
 });
 ok('A3 no lean: every count, season and rate comes back as it went in', () => {
@@ -108,26 +113,32 @@ const ACTIONS = {
   'a hand coming in': (t, t0) => ({ hand: t >= t0 ? { x: 100, y: 100 } : null }),
 };
 for (const [name, act] of Object.entries(ACTIONS))
-  ok(`B1 ${name} restarts the count, and alone ends a standing lean`, () => {
-    const t0 = 420 * STEP; // 7 s: inside the window
-    const st = createStillness();
-    let first = null;
-    play(
-      st,
-      0,
-      t0 + IDLE_MS + 2000,
-      (t) => act(t, t0),
-      STEP,
-      (t, o) => {
-        if (first === null && o.stillness) first = t;
-      },
-    );
-    assert.ok(first > t0 + IDLE_MS, `${first}: a whole window after the action, not after the start`);
+  ok(`B1 ${name} restarts both counts, and alone ends a standing lean`, () => {
+    for (const [lean, frames, window] of [
+      [density, 420, IDLE_MS], // an action at 7 s, inside the 8 s window
+      [regrow, 48, REGROW_IDLE_MS], // at 0.8 s, inside the 1 s window
+    ]) {
+      const t0 = frames * STEP;
+      let first = null;
+      play(
+        createStillness(),
+        0,
+        t0 + window + 2000,
+        (t) => act(t, t0),
+        STEP,
+        (t, o) => {
+          if (first === null && lean(o) > 0) first = t;
+        },
+      );
+      assert.ok(first > t0 + window, `${first}: a whole window after the action, not after the start`);
+    }
     const grown = createStillness();
     const t1 = FULL + 60 * STEP;
     play(grown, 0, t1 - STEP, (t) => act(t, t1));
-    const after = play(grown, t1, t1 + STILL_RELEASE_MS + STEP, (t) => act(t, t1));
-    assert.equal(after.stillness, undefined, 'let go');
+    const eased = play(grown, t1, t1 + REGROW_IDLE_MS, (t) => act(t, t1));
+    assert.equal(regrow(eased), 0, 'regrow is at 0 before its window can open again');
+    const after = play(grown, t1 + REGROW_IDLE_MS + STEP, t1 + STILL_RELEASE_MS + STEP, (t) => act(t, t1));
+    assert.equal(density(after), 0, 'let go');
   });
 ok('B2 a press held for a minute is not stillness, though nothing else moves', () => {
   play(
@@ -143,7 +154,9 @@ ok('B3 a trembling hand is still; a slow drift adds up to a movement', () => {
   const tremor = (t) => ({ hand: { x: 500 + 4 * Math.sin(t / 50), y: 350 + 4 * Math.cos(t / 37) } });
   assert.equal(density(play(createStillness(), 0, FULL, tremor)), STILL_CAPS.density);
   const drift = (t) => ({ hand: { x: t / 200, y: 0 } }); // 5 px a second
-  play(createStillness(), 0, 60000, drift, STEP, (_, o) => assert.equal(o.stillness, undefined));
+  play(createStillness(), 0, 60000, drift, STEP, (_, o) => assert.equal(density(o), 0));
+  const slow = (t) => ({ hand: { x: t / 50, y: 0 } }); // 20 px a second: inside regrow's shorter window too
+  play(createStillness(), 0, 60000, slow, STEP, (_, o) => assert.equal(o.stillness, undefined));
 });
 ok('B4 an empty stage never leans', () => {
   play(
@@ -157,23 +170,41 @@ ok('B4 an empty stage never leans', () => {
 });
 
 // ── C ──
-ok('C1 nothing at the window, the caps at the end of the ramp, and exactly the caps for ever after', () => {
+ok('C1 density: nothing at 8 s, its cap 30 s later, and exactly the caps for ever after', () => {
   assert.deepEqual({ ...STILL_CAPS }, { regrow: 0.5, density: 0.12 });
   const st = createStillness();
-  assert.deepEqual(play(st, 0, IDLE_MS), {}, 'no step at the window');
-  assert.deepEqual(play(st, IDLE_MS + STEP, FULL).stillness, { ...STILL_CAPS });
+  assert.equal(IDLE_MS, 8000);
+  assert.equal(STILL_RAMP_MS, 30000);
+  assert.equal(density(play(st, 0, IDLE_MS)), 0, 'no step at the window');
+  assert.ok(density(play(st, IDLE_MS + STEP, FULL - 5000)) < STILL_CAPS.density, 'not before');
+  assert.deepEqual(play(st, FULL - 5000 + STEP, FULL).stillness, { ...STILL_CAPS });
   const held = st.input({ lifecycle: true, loopMs: FULL + 1 });
   for (const t of [FULL + 2, 2 * FULL, 1e7, 1e9])
     assert.equal(st.input({ lifecycle: true, loopMs: t }), held, 'one resting stamp');
 });
-ok('C2 the longer the stillness the stronger both leans: it only rises, and no frame steps', () => {
+ok('C1b regrow has its own window: nothing at 1 s, full by 3 s, while density has not begun', () => {
+  const st = createStillness();
+  assert.equal(REGROW_IDLE_MS, 1000);
+  assert.equal(REGROW_IDLE_MS + REGROW_RAMP_MS, 3000);
+  assert.deepEqual(play(st, 0, 1000), {}, 'no step at its window');
+  const mid = play(st, 1000 + STEP, 2000).stillness;
+  assert.ok(mid.regrow > 0.2 && mid.regrow < 0.3 && mid.density === 0, JSON.stringify(mid));
+  // one frame late at most: the clock wakes on a frame, not between two
+  const full = play(st, 2000 + STEP, 3000 + STEP).stillness;
+  assert.deepEqual(full, { regrow: STILL_CAPS.regrow, density: 0 });
+  const held = st.input({ lifecycle: true, loopMs: 4000 });
+  assert.equal(st.input({ lifecycle: true, loopMs: 7900 }), held, 'one resting stamp until density begins');
+});
+ok('C2 the longer the stillness the stronger both leans: they only rise, and no frame steps', () => {
+  // the steepest a smootherstep gets is 1.875 of its mean: one frame's share of each ramp, with the rounding
+  const most = { regrow: (2 * STEP) / REGROW_RAMP_MS, density: 0.005 };
   let before = NO_STILLNESS;
   let rises = 0;
   play(createStillness(), 0, FULL, undefined, STEP, (t, o) => {
     const now = o.stillness ?? NO_STILLNESS;
     for (const k of ['regrow', 'density']) {
       assert.ok(now[k] >= before[k] && now[k] <= STILL_CAPS[k], `${k} at ${t}`);
-      assert.ok(now[k] - before[k] < STILL_CAPS[k] * 0.005, `${k} steps at ${t}`);
+      assert.ok(now[k] - before[k] < STILL_CAPS[k] * most[k], `${k} steps at ${t}`);
     }
     if (now.density > before.density) rises += 1;
     before = now;
@@ -184,21 +215,24 @@ ok('C2 the longer the stillness the stronger both leans: it only rises, and no f
 });
 ok('C3 an action eases the lean out: never a one-frame pop, only ever down, gone after the release', () => {
   const st = createStillness();
-  let before = density(play(st, 0, FULL));
+  let before = play(st, 0, FULL);
   const t0 = FULL + STEP;
   play(
     st,
     t0,
     t0 + STILL_RELEASE_MS + STEP,
-    () => ({ touches: 1 }),
+    () => ({ pressed: true }), // held, so regrow's short window cannot open while density eases
     STEP,
     (_, o) => {
-      const now = density(o);
-      assert.ok(now <= before && before - now < STILL_CAPS.density * 0.02, `${before} → ${now}`);
-      before = now;
+      for (const [k, lean] of Object.entries({ density, regrow }))
+        assert.ok(
+          lean(o) <= lean(before) && lean(before) - lean(o) < STILL_CAPS[k] * 0.02,
+          `${k} ${lean(before)} → ${lean(o)}`,
+        );
+      before = o;
     },
   );
-  assert.equal(before, 0);
+  assert.deepEqual(before, {}, 'both gone');
 });
 ok('C4 hostile levels, clocks and options never pass a cap', () => {
   for (const v of [9, Infinity, -1, NaN, undefined, '1'])
@@ -208,10 +242,18 @@ ok('C4 hostile levels, clocks and options never pass a cap', () => {
     }
   for (const rampMs of [0, -5, NaN, 1])
     for (const releaseMs of [0, -5, 1]) {
-      const st = createStillness({ idleMs: 0, rampMs, releaseMs });
+      const st = createStillness({
+        idleMs: 0,
+        rampMs,
+        regrowIdleMs: 0,
+        regrowRampMs: rampMs,
+        releaseMs,
+        regrowReleaseMs: releaseMs,
+      });
       for (const t of [0, NaN, 5, 1e12, 3, -1e9, Infinity, 7, 1e5]) {
         const o = st.input({ lifecycle: true, loopMs: t, hand: { x: NaN, y: 0 } });
         assert.ok(density(o) >= 0 && density(o) <= STILL_CAPS.density);
+        assert.ok(regrow(o) >= 0 && regrow(o) <= STILL_CAPS.regrow);
       }
     }
 });
@@ -219,7 +261,8 @@ ok('C5 a loop clock that starts over starts a new count; one late frame does not
   const st = createStillness();
   play(st, 0, FULL);
   assert.equal(density(st.input({ lifecycle: true, loopMs: FULL - 500 })), STILL_CAPS.density);
-  assert.deepEqual(play(st, 0, IDLE_MS), {});
+  assert.deepEqual(play(st, 0, REGROW_IDLE_MS), {});
+  assert.equal(density(play(st, REGROW_IDLE_MS + STEP, IDLE_MS)), 0);
 });
 
 // ── D ──
@@ -247,6 +290,7 @@ ok('D2 the leans belong to the recorded times, not the frame rate', () => {
   for (const [t, o] of a) {
     // the same moment, two rates: within one coarse frame of the steepest part of the release
     assert.ok(Math.abs(density(o) - density(b.get(t))) <= STILL_CAPS.density * (50 / STILL_RELEASE_MS) + 1e-4, `${t}`);
+    assert.ok(Math.abs(regrow(o) - regrow(b.get(t))) <= STILL_CAPS.regrow * ((2 * 50) / REGROW_RAMP_MS) + 1e-4, `${t}`);
     compared += 1;
   }
   assert.ok(compared > 4000);
@@ -434,6 +478,23 @@ ok('F4 no lean is the record as it was: the same snapshot with the argument abse
   const plain = run();
   for (const none of [0, undefined, null, NaN, -1]) assert.equal(run(none), plain);
   assert.notEqual(run(0.5), plain);
+});
+ok('F5 the window reaches a touched citizen: at 120 BPM it stands again sooner than its 4 s', () => {
+  const back = (lean) => {
+    const st = createStillness();
+    const lc = createLifecycle({ seed: 3 });
+    lc.advance(0);
+    lc.adopt('a');
+    lc.touch('a');
+    for (let t = 0; ; t += 10) {
+      const o = st.input({ lifecycle: true, loopMs: t });
+      lc.advance(t / 500, lean ? regrow(o) : 0);
+      if (lc.get('a').phase === 'live') return t;
+    }
+  };
+  assert.equal(back(false), 4000);
+  const t = back(true);
+  assert.ok(t > 3000 && t < 3600, String(t));
 });
 
 // ── G ──
