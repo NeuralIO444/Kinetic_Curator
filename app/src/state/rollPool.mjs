@@ -73,6 +73,20 @@ function sampleWithout(rng, arr, k) {
   return out;
 }
 
+/** sampleWithout with a weight per item: the same one draw a pick, so a lean changes what is dealt, never how many dice are thrown. */
+function sampleLeaned(rng, arr, k, weightOf) {
+  const a = arr.slice();
+  const out = [];
+  while (out.length < k && a.length) out.push(a.splice(pickLeaned(rng, a, weightOf), 1)[0]);
+  return out;
+}
+function pickLeaned(rng, arr, weightOf) {
+  const w = arr.map(weightOf);
+  let x = rng() * w.reduce((p, q) => p + q, 0);
+  const at = w.findIndex((v) => (x -= v) < 0);
+  return at < 0 ? arr.length - 1 : at;
+}
+
 /** The dealable records: the library plus the artist's imports, minus anything never dealt. */
 export function dealableRecords(assets, customAssets = []) {
   // #1850 — a wet-lab creature tile is a pool citizen like the creature citizen: placed when the artist turns it on,
@@ -110,8 +124,11 @@ export function reducedRecords(records) {
 /**
  * A mixed-family pool: { ids, families }. 2–3 families picked uniformly, then POOL_MIN..POOL_MAX assets spread
  * round-robin across them (each family gives at least one). Never empty while any dealable asset exists.
+ *   lean   teamLab TL7.2 (#2750): a weight per record (engine/seasonArc.mjs seasonDealLean): a family is as likely as its records'
+ *          mean weight, an asset as its own. null (SET off, or no chapter standing) is the uniform deal, draw for draw.
  */
-export function dealMixedPool(records, rng) {
+export function dealMixedPool(records, rng, lean = null) {
+  const weight = lean ? new Map(records.map((r) => [r.id, lean(r)])) : null;
   const byFamily = new Map();
   for (const r of records) {
     if (!byFamily.has(r.family)) byFamily.set(r.family, []);
@@ -120,13 +137,15 @@ export function dealMixedPool(records, rng) {
   const families = [...byFamily.keys()];
   if (!families.length) return { ids: [], families: [] };
   const nFam = Math.min(families.length, POOL_FAMILIES_MIN + pickIndex(rng, POOL_FAMILIES_MAX - POOL_FAMILIES_MIN + 1));
-  const chosen = sampleWithout(rng, families, nFam);
+  const mean = (f) => byFamily.get(f).reduce((sum, id) => sum + weight.get(id), 0) / byFamily.get(f).length;
+  const chosen = weight ? sampleLeaned(rng, families, nFam, mean) : sampleWithout(rng, families, nFam);
   const size = POOL_MIN + pickIndex(rng, POOL_MAX - POOL_MIN + 1);
   const left = new Map(chosen.map((f) => [f, byFamily.get(f).slice()]));
   const ids = [];
   for (let i = 0; ids.length < size && [...left.values()].some((l) => l.length); i++) {
     const list = left.get(chosen[i % chosen.length]);
-    if (list.length) ids.push(list.splice(pickIndex(rng, list.length), 1)[0]);
+    const at = () => (weight ? pickLeaned(rng, list, (id) => weight.get(id)) : pickIndex(rng, list.length));
+    if (list.length) ids.push(list.splice(at(), 1)[0]);
   }
   return { ids, families: chosen };
 }
@@ -136,7 +155,7 @@ export function dealMixedPool(records, rng) {
  * matching set (styles narrow when they leave enough to deal; categories alone otherwise). Fewer than POOL_MIN
  * matches → the mixed deal, so a pairing never strands the stage.
  */
-export function dealPoolFor(records, rng, { categories, styles, kits, kitContext } = {}) {
+export function dealPoolFor(records, rng, { categories, styles, kits, kitContext, lean = null } = {}) {
   // #1944 — kits first: a Look (or the artist's standing triad) that names kits deals from them, as a triad, and only
   // when they deal nothing does today's behaviour run — with the reason named, never a silent mixed deal. No kits → this
   // block is skipped without touching `rng`, so every roll without kits is byte-identical to before.
@@ -144,18 +163,27 @@ export function dealPoolFor(records, rng, { categories, styles, kits, kitContext
   if (Array.isArray(kits) && kits.length && typeof kitContext === 'function') {
     const ctx = kitContext();
     const resolved = kitsById(kits, ctx.artistKits);
-    const kitDeal = dealKitTriad(resolved, Math.floor(rng() * 0x100000000), { records: ctx.descriptors });
+    const kitDeal = dealKitTriad(resolved, Math.floor(rng() * 0x100000000), {
+      records: ctx.descriptors,
+      lean: lean && leanById(records, lean),
+    });
     if (kitDeal.ids.length) {
       const fam = new Set(records.filter((r) => kitDeal.ids.includes(r.id)).map((r) => r.family));
       return { ids: kitDeal.ids, families: [...fam], coherent: true, kitDeal, notes: kitDeal.notes };
     }
     kitNotes = kitDeal.notes.length ? kitDeal.notes : [{ kit: null, note: 'no-kits' }];
   }
-  const rest = dealPoolForLegacy(records, rng, { categories, styles });
+  const rest = dealPoolForLegacy(records, rng, { categories, styles, lean });
   return kitNotes.length ? { ...rest, notes: kitNotes } : rest;
 }
 
-function dealPoolForLegacy(records, rng, { categories, styles } = {}) {
+/** A record lean read by id, 1 for an id the records do not hold. */
+export function leanById(records, lean) {
+  const weight = new Map(records.map((r) => [r.id, lean(r)]));
+  return (id) => weight.get(id) ?? 1;
+}
+
+function dealPoolForLegacy(records, rng, { categories, styles, lean = null } = {}) {
   let ids = [];
   if ((categories && categories.length) || (styles && styles.length)) {
     const both = assetsWhere(records, {
@@ -167,9 +195,10 @@ function dealPoolForLegacy(records, rng, { categories, styles } = {}) {
         ? both
         : assetsWhere(records, { categories: categories && categories.length ? categories : undefined });
   }
-  if (ids.length < POOL_MIN) return { ...dealMixedPool(records, rng), coherent: false };
+  if (ids.length < POOL_MIN) return { ...dealMixedPool(records, rng, lean), coherent: false };
   const size = POOL_MIN + pickIndex(rng, POOL_MAX - POOL_MIN + 1);
-  const picked = sampleWithout(rng, ids, Math.min(size, ids.length));
+  const n = Math.min(size, ids.length);
+  const picked = lean ? sampleLeaned(rng, ids, n, leanById(records, lean)) : sampleWithout(rng, ids, n);
   const fam = new Set(records.filter((r) => picked.includes(r.id)).map((r) => r.family));
   return { ids: picked, families: [...fam], coherent: true };
 }
@@ -231,9 +260,10 @@ function drawWeighted(rng, ids, weightOf, k) {
  *   - A seeded share per kit, none under KIT_MIN_SHARE, splits a 4..6 asset deal (largest remainder, ≥ 1 each).
  *   - Deterministic in (kit ids, seed, records): the kits are taken in id order and each draws from its own stream, so the
  *     order they were passed in changes nothing.
+ *   - `lean` (teamLab TL7.2, #2750): a multiplier by id on each asset's own weight inside its kit; null is the deal as before.
  *   - A kit that resolves to nothing is named in `notes` and its seats are dropped: a smaller deal, never a random one.
  */
-export function dealKitTriad(kits, seed, { records } = {}) {
+export function dealKitTriad(kits, seed, { records, lean = null } = {}) {
   const uniq = [];
   for (const k of Array.isArray(kits) ? kits : []) if (k && !uniq.some((u) => u.id === k.id)) uniq.push(k);
   const ordered = uniq.slice(0, 3).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -258,7 +288,12 @@ export function dealKitTriad(kits, seed, { records } = {}) {
     }
     const avail = sub.ids.filter((id) => !taken.has(id));
     const want = Math.min(counts[i], kit.cap || counts[i], avail.length);
-    const got = drawWeighted(mkRng((s ^ hashStr(kit.id)) | 0), avail, sub.weightOf, want);
+    const got = drawWeighted(
+      mkRng((s ^ hashStr(kit.id)) | 0),
+      avail,
+      lean ? (id) => sub.weightOf(id) * lean(id) : sub.weightOf,
+      want,
+    );
     for (const id of got) {
       taken.add(id);
       ids.push(id);
