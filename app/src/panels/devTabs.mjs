@@ -54,6 +54,7 @@ const ShelfDevPanel = lazy(() => import('./ShelfDevPanel.jsx').then((m) => ({ de
 const MegaMindPanel = lazy(() => import('./MegaMindPanel.jsx').then((m) => ({ default: m.MegaMindPanel })));
 const PersonaTunePanel = lazy(() => import('./PersonaTunePanel.jsx').then((m) => ({ default: m.PersonaTunePanel })));
 const PersonaHeadsPanel = lazy(() => import('./PersonaHeadsPanel.jsx').then((m) => ({ default: m.PersonaHeadsPanel })));
+const SeasonDevPanel = lazy(() => import('./SeasonDevPanel.jsx').then((m) => ({ default: m.SeasonDevPanel })));
 
 /** Tabs of the merged DEV panel — order per #691: X-Ray / Gov Tune / Shader Lab, then Biology (#793), Units, Kernel (#1233), Mind (#1464), Census (#1507), Taste Trees (XGBoost T3), Shelf (#1590), MegaMind (#1525), Persona Tune (#2382). */
 export const DEV_TABS = [
@@ -83,6 +84,8 @@ export const DEV_TABS = [
   // #2397: the persona heads readout — per-head version, labeled turns, held-out vs the 0.3 bar,
   // one-tap rollback, and the launch note as its top line.
   { id: 'heads', title: 'HEADS', icon: '♟', component: PersonaHeadsPanel },
+  // teamLab TL7.2 (#2750): the set's phase and leans; the only place the season is shown.
+  { id: 'season', title: 'SEASON', icon: '◔', component: SeasonDevPanel },
 ];
 
 export const devTabById = (id) => DEV_TABS.find((t) => t.id === id) ?? DEV_TABS[0];
