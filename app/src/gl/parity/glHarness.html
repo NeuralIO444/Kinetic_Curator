@@ -63,6 +63,17 @@ function decodeFieldBody(fb) {
   };
 }
 
+/** teamLab TL4.2 (#2743) — the TRAILS instances, base64 raw floats per layer. */
+function decodeTrails(tr) {
+  if (!tr) return null;
+  const out = {};
+  for (const id of Object.keys(tr)) {
+    const raw = b64ToU8(tr[id].b64);
+    out[id] = { count: tr[id].count | 0, data: new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4) };
+  }
+  return out;
+}
+
 function renderArgs(payload) {
   const atlasPx = b64ToU8(payload.atlasB64);
   const atlasMips = (payload.atlasMips || []).map((m) => ({
@@ -74,6 +85,7 @@ function renderArgs(payload) {
     bg: payload.bg,
     wet: decodeWet(payload.wet), // #1815: warmed field for renderScene
     fieldBody: decodeFieldBody(payload.fieldBody), // #2178: the ferrofluid channel's density
+    trails: decodeTrails(payload.trails), // teamLab TL4.2 (#2743): the TRAILS line instances
     contract: payload.contract,
     cells: payload.cells,
     atlas: { pixels: atlasPx, width: payload.atlasW, height: payload.atlasH, mipmaps: atlasMips },
@@ -185,6 +197,7 @@ window.__kcAccum = async (payload) => {
     dt: payload.dt ?? 1 / 60, // #1805: show-time seconds per step
     stats: payload.stats ?? false, // #1807: buffer statistics request
     wet: decodeWet(payload.wet), // #1815: warmed field, held across the sequence
+    ribbon: payload.ribbon ?? false, // TL4.2 (#2743): the ACCUM ribbon trail mode
   });
   return {
     pixelsB64: u8ToB64(pixels),

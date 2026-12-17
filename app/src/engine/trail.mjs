@@ -110,6 +110,7 @@ export function createTrailRecord({ amount = 1, params } = {}) {
   const on = fin(amount) && amount > 0;
   let pos = null; // the loop's beat position (null until the first advance)
   let budget = P.maxPoints * P.maxCitizens; // the total point budget (the governor lowers it)
+  let linger = P.lingerBeats; // beats a sample lives: the build's default until the TRAILS dial moves it (setLingerBeats)
   /** id → { ring: Array<[x, y, beat, brk]>, head, count, cur: [x, y, beat] } — a true ring, oldest at (head - count); `cur` is the citizen's exact position (the line's live head). */
   const rings = new Map();
 
@@ -139,11 +140,11 @@ export function createTrailRecord({ amount = 1, params } = {}) {
       let dead = 0;
       for (let i = 0; i < r.count; i++) {
         const age = pos - r.ring[(r.head - r.count + i + cap * 2) % cap][2];
-        if (age >= P.lingerBeats) dead += 1;
+        if (age >= linger) dead += 1;
         else break; // oldest → newest: the rest are younger
       }
       if (dead) dropOldest(r, dead);
-      if (!r.count && pos - r.cur[2] >= P.lingerBeats) rings.delete(id);
+      if (!r.count && pos - r.cur[2] >= linger) rings.delete(id);
     }
   };
   const shed = () => {
@@ -242,7 +243,7 @@ export function createTrailRecord({ amount = 1, params } = {}) {
       for (let i = 0; i < pts.length; i++) {
         const [x, y, beat, brk] = pts[i];
         const age = pos - beat;
-        const u = age / P.lingerBeats;
+        const u = age / linger;
         const alpha = dissolveAlpha(P.dissolve, u, P.dissolveK);
         if (alpha <= 0) continue;
         const s = i / span;
@@ -251,6 +252,14 @@ export function createTrailRecord({ amount = 1, params } = {}) {
       return out;
     },
 
+    /** The TRAILS dial's seat (TL4.2): the beats a sample lives, clamped to [0.25, the build's lingerBeats]. */
+    setLingerBeats(b) {
+      if (fin(b)) linger = Math.max(0.25, Math.min(P.lingerBeats, b));
+    },
+    get lingerBeats() {
+      return linger;
+    },
+    has: (id) => rings.has(id),
     ids: () => [...rings.keys()].sort(),
     /** Total samples held (all citizens). */
     size: () => total(),

@@ -329,4 +329,24 @@ ok(
   },
 );
 
+ok('the dial seat: setLingerBeats shortens the linger (clamped to [0.25, the build]), has() reads membership', () => {
+  const r = createTrailRecord({});
+  assert.equal(r.lingerBeats, 4);
+  r.setLingerBeats(2);
+  assert.equal(r.lingerBeats, 2);
+  r.setLingerBeats(0);
+  assert.equal(r.lingerBeats, 0.25, 'floored');
+  r.setLingerBeats(99);
+  assert.equal(r.lingerBeats, 4, "never past the build's lingerBeats");
+  r.setLingerBeats(NaN);
+  assert.equal(r.lingerBeats, 4, 'junk is ignored');
+  r.setLingerBeats(1);
+  r.advance(0);
+  for (let i = 0; i < 30; i++) r.step('a', i * 5, 0);
+  assert.equal(r.has('a'), true);
+  assert.equal(r.has('b'), false);
+  r.advance(1.5);
+  assert.equal(r.read('a').length, 0, 'older than the shortened linger: gone');
+});
+
 console.log(`trail selfcheck: ${n} passed`);
