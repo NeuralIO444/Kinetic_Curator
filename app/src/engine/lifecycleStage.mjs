@@ -31,6 +31,18 @@
 import { createLifecycle, lifecycleSeedFor } from './lifecycle.mjs';
 import { ATTACH_BOX } from './assetAttach.js';
 import { HIER_GLOBAL_BUDGET } from './hierarchy.js';
+import { hashU01 } from './kernel/rng.js';
+import { POEM_ONLY_STAMP_IDS } from '../poets/placement.js';
+
+/** The registered rng channel the kind draw rides (kernel/rng.js STRING_CHANNEL_GROUPS, group 'asset'). */
+export const LIFECYCLE_KIND_CHANNEL = 'lifecycle-kind';
+/** A phrase in beats (4 bars of 4 = cultureGait's CULTURE_PHRASE_BEATS, pinned by the selfcheck): one transform per citizen per phrase. */
+export const LIFECYCLE_PHRASE_BEATS = 16;
+const fnv = (s) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
 
 /** How far a scattering citizen travels at full scatter, as a fraction of its drawn size (taste; the gait's burst is 0.3). */
 export const LIFECYCLE_SCATTER_FRAC = 0.3;
@@ -97,6 +109,15 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
   let frameLast = null; // loop ms of the last begin
   let pos = 0; // integrated beats
   let touches = new Set();
+  let lockedIds = new Set();
+  let lockedLayers = new Set();
+  let sceneSeed0 = seed >>> 0;
+  /** id → the assetId a touched citizen regrew as (it stays that kind while it stands). */
+  const kinds = new Map();
+  /** id → the phrase index of its last transform (one per phrase). */
+  const phraseOf = new Map();
+  /** ids touched and awaiting the kind draw (drawn when the regrow starts, from the then-current deal pool). */
+  const pendingKind = new Set();
   let handAt = null;
   let budget = HIER_GLOBAL_BUDGET;
   let used = 0;
@@ -108,6 +129,27 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
     return n;
   };
 
+  /** The other kind a touched citizen regrows as: one of the standing kinds in this layer's deal, weighted by how often the
+   *  deal dealt it, never its own and never a poem/type stamp. null when the deal has only its own kind. */
+  const drawKind = (list, raw, id, generation) => {
+    const counts = new Map();
+    for (const it of list) {
+      const a = it && it.assetId;
+      if (typeof a !== 'string' || a === raw.assetId || POEM_ONLY_STAMP_IDS.has(a)) continue;
+      counts.set(a, (counts.get(a) || 0) + 1);
+    }
+    if (!counts.size) return null;
+    const pool = [...counts].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    const total = pool.reduce((t, [, c]) => t + c, 0);
+    let u =
+      hashU01(sceneSeed0, LIFECYCLE_KIND_CHANNEL, (fnv(id) + Math.imul(generation | 0, 2654435761)) >>> 0) * total;
+    for (const [a, c] of pool) {
+      if (u < c) return a;
+      u -= c;
+    }
+    return pool[pool.length - 1][0];
+  };
+
   return {
     record: lc,
 
@@ -115,14 +157,20 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
      * Once per frame, before any layer applies. `loopMs` the frame's loop time, `beatMs` the BEAT clock's beat (0/absent
      * = 120 BPM), `touch` the recorded touch ids, `budgetLeft` the piece budget not already spoken for.
      */
-    begin({ loopMs, beatMs, touch, hand, budgetLeft, seed: sceneSeed } = {}) {
-      if (fin(sceneSeed)) lc.setSeed(sceneSeed);
+    begin({ loopMs, beatMs, touch, hand, locked, lockedLayers: heldLayers, budgetLeft, seed: sceneSeed } = {}) {
+      if (fin(sceneSeed)) {
+        lc.setSeed(sceneSeed);
+        sceneSeed0 = sceneSeed >>> 0;
+      }
       const bm = fin(beatMs) && beatMs > 0 ? beatMs : 500;
       if (fin(loopMs)) {
         if (frameLast !== null && loopMs < frameLast) {
           // the loop clock restarted: nothing is mid-flight in a take that restarted
           lc.reset();
           layers.clear();
+          kinds.clear();
+          phraseOf.clear();
+          pendingKind.clear();
           pos = 0;
         } else if (frameLast !== null) {
           pos += (loopMs - frameLast) / bm;
@@ -130,6 +178,10 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
         frameLast = loopMs;
       }
       lc.advance(pos);
+      // a USER LOCK protects: ids the resolver names (or an item that carries `locked: true`) are never transformed
+      lockedIds = new Set(Array.isArray(locked) ? locked.filter((t) => typeof t === 'string') : []);
+      // …and a whole LAYER the resolver names as held (every citizen standing in it)
+      lockedLayers = new Set(Array.isArray(heldLayers) ? heldLayers.filter((t) => typeof t === 'string') : []);
       touches = new Set(Array.isArray(touch) ? touch.filter((t) => typeof t === 'string') : []);
       // the performer's contact: a pen-down hand (recorded as `lifecycleHand`, canvas px) touches what stands under it
       handAt = hand && fin(hand.x) && fin(hand.y) ? { x: hand.x, y: hand.y } : null;
@@ -159,9 +211,19 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
       // deals
       for (const id of cur.keys()) if (!lc.get(id)) lc.deal(id);
       // touches (a touch on a standing citizen)
+      const phrase = Math.floor(pos / LIFECYCLE_PHRASE_BEATS);
       for (const [id, it] of cur) {
-        if (touches.has(id) || (handAt && Math.hypot(it.x - handAt.x, it.y - handAt.y) <= TOUCH_FRAC * sizeOf(it)))
-          lc.touch(id);
+        if (!(touches.has(id) || (handAt && Math.hypot(it.x - handAt.x, it.y - handAt.y) <= TOUCH_FRAC * sizeOf(it))))
+          continue;
+        // exempt: type/poem citizens (the TYPE exception), a user-locked citizen, and one already transformed this phrase
+        if (POEM_ONLY_STAMP_IDS.has(it.assetId) || it.locked === true || lockedIds.has(id) || lockedLayers.has(layerId))
+          continue;
+        if (phraseOf.get(id) === phrase) continue;
+        const g0 = lc.get(id);
+        if (!g0 || g0.phase !== 'live') continue;
+        lc.touch(id);
+        phraseOf.set(id, phrase);
+        pendingKind.add(id);
       }
       // cuts: a citizen that stood last frame and is gone now. It is held at its last pose.
       for (const [id, last] of L.prev) {
@@ -186,14 +248,25 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
       // compose: present items first (their own order), then ghosts
       let moved = false;
       const out = [];
-      for (const it of list) {
-        const id = idOf(layerId, it);
+      for (const raw of list) {
+        const id = idOf(layerId, raw);
         if (id === null) {
-          out.push(it);
+          out.push(raw);
           continue;
         }
-        const posed = lifecyclePose(it, lc.get(id));
-        if (posed !== it) moved = true;
+        const g = lc.get(id);
+        // a touched citizen regrows as ANOTHER kind drawn from the current deal pool (this layer's standing kinds, so the
+        // chapter/style weighting of the deal carries over); it keeps that kind while it stands
+        if (g && (g.phase === 'regrow' || g.phase === 'live') && pendingKind.has(id)) {
+          pendingKind.delete(id);
+          const k = drawKind(list, raw, id, g.generation);
+          if (k !== null) kinds.set(id, k);
+        }
+        const kind = kinds.get(id);
+        const it = kind !== undefined && kind !== raw.assetId ? { ...raw, assetId: kind } : raw;
+        if (it !== raw) moved = true;
+        const posed = lifecyclePose(it, g);
+        if (posed !== raw) moved = true;
         if (posed) out.push(posed);
       }
       for (const [id, last] of L.ghosts) {
@@ -208,7 +281,8 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
           L.ghosts.delete(id);
           continue;
         }
-        const posed = lifecyclePose(last, g);
+        const kind = kinds.get(id);
+        const posed = lifecyclePose(kind !== undefined ? { ...last, assetId: kind } : last, g);
         if (posed) {
           out.push(posed);
           moved = true;
@@ -219,6 +293,14 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
         if (!id.startsWith(`${layerId}|`) || cur.has(id) || L.ghosts.has(id)) continue;
         const g = lc.get(id);
         if (g && (g.phase === 'regrow' || g.phase === 'live' || g.phase === 'grow')) lc.release(id);
+      }
+      // a transform is forgotten when its citizen is gone for good (not standing, not a ghost, not in the record)
+      for (const id of [...kinds.keys(), ...phraseOf.keys(), ...pendingKind]) {
+        if (id.startsWith(`${layerId}|`) && !cur.has(id) && !L.ghosts.has(id) && !lc.get(id)) {
+          kinds.delete(id);
+          phraseOf.delete(id);
+          pendingKind.delete(id);
+        }
       }
       L.prev = cur;
       used += out.length;
@@ -238,6 +320,9 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
     reset() {
       lc.reset();
       layers.clear();
+      kinds.clear();
+      phraseOf.clear();
+      pendingKind.clear();
       frameLast = null;
       pos = 0;
     },
@@ -246,27 +331,47 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
       return lc.ids().length;
     },
     /** True while any citizen is not simply live (the idle early-return test). */
-    active: () => lc.active() || ghostCount() > 0,
+    active: () => lc.active() || ghostCount() > 0 || kinds.size > 0,
 
     snapshotState() {
       const rec = lc.snapshotState();
-      if (!rec && !layers.size) return null;
+      if (!rec && !layers.size && !kinds.size) return null;
       const L = {};
       for (const [id, v] of [...layers].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
         L[id] = { prev: [...v.prev].map(([k, it]) => [k, it]), ghosts: [...v.ghosts].map(([k, it]) => [k, it]) };
       }
-      return { pos, frameLast, rec, layers: L };
+      const byId = (m) => [...m].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+      return {
+        pos,
+        frameLast,
+        rec,
+        layers: L,
+        // TL3.3: optional — absent while no citizen has been transformed (so a TL3.2 snapshot is unchanged)
+        ...(kinds.size ? { kinds: byId(kinds) } : {}),
+        ...(phraseOf.size ? { phrases: byId(phraseOf) } : {}),
+        ...(pendingKind.size ? { pending: [...pendingKind].sort() } : {}),
+      };
     },
 
     restoreState(s) {
       lc.reset();
       layers.clear();
+      kinds.clear();
+      phraseOf.clear();
+      pendingKind.clear();
       frameLast = null;
       pos = 0;
       if (!s || typeof s !== 'object') return;
       pos = fin(s.pos) ? s.pos : 0;
       frameLast = fin(s.frameLast) ? s.frameLast : null;
       lc.restoreState(s.rec);
+      if (Array.isArray(s.kinds))
+        for (const r of s.kinds)
+          if (Array.isArray(r) && typeof r[0] === 'string' && typeof r[1] === 'string') kinds.set(r[0], r[1]);
+      if (Array.isArray(s.phrases))
+        for (const r of s.phrases)
+          if (Array.isArray(r) && typeof r[0] === 'string' && fin(r[1])) phraseOf.set(r[0], r[1]);
+      if (Array.isArray(s.pending)) for (const r of s.pending) if (typeof r === 'string') pendingKind.add(r);
       // the record's own beat position is the integrated one
       if (s.layers && typeof s.layers === 'object') {
         for (const id of Object.keys(s.layers)) {

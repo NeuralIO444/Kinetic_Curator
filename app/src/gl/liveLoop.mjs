@@ -1177,6 +1177,10 @@ export function createLiveLoop(
     const handPen = handPresent && handSample.penDown;
     if (handPen) noteTouch('hand', 1); // the performer touched the instrument (#1923's bus, the pointer's parity)
     const handMode = handPen ? s.handMode : null;
+    const pressPoint = (() => {
+      const p = viewRef.current?.press?.current;
+      return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
+    })();
     // the deal-on-enable slice (2728) — turning CAST on deals a cast: an off→on transition bumps the deal count,
     // which rides the input below (and so the take) and folds into the cast's seed, as a press's reseed would.
     // Seen here, where every frame's gate is read, so a toggle, a recipe, an undo — any path that turns CAST
@@ -1304,7 +1308,12 @@ export function createLiveLoop(
       // shape), and the performer's contact: a pen-down hand while it is on scatters the citizen under it. Both ride the input,
       // so a take replays the lifecycle it ran with and never re-derives a touch.
       ...(s.lifecycle === true ? { lifecycle: true } : {}),
+      // TL3.3 (#2741): the pointer's press (mouse / touch, viewRef.press from the canvas) is the same contact — a pen-down hand
+      // wins when both are down. Recorded in the input like the hand, so replay reproduces the touch.
       ...(s.lifecycle === true && handPen ? { lifecycleHand: { x: handX, y: handY } } : {}),
+      ...(s.lifecycle === true && !handPen && pressPoint
+        ? { lifecycleHand: { x: pressPoint.x, y: pressPoint.y } }
+        : {}),
       // Casting C6 (#2601) — the standing casts ({ sig, cast } by layer), recorded in the input so a take replays the cast
       // it ran with and never re-derives it. Only while CAST is on and a cast stands; a recast stamps the frame after.
       ...(s.castOn === true && castStamp ? { casts: castStamp } : {}),

@@ -102,6 +102,7 @@ export function CanvasPanel() {
     viewRef.current.zoom = viewport.zoom;
     viewRef.current.pan = viewport.pan;
     viewRef.current.attractor = viewport.attractorRef;
+    viewRef.current.press = viewport.pressRef; // TL3.3 (#2741): the pointer's press point, read per frame by the loop
     if (glLoopRef.current?.isWorker) {
       glLoopRef.current.updateView({
         zoom: viewport.zoom,
