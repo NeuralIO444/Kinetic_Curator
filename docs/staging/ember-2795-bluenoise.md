@@ -1,6 +1,6 @@
 # Staging — #2795 blue-noise dither (branch `ember/2795-bluenoise`, base: FILM head 40979942)
 
-## Grant outcome (Matt, 2026-12-16, recorded on #2795) — lines 1 and 3 RESOLVED; line 2 BLOCKED on the playback seam pin
+## Grant outcome (Matt, 2026-12-16, recorded on #2795) — all three lines RESOLVED; line 2 landed via the granted resolveTap extension
 
 Matt granted all three lines. Two are landed in this branch's finish
 commit; the third cannot be written as specified without breaking a
@@ -15,38 +15,32 @@ was re-pinned to force it**. Detail:
   `s.film`) — LANDED.** `liveLoop.mjs` +1 line. Flipping DITHER while
   paused now re-presents the paused frame on the new dither.
 - **Line 2 (the `frame:` entry in the `setResolveOptions` bag) —
-  BLOCKED, not landed.** Writing it as specified requires the played
-  index, whose only seat is `gl/playback.mjs` (`getPlayback()`). But
+  LANDED via the granted extension.** As first specified it was
+  blocked: writing it requires the played index, whose only seat is
+  `gl/playback.mjs` (`getPlayback()`), but
   `app/src/gl/playback.selfcheck.mjs:224` pins the #1461 seam in
   source: `assert.ok(!/playback/i.test(loop), 'the one-writer live
-  loop is untouched')` — the live loop's source may not contain the
+loop is untouched')` — the live loop's source may not contain the
   word "playback" anywhere (the loop stays playback-agnostic by
-  design; `resolveTap` substitutes the take's inputs). The import —
-  indeed any comment naming it — trips the pin, and the suite duly
-  failed with the line in place. The other two counters are writable
-  today: the recording seat (`gl/performanceCapture.mjs` —
-  `isRecordingPerformance()` / `performanceFrames()`) contains no such
-  string, and free play is the loop-local `frameCount`.
-  **Proposed route (needs the grant extended, or a ruling):** one new
-  export in `gl/resolveTap.mjs` — not a fenced file, and it already
-  imports `playback.mjs` for `playbackStep` — e.g. `takeFrame()`
-  returning the played index while a take plays (the cursor's frame
-  while it holds or sits at the end; one behind it once the cursor has
-  stepped past the frame being presented), else null; the bag's
-  `frame:` line then reads
+  design; `resolveTap` substitutes the take's inputs). No check was
+  re-pinned. Matt extended the grant (2026-12-16, recorded on #2795)
+  to the proposed route, and it is landed exactly as proposed:
+  `gl/resolveTap.mjs` (not a fenced file; it already imports the
+  playback module for `playbackStep`) gains one export,
+  `takeFrame()`, and the bag's `frame:` line reads
   `takeFrame() ?? (isRecordingPerformance() ? performanceFrames() - 1 : frameCount)`.
-  The alternative — importing the playback module in the loop and
-  re-pinning the seam check with cause — weakens the #1461 invariant
-  and is not recommended.
-  **Interim state (documented, not hidden):** with lines 1 and 3 in,
-  live STBN is fully active on the live stage (the contract carries
-  the dither; FILM-on live presents select it too) and the present
-  falls back to the renderer's own presented-frame counter — the
-  exact pre-grant behaviour this report described: frame-true and
-  deterministic per present, but not the take's own counter, so a
-  live recording and its replay can sit one slice apart. Stills,
-  exports and takes already carry the take frame through the
-  unfenced paths (`renderAccumSequence`, the playback overlay).
+  The cursor arithmetic lives inside the tap: the step resolves the
+  frame the cursor points at and only then moves on — stepping past
+  it (linear play), holding on it (the loop's pause/shed) or sitting
+  on it (the end) — so the played index is the cursor's position when
+  the step began, which the tap reads off `getPlayback()` immediately
+  before calling `playbackStep` (whose own source line stays
+  byte-identical under its pin). `takeFrame()` returns that index
+  while a take plays, else null. The loop never names the playback
+  module — no import, no comment; the seam pin passes unmodified.
+  With line 2 in, a live recording and its replay present the same
+  frame counter, so the STBN slice matches between them; the interim
+  one-slice-apart state described in the previous finish is closed.
 
 **Finish verification (the landed tree: lines 1 + 3 only, +2 lines in
 `liveLoop.mjs`, zero edits to `liveResolve.mjs` / `particles.js`):**
@@ -69,7 +63,39 @@ was re-pinned to force it**. Detail:
   set is green.
 - Lint: eslint 0 errors on `liveLoop.mjs`; `prettier --check` clean.
 
-## ⚠ FENCE STOP — the live wiring needs three lines in `app/src/gl/liveLoop.mjs` (read first)
+**Completion verification (the extension landed: `resolveTap.mjs`
++19/−1, `liveLoop.mjs` +7 on top of the lines-1+3 finish; zero edits
+to `liveResolve.mjs` / `particles.js`):**
+
+- Named suites on the landed tree: `playback` 7/7 (the #1461 seam pin
+  passes unmodified — `liveLoop.mjs` contains zero occurrences of the
+  banned word, and the tap's pinned step line is byte-identical),
+  `stbnResolve` 15/15, `ditherToggle` 6/6, `stbn` 6/6,
+  `sceneContract` OK, `filmCurve` 10/10, `filmToggle` 6/6.
+- `takeFrame()` semantics proven by a throwaway probe (not committed;
+  a recorded 121-frame take played through a fresh tap wrapper):
+  null before any take plays; linear play returns 0, 1, …; a held
+  (slowRender) step returns the cursor's frame and the next live step
+  returns it again as it steps past — sequence 0, 1, 2, 2, 3; at and
+  past the end it sits on the last frame (120); after a seek it
+  returns the seek target (3); null again once the take stops.
+- The wider set — every suite referencing `liveLoop.mjs` or
+  `resolveTap.mjs` (83): 80 pass, 0 failures attributable to this
+  change. The three non-finishers are the documented sandbox
+  SwiftShader family, A/B'd identical on the pre-edit tree in this
+  session (`liveLoop.dishFluid` fails with the same Playwright
+  screenshot TimeoutError; `accumFreezeClear` times out at the same
+  150 s cap), plus the previous finish's A/B'd trio
+  (`pausedRecallPresent`, `quadLean`, `stillBakeWait`). Two
+  timing-ceiling assertions (`retroCapture`, `wetWarmup`) and four
+  further timeouts from the parallel pass all pass solo.
+- Byte-identity: no off-state golden moved and nothing was re-pinned;
+  the determinism family (`stbnResolve`, `performanceFile`,
+  `sceneContract`, `ditherToggle`) is green on the landed tree.
+- Lint: eslint 0 errors on both touched files; `prettier --check`
+  clean on both.
+
+## ⚠ FENCE STOP — the live wiring needs three lines in `app/src/gl/liveLoop.mjs` (read first) — RESOLVED (grant + extension, Matt, 2026-12-16; see the grant outcome above)
 
 Everything below is built, verified, and committed. What is **not** live
 yet is the live stage itself: the loop's contract doc, its
@@ -127,7 +153,7 @@ browsers fetch the `.mjs`, not the PNG; the mask selfcheck proves the
 two carry identical bytes). No runtime bake, no third-party file.
 
 - **Kernel note (measured, not assumed):** Wolfe et al.'s isotropic 3D
-  Gaussian (σ 1.5 on all axes) measured *weak* in this ranking — spatial
+  Gaussian (σ 1.5 on all axes) measured _weak_ in this ranking — spatial
   low-band energy ≈ 5e-3 of total, temporal ≈ 0.146 (white baselines
   1.2e-2 / 1.9e-1) — because a 3D ball's cross-sections are not blue in
   either plane. The shipped kernel is the Gaussian **factored
