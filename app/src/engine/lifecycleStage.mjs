@@ -1,0 +1,286 @@
+// lifecycleStage.mjs — teamLab TL3.2 (#2740, epic #2717, slice #2720; spec docs/design/teamlab-spec.md §4 + §11).
+//
+// THE STAGE SIDE OF THE LIFECYCLE: the one object the resolver holds (beside `gaitBreak`) that turns a layer's dealt items
+// into LIFECYCLE items. engine/lifecycle.mjs is the pure record (phase + progress in beats per citizen); this module is
+// what the stage does with it. Everything the resolver needs is five calls (begin / apply / end / snapshot / restore),
+// so the fenced file carries call sites, not logic.
+//
+// CITIZENS are keyed `layerId|item.key` — the M4 break-up key (Matt's ruling on #2740). An item with no key is not a
+// citizen and passes through untouched.
+//
+// THE FOLD (derived inside the resolver, from this frame's shown list against the last one — no new input, so a take
+// replays it from its recorded frames):
+//   · the first frame a layer is seen, every keyed item is ADOPTED live (a toggle turned on mid-scene must not make
+//     the stage vanish and regrow);
+//   · a keyed item that APPEARS is a deal: it GROWS in (scale and alpha from 0);
+//   · a keyed item that LEAVES the shown list is a cut: it is HELD as a ghost at its last pose and WITHERS (alpha down,
+//     a slow shrink) for the full wither, then its slot rests; a cut is never one frame;
+//   · a TOUCH (a pen-down hand over the citizen — the loop's recorded `lifecycleHand` — or an explicit id list) SCATTERS the citizen — a seeded, modest burst outward that fades
+//     (R4: the performer's contact); it rests, then REGROWS near its freed slot with a seeded drift inside one slot
+//     spacing that eases to nothing. A cut citizen whose key is still gone at regrow is released: the deal moved on.
+//
+// PIECE CAPS. Withering ghosts count against the same global piece budget the constructs and creatures share
+// (engine/hierarchy.js HIER_GLOBAL_BUDGET): the resolver passes the budget left this frame; a cut that would put a ghost
+// over it does not wither slowly but SCATTERS (the fast leave, 2 beats), so it still never vanishes in one frame while
+// the count stays bounded. Scatter is item-level here (a seeded outward burst), for plain marks and constructs alike.
+//
+// off / idle is an early return: with no citizen in the record and the gate off the resolver never calls in, and `apply`
+// returns the very same array while every citizen is live and nothing entered or left.
+//
+// Pure: no clock, no Math.random, no DOM, no store.
+import { createLifecycle, lifecycleSeedFor } from './lifecycle.mjs';
+import { ATTACH_BOX } from './assetAttach.js';
+import { HIER_GLOBAL_BUDGET } from './hierarchy.js';
+
+/** How far a scattering citizen travels at full scatter, as a fraction of its drawn size (taste; the gait's burst is 0.3). */
+export const LIFECYCLE_SCATTER_FRAC = 0.3;
+/** A regrowing citizen starts this far from its slot, as a fraction of its drawn size ("within one slot spacing"). */
+export const LIFECYCLE_DRIFT_FRAC = 0.5;
+/** A withering citizen shrinks by this much by the end of its decay (it fades to nothing first; taste). */
+export const LIFECYCLE_WITHER_SHRINK = 0.3;
+/** The reach of a touch, as a fraction of a citizen's drawn size (taste). */
+export const LIFECYCLE_TOUCH_FRAC = 0.5;
+const TOUCH_FRAC = LIFECYCLE_TOUCH_FRAC;
+/** The ghosts a snapshot may carry (bounds a hostile snapshot; the live cap is the piece budget). */
+export const LIFECYCLE_MAX_GHOSTS = HIER_GLOBAL_BUDGET;
+
+const fin = (v) => typeof v === 'number' && Number.isFinite(v);
+const alphaOf = (it) => (fin(it.alpha) ? it.alpha : 100);
+const sizeOf = (it) => Math.abs(fin(it.scale) && it.scale !== 0 ? it.scale : 1) * ATTACH_BOX;
+const TAU = Math.PI * 2;
+/** A unit heading from a citizen's seeded draw. */
+const headingOf = (seed) => ((seed >>> 0) / 4294967296) * TAU;
+
+/** The pose of `item` in lifecycle record `g` (from lifecycle.get). Returns the SAME item when it is simply live. */
+export function lifecyclePose(item, g) {
+  if (!g || g.phase === 'live') return item;
+  const p = g.progress;
+  switch (g.phase) {
+    case 'grow':
+      return { ...item, scale: (fin(item.scale) ? item.scale : 1) * p, alpha: alphaOf(item) * p };
+    case 'regrow': {
+      const h = headingOf(g.seed);
+      const d = (1 - p) * LIFECYCLE_DRIFT_FRAC * sizeOf(item);
+      return {
+        ...item,
+        x: item.x + Math.cos(h) * d,
+        y: item.y + Math.sin(h) * d,
+        scale: (fin(item.scale) ? item.scale : 1) * p,
+        alpha: alphaOf(item) * p,
+      };
+    }
+    case 'wither':
+      return {
+        ...item,
+        scale: (fin(item.scale) ? item.scale : 1) * (1 - LIFECYCLE_WITHER_SHRINK * p),
+        alpha: alphaOf(item) * (1 - p),
+      };
+    case 'scatter': {
+      const h = headingOf(g.seed);
+      const d = p * LIFECYCLE_SCATTER_FRAC * sizeOf(item);
+      return { ...item, x: item.x + Math.cos(h) * d, y: item.y + Math.sin(h) * d, alpha: alphaOf(item) * (1 - p) };
+    }
+    default:
+      return null; // rest: the slot is empty
+  }
+}
+
+const idOf = (layerId, item) => (item && item.key != null ? `${layerId}|${item.key}` : null);
+
+/**
+ * @param {{ seed?: number, beats?: object, law?: object }} [opts]
+ */
+export function createLifecycleStage({ seed = 0, beats, law } = {}) {
+  const lc = createLifecycle({ seed, beats, ...(law ? { law } : {}) });
+  /** @type {Map<string, { prev: Map<string, object>, ghosts: Map<string, object> }>} */
+  const layers = new Map();
+  let frameLast = null; // loop ms of the last begin
+  let pos = 0; // integrated beats
+  let touches = new Set();
+  let handAt = null;
+  let budget = HIER_GLOBAL_BUDGET;
+  let used = 0;
+  let seen = new Set();
+
+  const ghostCount = () => {
+    let n = 0;
+    for (const L of layers.values()) n += L.ghosts.size;
+    return n;
+  };
+
+  return {
+    record: lc,
+
+    /**
+     * Once per frame, before any layer applies. `loopMs` the frame's loop time, `beatMs` the BEAT clock's beat (0/absent
+     * = 120 BPM), `touch` the recorded touch ids, `budgetLeft` the piece budget not already spoken for.
+     */
+    begin({ loopMs, beatMs, touch, hand, budgetLeft, seed: sceneSeed } = {}) {
+      if (fin(sceneSeed)) lc.setSeed(sceneSeed);
+      const bm = fin(beatMs) && beatMs > 0 ? beatMs : 500;
+      if (fin(loopMs)) {
+        if (frameLast !== null && loopMs < frameLast) {
+          // the loop clock restarted: nothing is mid-flight in a take that restarted
+          lc.reset();
+          layers.clear();
+          pos = 0;
+        } else if (frameLast !== null) {
+          pos += (loopMs - frameLast) / bm;
+        }
+        frameLast = loopMs;
+      }
+      lc.advance(pos);
+      touches = new Set(Array.isArray(touch) ? touch.filter((t) => typeof t === 'string') : []);
+      // the performer's contact: a pen-down hand (recorded as `lifecycleHand`, canvas px) touches what stands under it
+      handAt = hand && fin(hand.x) && fin(hand.y) ? { x: hand.x, y: hand.y } : null;
+      budget = fin(budgetLeft) ? Math.max(0, budgetLeft) : HIER_GLOBAL_BUDGET;
+      used = 0;
+      seen = new Set();
+    },
+
+    /** One layer's dealt/shown items → the LIFECYCLE items. Same array back when nothing is in flight. */
+    apply(layerId, items) {
+      seen.add(layerId);
+      const list = Array.isArray(items) ? items : [];
+      let L = layers.get(layerId);
+      const cur = new Map();
+      for (const it of list) {
+        const id = idOf(layerId, it);
+        if (id !== null) cur.set(id, it);
+      }
+      if (!L) {
+        // First sight of the layer: whatever stands is already alive.
+        L = { prev: cur, ghosts: new Map() };
+        layers.set(layerId, L);
+        for (const id of cur.keys()) lc.adopt(id);
+        used += list.length;
+        return items;
+      }
+      // deals
+      for (const id of cur.keys()) if (!lc.get(id)) lc.deal(id);
+      // touches (a touch on a standing citizen)
+      for (const [id, it] of cur) {
+        if (touches.has(id) || (handAt && Math.hypot(it.x - handAt.x, it.y - handAt.y) <= TOUCH_FRAC * sizeOf(it)))
+          lc.touch(id);
+      }
+      // cuts: a citizen that stood last frame and is gone now. It is held at its last pose.
+      for (const [id, last] of L.prev) {
+        if (cur.has(id)) {
+          L.ghosts.delete(id); // it came back
+          continue;
+        }
+        const g = lc.get(id);
+        if (!g) continue;
+        if (!L.ghosts.has(id)) {
+          if (g.phase === 'grow' || g.phase === 'live' || g.phase === 'regrow') {
+            // over the shared piece budget a slow wither is not allowed: the fast leave still takes beats, never a frame
+            const overCap = used + list.length + ghostCount() >= budget;
+            lc.cut(id);
+            if (overCap) lc.touch(id);
+            L.ghosts.set(id, last);
+          } else if (g.phase === 'wither' || g.phase === 'scatter') {
+            L.ghosts.set(id, last);
+          }
+        }
+      }
+      // compose: present items first (their own order), then ghosts
+      let moved = false;
+      const out = [];
+      for (const it of list) {
+        const id = idOf(layerId, it);
+        if (id === null) {
+          out.push(it);
+          continue;
+        }
+        const posed = lifecyclePose(it, lc.get(id));
+        if (posed !== it) moved = true;
+        if (posed) out.push(posed);
+      }
+      for (const [id, last] of L.ghosts) {
+        if (cur.has(id)) {
+          L.ghosts.delete(id); // the key is back: the standing item carries the citizen, never a second copy
+          continue;
+        }
+        const g = lc.get(id);
+        if (!g || g.phase === 'live' || g.phase === 'grow' || g.phase === 'regrow') {
+          // a cut that has rested and re-dealt with its key still gone: the deal moved on — the slot is released
+          lc.release(id);
+          L.ghosts.delete(id);
+          continue;
+        }
+        const posed = lifecyclePose(last, g);
+        if (posed) {
+          out.push(posed);
+          moved = true;
+        }
+      }
+      // absent citizens with no ghost (a restore without poses, or a rest): release once they regrow
+      for (const id of lc.ids()) {
+        if (!id.startsWith(`${layerId}|`) || cur.has(id) || L.ghosts.has(id)) continue;
+        const g = lc.get(id);
+        if (g && (g.phase === 'regrow' || g.phase === 'live' || g.phase === 'grow')) lc.release(id);
+      }
+      L.prev = cur;
+      used += out.length;
+      return moved ? out : items;
+    },
+
+    /** After every layer: a layer that is gone drops its citizens. */
+    end() {
+      for (const layerId of [...layers.keys()]) {
+        if (seen.has(layerId)) continue;
+        for (const id of lc.ids()) if (id.startsWith(`${layerId}|`)) lc.release(id);
+        layers.delete(layerId);
+      }
+    },
+
+    /** Gate off / collapsed: every citizen is its dealt self again. */
+    reset() {
+      lc.reset();
+      layers.clear();
+      frameLast = null;
+      pos = 0;
+    },
+
+    get size() {
+      return lc.ids().length;
+    },
+    /** True while any citizen is not simply live (the idle early-return test). */
+    active: () => lc.active() || ghostCount() > 0,
+
+    snapshotState() {
+      const rec = lc.snapshotState();
+      if (!rec && !layers.size) return null;
+      const L = {};
+      for (const [id, v] of [...layers].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+        L[id] = { prev: [...v.prev].map(([k, it]) => [k, it]), ghosts: [...v.ghosts].map(([k, it]) => [k, it]) };
+      }
+      return { pos, frameLast, rec, layers: L };
+    },
+
+    restoreState(s) {
+      lc.reset();
+      layers.clear();
+      frameLast = null;
+      pos = 0;
+      if (!s || typeof s !== 'object') return;
+      pos = fin(s.pos) ? s.pos : 0;
+      frameLast = fin(s.frameLast) ? s.frameLast : null;
+      lc.restoreState(s.rec);
+      // the record's own beat position is the integrated one
+      if (s.layers && typeof s.layers === 'object') {
+        for (const id of Object.keys(s.layers)) {
+          const v = s.layers[id];
+          if (!v || !Array.isArray(v.prev) || !Array.isArray(v.ghosts)) continue;
+          const okRow = (r) => Array.isArray(r) && typeof r[0] === 'string' && r[1] && typeof r[1] === 'object';
+          layers.set(id, {
+            prev: new Map(v.prev.filter(okRow)),
+            ghosts: new Map(v.ghosts.filter(okRow).slice(0, LIFECYCLE_MAX_GHOSTS)),
+          });
+        }
+      }
+    },
+  };
+}
+
+export { lifecycleSeedFor };

@@ -1300,6 +1300,11 @@ export function createLiveLoop(
       ...(s.constructLead === true && !s.constructCollapse ? { constructPieces: true } : {}),
       // Casting C4 (#2599) — the CAST gate, stamped only when on, so a frame without it carries exactly the older input shape.
       ...(s.castOn === true ? { castOn: true } : {}),
+      // teamLab TL3.2 (#2740) — the LIFECYCLE gate, stamped only when on (a frame without it carries exactly the older input
+      // shape), and the performer's contact: a pen-down hand while it is on scatters the citizen under it. Both ride the input,
+      // so a take replays the lifecycle it ran with and never re-derives a touch.
+      ...(s.lifecycle === true ? { lifecycle: true } : {}),
+      ...(s.lifecycle === true && handPen ? { lifecycleHand: { x: handX, y: handY } } : {}),
       // Casting C6 (#2601) — the standing casts ({ sig, cast } by layer), recorded in the input so a take replays the cast
       // it ran with and never re-derives it. Only while CAST is on and a cast stands; a recast stamps the frame after.
       ...(s.castOn === true && castStamp ? { casts: castStamp } : {}),

@@ -72,7 +72,7 @@ export function lifecycleSeedFor(seed, id, generation = 0) {
  */
 export function createLifecycle({ seed = 0, beats, law = lawFor(LIVE_MOTION_LAW) } = {}) {
   const dur = sanitizeBeats(beats);
-  const seedU = Number(seed) >>> 0;
+  let seedU = Number(seed) >>> 0;
   /** @type {Map<string, { phase: string, beats: number, generation: number }>} */
   const cit = new Map();
   let last = null; // the loop clock's beat position at the last advance
@@ -128,6 +128,25 @@ export function createLifecycle({ seed = 0, beats, law = lawFor(LIVE_MOTION_LAW)
       if (k === null || cit.has(k)) return false;
       cit.set(k, { phase: 'grow', beats: 0, generation: 0 });
       return true;
+    },
+
+    /** A citizen already standing when the record starts watching (a LIFECYCLE toggled on mid-scene): LIVE, no grow. */
+    adopt(id) {
+      const k = key(id);
+      if (k === null || cit.has(k)) return false;
+      cit.set(k, { phase: 'live', beats: 0, generation: 0 });
+      return true;
+    },
+
+    /** The scene seed the citizens' seeded draws hang from (the stage sets it each frame; it is not part of the record). */
+    setSeed(n) {
+      seedU = Number(n) >>> 0;
+    },
+
+    /** Empty the record and forget the beat position (the loop clock restarted outside this record's own advance). */
+    reset() {
+      cit.clear();
+      last = null;
     },
 
     /** A non-touch cut (the deal moved on): the citizen WITHERS. False when it cannot (absent, or already leaving). */

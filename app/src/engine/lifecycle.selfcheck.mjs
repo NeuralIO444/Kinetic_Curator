@@ -1,5 +1,5 @@
 // node src/engine/lifecycle.selfcheck.mjs
-// teamLab TL3.1 (#2739, epic #2717, slice #2720) — the pure lifecycle record. NOT WIRED (TL3.2 wires the stage).
+// teamLab TL3.1 (#2739, epic #2717, slice #2720) — the pure lifecycle record. Wired by TL3.2 (engine/lifecycleStage.mjs).
 //
 //   A  the table: phases, the spec's beat lengths, sanitising, frozen
 //   B  phase transitions: a full life by each route, to the exact beat
@@ -9,7 +9,7 @@
 //   F  no pop: every phase has length, progress is 0 → 1 and monotone, nothing appears or vanishes in one step
 //   G  time: first advance adopts, a rewind empties, junk is ignored; runs on the loop clock's beat position
 //   H  the snapshot: null when empty, round-trips, junk-proof; active() is the early-return test
-//   I  not wired, and pure: no runtime importer, no clock or Math.random in the source
+//   I  pure, and reached only through engine/lifecycleStage.mjs (TL3.2): no clock or Math.random in the source
 import assert from 'node:assert';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -356,37 +356,35 @@ ok('H: a restored snapshot is clamped: a phase never starts past its own length,
 });
 
 // ── I ──────────────────────────────────────────────────────────────────────
-ok(
-  'I: NOT WIRED and PURE: nothing at runtime imports lifecycle.mjs; the source has no clock, Math.random or DOM',
-  () => {
-    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-    const importers = [];
-    const walk = (dir) => {
-      for (const e of readdirSync(dir, { withFileTypes: true })) {
-        const p = join(dir, e.name);
-        if (e.isDirectory()) walk(p);
-        else if (/\.(m?js|jsx)$/.test(e.name) && !/\.selfcheck\.|\.page\./.test(e.name)) {
-          if (/from\s+['"][^'"]*\/lifecycle\.mjs['"]/.test(readFileSync(p, 'utf8'))) importers.push(relative(root, p));
-        }
+ok('I: PURE, and reached only through the stage: lifecycle.mjs has no clock, Math.random or DOM', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const importers = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(m?js|jsx)$/.test(e.name) && !/\.selfcheck\.|\.page\./.test(e.name)) {
+        if (/from\s+['"][^'"]*\/lifecycle\.mjs['"]/.test(readFileSync(p, 'utf8'))) importers.push(relative(root, p));
       }
-    };
-    walk(root);
-    assert.deepEqual(importers, [], `TL3.1 is not wired; found importers: ${importers.join(', ')}`);
-    const src = readFileSync(join(root, 'engine/lifecycle.mjs'), 'utf8');
-    const code = src.replace(/\/\/.*$/gm, '');
-    for (const bad of [
-      'Date.now',
-      'performance.now',
-      'Math.random',
-      'setTimeout',
-      'requestAnimationFrame',
-      'document.',
-      'window.',
-      'import.meta',
-    ]) {
-      assert.ok(!code.includes(bad), `lifecycle.mjs must not use ${bad}`);
     }
-  },
-);
+  };
+  walk(root);
+  // TL3.2 (#2740) wired it: the one importer is the stage side (engine/lifecycleStage.mjs), which the resolver calls.
+  assert.deepEqual(importers, ['engine/lifecycleStage.mjs'], `unexpected importers: ${importers.join(', ')}`);
+  const src = readFileSync(join(root, 'engine/lifecycle.mjs'), 'utf8');
+  const code = src.replace(/\/\/.*$/gm, '');
+  for (const bad of [
+    'Date.now',
+    'performance.now',
+    'Math.random',
+    'setTimeout',
+    'requestAnimationFrame',
+    'document.',
+    'window.',
+    'import.meta',
+  ]) {
+    assert.ok(!code.includes(bad), `lifecycle.mjs must not use ${bad}`);
+  }
+});
 
 console.log(`lifecycle selfcheck: ${n} passed`);
