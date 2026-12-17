@@ -57,6 +57,7 @@
           "kc-gait",
           "kc-pack",
           "kc-rebuild",
+          "kc-trail",
           "kc-wire",
           "kc-wire-feeds",
           "kc-wire-item"
@@ -72,6 +73,7 @@
           "kc-gait/1",
           "kc-pack/1",
           "kc-rebuild/1",
+          "kc-trail/1",
           "kc-wire-feeds/1",
           "kc-wire-item/1",
           "kc-wire/0",
@@ -1332,6 +1334,7 @@
         },
         "appearsIn": [
           "app/src/engine/gait.js",
+          "app/src/engine/trail.mjs",
           "app/src/state/slices/globalSlice.js"
         ],
         "dataFiles": []
@@ -4041,6 +4044,7 @@
           "app/src/data/rebuilds/xsh07.json",
           "app/src/engine/rebuild.js",
           "app/src/engine/rebuildDecompose.js",
+          "app/src/engine/trail.mjs",
           "app/scripts/bakeRebuilds.mjs",
           "app/scripts/scoreRebuilds.mjs"
         ],
@@ -4929,6 +4933,81 @@
         "verifyNote": "no registered selfcheck names this schema or its defining module — stated as-is",
         "appearsIn": [
           "app/src/gl/mlx/schemas.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-trail/1",
+        "name": "kc-trail",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/engine/trail.mjs",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/engine/trail.mjs",
+          "exports": [
+            "sanitizeTrailParams"
+          ]
+        },
+        "fields": {
+          "names": [
+            "dissolve",
+            "dissolveK",
+            "lingerBeats",
+            "maxCitizens",
+            "maxPoints",
+            "spacing",
+            "tailWidth",
+            "taper"
+          ],
+          "sources": [
+            {
+              "kind": "door",
+              "module": "app/src/engine/trail.mjs"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [
+          {
+            "source": {
+              "module": "app/src/engine/trail.mjs",
+              "export": "createTrailRecord"
+            },
+            "params": [
+              "{…}"
+            ]
+          }
+        ],
+        "otherExports": [
+          "TRAIL_RECORD",
+          "TRAIL_DEFAULTS",
+          "BREAK_SPACINGS",
+          "MAX_FILL",
+          "DISSOLVES",
+          "TAPERS",
+          "dissolveAlpha",
+          "taperWidth",
+          "rehearseTrails"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/engine/trail.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/engine/trail.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/engine/trail.mjs"
         ],
         "dataFiles": []
       },
