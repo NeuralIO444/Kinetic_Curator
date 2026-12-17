@@ -1,5 +1,74 @@
 # Staging — #2795 blue-noise dither (branch `ember/2795-bluenoise`, base: FILM head 40979942)
 
+## Grant outcome (Matt, 2026-12-16, recorded on #2795) — lines 1 and 3 RESOLVED; line 2 BLOCKED on the playback seam pin
+
+Matt granted all three lines. Two are landed in this branch's finish
+commit; the third cannot be written as specified without breaking a
+pinned architectural invariant, so it is **not** landed and **no check
+was re-pinned to force it**. Detail:
+
+- **Line 1 (contract doc `dither:` beside `film`) — LANDED.**
+  `liveLoop.mjs` +1 line. The live contract now carries the key only
+  while `'stbn'` (sceneContract refuses a carried `'bayer'`), so a
+  bayer contract — and its hash — is exactly the pre-#2795 shape.
+- **Line 3 (`s.dither` in the paused-frame `sceneSignature`, beside
+  `s.film`) — LANDED.** `liveLoop.mjs` +1 line. Flipping DITHER while
+  paused now re-presents the paused frame on the new dither.
+- **Line 2 (the `frame:` entry in the `setResolveOptions` bag) —
+  BLOCKED, not landed.** Writing it as specified requires the played
+  index, whose only seat is `gl/playback.mjs` (`getPlayback()`). But
+  `app/src/gl/playback.selfcheck.mjs:224` pins the #1461 seam in
+  source: `assert.ok(!/playback/i.test(loop), 'the one-writer live
+  loop is untouched')` — the live loop's source may not contain the
+  word "playback" anywhere (the loop stays playback-agnostic by
+  design; `resolveTap` substitutes the take's inputs). The import —
+  indeed any comment naming it — trips the pin, and the suite duly
+  failed with the line in place. The other two counters are writable
+  today: the recording seat (`gl/performanceCapture.mjs` —
+  `isRecordingPerformance()` / `performanceFrames()`) contains no such
+  string, and free play is the loop-local `frameCount`.
+  **Proposed route (needs the grant extended, or a ruling):** one new
+  export in `gl/resolveTap.mjs` — not a fenced file, and it already
+  imports `playback.mjs` for `playbackStep` — e.g. `takeFrame()`
+  returning the played index while a take plays (the cursor's frame
+  while it holds or sits at the end; one behind it once the cursor has
+  stepped past the frame being presented), else null; the bag's
+  `frame:` line then reads
+  `takeFrame() ?? (isRecordingPerformance() ? performanceFrames() - 1 : frameCount)`.
+  The alternative — importing the playback module in the loop and
+  re-pinning the seam check with cause — weakens the #1461 invariant
+  and is not recommended.
+  **Interim state (documented, not hidden):** with lines 1 and 3 in,
+  live STBN is fully active on the live stage (the contract carries
+  the dither; FILM-on live presents select it too) and the present
+  falls back to the renderer's own presented-frame counter — the
+  exact pre-grant behaviour this report described: frame-true and
+  deterministic per present, but not the take's own counter, so a
+  live recording and its replay can sit one slice apart. Stills,
+  exports and takes already carry the take frame through the
+  unfenced paths (`renderAccumSequence`, the playback overlay).
+
+**Finish verification (the landed tree: lines 1 + 3 only, +2 lines in
+`liveLoop.mjs`, zero edits to `liveResolve.mjs` / `particles.js`):**
+
+- Named suites, all on the landed tree: `ditherToggle` 6/6,
+  `stbn` 6/6, `stbnResolve` 15/15, `sceneContract` OK (16 cases),
+  `filmCurve` 10/10, `filmToggle` 6/6, `playback` 7/7 (the seam pin
+  satisfied again).
+- Every suite that references `liveLoop.mjs` (72): **69 pass, 0
+  fail**, 3 time out at the 150 s cap in this sandbox —
+  `pausedRecallPresent`, `quadLean`, `stillBakeWait` — and all three
+  time out identically (rc 124) on the pre-edit tree with the two
+  lines stashed: the staging report's documented SwiftShader
+  non-finisher family, not this change. (One full sweep was lost to a
+  runtime restart mid-run; the set was completed in two passes over
+  the identical tree — 38 + 31 passes — with no discrepancy.)
+- Byte-identity: no off-state golden moved. The contract carries no
+  `dither` key while `'bayer'` (pinned by `sceneContract` /
+  `ditherToggle`), and the golden/determinism family in the 72-suite
+  set is green.
+- Lint: eslint 0 errors on `liveLoop.mjs`; `prettier --check` clean.
+
 ## ⚠ FENCE STOP — the live wiring needs three lines in `app/src/gl/liveLoop.mjs` (read first)
 
 Everything below is built, verified, and committed. What is **not** live
