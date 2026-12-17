@@ -50,6 +50,7 @@ import {
 import { RESOLVE_FS } from './resolveFs.mjs';
 import { WET_LOOK, WET_LOOK_FS } from './wetLook.mjs';
 import { bindResolveProbe } from './resolveBind.mjs';
+import { createStbnTexture } from './stbn.mjs'; // #2795: the STBN mask atlas, uploaded once at init
 import { srgb2lin3 } from './filmCurve.mjs'; // #2794 FILM: authored sRGB -> linear at upload
 import { createUniformLocator } from './uniformLocations.mjs';
 import { buildProgramChecked, auditProgramChecked } from './debug/diagnostics.mjs';
@@ -498,6 +499,9 @@ export const RENDERER_PROGRAMS = [
       'u_shape',
       'u_present',
       'u_film', // #2794: filmic curve + the one sRGB encode
+      'u_stbn', // #2795: the STBN mask atlas sampler
+      'u_stbnMode', // #2795: 0 = Bayer, 1 = STBN TPDF
+      'u_stbnFrame', // #2795: the take/performance frame (slice = frame mod 32)
     ],
     cost: {
       tier: 0,
@@ -506,9 +510,12 @@ export const RENDERER_PROGRAMS = [
       // is more ALU than the ACES rational fit it replaces — same one-tap
       // class, no new pass/target, governor tier unchanged. Estimate;
       // re-bless with measure-costs on hardware.
+      // #2795: the STBN dither adds ONE texture tap (two texelFetches of an
+      // R8 atlas) inside the same resolve — no new pass or target, same
+      // class, governor Δ ≈ 0. Estimate, as above.
       timeMs: 0.4,
       notes:
-        'final resolve: exposure + ACES (or #2794 FILM curve + sRGB encode) + dither, one tap; structural, never shed (FXAA is its own governor cut, see renderer/resolve-fxaa)',
+        'final resolve: exposure + ACES (or #2794 FILM curve + sRGB encode) + dither (Bayer, or #2795 STBN TPDF: one extra R8 tap), one tap; structural, never shed (FXAA is its own governor cut, see renderer/resolve-fxaa)',
     },
   },
   {
@@ -1217,6 +1224,9 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   const trailProg = progs.trailLine; // teamLab TL4.2 (#2743)
   const compProg = progs.composite;
   const resProg = progs.resolve;
+  // #2795: the STBN mask, uploaded once beside the resolve resources and
+  // bound at unit 1 by every resolve draw (gl/stbn.mjs owns the layout).
+  const stbnTex = createStbnTexture(gl);
   const copyProg = progs.copy;
   const rotcopyProg = progs.rotcopy;
 
@@ -1463,6 +1473,10 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   // on read and every 16F target holds linear light until the resolve
   // encodes once. Off: the pre-FILM encoded pipeline, byte-identical.
   let filmOn = false;
+  // #2795: the frame's dither, set by renderFrameInto beside filmOn: FILM
+  // selects STBN; a scene may also carry dither: 'stbn' directly. Off =
+  // the 4×4 Bayer, byte-identical.
+  let stbnOn = false;
   // The sun's authored sRGB colour, decoded for the linear pipeline.
   const sunColor = () => {
     if (!sun) return [1, 1, 1];
@@ -2342,6 +2356,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     sceneH = payload.sceneH || 700;
     sun = contract.light || null;
     filmOn = !!contract.film; // #2794: absent = off, the pre-FILM pipeline
+    stbnOn = filmOn || contract.dither === 'stbn'; // #2795: FILM selects STBN; a scene may choose it directly
     bridge.film = filmOn ? 1 : 0; // template/builtin FX read it as u_film
     hands = contract.hands || { crooked: 0, open: 0 };
     spec = contract.spectrum || null; // #1482 P3
@@ -2729,10 +2744,22 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.disable(gl.BLEND);
     gl.useProgram(resProg);
     gl.uniform1i(U(resProg, 'u_src'), bindTex(0, mRead.tex));
+    gl.uniform1i(U(resProg, 'u_stbn'), bindTex(1, stbnTex)); // #2795: the mask rides unit 1
     // #741: stills/exports never take the weave offset — they stay exact.
     // #2794: the resolve's film gate follows the frame's contract
     // unless a caller explicitly armed it in the options bag.
-    bindResolveProbe(gl, (n) => U(resProg, n), { film: filmOn ? 1 : 0, ...resolveOpts, weave: null });
+    // #2795: the dither follows the frame's contract the same way (FILM, or
+    // an explicit stbn scene); the bag's ditherMode is the probe/capture
+    // override seam (it can ask for Bayer under FILM), and the bag's frame
+    // names the recorded frame a still stands for (default 0).
+    const effStbn = resolveOpts.ditherMode ? resolveOpts.ditherMode === 'stbn' : stbnOn;
+    bindResolveProbe(gl, (n) => U(resProg, n), {
+      film: filmOn ? 1 : 0,
+      stbn: effStbn ? 1 : 0,
+      frame: Number.isFinite(resolveOpts.frame) ? resolveOpts.frame : 0,
+      ...resolveOpts,
+      weave: null,
+    });
     drawFullscreen(resProg);
     // #1932 — nothing rides the readback any more: #1928's type plate was composited here (and on the
     // present) because it was not part of the frame; the poem is instances now, already in the frame.
@@ -2742,6 +2769,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   }
 
   function disposeBase() {
+    gl.deleteTexture(stbnTex); // #2795
     contactShadow.dispose(); // #1183
     dishCoalesce.dispose(); // #1411
     bridge.dispose();
@@ -2841,6 +2869,10 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     get filmOn() {
       return filmOn;
     },
+    get stbnOn() {
+      return stbnOn;
+    },
+    stbnTex,
   };
 }
 
@@ -2864,6 +2896,7 @@ export function createRenderer(canvas) {
     applyFinishChains,
     rotateCopy,
     setResolveOptions,
+    getResolveOptions,
   } = b;
 
   // #1815 — the stills wet-look pass: the #1813 pass (same program,
@@ -3135,7 +3168,17 @@ export function createRenderer(canvas) {
       // display state was assembled against this sequence's background
       // in wetExportPayload). No warmed field → finalTex untouched.
       const shownTex = wet && wet.display ? applyStillWetLook(T, finalTex, wet.display) : finalTex;
-      const pixels = resolveTargetToBytes(shownTex, T, w, h);
+      // #2795: the sequence's still stands for its last recorded frame — the
+      // STBN slice is that frame's (unless the caller named a frame), and the
+      // caller's options bag is restored untouched afterwards.
+      const prevOpts = getResolveOptions();
+      if (!Number.isFinite(prevOpts.frame)) setResolveOptions({ ...prevOpts, frame: frames.length - 1 });
+      let pixels;
+      try {
+        pixels = resolveTargetToBytes(shownTex, T, w, h);
+      } finally {
+        if (!Number.isFinite(prevOpts.frame)) setResolveOptions(prevOpts);
+      }
       // #1805: when the age buffer was requested, read the final age field
       // back before the accum object is disposed (the still's --age-out
       // consumes it). Unrequested this is null and nothing was allocated.
@@ -3285,6 +3328,7 @@ export function createLiveRenderer(canvas) {
     gl.disable(gl.BLEND);
     gl.useProgram(b.progs.resolve);
     gl.uniform1i(b.U(b.progs.resolve, 'u_src'), b.bindTex(0, target.tex));
+    gl.uniform1i(b.U(b.progs.resolve, 'u_stbn'), b.bindTex(1, b.stbnTex)); // #2795: the mask rides unit 1
     const ro = b.getResolveOptions();
     // #741: targets are NEAREST; a sub-pixel weave needs bilinear, so filter LINEAR for
     // this one draw (RGBA16F linear is core WebGL2) and restore NEAREST straight after.
@@ -3294,7 +3338,17 @@ export function createLiveRenderer(canvas) {
     }
     // present: the default framebuffer shows row 0 at the bottom, so it samples the frame un-flipped (a readback
     // target flips so its first row read is the frame's top). Without this the live view is upside-down.
-    bindResolveProbe(gl, (n) => b.U(b.progs.resolve, n), { film: b.filmOn ? 1 : 0, ...ro, present: true });
+    // #2795: the present resolves with the frame's contract dither at the
+    // presented frame; the loop's options bag may name the frame (the
+    // take/performance counter) or override the mode via ditherMode.
+    const effStbn = ro.ditherMode ? ro.ditherMode === 'stbn' : b.stbnOn;
+    bindResolveProbe(gl, (n) => b.U(b.progs.resolve, n), {
+      film: b.filmOn ? 1 : 0,
+      stbn: effStbn ? 1 : 0,
+      frame: Math.max(0, presentedCount - 1),
+      ...ro,
+      present: true,
+    });
     b.drawFullscreen(b.progs.resolve);
     if (ro.weave) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);

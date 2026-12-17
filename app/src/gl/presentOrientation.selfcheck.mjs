@@ -18,14 +18,18 @@ import { isBrowserMissingError } from './exportStill.mjs';
     'present samples un-flipped, a readback target flips',
   );
   const r = readFileSync(new URL('./renderer.mjs', import.meta.url), 'utf8');
-  assert.match(r, /\{ film: b\.filmOn \? 1 : 0, \.\.\.ro, present: true \}/, 'the live present passes present: true'); // #2794: film rides first, ro may still override
+  assert.match(
+    r,
+    /\{\s*film: b\.filmOn \? 1 : 0,\s*stbn: effStbn \? 1 : 0,\s*frame: Math\.max\(0, presentedCount - 1\),\s*\.\.\.ro,\s*present: true,?\s*\}/,
+    'the live present passes present: true',
+  ); // #2794: film rides first, ro may still override. #2795 re-pin: stbn + the presented frame ride the same call, ahead of ro (ro may still name the take frame)
   const bind = readFileSync(new URL('./resolveBind.mjs', import.meta.url), 'utf8');
   assert.match(bind, /present = false/, 'readbacks default to the flip');
   assert.match(
     r,
-    /resolveTargetToBytes[\s\S]{0,600}bindResolveProbe\(gl, \(n\) => U\(resProg, n\), \{ film: filmOn \? 1 : 0, \.\.\.resolveOpts, weave: null \}\)/,
+    /function resolveTargetToBytes[\s\S]{0,1200}bindResolveProbe\(gl, \(n\) => U\(resProg, n\), \{\s*film: filmOn \? 1 : 0,\s*stbn: effStbn \? 1 : 0,[\s\S]{0,240}weave: null/,
     'the readback path is unchanged',
-  );
+  ); // #2795 re-pin: the readback call grew the stbn gate + frame ahead of the options bag; the weave: null law (stills stay exact) is untouched
 }
 
 // 2. the picture: one asymmetric mark in the TOP-LEFT of the scene (an upward triangle is wide at its base, narrow at

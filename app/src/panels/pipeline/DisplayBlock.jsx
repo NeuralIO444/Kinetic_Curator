@@ -12,6 +12,9 @@ import { EXPOSURE_STOPS_MAX, EXPOSURE_STOPS_MIN, formatExposureStops } from '../
 // exposure model's detent table; the amber value IS the stop readout (TE).
 // #2794: FILM sits with them but is NOT per-machine — it is a saved scene
 // toggle (store.film), so it writes the store directly, no display event.
+// #2795: DITHER sits with FILM for the same reason — a saved scene field
+// (store.dither), written directly. FILM on selects STBN at the resolve
+// whatever this row says; the row governs FILM-off scenes.
 const setFxaa = (on) => emit(Events.DISPLAY_FXAA, { on });
 const setWeave = (on) => emit(Events.DISPLAY_WEAVE, { on });
 const setExposureStops = (stops) => emit(Events.DISPLAY_EXPOSURE, { stops });
@@ -23,6 +26,8 @@ export function DisplayBlock() {
   const exposureStops = useStore((s) => s.exposureStops);
   const film = useStore((s) => s.film === true);
   const setFilm = useStore((s) => s.setFilm);
+  const dither = useStore((s) => (s.dither === 'stbn' ? 'stbn' : 'bayer'));
+  const setDither = useStore((s) => s.setDither);
   return (
     <>
       <div className="pipeline-row" title={helpText('output-fxaa')}>
@@ -66,6 +71,20 @@ export function DisplayBlock() {
           ]}
           value={film}
           onChange={setFilm}
+        />
+      </div>
+      <div className="pipeline-row" title={helpText('output-dither')}>
+        <span className="lbl" style={{ flex: 1, fontSize: 11 }}>
+          DITHER · blue noise
+        </span>
+        <DsMatrix
+          label="DITHER"
+          options={[
+            { value: 'stbn', label: 'STBN' },
+            { value: 'bayer', label: 'BAYER' },
+          ]}
+          value={dither}
+          onChange={setDither}
         />
       </div>
       <div className="pipeline-row" title={helpText('output-exposure')}>

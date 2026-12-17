@@ -12,6 +12,14 @@
  *  under FILM (the curve's shoulder is the real one); contact and wrap
  *  keep working, in linear. With u_film off every stage below is the
  *  pre-FILM resolve byte for byte — the bypass condition included.
+ *
+ *  #2795: with u_stbnMode on, the dither (still last, still u_dither of
+ *  amplitude) reads the spatiotemporal blue-noise mask (gl/stbn.mjs)
+ *  instead of the 4×4 Bayer: two decorrelated slices (frame mod 32 and
+ *  +16) form a TPDF of ±1 LSB, so slow dark gradients stop showing the
+ *  Bayer cross-hatch and the pattern moves with the take frame instead
+ *  of sitting on the screen. Mode off is the Bayer line exactly as
+ *  before — every golden byte-identical.
  */
 import { injectCommon } from './effects/chunks.mjs';
 import { filmCurveGlsl } from './filmCurve.mjs';
@@ -29,6 +37,9 @@ uniform vec2 u_weave;      // #741 gate weave: sample-position offset in output 
 uniform vec4 u_fake;       // x contact, y wrap, z shoulder. 0 = off
 uniform vec2 u_light;      // sun direction in UV
 uniform float u_film;      // #2794: 1 = buffer is linear; filmic curve + the one sRGB encode. 0 = pre-FILM resolve
+uniform sampler2D u_stbn;  // #2795: the STBN atlas (512x256 R8; slice s in the 64x64 cell ((s mod 8)*64, (s/8)*64))
+uniform float u_stbnMode;  // #2795: 0 = 4x4 Bayer (default), 1 = STBN TPDF
+uniform float u_stbnFrame; // #2795: the take/performance frame; the mask slice is frame mod 32
 in vec2 v_cuv;
 out vec4 o;
 ${filmCurveGlsl()}
@@ -54,6 +65,23 @@ float bayer4(vec2 frag) {
     15, 7, 13, 5
   );
   return (float(m[idx]) + 0.5) / 16.0;
+}
+
+// #2795: one mask texel. The mask tiles every 64 px in x and y (the
+// fragment coordinate mod 64), and slice s lives in its atlas cell.
+float stbnTap(vec2 frag, int slice) {
+  ivec2 cell = ivec2(slice % 8, slice / 8) * 64;
+  ivec2 px = cell + (ivec2(floor(frag)) & 63);
+  return texelFetch(u_stbn, px, 0).r;
+}
+
+// #2795: TPDF from two decorrelated mask reads — slices s and s+16
+// (measured correlation ~0.00; gl/stbn.selfcheck.mjs pins it). a + b − 1
+// is triangular on [−1, 1], so at u_dither = 1/255 the dither spans
+// ±1 LSB and its shape does not vary with tone.
+float stbnTpdf(vec2 frag, float frame) {
+  int s = int(mod(frame, 32.0));
+  return stbnTap(frag, s) + stbnTap(frag, (s + 16) % 32) - 1.0;
 }
 
 // Display-referred (exposure + curve), premultiplied tap: FXAA must see the
@@ -153,6 +181,10 @@ void main() {
   }
   if (u_dither > 1e-8) {
     float b = bayer4(gl_FragCoord.xy) - 0.5;
+    // #2795: STBN replaces the Bayer value wholesale when armed — the
+    // Bayer line above stays first and untouched so mode 0 is the
+    // pre-#2795 resolve byte for byte.
+    if (u_stbnMode >= 0.5) b = stbnTpdf(gl_FragCoord.xy, u_stbnFrame);
     c += vec3(b * u_dither);
   }
   c = clamp(c, 0.0, 1.0);

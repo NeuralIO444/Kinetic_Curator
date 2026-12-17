@@ -273,6 +273,9 @@ const RESOLVE_DECLS = {
   u_src: S(0),
   u_aces: F,
   u_film: F, // #2794 — sweep runs the FILM-off resolve, as production defaults
+  u_stbn: S(1), // #2795 — the mask sampler; the sweep runs mode 0 (Bayer), so it is never sampled
+  u_stbnMode: F, // #2795 — sweep runs the Bayer resolve, as production defaults
+  u_stbnFrame: F,
   u_exposure: F,
   u_dither: F,
   u_fxaa: F,
@@ -304,6 +307,9 @@ function resolveDef(id, fxaa) {
             u_src: lab.input.tex,
             u_aces: 1,
             u_film: 0,
+            u_stbn: lab.input.tex, // #2795 — a stand-in texture; mode 0 never samples it
+            u_stbnMode: 0,
+            u_stbnFrame: 0,
             u_exposure: c.params.exposure ?? 1,
             u_dither: 1 / 255,
             u_fxaa: fxaa,

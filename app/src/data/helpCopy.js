@@ -233,6 +233,12 @@ export const HELP_TOPICS = [
     text: 'FILM renders the scene in linear light through a filmic curve that holds hue and chroma — saturated colour rolls off like film instead of clipping to white. A property of the scene: it saves with the project, rides recipe links, and a take replays under the law it was recorded with. Off is the frame exactly as it always resolved.',
   },
   {
+    id: 'output-dither',
+    group: 'Pipeline',
+    title: 'dither',
+    text: 'DITHER picks how the resolve breaks its last bit. BAYER is the classic 4×4 ordered matrix — in slow dark gradients its grid can show as a faint cross-hatch. STBN dithers with a spatiotemporal blue-noise mask instead: the pattern has no grid, and it steps with the frame, so fades shimmer like grain instead of crawling. FILM always resolves with STBN. A property of the scene: it saves with the project, rides recipe links, and a take replays with the dither it was recorded under.',
+  },
+  {
     id: 'output-taste',
     group: 'Pipeline',
     title: 'taste',

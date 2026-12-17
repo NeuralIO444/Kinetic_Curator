@@ -39,6 +39,7 @@ export const PROJECT_STATE_KEYS = Object.freeze([
   'cultureDish', // CULTURE Phase 0 — the dish gate is saved (only while on), so flipping it must wake the autosave
   'lifecycle', // teamLab TL3.2 (#2740) — saved only while on, so flipping it must wake the autosave
   'film', // #2794 FILM is saved (only while on), so flipping it must wake the autosave
+  'dither', // #2795 is saved (only while 'stbn'), so flipping it must wake the autosave
   'gaitRecords', // #2328
   'gaitAssignments', // #2329 follow-up — a user lock is saved (doc.gaitLocks); a QUEEN pick only re-saves the same doc
   'audioRoutes',

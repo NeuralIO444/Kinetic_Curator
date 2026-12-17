@@ -261,6 +261,8 @@ const FIELD_NOTES = {
   world:
     'the world the take was dealt under (#2104), stamped at its start in its door’s own shape — a stored world must be a fixed point of sanitizeWorld; a note, like the machine keys: verification does not consume it and the frame hash never sees it',
   film: 'the render law the take was recorded under (#2794 FILM: linear light + filmic curve) — true when FILM stood at the take’s start; absent means off, and every take before the stamp carries no key. Playback stands the take’s own law up over the live toggle; verification does not consume it and the frame hash never sees it. Never a PERFORMANCE_VERSION bump',
+  dither:
+    "the dither the take was recorded under (#2795: the resolve's STBN blue-noise TPDF vs the 4×4 Bayer) — 'stbn' when the STBN mask stood at the take's start; absent means 'bayer', and every take before the stamp carries no key. Playback stands the take's own dither up over the live setting, so a replay resolves with the same mask family (the slice follows the played frame); verification does not consume it and the frame hash never sees it. Never a PERFORMANCE_VERSION bump",
   motionLaw:
     'the motion law the take ran under (teamLab TL1.1 #2732, R9: old takes replay as recorded) — an integer law version from engine/motionLaw.mjs; absent means law v0, and a v0 take carries no key. Since TL1.2 (#2733) the live law is v1, so every take recorded live carries motionLaw: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed (a law this build does not know is refused); the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
 };
@@ -288,7 +290,9 @@ function coreFields() {
   const lawKeys = finishKeys({ world: HOUSE_WORLD, motionLaw: MOTION_LAW_VERSION });
   // #2794 — the FILM stamp, derived the same way (a film-stamped finish; it lands after motionLaw).
   const filmKeys = finishKeys({ world: HOUSE_WORLD, motionLaw: MOTION_LAW_VERSION, film: true });
-  const derivedOptional = filmKeys.filter((k) => !always.includes(k));
+  // #2795 — the dither stamp, derived the same way (an stbn-stamped finish; it lands after film).
+  const ditherKeys = finishKeys({ world: HOUSE_WORLD, motionLaw: MOTION_LAW_VERSION, film: true, dither: 'stbn' });
+  const derivedOptional = ditherKeys.filter((k) => !always.includes(k));
   if (!worldKeys.every((k) => lawKeys.includes(k))) throw new Error('takeManifest: the law-stamped run lost a key');
   // Emission order in finish(): the always keys (inputs last), then initialState, then
   // world. `world` is derived from the world-stamped run; `initialState` is stated in its
