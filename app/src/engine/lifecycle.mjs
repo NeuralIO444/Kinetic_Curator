@@ -25,6 +25,7 @@
 // merely live, which is the early-return the wiring takes so LIFECYCLE off / idle is the legacy path byte for byte.
 import { hash32 } from '../deal/dealKey.mjs';
 import { lawFor, LIVE_MOTION_LAW, easeTransition } from './motionLaw.mjs';
+import { regrowRate } from './stillness.mjs'; // TL8.1 (#2755)
 
 /** The phases, in life order. */
 export const PHASES = Object.freeze(['grow', 'live', 'wither', 'scatter', 'rest', 'regrow']);
@@ -79,15 +80,19 @@ export function createLifecycle({ seed = 0, beats, law = lawFor(LIVE_MOTION_LAW)
 
   const key = (id) => (id === undefined || id === null ? null : String(id));
 
-  /** Move one citizen forward `d` beats, walking every phase boundary with the remainder. */
-  function step(c, d) {
+  /**
+   * Move one citizen forward `d` beats, walking every phase boundary with the remainder. `rate` is how fast a FREED slot (rest,
+   * regrow) runs; every other phase runs at 1, and at rate 1 the arithmetic is bit for bit what it was (x / 1, x * 1).
+   */
+  function step(c, d, rate) {
     let left = d;
     // A bounded walk: at most one full life per call is meaningful; the cap only guards a corrupt table.
     for (let guard = 0; guard < 64 && left > 0; guard++) {
       if (c.phase === 'live') return;
-      const need = dur[c.phase] - c.beats;
+      const r = c.phase === 'rest' || c.phase === 'regrow' ? rate : 1;
+      const need = (dur[c.phase] - c.beats) / r;
       if (left < need) {
-        c.beats += left;
+        c.beats += left * r;
         return;
       }
       left -= need;
@@ -104,9 +109,10 @@ export function createLifecycle({ seed = 0, beats, law = lawFor(LIVE_MOTION_LAW)
     /**
      * Advance to the loop clock's beat position `pos` (musicalClock `pos`). The first call only adopts the position;
      * a position that went BACKWARDS (a loop restart / rewind) empties the record, as breakTrigger rests on rewind:
-     * nothing is mid-flight in a take that restarted.
+     * nothing is mid-flight in a take that restarted. `regrow` is TL8.1's stillness lean (0 = none): freed slots run up to
+     * STILL_CAPS.regrow faster over this step.
      */
-    advance(pos) {
+    advance(pos, regrow = 0) {
       if (!finite(pos)) return;
       if (last === null) {
         last = pos;
@@ -119,7 +125,8 @@ export function createLifecycle({ seed = 0, beats, law = lawFor(LIVE_MOTION_LAW)
       }
       const d = pos - last;
       last = pos;
-      if (d > 0) for (const c of cit.values()) step(c, d);
+      const rate = regrowRate(regrow);
+      if (d > 0) for (const c of cit.values()) step(c, d, rate);
     },
 
     /** A citizen is dealt: it GROWS in. Ignored (false) if the id is already standing in any phase. */
