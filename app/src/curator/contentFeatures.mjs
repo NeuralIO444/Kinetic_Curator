@@ -7,6 +7,7 @@
 //   beast_strandbeest  a beast tile stands             engine/beastKinds.mjs
 //   beast_legs         its leg count, 6..12 → 0..1     engine/beastKinds.mjs + jansenMeasures' range
 //   math_<op>          math ops on the stack           fx/mathKinds.mjs
+//   trail_line         the TRAILS dial is up (> 0)     engine/trailKinds.mjs   (teamLab TL4.4, #2745 — still v5)
 // Every kind is a 0/1 presence (both head shapes can weigh it); beast_legs is the one measure — the mean leg count
 // of the standing beasts, scaled over the ruled 6..12 range, 0 when no beast stands or its legs are unknown.
 //
@@ -17,6 +18,7 @@ import { PATTERN_KIND_VOCAB, scenePatternModes, scenePatternLayers } from '../pa
 import { CREATURE_KIND_VOCAB, sceneCreatureKinds } from '../engine/creatureKinds.mjs';
 import { BEAST_KIND_VOCAB, sceneBeastKinds, sceneBeastLegCounts } from '../engine/beastKinds.mjs';
 import { MATH_KIND_VOCAB, sceneMathKinds, sceneMathLayers } from '../fx/mathKinds.mjs';
+import { TRAIL_KIND_VOCAB, sceneTrailKinds } from '../engine/trailKinds.mjs';
 import { MEASURE_RANGES } from '../engine/jansenMeasures.js';
 import { sanitizeMeasures } from '../engine/beastBuilder.js';
 import { isBeastTile } from '../engine/creatureTileId.js';
@@ -32,6 +34,7 @@ const FAMILIES = Object.freeze([
   { prefix: 'cr_', family: 'creature', vocab: CREATURE_KIND_VOCAB },
   { prefix: 'beast_', family: 'beast', vocab: BEAST_KIND_VOCAB },
   { prefix: 'math_', family: 'math', vocab: MATH_KIND_VOCAB },
+  { prefix: 'trail_', family: 'trail', vocab: TRAIL_KIND_VOCAB },
 ]);
 
 /** Every content numeric key, in family then vocabulary order (beast_legs after the beast kinds). */
@@ -63,6 +66,7 @@ function legsNumeric(legs) {
  *   assetOptions   the per-asset options (the creature citizen's family)
  *   customAssets   the overlay pool, where beast tiles carry their measures
  *   beastLegs      leg counts recorded with a keep — used when the tiles themselves are not at hand
+ *   trails         the TRAILS dial (layoutParams.trails); absent / 0 = off. A one-kind presence like the rest.
  */
 export function contentNumerics(scene = {}) {
   const layers = scene.layers;
@@ -84,6 +88,7 @@ export function contentNumerics(scene = {}) {
       : [];
   out[BEAST_LEGS_KEY] = out.beast_strandbeest ? legsNumeric(legs) : 0;
   put('math_', MATH_KIND_VOCAB, sceneMathKinds(layers));
+  put('trail_', TRAIL_KIND_VOCAB, sceneTrailKinds({ trails: scene.trails }));
   return out;
 }
 
@@ -121,14 +126,15 @@ export function sceneTrackLayers(layers) {
 export function sceneInputs(scene) {
   if (Array.isArray(scene)) return { layers: scene };
   if (!scene || typeof scene !== 'object') return {};
-  const { layers, enabledAssets, assetOptions, customAssets, beastLegs } = scene;
-  return { layers, content: { enabledAssets, assetOptions, customAssets, beastLegs } };
+  const { layers, enabledAssets, assetOptions, customAssets, beastLegs, trails } = scene;
+  return { layers, content: { enabledAssets, assetOptions, customAssets, beastLegs, trails } };
 }
 
 /** The live scene from the store's state: the standing stack and the pool, as TASTE reads it. */
 export function liveScene(state) {
   return {
     layers: state?.layers,
+    trails: state?.layoutParams?.trails,
     enabledAssets: state?.enabledAssets,
     assetOptions: state?.assetOptions,
     customAssets: state?.customAssets,

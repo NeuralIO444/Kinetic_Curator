@@ -260,6 +260,8 @@ const FIELD_NOTES = {
     'the mid-session start (#1367): the resolver snapshot, the chain seed and the session frame at the boundary the input log begins, so the take verifies from the snapshot instead of from launch; validated fail-closed, shared by the recorder and the checker',
   world:
     'the world the take was dealt under (#2104), stamped at its start in its door’s own shape — a stored world must be a fixed point of sanitizeWorld; a note, like the machine keys: verification does not consume it and the frame hash never sees it',
+  colorMode:
+    "the colour mode the take was played in (teamLab TL5.2 #2747; WAVE is WASH) — 'WASH' or 'INJECT', stamped at the take's start; absent means FADE, the default, and a FADE take carries no key. A note, like the world: verification does not consume it and the frame hash never sees it. Replay applying the stamp is the one-writer liveLoop slice (see docs/staging/agent2-2747-wash-ripple.md).",
   motionLaw:
     'the motion law the take ran under (teamLab TL1.1 #2732, R9: old takes replay as recorded) — an integer law version from engine/motionLaw.mjs; absent means law v0, and a v0 take carries no key. Since TL1.2 (#2733) the live law is v1, so every take recorded live carries motionLaw: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed (a law this build does not know is refused); the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
 };
@@ -268,6 +270,7 @@ const FIELD_SOURCES = {
   simLaw: 'gl/performanceFile.mjs + engine/kernel/simBackends.js',
   simBackends: 'gl/performanceFile.mjs + engine/kernel/simBackends.js',
   motionLaw: 'gl/performanceFile.mjs + engine/motionLaw.mjs',
+  colorMode: 'gl/performanceFile.mjs + engine/colorMode.mjs',
 };
 
 /** One synthetic frame through the recorder — the file's own code stating its key set. */
@@ -285,8 +288,12 @@ function coreFields() {
   const worldKeys = finishKeys({ world: HOUSE_WORLD });
   // teamLab TL1.1 (#2732) — the motion-law stamp, derived the same way (a law-stamped finish; it lands after world).
   const lawKeys = finishKeys({ world: HOUSE_WORLD, motionLaw: MOTION_LAW_VERSION });
-  const derivedOptional = lawKeys.filter((k) => !always.includes(k));
+  // teamLab TL5.2 (#2747) — the colour-mode stamp, derived the same way (a WASH-stamped finish).
+  const washKeys = finishKeys({ world: HOUSE_WORLD, motionLaw: MOTION_LAW_VERSION, colorMode: 'WASH' });
+  const derivedOptional = washKeys.filter((k) => !always.includes(k));
   if (!worldKeys.every((k) => lawKeys.includes(k))) throw new Error('takeManifest: the law-stamped run lost a key');
+  if (!lawKeys.every((k) => washKeys.includes(k)))
+    throw new Error('takeManifest: the colour-mode-stamped run lost a key');
   // Emission order in finish(): the always keys (inputs last), then initialState, then
   // world. `world` is derived from the world-stamped run; `initialState` is stated in its
   // emission position (see the header note) and pinned by the drift selfcheck's third run.
