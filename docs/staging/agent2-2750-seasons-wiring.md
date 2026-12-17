@@ -54,7 +54,13 @@ The first 60 frames (one second of real time) after each landing are left out of
 
 ## Suites
 
-VERDICTS
+349 related suites were run on the finished tree: every suite that names `liveLoop` or `liveResolve` (the 191, plus `stillBakeWait`), every suite that names a changed file, the palette, swatch, cast, bloom, lifecycle, wash and season suites, and every `scripts/*.selfcheck.mjs`. The rest of the manifest (968 in all) was not run.
+
+- **346 passed in that run, 3 failed.** None of the three is this slice:
+  - `rollSafety` ("bloom keeps its defaults"): **pre-existing**, it fails on the base too.
+  - `accumFreezeClear` ("accumulation flag off"): **an intermittent race that the base has too.** Here it failed 2 of 27 runs; the suite itself did not fail in 22 runs on the base, so the cause was traced. The roll guard can reject the scene dealt at boot and press undo, which also undoes the test's ACCUM press. That was caught happening on the untouched base, 1 page in 29. It needs its own issue.
+  - `pausedRecallPresent`: a hang while the machine was being restarted. 3 of 3 pass alone.
+- `stillBakeWait` passes (12 minutes, alone).
 
 - New: `seasonArc` 15 checks, `seasonStage` 13, `seasonDial` 11, `liveResolve.season` 8. `seasons` (TL7.1) 23, with its "nothing is wired" line now naming who uses it.
 - 27 deliberate breaks: 25 caught. The other 2 remove guards that change no result.
