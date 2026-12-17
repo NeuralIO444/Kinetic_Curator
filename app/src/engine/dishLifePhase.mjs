@@ -26,7 +26,9 @@ export const AUDIO_TOUCH_LEVEL = 0.25;
 
 // #2153 adds 'hand': the camera hand's pen-down is a touch like any other —
 // the performer touched the instrument, through the air.
-export const TOUCH_SOURCES = Object.freeze(['pointer', 'key', 'midi', 'audio', 'hand']);
+// TL8.1 (#2755) adds the performer's recorded acts by name: a deal, a roll, a held press (Matt: "every recorded action is a wake").
+// Only engine/stillness.mjs sends them, to its own clock, so DISH LIFE's clock wakes and ends exactly as before.
+export const TOUCH_SOURCES = Object.freeze(['pointer', 'key', 'midi', 'audio', 'hand', 'deal', 'roll', 'press']);
 
 const finite = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
 

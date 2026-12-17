@@ -378,6 +378,7 @@ ok(
       'engine/cultureHand.mjs',
       'engine/cultureWorld.mjs',
       'engine/particles.js',
+      'engine/stillness.mjs', // TL8.1 (#2755): the wither reach is the rock's RADIUS default, nothing else
       'gl/gpuSwarmHost.mjs',
       'hooks/useCultureWorld.js',
     ]);
