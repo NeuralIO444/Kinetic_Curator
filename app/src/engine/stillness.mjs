@@ -3,13 +3,15 @@
 // When the performer stops performing, the stage slowly fills: freed slots regrow sooner and the live count leans up. The first
 // action ends it, and a hand that moves sends the citizens it passes to `wither`. Not wired: TL8.2 (#2756) performs it.
 //
-// FULL STILLNESS (Matt, 2026-12-16, ruling 1). The clock is dishLifePhase's own idle clock (one instance of it, IDLE_MS), and ANY
-// recorded action restarts it: a touch on the dishLifeTouch bus (pointer, key, MIDI, pen-down hand), a press being held, a hand that
+// FULL STILLNESS (Matt, 2026-12-16, ruling 1). The clock is dishLifePhase's own idle clock (one instance per lean), and ANY
+// recorded action restarts both: a touch on the dishLifeTouch bus (pointer, key, MIDI, pen-down hand), a press being held, a hand that
 // moves with its pen up, a deal, a roll. AUDIO IS NOT AN ACTION here: the room is the Queen's, not the performer's hands.
 //
-// THE RAMP (ruling 2). Nothing at the window; then both leans rise together on the house smootherstep, over STILL_RAMP_MS, to
-// STILL_CAPS and no further. An action restarts the clock at once; the leans ease out (STILL_RELEASE_MS), since a count let go in one
-// frame is a pop. While they ease out they only fall.
+// THE RAMPS (ruling 2, and Matt's regrow-window ruling of the same day). Each lean has its own window; nothing at the window, then it
+// rises on the house smootherstep to its cap and no further. DENSITY: the 8 s idle window (IDLE_MS), then STILL_RAMP_MS. REGROW:
+// from 1 s, full by 3 s, because a touched citizen stands again in about 4 s at 120 BPM and an 8 s window would reach nobody.
+// An action restarts both clocks at once; the leans ease out (2 s, regrow 1 s), since a count let go in one frame is a pop.
+// While they ease out they only fall.
 //
 // THE LEANS COMPOSE (ruling 3). Season density and stillness density ADD. Each is held at its own cap, the SUM is not, and the cast
 // range or the governor's cap is the one ceiling on what comes out. With no stillness the season's own functions answer, unchanged.
@@ -28,10 +30,15 @@ import { seasonParticles } from './seasonStage.mjs';
 
 /** The most each lean may reach. Modest defaults, Choices for Matt: freed slots fill up to 50 % faster, the count rises up to 12 %. */
 export const STILL_CAPS = Object.freeze({ regrow: 0.5, density: 0.12 });
-/** From the idle window to the full lean. A Choice for Matt. */
+/** The regrow lean's own window and ramp: it starts 1 s into stillness and is full by 3 s (Matt, 2026-12-16, on #2755). */
+export const REGROW_IDLE_MS = 1000;
+export const REGROW_RAMP_MS = 2000;
+/** The density lean: from its idle window (IDLE_MS, 8 s) to full. Matt, 2026-12-16, on #2755. */
 export const STILL_RAMP_MS = 30000;
-/** How long a whole lean takes to ease out after an action. A Choice for Matt. */
+/** How long a whole density lean takes to ease out after an action. A Choice for Matt. */
 export const STILL_RELEASE_MS = 2000;
+/** The same for regrow. No longer than its window, so it is back at 0 before stillness can raise it again. A Choice for Matt. */
+export const REGROW_RELEASE_MS = REGROW_IDLE_MS;
 /** How far a hand must travel to have moved, canvas px: a tracked hand trembles, and a tremor is still. A Choice for Matt. */
 export const HAND_STILL_PX = 12;
 /** How near a moving hand withers a citizen, canvas px: the rock's RADIUS default, so the hand has one reach. A Choice for Matt. */
@@ -49,18 +56,19 @@ const isPoint = (p) => !!p && Number.isFinite(p.x) && Number.isFinite(p.y);
 /** A lean no caller can push past its cap, and never below 0: stillness only grows. Junk is no lean. */
 const capped = (v, cap) => (Number.isFinite(v) && v > 0 ? Math.min(cap, v) : 0);
 
-/** How far up the ramp, 0..1, `ms` past the idle window. */
+/** How far up a ramp, 0..1, `ms` past its window. */
 export function stillRamp(ms, rampMs = STILL_RAMP_MS) {
   if (!(ms > 0)) return 0;
   return rampMs > 0 ? morphEase(ms / rampMs) : 1;
 }
 
-/** The leans at a level 0..1, frozen. */
-export function stillnessAt(level) {
-  const l = capped(level, 1);
-  return l === 0
+/** The leans at their levels, each 0..1, frozen. One level given is both. */
+export function stillnessAt(density, regrow = density) {
+  const d = capped(density, 1);
+  const r = capped(regrow, 1);
+  return d === 0 && r === 0
     ? NO_STILLNESS
-    : Object.freeze({ regrow: round(l * STILL_CAPS.regrow), density: round(l * STILL_CAPS.density) });
+    : Object.freeze({ regrow: round(r * STILL_CAPS.regrow), density: round(d * STILL_CAPS.density) });
 }
 
 /**
@@ -77,21 +85,42 @@ export function stillnessAt(level) {
  *     stillness       { regrow, density }, only while they are not 0
  *     lifecycleSweep  { x0, y0, x1, y1 }: the hand moved along this line; what it passed withers (sweptBy)
  */
-export function createStillness({ idleMs = IDLE_MS, rampMs = STILL_RAMP_MS, releaseMs = STILL_RELEASE_MS } = {}) {
-  let clock = null; // null = LIFECYCLE off
+export function createStillness({
+  idleMs = IDLE_MS,
+  rampMs = STILL_RAMP_MS,
+  regrowIdleMs = REGROW_IDLE_MS,
+  regrowRampMs = REGROW_RAMP_MS,
+  releaseMs = STILL_RELEASE_MS,
+  regrowReleaseMs = REGROW_RELEASE_MS,
+} = {}) {
+  let clocks = null; // { density, regrow }: the same actions, two windows. null = LIFECYCLE off
   let last = 0;
-  let level = 0;
+  let density = 0; // each lean's level, 0..1
+  let regrow = 0;
   let seen = null; // last frame's touches / deal / roll
   let anchor = null; // where the hand last came to rest
   let stamp = NO_INPUT;
 
   function off() {
-    clock = null;
-    level = 0;
+    clocks = null;
+    density = 0;
+    regrow = 0;
     seen = null;
     anchor = null;
     stamp = NO_INPUT;
     return NO_INPUT;
+  }
+
+  /** An action: both counts start over. */
+  function wake(now, source) {
+    clocks.density.touch(now, source);
+    clocks.regrow.touch(now, source);
+  }
+  /** One lean's next level: up its ramp with the stillness, down by the release. */
+  function next(clock, level, ms, release, { now, dt, hasMarks }) {
+    const { wakeMs } = clock.tick(now, { hasMarks });
+    const asked = wakeMs === null ? 0 : stillRamp(now - wakeMs, ms);
+    return Math.max(asked, release > 0 ? level - dt / release : 0, 0);
   }
 
   return {
@@ -111,10 +140,13 @@ export function createStillness({ idleMs = IDLE_MS, rampMs = STILL_RAMP_MS, rele
     } = {}) {
       if (lifecycle !== true) return off();
       if (!Number.isFinite(loopMs)) return stamp;
-      if (clock && last - loopMs > CLOCK_RESTART_MS) off();
-      if (!clock) {
-        clock = createDishLifePhase({ idleMs });
-        clock.touch(loopMs, 'press'); // switching LIFECYCLE on is itself an action
+      if (clocks && last - loopMs > CLOCK_RESTART_MS) off();
+      if (!clocks) {
+        clocks = {
+          density: createDishLifePhase({ idleMs }),
+          regrow: createDishLifePhase({ idleMs: regrowIdleMs }),
+        };
+        wake(loopMs, 'press'); // switching LIFECYCLE on is itself an action
         last = loopMs;
       }
       const now = Math.max(last, loopMs);
@@ -125,26 +157,26 @@ export function createStillness({ idleMs = IDLE_MS, rampMs = STILL_RAMP_MS, rele
       const at = isPoint(hand) ? { x: hand.x, y: hand.y } : null;
       let sweep = null;
       if (!at || !anchor) {
-        if (!!at !== !!anchor && seen) clock.touch(now, 'hand'); // a hand came in or left
+        if (!!at !== !!anchor && seen) wake(now, 'hand'); // a hand came in or left
         anchor = at;
       } else if (Math.hypot(at.x - anchor.x, at.y - anchor.y) > HAND_STILL_PX) {
         sweep = { x0: anchor.x, y0: anchor.y, x1: at.x, y1: at.y };
-        clock.touch(now, 'hand');
+        wake(now, 'hand');
         anchor = at;
       }
-      if (pressed) clock.touch(now, 'press');
+      if (pressed) wake(now, 'press');
       if (seen) {
-        if (seen.touches !== touches) clock.touch(now, 'pointer');
-        if (seen.deal !== deal) clock.touch(now, 'deal');
-        if (seen.roll !== roll) clock.touch(now, 'roll');
+        if (seen.touches !== touches) wake(now, 'pointer');
+        if (seen.deal !== deal) wake(now, 'deal');
+        if (seen.roll !== roll) wake(now, 'roll');
       }
       seen = { touches, deal, roll };
 
-      // ── the ramp: up with the stillness, down by the release ──
-      const { wakeMs } = clock.tick(now, { hasMarks });
-      const asked = wakeMs === null ? 0 : stillRamp(now - wakeMs, rampMs);
-      level = Math.max(asked, releaseMs > 0 ? level - dt / releaseMs : 0, 0);
-      const lean = stillnessAt(level);
+      // ── the two ramps ──
+      const frame = { now, dt, hasMarks };
+      density = next(clocks.density, density, rampMs, releaseMs, frame);
+      regrow = next(clocks.regrow, regrow, regrowRampMs, regrowReleaseMs, frame);
+      const lean = stillnessAt(density, regrow);
       if (lean.regrow === 0 && lean.density === 0) stamp = NO_INPUT;
       else if (stamp.stillness?.regrow !== lean.regrow || stamp.stillness?.density !== lean.density)
         stamp = Object.freeze({ stillness: lean });
@@ -195,8 +227,8 @@ export function composedParticles(count, { season = null, stillness = null, max,
 }
 
 /**
- * The season a layer's marks read: the season's own record with the composed density. Marks only ever thin, in the cool half (Matt's
- * ruling on #2750), so on marks stillness gives back what the cool season took and never adds one. No season, or no stillness: as it came.
+ * The season a layer's marks read: the season's own record with the composed density. Here marks only thin, in the cool half, and
+ * stillness gives back what the season took. Marks that GROW fill reserved vacancies in the layout (Matt, 2026-12-16, on #2755): TL8.2's. No season, or no stillness: as it came.
  */
 export function composedSeason(season, stillness) {
   return season && densityOf(stillness) > 0 ? { ...season, density: composedDensity(season, stillness) } : season;
