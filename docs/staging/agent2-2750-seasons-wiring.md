@@ -54,7 +54,7 @@ The first 60 frames (one second of real time) after each landing are left out of
 
 ## Suites
 
-349 related suites were run on the finished tree: every suite that names `liveLoop` or `liveResolve` (the 191, plus `stillBakeWait`), every suite that names a changed file, the palette, swatch, cast, bloom, lifecycle, wash and season suites, and every `scripts/*.selfcheck.mjs`. The rest of the manifest (968 in all) was not run.
+349 related suites were run on the finished tree: every suite that names `liveLoop` or `liveResolve` (the 191, plus `stillBakeWait`), every suite that names a changed file, the palette, swatch, cast, bloom, lifecycle, wash and season suites, and every `scripts/*.selfcheck.mjs`. The rest of the manifest (964 in all) was not run.
 
 - **346 passed in that run, 3 failed.** None of the three is this slice:
   - `rollSafety` ("bloom keeps its defaults"): **pre-existing**, it fails on the base too.
