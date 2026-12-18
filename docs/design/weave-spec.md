@@ -122,7 +122,23 @@ A weave pass, a pure function of beat time and seed (G15's analytic rule):
 | DO2 | #2896 | organism path on bands (liveResolve, one-writer grant) | opus | DO0 |
 | DO3 | #2897 | the shared FLOOR: trace + ground (D6) | sonnet | DO0 |
 | WV0 | #2898 | extract `depthKey.mjs` from itemMorph (byte-identical) | sonnet | — |
-| WV1 | #2899 | weave planner (pure) | opus | WV0, DO0 |
+| WV1 | #2899 | weave planner (pure) | opus | WV0, DO0, BC1, BC2 |
 | WV2 | #2900 | WEAVE on the live stage | opus | WV1, DO1, DO2, GD0 |
 | WV3 | #2901 | QUEEN timing, DAVIS deal, TASTE/LOIS damp | sonnet | WV2, GD4 |
 | WV4 | #2902 | governor shed rung + DEV readout | haiku | WV2 |
+
+## 6. What WEAVE touches (cross-linked on each issue, 2026-12-18)
+
+- **Sleight → playback** #2868: WV0 extracts from `itemMorph.mjs`; playback's morph stays byte-identical. Once the
+  live stage goes plain, WEAVE is its only depth motion.
+- **GARDEN** #2846: GD0 #2836 (family enum open for `weave`, pool ids stable), GD3 #2839 (bands hold in a morph;
+  C-G), GD4 #2840 (tap clock), GD5 #2841 + TL5 #2722 (one centre front), GD6 #2842 (trails are FLOOR), GD7 #2843
+  (shared TASTE scorer + bump), GD8 #2844 (shed rung, C-E).
+- **Trails** #2721: `kc-trail/1` already draws behind marks (`renderer.mjs:2110`); DO3 brings the S5b beast trace
+  and figure ground to the same floor.
+- **Lifecycles** #2720 / TL8.2 #2756 / TL9.1 #2757: small-first sorts on designed size, never lifecycle scale;
+  scattered pieces keep their tile's slot.
+- **Overprint** (#2770, built): multiply doesn't depend on order — WEAVE skips passes on overprint Looks.
+- **Beat clock** BC1 #2813 / BC2 #2814: `drawLaw` follows the `clockLaw` pattern; WV1 reads beats.
+- **Motion Core law** #2822: WV1 registers as a source. **One-writer split** #2834: DO2 follows the organism path.
+- **CULTURE takeovers** #2828–#2830: part order and the FLOOR carry over; covered by the replay hash.
