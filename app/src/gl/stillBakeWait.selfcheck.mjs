@@ -214,6 +214,7 @@ if (!skipped) {
   // changes: 2.88–7.59 across loads (coverage varies); a vacuous race
   // (second load did not take) reads at the ambient floor, ~0.15.
   const CHANGE_MIN = 1.5;
+  const FIELD_MIN_LUM = 150; // the landed BONE DUST field reads ~190-210; black/mid fields have not landed
   const MODAL_TOL = 2; // per-channel modal drift between rounds that still reads as "the field held"
 
   const meanDiff = (a, b) => {
@@ -330,10 +331,17 @@ if (!skipped) {
         assert.ok(g, `load ${idx}: no presented grid after the settle stills`);
         const m = modalOf(g);
         console.log(`    load ${idx}: settle round ${round + 1}: field modal ${JSON.stringify(m)}`);
-        if (prevModal && modalHeld(m, prevModal)) settledGrid = g;
+        // #2889: HELD is not LANDED. #2879's CI settled a load on a black field ([0,0,0] two rounds running), and the
+        // race then compared mid-MIX pictures (mean 7.94, max 191). BONE DUST's field presents light (measured
+        // [199,196,187]..[212,210,203]); a field that holds dark has not landed the palette — keep settling.
+        const light = (m[0] + m[1] + m[2]) / 3 >= FIELD_MIN_LUM;
+        if (prevModal && modalHeld(m, prevModal) && light) settledGrid = g;
         prevModal = m;
       }
-      assert.ok(settledGrid, `load ${idx}: the palette MIX never landed (field colour never held across rounds)`);
+      assert.ok(
+        settledGrid,
+        `load ${idx}: the palette MIX never landed (the field never held a light BONE DUST colour across rounds; last ${JSON.stringify(prevModal)})`,
+      );
       // THE RACE: the count-change shelf load and the still start in
       // one task, so the still's first frame is the one whose
       // buildFrame starts the rebake.
