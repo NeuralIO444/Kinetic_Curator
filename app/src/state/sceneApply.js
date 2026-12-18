@@ -9,6 +9,7 @@
 //   undo / redo   — a `scene` undo entry restores through sceneFieldsFromDoc too
 // Pure: nothing here reads or writes the store.
 import { sceneOf } from './projectDocument.js';
+import { sanitizeColorMode } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747)
 import { pushToUndo, UNDO_KIND_SCENE } from './history.js';
 import { ASSETS } from '../data/assets/index.js'; // eslint-disable-line no-unused-vars -- keeps the asset registry loaded before DEFAULT_4_ASSETS is read
 import { normalizeLayoutParams } from '../data/layout-modes.js';
@@ -147,6 +148,8 @@ export function sceneFieldsFromDoc(doc, state, { kits = [] } = {}) {
   next.castHand = sanitizeCastHand(doc.castHand); // Casting C11 (#2606) — a doc without a hand has none
   next.castOn = doc.castOn === true; // Casting C1 (#2596) — the CAST gate rides the project; absent = off
   next.cultureDish = doc.cultureDish === true; // CULTURE Phase 0 — the dish gate rides the project; absent = off
+  next.lifecycle = doc.lifecycle === true; // teamLab TL3.2 (#2740) — the LIFECYCLE gate rides the project; absent = off
+  next.colorMode = sanitizeColorMode(doc.colorMode); // teamLab TL5.2 (#2747) — the colour mode rides the project; absent = FADE
   next.gaitRecords = sanitizeGaitRecords(doc.gaitRecords); // #2328 — a doc without gaits has none
   // #2329 follow-up — the document's gait locks stand up as the user's locks; a doc without them clears them. A QUEEN
   // pick is a session claim on the OLD scene and never survives a scene change (she re-picks at the next phrase).

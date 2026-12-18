@@ -327,6 +327,7 @@ await ok(
       'engine/creatureRig.js',
       'engine/cultureWorld.mjs',
       'engine/governorRelax.mjs',
+      'engine/lifecycle.mjs', // TL3.1 (#2739): the lifecycle record's progress ease (pure, not wired)
       'engine/particles.js',
       'gl/cultureSwarmHost.mjs',
       'gl/gpuSwarmHost.mjs',
@@ -337,6 +338,7 @@ await ok(
       'gl/playback.mjs',
       'gl/retroCapture.mjs',
       'gl/takeManifest.mjs',
+      'gl/tintWash.mjs', // TL5.2 (#2747): the WASH spans and rank law (the live loop calls the wash, never reads the law itself)
       'hooks/governorCuts.js',
       'hooks/useCultureWorld.js',
       'state/projectDocument.js',

@@ -102,6 +102,7 @@ import { loopClock } from '../../gl/loopClock.js';
 import { isTapeFull } from '../tapeBudget.js';
 import { rollPatternLayers } from '../../pattern/patternRoll.js'; // PATTERN is part of the KIN and CURATOR systems
 import { rollMathLayers } from '../../fx/mathRoll.mjs'; // #2709: MATH tracks are dealt too (deal freely, 2026-12-09)
+import { rollTrailsParams } from '../trailRoll.mjs'; // teamLab TL4.4 (#2745): KINETIC may deal the TRAILS amount (never from off)
 import { rollCreatureFamily } from '../../curator/creatureFamilyRoll.mjs'; // #2709: a set creature family may be re-dealt
 import { getDirector } from '../../curator/director.js'; // #1145: the room scales the candidate count
 import { getPhase, PHASE_REFINE } from '../../curator/phase.js'; // #1144: refine mutates around what landed
@@ -2264,6 +2265,17 @@ export const createLayoutSlice = (set) => ({
         for (const k of OVERLAP_KEYS) {
           if (!(k in preset.params) && !state.lockedParams[k]) delete merged[k];
         }
+        // The same reset law, completed on the roll road: scanography keys
+        // the dealt preset does not declare are removed (#2252 — applyPreset
+        // and lookPass already do this), and accumulation keys it does not
+        // declare return to defaults (#2102). A roll that deals past a Look
+        // that armed them must not inherit them. Locked keys survive.
+        for (const k of SCANO_KEYS) {
+          if (!(k in preset.params) && !state.lockedParams[k]) delete merged[k];
+        }
+        for (const k of ACCUM_KEYS) {
+          if (!(k in preset.params) && !state.lockedParams[k]) merged[k] = DEFAULT_LAYOUT_PARAMS[k];
+        }
       }
       // #1107: a tiny dealt scale deals marks too small to carry a frame —
       // the roll lifts it (fx/rollSafety.js, cause 4). A locked scale wins,
@@ -2363,6 +2375,11 @@ export const createLayoutSlice = (set) => ({
         deal.stageBirths ? { ...state, stageBirths: deal.stageBirths } : state,
         deal.enabledAssets || finalEnabled,
       );
+      // teamLab TL4.4 (#2745) — a standing TRAILS amount is re-dealt, on its own stream off this roll's seed (it draws
+      // no die). TRAILS off / locked is returned untouched, so every old roll is byte-identical (state/trailRoll.mjs).
+      const trail = rollTrailsParams(poem.layoutParams, 'chaos', mkRng((seed ^ 0x7a3f1c5d) >>> 0 || 1), {
+        locked: state.lockedParams,
+      });
       return {
         ...undo,
         seed,
@@ -2370,7 +2387,7 @@ export const createLayoutSlice = (set) => ({
         paletteOverrides: null,
         paletteLocks: {},
         paletteChosen: false, // #1365 — the roll picked this palette, not the artist
-        layoutParams: poem.layoutParams,
+        layoutParams: trail.layoutParams,
         poemDeal: poem.poemDeal,
         fieldGateRefusal: poem.fieldGateRefusal,
         fieldReview: poem.fieldReview,
@@ -2546,11 +2563,19 @@ export const createLayoutSlice = (set) => ({
       // a born child's tile stands enabled over the pool that lands (the cut's redeal pool when
       // LOIS spent, else the standing pool this pass holds).
       const birth = landBirth(state, round.enabledAssets ?? state.enabledAssets);
+      // teamLab TL4.4 (#2745) — the costume drifts a standing TRAILS amount a little (state/trailRoll.mjs); off / locked
+      // is returned untouched. The stream is a pure function of (seed, kineticBirthPress): this pass's dice are not drawn.
+      const trail = rollTrailsParams(
+        poem.layoutParams,
+        'weather',
+        mkRng(((state.seed ^ 0x7a3f1c5d) + Math.imul(state.kineticBirthPress + 1, 0x9e3779b9)) >>> 0 || 1),
+        { locked: state.lockedParams },
+      );
       return {
         ...(pat.changed || mat.changed ? pushToUndo(state, true, UNDO_KIND_LAYERS) : pushToUndo(state, true)),
         ...(pat.changed || mat.changed ? { layers: mat.changed ? mat.layers : pat.layers } : {}),
         light,
-        layoutParams: poem.layoutParams,
+        layoutParams: trail.layoutParams,
         poemDeal: poem.poemDeal,
         fieldGateRefusal: poem.fieldGateRefusal,
         fieldReview: poem.fieldReview,

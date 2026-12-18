@@ -64,7 +64,8 @@ import { poolWithConstructs } from '../engine/constructPool.js'; // #2337: banke
 import { poolWithBirths } from '../engine/kineticBirths.mjs'; // #2037: stage-born children's tiles ride the resolver pool beside the overlay
 import { noteBirthPopulation } from '../curator/birthLive.mjs'; // #2037: the pre-made hand re-derives when the parent population changes
 import { nextSurgeStamp } from '../curator/director.js'; // #1576 Q3: the Queen's surge stamp decision, hosted with the pull — read at the frame input below; the stamp is recorded input data, never a surface
-import { spectrumMarksShed } from './sceneContract.js';
+import { spectrumMarksShed, trailsShed } from './sceneContract.js';
+import { trailInstances } from './trailLines.mjs'; // teamLab TL4.2 (#2743): the resolver's lines -> the renderer's instances
 import { spectrumMarksFor } from './spectrumMarks.mjs'; // #1482 P3: the dials -> the renderer's spectrum key
 import { createSpectrumWarp, feedbackWarpAmount, applySpectrumWarp } from './spectrumWarp.mjs'; // #1490 P4: the FX feedback warp
 import { readSpectrum } from './spectrumLive.mjs'; // #1490: the warp reads the same recorded-input spectrum the marks read
@@ -1177,6 +1178,10 @@ export function createLiveLoop(
     const handPen = handPresent && handSample.penDown;
     if (handPen) noteTouch('hand', 1); // the performer touched the instrument (#1923's bus, the pointer's parity)
     const handMode = handPen ? s.handMode : null;
+    const pressPoint = (() => {
+      const p = viewRef.current?.press?.current;
+      return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
+    })();
     // the deal-on-enable slice (2728) — turning CAST on deals a cast: an off→on transition bumps the deal count,
     // which rides the input below (and so the take) and folds into the cast's seed, as a press's reseed would.
     // Seen here, where every frame's gate is read, so a toggle, a recipe, an undo — any path that turns CAST
@@ -1300,6 +1305,22 @@ export function createLiveLoop(
       ...(s.constructLead === true && !s.constructCollapse ? { constructPieces: true } : {}),
       // Casting C4 (#2599) — the CAST gate, stamped only when on, so a frame without it carries exactly the older input shape.
       ...(s.castOn === true ? { castOn: true } : {}),
+      // teamLab TL3.2 (#2740) — the LIFECYCLE gate, stamped only when on (a frame without it carries exactly the older input
+      // shape), and the performer's contact: a pen-down hand while it is on scatters the citizen under it. Both ride the input,
+      // so a take replays the lifecycle it ran with and never re-derives a touch.
+      // TL4.2 (#2743): the TRAILS dial (layoutParams.trails, 0..1) rides the resolver input only while > 0, and the governor's rung
+      // with it, so a take records both and TRAILS 0 is the input exactly as it was.
+      ...(layoutParams.trails > 0 ? { trails: layoutParams.trails } : {}),
+      ...(layoutParams.trails > 0 && trailsShed({ perfTier1: s.perfTier1, quality: s.quality })
+        ? { trailsShed: true }
+        : {}),
+      ...(s.lifecycle === true ? { lifecycle: true } : {}),
+      // TL3.3 (#2741): the pointer's press (mouse / touch, viewRef.press from the canvas) is the same contact — a pen-down hand
+      // wins when both are down. Recorded in the input like the hand, so replay reproduces the touch.
+      ...(s.lifecycle === true && handPen ? { lifecycleHand: { x: handX, y: handY } } : {}),
+      ...(s.lifecycle === true && !handPen && pressPoint
+        ? { lifecycleHand: { x: pressPoint.x, y: pressPoint.y } }
+        : {}),
       // Casting C6 (#2601) — the standing casts ({ sig, cast } by layer), recorded in the input so a take replays the cast
       // it ran with and never re-derives it. Only while CAST is on and a cast stands; a recast stamps the frame after.
       ...(s.castOn === true && castStamp ? { casts: castStamp } : {}),
@@ -1414,6 +1435,9 @@ export function createLiveLoop(
     const tintArgs = {
       identity: paletteIdentity(s.paletteId, s.paletteOverrides, s.userPalettes),
       mode: s.colorMode,
+      // teamLab TL5.2 (#2747) — the motion law the wash runs under: the take being replayed (its own, laid over the view), else the
+      // live law (undefined → tintWash's default), so a v0 take washes Euclidean on replay.
+      law: s.motionLaw,
       mixSeconds,
       now: loopTimeMs,
       seed: s.seed,
@@ -1429,6 +1453,9 @@ export function createLiveLoop(
     if (washEv.washing) applyWash(resolved, washEv);
     if (injectEv.injecting) applyInject(resolved, injectEv);
     lastResolved = resolved;
+    // TL4.2 (#2743) — the TRAILS lines, read AFTER WASH/INJECT/FADE so a line carries its mark's current ink. Out of band, like the
+    // field body's density: they ride the payload, never the contract or the take hash. Null (no key) when TRAILS is off.
+    const trailData = trailInstances(resolved);
     applyPatternAudio(resolved, routes.pattern); // #1110: audio moves a pattern track's params, per frame, never the stored block
 
     // #2178 — the ferrofluid's channel facts, published by the resolver with this frame
@@ -1762,6 +1789,8 @@ export function createLiveLoop(
         // #2178 — the ferrofluid's published density, out of band (the accumInput
         // precedent): the renderer uploads it as the channel's texture on step change.
         // The descriptor it pairs with rides the contract; neither enters the take hash.
+        // TL4.2 (#2743) — the TRAILS instances, keyed by layer id (out of band); absent when no layer has a line.
+        ...(trailData ? { trails: trailData } : {}),
         fieldBody:
           fluidPlan && fluidPlan.fieldBody
             ? { density: fluidPlan.density, blocked: fluidPlan.blocked, step: fluidPlan.step }

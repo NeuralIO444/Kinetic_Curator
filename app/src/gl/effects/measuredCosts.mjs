@@ -145,4 +145,8 @@ export const MEASURED_COSTS = {
   // so it is exempt from measurement by contract; the row is kept anyway
   // as the honest price on record.
   'beast/trails': { ms: 0.02, method: 'estimate', draws: 90 },
+  // teamLab TL4.2 (#2743) — the TRAILS line pass is a renderer program (not a sweep-lab effect), so `npm run measure-costs`
+  // cannot draw it. Hand-committed at its declared 0.15 ms: one instanced draw of <= 3,008 four-vertex quads, no texture, no
+  // pass, no readback, only while TRAILS is up and a layer has a line. NOT measured on the reference rig — provisional, like bloom.
+  'renderer/trailLine': { ms: 0.15, method: 'estimate', draws: 90 },
 };

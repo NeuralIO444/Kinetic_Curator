@@ -647,6 +647,18 @@ const UI_CONTROLS_1 = Object.freeze([
     source: 'components/ConstructsChip.jsx',
   }),
   ctl(
+    'transport.lifecycle',
+    'transport',
+    'LIFECYCLE',
+    'toggle',
+    'Marks grow in when dealt, wither out when cut, scatter when touched, then regrow.',
+    {
+      channel: store('setLifecycle', ['$toggle']),
+      reads: R('lifecycle'),
+      source: 'components/LifecycleChip.jsx',
+    },
+  ),
+  ctl(
     'transport.hit-recall',
     'transport',
     'Hit pill',
@@ -1824,6 +1836,11 @@ export const UI_CONTROLS_3 = Object.freeze([
   }),
   lpRow('squash', 'SQUASH', 'squash', 'How squashed the marks are.', {
     stops: Object.freeze([0, 0.3, 0.65, 1]),
+    range: rng(0, 1, 0.05),
+    source: 'panels/layout/AppearanceSliders.jsx',
+  }),
+  lpRow('trails', 'TRAILS', 'trails', 'How long moving marks leave a lingering line.', {
+    stops: Object.freeze([0, 0.25, 0.55, 1]),
     range: rng(0, 1, 0.05),
     source: 'panels/layout/AppearanceSliders.jsx',
   }),

@@ -163,7 +163,13 @@ await ok('C2 the stated core fields are exactly the key universe the recorder it
   } finally {
     resolver.dispose();
   }
-  const universe = [...new Set([...plain, ...world, ...mid, ...law])];
+  // teamLab TL5.2 (#2747) — the colour-mode stamp: optional, present only on a WASH / INJECT finish.
+  const wash = finishKeys({ colorMode: 'WASH' });
+  assert.ok(
+    wash.includes('colorMode') && !plain.includes('colorMode'),
+    'colorMode is optional: only a stamped finish has it',
+  );
+  const universe = [...new Set([...plain, ...world, ...mid, ...law, ...wash])];
   const fields = MANIFEST.discover.header.fields;
   assert.deepEqual(
     fields.map((f) => f.key).sort(),
