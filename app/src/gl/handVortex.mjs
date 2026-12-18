@@ -3,7 +3,7 @@
 //
 // The performer's hand (the recorded attractor: pointer or camera hand) MOVING emits vorton pairs for the wet field; a hand that is
 // present but still emits nothing, and once it stops the field's own VORTEX_DECAY lets the flow die away (teamLab: movement creates
-// flow; when movement stops, the flow disappears). Not wired: TL10.2 (#2759) feeds these to the wet field behind WETNESS > 0.
+// flow; when movement stops, the flow disappears). TL10.2 (#2759) feeds these to the wet field behind WETNESS > 0 (gl/wetFrame.mjs).
 //
 // THE HAND IS A FORCE, NEVER A BODY. Unlike emitFromInstances, nothing here stamps water or pigment: only circulation.
 //

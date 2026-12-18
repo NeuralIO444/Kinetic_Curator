@@ -239,6 +239,10 @@ ok('F1 pure: no clock, no dice, no store, no GL; nothing live uses it yet', () =
     .filter((f) => /\.(mjs|js|jsx)$/.test(f) && !f.endsWith('.selfcheck.mjs'))
     .filter((f) => /handVortex\.mjs'|emitVortons/.test(readFileSync(new URL(f, root), 'utf8')))
     .sort();
-  assert.deepEqual(users, ['gl/vortex.mjs'], 'only its own definition; TL10.2 (#2759) wires it and moves this line');
+  assert.deepEqual(
+    users,
+    ['gl/vortex.mjs', 'gl/wetFrame.mjs'],
+    'TL10.2 (#2759): the wet frame service feeds it, through noteWetFrame',
+  );
 });
 console.log(`handVortex.selfcheck: ${passed} checks passed`);

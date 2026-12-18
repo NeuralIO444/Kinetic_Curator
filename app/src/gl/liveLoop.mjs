@@ -1758,6 +1758,8 @@ export function createLiveLoop(
       // the #1949 seam): live, that is the input just stamped above; while a
       // take plays, it is the take's own — one path, so the painting replays.
       stamps: [...dishWet.stamps, ...(lastResolvedInput()?.handWet ?? [])],
+      hand: lastResolvedInput()?.attractor ?? null,
+      loopMs: loopTimeMs,
     });
     publishWetMode(wet.wetMode, wet.wetShed);
 

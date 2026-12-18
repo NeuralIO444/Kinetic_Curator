@@ -574,7 +574,7 @@ export function emitFromInstances(state, instances) {
 
 /**
  * teamLab TL10.1 (#2758): push vortons someone else made (gl/handVortex.mjs: the moving hand), in the order given. Circulation only:
- * no water, no pigment — a force, never a body. Returns how many landed. Unused live until TL10.2 (#2759).
+ * no water, no pigment — a force, never a body. Returns how many landed. TL10.2 (#2759): noteWetFrame calls it.
  * @param {Array<{x: number, y: number, gamma: number}>} vortons
  */
 export function emitVortons(state, vortons) {
@@ -1436,12 +1436,16 @@ export function ensureVortex(slot, { seed, width, height } = {}) {
 }
 
 /**
- * One live frame of the wet hook. Freeze holds the last field (do not
+ * One live frame of the wet hook. TL10.2 (#2759): `vortons`, the moving hand's (gl/handVortex.mjs), land after the marks'
+ * own and before the step; a frozen frame takes none. Freeze holds the last field (do not
  * zero it — resume would pop). Wetness 0 does not step and returns a
  * gain of exactly 0 so the feed hook does not bind the texture.
  * `slot` is caller-owned `{ vortex }`.
  */
-export function noteWetFrame(slot, { wetness, freeze, seed, width, height, instances, behave, motion, stamps }) {
+export function noteWetFrame(
+  slot,
+  { wetness, freeze, seed, width, height, instances, behave, motion, stamps, vortons },
+) {
   const step = wetnessStep(wetness);
   if (step === 0)
     return { wetStep: 0, wetGain: 0, wetAmount: 0, wetVel: null, wetMask: null, pigStep: 0, pigDep: null };
@@ -1457,6 +1461,8 @@ export function noteWetFrame(slot, { wetness, freeze, seed, width, height, insta
     stepVortex(slot.vortex, { freeze: true });
   } else {
     emitFromInstances(slot.vortex, instances || []);
+    // teamLab TL10.2 (#2759): the moving hand's vortons (gl/handVortex.mjs), circulation only; absent = as before
+    emitVortons(slot.vortex, vortons);
     // #1841 — the dish's contact stamps (slice B of #1809): the
     // presses the contact passes recorded this frame, applied with
     // the marks' own stamps, before the step moves any water.
