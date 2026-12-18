@@ -254,16 +254,38 @@ if (!skipped) {
   // with no present at all reads as a hang (QA NIT on #2892: 5 min was stricter than the old budgets).
   const STALL_MS = 600000;
   // `kick` runs in the page and starts the still (optionally after an act in the SAME task, for the race).
+  // Playwright's page.evaluate has NO deadline: a wedged renderer never answers, so a poll that only checks the clock
+  // between reads never gets to check it. On #2892's CI this suite sat 6 h (the job limit) after its source pins.
+  // Every page read in the stall loop is raced against the same STALL_MS, so an unresponsive renderer is named too.
+  const readWithin = async (page, fn, arg, what) => {
+    let timer;
+    const dead = new Promise((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`renderer unresponsive: ${what} did not answer within ${STALL_MS / 1000} s (hang)`)),
+        STALL_MS,
+      );
+    });
+    try {
+      return await Promise.race([page.evaluate(fn, arg), dead]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   const awaitStill = async (page, frames, label, kick) => {
-    const started = await page.evaluate(kick, frames);
+    const started = await readWithin(page, kick, frames, `${label} start`);
     if (started !== 'started') return started; // the act in front of the still failed
     let lastN = null;
     let lastAdvance = Date.now();
     for (;;) {
-      const st = await page.evaluate(() => {
-        const g = window.__kcPresentedGrid ? window.__kcPresentedGrid(1) : null;
-        return { state: window.__kc2889Still, n: g ? g.n : null };
-      });
+      const st = await readWithin(
+        page,
+        () => {
+          const g = window.__kcPresentedGrid ? window.__kcPresentedGrid(1) : null;
+          return { state: window.__kc2889Still, n: g ? g.n : null };
+        },
+        undefined,
+        `${label} poll`,
+      );
       if (st.state === 'resolved') return 'resolved';
       if (st.n !== lastN) {
         lastN = st.n;
