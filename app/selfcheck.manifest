@@ -142,6 +142,7 @@ node src/data/labelCase.selfcheck.mjs
 node src/data/palettes.selfcheck.mjs
 node src/data/bloomPalettes.selfcheck.mjs
 node src/data/swatchWeights.selfcheck.mjs
+node src/engine/seasons.selfcheck.mjs
 node src/data/chiaroscuro.selfcheck.mjs
 node src/data/canvasPresets.selfcheck.mjs
 node src/data/cellKinemes.selfcheck.mjs
@@ -254,6 +255,7 @@ node src/engine/cultureSwarm.selfcheck.mjs
 node src/engine/cultureSolver.selfcheck.mjs
 node src/engine/cultureFields.selfcheck.mjs
 node src/engine/cultureHand.selfcheck.mjs
+node src/engine/cultureRock.selfcheck.mjs
 node src/engine/handTrack.selfcheck.mjs
 node src/engine/cultureSoil.selfcheck.mjs
 node src/engine/cultureMotion.selfcheck.mjs
@@ -264,6 +266,7 @@ node src/engine/cultureGait.selfcheck.mjs
 node src/hooks/useCultureWorld.selfcheck.mjs
 node src/engine/cultureBeast.selfcheck.mjs
 node src/engine/cultureBeastTrail.selfcheck.mjs
+node src/engine/cultureBeastRecord.selfcheck.mjs
 node src/engine/cultureTestDrive.selfcheck.mjs
 node src/curator/cultureRoomLive.selfcheck.mjs
 node src/engine/cultureEcology.selfcheck.mjs
@@ -344,6 +347,8 @@ node src/engine/dishSpin.selfcheck.mjs
 node src/engine/dishLinks.selfcheck.mjs
 node src/engine/dishThermal.selfcheck.mjs
 node src/engine/dishCurrents.selfcheck.mjs
+node src/engine/obstacle.selfcheck.mjs
+node src/engine/particles.obstacle.selfcheck.mjs
 node src/engine/dishTrails.selfcheck.mjs
 node src/engine/dishWet.selfcheck.mjs
 node src/engine/dishEcology.selfcheck.mjs
@@ -904,6 +909,7 @@ node src/engine/trail.selfcheck.mjs
 node src/engine/trailStage.selfcheck.mjs
 node src/gl/trails.selfcheck.mjs
 node src/gl/motionTransitions.selfcheck.mjs
+node src/gl/stateWave.selfcheck.mjs
 node src/engine/mobileFigure.selfcheck.mjs
 node src/state/lookAccumReset.selfcheck.mjs
 node src/composition/dispatchPipe.selfcheck.mjs

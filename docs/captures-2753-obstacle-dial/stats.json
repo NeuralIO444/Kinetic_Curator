@@ -1,0 +1,26 @@
+{
+  "murmuration-0.png": {
+    "firstFrame": 703,
+    "meanMarksWithin50": 13.62
+  },
+  "murmuration-50.png": {
+    "firstFrame": 1755,
+    "meanMarksWithin50": 5.17
+  },
+  "murmuration-100.png": {
+    "firstFrame": 1094,
+    "meanMarksWithin50": 0.01
+  },
+  "flock-0.png": {
+    "firstFrame": 782,
+    "meanMarksWithin50": 106.36
+  },
+  "flock-50.png": {
+    "firstFrame": 728,
+    "meanMarksWithin50": 58.35
+  },
+  "flock-100.png": {
+    "firstFrame": 1259,
+    "meanMarksWithin50": 3.75
+  }
+}

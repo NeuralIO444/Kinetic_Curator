@@ -1,7 +1,7 @@
 // SWARM physics as mode rows (#1202; detents #1607, Strata Q Phase 1).
-// PARTICLES / COHESION / GRAVITY / DAMPING plus NOISE SPEED.
+// PARTICLES / COHESION / GRAVITY / OBSTACLE / RADIUS / DAMPING plus NOISE SPEED.
 // Mode-gated per #272; locks ride on the row.
-import { isOrganismMode, DEFAULT_LAYOUT_PARAMS } from '../../data/layout-modes.js';
+import { isOrganismMode, DEFAULT_LAYOUT_PARAMS, PARAM_REST } from '../../data/layout-modes.js';
 import { emit, Events } from '../../composition/eventBus.js';
 import { ModeRow } from '../build/te/ModeRow.jsx';
 import { stopsFor } from '../build/te/modeStops.mjs';
@@ -22,7 +22,7 @@ export function SwarmSliders({ layoutParams, lockedParams }) {
     <ModeRow
       label={label}
       display={display}
-      value={layoutParams[key] ?? DEFAULT_LAYOUT_PARAMS[key]}
+      value={layoutParams[key] ?? DEFAULT_LAYOUT_PARAMS[key] ?? PARAM_REST[key]}
       stops={stopsFor(key)}
       onSelect={(v) => set(key, v)}
       locked={lockedParams[key]}
@@ -84,6 +84,37 @@ export function SwarmSliders({ layoutParams, lockedParams }) {
             format={fmt2}
             defaultValue={DEFAULT_LAYOUT_PARAMS.gravityWells}
             onChange={(v) => set('gravityWells', v)}
+          />,
+          { disabled: !(isSwarm || isHype), disabledReason: 'Swarm or hype mode only' },
+        )}
+        {btn(
+          'OBSTACLE',
+          'obstacle',
+          `${Math.round((layoutParams.obstacle ?? 0) * 100)}%`,
+          <SliderEditor
+            ariaLabel="Obstacle"
+            value={layoutParams.obstacle ?? 0}
+            min={0}
+            max={1}
+            step={0.05}
+            format={(v) => `${Math.round(v * 100)}%`}
+            defaultValue={0}
+            onChange={(v) => set('obstacle', v)}
+          />,
+          { disabled: !(isSwarm || isHype), disabledReason: 'Swarm or hype mode only' },
+        )}
+        {btn(
+          'RADIUS',
+          'obstacleRadius',
+          `${Math.round(layoutParams.obstacleRadius ?? PARAM_REST.obstacleRadius)}`,
+          <SliderEditor
+            ariaLabel="Obstacle radius"
+            value={layoutParams.obstacleRadius ?? PARAM_REST.obstacleRadius}
+            min={40}
+            max={300}
+            step={5}
+            defaultValue={PARAM_REST.obstacleRadius}
+            onChange={(v) => set('obstacleRadius', v)}
           />,
           { disabled: !(isSwarm || isHype), disabledReason: 'Swarm or hype mode only' },
         )}

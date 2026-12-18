@@ -1,0 +1,29 @@
+{
+  "_note": "#2889 seconds per manifest command, balances SELFCHECK_SHARD. Seed values (heavy suites read off CI log gaps, browser suites 120 s); replace with a CI selfcheck-timings artifact merge: node scripts/mergeSelfcheckTimings.mjs <files>.",
+  "seconds": {
+    "node qa/trio.selfcheck.mjs": 120,
+    "node scripts/kcToolingBelt.selfcheck.mjs": 120,
+    "node src/components/cultivatePress.selfcheck.mjs": 120,
+    "node src/fx/bloom.selfcheck.mjs": 120,
+    "node src/fx/rollSafety.selfcheck.mjs": 900,
+    "node src/gl/accumFreezeClear.selfcheck.mjs": 120,
+    "node src/gl/bgWhiteScene.selfcheck.mjs": 120,
+    "node src/gl/canvasSizes.selfcheck.mjs": 120,
+    "node src/gl/castRestartStability.selfcheck.mjs": 600,
+    "node src/gl/debug/debug.selfcheck.mjs": 120,
+    "node src/gl/exportStill.selfcheck.mjs": 120,
+    "node src/gl/fields/fieldParity.selfcheck.mjs": 120,
+    "node src/gl/liveLoop.dishFluid.selfcheck.mjs": 120,
+    "node src/gl/parity/cultureFluidSim.selfcheck.mjs": 120,
+    "node src/gl/parity/cultureLifeSim.selfcheck.mjs": 120,
+    "node src/gl/parity/cultureSwarmSim.selfcheck.mjs": 120,
+    "node src/gl/parity/fluidSim.selfcheck.mjs": 120,
+    "node src/gl/parity/parity.selfcheck.mjs": 120,
+    "node src/gl/pausedRecallPresent.selfcheck.mjs": 120,
+    "node src/gl/pausedStillCoalesce.selfcheck.mjs": 120,
+    "node src/gl/phase6.selfcheck.mjs": 120,
+    "node src/gl/quadLean.selfcheck.mjs": 120,
+    "node src/gl/stillBakeWait.selfcheck.mjs": 1500,
+    "node src/styles/truncationOverflow.selfcheck.mjs": 120
+  }
+}
