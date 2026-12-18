@@ -206,6 +206,9 @@ if (!skipped) {
   // mean 10.32 / max 122.22 — ratio 1.29. Healthy loads measured 0.03–0.10. RATIO_TOL sits well clear of both.
   // The absolute numbers are still printed on every load.
   const RATIO_TOL = 0.35;
+  // ...capped at the old absolute scale (QA NIT on #2892): on a high-change load 0.35x would allow a mean of ~6, so a
+  // mostly-baked leak there must still clear the cap. Healthy loads read mean <= 2.52 (see above).
+  const MEAN_CAP = 3;
   // The raced grid must differ from the settled 48-mark grid by at
   // least this mean, or the race verdict is vacuous. Measured real
   // changes: 2.88–7.59 across loads (coverage varies); a vacuous race
@@ -390,8 +393,8 @@ if (!skipped) {
         `load ${i + 1}/${LOADS}: the raced still froze the post-bake picture (ratio ${(verdict.mean / change.mean).toFixed(3)}, mean ${verdict.mean.toFixed(3)}, max ${verdict.max.toFixed(2)})`,
         () => {
           assert.ok(
-            verdict.mean <= RATIO_TOL * change.mean,
-            `load ${i + 1}: raced still froze a part-baked picture: race-vs-reference mean ${verdict.mean.toFixed(3)} is ${(verdict.mean / change.mean).toFixed(2)} of the race-vs-settled change ${change.mean.toFixed(3)} (tol ${RATIO_TOL}; max cell ${verdict.max.toFixed(2)}) — the bake's landing frame leaked into the frozen picture`,
+            verdict.mean <= Math.min(RATIO_TOL * change.mean, MEAN_CAP),
+            `load ${i + 1}: raced still froze a part-baked picture: race-vs-reference mean ${verdict.mean.toFixed(3)} is ${(verdict.mean / change.mean).toFixed(2)} of the race-vs-settled change ${change.mean.toFixed(3)} (tol ${RATIO_TOL}, cap mean ${MEAN_CAP}; max cell ${verdict.max.toFixed(2)}) — the bake's landing frame leaked into the frozen picture`,
           );
         },
       );
