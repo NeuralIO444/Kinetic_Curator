@@ -100,6 +100,14 @@ export const PALETTE_SHIFTS = ['auto', 'band', 'zone', 'split'];
 
 export const BLEND_MODES = ['normal', 'screen', 'multiply', 'overlay', 'difference', 'plus-lighter', 'soft-light'];
 
+// #2770 OV1 (#2415) — the per-Look content-layer overlap modes. 'alpha' is
+// today's draw (marks alpha-composite inside the content layer); 'overprint'
+// prints the marks with true multiply over the ground and each other. The
+// param has NO default entry in DEFAULT_LAYOUT_PARAMS (the #1804 rule: a new
+// default key diverges every recorded take's hash) — it exists only once a
+// Look or the performer sets it, and every reader treats absent as 'alpha'.
+export const OVERLAP_MODES = ['alpha', 'overprint'];
+
 export const DEFAULT_LAYOUT_PARAMS = {
   composition: 'praystation',
   mode: 'fibonacci',
@@ -404,6 +412,18 @@ export const COMPOSITION_IDS = COMPOSITION_PRESETS.map((p) => p.id);
  * are below with the scanography comment.
  */
 export const SCANO_KEYS = Object.freeze(['scanoSmear', 'scanoLength', 'scanoDisplace']);
+
+/**
+ * #2770 OV1 — the overlap mode's key, same class as SCANO_KEYS: no
+ * DEFAULT_LAYOUT_PARAMS entry (absent = 'alpha'), armed only by a Look
+ * that declares it (NEO BRUTALISM, #2771). Named once for the reset
+ * sites (state/slices/layoutSlice.js applyPreset + kineticRoll,
+ * state/kineticSweep.mjs lookPass): a Look that does not declare it
+ * removes it, so the standing Look alone ever arms overprint — a leaked
+ * 'overprint' multiply-prints over whatever ground the next deal lands,
+ * and on a dark palette that is a dead frame (rollSafety, #1107).
+ */
+export const OVERLAP_KEYS = Object.freeze(['overlapMode']);
 
 export const PARAM_SPEC = {
   count: { min: 10, max: 800, int: true },
@@ -770,6 +790,7 @@ const ENUM_SPEC = {
   mode: MODE_IDS,
   composition: COMPOSITION_IDS,
   blendMode: BLEND_MODES,
+  overlapMode: OVERLAP_MODES, // #2770 OV1 — structural validation only; no default (see OVERLAP_MODES)
   paletteShift: PALETTE_SHIFTS,
   symmetry: SYMMETRY_MODES,
   mirror: MIRROR_STATES, // #1202 — 4-state reflection
@@ -964,6 +985,14 @@ export function normalizeLayoutParams(partial) {
   next.mode = pickEnum(next.mode, MODE_IDS, DEFAULT_LAYOUT_PARAMS.mode);
   next.composition = pickEnum(resolveLookId(next.composition), COMPOSITION_IDS, DEFAULT_LAYOUT_PARAMS.composition);
   next.blendMode = pickEnum(next.blendMode, BLEND_MODES, 'normal');
+  // #2770 OV1 — overlapMode canonicalizes to ABSENT unless it is exactly
+  // 'overprint': 'alpha' is the absence (the carried-only-while-on rule, so a
+  // document that predates #2415 — or one that names 'alpha' outright —
+  // normalizes to the very same params it always had, hash included).
+  if (Object.hasOwn(next, 'overlapMode')) {
+    if (pickEnum(next.overlapMode, OVERLAP_MODES, 'alpha') === 'overprint') next.overlapMode = 'overprint';
+    else delete next.overlapMode;
+  }
   next.paletteShift = pickEnum(next.paletteShift, PALETTE_SHIFTS, 'auto');
   next.symmetry = pickEnum(next.symmetry, SYMMETRY_MODES, 'none');
   next.behave = pickEnum(next.behave, BEHAVE_MODES, 'cruise');

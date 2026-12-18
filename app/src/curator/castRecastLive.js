@@ -1,6 +1,9 @@
 // castRecastLive.js — Casting C9 (#2604): the live driver of the QUEEN's recast. clock:bar → one phrase boundary → her
 // call (castRecast.mjs). Presses restart her count. The loop reads `getCastRecast()` and stamps it on the resolver input
 // (a recorded input — a take keeps it, and a replay re-derives the same casts, stamped by C6).
+// #2781: a clock restart (REC, a still's rewind) starts a fresh take, so her count and epoch start over with it —
+// the epoch is stamped on every frame's input, so the reset rides clock:restart itself, not the next downbeat
+// (a still captured right after the restart must not inherit the old scene's epoch).
 import { on, Events } from '../composition/eventBus.js';
 import { createCastRecaster, PHRASE_BARS } from './castRecast.mjs';
 
@@ -13,6 +16,7 @@ export const getCastEpoch = () => recaster.epoch();
 export function startCastRecast({ isOn = () => true, call = null, every } = {}) {
   recaster = createCastRecaster({ every, call });
   const stop = [];
+  stop.push(on(Events.CLOCK_RESTART, () => recaster.reset()));
   stop.push(
     on(Events.CLOCK_BAR, (p) => {
       if (!p || p.bar % PHRASE_BARS !== 0) return;

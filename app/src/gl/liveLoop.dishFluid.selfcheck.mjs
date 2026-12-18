@@ -145,8 +145,41 @@ if (!skipped) {
   const url = `http://127.0.0.1:${server.address().port}/Kinetic_Curator/`;
 
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  // #2889 — no stopwatch: the checks below wait for PRESENTED FRAMES (the loop's own count, read through the
+  // __KC_EXPOSE_STORE hook), never fixed wall seconds, and wall clocks survive only as hang detectors. Under a
+  // contended runner a frame costs seconds, so "after 5 s" meant anything from 0 to 300 frames; "after 20 frames"
+  // means the same thing everywhere. The screenshot gets a hang-sized deadline: Playwright's 30 s default expired
+  // on clean main (run 50161220773) after every behaviour check had printed ok.
+  const HANG_MS = 180000;
+  const presentedN = (page) =>
+    page.evaluate(() => (window.__kcPresentedGrid ? window.__kcPresentedGrid(1)?.n : null) ?? null);
+  const presentFrames = async (page, frames) => {
+    let start = null;
+    let last = null;
+    let lastAdvance = Date.now();
+    for (;;) {
+      const nNow = await presentedN(page);
+      if (nNow !== null) {
+        if (start === null) start = nNow;
+        if (nNow !== last) {
+          last = nNow;
+          lastAdvance = Date.now();
+        }
+        if (nNow - start >= frames) return;
+      }
+      assert.ok(
+        Date.now() - lastAdvance <= HANG_MS,
+        `presented frames stopped advancing (hang): ${last === null ? 'no frame ever presented' : `stuck at n ${last}`}`,
+      );
+      await page.waitForTimeout(250);
+    }
+  };
+  const awake = (page) =>
+    page
+      .waitForFunction('window.__kcStore.getState().dishFluidAwake === true', null, { timeout: HANG_MS })
+      .catch(() => {}); // the health read right after names the failure
   const shotStats = async (page) => {
-    const b64 = (await page.screenshot({ type: 'png' })).toString('base64');
+    const b64 = (await page.screenshot({ type: 'png', timeout: HANG_MS })).toString('base64');
     return page.evaluate(async (b) => {
       const img = new Image();
       await new Promise((res, rej) => {
@@ -196,7 +229,7 @@ if (!skipped) {
     // action must attach its body to the live stage, and off must take it back off.
     {
       const { page, frameErrors } = await boot(false);
-      await page.waitForTimeout(5000);
+      await presentFrames(page, 30);
       const h = await health(page);
       const st = await shotStats(page);
       ok('control boot (fluid off): no frame errors, no fault, real frames present', () => {
@@ -213,10 +246,8 @@ if (!skipped) {
         s.setDishFluid(true);
         s.placeDishFluidMagnet(0.5, 0.5);
       });
-      await page
-        .waitForFunction('window.__kcStore.getState().dishFluidAwake === true', null, { timeout: 20000 })
-        .catch(() => {});
-      await page.waitForTimeout(4000);
+      await awake(page);
+      await presentFrames(page, 24);
       const hOn = await health(page);
       ok('fluid on (store action): the stamp flows, a magnet stamps, frame path clean', () => {
         assert.equal(hOn.awake, true, 'dishFluidAwake never published — the stamp never flowed');
@@ -224,7 +255,7 @@ if (!skipped) {
         assert.equal(hOn.fault, false, `renderFault tripped: ${hOn.reason}`);
       });
       await page.evaluate(() => window.__kcStore.getState().setDishFluid(false));
-      await page.waitForTimeout(1500);
+      await presentFrames(page, 10);
       const hOff = await health(page);
       ok('fluid off again: the stamp stops and the frame path stays clean', () => {
         assert.equal(hOff.awake, false, 'dishFluidAwake still published after off — the stamp never stopped');
@@ -237,10 +268,8 @@ if (!skipped) {
     // clean and frames must present, with a magnet stamped through the store's own action.
     {
       const { page, frameErrors } = await boot(true);
-      await page
-        .waitForFunction('window.__kcStore.getState().dishFluidAwake === true', null, { timeout: 20000 })
-        .catch(() => {});
-      await page.waitForTimeout(6000);
+      await awake(page);
+      await presentFrames(page, 36);
       const h = await health(page);
       const st = await shotStats(page);
       ok('fluid on (headless flag): the stamp publishes awake and the frame path runs clean', () => {
@@ -257,7 +286,7 @@ if (!skipped) {
         s.placeDishFluidMagnet(0.5, 0.5);
         return window.__kcStore.getState().dishFluidMagnets.length;
       });
-      await page.waitForTimeout(2500);
+      await presentFrames(page, 15);
       const h2 = await health(page);
       ok('fluid on + a stamped magnet: the frame path stays clean', () => {
         assert.equal(magnets, 1, 'the magnet never landed in the store');

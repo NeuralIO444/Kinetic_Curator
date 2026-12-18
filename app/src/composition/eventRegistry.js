@@ -183,6 +183,10 @@ export const EVENT_REGISTRY = {
       'curator/breakLive.js',
     ],
   },
+  CLOCK_RESTART: {
+    handler: ['curator/castRecastLive.js', 'curator/castTasteLive.js'],
+    note: 'published by clockLive where the bus resets (#2781): the two cast drivers reset their machines on it, so a post-restart frame is stamped by the fresh scene, not by session history',
+  },
   ACTIVITY_HEARTBEAT: {
     handler: ['personas/wireLive.js'],
     note: 'published by loisActivity (#1390). The Wire (#2390, opt-in, off by default) reads idleMs as its idle moment: at most one fetch round per 30 minutes, never a poll; with the Wire off nothing subscribes',

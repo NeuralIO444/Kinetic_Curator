@@ -9,6 +9,7 @@ import {
   BLEND_MODES,
   LAYOUT_MODES,
   SCANO_KEYS,
+  OVERLAP_KEYS,
 } from '../../data/layout-modes.js';
 import { createGrid, stepGrid } from '../../engine/ca-engine.js';
 import {
@@ -32,7 +33,7 @@ import { hasChain, markovPick } from '../../curator/transitions.js';
 import { getCatalogPalette, normalizeHex, resolvePalette, paletteRollPoolIds } from '../../data/palettes.js';
 import { COMPOSITION_PRESETS } from '../../data/presets.js';
 import { isFxLayer, FX_MENU_KINDS, bloomBeforeHalo } from '../../fx/fxFilters.js';
-import { rollFxKinds, rollFxParams, rollBlend } from '../../fx/rollSafety.js';
+import { rollFxKinds, rollFxParams, rollBlend, rollScale } from '../../fx/rollSafety.js';
 import { isMathLayer } from '../../fx/mathFilters.js';
 import { buildHarmony, applyWithLocks } from '../../engine/harmony.js';
 import {
@@ -1459,6 +1460,15 @@ export const createLayoutSlice = (set) => ({
           changed = true;
         }
       }
+      // #2770 OV1: the same reset for the overlap mode — overprint is the
+      // standing Look's alone (NEO BRUTALISM arms it, #2771); a Look that
+      // follows it must not inherit the multiply print. A locked key survives.
+      for (const k of OVERLAP_KEYS) {
+        if (!(k in incoming) && !state.lockedParams[k] && k in merged) {
+          delete merged[k];
+          changed = true;
+        }
+      }
       // Presets are layout-only: their palette / asset pairings (#284) are ignored
       // so color and shapes stay on their own chip axes.
       if (!changed && state.layoutParams.composition === preset.id) return {};
@@ -2252,7 +2262,29 @@ export const createLayoutSlice = (set) => ({
         for (const [k, v] of Object.entries(preset.params)) {
           if (!state.lockedParams[k] && merged[k] !== v) merged[k] = v;
         }
+        // #2770 OV1: overprint is the dealt Look's alone — a roll that deals
+        // past NEO BRUTALISM removes the mode it left standing, or the
+        // multiply print lands on whatever ground this roll dealt and a
+        // dark palette comes out a dead frame (#1107). A locked key survives.
+        for (const k of OVERLAP_KEYS) {
+          if (!(k in preset.params) && !state.lockedParams[k]) delete merged[k];
+        }
+        // The same reset law, completed on the roll road: scanography keys
+        // the dealt preset does not declare are removed (#2252 — applyPreset
+        // and lookPass already do this), and accumulation keys it does not
+        // declare return to defaults (#2102). A roll that deals past a Look
+        // that armed them must not inherit them. Locked keys survive.
+        for (const k of SCANO_KEYS) {
+          if (!(k in preset.params) && !state.lockedParams[k]) delete merged[k];
+        }
+        for (const k of ACCUM_KEYS) {
+          if (!(k in preset.params) && !state.lockedParams[k]) merged[k] = DEFAULT_LAYOUT_PARAMS[k];
+        }
       }
+      // #1107: a tiny dealt scale deals marks too small to carry a frame —
+      // the roll lifts it (fx/rollSafety.js, cause 4). A locked scale wins,
+      // and an armed mode keeps the standing params untouched.
+      if (!state.armedMode && !state.lockedParams.scale) merged.scale = rollScale(merged.scale);
       // #964: pin the armed roll scope over whatever the roll dealt.
       merged = pinRollScope(merged, state.armedMode, state.armedMotion);
 

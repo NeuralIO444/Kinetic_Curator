@@ -26,7 +26,12 @@ assert.ok(setReach.size < 60, `the old deck: ${setReach.size} assets`);
 // #2150 — the letterforms family leaves the census on the same terms: the whole family was
 // the typ_* pack, which is poem-only now (NEVER_DEALT) — FIELD deals it alone, so no roll
 // can ever turn it up.
-const libFamilies = FAMILIES.filter((f) => f !== 'imported' && f !== 'creature' && f !== 'riso' && f !== 'letterforms');
+// #2773 — scene and figure leave the census too: FM1 registered both families EMPTY (no asset
+// carries either family yet), so no roll can turn one up. FM2/FM3 fill them under Matt's keep/cut;
+// when the first asset lands, the family rejoins this census.
+const libFamilies = FAMILIES.filter(
+  (f) => f !== 'imported' && f !== 'creature' && f !== 'riso' && f !== 'letterforms' && f !== 'scene' && f !== 'figure',
+);
 const seenFam = new Set();
 let rollsToAllFamilies = 0;
 const seen = new Set();

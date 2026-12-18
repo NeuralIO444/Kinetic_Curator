@@ -69,8 +69,18 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  selfcheck-browser:
+  # #2889: the browser selfcheck ran the whole manifest serially on one 2-core runner (65-85 min, ~25 of it one
+  # suite). It now runs as SHARDS on separate runners — each its own machine, so no shard adds load to another —
+  # balanced by app/selfcheck.timings.json (scripts/runSelfcheck.mjs SELFCHECK_SHARD). A flake costs a rerun of
+  # one shard, not the whole job. The required check name `selfcheck-browser` is the gate job below, which passes
+  # only when every shard passed; branch protection is unchanged.
+  selfcheck-browser-shard:
+    name: selfcheck-browser shard ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: app
@@ -88,6 +98,30 @@ jobs:
       - run: npm ci --no-fund --no-audit
       - run: npx playwright install chromium --with-deps
       - run: npm run selfcheck
+        env:
+          SELFCHECK_SHARD: ${{ matrix.shard }}/4
+          # A hang cap, far above the slowest suite (stillBakeWait, ~25-35 min): a wedged suite is killed and named
+          # instead of burning the 6-h job limit (#2892's CI).
+          SELFCHECK_SUITE_TIMEOUT_S: '3600'
+          SELFCHECK_TIMINGS_OUT: ${{ runner.temp }}/selfcheck-timings-${{ matrix.shard }}.json
+      # Measured seconds per suite, for refreshing app/selfcheck.timings.json (scripts/mergeSelfcheckTimings.mjs).
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selfcheck-timings-${{ matrix.shard }}
+          path: ${{ runner.temp }}/selfcheck-timings-${{ matrix.shard }}.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+  selfcheck-browser:
+    needs: selfcheck-browser-shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: every shard passed
+        run: |
+          echo "shards: ${{ needs.selfcheck-browser-shard.result }}"
+          test "${{ needs.selfcheck-browser-shard.result }}" = "success"
 
   # Added 2026-10-03 (cleanup lane C): the Rust shell had no compile gate at
   # all — #827 (2026-10-01) deleted write_batch_frame's signature, main.rs

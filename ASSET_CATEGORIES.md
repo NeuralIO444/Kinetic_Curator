@@ -78,6 +78,28 @@ Horizontal striations or scan-like patterns; evokes CRT/digital decay.
 - **Visual traits:** Horizontal lines, screen scan patterns, interlacing
 - **Example assets:** Scan grids, interlaced bars, stripe patterns
 
+## Source Families
+
+Categories (above) say what an asset looks like; **families** say which source pack it comes from, by id prefix. Families are registered in `app/src/data/assetStyle.js` (`FAMILIES` / `FAMILY_BY_PREFIX`) so pool weights and #2416 colour bindings can address them. An id whose prefix has no home lands in `imported`.
+
+| Family | Id prefixes | Notes |
+|--------|-------------|-------|
+| `organic-geo` | `org`, `geo`, `dot` | |
+| `line-floral` | `line`, `flora` | |
+| `stamp-radial` | `stamp`, `rad` | |
+| `experimental` | `xsh`, `bio`, `frg`, `scn` | `scn01`–`scn12` are the scanline pack — `scn` stays here |
+| `haeckel` | `hae` | |
+| `micro-hud` | `mic` | |
+| `letterforms` | `typ` | |
+| `pixel-glyphs` | `pxg` | |
+| `marks` | `mrk` | |
+| `riso` | `riso` | |
+| `creature` | `creature` | |
+| `scene` | `sce` | **Registered empty (#2773 FM1)** — scene pieces (arch, horizon, sun, perspective) are drafted in FM2, held undealt until Matt's keep/cut. Prefix is `sce`, not `scn` (Matt's ruling, 2026-12-13: `scn` keeps its scanline assets) |
+| `figure` | `fig` | **Registered empty (#2773 FM1)** — graphic, poster-style figures are drafted in FM3, held undealt until Matt's keep/cut |
+| `imported` | — (fallthrough) | The artist's own imports and anything unprefixed |
+| `construct` | `cn` | Catalogue-only (#2108) — never dealt as a family |
+
 ## Weight & Density Attributes
 
 Each asset also carries complementary metadata:

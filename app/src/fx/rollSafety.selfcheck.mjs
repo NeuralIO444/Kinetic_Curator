@@ -5,7 +5,7 @@
 // INVERT, and a default-strength HAZE. Node side drives the real store; the browser side renders the
 // frames and measures them.
 import assert from 'node:assert';
-import { ROLL_EXCLUDED_FX, rollFxKinds, rollFxParams, rollBlend } from './rollSafety.js';
+import { ROLL_EXCLUDED_FX, rollFxKinds, rollFxParams, rollBlend, rollScale } from './rollSafety.js';
 import { FX_MENU_KINDS, defaultFxParams, isFxLayer } from './fxFilters.js';
 import { BLEND_MODES, DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { useStore } from '../state/store.js';
@@ -48,7 +48,13 @@ ok('pure helpers: INVERT is excluded, HAZE is gentle, everything else is untouch
     rollFxParams('haze').amount < defaultFxParams('haze').amount &&
       rollFxParams('haze').lift < defaultFxParams('haze').lift,
   );
-  for (const k of kinds.filter((x) => x !== 'haze'))
+  // TL2.2: a rolled bloom deals at intensity 1 — its default is 0, which would deal a dead effect.
+  assert.deepEqual(rollFxParams('bloom'), { ...defaultFxParams('bloom'), intensity: 1 });
+  // Cause 4: a tiny dealt scale is lifted (DITHER's [0.1, 0.3] renders coverage 0.04 on any
+  // palette; [0.2, 0.5] renders 0.12); a normal range is exactly as dealt.
+  assert.deepEqual(rollScale([0.1, 0.3]), [0.2, 0.5]);
+  assert.deepEqual(rollScale([0.4, 1.5]), [0.4, 1.5]);
+  for (const k of kinds.filter((x) => x !== 'haze' && x !== 'bloom'))
     assert.deepEqual(rollFxParams(k), defaultFxParams(k), `${k} keeps its defaults`);
   assert.equal(
     rollBlend(true, () => 'screen'),

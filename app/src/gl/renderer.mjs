@@ -2431,6 +2431,65 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       // hueRotate (#262): implemented in the composite shader via the
       // SVG feColorMatrix hue-rotation matrix; 0 is pixel-identical to off.
       const hueRotate = (layer.layout && layer.layout.hueRotate) || 0;
+      // #2770 OV1 — overprint (#2415): the layer's marks print one at a
+      // time straight onto the accumulation below (the ground is the
+      // base the first ink prints on), each composited with multiply
+      // through the same COMP shader the isolated per-item blends use.
+      // Crossings darken and hue-mix, black prints full, white prints
+      // nothing — print semantics, exact per mark, in stacking order.
+      // The layer's own blend is superseded for its marks (multiply IS
+      // the layer's compositing now); its opacity, matte, hueRotate and
+      // soak ride every print, as they ride the single composite on the
+      // alpha path. The layer-texture treatments do not run on an
+      // overprint layer in this slice: coalescence and the contact
+      // shadow rewrite the layer as ONE texture first, and overprint is
+      // precisely the marks never being one texture. Cost: one scratch
+      // render + one fullscreen composite per mark — the isolated
+      // path's known price, paid only by layers a Look arms.
+      if (layer.type === 'content' && layer.overlapMode === 'overprint') {
+        const mask = maskFor(layer.id); // once: it re-renders the matte source into maskT
+        let cur = dRead,
+          alt = dWrite;
+        const printTo = (tex, blend) => {
+          composite(
+            compProg,
+            compU,
+            tex,
+            cur,
+            alt,
+            blend,
+            layer.opacity,
+            null,
+            mask,
+            hueRotate,
+            layer.wetSoak === true,
+          );
+          [cur, alt] = [alt, cur];
+        };
+        for (const it of instances) {
+          renderLayerInstances(layerT, [it], cells, atlasTex, scratchT, blendT, w, h, 1, null);
+          printTo(layerT.tex, blendIdFor('multiply'));
+        }
+        // #2178 — the field body keeps its seat: after the layer's own
+        // marks, into the same accumulation, under the layer's blend —
+        // the alpha path's order, with the printed marks as its layer.
+        if (fieldBody && fieldBody.layerId === layer.id) {
+          renderLayerInstances(layerT, [], cells, atlasTex, scratchT, blendT, w, h, 1, layer.id);
+          printTo(layerT.tex, blendIdFor(layer.blend));
+        }
+        if (cur !== dWrite) {
+          // An even print count landed the result in dRead; the caller's
+          // convention is dWrite, so copy it across (the isolateDraw
+          // copy-back idiom).
+          gl.bindFramebuffer(gl.FRAMEBUFFER, dWrite.fb);
+          gl.viewport(0, 0, w, h);
+          gl.disable(gl.BLEND);
+          gl.useProgram(copyProg);
+          gl.uniform1i(U(copyProg, 'u_src'), bindTex(0, cur.tex));
+          drawFullscreen(copyProg);
+        }
+        return;
+      }
       // #1098 — a PATTERN track is one generated texture, not instances: it skips the layer target
       // and composites straight from its own texture, with the same blend / opacity / matte.
       let srcTex =

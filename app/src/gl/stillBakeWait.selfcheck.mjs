@@ -198,20 +198,23 @@ if (!skipped) {
   // lengths is ~0.8–1.5 mean (see the header), the part-baked race
   // picture differs by the presence of 72 marks (several mean at
   // least), and the wild defect reads 18–32 mean.
-  const MEAN_TOL = 2;
-  // The mean carries the verdict: a part-baked freeze differs by the
-  // whole 72-mark delta (the change magnitude, 2.9–13.1 measured),
-  // which lands squarely in the mean. The max is a gross-error guard
-  // only — a single cell's ambient jitter (a mark's breath phase at a
-  // cell boundary between the two stills' end phases) measured up to
-  // 52 on fixed code, so a tight max would flag the ambient, not the
-  // seam.
-  const MAX_TOL = 64;
+  // #2889 — the verdict is RELATIVE, not absolute. The raced still froze either the post-bake picture (≈ the
+  // reference, up to the ambient phase floor) or a part-baked one (≈ the settled 48-mark picture). So the honest
+  // question is which of the two it is closer to: race-vs-reference as a fraction of race-vs-settled (`change`).
+  // The old absolute bounds (mean 2, max 64) sat ON the healthy ambient floor: fixed code read mean 1.88 / max 65.92
+  // (#2884 CI) and mean 2.52 (#2874 CI) and failed, while the reverted #2703 hold (the mutation check on #2892) read
+  // mean 10.32 / max 122.22 — ratio 1.29. Healthy loads measured 0.03–0.10. RATIO_TOL sits well clear of both.
+  // The absolute numbers are still printed on every load.
+  const RATIO_TOL = 0.35;
+  // ...capped at the old absolute scale (QA NIT on #2892): on a high-change load 0.35x would allow a mean of ~6, so a
+  // mostly-baked leak there must still clear the cap. Healthy loads read mean <= 2.52 (see above).
+  const MEAN_CAP = 3;
   // The raced grid must differ from the settled 48-mark grid by at
   // least this mean, or the race verdict is vacuous. Measured real
   // changes: 2.88–7.59 across loads (coverage varies); a vacuous race
   // (second load did not take) reads at the ambient floor, ~0.15.
   const CHANGE_MIN = 1.5;
+  const FIELD_MIN_LUM = 150; // the landed BONE DUST field reads ~190-210; black/mid fields have not landed
   const MODAL_TOL = 2; // per-channel modal drift between rounds that still reads as "the field held"
 
   const meanDiff = (a, b) => {
@@ -242,20 +245,65 @@ if (!skipped) {
       .map(Number);
   };
   const modalHeld = (a, b) => a.every((v, ch) => Math.abs(v - b[ch]) <= MODAL_TOL);
+  // #2889 — no stopwatch. A still resolves when its counted frames are done; while a bake is in flight it holds by
+  // design (no present), so a slow runner just holds longer. What is a defect is a hold that never releases — a bake
+  // that never lands. That is read off the loop itself: the presented count (n) stops advancing AND the still has not
+  // resolved for STALL_MS. The old 25-min budget burned 27 min of CI on #2874 before saying "timeout"; this names the
+  // hang, with the count it stuck at, within STALL_MS of it starting. Slow-but-moving is never a failure.
+  // 10 min: the old race budget. A real bake under heavy load can hold for minutes; only a hold that outlasts this
+  // with no present at all reads as a hang (QA NIT on #2892: 5 min was stricter than the old budgets).
+  const STALL_MS = 600000;
+  // `kick` runs in the page and starts the still (optionally after an act in the SAME task, for the race).
+  // Playwright's page.evaluate has NO deadline: a wedged renderer never answers, so a poll that only checks the clock
+  // between reads never gets to check it. On #2892's CI this suite sat 6 h (the job limit) after its source pins.
+  // Every page read in the stall loop is raced against the same STALL_MS, so an unresponsive renderer is named too.
+  const readWithin = async (page, fn, arg, what) => {
+    let timer;
+    const dead = new Promise((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`renderer unresponsive: ${what} did not answer within ${STALL_MS / 1000} s (hang)`)),
+        STALL_MS,
+      );
+    });
+    try {
+      return await Promise.race([page.evaluate(fn, arg), dead]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const awaitStill = async (page, frames, label, kick) => {
+    const started = await readWithin(page, kick, frames, `${label} start`);
+    if (started !== 'started') return started; // the act in front of the still failed
+    let lastN = null;
+    let lastAdvance = Date.now();
+    for (;;) {
+      const st = await readWithin(
+        page,
+        () => {
+          const g = window.__kcPresentedGrid ? window.__kcPresentedGrid(1) : null;
+          return { state: window.__kc2889Still, n: g ? g.n : null };
+        },
+        undefined,
+        `${label} poll`,
+      );
+      if (st.state === 'resolved') return 'resolved';
+      if (st.n !== lastN) {
+        lastN = st.n;
+        lastAdvance = Date.now();
+      }
+      if (Date.now() - lastAdvance > STALL_MS) {
+        return `hang: ${label} — no frame presented for ${STALL_MS / 1000} s and the still never resolved (presented count stuck at ${lastN}); a bake that never lands holds the still forever`;
+      }
+      await page.waitForTimeout(500);
+    }
+  };
+  const startStill = (f) => {
+    window.__kc2889Still = 'pending';
+    window.__kcStill(f).then(() => (window.__kc2889Still = 'resolved'));
+    return 'started';
+  };
   const still = async (page, frames) => {
-    const settled = await page.evaluate(
-      ({ f, budget }) =>
-        Promise.race([
-          window.__kcStill(f).then(() => 'resolved'),
-          new Promise((r) => setTimeout(() => r('timeout'), budget)),
-        ]),
-      // The budget is a hang detector, not a pace expectation: under
-      // SwiftShader on a contended runner a frame costs seconds, and
-      // the 180-frame settle still was measured at ~9 minutes in this
-      // sandbox. A still that never resolves is a defect (the hold
-      // must release when the bake lands); a slow one is not.
-      { f: frames, budget: 1500000 },
-    );
+    const settled = await awaitStill(page, frames, `still(${frames})`, startStill);
     assert.equal(settled, 'resolved', `still(${frames}) did not resolve (${settled})`);
   };
   const shelfLoad = (page, count) =>
@@ -305,30 +353,48 @@ if (!skipped) {
         assert.ok(g, `load ${idx}: no presented grid after the settle stills`);
         const m = modalOf(g);
         console.log(`    load ${idx}: settle round ${round + 1}: field modal ${JSON.stringify(m)}`);
-        if (prevModal && modalHeld(m, prevModal)) settledGrid = g;
+        // #2889: HELD is not LANDED. #2879's CI settled a load on a black field ([0,0,0] two rounds running), and the
+        // race then compared mid-MIX pictures (mean 7.94, max 191). BONE DUST's field presents light (measured
+        // [199,196,187]..[212,210,203]); a field that holds dark has not landed the palette — keep settling.
+        const light = (m[0] + m[1] + m[2]) / 3 >= FIELD_MIN_LUM;
+        if (prevModal && modalHeld(m, prevModal) && light) settledGrid = g;
         prevModal = m;
       }
-      assert.ok(settledGrid, `load ${idx}: the palette MIX never landed (field colour never held across rounds)`);
+      if (!settledGrid) {
+        // Name the ground: a dark field on a BONE DUST load has recurred on CI (#2879, #2892) — dump what decides it.
+        const why = await page.evaluate(() => {
+          const s = window.__kcStore.getState();
+          const pick = {};
+          for (const [k, v] of Object.entries(s)) {
+            if (typeof v === 'function') continue;
+            if (/bg|ground|palette|world|season|chapter|look|voice|wash|ink|theme|field/i.test(k)) {
+              pick[k] = typeof v === 'object' && v !== null ? JSON.stringify(v).slice(0, 160) : v;
+            }
+          }
+          return pick;
+        });
+        console.log(`    load ${idx}: ground state at failure: ${JSON.stringify(why)}`);
+      }
+      assert.ok(
+        settledGrid,
+        `load ${idx}: the palette MIX never landed (the field never held a light BONE DUST colour across rounds; last ${JSON.stringify(prevModal)})`,
+      );
       // THE RACE: the count-change shelf load and the still start in
       // one task, so the still's first frame is the one whose
       // buildFrame starts the rebake.
-      const raced = await page.evaluate(
-        async ({ frames }) => {
-          const ui = window.__KC_UI__;
-          const layout = { ...ui.state(['layoutParams']).layoutParams, mode: 'grid', count: 120 };
-          const r = ui.act('shelf.load', undefined, {
-            seed: 0xd3bc97b4,
-            seedOffsets: {},
-            config: { layout, palette: { id: 'bone-dust' } },
-          });
-          if (!r.ok) return 'act-failed';
-          return Promise.race([
-            window.__kcStill(frames).then(() => 'resolved'),
-            new Promise((res) => setTimeout(() => res('timeout'), 600000)),
-          ]);
-        },
-        { frames: RACE_FRAMES },
-      );
+      const raced = await awaitStill(page, RACE_FRAMES, `raced still(${RACE_FRAMES})`, (frames) => {
+        const ui = window.__KC_UI__;
+        const layout = { ...ui.state(['layoutParams']).layoutParams, mode: 'grid', count: 120 };
+        const r = ui.act('shelf.load', undefined, {
+          seed: 0xd3bc97b4,
+          seedOffsets: {},
+          config: { layout, palette: { id: 'bone-dust' } },
+        });
+        if (!r.ok) return 'act-failed';
+        window.__kc2889Still = 'pending';
+        window.__kcStill(frames).then(() => (window.__kc2889Still = 'resolved'));
+        return 'started';
+      });
       assert.equal(raced, 'resolved', `load ${idx}: raced still did not resolve (${raced})`);
       const raceGrid = await gridOf(page);
       assert.ok(raceGrid, `load ${idx}: no presented grid after the raced still`);
@@ -345,35 +411,53 @@ if (!skipped) {
   };
 
   try {
-    for (let i = 0; i < LOADS; i++) {
-      const { settledGrid, raceGrid, refGrid } = await loadAndRace(i + 1);
+    // #2889: a load whose 120-mark scene happens to look like its 48-mark one proves nothing either way — CI load 3 on
+    // #2892 read race-vs-settled 1.303 AND race-vs-reference 0.018: post-bake frozen exactly, scene barely changed.
+    // Such a load is INCONCLUSIVE (logged, not counted); the suite still needs LOADS conclusive races, with up to
+    // EXTRA_ATTEMPTS more loads to find them. A small change with a LARGE distance to the reference is the opposite
+    // case — the race froze the pre-change picture — and fails as the defect.
+    const EXTRA_ATTEMPTS = 3;
+    let conclusive = 0;
+    let attempt = 0;
+    while (conclusive < LOADS) {
+      attempt++;
+      assert.ok(
+        attempt <= LOADS + EXTRA_ATTEMPTS,
+        `only ${conclusive} of ${LOADS} loads were conclusive in ${LOADS + EXTRA_ATTEMPTS} attempts — the count change keeps not landing in the picture`,
+      );
+      const i = attempt - 1;
+      const { settledGrid, raceGrid, refGrid } = await loadAndRace(attempt);
       const distinct = new Set(raceGrid.map((v) => Math.round(v / 8))).size;
       const change = meanDiff(raceGrid, settledGrid);
       const verdict = meanDiff(raceGrid, refGrid);
       console.log(
-        `    load ${i + 1}/${LOADS}: race-vs-settled mean ${change.mean.toFixed(3)}, race-vs-reference mean ${verdict.mean.toFixed(3)} max ${verdict.max.toFixed(2)}`,
+        `    load ${attempt}: race-vs-settled mean ${change.mean.toFixed(3)}, race-vs-reference mean ${verdict.mean.toFixed(3)} max ${verdict.max.toFixed(2)}`,
       );
-      ok(`load ${i + 1}/${LOADS}: the raced still froze a real scene (not a flat field)`, () => {
+      ok(`load ${i + 1}: the raced still froze a real scene (not a flat field)`, () => {
         // Sanity floor only — a flat field reads 1; observed real
         // scenes read 5–17 depending on the load's colour spread. The
         // change/verdict assertions below carry the actual proof.
         assert.ok(distinct >= 3, `load ${i + 1}: grid reads flat (coarse distinct ${distinct})`);
       });
-      ok(
-        `load ${i + 1}/${LOADS}: the rebake actually changed the frozen picture (mean ${change.mean.toFixed(3)})`,
-        () => {
+      if (change.mean < CHANGE_MIN) {
+        ok(`load ${i + 1}: a barely-changed scene is inconclusive, not a frozen pre-change picture`, () => {
           assert.ok(
-            change.mean >= CHANGE_MIN,
-            `load ${i + 1}: raced grid barely differs from the settled 48-mark grid (mean ${change.mean.toFixed(3)} < ${CHANGE_MIN}) — the count change did not land in the picture, so the race verdict would be vacuous`,
+            verdict.mean < CHANGE_MIN,
+            `load ${i + 1}: the raced still matches the settled 48-mark picture (mean ${change.mean.toFixed(3)}) but not the post-bake reference (mean ${verdict.mean.toFixed(3)}) — the race froze the pre-change picture`,
           );
-        },
-      );
+        });
+        console.log(
+          `    load ${attempt}: inconclusive (the 120-mark scene barely differs from the 48-mark one) — not counted`,
+        );
+        continue;
+      }
+      conclusive++;
       ok(
-        `load ${i + 1}/${LOADS}: the raced still froze the post-bake picture (mean ${verdict.mean.toFixed(3)}, max ${verdict.max.toFixed(2)})`,
+        `load ${i + 1} (${conclusive}/${LOADS} conclusive): the raced still froze the post-bake picture (ratio ${(verdict.mean / change.mean).toFixed(3)}, mean ${verdict.mean.toFixed(3)}, max ${verdict.max.toFixed(2)})`,
         () => {
           assert.ok(
-            verdict.mean <= MEAN_TOL && verdict.max <= MAX_TOL,
-            `load ${i + 1}: raced still froze a part-baked picture: race-vs-reference mean ${verdict.mean.toFixed(3)} (tol ${MEAN_TOL}), max ${verdict.max.toFixed(2)} (tol ${MAX_TOL}) — the bake's landing frame leaked into the frozen picture`,
+            verdict.mean <= Math.min(RATIO_TOL * change.mean, MEAN_CAP),
+            `load ${i + 1}: raced still froze a part-baked picture: race-vs-reference mean ${verdict.mean.toFixed(3)} is ${(verdict.mean / change.mean).toFixed(2)} of the race-vs-settled change ${change.mean.toFixed(3)} (tol ${RATIO_TOL}, cap mean ${MEAN_CAP}; max cell ${verdict.max.toFixed(2)}) — the bake's landing frame leaked into the frozen picture`,
           );
         },
       );

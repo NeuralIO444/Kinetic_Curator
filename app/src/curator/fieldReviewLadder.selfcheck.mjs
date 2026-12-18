@@ -822,8 +822,12 @@ ok('CALIBRATION — census A (ordinary rooms): repairs by rung, cuts, and the la
   // #2252 re-pin: the deck grew by one look (SLIT SCAN) — 156 -> 152 landings, 145 -> 141 clean, on the same
   // deal-rotation mechanism as the #2107 re-pin above. The janky count (11), the rung split ({2: 7, 3: 4}),
   // zero cuts and zero unacted janky are all unchanged — re-derived on this branch.
-  assert.equal(tagged.length, 152);
-  assert.equal(o.clean, 141, 'clean landings are never acted on');
+  // #2771 re-pin: the deck grew by one look (NEO BRUTALISM) — 152 -> 148 landings, 141 -> 137 clean, on the same
+  // deal-rotation mechanism. The janky count (11), zero cuts and zero unacted janky are unchanged, but the rung
+  // split moves {2: 7, 3: 4} -> {2: 5, 3: 6}: the drowned set is now seed 210's pair (poem:2/3) and seed 252's
+  // four (poem:0-3), where seed 217's three no longer land drowned — re-derived on this branch.
+  assert.equal(tagged.length, 148);
+  assert.equal(o.clean, 137, 'clean landings are never acted on');
   assert.equal(o.unactedJanky, 0, 'every janky landing is acted on');
   // #2006 slice 4 re-pin (proven in STAGING-REPORT-2006-S4): rung 3
   // (QUIET) rescues every drowned room slice 3 cut — the 8 cuts (seeds
@@ -834,11 +838,14 @@ ok('CALIBRATION — census A (ordinary rooms): repairs by rung, cuts, and the la
   assert.equal(o.repaired, 11);
   // #2107 re-pin: { 2: 2, 3: 9 } -> { 2: 7, 3: 4 } — the drowned rooms are now seed 217's three (not 227/252's
   // eight), plus 239 poem:3; five new partly-covered landings (m2 0.58-0.72) repair at rung 2.
-  assert.deepEqual(o.byRung, { 2: 7, 3: 4 });
+  assert.deepEqual(o.byRung, { 2: 5, 3: 6 });
   assert.equal(o.cut, 0, 'slice 4: the quiet rung leaves no drowned room to cut in census A');
   // #2107 re-pin: the pin moves from seed 227's look-pass commit (poem:0, m2 0.9375 — no poem lands there on the grown
   // deck) to seed 217's first voice-pass commit (poem:1, m2 0.9851), the first drowned landing census A now produces;
   // same kind of landing, same walk [1, 2, 3], same rescue. Its poemDeal is 2 (it is the session's second deal).
+  // #2771 re-pin: the pin moves again, on the same mechanism — seed 217's commits no longer land drowned on the
+  // deck grown by NEO BRUTALISM; the first drowned landing census A now produces is seed 210's second voice-pass
+  // commit (poem:2, m2 1.0000). Same kind of landing, same walk [1, 2, 3], same rescue; its poemDeal is 3.
   // The drowned-room pin, on seed 227's look-pass commit as captured by
   // the census run itself (see the note in §1: one pinned run only).
   // Slice 3 pinned this landing as the exhaustion trace ([1, 2, 4, 5],
@@ -846,8 +853,8 @@ ok('CALIBRATION — census A (ordinary rooms): repairs by rung, cuts, and the la
   // pins the same landing's rescue — identical landing measures
   // (m2 0.9375, the record's provenance is untouched), the walk now
   // stopping at rung 3 with the poem standing, quieted.
-  const drowned217 = tagged.find((e) => e.seed === 217 && e.rec.stream === 'poem:1');
-  assert.ok(drowned217, 'seed 217’s drowned landing is in the corpus');
+  const drowned217 = tagged.find((e) => e.seed === 210 && e.rec.stream === 'poem:2');
+  assert.ok(drowned217, 'seed 210’s drowned landing is in the corpus');
   const rec = drowned217.rec;
   assert.equal(
     rec.verdict,
@@ -869,7 +876,7 @@ ok('CALIBRATION — census A (ordinary rooms): repairs by rung, cuts, and the la
   assert.equal(rec.adjustment.redeal, null, 'no re-deal was needed — the counter stayed honest');
   assert.equal(drowned217.hasForm, true, 'the poem stands, in a quieted room');
   assert.equal(drowned217.gateRefusal, null, 'the refusal record stands untouched');
-  assert.equal(drowned217.poemDeal, 2, 'only the landing deals count — no re-deal drew (§3.8: the counter is the log)');
+  assert.equal(drowned217.poemDeal, 3, 'only the landing deals count — no re-deal drew (§3.8: the counter is the log)');
 });
 
 ok('CALIBRATION — census B (mirror rooms): the ladder does NOT hate mirrors', () => {
@@ -887,15 +894,17 @@ ok('CALIBRATION — census B (mirror rooms): the ladder does NOT hate mirrors', 
       `(by rung ${JSON.stringify(o.byRung)}), ${o.cut} cut, ${o.unactedJanky} janky unacted`,
   );
   assert.equal(tagged.length, 20);
-  assert.equal(o.clean, 9);
+  // #2771 re-pin: census B's rotation (see fieldReview's census B note) moves one mirrored landing
+  // clean — 9 -> 10 clean, 11 -> 10 repaired, the rung split {1: 5, 2: 6} -> {1: 5, 2: 5}.
+  assert.equal(o.clean, 10);
   assert.equal(
     o.repaired,
-    11,
+    10,
     'every mirrored janky landing repairs — shrink pulls the twins apart, shift separates them',
   );
   // Slice 4: the distribution is slice 3's, unchanged — every mirrored
   // walk stops at rung 1 or 2, so the quiet rung is never reached here.
-  assert.deepEqual(o.byRung, { 1: 5, 2: 6 });
+  assert.deepEqual(o.byRung, { 1: 5, 2: 5 });
   assert.equal(o.cut, 0, 'ZERO mirrored poems cut — the mirror’s jank is the ladder’s home turf');
 });
 

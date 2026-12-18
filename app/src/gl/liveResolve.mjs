@@ -49,7 +49,7 @@ import { getQualityCaps, particleCapsFor } from '../data/quality.js';
 import { shapeMixWeights, liveShapeLevels } from '../data/voices.js';
 import { getAssetCost } from '../assets/cost.js';
 import { isFxLayer } from '../fx/fxFilters.js';
-import { seasonFx, seasonItems } from '../engine/seasonStage.mjs'; // teamLab TL7.2 (#2750)
+import { seasonFx, seasonItems, seasonParticles } from '../engine/seasonStage.mjs'; // teamLab TL7.2 (#2750)
 import { composedParticles, composedSeason } from '../engine/stillness.mjs'; // teamLab TL8.2 (#2756)
 import { resolveColorTargets, targetSlot, targetAccent } from '../engine/colorTargets.mjs'; // #2416
 import { createSliceState, stepSlice } from '../fx/slicer.mjs'; // #2466

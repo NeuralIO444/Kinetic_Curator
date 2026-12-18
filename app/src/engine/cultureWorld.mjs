@@ -601,6 +601,40 @@ export function setCultureTrails(world, amount) {
   return world;
 }
 
+/**
+ * teamLab TL6.3 (#2748) — the performer as a rock in the dish: where the pointer (or the hand) is now, in body space, with the
+ * OBSTACLE dial and the RADIUS in body-space pixels. null, a dial at 0, or a place that is not finite removes it, and the world is the
+ * legacy object again (no key, the same hash). It is not a field and not a current: while it stands, each swarm step deals one
+ * short-life rock current from it through the door above. Returns the world.
+ */
+export function setCultureRock(world, at) {
+  const d = at ? clampObstacle(at.dial) : 0;
+  if (d === 0 || !Number.isFinite(at.x) || !Number.isFinite(at.y)) {
+    if (world.rock) delete world.rock;
+    return world;
+  }
+  const radius = Number.isFinite(at.radius) && at.radius > 0 ? at.radius : OBSTACLE_RADIUS;
+  world.rock = { x: at.x, y: at.y, dial: d, radius };
+  return world;
+}
+
+/** This swarm step's rock current. A table full of living gestures keeps them: the rock waits a step rather than refuse the world. */
+function dealCultureRock(world) {
+  if (cultureHandDealSlot(world.hand) < 0) return;
+  const { x, y, dial, radius } = world.rock;
+  const { side, swell } = obstacleFor({ dial, radius, seed: world.seed, step: world.hand.step });
+  dealCultureHandCurrent(world, {
+    shape: 'rock',
+    x,
+    y,
+    radius,
+    strength: dial * CULTURE_ROCK_STRENGTH,
+    side,
+    swell,
+    lifeSteps: CULTURE_ROCK_LIFE_STEPS,
+  });
+}
+
 /** Sim time, in seconds: exactly the whole steps run, never the fed wall time. */
 export function cultureWorldSimTimeS(world) {
   return world.step * CULTURE_STEP_S;
@@ -898,40 +932,6 @@ export function dealCultureHandCurrent(world, spec) {
   const slot = cultureHandDealSlot(world.hand);
   if (slot < 0) throw new Error(`cultureWorld: hand currents full (${world.hand.capacity} living gestures)`);
   return writeCultureHandCurrent(world.hand, slot, s);
-}
-
-/**
- * teamLab TL6.3 (#2748) — the performer as a rock in the dish: where the pointer (or the hand) is now, in body space, with the
- * OBSTACLE dial and the RADIUS in body-space pixels. null, a dial at 0, or a place that is not finite removes it, and the world is the
- * legacy object again (no key, the same hash). It is not a field and not a current: while it stands, each swarm step deals one
- * short-life rock current from it through the door above. Returns the world.
- */
-export function setCultureRock(world, at) {
-  const d = at ? clampObstacle(at.dial) : 0;
-  if (d === 0 || !Number.isFinite(at.x) || !Number.isFinite(at.y)) {
-    if (world.rock) delete world.rock;
-    return world;
-  }
-  const radius = Number.isFinite(at.radius) && at.radius > 0 ? at.radius : OBSTACLE_RADIUS;
-  world.rock = { x: at.x, y: at.y, dial: d, radius };
-  return world;
-}
-
-/** This swarm step's rock current. A table full of living gestures keeps them: the rock waits a step rather than refuse the world. */
-function dealCultureRock(world) {
-  if (cultureHandDealSlot(world.hand) < 0) return;
-  const { x, y, dial, radius } = world.rock;
-  const { side, swell } = obstacleFor({ dial, radius, seed: world.seed, step: world.hand.step });
-  dealCultureHandCurrent(world, {
-    shape: 'rock',
-    x,
-    y,
-    radius,
-    strength: dial * CULTURE_ROCK_STRENGTH,
-    side,
-    swell,
-    lifeSteps: CULTURE_ROCK_LIFE_STEPS,
-  });
 }
 
 /**

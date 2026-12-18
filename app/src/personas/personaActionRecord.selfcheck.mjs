@@ -205,6 +205,14 @@ function resetStore(extra = {}) {
     kineticLanding: null,
     kineticRound: null,
     kineticNotch: null,
+    // #2771: the chapter-visit ledger is reset too. It used to ride along uncleared (see the
+    // byte-identity leg's note): the first two drives stayed exact by catalogue coincidence —
+    // the visit weights (1/visits) never changed a landing's outcome across one drive. NEO
+    // BRUTALISM growing the deck ended the coincidence (drive two's walk weighed the chapters
+    // drive one had visited, and the deals diverged with no tap anywhere near them — proven
+    // with the tap disabled in both legs). Clearing the ledger restores the leg's premise:
+    // the only difference left between the two drives is the tap itself.
+    kineticChapterVisits: {},
     ...extra,
   });
 }
@@ -241,10 +249,11 @@ const dealSnapshot = () =>
   });
 
 // The byte-identity A/B runs FIRST among the store legs, on the process's first two drives: the deal
-// machinery accumulates session state the standard reset does not clear (chapter visits, the keeps
-// bank), so a third identical drive diverges even with no tap ever installed — verified against the
-// bare store while building this slice. The first two drives are exact, so any difference between
-// them could only come from the tap.
+// machinery accumulates session state (the keeps bank) a reset does not clear, so a third identical
+// drive diverges even with no tap ever installed — verified against the bare store while building
+// this slice. The first two drives are exact — since #2771 the reset above also clears the chapter-
+// visit ledger, the one accumulator that did reach the deals — so any difference between them could
+// only come from the tap.
 ok('byte-identity: the same deals with the tap off land exactly as with it on (records only)', () => {
   resetStore();
   let unpin = pinDice();

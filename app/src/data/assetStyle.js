@@ -223,6 +223,8 @@ export const FAMILIES = Object.freeze([
   'marks', // #1854 — the first chapter's authored pool (BOOK S1b)
   'riso', // #2008 — the grammar-composed icon family (not authored: generated from the canonical seed)
   'creature',
+  'scene', // #2773 FM1 — registered empty: FM2 drafts the batch, held undealt until Matt's keep/cut
+  'figure', // #2773 FM1 — registered empty: FM3 drafts the batch, held undealt until Matt's keep/cut
   'imported',
 ]);
 /** #2108: catalogue-only families — never dealt as a family (not in FAMILIES, which the deals and pairings walk). */
@@ -238,7 +240,9 @@ export const FAMILY_BY_PREFIX = Object.freeze({
   xsh: 'experimental',
   bio: 'experimental',
   frg: 'experimental',
-  scn: 'experimental',
+  scn: 'experimental', // the scanline pack (scn01–scn12) — #2773: Matt ruled (2026-12-13) scn stays here
+  sce: 'scene', // #2773 FM1 — scene takes sce, not scn (Matt's ruling, 2026-12-13)
+  fig: 'figure', // #2773 FM1
   hae: 'haeckel',
   mic: 'micro-hud',
   typ: 'letterforms',
