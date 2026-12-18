@@ -196,7 +196,7 @@ if (!skipped) {
   });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction('!!window.__kcStore && !!window.__KC_UI__ && !!window.__kcStill', null, {
-    timeout: 30000,
+    timeout: 180000, // #2889: a hang guard, not a pace bet — the boot shares a contended runner's main thread
   });
 
   const act = (id, value, param) =>
