@@ -242,20 +242,41 @@ if (!skipped) {
       .map(Number);
   };
   const modalHeld = (a, b) => a.every((v, ch) => Math.abs(v - b[ch]) <= MODAL_TOL);
+  // #2889 — no stopwatch. A still resolves when its counted frames are done; while a bake is in flight it holds by
+  // design (no present), so a slow runner just holds longer. What is a defect is a hold that never releases — a bake
+  // that never lands. That is read off the loop itself: the presented count (n) stops advancing AND the still has not
+  // resolved for STALL_MS. The old 25-min budget burned 27 min of CI on #2874 before saying "timeout"; this names the
+  // hang, with the count it stuck at, within STALL_MS of it starting. Slow-but-moving is never a failure.
+  const STALL_MS = 300000;
+  // `kick` runs in the page and starts the still (optionally after an act in the SAME task, for the race).
+  const awaitStill = async (page, frames, label, kick) => {
+    const started = await page.evaluate(kick, frames);
+    if (started !== 'started') return started; // the act in front of the still failed
+    let lastN = null;
+    let lastAdvance = Date.now();
+    for (;;) {
+      const st = await page.evaluate(() => {
+        const g = window.__kcPresentedGrid ? window.__kcPresentedGrid(1) : null;
+        return { state: window.__kc2889Still, n: g ? g.n : null };
+      });
+      if (st.state === 'resolved') return 'resolved';
+      if (st.n !== lastN) {
+        lastN = st.n;
+        lastAdvance = Date.now();
+      }
+      if (Date.now() - lastAdvance > STALL_MS) {
+        return `hang: ${label} — no frame presented for ${STALL_MS / 1000} s and the still never resolved (presented count stuck at ${lastN}); a bake that never lands holds the still forever`;
+      }
+      await page.waitForTimeout(500);
+    }
+  };
+  const startStill = (f) => {
+    window.__kc2889Still = 'pending';
+    window.__kcStill(f).then(() => (window.__kc2889Still = 'resolved'));
+    return 'started';
+  };
   const still = async (page, frames) => {
-    const settled = await page.evaluate(
-      ({ f, budget }) =>
-        Promise.race([
-          window.__kcStill(f).then(() => 'resolved'),
-          new Promise((r) => setTimeout(() => r('timeout'), budget)),
-        ]),
-      // The budget is a hang detector, not a pace expectation: under
-      // SwiftShader on a contended runner a frame costs seconds, and
-      // the 180-frame settle still was measured at ~9 minutes in this
-      // sandbox. A still that never resolves is a defect (the hold
-      // must release when the bake lands); a slow one is not.
-      { f: frames, budget: 1500000 },
-    );
+    const settled = await awaitStill(page, frames, `still(${frames})`, startStill);
     assert.equal(settled, 'resolved', `still(${frames}) did not resolve (${settled})`);
   };
   const shelfLoad = (page, count) =>
@@ -312,23 +333,19 @@ if (!skipped) {
       // THE RACE: the count-change shelf load and the still start in
       // one task, so the still's first frame is the one whose
       // buildFrame starts the rebake.
-      const raced = await page.evaluate(
-        async ({ frames }) => {
-          const ui = window.__KC_UI__;
-          const layout = { ...ui.state(['layoutParams']).layoutParams, mode: 'grid', count: 120 };
-          const r = ui.act('shelf.load', undefined, {
-            seed: 0xd3bc97b4,
-            seedOffsets: {},
-            config: { layout, palette: { id: 'bone-dust' } },
-          });
-          if (!r.ok) return 'act-failed';
-          return Promise.race([
-            window.__kcStill(frames).then(() => 'resolved'),
-            new Promise((res) => setTimeout(() => res('timeout'), 600000)),
-          ]);
-        },
-        { frames: RACE_FRAMES },
-      );
+      const raced = await awaitStill(page, RACE_FRAMES, `raced still(${RACE_FRAMES})`, (frames) => {
+        const ui = window.__KC_UI__;
+        const layout = { ...ui.state(['layoutParams']).layoutParams, mode: 'grid', count: 120 };
+        const r = ui.act('shelf.load', undefined, {
+          seed: 0xd3bc97b4,
+          seedOffsets: {},
+          config: { layout, palette: { id: 'bone-dust' } },
+        });
+        if (!r.ok) return 'act-failed';
+        window.__kc2889Still = 'pending';
+        window.__kcStill(frames).then(() => (window.__kc2889Still = 'resolved'));
+        return 'started';
+      });
       assert.equal(raced, 'resolved', `load ${idx}: raced still did not resolve (${raced})`);
       const raceGrid = await gridOf(page);
       assert.ok(raceGrid, `load ${idx}: no presented grid after the raced still`);
