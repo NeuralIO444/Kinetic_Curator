@@ -277,6 +277,7 @@ if (!skipped) {
   const waitScene = async (kind, { maintainSceneA = false, maintain = null } = {}) => {
     if (maintainSceneA) maintain = { paletteId: 'hydra', paletteMixSeconds: 0 };
     let startN = null;
+    let reappliedHere = 0; // a late hydration is ONE overwrite; a store that keeps drifting off the set is a defect
     let lastN = -1;
     let lastAdvance = Date.now();
     let lastLum = null;
@@ -298,6 +299,11 @@ if (!skipped) {
         : await grid();
       if (g && g.reapplied) {
         reapplied++;
+        reappliedHere++;
+        assert.ok(
+          reappliedHere <= 3,
+          `the ${kind} scene's set was overwritten ${reappliedHere} times in one wait — something keeps writing the store, not a one-off late hydration`,
+        );
         console.log(
           `    [note] ${kind} scene: the store drifted off the set (a late hydration) — re-applied (${reapplied})`,
         );

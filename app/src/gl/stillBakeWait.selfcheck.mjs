@@ -247,7 +247,9 @@ if (!skipped) {
   // that never lands. That is read off the loop itself: the presented count (n) stops advancing AND the still has not
   // resolved for STALL_MS. The old 25-min budget burned 27 min of CI on #2874 before saying "timeout"; this names the
   // hang, with the count it stuck at, within STALL_MS of it starting. Slow-but-moving is never a failure.
-  const STALL_MS = 300000;
+  // 10 min: the old race budget. A real bake under heavy load can hold for minutes; only a hold that outlasts this
+  // with no present at all reads as a hang (QA NIT on #2892: 5 min was stricter than the old budgets).
+  const STALL_MS = 600000;
   // `kick` runs in the page and starts the still (optionally after an act in the SAME task, for the race).
   const awaitStill = async (page, frames, label, kick) => {
     const started = await page.evaluate(kick, frames);
