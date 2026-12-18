@@ -83,6 +83,15 @@ export function shardCommands(cmds, k, n, weights = {}) {
   return cmds.filter((c, i) => owner[i] === k - 1);
 }
 
+/** Seconds -> ms for SELFCHECK_SUITE_TIMEOUT_S; unset/empty = 0 (no cap). Junk throws rather than silently uncap. */
+export function parseSuiteTimeout(spec) {
+  if (spec === undefined || spec === null || spec === '') return 0;
+  const n = Number(spec);
+  if (!Number.isFinite(n) || n <= 0)
+    throw new Error(`SELFCHECK_SUITE_TIMEOUT_S must be a positive number of seconds, got ${JSON.stringify(spec)}`);
+  return Math.round(n * 1000);
+}
+
 function readWeights(file) {
   try {
     const j = JSON.parse(readFileSync(file, 'utf8'));
@@ -114,6 +123,10 @@ function main() {
   const run = shard ? shardCommands(cmds, shard.k, shard.n, readWeights(TIMINGS)) : cmds;
   if (shard) console.log(`[selfcheck] shard ${shard.k}/${shard.n}: ${run.length} of ${cmds.length} suites`);
   const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=4096' };
+  // #2889 — a per-suite wall cap, a HANG detector, not a pace bet: set it far above the slowest suite. Playwright's
+  // page.evaluate has no deadline, so a wedged renderer blocked stillBakeWait for the 6-h job limit on #2892's CI; the
+  // cap kills the suite and names it instead. Unset (local runs) = no cap.
+  const suiteTimeoutMs = parseSuiteTimeout(process.env.SELFCHECK_SUITE_TIMEOUT_S);
   const seconds = {};
   const report = () => {
     const top = Object.entries(seconds)
@@ -128,13 +141,24 @@ function main() {
   for (const c of run) {
     const [, ...args] = c.split(/\s+/);
     const t0 = performance.now();
-    const r = spawnSync(process.execPath, args, { cwd: APP, env, stdio: 'inherit' });
+    const r = spawnSync(process.execPath, args, {
+      cwd: APP,
+      env,
+      stdio: 'inherit',
+      ...(suiteTimeoutMs ? { timeout: suiteTimeoutMs, killSignal: 'SIGKILL' } : {}),
+    });
     seconds[c] = Math.round((performance.now() - t0) / 100) / 10;
     console.log(`[selfcheck] ${seconds[c].toFixed(1)}s ${c}`);
-    if (r.status !== 0) {
+    const timedOut = !!(r.error && r.error.code === 'ETIMEDOUT');
+    if (r.status !== 0 || timedOut) {
       report();
-      console.error(`\nselfcheck FAILED: ${c} (${r.signal ? `signal ${r.signal}` : `exit ${r.status}`})`);
-      process.exit(r.status ?? 1);
+      const why = timedOut
+        ? `hung: killed after the ${suiteTimeoutMs / 1000} s per-suite cap (SELFCHECK_SUITE_TIMEOUT_S)`
+        : r.signal
+          ? `signal ${r.signal}`
+          : `exit ${r.status}`;
+      console.error(`\nselfcheck FAILED: ${c} (${why})`);
+      process.exit(r.status || 1);
     }
   }
   report();
