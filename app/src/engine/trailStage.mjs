@@ -94,7 +94,7 @@ export function createTrailStage({ params } = {}) {
         const moved = was ? Math.hypot(it.x - was[0], it.y - was[1]) > TRAIL_MOVE_EPS : false;
         if (moved) seen.set(id, [it.x, it.y]);
         if (!moved && !rec.has(id)) continue;
-        rec.step(id, it.x, it.y);
+        rec.step(id, it.x, it.y, it.sig); // TL4.3: `sig` (a uint32 signature hash) rides only on items that carry one
         meta.set(id, {
           color: typeof it.color === 'string' ? it.color : null,
           w: Math.max(TRAIL_MIN_WIDTH, TRAIL_WIDTH_FRAC * sizeOf(it)),
@@ -125,8 +125,10 @@ export function createTrailStage({ params } = {}) {
         const m = meta.get(id);
         const pts = rec.read(id);
         if (pts.length < 2 || !m) continue;
+        const sig = rec.signatureOf(id);
         out.push({
           key: id.slice(pre.length),
+          ...(sig !== null ? { sig } : {}), // TL4.3: absent unless the citizen carries a signature
           color: m.color,
           pts: pts.map((p) => ({
             x: p.x,
