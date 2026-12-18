@@ -319,7 +319,7 @@ ok('F3 the phase reads along the chapters in order, each an equal share, first t
 });
 
 // ── G ──
-ok('G1 pure: two imports, no clock, no dice, no store, and only TL7.2 uses it', () => {
+ok('G1 pure: two imports, no clock, no dice, no store, and only TL7.2 and TL8.1 use it', () => {
   const src = readFileSync(new URL('./seasons.mjs', import.meta.url), 'utf8');
   assert.deepEqual(
     [...src.matchAll(/from '(.*)';$/gm)].map((m) => m[1]),
@@ -335,6 +335,7 @@ ok('G1 pure: two imports, no clock, no dice, no store, and only TL7.2 uses it', 
     'agentUi/uiRegistry.mjs',
     'engine/seasonArc.mjs',
     'engine/seasonStage.mjs',
+    'engine/stillness.mjs', // TL8.1 (#2755): the stillness lean composes with the season's density
     'panels/layout/SeasonDial.jsx',
     'state/projectDocument.js',
     'state/sceneApply.js',
