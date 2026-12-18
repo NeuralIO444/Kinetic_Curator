@@ -54,6 +54,11 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// #2889 — every condition wait below is a hang guard, not a pace expectation: the panels render on the same main thread
+// as the live GL loop, which under a contended runner costs seconds per frame. A 30 s deadline expired on PR #2867's
+// CI (B21's PERSONA TUNE wait) with the condition simply late. The conditions themselves are unchanged.
+const WAIT_MS = 180000;
+
 let n = 0;
 const ok = (name, fn) => {
   fn();
@@ -212,7 +217,7 @@ if (!skipped) {
       window.__KC_GOVERNOR_OFF = true;
     });
     await page.goto(url, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction('!!window.__kcStore && !!window.__KC_UI__', null, { timeout: 30000 });
+    await page.waitForFunction('!!window.__kcStore && !!window.__KC_UI__', null, { timeout: WAIT_MS });
     await page.waitForTimeout(900);
     return page;
   };
@@ -263,7 +268,7 @@ if (!skipped) {
       s.setDishFluid(true);
     });
     await page.waitForFunction(() => document.querySelectorAll('.dish-life-dial').length === 6, null, {
-      timeout: 30000,
+      timeout: WAIT_MS,
     });
     await page.waitForTimeout(400);
     const m = await page.evaluate(() => {
@@ -318,7 +323,7 @@ if (!skipped) {
   });
 
   assert.equal(await clickTab(page, 'ASSETS', null), 'ok');
-  await page.waitForFunction(() => !!document.querySelector('.cat-filter'), null, { timeout: 30000 });
+  await page.waitForFunction(() => !!document.querySelector('.cat-filter'), null, { timeout: WAIT_MS });
   const cat = await page.evaluate(() => {
     const cf = document.querySelector('.cat-filter');
     return { cw: cf.clientWidth, sw: cf.scrollWidth };
@@ -330,12 +335,12 @@ if (!skipped) {
   // B8: crown a keep through the bridge, deal it onto the shelf stage, and
   // read the slot's + row's tooltips.
   await page.evaluate(() => window.__KC_UI__.act('directors.favorite'));
-  await page.waitForFunction(() => (window.__kcStore.getState().keeps || []).length > 0, null, { timeout: 30000 });
+  await page.waitForFunction(() => (window.__kcStore.getState().keeps || []).length > 0, null, { timeout: WAIT_MS });
   await page.evaluate(() => document.querySelector('.shelf-fill-btn')?.click());
-  await page.waitForFunction(() => !!document.querySelector('.shelf-slot:not(.ghost)'), null, { timeout: 30000 });
+  await page.waitForFunction(() => !!document.querySelector('.shelf-slot:not(.ghost)'), null, { timeout: WAIT_MS });
   // The collection rows render in the shelf's expanded size.
   await page.evaluate(() => document.querySelector('[title="Open the shelf over the canvas"]')?.click());
-  await page.waitForFunction(() => !!document.querySelector('.shelf-row'), null, { timeout: 30000 });
+  await page.waitForFunction(() => !!document.querySelector('.shelf-row'), null, { timeout: WAIT_MS });
   const shelf = await page.evaluate(() => {
     const slot = document.querySelector('.shelf-slot:not(.ghost)');
     const slotLabel = slot?.querySelector('.shelf-slot-label');
@@ -363,7 +368,7 @@ if (!skipped) {
   // DEV chunk can land later than any guessed delay (QA round 1 caught a
   // 0-of-13 read from a fixed 1200ms sleep on a busy box).
   await page.waitForFunction(() => document.querySelectorAll('.panel-dev .panel-tab-label').length === 13, null, {
-    timeout: 30000,
+    timeout: WAIT_MS,
   });
   const devTabs = await page.evaluate(() =>
     [...document.querySelectorAll('.panel-dev .panel-tab-label')].map((l) => ({
@@ -387,7 +392,7 @@ if (!skipped) {
         t.textContent.includes('half-life d'),
       ),
     null,
-    { timeout: 30000 },
+    { timeout: WAIT_MS },
   );
   const mind = await page.evaluate(() => {
     const content = document.querySelector('.panel-dev .panel-tab-content');
@@ -424,7 +429,7 @@ if (!skipped) {
         [...d.childNodes].some((nd) => nd.nodeType === 3 && nd.textContent.includes('band: solo length')),
       ),
     null,
-    { timeout: 30000 },
+    { timeout: WAIT_MS },
   );
   const bandCount = await page.evaluate(() => {
     const content = document.querySelector('.panel-dev .panel-tab-content');
