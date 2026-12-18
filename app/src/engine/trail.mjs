@@ -102,6 +102,8 @@ export function sanitizeTrailParams(p) {
   return Object.freeze(o);
 }
 
+const sigOk = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 0xffffffff;
+
 /**
  * @param {{ amount?: number, params?: object }} [opts] `amount` is the TRAILS dial 0..1 (0 = off: inert).
  */
@@ -186,12 +188,16 @@ export function createTrailRecord({ amount = 1, params } = {}) {
     },
 
     /** A citizen's position this frame (canvas px). Keeps a sample per spacing moved; a jump starts a new stroke. */
-    step(id, x, y) {
+    step(id, x, y, sig) {
       if (!on || pos === null || typeof id !== 'string' || !fin(x) || !fin(y)) return;
       let r = rings.get(id);
+      // teamLab TL4.3 (#2744) — an optional SIGNATURE: the uint32 hash of the curve a family signs its path with (the line is the
+      // citizen's path; the signature is whose path it is). Stamped when given, kept for the ring's life, never invented here.
+      if (r && sigOk(sig)) r.sig = sig >>> 0;
       if (!r) {
         if (rings.size >= P.maxCitizens) return; // the citizen cap: first come, deterministic
         r = { ring: new Array(cap), head: 0, count: 0, cur: [x, y, pos] };
+        if (sigOk(sig)) r.sig = sig >>> 0;
         rings.set(id, r);
         push(r, x, y, true);
         shed();
@@ -260,6 +266,11 @@ export function createTrailRecord({ amount = 1, params } = {}) {
       return linger;
     },
     has: (id) => rings.has(id),
+    /** The signature hash a ring was stamped with (TL4.3), or null when it has none. */
+    signatureOf(id) {
+      const r = rings.get(id);
+      return r && r.sig !== undefined ? r.sig : null;
+    },
     ids: () => [...rings.keys()].sort(),
     /** Total samples held (all citizens). */
     size: () => total(),
@@ -282,6 +293,7 @@ export function createTrailRecord({ amount = 1, params } = {}) {
       for (const id of [...rings.keys()].sort()) {
         const r = rings.get(id);
         L[id] = { cur: [...r.cur], pts: pointsOf(r).map((p) => [p[0], p[1], p[2], p[3]]) };
+        if (r.sig !== undefined) L[id].sig = r.sig; // TL4.3: OPTIONAL — absent for every ring that carries none
       }
       return { record: TRAIL_RECORD, pos, budget, rings: L };
     },
@@ -297,6 +309,7 @@ export function createTrailRecord({ amount = 1, params } = {}) {
         if (!row || !Array.isArray(row.pts) || !Array.isArray(row.cur) || !row.cur.slice(0, 3).every(fin)) continue;
         const ok = row.pts.filter((p) => Array.isArray(p) && p.slice(0, 3).every(fin)).slice(-cap);
         const r = { ring: new Array(cap), head: 0, count: 0, cur: [row.cur[0], row.cur[1], row.cur[2]] };
+        if (sigOk(row.sig)) r.sig = row.sig >>> 0;
         for (const p of ok) {
           r.ring[r.head] = [p[0], p[1], p[2], p[3] === 1 ? 1 : 0];
           r.head = (r.head + 1) % cap;
