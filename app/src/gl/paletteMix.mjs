@@ -85,21 +85,51 @@ export { morphEase };
  * - { kind: 'done' }              — dissolve completed; caller renders the
  *                                  pure incoming frame from here on
  */
+/**
+ * #2868 (motion law 2: the dissolve is the live stage's transition) — the board key: the values that move the item
+ * morph's signature but not palette/mode/assets — seed, seed offsets, mirror, symmetry, asset weights (liveLoop passes
+ * them in that order). Compared element by element by identity (the store replaces references on edit), so a
+ * seed-only roll, a mirror or symmetry press and a weight edit each dissolve like a palette switch. An absent board
+ * (a caller that passes none, or a resync that named none) is adopted, never a change.
+ */
+function boardOf(board) {
+  return Array.isArray(board) ? board.slice() : undefined;
+}
+function boardChanged(prev, next) {
+  if (prev === undefined || !Array.isArray(next)) return false;
+  if (prev.length !== next.length) return true;
+  for (let i = 0; i < next.length; i++) if (!Object.is(prev[i], next[i])) return true;
+  return false;
+}
+
 export function createPaletteMix() {
   let seen = null; // { id, overrides, user } — identity of the last update
   let dissolve = null; // null | { start: -1 (arming) | ms timestamp, dur }
 
-  function update({ id, overrides, userPalettes, mode, assetsKey, mixSeconds, now, canDissolve, bakeReady, scrubT }) {
+  function update({
+    id,
+    overrides,
+    userPalettes,
+    mode,
+    assetsKey,
+    board,
+    mixSeconds,
+    now,
+    canDissolve,
+    bakeReady,
+    scrubT,
+  }) {
     const changed =
       !seen ||
       id !== seen.id ||
       overrides !== seen.overrides ||
       userPalettes !== seen.user ||
       mode !== seen.mode ||
-      assetsKey !== seen.assetsKey;
+      assetsKey !== seen.assetsKey ||
+      boardChanged(seen.board, board);
     if (changed) {
       const retarget = dissolve !== null;
-      seen = { id, overrides, user: userPalettes, mode, assetsKey };
+      seen = { id, overrides, user: userPalettes, mode, assetsKey, board: boardOf(board) };
       const dur = sanitizeMixSeconds(mixSeconds);
       if (!canDissolve || (dur <= 0 && scrubT == null)) {
         dissolve = null;
@@ -108,6 +138,7 @@ export function createPaletteMix() {
       dissolve = { start: -1, dur };
       return { kind: 'start', dur, retarget };
     }
+    if (seen.board === undefined) seen.board = boardOf(board); // #2868: a resync's board, adopted silently
     if (dissolve) {
       if (dissolve.start < 0) {
         // The incoming palette/mode combos are still baking — the loop
@@ -158,8 +189,8 @@ export function createPaletteMix() {
    * next update() sees id/mode/behave change and fires a cut or dissolve
    * for a frame that never visually changed.
    */
-  function resync({ id, overrides, userPalettes, mode, assetsKey }) {
-    seen = { id, overrides, user: userPalettes, mode, assetsKey };
+  function resync({ id, overrides, userPalettes, mode, assetsKey, board }) {
+    seen = { id, overrides, user: userPalettes, mode, assetsKey, board: boardOf(board) };
     dissolve = null;
   }
 

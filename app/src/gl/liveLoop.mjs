@@ -916,6 +916,7 @@ export function createLiveLoop(
       mode: layoutParams.mode,
       behave: layoutParams.behave,
       assetsKey,
+      board: [s.seed, s.seedOffsets, s.layoutParams?.mirror, s.layoutParams?.symmetry, s.assetWeightOverrides], // #2868 grant 2
       mixSeconds,
       // #453: tick on the SAME accumulator the item morph reads
       // (liveResolve, input.loopTimeMs) — pause/hold rollbacks then freeze

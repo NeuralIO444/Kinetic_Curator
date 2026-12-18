@@ -1,13 +1,13 @@
-# #2868: Sleight moves to the play timeline. Built, with one STOP at the fence
+# #2868: Sleight moves to the play timeline. Built (grants 1 and 2)
 
-Branch `agent2/2868-sleight-play-timeline`, off `origin/main` 596c6ca. Main has not moved since the premise-stop report (checked again 2026-12-18). Builder: agent2 (Opus 5.5). No PR, no merge.
+Branch `agent2/2868-sleight-play-timeline`, off `origin/main` 596c6ca. Main has since moved to 1477f3c; per the relay, this is built on the branch as it stands, with no rebase. Builder: agent2 (Opus 5.5). No PR, no merge.
 
-Built to Matt's three rulings on #2868 (2026-12-18) and the fence grant in comment 7844777496.
+Built to Matt's three rulings on #2868 (2026-12-18) and the fence grants in comments 7844777496 and 7845665320.
 
 ## Status
 
 - **Built:** law 2, the plain live stage, and the playback morph at one MIX. All required proofs pass.
-- **One STOP:** a gap that needs a new liveLoop grant. Seed-only, mirror, symmetry and asset-weight board changes do not dissolve live under law 2; they cut. Exact lines are below.
+- **Grant 2 built:** seed-only, mirror, symmetry and asset-weight board changes now dissolve live (liveLoop 919, one line). Two related gaps are flagged for rulings below.
 - **Two Choices for Matt:** the default playback MIX, and how the colour override behaves at take boundaries.
 
 ## What was built
@@ -53,7 +53,7 @@ The pixel dissolve is the live transition again. That gives one dissolve per boa
 - While a take plays (`s.playbackActive`), the dissolve stands down, because playback morphs at item level instead.
 - A manual MIX scrub (#278) still reads the dissolve either way.
 
-**Lines 919 and 1372 are unchanged.** Line 919 already feeds the live MIX to `paletteMix.update`. Line 1372 still records the live MIX into the take, which is harmless under law 2.
+**The `mixSeconds` reads at old lines 919 and 1372 are unchanged.** The first already feeds the live MIX to `paletteMix.update`. The second still records the live MIX into the take, which is harmless under law 2. Grant 2's line now sits at 919, so those reads shift down by one line.
 
 ### The play timeline (`gl/playback.mjs`, outside the fence)
 
@@ -97,36 +97,50 @@ The pixel dissolve is the live transition again. That gives one dissolve per boa
 | `playback.selfcheck`                                                              | "liveLoop never says playback" becomes "it says it only at the granted dissolve site" (the exact three lines).                                                                                       |
 | `resolverSnapshot`                                                                | `morph-in-flight` now carries a law-1 stamp, since the live law plans no morph. New twin `morph-in-flight-playback` proves the snapshot carries a law-2 playback morph mid-glide.                    |
 
-## STOP: board changes that cut live under law 2 (needs a new grant)
+## Grant 2: the dissolve's board key (built)
 
-`paletteMix.update` (liveLoop **lines 912–925**) only starts a dissolve when one of these changes:
+Matt's second grant (#2868 comment 7845665320): one new line in the `paletteMix.update` call, liveLoop 912–925.
 
-- palette id / overrides / user palettes
-- mode
-- behave
-- assetsKey
+**The fenced diff is one added line, liveLoop 919:**
 
-The morph signature also moves on these, which the dissolve never sees:
+```js
+board: [s.seed, s.seedOffsets, s.layoutParams?.mirror, s.layoutParams?.symmetry, s.assetWeightOverrides], // #2868 grant 2
+```
 
-- seed
-- mirror
-- symmetry
-- asset weights
+Mirror and symmetry are read from `s.layoutParams`, the authored values, the same source the morph signature uses. So a perf-tier governor drop does not start a dissolve.
 
-So under law 2, each of these hard-cuts live, where law 1 morphed:
+**The detect is in `gl/paletteMix.mjs`, outside the fence:**
 
-- a seed-only roll (SHUFFLE, EVOLVE, a deal that keeps mode/palette/assets)
-- a mirror or symmetry press
-- an asset-weight edit
+- `update` takes `board` and compares it to the last one element by element, by identity. The store replaces references on edit, and the loop builds a fresh array every frame, so the check costs nothing and a same-values array is no change.
+- A changed board starts a dissolve exactly like a palette switch: the same MIX, arming, retarget and MIX-0 cut.
+- A missing board is adopted, never a change. That covers a caller that passes none, and a `resync` that names none.
+- The layer focus swap's `resync` call (liveLoop ~895) is not granted and was not touched. It passes no board, so the new layer's board is adopted silently, and switching layers still never dissolves.
 
-Ruling 1's "one dissolve per board-changing click" is unmet for them. Playback is fine: these changes move `morphSig`, so playback morphs them.
+**Proofs** (`paletteMix.selfcheck`, a new block):
 
-**The fix needs:**
+- **These now dissolve live**, each returning `start` where law 2 used to cut:
+  - a seed-only roll (SHUFFLE / EVOLVE / a deal keeping mode, palette and assets)
+  - a seed-offset re-roll
+  - a mirror press
+  - a symmetry press
+  - an asset-weight edit
+- **These still don't dissolve:**
+  - the same values in a fresh array
+  - a MIX move
+  - a frame with no board
+  - a layer resync
+- **MIX 0** is still a cut.
+- **The liveLoop line** is pinned exactly: the five values, in order.
 
-1. One new line in the `paletteMix.update({ … })` call at liveLoop 912–925. It would pass a board key, e.g. `boardKey: \`${s.seed}|${JSON.stringify(s.seedOffsets)}|${s.mirror}|${s.symmetry}|${weightsKey}\``.
-2. The matching detect in `gl/paletteMix.mjs`. That file is outside the fence; I'd build it on the grant.
+**Deliberate breaks, both caught:**
 
-**Not built; waiting on a grant for that one liveLoop line.**
+- Turn the board detect off → "a seed-only roll … dissolves live" fails.
+- Delete liveLoop line 919 → "liveLoop feeds the board key into paletteMix.update" fails.
+
+### Two gaps seen, not built (each needs a ruling)
+
+- **behave changes cut live under law 2.** The loop passes `behave` to `paletteMix.update`, but `update` never compares it; this has been true since #278. The morph signature includes behave, so under law 1 it morphed. The fix needs no fence change: one comparison in `paletteMix.mjs`. I held it back because it's outside this grant's list (one fix per PR).
+- **The board key covers the active layer and global state only.** That is the global seed, the active layer's mirror/symmetry, and the global offsets/weights. A change made to a non-active layer's snapshot (e.g. a persona acting on another layer) would still cut live. I don't know whether any live path does that today, so it needs a live check.
 
 ## Known edges (for QA)
 
@@ -137,8 +151,8 @@ Ruling 1's "one dissolve per board-changing click" is unmet for them. Playback i
 
 ## Suites
 
-- **Related set: 225 of 225 PASS.** These are the morph, playback, take-verify, WASH-ripple, law and snapshot suites, plus every suite naming a touched file, plus the new suite.
-- **Manifest pins: 3 of 3 PASS.** `selfcheckManifest`, `kcRecordContracts`, `kcContractPin`, all regenerated.
+- **Related set: 225 of 225 PASS** (re-run after grant 2). These are the morph, playback, take-verify, WASH-ripple, law, snapshot and paletteMix suites, plus every suite naming `paletteMix` or `liveLoop`, plus `playback.sleight`.
+- **Manifest pins: 3 of 3 PASS.** `selfcheckManifest`, `kcRecordContracts`, `kcContractPin` (no suite list change in grant 2).
 - **Lint:** 0 errors, 11 warnings (the baseline).
 - **format:check:** clean.
 - **Build:** ok.

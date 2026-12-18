@@ -237,4 +237,61 @@ assert.strictEqual(morphEase(0.5), 0.5, 'smooth symmetric ease at midpoint');
 assert.ok(morphEase(0.1) < 0.1, 'eases in gently at the start');
 assert.ok(morphEase(0.9) > 0.9, 'eases out softly into the landing');
 
+// #2868 (grant 2) — the board key. Under motion law 2 the dissolve is the live stage's transition, so it must start on
+// every board change the item morph's signature sees: seed, seed offsets, mirror, symmetry, asset weights — and on
+// nothing else. liveLoop passes them in that order, a fresh array every frame (compared by element identity).
+{
+  const offsets = { a: 0 };
+  const weights = {};
+  const B = (over = {}) => {
+    const v = { seed: 1234, offsets, mirror: 'off', symmetry: 'none', weights, ...over };
+    return [v.seed, v.offsets, v.mirror, v.symmetry, v.weights];
+  };
+  const at = (board, over = {}) => base({ mode: 'grid', behave: 'drift', assetsKey: 'a,b', board, ...over });
+  const settle = (m, board) => {
+    m.update(at(board, { now: 2000 })); // armed -> mix (start stamped)
+    assert.strictEqual(m.update(at(board, { now: 9000 })).kind, 'done');
+  };
+  const m = createPaletteMix();
+  m.update(at(B(), { canDissolve: false })); // first frame: a cut, nothing held
+  assert.strictEqual(m.update(at(B())).kind, 'none', 'a fresh array of the same values is no change (per-frame array)');
+  const cases = [
+    ['a seed-only roll (SHUFFLE / EVOLVE / a deal keeping mode, palette, assets)', { seed: 5678 }],
+    ['a seed-offset re-roll', { offsets: { a: 3 } }],
+    ['a mirror press', { mirror: 'x' }],
+    ['a symmetry press', { symmetry: 'radial4' }],
+    ['an asset-weight edit', { weights: { a: 0.5 } }],
+  ];
+  for (const [what, over] of cases) {
+    const next = B(over);
+    const ev = m.update(at(next));
+    assert.strictEqual(ev.kind, 'start', `${what} dissolves live (was a hard cut under law 2)`);
+    assert.strictEqual(ev.retarget, false);
+    settle(m, next);
+    // back to the baseline board for the next case
+    assert.strictEqual(m.update(at(B())).kind, 'start');
+    settle(m, B());
+  }
+  // NOT a board change: a slider/count edit (not in the key), alpha, MIX itself, a missing board — no dissolve
+  assert.strictEqual(m.update(at(B(), { mixSeconds: 4 })).kind, 'none', 'a MIX move is no board change');
+  assert.strictEqual(m.update(at(undefined)).kind, 'none', 'a caller passing no board never dissolves on it');
+  assert.strictEqual(m.update(at(B())).kind, 'none', 'and the board it held still stands');
+  // a layer focus swap (resync names no board) adopts the new layer's board silently — never a dissolve
+  m.resync({ id: 'praystation', overrides: null, userPalettes: null, mode: 'grid', assetsKey: 'a,b' });
+  assert.strictEqual(m.update(at(B({ seed: 42, mirror: 'y' }))).kind, 'none', 'a resync adopts the board');
+  assert.strictEqual(m.update(at(B({ seed: 43, mirror: 'y' }))).kind, 'start', 'then the next roll dissolves');
+  // MIX 0 is still a cut, board change or not
+  const z = createPaletteMix();
+  z.update(at(B(), { canDissolve: false }));
+  assert.strictEqual(z.update(at(B({ seed: 9 }), { mixSeconds: 0 })).kind, 'cut');
+  // the granted liveLoop line: exactly these five, in this order
+  const loop = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');
+  assert.ok(
+    loop.includes(
+      'board: [s.seed, s.seedOffsets, s.layoutParams?.mirror, s.layoutParams?.symmetry, s.assetWeightOverrides], // #2868 grant 2',
+    ),
+    'liveLoop feeds the board key into paletteMix.update (#2868 grant 2)',
+  );
+}
+
 console.log('[selfcheck] paletteMix OK');
