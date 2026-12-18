@@ -38,7 +38,8 @@ assert.ok(real.length >= 90, `manifest has ${real.length} entries`);
   const run = (lines) => {
     writeFileSync(manifest, lines.join('\n') + '\n');
     return spawnSync(process.execPath, [join(APP, 'scripts/runSelfcheck.mjs')], {
-      env: { ...process.env, SELFCHECK_MANIFEST: manifest },
+      // #2889: the nested runner must see the whole test manifest — a CI shard's own SELFCHECK_SHARD would split it
+      env: { ...process.env, SELFCHECK_MANIFEST: manifest, SELFCHECK_SHARD: '', SELFCHECK_TIMINGS_OUT: '' },
       cwd: APP,
       encoding: 'utf8',
     });
