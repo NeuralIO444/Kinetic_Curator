@@ -7,7 +7,7 @@
 //   D  the Look is untouched: no hex moves, nothing handed in is written, over every palette in the library
 //   E  the leans stay inside the caps they lean within: the chapters' cast ranges, the governor's tiers, the bloom effect's range
 //   F  the content lean favours the standing chapter's own material and bans nothing
-//   G  pure: imports, no clock, no dice, nothing wired
+//   G  pure: imports, no clock, no dice; who uses it
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import {
@@ -319,7 +319,7 @@ ok('F3 the phase reads along the chapters in order, each an equal share, first t
 });
 
 // ── G ──
-ok('G1 pure: two imports, no clock, no dice, no store, and nothing is wired yet', () => {
+ok('G1 pure: two imports, no clock, no dice, no store, and only TL7.2 uses it', () => {
   const src = readFileSync(new URL('./seasons.mjs', import.meta.url), 'utf8');
   assert.deepEqual(
     [...src.matchAll(/from '(.*)';$/gm)].map((m) => m[1]),
@@ -331,7 +331,15 @@ ok('G1 pure: two imports, no clock, no dice, no store, and nothing is wired yet'
     .map((f) => String(f).replaceAll('\\', '/'))
     .filter((f) => /\.(mjs|js|jsx)$/.test(f) && !f.endsWith('.selfcheck.mjs'))
     .filter((f) => /from '[^']*\/seasons\.mjs'/.test(readFileSync(new URL(f, root), 'utf8')));
-  assert.deepEqual(users, [], 'TL7.2 (#2750) wires it and moves this line');
+  assert.deepEqual(users.sort(), [
+    'agentUi/uiRegistry.mjs',
+    'engine/seasonArc.mjs',
+    'engine/seasonStage.mjs',
+    'panels/layout/SeasonDial.jsx',
+    'state/projectDocument.js',
+    'state/sceneApply.js',
+    'state/slices/globalSlice.js',
+  ]); // wired by TL7.2 (#2750)
 });
 
 console.log(`seasons.selfcheck: ${passed} checks passed`);

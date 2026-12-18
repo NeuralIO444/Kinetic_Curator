@@ -1,0 +1,182 @@
+{
+ "note": "headless Chromium, software GL",
+ "set": 20,
+ "scenes": {
+  "marks": [
+   {
+    "phase": null,
+    "sha": "427357c27f2f2a69",
+    "season": {
+     "on": false,
+     "phase": 0,
+     "temperature": 0,
+     "density": 0,
+     "bloom": 0,
+     "content": 0
+    },
+    "errors": 0,
+    "pixelsChangedFromOff": 0
+   },
+   {
+    "phase": "control",
+    "sha": "fcb002fc606d2595",
+    "season": {
+     "on": false,
+     "phase": 0,
+     "temperature": 0,
+     "density": 0,
+     "bloom": 0,
+     "content": 0
+    },
+    "errors": 0,
+    "pixelsChangedFromOff": 0.46
+   },
+   {
+    "phase": 0.25,
+    "sha": "ff5f01a948947028",
+    "season": {
+     "on": true,
+     "phase": 0.2508,
+     "temperature": 0.2,
+     "density": 0.12,
+     "bloom": 0.2,
+     "content": 0
+    },
+    "errors": 0,
+    "pixelsChangedFromOff": 3.39
+   },
+   {
+    "phase": 0.5,
+    "sha": "f7d9f7cb70a24993",
+    "season": {
+     "on": true,
+     "phase": 0.5008,
+     "temperature": 0,
+     "density": 0,
+     "bloom": 0,
+     "content": 0
+    },
+    "errors": 0,
+    "pixelsChangedFromOff": 2.03
+   },
+   {
+    "phase": 0.75,
+    "sha": "06c0b57419b2f76f",
+    "season": {
+     "on": true,
+     "phase": 0.7508,
+     "temperature": -0.2,
+     "density": -0.12,
+     "bloom": -0.2,
+     "content": 0
+    },
+    "errors": 0,
+    "pixelsChangedFromOff": 18.39
+   },
+   {
+    "phase": 1,
+    "sha": "6795ae8a8e1c3e09",
+    "season": {
+     "on": true,
+     "phase": 1,
+     "temperature": 0,
+     "density": 0,
+     "bloom": 0,
+     "content": 0
+    },
+    "errors": 0,
+    "pixelsChangedFromOff": 0.27
+   }
+  ],
+  "swarm": [
+   {
+    "phase": null,
+    "sha": "9ac737b7dfdbe688",
+    "season": {
+     "on": false,
+     "phase": 0,
+     "temperature": 0,
+     "density": 0,
+     "bloom": 0,
+     "content": 0
+    },
+    "errors": 0,
+    "pixelsChangedFromOff": 0
+   },
+   {
+    "phase": "control",
+    "sha": "2e1be05ae653d6bc",
+    "season": {
+     "on": false,
+     "phase": 0,
+     "temperature": 0,
+     "density": 0,
+     "bloom": 0,
+     "content": 0
+    },
+    "errors": 0,
+    "pixelsChangedFromOff": 0.03
+   },
+   {
+    "phase": 0.25,
+    "sha": "987ae7bf7f52b229",
+    "season": {
+     "on": true,
+     "phase": 0.2508,
+     "temperature": 0.2,
+     "density": 0.12,
+     "bloom": 0.2,
+     "content": 0
+    },
+    "errors": 0,
+    "pixelsChangedFromOff": 25.21
+   },
+   {
+    "phase": 0.5,
+    "sha": "8cc8325e362ad612",
+    "season": {
+     "on": true,
+     "phase": 0.5008,
+     "temperature": 0,
+     "density": 0,
+     "bloom": 0,
+     "content": 0
+    },
+    "errors": 0,
+    "pixelsChangedFromOff": 1.73
+   },
+   {
+    "phase": 0.75,
+    "sha": "f29e9c6e80449e4f",
+    "season": {
+     "on": true,
+     "phase": 0.7508,
+     "temperature": -0.2,
+     "density": -0.12,
+     "bloom": -0.2,
+     "content": 0
+    },
+    "errors": 0,
+    "pixelsChangedFromOff": 28.59
+   },
+   {
+    "phase": 1,
+    "sha": "1152c00ae95d2cb8",
+    "season": {
+     "on": true,
+     "phase": 1,
+     "temperature": 0,
+     "density": 0,
+     "bloom": 0,
+     "content": 0
+    },
+    "errors": 0,
+    "pixelsChangedFromOff": 1.96
+   }
+  ]
+ },
+ "panels": {
+  "pressed": 20,
+  "readout": "phase 0.2017, temperature +18.9 %, density +11.4 %, bloom 0.0 %, content 0.0 %"
+ }
+}
