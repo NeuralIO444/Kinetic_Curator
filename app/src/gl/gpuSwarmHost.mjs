@@ -18,6 +18,7 @@ import { createGpuSwarm, SWARM_CORE_CLOUD, ATTRACTOR_GAIN } from './swarmSim.mjs
 import { lawFor } from '../engine/motionLaw.mjs'; // teamLab TL1.3 (#2734)
 import { hashBase, CH } from '../engine/kernel/rng.js';
 import { isOrganismMode } from '../data/layout-modes.js';
+import { clampObstacle } from '../engine/obstacle.mjs'; // teamLab TL6.2 (#2753)
 import { dishCurrentsFor, ATTRACTOR_DRIFT_SPEED, attractorDriftSign } from '../engine/dishCurrents.mjs';
 import { resolveBehave, resolveSeekGain, resolveWindMode } from '../engine/organisms/behave.js';
 
@@ -61,6 +62,9 @@ export function swarmIneligibleReason(system, lp, ctx, { organisms = false } = {
   // An organism layer is covered only by the takeover's callback seam (the kernel has the whole behaviour set); the shadow still sits it out.
   if (!organisms && (isOrganismMode(lp.mode) || lp.organism)) return 'organism';
   if (ctx && ctx.slowRender) return 'slowRender';
+  // teamLab TL6.2 (#2753): the kernel has no rock. With a pointer on the stage and OBSTACLE up the layer steps on the CPU, shadow and
+  // takeover alike; with no pointer there is no rock, and the kernel still covers it.
+  if (ctx && ctx.attractor && clampObstacle(lp.obstacle) > 0) return 'obstacle';
   return null;
 }
 

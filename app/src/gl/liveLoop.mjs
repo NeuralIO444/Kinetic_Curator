@@ -92,6 +92,7 @@ import { createKinemeClock } from '../data/kinemes.js';
 import { createPhraseClock } from '../data/kinemePhrases.js'; // #2118: kineme phrases read the musical position
 import { createBreakTrigger } from '../engine/motionCore/breakTrigger.js'; // #2116: the assemble trigger fold
 import { createMusicalClock } from './musicalClock.mjs'; // #2118
+import { seasonInput } from '../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750)
 import { gateWeaveOffset } from './gateWeave.mjs';
 import { createPaletteMix } from './paletteMix.mjs'; // #278: VJ MIX crossfade state machine
 import { createTintWash, applyWash, paletteIdentity } from './tintWash.mjs'; // #624: WASH tint adoption state machine
@@ -1369,6 +1370,8 @@ export function createLiveLoop(
       // Item-morph (chip clicks): same duration the pixel dissolve used to
       // use. mixSeconds<=0 means "instant", same as before.
       mixSeconds,
+      ...(s.colorMode === 'WASH' ? { stateWave: true } : {}), // teamLab TL5.3 (#2751, Matt's 1-line grant): state changes ride the wave
+      ...seasonInput(s, loopTimeMs), // teamLab TL7.2 (#2750): the season's phase and leans; SET off adds no key
       beatMs: s.beatBpm > 0 ? 60000 / s.beatBpm : null, // teamLab TL1.2 (#2733, Matt's 1-line unfence): the BEAT clock's beat, so the motion law's floors bind in beats
     });
     castStamp = s.castOn === true ? getLastCasts() : null; // Casting C6 — the stamp for the next frame's input
@@ -1435,6 +1438,9 @@ export function createLiveLoop(
     const tintArgs = {
       identity: paletteIdentity(s.paletteId, s.paletteOverrides, s.userPalettes),
       mode: s.colorMode,
+      // teamLab TL5.2 (#2747) — the motion law the wash runs under: the take being replayed (its own, laid over the view), else the
+      // live law (undefined → tintWash's default), so a v0 take washes Euclidean on replay.
+      law: s.motionLaw,
       mixSeconds,
       now: loopTimeMs,
       seed: s.seed,

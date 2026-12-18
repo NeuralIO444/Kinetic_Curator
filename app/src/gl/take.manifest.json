@@ -196,6 +196,12 @@
           "presence": "optional",
           "source": "gl/performanceFile.mjs",
           "note": "the render law the take was recorded under (#2794 FILM: linear light + filmic curve) — true when FILM stood at the take’s start; absent means off, and every take before the stamp carries no key. Playback stands the take’s own law up over the live toggle; verification does not consume it and the frame hash never sees it. Never a PERFORMANCE_VERSION bump"
+        },
+        {
+          "key": "colorMode",
+          "presence": "optional",
+          "source": "gl/performanceFile.mjs + engine/colorMode.mjs",
+          "note": "the colour mode the take was played in (teamLab TL5.2 #2747; WAVE is WASH) — 'WASH' or 'INJECT', stamped at the take's start; absent means FADE, the default, and a FADE take carries no key. A note, like the world: verification does not consume it and the frame hash never sees it. Replay applying the stamp is the one-writer liveLoop slice (see docs/staging/agent2-2747-wash-ripple.md)."
         }
       ],
       "law": [

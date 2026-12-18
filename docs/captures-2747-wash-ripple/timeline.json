@@ -1,0 +1,72 @@
+{
+ "mix": 3,
+ "note": "old = still the pre-press colour, neu = equal to the t=0.8 colour",
+ "counts": {
+  "FADE-default": {
+   "0.15": {
+    "old": 61,
+    "mid": 28,
+    "neu": 0
+   },
+   "0.35": {
+    "old": 3,
+    "mid": 86,
+    "neu": 0
+   },
+   "0.55": {
+    "old": 0,
+    "mid": 89,
+    "neu": 0
+   },
+   "0.8": {
+    "old": 0,
+    "mid": 0,
+    "neu": 89
+   }
+  },
+  "WASH-law1-hop": {
+   "0.15": {
+    "old": 82,
+    "mid": 7,
+    "neu": 0
+   },
+   "0.35": {
+    "old": 56,
+    "mid": 28,
+    "neu": 5
+   },
+   "0.55": {
+    "old": 23,
+    "mid": 32,
+    "neu": 34
+   },
+   "0.8": {
+    "old": 0,
+    "mid": 0,
+    "neu": 89
+   }
+  },
+  "WASH-law0-euclid": {
+   "0.15": {
+    "old": 87,
+    "mid": 2,
+    "neu": 0
+   },
+   "0.35": {
+    "old": 62,
+    "mid": 27,
+    "neu": 0
+   },
+   "0.55": {
+    "old": 17,
+    "mid": 46,
+    "neu": 26
+   },
+   "0.8": {
+    "old": 0,
+    "mid": 0,
+    "neu": 89
+   }
+  }
+ }
+}

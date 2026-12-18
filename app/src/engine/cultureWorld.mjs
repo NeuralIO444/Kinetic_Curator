@@ -319,7 +319,10 @@ import {
   normalizeCultureHandSpec,
   cultureHandDealSlot,
   writeCultureHandCurrent,
+  CULTURE_ROCK_LIFE_STEPS,
+  CULTURE_ROCK_STRENGTH,
 } from './cultureHand.mjs';
+import { OBSTACLE_RADIUS, clampObstacle, obstacleFor } from './obstacle.mjs'; // teamLab TL6.3 (#2748)
 import {
   createCultureSoil,
   stepCultureSoil,
@@ -371,6 +374,7 @@ import {
   CULTURE_POPULATION_CAP,
 } from './cultureBreed.mjs';
 import { loisPraise, CULTURE_CAST_MARGIN_BODY_LENGTHS } from './cultureLab.mjs';
+import { createCultureBeastRecord, stepCultureBeastRecord, cultureBeastRecordHash } from './cultureBeastRecord.mjs'; // teamLab TL4.3 (#2744)
 import { simLawFor, KNOWN_SIM_BACKENDS, DEFAULT_SIM_BACKENDS } from './kernel/simBackends.js';
 
 /** The backend id this world stamps, in the simBackends vocabulary: JS, versioned. */
@@ -463,7 +467,7 @@ export function cultureDishOn(holder) {
  *
  * @param {{ seed?: number }} opts
  */
-export function createCultureWorld({ seed = 0, motionLaw = 0 } = {}) {
+export function createCultureWorld({ seed = 0, motionLaw = 0, trails = 0 } = {}) {
   const cap = CULTURE_BODY_CAP;
   const seedU = seed >>> 0;
   return {
@@ -473,6 +477,9 @@ export function createCultureWorld({ seed = 0, motionLaw = 0 } = {}) {
     // teamLab TL1.3 (#2734) — the motion law the swarm steps under (speed.cultureSwarm). Written only when it is not v0,
     // so a v0 world is exactly the object it was; lawFor refuses an unknown version here, at birth.
     ...(lawFor(motionLaw).version !== 0 ? { motionLaw } : {}),
+    // teamLab TL4.3 (#2744) — the beasts' shared kc-trail/1 record. Written only while the TRAILS amount is above 0, so an off world is
+    // exactly the object (and the hash) it was; setCultureTrails moves it on and off.
+    ...(trails > 0 ? { trails: createCultureBeastRecord(trails) } : {}),
     /**
      * The dish fluid (Phase 1 K1): the Gray-Scott field the citizens will live in, born
      * seeded from the world seed alone (fluidSeedKey(seed, 0) — no wake, no magnets) and
@@ -581,6 +588,53 @@ export function createCultureWorld({ seed = 0, motionLaw = 0 } = {}) {
   };
 }
 
+/**
+ * teamLab TL4.3 (#2744) — the TRAILS amount (0..1) for the dish's beasts. Above 0 the world carries the shared record (a new one when
+ * it had none; the amount moves otherwise); 0 removes it, and the world is the legacy object again. Returns the world.
+ */
+export function setCultureTrails(world, amount) {
+  const a = Number.isFinite(amount) ? Math.min(1, Math.max(0, amount)) : 0;
+  if (a > 0) {
+    if (world.trails) world.trails.amount = a;
+    else world.trails = createCultureBeastRecord(a);
+  } else if (world.trails) delete world.trails;
+  return world;
+}
+
+/**
+ * teamLab TL6.3 (#2748) — the performer as a rock in the dish: where the pointer (or the hand) is now, in body space, with the
+ * OBSTACLE dial and the RADIUS in body-space pixels. null, a dial at 0, or a place that is not finite removes it, and the world is the
+ * legacy object again (no key, the same hash). It is not a field and not a current: while it stands, each swarm step deals one
+ * short-life rock current from it through the door above. Returns the world.
+ */
+export function setCultureRock(world, at) {
+  const d = at ? clampObstacle(at.dial) : 0;
+  if (d === 0 || !Number.isFinite(at.x) || !Number.isFinite(at.y)) {
+    if (world.rock) delete world.rock;
+    return world;
+  }
+  const radius = Number.isFinite(at.radius) && at.radius > 0 ? at.radius : OBSTACLE_RADIUS;
+  world.rock = { x: at.x, y: at.y, dial: d, radius };
+  return world;
+}
+
+/** This swarm step's rock current. A table full of living gestures keeps them: the rock waits a step rather than refuse the world. */
+function dealCultureRock(world) {
+  if (cultureHandDealSlot(world.hand) < 0) return;
+  const { x, y, dial, radius } = world.rock;
+  const { side, swell } = obstacleFor({ dial, radius, seed: world.seed, step: world.hand.step });
+  dealCultureHandCurrent(world, {
+    shape: 'rock',
+    x,
+    y,
+    radius,
+    strength: dial * CULTURE_ROCK_STRENGTH,
+    side,
+    swell,
+    lifeSteps: CULTURE_ROCK_LIFE_STEPS,
+  });
+}
+
 /** Sim time, in seconds: exactly the whole steps run, never the fed wall time. */
 export function cultureWorldSimTimeS(world) {
   return world.step * CULTURE_STEP_S;
@@ -640,6 +694,7 @@ export function stepCultureWorld(world) {
     // The citizens' muscle (Phase 5A): after the Queen's standing fields, before
     // the performer's hand — the hand stays last among forces (the override).
     stepCultureCitizens(world.bodies, world.citizens, world.life.field, world.step);
+    if (world.rock) dealCultureRock(world); // teamLab TL6.3 (#2748): this step's rock current — an early return while there is none
     stepCultureHandCurrents(world.bodies, world.hand);
     stepCultureSwarm(world.bodies, cultureSwarmParamsFor(lawFor(world.motionLaw))); // TL1.3 (#2734): the world's law
     // One body across the seam (Phase 5A): the swarm wraps each disc alone;
@@ -687,6 +742,8 @@ export function stepCultureWorld(world) {
   // dead ground withers a body and it is gone. Every mover sees the verdict
   // one step behind.
   stepCultureSoil(world.bodies, world.soil, world.life.field, CULTURE_SOIL_WITHER_STEPS);
+  // teamLab TL4.3 (#2744): the beasts write the shared trail record on the settled frame — an early return while TRAILS is 0
+  if (world.trails) stepCultureBeastRecord(world.trails, world);
   return world;
 }
 
@@ -1322,6 +1379,8 @@ export function cultureWorldHash(world) {
   mixU32(cultureCitizensHash(world.citizens));
   mixU32(cultureGaitHash(world.gait));
   mixU32(cultureEcologyHash(world.ecology));
+  if (world.rock) for (const v of [world.rock.x, world.rock.y, world.rock.dial, world.rock.radius]) mixFloat(mix, v); // TL6.3: only while one stands
+  if (world.trails) mixU32(cultureBeastRecordHash(world.trails)); // TL4.3: folded only while the record exists — off, the hash is unmoved
   return h >>> 0;
 }
 

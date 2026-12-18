@@ -155,7 +155,7 @@ ok('material knobs light per material, exactly as MaterialSliders gates them', (
 });
 
 ok('mode gates match the components\u2019 predicates (swarm family, hype, growth, phyllotaxis)', () => {
-  // PARTICLES · GRAVITY · BREATH: swarm || murmuration || hype
+  // PARTICLES · GRAVITY · OBSTACLE · RADIUS · BREATH: swarm || murmuration || hype
   for (const [mode, want] of [
     ['swarm', 'lit'],
     ['murmuration', 'lit'],
@@ -252,6 +252,7 @@ ok('catalogue-from-code: the pinned set of lock reasons across the gating source
     'METABOLISM',
     'PARTICLES',
     'GRAVITY',
+    'OBSTACLE', // teamLab TL6.2 (#2753); its RADIUS row is gated with it
     'COHESION',
     'DAMPING',
     'GROUND',

@@ -66,3 +66,43 @@ export function rankedSwatches(palette) {
     .sort((a, b) => b.w - a.w || a.i - b.i)
     .map((e) => e.color);
 }
+
+// ── warmth (#1140's formula, moved here unchanged from curator/keepContext.js by teamLab TL7.1, #2749) ──
+
+function hexToHsl(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  const r = ((n >> 16) & 255) / 255;
+  const g = ((n >> 8) & 255) / 255;
+  const b = (n & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l };
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h;
+  if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+  else if (max === g) h = ((b - r) / d + 2) / 6;
+  else h = ((r - g) / d + 4) / 6;
+  return { h: h * 360, s, l };
+}
+
+/**
+ * Warmth of one hue, 0..1 (1 = warm). Reds/oranges/yellows/magentas read
+ * warm; greens/cyans/blues read cool; achromatic reads neutral.
+ */
+function warmthOfHue(h, s) {
+  if (s < 0.15) return 0.5;
+  if (h <= 50 || h >= 340) return 1;
+  if (h >= 150 && h <= 250) return 0;
+  if (h > 50 && h < 150) return 1 - (h - 50) / 100;
+  return (h - 250) / 90;
+}
+
+/** The warmth of one swatch, 0..1 (1 = warm, 0.5 = neutral); null when the hex does not read. */
+export function swatchWarmth(hex) {
+  const hsl = hexToHsl(hex);
+  return hsl ? warmthOfHue(hsl.h, hsl.s) : null;
+}

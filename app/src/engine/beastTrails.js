@@ -1,7 +1,8 @@
 // app/src/engine/beastTrails.js — #1868 BEAST S5: trails & kin.
 //
 // Family resemblance = Fréchet distance between S2 foot curves, with a threshold.
-// Trail writes counted in costRegistry. Gate on #1814/#1808/#1841; plain fading-graphic fallback otherwise.
+// Trail writes counted in costRegistry. The trail is the shared per-citizen `kc-trail/1` record (engine/trail.mjs); this file
+// supplies what a beast signs it with (teamLab TL4.3, #2744).
 // Signature is the computed curve from the solver, never approximated.
 
 import { solvePose } from './jansenSolver.js';
@@ -39,11 +40,42 @@ export function isFamily(curveA, curveB, threshold = 0.15) {
   return frechetDistance(curveA, curveB) < threshold;
 }
 
-/** Deposit a fading trail segment. Counts as a costRegistry write. */
-export function writeTrail(curve, path, fade = 0.98) {
-  // Placeholder: actual wet-field deposit depends on #1814/#1841 landing.
-  // Fallback is a plain fading graphic.
-  return { segments: curve.map((p, i) => ({ x: p.x, y: p.y, alpha: Math.pow(fade, i) })), cost: curve.length };
+const _f64 = new DataView(new ArrayBuffer(8));
+
+/**
+ * A signature's identity: an FNV-1a hash of the curve itself, bit-exact (the sweep's 72 x/y floats and their count), so same linkage
+ * genes -> same solver curve -> same hash, and a stillbirth (no curve) hashes 0. This is what a `kc-trail/1` ring stores for a beast
+ * (teamLab TL4.3, #2744; folds #2473's "hashed" clause): the record carries the HASH, and the curve is recomputed from the genes by
+ * `footSignature` whenever it is drawn. Genes are never hashed into curve parameters — that would put a second, approximate
+ * signature beside the solver's and break this file's law.
+ */
+export function signatureHash(curve) {
+  if (!curve || !curve.length) return 0;
+  let h = 0x811c9dc5;
+  const mix = (byte) => {
+    h ^= byte;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  };
+  const mixFloat = (v) => {
+    _f64.setFloat64(0, v);
+    for (let i = 0; i < 8; i++) mix(_f64.getUint8(i));
+  };
+  mix(curve.length);
+  for (const p of curve) {
+    mixFloat(p.x);
+    mixFloat(p.y);
+  }
+  return h >>> 0;
+}
+
+/**
+ * The beast's trail signature: `{ curve, hash }` — the solver's own foot curve and its hash. Replaces the old `writeTrail`
+ * placeholder (a fading-graphic stand-in for a wet-field deposit that never landed). A stillbirth is `{ curve: null, hash: 0 }`.
+ * The trail ITSELF is the shared per-citizen `kc-trail/1` record (engine/trail.mjs); this is what that record is signed with.
+ */
+export function beastSignature(measures) {
+  const curve = footSignature(measures);
+  return { curve, hash: signatureHash(curve) };
 }
 
 // ─── #1868 S5, the readout: the signature curve ─────────────────────────────────────────────────────────────────────

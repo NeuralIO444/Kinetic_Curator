@@ -46,22 +46,33 @@ const RULING = {
     'dither→sparse stipple→sparse edge→sparse displace→shift gradientMap→shift tear→shift rgbSplit→weird ' +
     'feedbackWarp→weird invert→weird solarize→weird',
 };
+// teamLab TL4.4 (#2745): the trail kind joined AFTER the ruling. Its row is the builder's draft — a Choice for Matt,
+// not a ruling — so it is pinned apart from the transcribed ruling above, and named a draft here.
+const TRAIL_DRAFT = 'line→shift';
 const parse = (s) => Object.fromEntries(s.split(' ').map((p) => p.split('→')));
 
-ok('the table mirrors the ruling kind for kind: 43 kinds, five families, no row added or missing', () => {
-  assert.deepEqual(Object.keys(KIND_MOOD).sort(), Object.keys(RULING).sort());
-  let total = 0;
-  for (const fam of Object.keys(RULING)) {
-    assert.deepEqual({ ...KIND_MOOD[fam] }, parse(RULING[fam]), `${fam}: the code's rows equal the ruling's`);
-    total += Object.keys(KIND_MOOD[fam]).length;
-  }
-  assert.equal(total, 43); // #2736: +bloom
-  assert.equal(LEAN_PER_KIND, 0.1);
-  assert.equal(LEAN_PER_MOOD, 0.3);
-  assert.equal(LEAN_CAP, 0.3, 'the cap ruled 2026-12-11 (comment 7644059052)');
-});
+ok(
+  'the table mirrors the ruling kind for kind: 43 ruled kinds in five families, plus the one drafted trail row',
+  () => {
+    assert.deepEqual(Object.keys(KIND_MOOD).sort(), [...Object.keys(RULING), 'trail'].sort());
+    assert.deepEqual(
+      { ...KIND_MOOD.trail },
+      parse(TRAIL_DRAFT),
+      'the trail row is the draft, kept apart from the ruling',
+    );
+    let total = 0;
+    for (const fam of Object.keys(RULING)) {
+      assert.deepEqual({ ...KIND_MOOD[fam] }, parse(RULING[fam]), `${fam}: the code's rows equal the ruling's`);
+      total += Object.keys(KIND_MOOD[fam]).length;
+    }
+    assert.equal(total, 43); // #2736: +bloom
+    assert.equal(LEAN_PER_KIND, 0.1);
+    assert.equal(LEAN_PER_MOOD, 0.3);
+    assert.equal(LEAN_CAP, 0.3, 'the cap ruled 2026-12-11 (comment 7644059052)');
+  },
+);
 
-ok('drift guard: every kind on the five shared lists has a row, and every row names a listed kind', () => {
+ok('drift guard: every kind on the six shared lists has a row, and every row names a listed kind', () => {
   assert.deepEqual(unmappedKinds(), [], 'a listed kind with no ruled mood goes back to Matt — never assigned in code');
   for (const [fam, vocab] of Object.entries(LEAN_FAMILY_VOCABS))
     assert.deepEqual(Object.keys(KIND_MOOD[fam]).sort(), [...vocab].sort(), `${fam}: rows == list`);
@@ -301,5 +312,35 @@ ok('the live wiring: the app hands the set the standing stage, read the way TAST
   const src = readFileSync(join(here, 'beatsLeans.mjs'), 'utf8');
   assert.ok(!/\bset\(|setState|hashU01|Math\.random/.test(src), 'the leans write nothing and draw no dice');
 });
+
+// ── teamLab TL4.4 (#2745): the shelf reads TRAILS as a mood input — only ────────────────────────────────────────
+ok('the trail votes its drafted mood while the TRAILS dial is up, and votes nothing when it is off', () => {
+  const trailing = (trails) => ({ ...EMPTY, trails });
+  assert.deepEqual(standingKinds(trailing(0.55)), ['trail:line']);
+  assert.deepEqual({ ...moodVotes(trailing(0.55)) }, { shift: 1 });
+  assert.deepEqual(standingKinds(trailing(0)), []);
+  assert.deepEqual(standingKinds(trailing(undefined)), []);
+  assert.deepEqual({ ...moodVotes(trailing(0)) }, {}, 'off adds exactly nothing: the pick is the one it was');
+  assert.equal(moodOfKind('trail', 'line'), 'shift');
+  // it stacks like any kind (same weights, same cap), never above +0.3
+  const both = { ...stage([fx('f', ['displace'])]), trails: 1 };
+  assert.deepEqual({ ...moodVotes(both) }, { shift: 2 });
+  assert.ok(leanFor(['shift'], moodVotes(both)) <= LEAN_CAP);
+});
+
+ok(
+  'BEATS only reads the trail: the lean module imports nothing that deals, draws or drives it, and mutates nothing',
+  () => {
+    const src = readFileSync(join(here, 'beatsLeans.mjs'), 'utf8');
+    assert.ok(
+      !/trailRoll|trailStage|engine\/trail\.mjs|rollTrailsParams|setLayoutParam|set\(/.test(src),
+      'no deal, stage or setter',
+    );
+    assert.ok(/from '\.\.\/engine\/trailKinds\.mjs'/.test(src), 'the kind comes from the one shared list');
+    const scene = Object.freeze({ ...EMPTY, trails: 0.8 });
+    moodVotes(scene); // a frozen scene: any write would throw
+    assert.equal(scene.trails, 0.8);
+  },
+);
 
 console.log(`beatsLeans selfcheck: ${n} checks passed`);

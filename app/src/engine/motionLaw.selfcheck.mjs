@@ -338,6 +338,7 @@ await ok(
       'gl/playback.mjs',
       'gl/retroCapture.mjs',
       'gl/takeManifest.mjs',
+      'gl/tintWash.mjs', // TL5.2 (#2747): the WASH spans and rank law (the live loop calls the wash, never reads the law itself)
       'hooks/governorCuts.js',
       'hooks/useCultureWorld.js',
       'state/projectDocument.js',
