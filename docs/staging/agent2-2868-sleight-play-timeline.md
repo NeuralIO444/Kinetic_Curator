@@ -7,7 +7,7 @@ Built to Matt's three rulings on #2868 (2026-12-18) and the fence grants in comm
 ## Status
 
 - **Built:** law 2, the plain live stage, and the playback morph at one MIX. All required proofs pass.
-- **Grant 2 built:** seed-only, mirror, symmetry and asset-weight board changes now dissolve live (liveLoop 919, one line). Two related gaps are flagged for rulings below.
+- **Grant 2 built:** seed-only, mirror, symmetry and asset-weight board changes now dissolve live (liveLoop 919, one line). The behave fold (Matt's scope ruling) is stopped at the premise, because #722 keeps behave dissolve-free by design. See below.
 - **Two Choices for Matt:** the default playback MIX, and how the colour override behaves at take boundaries.
 
 ## What was built
@@ -137,9 +137,30 @@ Mirror and symmetry are read from `s.layoutParams`, the authored values, the sam
 - Turn the board detect off → "a seed-only roll … dissolves live" fails.
 - Delete liveLoop line 919 → "liveLoop feeds the board key into paletteMix.update" fails.
 
-### Two gaps seen, not built (each needs a ruling)
+### Behave fold: STOPPED at the premise (Matt's scope ruling, #2868 comment 7847380550)
 
-- **behave changes cut live under law 2.** The loop passes `behave` to `paletteMix.update`, but `update` never compares it; this has been true since #278. The morph signature includes behave, so under law 1 it morphed. The fix needs no fence change: one comparison in `paletteMix.mjs`. I held it back because it's outside this grant's list (one fix per PR).
+Matt ruled that the behave fix folds into this slice. I stopped before building it: the gap I reported was wrong, and building it would reverse a pinned ruling.
+
+**What I got wrong.** I reported "behave changes cut live under law 2". They don't.
+
+- **Behave never dissolves the canvas, by design.** This is #722, not an oversight from #278:
+  - `engine/organisms/behaveEase.mjs` line 1: "behave pills ease steering over ~1s. No canvas dissolve."
+  - `engine/particles.js` line 1263: the verb row eases over about 1 s of sim time.
+  - `layoutSlice.js` ~2232 describes the same.
+- **The pin that holds it.** `paletteMix.selfcheck.mjs` lines 182–189, "#722: a behave change eases the verb. It does not dissolve the canvas", asserts that a behave change returns no `start`.
+- **Only the swarm and organism engines read behave** (`organisms/behave.js`, `particles.js`, `gpuSwarmHost.mjs`, the wet field). In those engines #722 already eases every behave change live, whatever the motion law.
+
+**What happens if it's built anyway.** The comparison (built, then reverted) failed that #722 pin at line 187. Making it pass means flipping #722's ruling: every behave pill would also start a full-canvas MIX dissolve on top of the 1 s steering ease.
+
+**Not built. No code changed in this step.** The comparison and its pins are reverted, so the tree is clean.
+
+**Needs Matt:**
+
+- **Keep #722 (my recommendation).** Behave stays a steering ease with no dissolve, and the fold is dropped.
+- **Or reverse #722.** Behave also dissolves, and #722's pin is re-pinned. It's a one-comparison change plus that re-pin, ready to build on the word.
+
+### One gap still open (needs a live check)
+
 - **The board key covers the active layer and global state only.** That is the global seed, the active layer's mirror/symmetry, and the global offsets/weights. A change made to a non-active layer's snapshot (e.g. a persona acting on another layer) would still cut live. I don't know whether any live path does that today, so it needs a live check.
 
 ## Known edges (for QA)
