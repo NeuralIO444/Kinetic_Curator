@@ -264,13 +264,14 @@ if (!skipped) {
   // the last grid carried in the failure message.
   const FRAME_BUDGET = 2400;
   const HANG_MS = 120000;
-  const waitForGrid = async (criterion, what, seedFrames, seedBudgetMs) => {
+  const waitForGrid = async (criterion, what, seedFrames, seedBudgetMs, guard = null) => {
     let g = await forceFrames(seedFrames, seedBudgetMs);
     if (criterion(g)) return g;
     let baseline = g ? g.n : null;
     let lastN = g ? g.n : -1;
     let lastAdvance = Date.now();
     for (;;) {
+      if (guard) await guard(); // #2889: a state the wait depends on must still hold, or fail now by name
       g = await forceFrames(6, 60000);
       const now = Date.now();
       if (g) {
@@ -296,7 +297,10 @@ if (!skipped) {
   // Sample a white-mode state: converge until the marks-on-white
   // criterion holds (or the wait above spends its budget and throws).
   const sampleWhite = async (frames, budgetMs) =>
-    waitForGrid(marksOnWhite, 'marks on the white field', frames, budgetMs);
+    waitForGrid(marksOnWhite, 'marks on the white field', frames, budgetMs, async () => {
+      const st = await state();
+      assert.equal(st.bg, 'white', `canvasBg left WHITE during the white-field wait (now ${st.bg})`);
+    });
 
   try {
     const chip = await act('topbar.palette-chip', undefined, 'praystation');
@@ -312,9 +316,25 @@ if (!skipped) {
     });
 
     // The recorded sequence: BG PALETTE > TRANSPARENT > WHITE.
+    // #2889: each press is an OUTCOME, read back from the store. The blind double press assumed the cycle started on
+    // PALETTE; on #2892's CI it ended elsewhere (modal [0,0,0] — the transparent field) and the white wait then spent
+    // 29 min and 2,400 frames on the wrong scene. A late write that moves canvasBg now fails at once, by name; a
+    // store that reads WHITE while the frame shows no marks is still the defect this suite pins, and still fails.
+    const bgIs = async (want, step) => {
+      const deadline = Date.now() + 180000; // hang guard only
+      let st = await state();
+      while (st.bg !== want && Date.now() < deadline) {
+        await page.waitForTimeout(250);
+        st = await state();
+      }
+      assert.equal(st.bg, want, `${step}: canvasBg is ${st.bg}, expected ${want}`);
+    };
+    await bgIs('palette', 'before the BG presses');
     await act('canvas.bg');
+    await bgIs('transparent', 'after the first BG press');
     await forceFrames(6, 60000);
     await act('canvas.bg');
+    await bgIs('white', 'after the second BG press');
     const gWhite = await sampleWhite(12, 90000);
     const stWhite = await state();
     ok('BG WHITE: the standing scene presents its marks on the white field', () => {
