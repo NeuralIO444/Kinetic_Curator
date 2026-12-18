@@ -1,77 +1,149 @@
-# #2868: Sleight moves to the play timeline. Stopped at the premise check
+# #2868: Sleight moves to the play timeline. Built, with one STOP at the fence
 
-Branch `agent2/2868-sleight-play-timeline`, off current `origin/main` 596c6ca. The dispatch named 5867e5b, which is TL7.1; main has since gained TL7.2 (#2885). The report only, with no code. No PR, no merge. Builder: agent2 (Opus 5.5). Read on 2026-12-18: #2868 whole, with Matt's five rulings and his clarification comment.
+Branch `agent2/2868-sleight-play-timeline`, off `origin/main` 596c6ca. Main has not moved since the premise-stop report (checked again 2026-12-18). Builder: agent2 (Opus 5.5). No PR, no merge.
 
-## The premise that does not hold
+Built to Matt's three rulings on #2868 (2026-12-18) and the fence grant in comment 7844777496.
 
-**The issue says:** "Playback (`gl/playback.mjs`) has no morph at all today: recorded board changes stand up with no transition."
+## Status
 
-**On current main, playback already morphs, through the live resolver.**
+- **Built:** law 2, the plain live stage, and the playback morph at one MIX. All required proofs pass.
+- **One STOP:** a gap that needs a new liveLoop grant. Seed-only, mirror, symmetry and asset-weight board changes do not dissolve live under law 2; they cut. Exact lines are below.
+- **Two Choices for Matt:** the default playback MIX, and how the colour override behaves at take boundaries.
 
-- `playback.mjs` has no morph code of its own. But playback works by handing the take's recorded inputs to the loop's own resolver, one per frame (its header and `playbackStep`, through `resolveTap.withResolveTap`).
-- The morph is planned inside that resolver, from recorded input only: `liveResolve.mjs` lines 2192–2245. It reads `nowMs = input.loopTimeMs`, `input.mixSeconds`, `input.beatMs`, the item signature `e.morphSig` and the seed `e.morphSeed`.
-- So any take whose live performance morphed re-performs that morph on playback, frame for frame.
+## What was built
 
-**Measured on a take recorded the way today's loop records** (motion law 1 stamped, MIX 1.5 s and beat in the input), with one board change (seed 1234 → 5678 at frame 120), played through the real `startPlayback` / `playbackStep` seam:
+### Motion law 2 (`engine/motionLaw.mjs`, outside the fence)
 
-| comparison                                                                          | frames that differ                          |
-| ----------------------------------------------------------------------------------- | ------------------------------------------- |
-| live, MIX 1.5 s, against the same performance with no morph possible (law 0, MIX 0) | 89                                          |
-| playback of that take, against playback of the no-morph take                        | 89: frames 120–208, exactly 1.5 s at 60 fps |
+- New row `liveMorph`. It is `true` on v0 and v1, and `false` on the new v2.
+- v2 is v1 exactly, apart from `version` and `liveMorph`. It has the same ceilings, MIX floor and WASH ranks, and a selfcheck pins that.
+- `MOTION_LAW_VERSION` and `LIVE_MOTION_LAW` are now 2. New takes and new projects stamp 2.
+- A 2 stamp is lawful in takes and projects. 3 is the new first refused value.
+- `PERFORMANCE_VERSION` is not bumped. `motionLaw` was already an optional key.
 
-`verifyPerformance` passes on it.
+### The resolver (`liveResolve.mjs`, granted lines 2192–2245, diff at 2196–2204)
 
-**The two real takes in the repo (`app/src/gl/fixtures/`):**
+The morph's MIX source changed. This is the whole change:
 
-| take                    | law        | MIX    | board changes              | transitions on playback |
-| ----------------------- | ---------- | ------ | -------------------------- | ----------------------- |
-| `replayGate.kcperf`     | none (= 0) | absent | 3 (frames 900, 2000, 3001) | 0, as live              |
-| `creatureRepipe.kcperf` | none (= 0) | absent | 0                          | 0                       |
+```js
+const law = frameLaw;
+const playbackMix = input.playbackMorph?.mixSeconds;
+const mixSource =
+  law.liveMorph === true
+    ? input.mixSeconds
+    : Number.isFinite(playbackMix)
+      ? playbackMix
+      : null;
+const mixSeconds =
+  mixSource === null ? 0 : lawMixSeconds(law, mixSource, input.beatMs);
+```
 
-Both verify against their live-recorded checkpoints (61 and 16). `replayGate` is the only kind of take where the claim holds: no MIX and law 0, so the morph never ran live either. Every take recorded under law 1 (since TL1.2) morphs on every board change, because v1 floors the MIX at max(1 beat, 0.75 s). Those takes replay their morphs.
+What this does:
 
-## Why that blocks the build as dispatched
+- **A law 0/1 frame** (every take recorded before this build) plans its morph from its own recorded MIX, as it does today. This is ruling 2.
+- **A law-2 live frame** plans nothing.
+- **A law-2 playback frame** carries `playbackMorph` and plans the morph at the timeline MIX.
+- The rest of the branch is unchanged: the signature test, `planMorph`, beatChoreo, `lastShown`.
+- A morph already in flight finishes.
+- reviewMorph (2264–2320) is untouched. This is ruling 3, and a selfcheck pins it.
 
-1. **Ruling 1 would take the morph out of playback too.** "liveResolve stops planning morphs for board changes" removes it from the one resolver that both live and playback run. A playback-side planner in `playback.mjs` then has no morph to replace. Unless the resolver can tell the two apart, live and playback cannot differ, and that needs `liveResolve.mjs`.
-2. **Old takes would fail verification.** Every law-1 take's checkpoint hashes include its live morphs. If the resolver stops morphing, `verifyPerformance` fails on all of them, and they replay differently from how they were recorded. The way the repo has handled this before (TL1.2) is a motion-law version: the resolver keeps today's morph for takes stamped law 0 or 1, and a new law 2 means a plain live stage. `PERFORMANCE_VERSION` stays as is.
-3. **The old-take acceptance line reads differently.** "Takes recorded before this change … gain transitions too": law-1 takes already carry their recorded transitions, and only law-0, MIX-absent takes like `replayGate` would gain any. So the real question is whether a playback MIX re-times the morphs a law-1 take already recorded, or replaces them.
+### The live dissolve (`liveLoop.mjs`, granted lines 1870–1885, diff at 1875–1885)
 
-## The fenced sites a build would need (for a grant once ruled)
+The pixel dissolve is the live transition again. That gives one dissolve per board-changing click, at the live MIX.
 
-**`app/src/gl/liveResolve.mjs`**
+- While a take plays (`s.playbackActive`), the dissolve stands down, because playback morphs at item level instead.
+- A manual MIX scrub (#278) still reads the dissolve either way.
 
-- Lines 2192–2245, the board-change morph: `morphState.set(... planMorph(prevShown.items, e.items, e.morphSeed, input.stateWave ...))` and the `blendItems` read after it. It needs a branch: plan the live morph only under the take's old law, or when the input says it is playback. Under a plain live law it plans nothing.
-- Line 2198, `mixSeconds = lawMixSeconds(law, input.mixSeconds, input.beatMs)`: in playback the MIX would come from the playback MIX, not the recorded one (ruling 3).
-- Lines 2264–2320, the review morph (`planMorphByKey`, `input.reviewMorph`). It is a second item-level transition the issue's audit does not mention. **It needs a ruling:** does it stay live?
+**Lines 919 and 1372 are unchanged.** Line 919 already feeds the live MIX to `paletteMix.update`. Line 1372 still records the live MIX into the take, which is harmless under law 2.
 
-**`app/src/gl/liveLoop.mjs`**
+### The play timeline (`gl/playback.mjs`, outside the fence)
 
-- Lines 1870–1885, the pixel dissolve. It exists, but since #278 only a manual MIX scrub reads it: `mix: !(s.voiceMix && !s.voiceMix.auto) ? ... : ...`. Making it the live transition, one dissolve per board-changing click, means reading it for automatic changes again.
-- Lines 919 and 1372 pass `mixSeconds` into the resolver input. Under a plain live law the live MIX would drive the dissolve instead.
+- **One MIX for the whole play timeline.** `setPlaybackMix(s)` is sanitized to the 0–8 s range. It is the default `PLAYBACK_MIX_DEFAULT = 2` s until set.
+- **Colour override.** `setPlaybackColorMode(mode | null)`:
+  - `null` means each take plays its own stamped mode.
+  - A mode lays over every take.
+  - WASH sets `stateWave`, so the planned morph rides TL5.3's wave choreography. Any other mode clears it.
+- **Every played frame** (catch-up frames after a seek included) carries:
+  - the take's law,
+  - `playbackMorph: { mixSeconds }`,
+  - the override's state wave.
+- **Recorded frames are never mutated.**
+- **`overlayScene`** sets `colorMode` (the override, else the take's own) and `playbackActive: true`.
+- **The WASH ripple** (tintWash) is untouched.
 
-## The other premises
+## Proofs: `src/gl/playback.sleight.selfcheck.mjs` (new, 6 checks, registered beside `playback.selfcheck`)
 
-| premise                                                                                               | on main                                                                                                                                                                          |
-| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sleight is the live stage's item-level transition, planned in liveResolve on a morph-signature change | holds (lines 2200–2231). The review morph is a second one, see above                                                                                                             |
-| FADE / WASH / INJECT are its colour half                                                              | holds: `tintWash` and `tintInject` share the morph's conventions but are separate machines                                                                                       |
-| the WASH ripple does not depend on the morph engine                                                   | holds: `tintWash.mjs` imports `colorHex`, `motionLaw` and `wave`, nothing from `itemMorph`. One correction: it runs in `liveLoop.mjs` (lines 98, 247, 1454), not in the resolver |
-| TL5.3's wave choreography rides `planMorph`                                                           | holds: `planMorph(..., input.stateWave === true ? { law, from, to } : null)` calls `beatChoreo.transitionPlan`                                                                   |
-| TL5.2 stands the take's colour mode up                                                                | holds: `overlayScene` sets `out.colorMode = active.colorMode`                                                                                                                    |
-| a ceiling near 0.75 s of MIX                                                                          | holds: `itemMorph.mjs` line 58                                                                                                                                                   |
-| the loop's pixel cross-dissolve exists                                                                | holds, but dormant for automatic changes since #278 (above)                                                                                                                      |
+| check | proves                                                                                                                                                                                                                               |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1    | New takes stamp law 2. `liveMorph` is v0/v1 true, v2 false.                                                                                                                                                                          |
+| S2    | A law-1 take verifies and morphs live (> 60 frames). Played at timeline MIX 0.5, 3 and 8 s, every frame equals the recording: its recorded morph at its recorded MIX.                                                                |
+| S3    | A law-2 take verifies, and every live frame equals a no-morph resolve (MIX ignored). On playback the morph starts on the click frame and runs MIX × 60 frames (± 2) at timeline MIX 1, 2 and 3 s; a longer MIX gives a longer morph. |
+| S4    | The same take at the same playback MIX gives identical frames on re-play, and after a seek that lands mid-morph.                                                                                                                     |
+| S5    | MIX default and range. The override: null means per-take; WASH sets stateWave; INJECT clears it. `playbackActive` while playing; identity when stopped.                                                                              |
+| S6    | Fence pins: the resolver names the law row and playback MIX only at the one granted site. The loop reads `s.playbackActive` once. reviewMorph reads neither.                                                                         |
 
-## Rulings needed before any build
+**Deliberate breaks, both caught:**
 
-1. **Where the live/playback split lives.** **Recommended:** a motion-law bump (law 2 = plain live stage), with `liveResolve` planning the morph only for law 0/1 takes or when a playback input asks for it. One branch in the resolver, old takes verify unchanged, and the morph code stays where it is tested.
-2. **What a playback MIX does to a law-1 take's recorded morphs:** re-time them, or play them as recorded (Choice for Matt).
-3. **Whether the review morph (`reviewMorph`) is a board change that moves to playback,** or stays live.
+- Let law 2 morph live → S3 fails ("frame 121: the live stage planned no item morph").
+- Freeze the playback MIX at 2 s → S3 fails ("MIX 1: 120 frames in transition, ~60 expected").
 
-## Choices for Matt (unchanged from the issue, still open)
+**Real takes:** `replayGate.kcperf` (61 checkpoints) and `creatureRepipe.kcperf` (16) still verify. Both are law 0.
 
-1. Default playback MIX.
-2. The set-level colour override at take boundaries.
+## Re-pins (to law 2; no check weakened or deleted)
 
-## Also seen (not in scope)
+| suite                                                                             | change                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `motionLaw.selfcheck` A1, D2, E1, E4, F1                                          | Pin 2 as the newest/live version and as lawful. The bad-value samples move from 2 to 3. New E0 checks v2 = v1 apart from version/liveMorph, and frozen. The explicit law-1 round-trip in E4 stays 1. |
+| `tintWash` 18/20, `motionTransitions` C2, `motionCeilings` E4, `governorRelax` A1 | Pin `LIVE_MOTION_LAW === 2` and check v2's row equals v1's.                                                                                                                                          |
+| `playback.selfcheck`                                                              | "liveLoop never says playback" becomes "it says it only at the granted dissolve site" (the exact three lines).                                                                                       |
+| `resolverSnapshot`                                                                | `morph-in-flight` now carries a law-1 stamp, since the live law plans no morph. New twin `morph-in-flight-playback` proves the snapshot carries a law-2 playback morph mid-glide.                    |
 
-In the probe, playback of the new take matched live through the whole transition, then differed on frames 241–299. The only input difference is `world` (`null` from the take, `undefined` as given live). It is unrelated to the morph; noting it for QA.
+## STOP: board changes that cut live under law 2 (needs a new grant)
+
+`paletteMix.update` (liveLoop **lines 912–925**) only starts a dissolve when one of these changes:
+
+- palette id / overrides / user palettes
+- mode
+- behave
+- assetsKey
+
+The morph signature also moves on these, which the dissolve never sees:
+
+- seed
+- mirror
+- symmetry
+- asset weights
+
+So under law 2, each of these hard-cuts live, where law 1 morphed:
+
+- a seed-only roll (SHUFFLE, EVOLVE, a deal that keeps mode/palette/assets)
+- a mirror or symmetry press
+- an asset-weight edit
+
+Ruling 1's "one dissolve per board-changing click" is unmet for them. Playback is fine: these changes move `morphSig`, so playback morphs them.
+
+**The fix needs:**
+
+1. One new line in the `paletteMix.update({ … })` call at liveLoop 912–925. It would pass a board key, e.g. `boardKey: \`${s.seed}|${JSON.stringify(s.seedOffsets)}|${s.mirror}|${s.symmetry}|${weightsKey}\``.
+2. The matching detect in `gl/paletteMix.mjs`. That file is outside the fence; I'd build it on the grant.
+
+**Not built; waiting on a grant for that one liveLoop line.**
+
+## Known edges (for QA)
+
+- **The law-2 MIX floor applies on playback.** It is max(1 beat, 0.75 s), so a playback MIX below it plays at the floor.
+- **No UI control yet.** Nothing sets the playback MIX or the colour override in the UI; the setters exist (`setPlaybackMix`, `setPlaybackColorMode`). Where the control lives is Matt's call.
+- **Stopping playback mid-morph** lets the in-flight morph finish on the live resolver, then the live stage is plain.
+- **Premise report correction.** The "frames 241–299 differ, `world` null vs undefined" observation was wrong. A take keeps frames only up to its last checkpoint (300 recorded → 241 kept), and playback holds its end frame after that. There is no bug.
+
+## Suites
+
+- **Related set: 225 of 225 PASS.** These are the morph, playback, take-verify, WASH-ripple, law and snapshot suites, plus every suite naming a touched file, plus the new suite.
+- **Manifest pins: 3 of 3 PASS.** `selfcheckManifest`, `kcRecordContracts`, `kcContractPin`, all regenerated.
+- **Lint:** 0 errors, 11 warnings (the baseline).
+- **format:check:** clean.
+- **Build:** ok.
+
+## Choices for Matt
+
+1. **Default playback MIX.** The placeholder is 2 s (`MIX_DEFAULT`, the same as the live MIX default).
+2. **The set-level colour override at take boundaries.** As built, it holds across every take until cleared, and `null` means each take plays its own mode. The alternative is to have it reset when a new take loads.
