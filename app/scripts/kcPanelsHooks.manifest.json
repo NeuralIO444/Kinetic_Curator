@@ -270,9 +270,17 @@
             "component": "PersonaHeadsPanel",
             "componentFile": "app/src/panels/PersonaHeadsPanel.jsx",
             "lazy": true
+          },
+          {
+            "id": "season",
+            "title": "SEASON",
+            "icon": "◔",
+            "component": "SeasonDevPanel",
+            "componentFile": "app/src/panels/SeasonDevPanel.jsx",
+            "lazy": true
           }
         ],
-        "tabCount": 13,
+        "tabCount": 14,
         "host": "app/src/panels/DevPanel.jsx",
         "exports": [
           {
@@ -589,6 +597,16 @@
             ]
           },
           {
+            "file": "app/src/panels/SeasonDevPanel.jsx",
+            "component": "SeasonDevPanel",
+            "role": "dev tab",
+            "registeredAs": "season",
+            "importers": [
+              "app/src/agentUi/uiRegistry.mjs",
+              "app/src/panels/devTabs.mjs"
+            ]
+          },
+          {
             "file": "app/src/panels/ShaderLabPanel.jsx",
             "component": "ShaderLabPanel",
             "role": "dev tab",
@@ -732,7 +750,7 @@
             ]
           }
         ],
-        "topLevelCount": 33,
+        "topLevelCount": 34,
         "subdirectories": [
           {
             "dir": "app/src/panels/build",
@@ -797,6 +815,7 @@
               "app/src/panels/layout/MaterialSliders.jsx",
               "app/src/panels/layout/MixBar.jsx",
               "app/src/panels/layout/MotionShelf.jsx",
+              "app/src/panels/layout/SeasonDial.jsx",
               "app/src/panels/layout/ShapesShelf.jsx",
               "app/src/panels/layout/ShiftRows.jsx",
               "app/src/panels/layout/StructureToggles.jsx",
@@ -805,7 +824,7 @@
               "app/src/panels/layout/UnlockTreeSection.jsx",
               "app/src/panels/layout/VoicesShelf.jsx"
             ],
-            "fileCount": 25
+            "fileCount": 26
           },
           {
             "dir": "app/src/panels/pipeline",
@@ -845,8 +864,8 @@
             "fileCount": 9
           }
         ],
-        "subdirectoryFileCount": 74,
-        "totalJsx": 107,
+        "subdirectoryFileCount": 75,
+        "totalJsx": 109,
         "verify": {
           "selfchecks": [
             "app/src/panels/assetPool.selfcheck.mjs",

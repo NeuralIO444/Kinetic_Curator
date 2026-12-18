@@ -26,6 +26,7 @@ import { MaterialSliders } from './layout/MaterialSliders.jsx'; // #1585 — mat
 import { ChiaroscuroSection } from './layout/ChiaroscuroSection.jsx';
 import { UnlockTreeSection } from './layout/UnlockTreeSection.jsx'; // #1630 — the unlock tree
 import { LookLibrarySection } from './layout/LookLibrarySection.jsx'; // #2148 — the Look Library, bottom of BUILD
+import { SeasonDial } from './layout/SeasonDial.jsx'; // teamLab TL7.2 (#2750) — the SET dial, end of ③
 import { CastList } from './layout/CastList.jsx'; // Casting C11 (#2606) — the Cast list, top of ② CAST
 import { LayerStack } from './build/LayerStack.jsx';
 import { LayerRows } from './layout/LayerRows.jsx'; // #2607 — the between-layer rows, beside the stack
@@ -127,6 +128,7 @@ export function BuildPanel() {
               <SwarmSliders layoutParams={layoutParams} lockedParams={lockedParams} />
               <HypeSliders layoutParams={layoutParams} lockedParams={lockedParams} />
               <AccumFamily layoutParams={layoutParams} />
+              <SeasonDial />
             </BuildSection>
 
             {/* ④ APPEARANCE — the finish: mark shape, growth, materials, and the

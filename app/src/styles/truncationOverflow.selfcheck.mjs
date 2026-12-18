@@ -367,7 +367,7 @@ if (!skipped) {
   // Wait for the tab strip itself, not a fixed sleep — under load the lazy
   // DEV chunk can land later than any guessed delay (QA round 1 caught a
   // 0-of-13 read from a fixed 1200ms sleep on a busy box).
-  await page.waitForFunction(() => document.querySelectorAll('.panel-dev .panel-tab-label').length === 13, null, {
+  await page.waitForFunction(() => document.querySelectorAll('.panel-dev .panel-tab-label').length === 14, null, {
     timeout: WAIT_MS,
   });
   const devTabs = await page.evaluate(() =>
@@ -378,7 +378,7 @@ if (!skipped) {
     })),
   );
   ok('B3: every DEV tab label reads in full (the row scrolls instead)', () => {
-    assert.equal(devTabs.length, 13, 'all thirteen DEV tabs render');
+    assert.equal(devTabs.length, 14, 'all fourteen DEV tabs render');
     for (const t of devTabs) assert.ok(t.sw <= t.cw + 1, `${t.label} truncated: ${t.sw} > ${t.cw}`);
   });
 
