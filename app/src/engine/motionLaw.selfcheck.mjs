@@ -72,15 +72,15 @@ const V0 = lawFor(0);
 const V1 = lawFor(1);
 
 // ── A ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-await ok('A1 versions: v1 is the newest defined law, v0 is absent, unknown versions throw', () => {
-  assert.strictEqual(MOTION_LAW_VERSION, 1);
-  assert.deepStrictEqual([...MOTION_LAW_VERSIONS], [0, 1]);
+await ok('A1 versions: v2 is the newest defined law (#2868), v0 is absent, unknown versions throw', () => {
+  assert.strictEqual(MOTION_LAW_VERSION, 2);
+  assert.deepStrictEqual([...MOTION_LAW_VERSIONS], [0, 1, 2]);
   assert.strictEqual(lawFor(undefined), V0, 'absent (undefined) is v0');
   assert.strictEqual(lawFor(null), V0, 'absent (null) is v0');
   assert.strictEqual(V0.version, 0);
   assert.strictEqual(V1.version, 1);
-  assert.strictEqual(lawFor(MOTION_LAW_VERSION), V1);
-  for (const bad of [2, -1, 0.5, '1', NaN, Infinity, true, {}, []]) {
+  assert.strictEqual(lawFor(MOTION_LAW_VERSION).version, 2); // #2868
+  for (const bad of [3, -1, 0.5, '1', NaN, Infinity, true, {}, []]) {
     assert.throws(() => lawFor(bad), /not a known law version/, `lawFor(${String(bad)}) throws`);
     assert.strictEqual(isMotionLawVersion(bad), false);
   }
@@ -173,31 +173,48 @@ await ok(
       }
     assert.strictEqual(clampSpeed('cloud', 7.99, V0), 7.99, 'v0: 7.99 < 8 passes');
     assert.strictEqual(clampSpeed('cloud', 9, V0), 8);
-    assert.strictEqual(clampSpeed('cloud', 9), V1.speed.cloud, 'default law = the live law (v1 since TL1.2)');
+    assert.strictEqual(
+      clampSpeed('cloud', 9),
+      V1.speed.cloud,
+      'default law = the live law (v2 since #2868: v1’s ceilings)',
+    );
     assert.throws(() => clampSpeed('koi', 1), /unknown speed class/);
   },
 );
 
 await ok('D2 the stamp doors: v0 writes nothing; the take door is fail-closed; the project door sanitizes', () => {
-  assert.deepStrictEqual(motionLawStamp(), { motionLaw: 1 }, 'the live law (v1 since TL1.2) stamps itself');
+  assert.deepStrictEqual(motionLawStamp(), { motionLaw: 2 }, 'the live law (v2 since #2868) stamps itself');
+  assert.deepStrictEqual(motionLawStamp(2), { motionLaw: 2 });
   assert.deepStrictEqual(motionLawStamp(0), {});
   assert.deepStrictEqual(motionLawStamp(1), { motionLaw: 1 });
   assert.throws(() => motionLawStamp(7), /not a known law version/);
   assert.strictEqual(checkMotionLawStamp(undefined), 0, 'absent = v0');
   assert.strictEqual(checkMotionLawStamp(0), 0);
   assert.strictEqual(checkMotionLawStamp(1), 1);
-  for (const bad of [null, 2, -1, 1.5, '1', true])
+  assert.strictEqual(checkMotionLawStamp(2), 2); // #2868
+  for (const bad of [null, 3, -1, 1.5, '1', true])
     assert.throws(() => checkMotionLawStamp(bad), /not a known law version/);
   assert.strictEqual(sanitizeMotionLawStamp(1), 1);
   assert.strictEqual(sanitizeMotionLawStamp(0), 0);
-  for (const bad of [undefined, null, 2, '1', -1]) assert.strictEqual(sanitizeMotionLawStamp(bad), null);
+  assert.strictEqual(sanitizeMotionLawStamp(2), 2); // #2868
+  for (const bad of [undefined, null, 3, '1', -1]) assert.strictEqual(sanitizeMotionLawStamp(bad), null);
 });
 
 // ── E ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-await ok('E1 the stage runs law v1 since TL1.2 (#2733); v0 stays the law an unstamped take replays under', () => {
-  assert.strictEqual(LIVE_MOTION_LAW, 1, 'TL1.2 moved the live law to v1');
-  assert.strictEqual(lawFor(undefined), V0);
+await ok('E0 #2868: v2 is v1 exactly but for its version and liveMorph; only v2 keeps the live stage plain', () => {
+  const { version: a, liveMorph: am, ...v2 } = lawFor(2);
+  const { version: b, liveMorph: bm, ...v1 } = lawFor(1);
+  assert.deepStrictEqual(v2, v1);
+  assert.deepStrictEqual([a, am, b, bm, lawFor(0).liveMorph], [2, false, 1, true, true]);
+  assert.ok(Object.isFrozen(lawFor(2)) && Object.isFrozen(lawFor(2).speed));
 });
+await ok(
+  'E1 the stage runs law v2 since #2868 (v1 since TL1.2); v0 stays the law an unstamped take replays under',
+  () => {
+    assert.strictEqual(LIVE_MOTION_LAW, 2, '#2868 moved the live law to v2');
+    assert.strictEqual(lawFor(undefined), V0);
+  },
+);
 
 /** Record a take's own inputs through a FRESH resolver, as the live loop does: onInput, resolve, onOutput. */
 function rerecord(perf, opts) {
@@ -251,7 +268,7 @@ await ok(
       assert.strictEqual(rerecord(perf, {}).motionLaw, LIVE_MOTION_LAW, `${f}: a default take carries the live law`);
       assert.strictEqual(lawed.motionLaw, MOTION_LAW_VERSION, `${f}: a law-stamped take carries the stamp`);
       const { motionLaw, ...rest } = lawed;
-      assert.strictEqual(motionLaw, 1);
+      assert.strictEqual(motionLaw, 2); // #2868: new takes stamp v2
       assert.strictEqual(JSON.stringify(rest), JSON.stringify(plain), `${f}: the stamp is the ONLY difference`);
       // the take's own content equals the committed file's (format-era notes — machineKeys, simLaw, kernelVersion —
       // are the recording build's, and a fixture older than a later note simply differs there)
@@ -271,7 +288,8 @@ await ok(
     assert.strictEqual(back.motionLaw, 1, 'the stamp survives the stored form');
     assert.ok(verifyPerformance(back).ok, 'a stamped take verifies (the stamp is a note)');
     assert.doesNotThrow(() => checkPerformance({ ...perf, motionLaw: 0 }), 'an explicit v0 is lawful');
-    for (const bad of [2, -1, '1', 1.5, null])
+    assert.doesNotThrow(() => checkPerformance({ ...perf, motionLaw: 2 }), '#2868: v2 is lawful');
+    for (const bad of [3, -1, '1', 1.5, null])
       assert.throws(
         () => checkPerformance({ ...perf, motionLaw: bad }),
         /\[performance\] motionLaw/,
@@ -282,7 +300,7 @@ await ok(
 
 // ── F ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 await ok(
-  'F1 project: this build stamps the live law (v1); an unstamped project reads as v0; a malformed stamp is a repair',
+  'F1 project: this build stamps the live law (v2 since #2868); an unstamped project reads as v0; a malformed stamp is a repair',
   () => {
     assert.strictEqual(DOC_FIELD_CLASS.motionLaw, 'scene', 'the field is classed (Choice for Matt: scene vs rig)');
     const blank = parseProject({ version: 1, seed: 42 });
@@ -296,7 +314,12 @@ await ok(
     const v1 = parseProject({ version: 1, seed: 42, motionLaw: 1 });
     assert.strictEqual(v1.doc.motionLaw, 1, 'a v1 stamp is kept');
     assert.strictEqual(v1.sanitized, blank.sanitized, 'a lawful stamp is not a repair');
-    for (const bad of [2, '1', -1, 1.5, null]) {
+    assert.strictEqual(
+      parseProject({ version: 1, seed: 42, motionLaw: 2 }).doc.motionLaw,
+      2,
+      '#2868: a v2 stamp is kept',
+    );
+    for (const bad of [3, '1', -1, 1.5, null]) {
       const r = parseProject({ version: 1, seed: 42, motionLaw: bad });
       assert.ok(r.ok, `motionLaw ${bad}: the project still loads`);
       assert.ok(!('motionLaw' in r.doc), `motionLaw ${bad}: dropped (reads as v0)`);

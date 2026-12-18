@@ -231,10 +231,23 @@ const SCENARIOS = [
     // changes the morph signature and starts a 2.5 s morph; the snapshot at f=50
     // must carry the transition ledger mid-glide. (A count change alone does not
     // move the signature — the mode change is the honest trigger.)
+    // #2868: the live stage (law 2) plans no morph, so the frame carries a law-1 stamp — a take recorded before
+    // #2868 replays its morph exactly like this; the playback twin below proves the law-2 playback morph.
     name: 'morph-in-flight',
     at: (f) => ({
       layoutParams: lp({ mode: f >= 48 ? 'poisson' : 'grid', count: 48 }),
       mixSeconds: 2.5,
+      motionLaw: 1,
+      ...breathe(f),
+    }),
+  },
+  {
+    // #2868: the same glide as a law-2 take's playback plans it (gl/playback.mjs), at the one playback MIX.
+    name: 'morph-in-flight-playback',
+    at: (f) => ({
+      layoutParams: lp({ mode: f >= 48 ? 'poisson' : 'grid', count: 48 }),
+      motionLaw: 2,
+      playbackMorph: { mixSeconds: 2.5 },
       ...breathe(f),
     }),
   },
@@ -286,8 +299,8 @@ for (const scenario of SCENARIOS) {
       'creatures: the dish creature had banked age at the snapshot',
     );
   }
-  if (scenario.name === 'morph-in-flight') {
-    assert.ok(Object.keys(snapshot.morphState).length >= 1, 'morph-in-flight: a morph was in flight at the snapshot');
+  if (scenario.name.startsWith('morph-in-flight')) {
+    assert.ok(Object.keys(snapshot.morphState).length >= 1, `${scenario.name}: a morph was in flight at the snapshot`);
   }
 }
 

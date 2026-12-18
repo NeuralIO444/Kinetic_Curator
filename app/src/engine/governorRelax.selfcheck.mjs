@@ -67,8 +67,9 @@ function run(relax, facts, n) {
 }
 
 // ── A ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-ok('A1 v1 relaxes (2 beats → 25 %); v0 does not; the live law is v1', () => {
-  assert.strictEqual(LIVE_MOTION_LAW, 1);
+ok('A1 v1 relaxes (2 beats → 25 %); v0 does not; the live law (v2, #2868) relaxes as v1', () => {
+  assert.strictEqual(LIVE_MOTION_LAW, 2);
+  assert.ok(lawRelaxes(lawFor(2)));
   assert.ok(lawRelaxes(V1) && !lawRelaxes(V0));
   assert.deepStrictEqual([V1.relaxBeats, V1.driftFloor], [2, 0.25]);
   assert.deepStrictEqual([V0.relaxBeats, V0.driftFloor], [0, 0]);

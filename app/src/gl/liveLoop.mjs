@@ -1872,21 +1872,17 @@ export function createLiveLoop(
       // #1490 — the feedback warp amount for this frame (0 = off; see buildFrame's read).
       feedbackWarp,
       paused: !s.running,
-      // #278 — the pixel dissolve now backs only manual voice-MIX
-      // scrubbing (dragging the MIX control by hand). Auto chip-triggered
-      // transitions (mode/behave/palette/asset-set) morph at the item
-      // level instead — every particle tweens position/scale/color toward
-      // its new layout rather than two frames cross-fading (liveResolve.mjs
-      // itemMorph). paletteMix.update() above still runs unconditionally
-      // (scrub bookkeeping, isDissolving()/cancel() for other callers); we
-      // just stop reading its dissolve factor for the non-scrub case.
-      mix: !(s.voiceMix && !s.voiceMix.auto)
-        ? null
-        : mixEv.kind === 'mix'
-          ? mixEv.t
-          : mixEv.kind === 'start' || mixEv.kind === 'arming'
-            ? 0
-            : null,
+      // #2868 (Matt's grant; motion law 2) — the pixel dissolve is the live stage's transition again: one dissolve per
+      // board-changing click, at the live MIX (paletteMix.update above). While a take plays, playback morphs at the item
+      // level (playback.mjs) and the dissolve stands down. A manual MIX scrub (#278) reads it either way.
+      mix:
+        s.playbackActive === true && !(s.voiceMix && !s.voiceMix.auto)
+          ? null
+          : mixEv.kind === 'mix'
+            ? mixEv.t
+            : mixEv.kind === 'start' || mixEv.kind === 'arming'
+              ? 0
+              : null,
     };
   }
 

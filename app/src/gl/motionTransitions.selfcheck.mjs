@@ -312,8 +312,8 @@ function playThroughLive(take) {
   return { marks, laws };
 }
 
-ok('C2 playback on the live (v1) resolver plays each take under its own law, every checkpoint', () => {
-  assert.strictEqual(LIVE_MOTION_LAW, 1);
+ok('C2 playback on the live (v2, #2868) resolver plays each take under its own law, every checkpoint', () => {
+  assert.strictEqual(LIVE_MOTION_LAW, 2);
   for (const [take, law] of [
     [TAKE_V0, 0],
     [TAKE_V1, 1],

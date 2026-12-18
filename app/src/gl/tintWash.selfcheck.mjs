@@ -374,7 +374,9 @@ ok(
     assert.equal(washRanksByHop(0), false);
     assert.equal(washRanksByHop(1), true);
     assert.equal(washRanksByHop(7), false);
-    assert.equal(LIVE_MOTION_LAW, 1, 'the live law is the hop-ranked one');
+    assert.equal(LIVE_MOTION_LAW, 2, '#2868: the live law is v2');
+    assert.deepEqual(lawFor(2).wash, lawFor(1).wash, '#2868: v2 washes exactly as v1, hop-ranked');
+    assert.equal(washRanksByHop(2), true);
   },
 );
 
@@ -405,12 +407,12 @@ ok('law v0 is today bit for bit: the event has no rank map, and every delay is t
 });
 
 ok(
-  'law v1 (the live default) ranks by hop: the event carries one rank per item, from engine/wave.mjs, starting at the centre',
+  'law v1 and the live default (v2, #2868) rank by hop: the event carries one rank per item, from engine/wave.mjs, starting at the centre',
   () => {
     const items = scatterItems(40, 5);
     const { ev } = startWash(items); // no law passed: the live default
     const e = ev(0);
-    assert.equal(e.law, 1);
+    assert.equal(e.law, 2); // #2868: the live law; its wash rows are v1's (check 18)
     assert.ok(e.rankByKey instanceof Map && e.rankByKey.size === 40);
     const expected = waveRanks(items.map((it) => ({ x: it.x, y: it.y }))).rank;
     items.forEach((_, i) => assert.equal(e.rankByKey.get(washKey('L1', i)), expected[i]));

@@ -347,7 +347,8 @@ await ok('E3 the beast: the law caps the crank rate and turn gain; an unbound ro
 });
 
 await ok('E4 the renderer’s kineme clock caps the base rate under the live law, before the audio multiplier', () => {
-  assert.strictEqual(LIVE_MOTION_LAW, 1);
+  assert.strictEqual(LIVE_MOTION_LAW, 2); // #2868: v2 keeps every v1 ceiling
+  assert.deepStrictEqual(lawFor(2).speed, V1.speed);
   assert.strictEqual(applyKinemeRateAudio(4, 0), V1.speed.kinemeRate, 'the dial at 4 runs at 2.4');
   assert.strictEqual(applyKinemeRateAudio(4, 2), V1.speed.kinemeRate * 2, 'audio still rides on top');
   assert.strictEqual(applyKinemeRateAudio(1.5, 2), 3, 'under the ceiling nothing changes');

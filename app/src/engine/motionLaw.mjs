@@ -16,6 +16,10 @@
 //   v1 — the law. Its values are PROVISIONAL taste values (Choices for Matt, listed in the staging report):
 //        TL1.2 (transitions), TL1.3 (speed + turn ceilings) and TL1.4 (governor cut 6 relaxes) wire them, and each
 //        may retune its own rows before it moves LIVE_MOTION_LAW.
+//   v2 — #2868 (Matt, 2026-12-18, ruling 1): the plain live stage. Every v1 row unchanged, plus `liveMorph: false`: a
+//        board change on the live stage is the loop's pixel cross-dissolve, one per board-changing click, and the
+//        item morph (sleight) plays only on the play timeline (gl/playback.mjs). v0 and v1 keep `liveMorph: true`, so
+//        a take stamped 0 or 1 replays its recorded morphs and verifies unchanged.
 //
 // TL1.1 tabled the law with no behaviour change. TL1.2 (#2733) made the stage run it: LIVE_MOTION_LAW is 1, the
 // transition rows bind (the resolver's item morph, the MIX setter, the BEAT clock), and the stamps (performance file,
@@ -24,17 +28,17 @@
 import { morphEase } from './kernel/easing.mjs';
 
 /** The newest law this build DEFINES. */
-export const MOTION_LAW_VERSION = 1;
+export const MOTION_LAW_VERSION = 2;
 
 /**
- * The law the stage RUNS. TL1.2 (#2733) moved this to 1: the transition rows (MIX floor, squeeze floor, the retired
+ * The law the stage RUNS. #2868 moved it to 2 (the plain live stage, LAW_V2). TL1.2 (#2733) moved it to 1: the transition rows (MIX floor, squeeze floor, the retired
  * BEAT glitch zone) bind live, and every new take and project carries `motionLaw: 1`. TL1.3 (#2734) wired the
  * speed/turn rows; TL1.4 (#2735) wires the governor relax (engine/governorRelax.mjs).
  */
-export const LIVE_MOTION_LAW = 1;
+export const LIVE_MOTION_LAW = 2;
 
 /** Every law version this build knows, oldest first. */
-export const MOTION_LAW_VERSIONS = Object.freeze([0, 1]);
+export const MOTION_LAW_VERSIONS = Object.freeze([0, 1, 2]);
 
 /** The speed classes the law caps (the `clampSpeed` vocabulary). */
 export const SPEED_CLASSES = Object.freeze(['cloud', 'moth', 'swarm', 'cultureSwarm', 'kinemeRate', 'beastCrankHz']);
@@ -68,6 +72,8 @@ const deepFreeze = (o) => {
  *                                    (gl/tintWash.mjs WASH_WAVE_SPAN / WASH_JITTER_SPAN / WASH_ADOPT_SPAN, TL5.2 #2747).
  *   wash.rank                        what orders the wash: 'euclid' = the distance from the stage centre (tintWash
  *                                    waveRank, today); 'hop' = the nearest-neighbour hop count (engine/wave.mjs, TL5.1).
+ *   liveMorph                        #2868: a live board change plans the item morph (liveResolve.mjs). true under v0/v1;
+ *                                    false under v2, where the live stage dissolves and only playback morphs.
  */
 const LAW_V0 = deepFreeze({
   version: 0,
@@ -82,6 +88,7 @@ const LAW_V0 = deepFreeze({
   turn: { degPerSec: 600, beastTurnGain: 0.5 },
   ease: 'smootherstep',
   wash: { wave: 0.55, jitter: 0.25, adopt: 0.2, rank: 'euclid' },
+  liveMorph: true,
 });
 
 /**
@@ -106,9 +113,16 @@ const LAW_V1 = deepFreeze({
   turn: { degPerSec: 360, beastTurnGain: 0.3 },
   ease: 'smootherstep',
   wash: { wave: 0.55, jitter: 0.25, adopt: 0.2, rank: 'hop' },
+  liveMorph: true,
 });
 
-const LAWS = Object.freeze([LAW_V0, LAW_V1]);
+/**
+ * v2 — #2868 (ruling 1, 2026-12-18): v1 exactly, except the live stage no longer plans the item morph. Its floors still
+ * bind the live dissolve (the MIX store floor) and the morphs playback plans fresh for a v2 take's board changes.
+ */
+const LAW_V2 = deepFreeze({ ...structuredClone(LAW_V1), version: 2, liveMorph: false });
+
+const LAWS = Object.freeze([LAW_V0, LAW_V1, LAW_V2]);
 
 /** True for a law version this build knows. */
 export function isMotionLawVersion(v) {

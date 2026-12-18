@@ -2194,8 +2194,13 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
     // max(1 beat, 0.75 s) (input.beatMs is the BEAT clock's beat, stamped by the loop), so MIX 0, a fast BEAT and a
     // SHUFFLE (seed rides the morph sig, #471) all dissolve instead of cutting. Under v0 lawMixSeconds is today's
     // Math.max(0, mixSeconds) exactly, so a v0 take replays byte-identical.
+    // #2868 (Matt's grant, rulings 1 and 2) — the morph plans only under a law with `liveMorph` (v0/v1: every recorded
+    // take, at its recorded MIX) or for a playback frame (input.playbackMorph, gl/playback.mjs: a v2 take's board changes,
+    // at the one playback MIX). A v2 live frame plans nothing: the loop's pixel dissolve is the live transition.
     const law = frameLaw;
-    const mixSeconds = lawMixSeconds(law, input.mixSeconds, input.beatMs);
+    const playbackMix = input.playbackMorph?.mixSeconds;
+    const mixSource = law.liveMorph === true ? input.mixSeconds : Number.isFinite(playbackMix) ? playbackMix : null;
+    const mixSeconds = mixSource === null ? 0 : lawMixSeconds(law, mixSource, input.beatMs);
     for (const e of content) {
       const prevShown = lastShown.get(e.id);
       if (prevShown && prevShown.sig !== e.morphSig && mixSeconds > 0) {

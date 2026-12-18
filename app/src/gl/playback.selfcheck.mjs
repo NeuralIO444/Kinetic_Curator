@@ -289,7 +289,18 @@ await ok(
     assert.match(btn, /startPlayback\(perf\)/);
     assert.match(btn, /stopPlayback\(\)/);
     const loop = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');
-    assert.ok(!/playback/i.test(loop), 'the one-writer live loop is untouched');
+    // #2868 (Matt's grant, liveLoop 1870–1885): the live loop's one playback read is the dissolve standing down while
+    // a take plays; nothing else in the one-writer file knows playback exists.
+    const pbLines = loop.split('\n').filter((l) => /playback/i.test(l));
+    assert.deepStrictEqual(
+      pbLines.map((l) => l.trim()),
+      [
+        '// board-changing click, at the live MIX (paletteMix.update above). While a take plays, playback morphs at the item',
+        '// level (playback.mjs) and the dissolve stands down. A manual MIX scrub (#278) reads it either way.',
+        's.playbackActive === true && !(s.voiceMix && !s.voiceMix.auto)',
+      ],
+      'the one-writer live loop reads playback only at the granted dissolve site',
+    );
     // REC and take live beside STOP, in the performing bar (not the thin status line)
     const bar = readFileSync(new URL('../components/MasterBar.jsx', import.meta.url), 'utf8');
     assert.match(bar, /<div className="master-right">\s*<PerformanceButton \/>\s*<button className="run-btn"/);
