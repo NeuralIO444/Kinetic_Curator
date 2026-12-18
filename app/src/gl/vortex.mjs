@@ -573,6 +573,22 @@ export function emitFromInstances(state, instances) {
 }
 
 /**
+ * teamLab TL10.1 (#2758): push vortons someone else made (gl/handVortex.mjs: the moving hand), in the order given. Circulation only:
+ * no water, no pigment — a force, never a body. Returns how many landed. Unused live until TL10.2 (#2759).
+ * @param {Array<{x: number, y: number, gamma: number}>} vortons
+ */
+export function emitVortons(state, vortons) {
+  if (!vortons || !vortons.length) return 0;
+  let n = 0;
+  for (const v of vortons) {
+    if (!v || !Number.isFinite(v.x) || !Number.isFinite(v.y) || !Number.isFinite(v.gamma)) continue;
+    pushVorton(state, v.x, v.y, v.gamma);
+    n += 1;
+  }
+  return n;
+}
+
+/**
  * Slice 4 wires MOTION/BEHAVE here. Seeded so a golden can pin it; not
  * called by the feed in slice 1.
  * @param {ReturnType<typeof createVortex>} state
