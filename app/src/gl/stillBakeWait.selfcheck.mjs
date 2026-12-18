@@ -198,15 +198,14 @@ if (!skipped) {
   // lengths is ~0.8–1.5 mean (see the header), the part-baked race
   // picture differs by the presence of 72 marks (several mean at
   // least), and the wild defect reads 18–32 mean.
-  const MEAN_TOL = 2;
-  // The mean carries the verdict: a part-baked freeze differs by the
-  // whole 72-mark delta (the change magnitude, 2.9–13.1 measured),
-  // which lands squarely in the mean. The max is a gross-error guard
-  // only — a single cell's ambient jitter (a mark's breath phase at a
-  // cell boundary between the two stills' end phases) measured up to
-  // 52 on fixed code, so a tight max would flag the ambient, not the
-  // seam.
-  const MAX_TOL = 64;
+  // #2889 — the verdict is RELATIVE, not absolute. The raced still froze either the post-bake picture (≈ the
+  // reference, up to the ambient phase floor) or a part-baked one (≈ the settled 48-mark picture). So the honest
+  // question is which of the two it is closer to: race-vs-reference as a fraction of race-vs-settled (`change`).
+  // The old absolute bounds (mean 2, max 64) sat ON the healthy ambient floor: fixed code read mean 1.88 / max 65.92
+  // (#2884 CI) and mean 2.52 (#2874 CI) and failed, while the reverted #2703 hold (the mutation check on #2892) read
+  // mean 10.32 / max 122.22 — ratio 1.29. Healthy loads measured 0.03–0.10. RATIO_TOL sits well clear of both.
+  // The absolute numbers are still printed on every load.
+  const RATIO_TOL = 0.35;
   // The raced grid must differ from the settled 48-mark grid by at
   // least this mean, or the race verdict is vacuous. Measured real
   // changes: 2.88–7.59 across loads (coverage varies); a vacuous race
@@ -388,11 +387,11 @@ if (!skipped) {
         },
       );
       ok(
-        `load ${i + 1}/${LOADS}: the raced still froze the post-bake picture (mean ${verdict.mean.toFixed(3)}, max ${verdict.max.toFixed(2)})`,
+        `load ${i + 1}/${LOADS}: the raced still froze the post-bake picture (ratio ${(verdict.mean / change.mean).toFixed(3)}, mean ${verdict.mean.toFixed(3)}, max ${verdict.max.toFixed(2)})`,
         () => {
           assert.ok(
-            verdict.mean <= MEAN_TOL && verdict.max <= MAX_TOL,
-            `load ${i + 1}: raced still froze a part-baked picture: race-vs-reference mean ${verdict.mean.toFixed(3)} (tol ${MEAN_TOL}), max ${verdict.max.toFixed(2)} (tol ${MAX_TOL}) — the bake's landing frame leaked into the frozen picture`,
+            verdict.mean <= RATIO_TOL * change.mean,
+            `load ${i + 1}: raced still froze a part-baked picture: race-vs-reference mean ${verdict.mean.toFixed(3)} is ${(verdict.mean / change.mean).toFixed(2)} of the race-vs-settled change ${change.mean.toFixed(3)} (tol ${RATIO_TOL}; max cell ${verdict.max.toFixed(2)}) — the bake's landing frame leaked into the frozen picture`,
           );
         },
       );
