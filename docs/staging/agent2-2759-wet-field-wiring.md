@@ -1,39 +1,58 @@
-# teamLab TL10.2 (#2759): movement makes vortices, wet-field wiring. Stopped at the fence
+# teamLab TL10.2 (#2759): movement makes vortices, wet-field wiring
 
-Branch `agent2/2759-wet-field-wiring`, stacked on 7000f45 (TL10.1). This commit is the report only, with no code. No PR, no merge. Read on 2026-12-17: #2759 whole (no comments, no grant), the TL10.1 report, and main at 9806abf.
+Branch `agent2/2759-wet-field-wiring`, stacked on 9e42f0a (the fence report, itself on TL10.1 at 7000f45). No PR, no merge. Builder: agent2 (Opus 5.5); QA must be a different model. Read on 2026-12-17: #2759 whole, with Matt's grant (10:39 PM PT).
 
-## The premise, checked against main
+With WETNESS above 0, the performer's moving hand now stirs the wet field, and the flow dies away when the hand stops. With WETNESS at 0, nothing changes.
 
-- **It holds:** WETNESS > 0 is the wet field's existing gate. `wetFrame.frame()` returns before any field work when `wetnessStep(wetness)` is 0, so anything added behind that check leaves WETNESS 0 byte-identical. TL10.1's emitter and `emitVortons` are on the base.
-- **It does not hold for an unfenced build.** The wet field is stepped from one place only: `liveLoop.mjs`, in `wetFrame.frame({ ... })`, line 1670 at 7000f45 (1661 on main). That request carries neither the hand nor loop time, and the emitter needs both. No other route reaches the field without hidden coupling.
+## Look at this first
 
-## The grant needed: two lines in `app/src/gl/liveLoop.mjs`
+**In the live canvas the curl is hard to see.** The field moves clearly (see the field capture), but this machine runs software GL, slowly, and the circling and still runs had already drifted apart before the pointer moved. So the canvas screenshots can't show the curl either way. **Please judge it on your Mac.** If it reads too faint there, the knob is TL10.1's gain (Choice 2 below).
 
-In the `wetFrame.frame({ ... })` request, after the `stamps:` line (line 1686 at 7000f45, 1677 on main):
+## What was built
 
-```js
-      // teamLab TL10.2 (#2759): the moving hand stirs the water, from the frame's effective input, so a take replays it
-      hand: lastResolvedInput()?.attractor ?? null,
-      loopMs: loopTimeMs,
-```
+- **`liveLoop.mjs`: exactly the two granted lines**, after `stamps:` in the `wetFrame.frame({ ... })` request: `hand: lastResolvedInput()?.attractor ?? null,` and `loopMs: loopTimeMs,`. Nothing else in the fenced files.
+- **`gl/wetFrame.mjs`:** one hand emitter beside the field. Only a full, running step feeds it: wanted, unshed, wet and not frozen. Every other frame (dry, unwanted, shed, degraded, frozen) and `dispose` reset it, so no stroke is banked across a pause.
+- **`gl/vortex.mjs`:** `noteWetFrame` takes an optional `vortons` argument. They land after the marks' own emission and before the step. A frozen frame takes none. Left out, the path is unchanged.
 
-Why these two:
+**No new take key.** The hand comes from the recorded `attractor`, through the same effective-input read the `stamps:` line already uses, so a take replays it. `PERFORMANCE_VERSION` is untouched.
 
-- `attractor` is already on the recorded resolver input (line 1361: the camera hand while it is in the room, else the pointer). Reading it through `lastResolvedInput()` is the seam the `stamps:` line above already uses (#1949): live, it is this frame's input; while a take plays, it is the take's own. So **no new take key is needed**, and the recorded input shape is unchanged at any WETNESS.
-- `loopTimeMs` is `buildFrame`'s own argument, in scope there. The emitter's timing follows it, so the swirl doesn't depend on frame rate.
+## Proof
 
-`liveResolve.mjs` and `particles.js` are not needed.
+**Byte-identical to the parent (7000f45)** over 5,100 frames, 0 different:
 
-## The rest, outside the fence (built once the grant lands)
+- WETNESS 0 or below, shed, degraded, frozen and unwanted, each with the hand moving, still and absent.
+- A full wet step with the hand still or absent.
 
-- `gl/wetFrame.mjs`: the service keeps one `createHandVortex()` beside its slot. On the full path, after the marks' own emission, it calls `emitVortons(state, emitter.input({ hand: req.hand, loopMs: req.loopMs }))`.
-  - Only past the WETNESS check, so WETNESS 0 never reaches it.
-  - Not on the degraded path, which sheds advection, so a swirl there would never move anything.
-  - Not on a frozen frame: the emitter is reset, so a freeze never banks a stroke.
-  - `dispose` resets it too.
-- Suites: WETNESS 0 byte-identical with the hand moving; a moving hand changes the velocity field and a still one does not; the swirl decays after the hand stops; a take replays it.
-- A live-canvas capture: the pointer through a wet stage with ACCUM on.
+**The field** (`docs/captures-2759-wet/field-speed.png`, the real service on identical inputs, 40 marks at rest):
+
+| after 9 s                     | mean field speed |
+| ----------------------------- | ---------------- |
+| pointer still                 | 0.0005           |
+| pointer circling              | 0.233            |
+| 11 s after the circling stops | 0.0005           |
+
+**Live canvas** (`docs/captures-2759-wet/live-canvas.jpg`): the running app with ACCUM on and WETNESS 0.7, pointer still against pointer circling. No page errors. Inconclusive, as noted above.
+
+## Suites
+
+- New: `wetFrame.hand` 8 checks, registered beside `wetFrame`.
+  - WETNESS 0 is byte-identical with the hand sweeping.
+  - A moving hand changes the velocity field; a still, absent or junk hand changes nothing, frame for frame.
+  - The swirl decays to under 5 % of its extra flow 10 s after the hand stops.
+  - A take replays it: the field from the take's own input equals the live field.
+  - Unserved, shed, degraded and frozen frames take no hand.
+  - After a short pause of any kind, the first frame back starts a new stroke.
+  - `dispose` forgets the stroke.
+  - The fence pin.
+- `handVortex` F1 now lists `wetFrame.mjs` as its one live user.
+- 17 deliberate breaks, all caught. The first run missed five; the checks for a stroke banked across a pause were added.
+- 44 related suites pass, 0 fail: every vortex, wet, governor, loop, take and `scripts/*` suite.
+- Lint 0 errors, the 11 baseline warnings. Format clean. Build green.
 
 ## Choices for Matt
 
-These are TL10.1's, unchanged: floor 120 units a second, gain 1.5× a mark's, gap 250 ms. This slice adds none.
+These are TL10.1's, unchanged; this slice adds none.
+
+1. **Floor:** 120 scene units a second. Slower is still.
+2. **Gain:** 1.5× a mark's stir at the same speed. Raise it if the curl reads faint on real hardware.
+3. **Gap:** a frame more than 250 ms after the last starts a new stroke.
