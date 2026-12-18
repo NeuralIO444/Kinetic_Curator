@@ -9,8 +9,8 @@
 //
 // OFF is the legacy path. A world carries this record only while it was born with, or set to, a TRAILS amount > 0 (the dish's
 // TRAILS dial, the same 0..1 dial the stage's lines use: it scales the linger only). With amount 0 `world.trails` does not exist,
-// `stepCultureBeastRecord` is never called, and the world — object and hash — is exactly what it was. The older stamp trail
-// (cultureBeastTrail.mjs, the #2473 stamps) is untouched and still runs on the legacy path; see the staging report's Choices.
+// `stepCultureBeastRecord` is never called, and the world — object and hash — is exactly what it was. This is the one trail a
+// dish beast writes: the older #2473 stamp trail (cultureBeastTrail.mjs) is retired (Matt's ruling 2026-12-17, #2744).
 //
 // Nothing here draws: the dish has no render path yet. This is the data a renderer would draw, read through
 // `cultureBeastRecordLines` (the lines, head first, each with its `sig`) and `cultureBeastRecordFamilies`.

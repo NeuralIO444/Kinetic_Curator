@@ -76,12 +76,18 @@ function takeHash(law, seed, each = () => {}) {
   }
   return cultureWorldHash(w);
 }
-/** Pinned on c0a2873, before the rock existed. Never re-pin these to land a rock change. */
+/**
+ * Pinned on c0a2873, before the rock existed. Never re-pin these to land a rock change.
+ * LOUD RE-PIN (not a rock change — Matt's ruling 2026-12-17 on #2744: the #2473 stamp trail is retired): the dish beast's
+ * stamps no longer fold into the citizens hash, so the take's world hash moves (was 2916752460, 152426522, 241726808,
+ * 3101525237). Re-pinned from origin/main 8baeb60 with only the stamp trail removed; A2 still holds every no-rock
+ * variant to these, so the rock still adds nothing.
+ */
 const BEFORE = [
-  [0, 7, 2916752460],
-  [0, 42, 152426522],
-  [1, 7, 241726808],
-  [1, 42, 3101525237],
+  [0, 7, 157722506],
+  [0, 42, 1491034087],
+  [1, 7, 2405456629],
+  [1, 42, 2657021469],
 ];
 ok('A1 no rock: the whole world hashes as it did before this slice, ordinary gusts included, under both laws', () => {
   for (const [law, seed, hash] of BEFORE) assert.equal(takeHash(law, seed), hash, `law v${law}, seed ${seed}`);

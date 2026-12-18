@@ -20,12 +20,16 @@ import {
   castCultureTake,
 } from './cultureWorld.mjs';
 import { CULTURE_TAKE_SHEET } from './cultureLab.mjs';
-import { enrolCultureCitizen, stepCultureCitizens, rehomeCultureCitizens } from './cultureCitizens.mjs';
+import {
+  enrolCultureCitizen,
+  stepCultureCitizens,
+  rehomeCultureCitizens,
+  cultureCitizenLayout,
+} from './cultureCitizens.mjs';
 import { stepCultureSwarm } from './cultureSwarm.mjs';
 import { stepCultureSolver } from './cultureSolver.mjs';
 import { footSignature } from './beastTrails.js';
 import * as beastTrails from './beastTrails.js';
-import { cultureBeastSignatureHash } from './cultureBeastTrail.mjs';
 import { MEASURE_IDS } from './jansenMeasures.js';
 import {
   stepCultureBeastRecord,
@@ -60,7 +64,7 @@ const recipeWith = (base, drives) =>
 const WALK = { wander: 0, ground: 0, rim: 3 }; // the proven walking recipe (cultureBeast §4)
 const STAND = { wander: 0, ground: 0, rim: 0 };
 
-/** Deal one strandbeest into a world (cultureBeastTrail.selfcheck's bench law). */
+/** Deal one strandbeest into a world (the bench law the retired #2473 stamp-trail suite used). */
 function addBeast(w, { seed = 7, x = 40, y = 540, heading = 0, drives = WALK } = {}) {
   const m = admitted(seed);
   const member = { ...m, x, y, heading, recipe: recipeWith(m.recipe, drives) };
@@ -106,7 +110,7 @@ const walk = (w, n) => {
   const key = `${CULTURE_BEAST_RECORD_LAYER}|${cultureBeastRecordKey(i)}`;
   const rec = w.trails.stage.record;
   assert.ok(rec.has(key), 'the walking beast has a ring in the shared record');
-  const hash = cultureBeastSignatureHash(a.body.linkage.measures);
+  const hash = beastTrails.signatureHash(footSignature(a.body.linkage.measures)); // the solver's own curve, hashed
   assert.ok(hash !== 0);
   assert.equal(rec.signatureOf(key), hash, 'the ring carries the hash of footSignature(measures)');
   const sig = beastTrails.beastSignature(a.body.linkage.measures);
@@ -250,6 +254,30 @@ const walk = (w, n) => {
   w2.trails.stage.restoreState(snap);
   assert.equal(w2.trails.stage.record.signatureOf(key), w.trails.stage.record.signatureOf(key), 'and restores it');
   ok('the dial scales linger only; a snapshot round-trips the signature');
+}
+
+// 7 — Matt's ruling 2026-12-17 (#2744): the #2473 stamp trail is RETIRED; the shared record is the one trail a dish beast writes.
+{
+  for (const trails of [0, 1]) {
+    const w = createCultureWorld({ seed: 7, trails });
+    const i = addBeast(w, { seed: 7, y: 300, drives: WALK });
+    walk(w, 500);
+    const c = w.citizens.list[i];
+    assert.ok(c.linkage, 'a strandbeest citizen');
+    assert.ok(!('trail' in c), `TRAILS ${trails}: the citizen carries no stamp trail`);
+    assert.ok(!('trail' in cultureCitizenLayout(w.bodies, c)), `TRAILS ${trails}: its layout draws no stamps`);
+    assert.equal(!!w.trails, trails > 0, `TRAILS ${trails}: the shared record exists exactly while TRAILS is above 0`);
+  }
+  const src = readFileSync(new URL('./cultureCitizens.mjs', import.meta.url), 'utf8');
+  assert.ok(!/cultureBeastTrail\.mjs'/.test(src), 'nothing imports the retired module');
+  assert.throws(
+    () => readFileSync(new URL('./cultureBeastTrail.mjs', import.meta.url)),
+    /ENOENT/,
+    'the module is gone',
+  );
+  ok(
+    'the #2473 stamp trail is retired: no stamps on the citizen or its layout, on or off; the record is the one trail',
+  );
 }
 
 console.log(`cultureBeastRecord selfcheck: ${checks} passed`);
