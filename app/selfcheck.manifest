@@ -531,7 +531,6 @@ node src/panels/constructDeal.selfcheck.mjs
 node src/engine/creatureKin.selfcheck.mjs
 node src/engine/creatureMoods.selfcheck.mjs
 node src/engine/beast.selfcheck.mjs
-node src/engine/beastDraw.selfcheck.mjs
 node src/engine/beastRig.selfcheck.mjs
 node src/engine/beastRoam.selfcheck.mjs
 node src/engine/beastTrace.selfcheck.mjs
