@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseManifest, manifestProblems } from './runSelfcheck.mjs';
+import { parseManifest, manifestProblems, parseShard, shardCommands } from './runSelfcheck.mjs';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -52,6 +52,36 @@ assert.ok(real.length >= 90, `manifest has ${real.length} entries`);
   const good = run([`node ${join(dir, 'a.mjs')}`, `node ${join(dir, 'c.mjs')}`]);
   assert.strictEqual(good.status, 0);
   assert.match(good.stdout, /A ran[\s\S]*C ran/, 'file order is execution order');
+}
+
+// #2889 sharding: every command lands in exactly one shard, order kept, unset = everything
+{
+  assert.strictEqual(parseShard(undefined), null);
+  assert.strictEqual(parseShard(''), null);
+  assert.deepStrictEqual(parseShard('2/4'), { k: 2, n: 4 });
+  for (const bad of ['0/4', '5/4', '1/0', 'x', '1-4']) assert.throws(() => parseShard(bad), /SELFCHECK_SHARD/);
+  const cmds = Array.from({ length: 23 }, (_, i) => `node s${i}.mjs`);
+  const weights = { 'node s3.mjs': 900, 'node s4.mjs': 800, 'node s5.mjs': 10 };
+  for (const w of [{}, weights]) {
+    const parts = [1, 2, 3, 4].map((k) => shardCommands(cmds, k, 4, w));
+    assert.deepStrictEqual(parts.flat().sort(), cmds.slice().sort(), 'a partition: no suite lost or doubled');
+    for (const p of parts)
+      assert.deepStrictEqual(
+        p,
+        cmds.filter((c) => p.includes(c)),
+        'manifest order kept',
+      );
+    assert.deepStrictEqual(
+      parts,
+      [1, 2, 3, 4].map((k) => shardCommands(cmds, k, 4, w)),
+      'deterministic',
+    );
+  }
+  const heavy = [1, 2, 3, 4].map((k) => shardCommands(cmds, k, 4, weights));
+  assert.ok(!heavy.some((p) => p.includes('node s3.mjs') && p.includes('node s4.mjs')), 'the two heavy suites split');
+  assert.deepStrictEqual(shardCommands(cmds, 1, 1, weights), cmds);
+  const real4 = [1, 2, 3, 4].map((k) => shardCommands(real, k, 4));
+  assert.strictEqual(real4.flat().length, real.length, 'the real manifest partitions completely');
 }
 
 console.log('runSelfcheck.selfcheck: OK');
