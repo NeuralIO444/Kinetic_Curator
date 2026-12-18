@@ -411,31 +411,49 @@ if (!skipped) {
   };
 
   try {
-    for (let i = 0; i < LOADS; i++) {
-      const { settledGrid, raceGrid, refGrid } = await loadAndRace(i + 1);
+    // #2889: a load whose 120-mark scene happens to look like its 48-mark one proves nothing either way — CI load 3 on
+    // #2892 read race-vs-settled 1.303 AND race-vs-reference 0.018: post-bake frozen exactly, scene barely changed.
+    // Such a load is INCONCLUSIVE (logged, not counted); the suite still needs LOADS conclusive races, with up to
+    // EXTRA_ATTEMPTS more loads to find them. A small change with a LARGE distance to the reference is the opposite
+    // case — the race froze the pre-change picture — and fails as the defect.
+    const EXTRA_ATTEMPTS = 3;
+    let conclusive = 0;
+    let attempt = 0;
+    while (conclusive < LOADS) {
+      attempt++;
+      assert.ok(
+        attempt <= LOADS + EXTRA_ATTEMPTS,
+        `only ${conclusive} of ${LOADS} loads were conclusive in ${LOADS + EXTRA_ATTEMPTS} attempts — the count change keeps not landing in the picture`,
+      );
+      const i = attempt - 1;
+      const { settledGrid, raceGrid, refGrid } = await loadAndRace(attempt);
       const distinct = new Set(raceGrid.map((v) => Math.round(v / 8))).size;
       const change = meanDiff(raceGrid, settledGrid);
       const verdict = meanDiff(raceGrid, refGrid);
       console.log(
-        `    load ${i + 1}/${LOADS}: race-vs-settled mean ${change.mean.toFixed(3)}, race-vs-reference mean ${verdict.mean.toFixed(3)} max ${verdict.max.toFixed(2)}`,
+        `    load ${attempt}: race-vs-settled mean ${change.mean.toFixed(3)}, race-vs-reference mean ${verdict.mean.toFixed(3)} max ${verdict.max.toFixed(2)}`,
       );
-      ok(`load ${i + 1}/${LOADS}: the raced still froze a real scene (not a flat field)`, () => {
+      ok(`load ${i + 1}: the raced still froze a real scene (not a flat field)`, () => {
         // Sanity floor only — a flat field reads 1; observed real
         // scenes read 5–17 depending on the load's colour spread. The
         // change/verdict assertions below carry the actual proof.
         assert.ok(distinct >= 3, `load ${i + 1}: grid reads flat (coarse distinct ${distinct})`);
       });
-      ok(
-        `load ${i + 1}/${LOADS}: the rebake actually changed the frozen picture (mean ${change.mean.toFixed(3)})`,
-        () => {
+      if (change.mean < CHANGE_MIN) {
+        ok(`load ${i + 1}: a barely-changed scene is inconclusive, not a frozen pre-change picture`, () => {
           assert.ok(
-            change.mean >= CHANGE_MIN,
-            `load ${i + 1}: raced grid barely differs from the settled 48-mark grid (mean ${change.mean.toFixed(3)} < ${CHANGE_MIN}) — the count change did not land in the picture, so the race verdict would be vacuous`,
+            verdict.mean < CHANGE_MIN,
+            `load ${i + 1}: the raced still matches the settled 48-mark picture (mean ${change.mean.toFixed(3)}) but not the post-bake reference (mean ${verdict.mean.toFixed(3)}) — the race froze the pre-change picture`,
           );
-        },
-      );
+        });
+        console.log(
+          `    load ${attempt}: inconclusive (the 120-mark scene barely differs from the 48-mark one) — not counted`,
+        );
+        continue;
+      }
+      conclusive++;
       ok(
-        `load ${i + 1}/${LOADS}: the raced still froze the post-bake picture (ratio ${(verdict.mean / change.mean).toFixed(3)}, mean ${verdict.mean.toFixed(3)}, max ${verdict.max.toFixed(2)})`,
+        `load ${i + 1} (${conclusive}/${LOADS} conclusive): the raced still froze the post-bake picture (ratio ${(verdict.mean / change.mean).toFixed(3)}, mean ${verdict.mean.toFixed(3)}, max ${verdict.max.toFixed(2)})`,
         () => {
           assert.ok(
             verdict.mean <= Math.min(RATIO_TOL * change.mean, MEAN_CAP),
