@@ -4,10 +4,12 @@
 // attractor, bit for bit; at 1 it is a rock the flow goes round; between, force = lerp(attract, part, d).
 //
 // PART IS A DEFLECTION, NOT A PUSH (research update 2026-12-09; the radial push already exists as flee, #584).
-//   · The stream is the local current `u`, handed in by the caller (the velocity the swarm's wind asks for there).
-//     Near the rock its component toward or away from the rock's centre is removed and turned tangent, so the
-//     current keeps its speed and goes round, on the side it was already passing. Dead ahead, where neither side is
-//     nearer, the rock's seeded side decides.
+//   · The stream is `u`, handed in by the caller. In the swarm it is the body's OWN velocity, wind and flocking together
+//     (Matt's stream ruling, 2026-12-16, #2753), so the rock parts any moving swarm, with or without wind.
+//   · APPROACH ONLY (Matt, 2026-12-16, #2753): near the rock, motion TOWARD its centre is turned tangent, so the body keeps
+//     its speed and goes round on the side it was already passing. Motion away from it is left alone. TL6.1 turned both;
+//     with a body's own velocity as the stream that held slow swarms against the pointer instead of parting them.
+//     Dead ahead, where neither side is nearer, the rock's seeded side decides.
 //   · In the wake (downstream only) a tangential curl is added. Its side alternates every SHED_STEPS, starting from a
 //     seeded parity, and it swells and fades inside each turn, so the rock sheds one side after the other.
 //   · Both fall off as a gaussian over RADIUS: exp(-(r/R)²), the dish's standing force falloff.
@@ -22,15 +24,17 @@
 // read the current at all. The call returns false when there is nothing to add, so a caller adds nothing at all then —
 // adding 0 would turn a -0 into 0.
 //
-// Pure: no clock (the caller passes its step), no dice, no state, no store. Not wired: TL6.2 (#2753) reads it in the swarm.
-// Taste values here are modest defaults, Choices for Matt.
+// Pure: no clock (the caller passes its step), no dice, no state, no store. The swarm reads it (particles.js, the OBSTACLE and RADIUS dials).
+// Taste values were retuned on the real swarm in TL6.2 and approved by Matt (2026-12-16).
 
 import { advectAxis, CURRENT_SPEED, NO_CURRENTS } from './dishCurrents.mjs';
 
-/** The default RADIUS, scene units (1000 x 700): the gaussian's reach. A Choice for Matt. */
+/** The default RADIUS, scene units (1000 x 700): the gaussian's reach. */
 export const OBSTACLE_RADIUS = 120;
 /** How fast a body takes the deflected current: the share of the velocity gap closed per step at the rock's centre, mass 1. */
-export const OBSTACLE_COUPLING = 0.12;
+export const OBSTACLE_COUPLING = 0.6;
+/** The most of that gap any body closes in one step, after its mass: a light body must not overshoot the turn. */
+export const OBSTACLE_MAX_SHARE = 0.5;
 /** The wake curl's peak, as a fraction of the stream's speed. */
 export const WAKE_CURL = 0.8;
 /** Steps the wake curls to one side before it changes (60 a second). */
@@ -76,7 +80,7 @@ export function obstacleFor({ dial = 0, radius = OBSTACLE_RADIUS, seed = 0, step
 }
 
 /**
- * The stream at (rx, ry) from the rock's centre, deflected: writes the velocity into `out` and returns the falloff there
+ * The stream at (rx, ry) from the rock's centre, deflected where it approaches: writes the velocity into `out` and returns the falloff there
  * (0..1). (ux, uy) is the undisturbed current.
  */
 export function deflectStream(rock, rx, ry, ux, uy, out) {
@@ -96,7 +100,7 @@ export function deflectStream(rock, rx, ry, ux, uy, out) {
   const fall = Math.exp(-q * q);
   const un = ux * nx + uy * ny;
   const ut = ux * tx + uy * ty;
-  const keep = un * (1 - fall); // what is left toward / away from the rock
+  const keep = un < 0 ? un * (1 - fall) : un; // approach only: what is left toward the rock; leaving is untouched
   const round = Math.sqrt(ut * ut + (un * un - keep * keep)); // the rest goes round, at the same speed
   const way = ut > 0 ? 1 : ut < 0 ? -1 : rock.side;
   const wake = un > 0 ? rock.side * rock.swell * WAKE_CURL * un * fall : 0; // downstream only, strongest straight behind
@@ -118,7 +122,7 @@ const flow = { x: 0, y: 0 }; // per-call scratch, never read across calls
  *         drift     ATTRACTOR_DRIFT_SPEED * attractorDriftSign(seekMul)
  *         currents  the dish's attractor currents (NO_CURRENTS outside the dish)
  *   x, y, vx, vy, m   the body
- *   ux, uy    the local current, px/step (not read when the rock is off)
+ *   ux, uy    the stream, px/step: in the swarm, the body's own velocity (not read when the rock is off)
  */
 export function pointerForce(rock, well, x, y, vx, vy, m, ux, uy, out) {
   if (!well || !Number.isFinite(well.x) || !Number.isFinite(well.y)) return false;
@@ -154,7 +158,8 @@ export function pointerForce(rock, well, x, y, vx, vy, m, ux, uy, out) {
     return pulled;
   }
   const fall = deflectStream(rock, -dx, -dy, ux, uy, flow);
-  const coupling = OBSTACLE_COUPLING * fall * Math.min(1, speed / CURRENT_SPEED) * rock.d;
+  const share = OBSTACLE_COUPLING * fall * Math.min(1, speed / CURRENT_SPEED);
+  const coupling = Math.min(share, OBSTACLE_MAX_SHARE * m) * rock.d; // advectAxis divides by m
   if (coupling === 0) {
     out.x = ax;
     out.y = ay;

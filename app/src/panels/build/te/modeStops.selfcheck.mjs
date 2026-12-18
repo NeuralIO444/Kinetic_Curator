@@ -16,7 +16,13 @@
 //     its nearest mode and is NOT exact).
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
-import { PARAM_SPEC, DEFAULT_LAYOUT_PARAMS, PARAM_STOPS, ATLAS_AFFECTING_PARAMS } from '../../../data/layout-modes.js';
+import {
+  PARAM_SPEC,
+  DEFAULT_LAYOUT_PARAMS,
+  PARAM_STOPS,
+  PARAM_REST,
+  ATLAS_AFFECTING_PARAMS,
+} from '../../../data/layout-modes.js';
 import { getTaper } from '../../../components/taper.js';
 import { MODE_IDS, stopsFor, modeStateFor } from './modeStops.mjs';
 
@@ -45,6 +51,8 @@ const SHELF_CENSUS = [
   'particleCount',
   'swarmCohesion',
   'gravityWells',
+  'obstacle', // teamLab TL6.2 (#2753): no default, absence is PARAM_REST (0 = off)
+  'obstacleRadius', // likewise: absence is 120
   'damping',
   'noiseSpeed',
   'creatures',
@@ -129,7 +137,7 @@ ok('every stop sits inside the param range', () => {
 
 ok('the shipped default is always one of the stops', () => {
   for (const key of [...SHELF_CENSUS, ...BLOCK_LAYOUT_CENSUS]) {
-    const def = key === 'accumScan' || key === 'trails' ? 0 : DEFAULT_LAYOUT_PARAMS[key]; // trails: no default, absence = 0 = off
+    const def = key === 'accumScan' || key === 'trails' ? 0 : (DEFAULT_LAYOUT_PARAMS[key] ?? PARAM_REST[key]); // trails: no default, absence = 0 = off
     assert.ok(PARAM_STOPS[key].stops.includes(def), `${key}: default ${def} is a stop`);
   }
 });
