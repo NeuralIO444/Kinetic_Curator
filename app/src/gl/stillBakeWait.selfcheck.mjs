@@ -360,6 +360,21 @@ if (!skipped) {
         if (prevModal && modalHeld(m, prevModal) && light) settledGrid = g;
         prevModal = m;
       }
+      if (!settledGrid) {
+        // Name the ground: a dark field on a BONE DUST load has recurred on CI (#2879, #2892) — dump what decides it.
+        const why = await page.evaluate(() => {
+          const s = window.__kcStore.getState();
+          const pick = {};
+          for (const [k, v] of Object.entries(s)) {
+            if (typeof v === 'function') continue;
+            if (/bg|ground|palette|world|season|chapter|look|voice|wash|ink|theme|field/i.test(k)) {
+              pick[k] = typeof v === 'object' && v !== null ? JSON.stringify(v).slice(0, 160) : v;
+            }
+          }
+          return pick;
+        });
+        console.log(`    load ${idx}: ground state at failure: ${JSON.stringify(why)}`);
+      }
       assert.ok(
         settledGrid,
         `load ${idx}: the palette MIX never landed (the field never held a light BONE DUST colour across rounds; last ${JSON.stringify(prevModal)})`,
