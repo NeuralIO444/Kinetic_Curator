@@ -8,6 +8,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   WAVE_ORIGIN,
+  WAVE_BRANCH_DEFAULT,
   WAVE_MAX_DIST,
   MAX_CHAIN_ITEMS,
   JITTER_K,
@@ -48,22 +49,35 @@ ok('the origin is the stage centre, and the Euclidean fallback IS tintWash.waveR
 ok('the chain starts at the item nearest the centre: hop 0 is unique and nearest; every item is reached', () => {
   for (const seed of [1, 2, 3, 4, 5]) {
     const pts = scatter(60, seed);
-    const { hops, maxHop } = hopCounts(pts);
-    const zero = [...hops].flatMap((h, i) => (h === 0 ? [i] : []));
-    assert.equal(zero.length, 1);
     const near = pts.reduce((b, p, i) => (dist(p) < dist(pts[b]) ? i : b), 0);
-    assert.equal(zero[0], near, 'item nearest the centre starts the wave');
-    assert.ok(
-      [...hops].every((h) => h >= 0 && h <= maxHop),
-      'every item has a hop',
-    );
-    assert.equal(maxHop, 59, 'branch 1 is one chain through all 60');
+    // #2746 retune — both branchings, and the default (now 2), start at the same item and reach every item
+    for (const opts of [undefined, { branch: 1 }, { branch: 2 }]) {
+      const { hops, maxHop } = hopCounts(pts, opts);
+      const zero = [...hops].flatMap((h, i) => (h === 0 ? [i] : []));
+      assert.equal(zero.length, 1);
+      assert.equal(zero[0], near, 'item nearest the centre starts the wave');
+      assert.ok(
+        [...hops].every((h) => h >= 0 && h <= maxHop),
+        'every item has a hop',
+      );
+    }
+    assert.equal(hopCounts(pts, { branch: 1 }).maxHop, 59, 'branch 1 is one chain through all 60');
+  }
+});
+
+ok("the default branching is 2 (Matt, Dec 17, #2746): the wave splits as it propagates, like teamLab's lamps", () => {
+  assert.equal(WAVE_BRANCH_DEFAULT, 2);
+  for (const seed of [1, 2, 3, 4, 5, 21]) {
+    const pts = scatter(60, seed);
+    assert.deepEqual(hopCounts(pts).hops, hopCounts(pts, { branch: 2 }).hops, 'no options = branch 2');
+    assert.deepEqual(waveRanks(pts).rank, waveRanks(pts, { branch: 2 }).rank, 'waveRanks follows the default');
+    assert.ok(hopCounts(pts).maxHop < hopCounts(pts, { branch: 1 }).maxHop, 'the default is shallower than one chain');
   }
 });
 
 ok('rank is the hop count normalised 0..1: 0 at the start, 1 at the last hop, steps of 1/maxHop, all in [0,1]', () => {
   const pts = scatter(40, 9);
-  const { rank, source } = waveRanks(pts);
+  const { rank, source } = waveRanks(pts, { branch: 1 }); // #2746 retune: the default is 2 now; this pins branch 1
   assert.equal(source, 'hop');
   assert.equal(Math.min(...rank), 0);
   assert.equal(Math.max(...rank), 1);

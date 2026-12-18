@@ -19,15 +19,16 @@
 //     are further apart than their gaps allow. mixSeconds <= 0 (d = 0) is an early return: everything arrives at t0.
 //
 // Deterministic: same points, same seed, same options → the same numbers, in any input order for the rank.
-// Taste values here (speed, branch, JITTER_K, MAX_CHAIN_ITEMS) are modest defaults — Choices for Matt, never his rulings.
+// Taste values here (speed, JITTER_K, MAX_CHAIN_ITEMS) are modest defaults — Choices for Matt, never his rulings. The
+// branching default (2) IS his ruling (Dec 17, #2746); the default speed is still open.
 
 /** The stage centre, scene units (1000 x 700), R6: the wave always starts here. */
 export const WAVE_ORIGIN = Object.freeze({ x: 500, y: 350 });
 const MAXD = Math.hypot(WAVE_ORIGIN.x, WAVE_ORIGIN.y);
 /** The farthest an item can be from the origin (the corner), the span a default-speed front crosses. */
 export const WAVE_MAX_DIST = MAXD;
-/** Default branching factor: one chain. A Choice for Matt (2 is teamLab's lamps). */
-export const WAVE_BRANCH_DEFAULT = 1;
+/** Default branching factor: 2 — the wave splits as it propagates, like teamLab's lamps (Matt's ruling, Dec 17, on #2746). */
+export const WAVE_BRANCH_DEFAULT = 2;
 /** The largest item set that is hop-ranked; beyond this the Euclidean fallback runs (the chain is O(n²)). */
 export const MAX_CHAIN_ITEMS = 4096;
 /** Jitter amplitude as a fraction of an item's nearest-neighbour gap, in arrival time. A Choice for Matt. */
