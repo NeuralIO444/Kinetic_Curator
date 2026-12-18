@@ -25,6 +25,7 @@ import { DEFAULT_BANK_NAME, sanitizeMidiBanks, sanitizeMidiActiveBank, activeBan
 import { sanitizeCastHand, castHandEmpty } from '../engine/castHand.js'; // Casting C11 (#2606)
 import { sanitizeMathMacros } from '../curator/mathMacros.js';
 import { LIVE_MOTION_LAW, sanitizeMotionLawStamp } from '../engine/motionLaw.mjs'; // teamLab TL1.1 (#2732)
+import { sanitizeColorMode } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747)
 import {
   sanitizeEnabledAssets,
   sanitizeAssetWeightOverrides,
@@ -226,6 +227,7 @@ export function serializeProject(state) {
   if (state.castOn === true) doc.castOn = true; // Casting C1 (#2596) — the CAST gate, only when on: an off project serializes as before
   if (state.cultureDish === true) doc.cultureDish = true; // CULTURE Phase 0 — the dish gate, only when on: a gate-off project serializes as before
   if (state.lifecycle === true) doc.lifecycle = true; // teamLab TL3.2 (#2740) — the LIFECYCLE gate, only when on: an off project serializes as before
+  if (sanitizeColorMode(state.colorMode) !== 'FADE') doc.colorMode = sanitizeColorMode(state.colorMode); // teamLab TL5.2 (#2747) — WAVE is WASH: the colour mode, only when WASH / INJECT (FADE, the default, is never written)
   // teamLab TL1.1 (#2732, R9) — the motion law this build's stage runs, stamped only when it is not v0 (absent = v0):
   // while the stage runs v0, a project serializes exactly as before. A note of the law the document was written
   // under; TL1.1 loads nothing from it (no store field, no behaviour).
@@ -317,6 +319,7 @@ export const DOC_FIELD_CLASS = Object.freeze({
   castOn: 'scene', // Casting C1 (#2596) — the CAST gate is a property of the scene, so it travels with a recipe
   cultureDish: 'scene', // CULTURE Phase 0 — the dish gate is a property of the world the scene runs in, so it travels with the scene
   lifecycle: 'scene', // teamLab TL3.2 (#2740) — the LIFECYCLE gate is a property of the scene (R9: a take replays what the stage ran), so it travels with a recipe
+  colorMode: 'scene', // teamLab TL5.2 (#2747) — the colour mode (WAVE is WASH) is a property of the scene, so it travels with a recipe; FADE is the default and is never written
   motionLaw: 'scene', // teamLab TL1.1 (#2732) — the law the stage moved under travels with what was on it (Choice for Matt: scene vs rig)
   gaitRecords: 'scene', // #2328 (gait-spec: scene, so share links carry gaits)
   gaitLocks: 'scene', // #2329 follow-up — the user's gait locks travel with the scene (and so with recipes)
@@ -448,6 +451,7 @@ export function parseProject(raw) {
       castHand: sanitizeCastHand(raw.castHand), // Casting C11 (#2606)
       cultureDish: raw.cultureDish === true, // CULTURE Phase 0 — the dish gate; absent = off
       lifecycle: raw.lifecycle === true, // teamLab TL3.2 (#2740) — the LIFECYCLE gate; absent = off
+      colorMode: sanitizeColorMode(raw.colorMode), // teamLab TL5.2 (#2747) — the colour mode; absent = FADE
       gaitRecords: sanitizeGaitRecords(raw.gaitRecords), // #2328
       gaitLocks: sanitizeGaitLocks(raw.gaitLocks), // #2329 follow-up — {} when the file has none
       audioRoutes: sanitizeAudioRoutes(raw.audioRoutes), // #790
@@ -522,6 +526,7 @@ export function parseProject(raw) {
     castHand: sanitizeCastHand(raw.castHand), // Casting C11 (#2606)
     cultureDish: raw.cultureDish === true, // CULTURE Phase 0 — the dish gate; absent = off
     lifecycle: raw.lifecycle === true, // teamLab TL3.2 (#2740) — the LIFECYCLE gate; absent = off
+    colorMode: sanitizeColorMode(raw.colorMode), // teamLab TL5.2 (#2747) — the colour mode; absent = FADE
     gaitRecords: sanitizeGaitRecords(raw.gaitRecords), // #2328
     gaitLocks: sanitizeGaitLocks(raw.gaitLocks), // #2329 follow-up — {} when the file has none
     audioRoutes: sanitizeAudioRoutes(raw.audioRoutes), // #790

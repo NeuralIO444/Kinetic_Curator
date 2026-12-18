@@ -680,6 +680,8 @@ node src/pattern/rasterFast.selfcheck.mjs
 node src/pattern/patternKinds.selfcheck.mjs
 node src/engine/creatureKinds.selfcheck.mjs
 node src/engine/beastKinds.selfcheck.mjs
+node src/engine/trailKinds.selfcheck.mjs
+node src/engine/wave.selfcheck.mjs
 node src/fx/mathKinds.selfcheck.mjs
 node src/pattern/patternRoll.selfcheck.mjs
 node src/pattern/elements.selfcheck.mjs
@@ -737,6 +739,7 @@ node src/curator/beatPlayer.selfcheck.mjs
 node src/curator/sourceArbiter.selfcheck.mjs
 node src/curator/setLive.selfcheck.mjs
 node src/curator/beatsLeans.selfcheck.mjs
+node src/state/trailRoll.selfcheck.mjs
 node src/gl/routesStartEmpty.selfcheck.mjs
 node src/hooks/motionMeterTap.selfcheck.mjs
 node src/curator/clockRecord.selfcheck.mjs
@@ -892,6 +895,7 @@ node src/engine/governorRelax.selfcheck.mjs
 node src/fx/bloom.selfcheck.mjs
 node src/fx/bloomLootLaw.selfcheck.mjs
 node src/engine/motionLaw.selfcheck.mjs
+node src/engine/colorMode.selfcheck.mjs
 node src/engine/lifecycle.selfcheck.mjs
 node src/engine/lifecycleStage.selfcheck.mjs
 node src/engine/lifecycleTouch.selfcheck.mjs

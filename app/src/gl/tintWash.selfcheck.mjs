@@ -21,7 +21,13 @@ import {
   WASH_ADOPT_SPAN,
   FADE_JITTER_SPAN,
   FADE_ADOPT_SPAN,
+  scheduleFor,
+  washRanksByHop,
+  hopRankMap,
 } from './tintWash.mjs';
+import { lawFor, LIVE_MOTION_LAW } from '../engine/motionLaw.mjs';
+import { waveRanks } from '../engine/wave.mjs';
+import { mkRng } from '../engine/prng.js';
 
 let n = 0;
 function ok(name, fn) {
@@ -332,6 +338,185 @@ ok('FADE: colours only — never touches size/position; ends exactly on the new 
     'almost done: every node has started',
   );
   assert.equal(fadeAt(1).ev.washing, false, 'at t=1 the fade hands off to the plain new palette');
+});
+
+// ── teamLab TL5.2 (#2747): WAVE is WASH — hop rank under law v1, spans from the law, law v0 = today ───────────
+const scatterItems = (count, seed) => {
+  const r = mkRng(seed);
+  return Array.from({ length: count }, (_, i) => mkItem(r() * 1000, r() * 700, '#101010', '#202020'));
+};
+/** Start a wash on `items` under `law` (undefined = the live default); the new palette's colours are '#f0f0f0'. */
+function startWash(items, law, mode = 'WASH') {
+  const w = createTintWash();
+  const extra = law === undefined ? {} : { law };
+  w.update(baseInput({ mode, ...extra, lastResolved: fakeResolved(items) }));
+  const ev = (now) => w.update(baseInput({ mode, ...extra, identity: id2(), now, lastResolved: fakeResolved(items) }));
+  return { w, ev };
+}
+const newPalette = (items) => items.map((it) => ({ ...it, color: '#f0f0f0', accent: '#e0e0e0' }));
+
+ok(
+  'the WASH spans are motion-law constants: v0 is the constants above, v1 keeps them, both sum to 1; FADE is no law row',
+  () => {
+    for (const v of [0, 1]) {
+      const w = lawFor(v).wash;
+      assert.equal(w.wave, WASH_WAVE_SPAN);
+      assert.equal(w.jitter, WASH_JITTER_SPAN);
+      assert.equal(w.adopt, WASH_ADOPT_SPAN);
+      assert.ok(Math.abs(w.wave + w.jitter + w.adopt - 1) < 1e-12);
+      assert.deepEqual({ ...scheduleFor('WASH', v) }, { wave: w.wave, jitter: w.jitter, adopt: w.adopt });
+    }
+    assert.equal(lawFor(0).wash.rank, 'euclid');
+    assert.equal(lawFor(1).wash.rank, 'hop');
+    assert.deepEqual({ ...scheduleFor('WASH', 99) }, { ...scheduleFor('WASH', 0) }, 'an unknown law reads as v0');
+    for (const v of [0, 1])
+      assert.deepEqual({ ...scheduleFor('FADE', v) }, { wave: 0, jitter: FADE_JITTER_SPAN, adopt: FADE_ADOPT_SPAN });
+    assert.equal(washRanksByHop(0), false);
+    assert.equal(washRanksByHop(1), true);
+    assert.equal(washRanksByHop(7), false);
+    assert.equal(LIVE_MOTION_LAW, 1, 'the live law is the hop-ranked one');
+  },
+);
+
+ok('law v0 is today bit for bit: the event has no rank map, and every delay is the Euclidean one', () => {
+  const items = scatterItems(30, 3);
+  const { ev } = startWash(items, 0);
+  const e = ev(500);
+  assert.equal(e.washing, true);
+  assert.equal(e.law, 0);
+  assert.ok(!('rankByKey' in e), 'no rank map at v0');
+  const frame = (t) => {
+    const res = fakeResolved(newPalette(items));
+    applyWash(res, { ...e, t });
+    return res[0].items.map((it) => `${it.color}/${it.accent}`);
+  };
+  // the independent reference: today's formula, written out
+  const ref = (t) =>
+    newPalette(items).map((it, gi) => {
+      const delay = waveRank(items[gi].x, items[gi].y) * 0.55 + hash01(gi, (e.seed ^ WASH_SALT) | 0) * 0.25;
+      const p = (t - delay) / 0.2;
+      return p <= 0
+        ? '#101010/#202020'
+        : p >= 1
+          ? '#f0f0f0/#e0e0e0'
+          : `${lerpHex('#101010', '#f0f0f0', p)}/${lerpHex('#202020', '#e0e0e0', p)}`;
+    });
+  for (const t of [0, 0.1, 0.3, 0.5, 0.7, 0.95, 1]) assert.deepEqual(frame(t), ref(t), `t=${t}`);
+});
+
+ok(
+  'law v1 (the live default) ranks by hop: the event carries one rank per item, from engine/wave.mjs, starting at the centre',
+  () => {
+    const items = scatterItems(40, 5);
+    const { ev } = startWash(items); // no law passed: the live default
+    const e = ev(0);
+    assert.equal(e.law, 1);
+    assert.ok(e.rankByKey instanceof Map && e.rankByKey.size === 40);
+    const expected = waveRanks(items.map((it) => ({ x: it.x, y: it.y }))).rank;
+    items.forEach((_, i) => assert.equal(e.rankByKey.get(washKey('L1', i)), expected[i]));
+    const first = [...e.rankByKey.entries()].filter(([, r]) => r === 0);
+    assert.equal(first.length, 1, 'exactly one item starts the wave');
+    const near = items.reduce(
+      (b, it, i) => (Math.hypot(it.x - 500, it.y - 350) < Math.hypot(items[b].x - 500, items[b].y - 350) ? i : b),
+      0,
+    );
+    assert.equal(first[0][0], washKey('L1', near), 'the item nearest the stage centre');
+    assert.equal(Math.max(...e.rankByKey.values()), 1);
+  },
+);
+
+ok(
+  'the ripple is visible mid-press and complete by the end: some items adopted, some still holding, all done at t=1',
+  () => {
+    const items = scatterItems(60, 11);
+    const { ev } = startWash(items);
+    const e = ev(0);
+    const at = (t) => {
+      const res = fakeResolved(newPalette(items));
+      applyWash(res, { ...e, t });
+      return res[0].items.map((it) => it.color);
+    };
+    const mid = at(0.5);
+    const old = mid.filter((c) => c === '#101010').length;
+    const done = mid.filter((c) => c === '#f0f0f0').length;
+    assert.ok(old > 0 && done > 0, `mid-press: ${old} still old, ${done} already new, ${60 - old - done} mid-blend`);
+    assert.ok(
+      at(0).every((c) => c === '#101010'),
+      'nothing has moved at t=0',
+    );
+    assert.ok(
+      at(1).every((c) => c === '#f0f0f0'),
+      'every item is on the new palette by t=1',
+    );
+    // over about one MIX: the last item starts adopting no later than wave + jitter of the wash
+    const delays = items.map((_, gi) => adoptionDelay(gi, e.seed, e.rankByKey.get(washKey('L1', gi)), 'WASH', 1));
+    assert.ok(Math.max(...delays) <= WASH_WAVE_SPAN + WASH_JITTER_SPAN + 1e-12);
+    assert.ok(Math.min(...delays) >= 0);
+  },
+);
+
+ok('the front follows the hops: a lower hop rank never starts later than a higher one by more than the jitter', () => {
+  const items = scatterItems(50, 14);
+  const { ev } = startWash(items);
+  const e = ev(0);
+  const d = (gi) => adoptionDelay(gi, e.seed, e.rankByKey.get(washKey('L1', gi)), 'WASH', 1);
+  for (let i = 0; i < 50; i++)
+    for (let j = 0; j < 50; j++) {
+      const ri = e.rankByKey.get(washKey('L1', i));
+      const rj = e.rankByKey.get(washKey('L1', j));
+      if (rj - ri > WASH_JITTER_SPAN / WASH_WAVE_SPAN) assert.ok(d(i) < d(j), `${i} before ${j}`);
+    }
+});
+
+ok(
+  'the ranks are taken once at the start and held: items that move mid-wash never re-rank; same inputs, same wash',
+  () => {
+    const items = scatterItems(25, 2);
+    const { w } = startWash(items);
+    const first = w.update(baseInput({ identity: id2(), now: 0, lastResolved: fakeResolved(items) }));
+    const moved = items.map((it) => ({ ...it, x: 1000 - it.x, y: 700 - it.y }));
+    const later = w.update(baseInput({ identity: id2(), now: 800, lastResolved: fakeResolved(moved) }));
+    assert.strictEqual(later.rankByKey, first.rankByKey, 'the same rank map for the whole wash');
+    const a = startWash(items).ev(0);
+    const b = startWash(items).ev(0);
+    assert.deepEqual([...a.rankByKey], [...b.rankByKey]);
+  },
+);
+
+ok('FADE is byte-identical under every law: no rank map, no law key, the same event', () => {
+  const items = scatterItems(20, 8);
+  const strip = (e) => JSON.stringify(e, (k, v) => (v instanceof Map ? [...v] : v));
+  const base = startWash(items, undefined, 'FADE').ev(300);
+  for (const law of [0, 1]) {
+    const e = startWash(items, law, 'FADE').ev(300);
+    assert.equal(strip(e), strip(base));
+    assert.ok(!('law' in e) && !('rankByKey' in e));
+  }
+});
+
+ok('hopRankMap: FX layers carry no items; empty and junk give an empty map; keys are layer-scoped', () => {
+  assert.equal(hopRankMap(null).size, 0);
+  assert.equal(hopRankMap([]).size, 0);
+  const resolved = [
+    { id: 'A', isFx: false, items: [mkItem(500, 350), mkItem(900, 600)] },
+    { id: 'fx', isFx: true, items: [mkItem(1, 1)] },
+    { id: 'B', isFx: false, items: [mkItem(100, 100)] },
+  ];
+  const m = hopRankMap(resolved);
+  assert.deepEqual([...m.keys()], ['A:0', 'A:1', 'B:0']);
+  assert.equal(m.get('A:0'), 0, 'the centre item starts the wave across layers');
+  assert.equal(Math.max(...m.values()), 1);
+  const one = hopRankMap([{ id: 'A', isFx: false, items: [mkItem(10, 10)] }]);
+  assert.equal(one.get('A:0'), waveRank(10, 10), 'a lone item falls back to the Euclidean rank');
+});
+
+ok('an item the map lacks (joined mid-wash, junk position) still ranks Euclidean: nothing blanks', () => {
+  const items = scatterItems(10, 6);
+  const { ev } = startWash(items);
+  const e = ev(0);
+  const res = fakeResolved([...newPalette(items), mkItem(333, 222, '#f0f0f0', '#e0e0e0')]);
+  assert.doesNotThrow(() => applyWash(res, { ...e, t: 0.6 }));
+  assert.equal(res[0].items[10].color, '#f0f0f0', 'a joiner has no from-colour and already carries the new palette');
 });
 
 console.log(`\n${n} tests done`);

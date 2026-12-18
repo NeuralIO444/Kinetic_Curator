@@ -1751,6 +1751,16 @@
             }
           },
           {
+            "file": "app/scripts/mergeSelfcheckTimings.mjs",
+            "kind": "cli",
+            "role": "mergeSelfcheckTimings.mjs — fold CI shard timings into selfcheck.timings.json (#2889).",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
             "file": "app/scripts/personaMcpServer.mjs",
             "kind": "cli",
             "role": "scripts/personaMcpServer.mjs — #2461 slice 5: the standalone MCP server for the persona surface.",
@@ -2127,7 +2137,7 @@
             }
           }
         ],
-        "fileCount": 74,
+        "fileCount": 75,
         "verify": {
           "selfchecks": [
             "app/scripts/bakeRebuilds.selfcheck.mjs",

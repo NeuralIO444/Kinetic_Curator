@@ -15,6 +15,7 @@ import { FX_KIND_VOCAB } from '../../fx/fxKinds.mjs';
 import { FX_EFFECT_DEFS, FX_MENU_KINDS } from '../../fx/fxFilters.js';
 import { BEAST_KIND_VOCAB } from '../../engine/beastKinds.mjs';
 import { MATH_KIND_VOCAB } from '../../fx/mathKinds.mjs';
+import { TRAIL_KIND_VOCAB } from '../../engine/trailKinds.mjs';
 import { MATH_EFFECT_DEFS } from '../../fx/mathFilters.js';
 
 let n = 0;
@@ -31,6 +32,7 @@ ok('every kind on each shared list has exactly one record, in list order — no 
     fx: FX_KIND_VOCAB,
     beast: BEAST_KIND_VOCAB,
     math: MATH_KIND_VOCAB,
+    trail: TRAIL_KIND_VOCAB, // teamLab TL4.4 (#2745)
   };
   assert.deepEqual(CANON_CONTENT_FAMILIES, Object.keys(lists));
   for (const [family, list] of Object.entries(lists))
@@ -41,10 +43,10 @@ ok('every kind on each shared list has exactly one record, in list order — no 
     );
   assert.deepEqual(
     Object.values(lists).map((l) => l.length),
-    [7, 3, 20, 1, 12], // #2736: bloom joined the effect kinds (19 -> 20)
+    [7, 3, 20, 1, 12, 1], // #2736: bloom joined the effect kinds (19 -> 20); TL4.4: the one trail kind
     'the counts the ruling names',
   );
-  assert.equal(CANON_CONTENT.length, 43); // #2736: +bloom
+  assert.equal(CANON_CONTENT.length, 44); // #2736: +bloom; TL4.4: +trail:line
   assert.equal(new Set(CANON_CONTENT.map((r) => r.id)).size, CANON_CONTENT.length, 'ids are unique');
 });
 

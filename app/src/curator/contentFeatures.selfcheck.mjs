@@ -12,6 +12,7 @@ import {
   contentNumerics,
   contentKindOfNumeric,
   withoutContentNumerics,
+  sceneInputs,
   sceneTrackLayers,
   keptPool,
   sanitizeKeptPool,
@@ -23,6 +24,7 @@ import { PATTERN_KIND_VOCAB } from '../pattern/patternKinds.mjs';
 import { CREATURE_KIND_VOCAB } from '../engine/creatureKinds.mjs';
 import { BEAST_KIND_VOCAB } from '../engine/beastKinds.mjs';
 import { MATH_KIND_VOCAB } from '../fx/mathKinds.mjs';
+import { TRAIL_KIND_VOCAB } from '../engine/trailKinds.mjs';
 import { recipeFeatures, FEATURES_VERSION } from './recipeFeatures.js';
 import { XGB_HEAD_KIND, scoreLayout, explainTreeScore, treeFeatureNames, makeMlxCurator } from './tasteHead.js';
 import { decisionFeatureNames } from './decisionFeatures.mjs';
@@ -48,7 +50,7 @@ const fx = (kind) => ({ id: `fx-${kind}`, type: 'fx', visible: true, effects: [{
 const beasts = [0, 1, 2, 3].map((i) => beastTile(dealBeastMeasures(5, i))).filter(Boolean);
 const legsOf = (t) => t.rig.linkage.measures.legCount;
 
-ok('one bump: v5, and the key set is read from the five shared lists in order', () => {
+ok('one bump: v5, and the key set is read from the six shared lists in order', () => {
   assert.equal(FEATURES_VERSION, 5);
   const want = [
     ...FX_KIND_VOCAB.map((k) => `fx_${k}`),
@@ -57,9 +59,10 @@ ok('one bump: v5, and the key set is read from the five shared lists in order', 
     ...BEAST_KIND_VOCAB.map((k) => `beast_${k}`),
     BEAST_LEGS_KEY,
     ...MATH_KIND_VOCAB.map((k) => `math_${k}`),
+    ...TRAIL_KIND_VOCAB.map((k) => `trail_${k}`), // teamLab TL4.4 (#2745): registered in the same v5 batch
   ];
   assert.deepEqual([...CONTENT_NUMERIC_KEYS], want);
-  assert.equal(want.length, 20 + 7 + 3 + 1 + 1 + 12);
+  assert.equal(want.length, 20 + 7 + 3 + 1 + 1 + 12 + 1);
   const num = recipeFeatures({ layoutParams: {} }).num;
   for (const k of want) assert.equal(num[k], 0, `${k} reads 0 on an empty scene`);
   assert.ok(!CONTENT_NUMERIC_KEYS.some((k) => /type/i.test(k)), 'type is never a content numeric');
@@ -214,6 +217,44 @@ ok("DAVIS's pull still never learns from a pattern keep (Matt's standing exclusi
     ['pattern'],
     'while TASTE sees it',
   );
+});
+
+// ── teamLab TL4.4 (#2745): the trail is the sixth family, one kind, registered into the same v5 batch ──────────
+ok('trail_line reads the TRAILS dial: > 0 is 1; absent, 0, negative and junk are 0 — a one-kind presence', () => {
+  assert.deepEqual([...TRAIL_KIND_VOCAB], ['line']);
+  assert.ok(CONTENT_NUMERIC_KEYS.includes('trail_line'));
+  assert.deepEqual(contentKindOfNumeric('trail_line'), { family: 'trail', kind: 'line' });
+  const at = (trails) => recipeFeatures({ layoutParams: trails === undefined ? {} : { trails } }).num.trail_line;
+  assert.equal(at(undefined), 0, 'absent = off');
+  assert.equal(at(0), 0);
+  assert.equal(at(-0.5), 0);
+  assert.equal(at('junk'), 0, 'a non-number is off');
+  assert.equal(at(NaN), 0);
+  assert.equal(at(0.25), 1);
+  assert.equal(at(1), 1);
+  assert.equal(contentNumerics({ trails: 0.55 }).trail_line, 1, 'the scene shape reads it too');
+  assert.equal(contentNumerics({}).trail_line, 0);
+});
+
+ok('the live scene and a scene argument carry the dial; the persona and cost heads still never see it', () => {
+  assert.equal(liveScene({ layoutParams: { trails: 0.4 } }).trails, 0.4);
+  assert.equal(contentNumerics(liveScene({ layoutParams: { trails: 0.4 } })).trail_line, 1);
+  assert.equal(contentNumerics(liveScene({ layoutParams: {} })).trail_line, 0);
+  assert.equal(sceneInputs({ trails: 0.4 }).content.trails, 0.4);
+  const num = { fx_halo: 1, trail_line: 1, scaleMid: 0.5 };
+  assert.deepEqual(withoutContentNumerics(num), { scaleMid: 0.5 });
+});
+
+ok('TRAILS off leaves every other numeric exactly as it was: only the one new key, 0, is added', () => {
+  const lp = { count: 40 };
+  const a = recipeFeatures({ layoutParams: lp }).num;
+  const { trail_line, ...rest } = a;
+  assert.equal(trail_line, 0);
+  const on = recipeFeatures({ layoutParams: { ...lp, trails: 0.55 } }).num;
+  const { trail_line: t1, ...rest2 } = on;
+  assert.equal(t1, 1);
+  assert.deepEqual(rest2, rest, 'raising TRAILS moves no other feature');
+  assert.equal(Object.keys(a).at(-1), 'trail_line', 'the new key joins last: no existing key moves');
 });
 
 console.log(`contentFeatures selfcheck: ${n} passed`);

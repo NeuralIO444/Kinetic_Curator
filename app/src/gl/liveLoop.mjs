@@ -1435,6 +1435,9 @@ export function createLiveLoop(
     const tintArgs = {
       identity: paletteIdentity(s.paletteId, s.paletteOverrides, s.userPalettes),
       mode: s.colorMode,
+      // teamLab TL5.2 (#2747) — the motion law the wash runs under: the take being replayed (its own, laid over the view), else the
+      // live law (undefined → tintWash's default), so a v0 take washes Euclidean on replay.
+      law: s.motionLaw,
       mixSeconds,
       now: loopTimeMs,
       seed: s.seed,
