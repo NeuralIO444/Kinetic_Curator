@@ -50,6 +50,7 @@ import { shapeMixWeights, liveShapeLevels } from '../data/voices.js';
 import { getAssetCost } from '../assets/cost.js';
 import { isFxLayer } from '../fx/fxFilters.js';
 import { seasonFx, seasonItems, seasonParticles } from '../engine/seasonStage.mjs'; // teamLab TL7.2 (#2750)
+import { composedParticles, composedSeason } from '../engine/stillness.mjs'; // teamLab TL8.2 (#2756)
 import { resolveColorTargets, targetSlot, targetAccent } from '../engine/colorTargets.mjs'; // #2416
 import { createSliceState, stepSlice } from '../fx/slicer.mjs'; // #2466
 import { isMathLayer } from '../fx/mathFilters.js';
@@ -1383,6 +1384,8 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
         beatMs: input.beatMs,
         touch: input.lifecycleTouch,
         hand: input.lifecycleHand,
+        regrow: input.stillness?.regrow, // TL8.2 (#2756): freed slots regrow sooner in stillness
+        sweep: input.lifecycleSweep, // TL8.2: what a moving hand passes withers
         // TL3.3 (#2741) — the user lock. The ONE lock that governs which kind a mark is is HOLD (lockedParams.fieldForm over a
         // standing poem form, layoutSlice poemHeld: "locked against re-deals"); a touch's transform is a re-deal of that mark, so a
         // held layer's citizens are exempt. Read exactly as the layer's own locks are below (active layer: the top-level locks;
@@ -1556,9 +1559,12 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
       const pCaps = particleCapsFor(caps, !!input.swarmGpu && !isOrganismMode(layoutParams.mode));
       const seasonLocks = (isActive ? input.lockedParams : snap ? snap.lockedParams : input.lockedParams) || null; // TL7.2 (#2750): a lock wins over the arc
       const askedParticles = Math.min(Math.max(0, layoutParams.particleCount || 150), pCaps.maxParticles);
-      const safeParticles = input.season
-        ? seasonParticles(askedParticles, input.season, pCaps.maxParticles, seasonLocks)
-        : askedParticles;
+      const safeParticles = composedParticles(askedParticles, {
+        season: input.season,
+        stillness: input.stillness, // TL8.2 (#2756): the two density leans add, under the one cap
+        max: pCaps.maxParticles,
+        locks: seasonLocks,
+      });
       const seed = (src.seed ?? 0) >>> 0;
       const seedOffsets = src.seedOffsets ?? input.seedOffsets ?? null;
 
@@ -1901,7 +1907,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
       if (input.season) {
         // TL7.2 (#2750): marks and swarm read the leaned swatch weights, mark by mark
         items = seasonItems(items, {
-          season: input.season,
+          season: composedSeason(input.season, input.stillness), // TL8.2 (#2756)
           palette,
           seed,
           swarm: isLiveSwarmMode(layoutParams.mode),

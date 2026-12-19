@@ -93,6 +93,7 @@ import { createPhraseClock } from '../data/kinemePhrases.js'; // #2118: kineme p
 import { createBreakTrigger } from '../engine/motionCore/breakTrigger.js'; // #2116: the assemble trigger fold
 import { createMusicalClock } from './musicalClock.mjs'; // #2118
 import { seasonInput } from '../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750)
+import { stillnessInput } from '../engine/stillnessInput.mjs'; // teamLab TL8.2 (#2756)
 import { gateWeaveOffset } from './gateWeave.mjs';
 import { createPaletteMix } from './paletteMix.mjs'; // #278: VJ MIX crossfade state machine
 import { createTintWash, applyWash, paletteIdentity } from './tintWash.mjs'; // #624: WASH tint adoption state machine
@@ -1372,6 +1373,11 @@ export function createLiveLoop(
       mixSeconds,
       ...(s.colorMode === 'WASH' ? { stateWave: true } : {}), // teamLab TL5.3 (#2751, Matt's 1-line grant): state changes ride the wave
       ...seasonInput(s, loopTimeMs), // teamLab TL7.2 (#2750): the season's phase and leans; SET off adds no key
+      // teamLab TL8.2 (#2756): the stillness leans and the moving hand's line; LIFECYCLE off adds no key
+      ...stillnessInput(s, loopTimeMs, {
+        hand: handPresent ? { x: handX, y: handY } : (viewRef.current?.attractor?.current ?? null),
+        pressed: handPen || !!pressPoint,
+      }),
       beatMs: s.beatBpm > 0 ? 60000 / s.beatBpm : null, // teamLab TL1.2 (#2733, Matt's 1-line unfence): the BEAT clock's beat, so the motion law's floors bind in beats
     });
     castStamp = s.castOn === true ? getLastCasts() : null; // Casting C6 — the stamp for the next frame's input

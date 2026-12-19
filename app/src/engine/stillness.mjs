@@ -1,7 +1,7 @@
 // stillness.mjs — teamLab TL8.1 (#2755, epic #2717, slice #2720; spec docs/design/teamlab-spec.md §11): stillness grows, the pure lean.
 //
 // When the performer stops performing, the stage slowly fills: freed slots regrow sooner and the live count leans up. The first
-// action ends it, and a hand that moves sends the citizens it passes to `wither`. Not wired: TL8.2 (#2756) performs it.
+// action ends it, and a hand that moves sends the citizens it passes to `wither`. TL8.2 (#2756) performs it: stillnessInput.mjs is the loop's call.
 //
 // FULL STILLNESS (Matt, 2026-12-16, ruling 1). The clock is dishLifePhase's own idle clock (one instance per lean), and ANY
 // recorded action restarts both: a touch on the dishLifeTouch bus (pointer, key, MIDI, pen-down hand), a press being held, a hand that
@@ -227,8 +227,8 @@ export function composedParticles(count, { season = null, stillness = null, max,
 }
 
 /**
- * The season a layer's marks read: the season's own record with the composed density. Here marks only thin, in the cool half, and
- * stillness gives back what the season took. Marks that GROW fill reserved vacancies in the layout (Matt, 2026-12-16, on #2755): TL8.2's. No season, or no stillness: as it came.
+ * The season a layer's marks read: the season's own record with the composed density. Below 0 marks thin, so in the
+ * cool half stillness gives back what the season took; above 0 they grow into the slots their layout holds empty (engine/vacancies.mjs). No season, or no stillness: as it came.
  */
 export function composedSeason(season, stillness) {
   return season && densityOf(stillness) > 0 ? { ...season, density: composedDensity(season, stillness) } : season;

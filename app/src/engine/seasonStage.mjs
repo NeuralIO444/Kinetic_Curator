@@ -3,14 +3,16 @@
 // Three calls, made by the resolver (gl/liveResolve.mjs) only while the frame's input carries a `season` (SET on):
 //   seasonFx         a standing bloom's intensity leans
 //   seasonParticles  the swarm's count leans, both ways, under the governor's cap
-//   seasonItems      ordinary marks and swarm bodies read the leaned swatch weights; marks thin in the cool half
+//   seasonItems      ordinary marks and swarm bodies read the leaned swatch weights; marks thin in the cool half, and under
+//                    LIFECYCLE the slots their layout holds empty are named (TL8.2, engine/vacancies.mjs)
 //
 // A DRIFT, NEVER A SWAP. The weights are not re-dealt: that would recolour the stage in one frame. Each mark keeps the swatch it was
 // dealt until the lean reaches that mark's own seeded turn, then crossfades to a swatch that gained weight, and goes back the same way
 // as the lean falls. Where it goes is read at the lean's cap, so it depends only on the lean's side and never jumps on the way.
 //
 // Thinning is by opacity, mark by mark, because adding or removing one mark re-lays grid, poisson and other layouts (Matt's ruling,
-// 2026-12-16: marks only fade, in the cool half; the swarm leans both ways).
+// 2026-12-16: marks only fade, in the cool half; the swarm leans both ways). His ruling on #2755 the same day lets marks GROW as well,
+// without re-laying anything: they fill slots the layout holds empty. A season with no `vacancy` (LIFECYCLE off) holds none.
 //
 // THE LOOK IS LAW: the palette is read, never written; a turning mark moves between two of its own swatches. A Look that binds swatches to
 // tags (#2416), heroes, words, and any mark already wearing a colour that is not a swatch (a dish's mixed pigment, a ground lean) keep
@@ -23,6 +25,7 @@ import { swatchWeights } from '../data/swatchWeights.js';
 import { hexToRgb255Strict, rgb255ToHex } from './colorHex.mjs';
 import { morphEase } from './kernel/easing.mjs';
 import { ACCENT_OFFSET } from './kernel/color/index.js';
+import { isVacant } from './vacancies.mjs';
 
 /** The share of marks in transit at once: how much of a lean one mark's own change takes. Small = fewer at a time, each quicker. */
 export const SEASON_EDGE = 0.05;
@@ -105,12 +108,14 @@ function identityOf(item, swarm) {
  *   season   the input's { temperature, density, … }
  *   swarm    these items are live swarm bodies (their count leans instead of their opacity)
  *   bound    the Look binds swatches to tags: no recolouring
- *   locks    the layer's locked params: a locked COUNT is never thinned
+ *   locks    the layer's locked params: a locked COUNT is never thinned, and holds no slot empty
+ * A mark in an empty slot comes back with `vacant: true`, in place in the list; the lifecycle stage takes it off the stage.
  */
 export function seasonItems(items, { season, palette, seed, swarm = false, bound = false, locks = null }) {
   const plan = bound ? null : seasonTransport(palette, season?.temperature);
   const thin = swarm || locks?.count ? 0 : Math.max(0, -lean(season?.density, SEASON_CAPS.density));
-  if (!plan && thin === 0) return items;
+  const share = swarm || locks?.count ? 0 : (season?.vacancy ?? 0);
+  if (!plan && thin === 0 && !(share > 0)) return items;
   const swatches = palette?.swatches ?? [];
   return items.map((item) => {
     const id = identityOf(item, swarm);
@@ -126,6 +131,10 @@ export function seasonItems(items, { season, palette, seed, swarm = false, bound
       if (item.accent) out.accent = mix(item.accent, swatches[(to + ACCENT_OFFSET) % swatches.length], t);
     }
     const gone = thin > 0 ? turned(thin, hash01(id, seed ^ SALT_THIN)) : 0;
-    return gone > 0 ? { ...out, alpha: out.alpha * (1 - gone) } : out;
+    if (gone > 0) out = { ...out, alpha: out.alpha * (1 - gone) };
+    // `p12`: the mark's number in its layout, the same for its mirror images, so a group opens together
+    const empty =
+      share > 0 && item.locked !== true && isVacant(Number(id.slice(1)), { share, density: season.density, seed });
+    return empty ? { ...out, vacant: true } : out;
   });
 }

@@ -1,5 +1,5 @@
 // node src/engine/stillness.selfcheck.mjs
-// teamLab TL8.1 (#2755, epic #2717, slice #2720) — stillness grows: the pure lean. Not wired (TL8.2, #2756).
+// teamLab TL8.1 (#2755, epic #2717, slice #2720) — stillness grows: the pure lean. Wired by TL8.2 (#2756).
 //
 //   A  LIFECYCLE off is zero, exactly, and forgets
 //   B  full stillness: every recorded action restarts the clock; the room's audio and a tremor do not
@@ -552,7 +552,7 @@ ok(
     clearTouch();
   },
 );
-ok('H2 pure: no clock, no dice, no store; only the lifecycle record uses it, and no fenced file does', () => {
+ok('H2 pure: no clock, no dice, no store; the lifecycle, the loop’s call and the resolver use it', () => {
   const src = readFileSync(new URL('./stillness.mjs', import.meta.url), 'utf8').replace(
     /\/\*[\s\S]*?\*\/|\/\/.*$/gm,
     '',
@@ -563,7 +563,12 @@ ok('H2 pure: no clock, no dice, no store; only the lifecycle record uses it, and
     .map((f) => String(f).replaceAll('\\', '/'))
     .filter((f) => /\.(mjs|js|jsx)$/.test(f) && !f.endsWith('.selfcheck.mjs'))
     .filter((f) => /from '[^']*\/stillness\.mjs'/.test(readFileSync(new URL(f, root), 'utf8')));
-  assert.deepEqual(users, ['engine/lifecycle.mjs'], 'TL8.2 (#2756) wires the stage and moves this line');
+  assert.deepEqual(users.sort(), [
+    'engine/lifecycle.mjs', // TL8.1: the regrow rate
+    'engine/lifecycleStage.mjs', // TL8.2 (#2756): the sweep
+    'engine/stillnessInput.mjs', // TL8.2: the loop’s call
+    'gl/liveResolve.mjs', // TL8.2: the composed density, at the granted sites
+  ]);
 });
 
 console.log(`stillness.selfcheck: ${passed} checks passed`);

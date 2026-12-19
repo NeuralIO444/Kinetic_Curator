@@ -19,6 +19,12 @@
 //     (R4: the performer's contact); it rests, then REGROWS near its freed slot with a seeded drift inside one slot
 //     spacing that eases to nothing. A cut citizen whose key is still gone at regrow is released: the deal moved on.
 //
+// TL8.2 (#2756): A MOVING HAND (the loop's recorded `lifecycleSweep`) sends the citizens it passes to WITHER, TL3.1's slow decay: they
+// rest, then regrow in their own slot as the kind they were. The same exemptions and the same once-a-phrase rule as a touch, and a touch
+// on the same citizen wins. RESERVED VACANCIES: an item tagged `vacant` (engine/vacancies.mjs) is a slot held empty. It is not on the
+// stage, so filling one is a deal (it GROWS in from 0) and emptying one is a cut (it WITHERS): neither is ever one frame, and no
+// standing citizen hears of it. `regrow` is the stillness lean on freed slots.
+//
 // PIECE CAPS. Withering ghosts count against the same global piece budget the constructs and creatures share
 // (engine/hierarchy.js HIER_GLOBAL_BUDGET): the resolver passes the budget left this frame; a cut that would put a ghost
 // over it does not wither slowly but SCATTERS (the fast leave, 2 beats), so it still never vanishes in one frame while
@@ -33,6 +39,7 @@ import { ATTACH_BOX } from './assetAttach.js';
 import { HIER_GLOBAL_BUDGET } from './hierarchy.js';
 import { hashU01 } from './kernel/rng.js';
 import { POEM_ONLY_STAMP_IDS } from '../poets/placement.js';
+import { sweptBy } from './stillness.mjs';
 
 /** The registered rng channel the kind draw rides (kernel/rng.js STRING_CHANNEL_GROUPS, group 'asset'). */
 export const LIFECYCLE_KIND_CHANNEL = 'lifecycle-kind';
@@ -119,6 +126,7 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
   /** ids touched and awaiting the kind draw (drawn when the regrow starts, from the then-current deal pool). */
   const pendingKind = new Set();
   let handAt = null;
+  let swept = null;
   let budget = HIER_GLOBAL_BUDGET;
   let used = 0;
   let seen = new Set();
@@ -156,8 +164,20 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
     /**
      * Once per frame, before any layer applies. `loopMs` the frame's loop time, `beatMs` the BEAT clock's beat (0/absent
      * = 120 BPM), `touch` the recorded touch ids, `budgetLeft` the piece budget not already spoken for.
+     * TL8.2: `regrow` the stillness lean on freed slots, `sweep` the line a moving hand travelled ({ x0, y0, x1, y1 }).
      */
-    begin({ loopMs, beatMs, touch, hand, locked, lockedLayers: heldLayers, budgetLeft, seed: sceneSeed } = {}) {
+    begin({
+      loopMs,
+      beatMs,
+      touch,
+      hand,
+      regrow,
+      sweep,
+      locked,
+      lockedLayers: heldLayers,
+      budgetLeft,
+      seed: sceneSeed,
+    } = {}) {
       if (fin(sceneSeed)) {
         lc.setSeed(sceneSeed);
         sceneSeed0 = sceneSeed >>> 0;
@@ -177,7 +197,8 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
         }
         frameLast = loopMs;
       }
-      lc.advance(pos);
+      lc.advance(pos, regrow);
+      swept = sweep ?? null;
       // a USER LOCK protects: ids the resolver names (or an item that carries `locked: true`) are never transformed
       lockedIds = new Set(Array.isArray(locked) ? locked.filter((t) => typeof t === 'string') : []);
       // …and a whole LAYER the resolver names as held (every citizen standing in it)
@@ -193,7 +214,9 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
     /** One layer's dealt/shown items → the LIFECYCLE items. Same array back when nothing is in flight. */
     apply(layerId, items) {
       seen.add(layerId);
-      const list = Array.isArray(items) ? items : [];
+      const dealt = Array.isArray(items) ? items : [];
+      const list = dealt.some((it) => it?.vacant === true) ? dealt.filter((it) => it?.vacant !== true) : dealt;
+      const held = list !== dealt; // some of this layer's slots stand empty
       let L = layers.get(layerId);
       const cur = new Map();
       for (const it of list) {
@@ -205,26 +228,47 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
         L = { prev: cur, ghosts: new Map() };
         layers.set(layerId, L);
         for (const id of cur.keys()) lc.adopt(id);
-        used += list.length;
-        return items;
+        if (!held) {
+          used += list.length;
+          return items;
+        }
+        // …its empty slots too: they stood in the picture LIFECYCLE was switched on over, so they leave by the cut below, never in a frame
+        L.prev = new Map(cur);
+        for (const it of dealt) {
+          const id = idOf(layerId, it);
+          if (id === null || L.prev.has(id)) continue;
+          const { vacant: _tag, ...stood } = it;
+          L.prev.set(id, stood);
+          lc.adopt(id);
+        }
       }
       // deals
       for (const id of cur.keys()) if (!lc.get(id)) lc.deal(id);
       // touches (a touch on a standing citizen)
       const phrase = Math.floor(pos / LIFECYCLE_PHRASE_BEATS);
+      // exempt: type/poem citizens (the TYPE exception), a user-locked citizen, and one already transformed this phrase
+      const exempt = (id, it) =>
+        POEM_ONLY_STAMP_IDS.has(it.assetId) ||
+        it.locked === true ||
+        lockedIds.has(id) ||
+        lockedLayers.has(layerId) ||
+        phraseOf.get(id) === phrase ||
+        lc.get(id)?.phase !== 'live';
       for (const [id, it] of cur) {
         if (!(touches.has(id) || (handAt && Math.hypot(it.x - handAt.x, it.y - handAt.y) <= TOUCH_FRAC * sizeOf(it))))
           continue;
-        // exempt: type/poem citizens (the TYPE exception), a user-locked citizen, and one already transformed this phrase
-        if (POEM_ONLY_STAMP_IDS.has(it.assetId) || it.locked === true || lockedIds.has(id) || lockedLayers.has(layerId))
-          continue;
-        if (phraseOf.get(id) === phrase) continue;
-        const g0 = lc.get(id);
-        if (!g0 || g0.phase !== 'live') continue;
+        if (exempt(id, it)) continue;
         lc.touch(id);
         phraseOf.set(id, phrase);
         pendingKind.add(id);
       }
+      // TL8.2: what a moving hand passed withers
+      if (swept)
+        for (const [id, it] of cur) {
+          if (!sweptBy(swept, it.x, it.y) || exempt(id, it)) continue;
+          lc.cut(id);
+          phraseOf.set(id, phrase);
+        }
       // cuts: a citizen that stood last frame and is gone now. It is held at its last pose.
       for (const [id, last] of L.prev) {
         if (cur.has(id)) {
@@ -246,7 +290,7 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
         }
       }
       // compose: present items first (their own order), then ghosts
-      let moved = false;
+      let moved = held;
       const out = [];
       for (const raw of list) {
         const id = idOf(layerId, raw);
