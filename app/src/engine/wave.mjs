@@ -62,7 +62,9 @@ export function euclidRank(x, y) {
  */
 export function hopCounts(points, { branch = WAVE_BRANCH_DEFAULT } = {}) {
   if (!Array.isArray(points) || points.length > MAX_CHAIN_ITEMS) return null;
-  const b = branch >= 2 ? 2 : 1;
+  // #2746 ruling (Matt, 2026-12-18): exactly 1 is one chain; any number >= 2 branches 2; junk ('x', 0, 1.5, NaN)
+  // falls to the default, the same as leaving it unset.
+  const b = branch === 1 ? 1 : typeof branch === 'number' && branch >= 2 ? 2 : WAVE_BRANCH_DEFAULT;
   const n = points.length;
   const xs = new Float64Array(n);
   const ys = new Float64Array(n);

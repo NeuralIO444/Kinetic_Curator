@@ -43,11 +43,20 @@ No other suite pinned the old default. I searched the repo for `WAVE_BRANCH`, `b
   all pass. No manifest regeneration was needed: no suite was added or removed.
 - **Lint:** `eslint` reports 0 problems on both files and `prettier --check` is clean.
 
-## Choices for Matt (not changed here)
-- **Default speed** (open, per the ruling).
-- **Junk `branch` values:** an explicit `branch` that isn't a number ≥ 2 (`'x'`, `0`, `1.5`) still reads as 1, while
-  leaving it unset now reads as 2. The behaviour is as built and pinned by the existing suite. The alternative is to
-  have junk fall back to the default (2).
+## Follow-up commit: junk `branch` falls to the default (Matt, 2026-12-18 ~18:30 PT, on #2746)
+- **`hopCounts`:** exactly `1` is one chain; any number ≥ 2 branches 2; anything else falls to `WAVE_BRANCH_DEFAULT`
+  (2), the same as leaving it unset. That covers `'x'`, `0`, `1.5`, negatives, `NaN`, numeric strings, `null` and
+  objects. Before this commit, junk read as 1.
+- **`wave.selfcheck`:** the old pin "junk reads as 1" (`'x'` → one chain) becomes a loop over 10 junk values, each
+  asserting the default, plus an explicit "exactly 1 is one chain". Still 15 checks.
+- **Callers:** none pass `branch`, so nothing on stage changes.
+- **Re-verified:**
+  - the five targeted suites × 25 = 125 runs, 0 failures;
+  - one full pass of the 329-suite wider set, 0 failures;
+  - lint and prettier clean.
+
+## Rulings since staging (no further change here)
+- **Default speed:** one MIX, as built (Matt, 2026-12-18, on #2746).
 
 ## Not done
 - No PR and no merge. Ember QAs and publishes.

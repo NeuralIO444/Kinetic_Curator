@@ -97,8 +97,16 @@ ok('branch 2 reaches everything in fewer hops than branch 1, still 0..1, still s
   assert.equal([...two.hops].indexOf(0), [...one.hops].indexOf(0));
   assert.ok([...two.hops].every((h) => h >= 0));
   assert.equal(Math.max(...waveRanks(pts, { branch: 2 }).rank), 1);
-  assert.deepEqual(hopCounts(pts, { branch: 7 }).hops, two.hops, 'any branch >= 2 reads as 2; junk reads as 1');
-  assert.deepEqual(hopCounts(pts, { branch: 'x' }).hops, one.hops);
+  assert.deepEqual(hopCounts(pts, { branch: 7 }).hops, two.hops, 'any branch >= 2 reads as 2');
+  // #2746 ruling (Matt, 2026-12-18): junk falls to the default (2), like an unset branch; only exactly 1 is one chain
+  for (const junk of ['x', 0, 1.5, -3, NaN, Infinity * 0, '1', '2', null, {}]) {
+    assert.deepEqual(
+      hopCounts(pts, { branch: junk }).hops,
+      hopCounts(pts).hops,
+      `junk ${String(junk)} reads as the default`,
+    );
+  }
+  assert.deepEqual(hopCounts(pts, { branch: 1 }).hops, one.hops, 'exactly 1 is one chain');
 });
 
 ok('deterministic and input-order independent: the same set ranks the same item the same, in any order', () => {
