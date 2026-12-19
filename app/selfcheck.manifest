@@ -907,7 +907,10 @@ node src/engine/colorMode.selfcheck.mjs
 node src/engine/lifecycle.selfcheck.mjs
 node src/engine/lifecycleStage.selfcheck.mjs
 node src/engine/lifecycleTouch.selfcheck.mjs
+node src/engine/lifecycleStillness.selfcheck.mjs
 node src/engine/stillness.selfcheck.mjs
+node src/engine/stillnessInput.selfcheck.mjs
+node src/engine/vacancies.selfcheck.mjs
 node src/engine/trail.selfcheck.mjs
 node src/engine/trailStage.selfcheck.mjs
 node src/gl/trails.selfcheck.mjs
@@ -955,6 +958,7 @@ node src/gl/liveResolve.castTake.selfcheck.mjs
 node src/gl/liveResolve.castDeal.selfcheck.mjs
 node src/gl/liveResolve.lifecycle.selfcheck.mjs
 node src/gl/liveResolve.season.selfcheck.mjs
+node src/gl/liveResolve.stillness.selfcheck.mjs
 node src/gl/liveResolve.lifecycleTouch.selfcheck.mjs
 node src/data/castChapter.selfcheck.mjs
 node src/curator/castRecast.selfcheck.mjs
