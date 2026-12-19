@@ -247,18 +247,20 @@ function b64Pieces(buf) {
   return pieces;
 }
 
-function getAtlas(combos, regionAssets = null) {
+function getAtlas(combos, regionAssets = null, linearMips = false) {
   // #1433: the cache key carries the region-cell demand — the same
   // combos rendered with and without region assignments need different
   // atlases (region cells exist only for assets the contract expands).
+  // #2794: FILM scenes filter mips in linear light — a different chain,
+  // so the flag rides the cache key too.
   const regionKey = regionAssets === null ? '*' : [...regionAssets].sort().join(',');
-  const key = `${regionKey}#${combos
+  const key = `${regionKey}#${linearMips ? 'film#' : ''}${combos
     .map((c) => comboKey(c.asset, c.ink, c.accent))
     .sort()
     .join('|')}`;
   let a = atlasCache.get(key);
   if (!a) {
-    a = bakeAtlas(combos, { regionAssets });
+    a = bakeAtlas(combos, { regionAssets, linearMips });
     atlasCache.set(key, a);
   }
   return a;
@@ -293,7 +295,7 @@ export function buildRenderPayload(
       for (const id of contract.fieldBody.vocab) combos.push({ asset: id, ink: contract.world.ink, accent: fbInk });
     }
   }
-  const atlas = getAtlas(combos, regionAssetsFor(contract));
+  const atlas = getAtlas(combos, regionAssetsFor(contract), !!contract.film);
   const cells = {};
   for (const [k, v] of atlas.cells)
     cells[k] = { u0: v.u0, v0: v.v0, u1: v.u1, v1: v.v1, ...(v.geo ? { geo: v.geo } : {}) }; // #1433: region geometry rides through
@@ -386,7 +388,11 @@ export async function renderAccumViaGL(
   }
   const regionAssets = new Set();
   for (const contract of frameContracts) for (const id of regionAssetsFor(contract)) regionAssets.add(id);
-  const atlas = getAtlas(combos, regionAssets);
+  const atlas = getAtlas(
+    combos,
+    regionAssets,
+    frameContracts.some((c) => !!c.film),
+  );
   const cells = {};
   for (const [k, v] of atlas.cells)
     cells[k] = { u0: v.u0, v0: v.v0, u1: v.u1, v1: v.v1, ...(v.geo ? { geo: v.geo } : {}) }; // #1433: region geometry rides through

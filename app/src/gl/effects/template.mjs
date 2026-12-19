@@ -93,6 +93,14 @@ export function validateDescriptor(kind, descriptor) {
   ) {
     fail('inert must name one of the params');
   }
+  // #2794 FILM — an effect whose math is defined on sRGB-encoded values
+  // (a threshold, a table, a double conversion) declares `film: true`
+  // and receives `u_film` (1 = the chain buffer holds linear light), so
+  // it can convert around its own op. Effects that are space-neutral or
+  // already linear do not declare it and never see the uniform.
+  if (descriptor.film !== undefined && typeof descriptor.film !== 'boolean') {
+    fail('film must be a boolean');
+  }
   const params = descriptor.params ?? {};
   if (!isRecord(params)) fail('params must be an object');
   for (const [name, p] of Object.entries(params)) {
@@ -141,6 +149,7 @@ export function validateDescriptor(kind, descriptor) {
     animated: !!descriptor.animated,
     ...(descriptor.glow ? { glow: Object.freeze({ div: descriptor.glow.div }) } : {}),
     ...(descriptor.inert ? { inert: descriptor.inert } : {}),
+    ...(descriptor.film ? { film: true } : {}),
     params: Object.freeze({ ...params }),
   });
 }
@@ -220,6 +229,7 @@ export function uniformDecls(descriptor) {
   };
   if (descriptor.animated) decls.u_time = { kind: 'float' };
   if (descriptor.glow) decls.u_glow = { kind: 'sampler', unit: 1 };
+  if (descriptor.film) decls.u_film = { kind: 'float' };
   for (const [name, p] of Object.entries(descriptor.params)) {
     decls[`u_${name}`] = { kind: PARAM_GLTYPES[p.type] };
   }
@@ -227,7 +237,7 @@ export function uniformDecls(descriptor) {
 }
 
 /** Uniform names the runner uploads for one step: `{ u_tex, u_res, u_time?, u_<param> }`. */
-export function uploadUniformsFor(descriptor, { readTex, width, height, time, params, glowTex }) {
+export function uploadUniformsFor(descriptor, { readTex, width, height, time, params, glowTex, film }) {
   const clean = sanitizeParams(descriptor, params);
   const out = {
     u_tex: readTex,
@@ -235,6 +245,7 @@ export function uploadUniformsFor(descriptor, { readTex, width, height, time, pa
   };
   if (descriptor.animated) out.u_time = time;
   if (descriptor.glow) out.u_glow = glowTex ?? null;
+  if (descriptor.film) out.u_film = film ? 1 : 0;
   for (const [name, p] of Object.entries(descriptor.params)) {
     out[`u_${name}`] = paramToUniform(p, clean[name]);
   }
@@ -275,6 +286,7 @@ function expectedUniformNames(descriptor) {
   const names = new Set(['u_tex', 'u_res']);
   if (descriptor.animated) names.add('u_time');
   if (descriptor.glow) names.add('u_glow');
+  if (descriptor.film) names.add('u_film');
   for (const name of Object.keys(descriptor.params)) names.add(`u_${name}`);
   return names;
 }
@@ -398,6 +410,7 @@ function wireTemplateEffect(bridge, gl, kind, entry) {
         time,
         params: step.params,
         glowTex: glow ? glow.tex : null,
+        film: bridge.film,
       }),
   };
   const passes = [mainPass];
@@ -418,6 +431,7 @@ function wireTemplateEffect(bridge, gl, kind, entry) {
           height: wTarget.h,
           time,
           params: step.params,
+          film: bridge.film,
         });
         delete u.u_glow;
         return u;

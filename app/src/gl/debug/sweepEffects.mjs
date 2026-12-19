@@ -272,6 +272,7 @@ const F = { kind: 'float' };
 const RESOLVE_DECLS = {
   u_src: S(0),
   u_aces: F,
+  u_film: F, // #2794 — sweep runs the FILM-off resolve, as production defaults
   u_exposure: F,
   u_dither: F,
   u_fxaa: F,
@@ -302,6 +303,7 @@ function resolveDef(id, fxaa) {
           lab.render(program, targets.out, locsA, RESOLVE_DECLS, {
             u_src: lab.input.tex,
             u_aces: 1,
+            u_film: 0,
             u_exposure: c.params.exposure ?? 1,
             u_dither: 1 / 255,
             u_fxaa: fxaa,
@@ -332,6 +334,7 @@ const SHADOW_DECLS = {
     u_scene: { kind: 'vec2' },
     u_sun: { kind: 'vec4' },
     u_throw: { kind: 'vec3' },
+    u_film: F, // #2794
   },
   blur: { u_src: S(0), u_step: { kind: 'vec2' } },
   lay: { u_shadow: S(0), u_dst: S(1), u_color: { kind: 'vec3' }, u_strength: F },
@@ -371,6 +374,7 @@ function contactShadowDef() {
             u_scene: [1000, 700],
             u_sun: sun,
             u_throw: [SHADOW_LIFT, SHADOW_MAX_OFFSET, 0],
+            u_film: 0,
           });
           lab.render(built.blur.program, targets.out, built.blur.locs, SHADOW_DECLS.blur, {
             u_src: targets.tmp.tex,
@@ -1043,6 +1047,7 @@ export const SWEEP_EFFECTS = [
         u_chromaTexels: { kind: 'float' },
         u_amount: { kind: 'float' },
         u_tint: { kind: 'vec3' },
+        u_film: { kind: 'float' }, // #2794
       },
       (c, lab, aux) => ({
         u_base: lab.input.tex,
@@ -1053,6 +1058,7 @@ export const SWEEP_EFFECTS = [
         u_chromaTexels: c.params.chromaTexels ?? 1,
         u_amount: c.params.amount ?? 0.55,
         u_tint: [1.0, 0.6, 0.35],
+        u_film: 0,
       }),
       // hdr: amount=1 over a bright input exceeds 1.0 by design (bloom adds light).
       { hdr: true },

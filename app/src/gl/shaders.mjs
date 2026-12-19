@@ -4,6 +4,11 @@
  *
  * Conventions (match the SVG reference path):
  * - All color is premultiplied-alpha sRGB bytes, exactly like resvg output.
+ *   #2794 FILM exception: with the scene's film toggle on, authored
+ *   colour decodes to linear on read (u_film in QUAD_FS/COMPOSITE_FS/
+ *   EFFECT_FS), every 16F target holds premultiplied LINEAR light, CSS
+ *   blend modes convert around the blend, and the resolve encodes to
+ *   sRGB exactly once. Film off is the convention above, byte for byte.
  * - Canvas UV is y-down: (0,0) = top-left of the 1000x700 canvas.
  * - Texture sampling of FBOs flips v (GL textures are y-up).
  */
@@ -355,6 +360,7 @@ uniform vec2 u_sunMat;     // #594 PR2: x = bevel strength (0 = flat per-instanc
 uniform float u_pool;      // #594: 0 = today's sun. Ink in the shadow, paper on the highlight.
 uniform vec2 u_hands;      // y = Open Hand. 0 returns the current sample.
 uniform float u_distHeat;  // #2010 P3: shared with the vertex stage — the heat scales melt and tear, never gates them
+uniform float u_film;      // #2794: 1 = decode palette/atlas colour to linear light. 0 = pre-FILM, byte-identical
 in float v_seed;
 in vec2 v_world;
 in vec4 v_rot;
@@ -458,13 +464,25 @@ void main() {
       t.rgb *= cmix;
     }
   }
+  // #2794 FILM: palette colours arrive as authored sRGB varyings and
+  // decode to linear on read, so the material ramps below interpolate
+  // in linear light. The mask channels (t.r/t.g/t.b) are coverage, not
+  // colour, and stay as sampled — the base grey is coverage-weighted
+  // hardcoded white/black, exact in both spaces. FILM off: ink/accent
+  // are the varyings themselves, byte-identical.
+  vec3 ink = v_ink;
+  vec3 accent = v_accent;
+  if (u_film > 0.5) {
+    ink = kc_srgb2lin(v_ink);
+    accent = kc_srgb2lin(v_accent);
+  }
   if (u_liveTint > 0.5) {
     // Spine D: t.r is premultiplied ink mask, t.g is premultiplied accent mask,
     // t.b is the base grayscale mask (for hardcoded whites/blacks).
     // The asset SVG was baked using pure red (#ff0000) for ink, green (#00ff00) for accent.
     float inkA = max(0.0, t.r - t.b);
     float accA = max(0.0, t.g - t.b);
-    vec3 color = inkA * v_ink + accA * v_accent + vec3(t.b);
+    vec3 color = inkA * ink + accA * accent + vec3(t.b);
     float alpha = t.a;
     // #1548 (Materials M2): the plate ramp re-paints the ink channel —
     // the retired SVG def (plateBody.mjs) as a radial gradient inside
@@ -479,8 +497,8 @@ void main() {
       vec2 pspan = max(v_cell.zw - v_cell.xy, vec2(1e-4));
       vec2 plocal = (suv - v_cell.xy) / pspan;
       float aMul;
-      vec3 inkCol = plateShade(plocal, v_ink, v_accent, v_matP.xyz, aMul);
-      color = inkA * aMul * inkCol + accA * v_accent + vec3(t.b);
+      vec3 inkCol = plateShade(plocal, ink, accent, v_matP.xyz, aMul);
+      color = inkA * aMul * inkCol + accA * accent + vec3(t.b);
       alpha = clamp(t.a - inkA * (1.0 - aMul), 0.0, t.a);
     }
     // #1549 (Materials M3): the wash ramp re-paints the ink channel —
@@ -493,7 +511,7 @@ void main() {
     else if (v_wash > 0.5) {
       vec2 wspan = max(v_cell.zw - v_cell.xy, vec2(1e-4));
       vec2 wlocal = (suv - v_cell.xy) / wspan;
-      color = inkA * washShade(wlocal, v_ink, v_accent, v_matP.xy) + accA * v_accent + vec3(t.b);
+      color = inkA * washShade(wlocal, ink, accent, v_matP.xy) + accA * accent + vec3(t.b);
     }
     // #1549 (Materials M3): the stipple screen re-paints the ink
     // channel — the retired SVG def (stippleBody.mjs) as a dot field
@@ -507,8 +525,8 @@ void main() {
       vec2 sspan = max(v_cell.zw - v_cell.xy, vec2(1e-4));
       vec2 slocal = (suv - v_cell.xy) / sspan;
       float saMul;
-      vec3 inkCol = stippleShade(slocal, v_ink, v_accent, v_matP.x, saMul);
-      color = inkA * saMul * inkCol + accA * v_accent + vec3(t.b);
+      vec3 inkCol = stippleShade(slocal, ink, accent, v_matP.x, saMul);
+      color = inkA * saMul * inkCol + accA * accent + vec3(t.b);
       alpha = clamp(t.a - inkA * (1.0 - saMul), 0.0, t.a);
     }
     o = vec4(color * v_opacity, alpha * v_opacity);
@@ -528,6 +546,9 @@ void main() {
       st.rgb *= cover;
       st.a *= cover;
     }
+    // #2794 FILM: the baked atlas texel carries authored sRGB colour;
+    // decode the straight colour to linear, keep the coverage.
+    if (u_film > 0.5 && st.a > 1e-6) st.rgb = kc_srgb2lin(st.rgb / st.a) * st.a;
     o = vec4(st.rgb * v_opacity, st.a * v_opacity);
   }
   // Phase 2 S4 — the ENGRAVING finish (engine/engraveBody.mjs): body-space
@@ -614,16 +635,22 @@ void main() {
       float strMul = mix(1.0, 1.0 + ${GLASS_STRIATION.amp.toFixed(3)} * strBand * clamp(o.a, 0.0, 1.0), v_glass);
       float wrap = max(diff * 0.65 + 0.35, 0.0) * strMul;
       vec3 lit = vec3(u_ambient) + u_sunLight.rgb * (u_sunLight.a * wrap);
-      o.rgb = min(o.rgb * lit + u_sunLight.rgb * (spec * u_sunLight.a) * o.a, vec3(o.a));
+      o.rgb = o.rgb * lit + u_sunLight.rgb * (spec * u_sunLight.a) * o.a;
+      // #2794: the alpha cap is the encoded pipeline's ceiling. Under
+      // FILM the buffer is linear HDR — specular highlights may pass
+      // alpha and the resolve curve rolls them off. Off: same min().
+      if (u_film < 0.5) o.rgb = min(o.rgb, vec3(o.a));
       if (u_pool > 0.0) {
-        vec3 ink = vec3(0.07, 0.04, 0.03);
-        vec3 paper = vec3(0.94, 0.86, 0.72);
+        vec3 poolInk = u_film > 0.5 ? kc_srgb2lin(vec3(0.07, 0.04, 0.03)) : vec3(0.07, 0.04, 0.03);
+        vec3 paper = u_film > 0.5 ? kc_srgb2lin(vec3(0.94, 0.86, 0.72)) : vec3(0.94, 0.86, 0.72);
         float night = 1.0 - wrap;
-        o.rgb = mix(o.rgb, ink * o.a, u_pool * night * 0.7);
-        o.rgb = min(mix(o.rgb, paper * o.a, u_pool * wrap * spec), vec3(o.a));
+        o.rgb = mix(o.rgb, poolInk * o.a, u_pool * night * 0.7);
+        o.rgb = mix(o.rgb, paper * o.a, u_pool * wrap * spec);
+        if (u_film < 0.5) o.rgb = min(o.rgb, vec3(o.a));
       }
     } else {
-      o.rgb = min(o.rgb * v_light, vec3(o.a));
+      o.rgb = o.rgb * v_light;
+      if (u_film < 0.5) o.rgb = min(o.rgb, vec3(o.a));
     }
   }
 }`;
@@ -962,7 +989,7 @@ void main() {
  * soaked rebuild (velocity-smeared, ground/pigment-absorbed source) by
  * the field's local wetness — see wetSoak.mjs for the recipe + mirror.
  */
-export const COMPOSITE_FS = `#version 300 es
+const COMPOSITE_FS_SRC = `#version 300 es
 precision highp float;
 uniform sampler2D u_src;
 uniform sampler2D u_dst;
@@ -984,6 +1011,8 @@ uniform float u_soakPigOn;      // 1 when the service served pigment (else absor
 uniform float u_soakAmt;        // the served wet amount (WET_REGIMES scale)
 uniform vec3 u_soakGround;      // the frame's ground colour — term (a)'s no-pigment fallback
 uniform vec2 u_soakVelScale;    // scene velocity (±1 at the pack ends) → FBO-UV smear span
+uniform float u_film;           // #2794: 1 = buffers hold linear light; CSS blend converts around the blend
+uniform float u_srcFilm;        // #2794: 1 = u_src still holds encoded bytes (pattern texture) — decode on read
 in vec2 v_cuv;
 out vec4 o;
 
@@ -1068,13 +1097,40 @@ vec3 blendF(vec3 cb, vec3 cs, int m) {
   return cs;                                                            // normal
 }
 
+// #2794 FILM: CSS blend modes are DEFINED on sRGB-encoded values
+// (compositing-1), so under FILM the blend itself converts to sRGB,
+// blends, and converts back — inside this shader only. The
+// source-over recombination around it stays in linear light. HDR
+// straight colours clamp into the blend's [0,1] domain (a highlight
+// above white blends as white; the algebra still carries it).
+// Normal blend is the identity in any space and never converts.
+// FILM off: blendF itself, byte-identical.
+vec3 blendFilm(vec3 cb, vec3 cs, int m) {
+  if (u_film > 0.5 && m != 0) {
+    return kc_srgb2lin(blendF(clamp(kc_lin2srgb(cb), 0.0, 1.0), clamp(kc_lin2srgb(cs), 0.0, 1.0), m));
+  }
+  return blendF(cb, cs, m);
+}
+
+// #2794: a pattern layer's texture is CPU-baked sRGB bytes composited
+// directly; decode its straight colour to linear on read. Quad-rendered
+// sources are already linear under FILM and never set u_srcFilm.
+vec4 decodeSrcFilm(vec4 S) {
+  if (u_srcFilm > 0.5 && S.a > 1e-6) S.rgb = kc_srgb2lin(clamp(S.rgb / S.a, 0.0, 1.0)) * S.a;
+  return S;
+}
+
 void main() {
   vec2 tuv = v_cuv;   // FBO textures share the renderer's y-up memory layout
-  vec4 S = texture(u_src, tuv);
+  vec4 S = decodeSrcFilm(texture(u_src, tuv));
   float matteM = 1.0;   // the matte factor, kept named: the soak re-applies it to its smeared source (#1814)
   if (u_maskOn > 0.5) {
     vec4 M = texture(u_mask, tuv);   // premultiplied mask group texture
-    matteM = u_maskMode == 1 ? sLum(unpre(M.rgb, M.a)) : M.a;
+    // Matte luma is defined on encoded colour; the mask target is
+    // linear under FILM, so encode (clamped) before the weights.
+    matteM = u_maskMode == 1
+      ? sLum(u_film > 0.5 ? kc_lin2srgb(clamp(unpre(M.rgb, M.a), 0.0, 1.0)) : unpre(M.rgb, M.a))
+      : M.a;
     if (u_maskInvert > 0.5) matteM = 1.0 - matteM;
     S.rgb *= matteM; S.a *= matteM;
   }
@@ -1091,10 +1147,12 @@ void main() {
   // straight source color before blending — matches the SVG reference's
   // feColorMatrix type="hueRotate". Branched so hueRotate=0 keeps the
   // pre-#262 code path pixel-identical.
-  if (u_hueOn > 0.5) cs = u_hueMat * cs;
+  // #2794: hueRotate's matrix is sRGB-defined; under FILM it converts
+  // around, like the blend. Off: the pre-#2794 line, byte-identical.
+  if (u_hueOn > 0.5) cs = u_film > 0.5 ? kc_srgb2lin(u_hueMat * kc_lin2srgb(cs)) : u_hueMat * cs;
   vec3 cb = unpre(D.rgb, D.a);
   float as_ = S.a, ab = D.a;
-  vec3 b = blendF(cb, cs, u_blend);
+  vec3 b = blendFilm(cb, cs, u_blend);
   float ao = as_ + ab - as_ * ab;
   vec3 co = ao > 1e-6
     ? (as_ * (1.0 - ab) * cs + as_ * ab * b + (1.0 - as_) * ab * cb) / ao
@@ -1116,17 +1174,17 @@ void main() {
       // sum to 1, so a still field re-samples the source exactly).
       vec2 vel = texture(u_soakVel, fuv).rg * 2.0 - 1.0;
       vec2 d = vec2(vel.x, -vel.y) * u_soakVelScale;
-      vec4 S2 = texture(u_src, tuv) * 0.5 + texture(u_src, tuv - d * 0.5) * 0.3 + texture(u_src, tuv - d) * 0.2;
+      vec4 S2 = decodeSrcFilm(texture(u_src, tuv) * 0.5 + texture(u_src, tuv - d * 0.5) * 0.3 + texture(u_src, tuv - d) * 0.2);
       S2.rgb *= matteM; S2.a *= matteM;
       S2.rgb *= u_opacity; S2.a *= u_opacity;
       vec3 cs2 = unpre(S2.rgb, S2.a);
-      if (u_hueOn > 0.5) cs2 = u_hueMat * cs2;   // the source's own colour property, as on the dry path
+      if (u_hueOn > 0.5) cs2 = u_film > 0.5 ? kc_srgb2lin(u_hueMat * kc_lin2srgb(cs2)) : u_hueMat * cs2;   // the source's own colour property, as on the dry path
       // Term (a) — absorption: the ground drinks the mark's light.
       // Pigment served → its deposited KM reflectance tints the
       // colour; none → the ground colour alone (the issue's fallback).
       vec3 absorb = u_soakPigOn > 0.5 ? texture(u_soakPig, fuv).rgb : u_soakGround;
       cs2 *= absorb;
-      vec3 b2 = blendF(cb, cs2, u_blend);
+      vec3 b2 = blendFilm(cb, cs2, u_blend);
       float ao2 = S2.a + ab - S2.a * ab;
       vec3 co2 = ao2 > 1e-6
         ? (S2.a * (1.0 - ab) * cs2 + S2.a * ab * b2 + (1.0 - S2.a) * ab * cb) / ao2
@@ -1136,19 +1194,24 @@ void main() {
   }
 }`;
 
+// #2794: the kc_ chunks ride along for the FILM convert-arounds above;
+// film off never calls into them.
+export const COMPOSITE_FS = injectCommon(COMPOSITE_FS_SRC);
+
 /**
  * Single-effect fullscreen pass. u_effect selects the effect; u_p carries
  * params. Grain is procedural hash speckle (#744) — no noise texture.
  * Premultiplied in/out; effects that need straight values unpremultiply
  * internally (invert/posterize math verified against resvg probes).
  */
-export const EFFECT_FS = `#version 300 es
+const EFFECT_FS_SRC = `#version 300 es
 precision highp float;
 uniform sampler2D u_src;
 uniform int u_effect;
 uniform vec4 u_p;
 uniform vec4 u_clip;
 uniform float u_clipOn;
+uniform float u_film;   // #2794: 1 = buffer is linear; sRGB-defined ops convert around. 0 = byte-identical
 in vec2 v_cuv;
 out vec4 o;
 
@@ -1165,7 +1228,13 @@ void main() {
   vec4 s = texture(u_src, tuv);
 
   if (u_effect == 0) {                        // invert: out = a - rgb (premultiplied)
-    o = vec4(vec3(s.a) - s.rgb, s.a);
+    if (u_film > 0.5) {
+      // Invert is sRGB-defined (resvg table semantics): convert around.
+      vec3 cs = clamp(kc_lin2srgb(unpre(s.rgb, s.a)), 0.0, 1.0);
+      o = vec4(kc_srgb2lin(vec3(1.0) - cs) * s.a, s.a);
+    } else {
+      o = vec4(vec3(s.a) - s.rgb, s.a);
+    }
   } else if (u_effect == 1) {                 // rgbSplit: original screen-OR alpha
     float dx = u_p.x;                         // canvas-uv units
     vec4 r = texture(u_src, tuv - vec2(dx, 0.0));
@@ -1179,20 +1248,34 @@ void main() {
     float n = fract((h.x + h.y) * h.z);
     float amt = clamp(u_p.y, 0.0, 1.0);
     float k = (n - 0.5) * amt * 0.55 * s.a;  // premul: no speckle where s.a == 0
-    o = vec4(clamp(s.rgb + vec3(k), 0.0, s.a), s.a);
+    if (u_film > 0.5) {
+      // Grain amplitude is authored in encoded steps; apply the speckle
+      // in encoded straight space, then decode back to linear.
+      vec3 cs = clamp(kc_lin2srgb(unpre(s.rgb, s.a)) + vec3((n - 0.5) * amt * 0.55), 0.0, 1.0);
+      o = vec4(kc_srgb2lin(cs) * s.a, s.a);
+    } else {
+      o = vec4(clamp(s.rgb + vec3(k), 0.0, s.a), s.a);
+    }
   } else if (u_effect == 5) {                 // posterize: discrete table in straight space
     float levels = u_p.x;
     vec3 cs = unpre(s.rgb, s.a);
+    // #2794: the table is sRGB-defined; under FILM quantize the encoded
+    // colour, then decode the step back to linear.
+    if (u_film > 0.5) cs = clamp(kc_lin2srgb(cs), 0.0, 1.0);
     vec3 q;
     q.r = min(floor(cs.r * levels), levels - 1.0) / (levels - 1.0);
     q.g = min(floor(cs.g * levels), levels - 1.0) / (levels - 1.0);
     q.b = min(floor(cs.b * levels), levels - 1.0) / (levels - 1.0);
     q = floor(q * 255.0 + 1e-4) / 255.0;     // resvg truncates the table value
+    if (u_film > 0.5) q = kc_srgb2lin(q);
     o = vec4(q * s.a, s.a);
   } else {
     o = s;
   }
 }`;
+
+// #2794: kc_ chunks for the FILM convert-arounds; film off never calls in.
+export const EFFECT_FS = injectCommon(EFFECT_FS_SRC);
 
 /** Final resolve lives in resolveFs.mjs (#532). Re-export so existing imports keep working. */
 export { RESOLVE_FS } from './resolveFs.mjs';

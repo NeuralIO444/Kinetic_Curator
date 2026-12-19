@@ -192,6 +192,12 @@
           "note": "the motion law the take ran under (teamLab TL1.1 #2732, R9: old takes replay as recorded) — an integer law version from engine/motionLaw.mjs; absent means law v0, and a v0 take carries no key. Since TL1.2 (#2733) the live law is v1, so every take recorded live carries motionLaw: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed (a law this build does not know is refused); the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump"
         },
         {
+          "key": "film",
+          "presence": "optional",
+          "source": "gl/performanceFile.mjs",
+          "note": "the render law the take was recorded under (#2794 FILM: linear light + filmic curve) — true when FILM stood at the take’s start; absent means off, and every take before the stamp carries no key. Playback stands the take’s own law up over the live toggle; verification does not consume it and the frame hash never sees it. Never a PERFORMANCE_VERSION bump"
+        },
+        {
           "key": "colorMode",
           "presence": "optional",
           "source": "gl/performanceFile.mjs + engine/colorMode.mjs",

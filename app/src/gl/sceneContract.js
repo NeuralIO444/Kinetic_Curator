@@ -1138,6 +1138,9 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
       const world = sanitizeWorld(doc.world);
       return world ? { world } : {};
     })(),
+    // #2794 FILM — linear light + filmic curve, scene-level like the sun. Key omitted when
+    // off, so an un-filmed contract (and its hash) is exactly what it was before FILM existed.
+    ...(doc.film === true ? { film: true } : {}),
     // #2178 — the ferrofluid's GPU field-body descriptor (engine/dishFluidChannel.mjs): the
     // vocabulary, ink, seed, floor, budget and scale law the renderer seats the fluid's body
     // from, against the density it receives out of band. Key omitted when no fluid runs, so
@@ -1215,6 +1218,9 @@ export function assertSceneContract(scene) {
   if (!Array.isArray(scene.fxWraps)) fail('fxWraps must be an array');
   if (scene.distortHeat !== undefined && !(scene.distortHeat > 0 && scene.distortHeat < 1)) {
     fail('distortHeat, when carried, must be in (0, 1) — full heat carries no key'); // #2010 P3
+  }
+  if (scene.film !== undefined && scene.film !== true) {
+    fail('film, when carried, must be true — off carries no key'); // #2794
   }
   if (scene.world !== undefined) {
     // #2104 — a carried world is a fixed point of its door (the take stamp's rule, step 3):
