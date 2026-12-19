@@ -70,6 +70,7 @@ import { FEEL_PRESETS } from '../data/feels.js';
 import { LIGHT_SLOTS } from '../data/light.js';
 import { WET_STOPS } from '../panels/build/blockStops.mjs';
 import { STAGE_MAPPINGS } from '../panels/pipeline/stageMapping.mjs';
+import { SET_MINUTES } from '../engine/seasons.mjs'; // teamLab TL7.2 (#2750)
 
 export const AGENT_UI_SCHEMA = 'kc-agent-ui/1';
 
@@ -1706,6 +1707,19 @@ export const UI_CONTROLS_3 = Object.freeze([
     reads: R('layoutParams.behave'),
     source: 'panels/layout/ChipRows.jsx',
   }),
+  ctl(
+    'build.season',
+    'build',
+    'SET',
+    'segmented',
+    'How long one set’s season runs, in minutes (0 is off): slow, bounded leans of the standing Look, which itself never changes.',
+    {
+      channel: store('setSeasonMinutes', ['$value']),
+      options: SET_MINUTES,
+      reads: R('seasonMinutes'),
+      source: 'panels/layout/SeasonDial.jsx',
+    },
+  ),
 
   // swarm physics
   lpRow('particles', 'PARTICLES', 'particleCount', 'How many particles the swarm modes carry.', {
@@ -1723,6 +1737,18 @@ export const UI_CONTROLS_3 = Object.freeze([
     stops: Object.freeze([0, 1, 2.5, 5]),
     range: rng(0, 5, 0.1),
     source: 'panels/layout/SwarmSliders.jsx',
+  }),
+  lpRow('obstacle', 'OBSTACLE', 'obstacle', 'Turns the pointer from a pull into a rock the swarm parts round.', {
+    stops: Object.freeze([0, 0.25, 0.55, 1]),
+    range: rng(0, 1, 0.05),
+    source: 'panels/layout/SwarmSliders.jsx',
+    note: 'Absent from layoutParams at 0.',
+  }),
+  lpRow('obstacle-radius', 'RADIUS', 'obstacleRadius', 'How far round the pointer the swarm parts.', {
+    stops: Object.freeze([120, 160, 200, 280]),
+    range: rng(40, 300, 5),
+    source: 'panels/layout/SwarmSliders.jsx',
+    note: 'Absent from layoutParams at 120. Does nothing while OBSTACLE is 0.',
   }),
   lpRow('damping', 'DAMPING', 'damping', 'How much the swarm’s motion damps (higher stops = less damping).', {
     stops: Object.freeze([0.95, 0.93, 0.89, 0.83]),
@@ -3159,6 +3185,12 @@ export const UI_CONTROLS_6 = Object.freeze([
     stress: 'probe',
     note: 'A readout: it changes no state; loading a report file is the entry beside it.',
     source: 'panels/DevPanel.jsx',
+  }),
+  ctl('dev.season', 'dev', 'SEASON (readout)', 'readout', 'The set’s season: its phase and its four leans.', {
+    stress: 'probe',
+    reads: R('module:engine/seasonArc.mjs#standingSeason'),
+    note: 'A readout: it changes no state. The dial is build.season.',
+    source: 'panels/SeasonDevPanel.jsx',
   }),
   ctl('dev.taste', 'dev', 'TASTE (readout)', 'readout', 'The taste readout: the standing voice’s recent calls.', {
     stress: 'probe',

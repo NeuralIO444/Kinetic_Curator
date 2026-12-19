@@ -7,12 +7,22 @@
 import { TOUCH_SOURCES } from './dishLifePhase.mjs';
 
 let pending = null;
+let count = 0; // TL8.1 (#2755): touches so far, for a second reader that must not take the slot from DISH LIFE
 
 /** A touch happened. Unknown sources are ignored. Cheap: safe to call from a pointermove. */
 export function noteTouch(source = 'pointer', level = 1) {
   if (!TOUCH_SOURCES.includes(source)) return false;
+  if (source !== 'audio') count += 1;
   pending = { source, level: Number.isFinite(Number(level)) ? Number(level) : 1 };
   return true;
+}
+
+/**
+ * How many times the performer has touched the instrument (the room's audio is not the performer). A reader compares it with last
+ * frame's: consuming or clearing the slot never changes it.
+ */
+export function touchCount() {
+  return count;
 }
 
 /** Take the pending touch (or null) and clear it. Called once per frame by the loop. */

@@ -13,6 +13,8 @@ import {
   sceneRuntimeResets,
   pushSceneUndo,
 } from '../sceneApply.js'; // #2322 — the scene half of a document, shared with recipes and undo
+import { SET_MINUTES, sanitizeSet } from '../../engine/seasons.mjs'; // teamLab TL7.2 (#2750)
+import { restartSeason } from '../../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750)
 import { assetStyle } from '../../data/assetStyle.js'; // #2339 — PAINT: a body's Canon style
 import {
   sanitizeOverlay,
@@ -520,6 +522,14 @@ export const createGlobalSlice = (set, get) => ({
       const next = typeof on === 'boolean' ? on : state.lifecycle !== true;
       if (next === (state.lifecycle === true)) return {};
       return { ...pushSceneUndo(state), lifecycle: next };
+    }),
+  // teamLab TL7.2 (#2750) — the SET dial: how long a set's season runs, in minutes; 0 = off (the default: no season, every frame as
+  // before). Scene class: one undo step; a value that is not one of the dial's stops is ignored. The arc itself: engine/seasonArc.mjs.
+  seasonMinutes: 0,
+  setSeasonMinutes: (minutes) =>
+    set((state) => {
+      if (!SET_MINUTES.includes(minutes) || minutes === sanitizeSet(state.seasonMinutes)) return {};
+      return { ...pushSceneUndo(state), seasonMinutes: minutes };
     }),
   castOn: false, // Casting C1 (#2596) — the CAST gate: on, the cast is placed (C2+); default off = every roll, take and placement as before. Scene class, so it rides a recipe
   // One undo step (a scene entry, like every scene edit); flipping to the value it already has is a no-op. No argument = toggle; anything but a boolean is ignored.
@@ -1753,6 +1763,7 @@ export const createGlobalSlice = (set, get) => ({
     // its books, and knows the table change arriving with this set is the document's — a load is hooked as an
     // action, never inferred from a diff of the table.
     emit(Events.PROJECT_LOADED);
+    restartSeason(); // teamLab TL7.2 (#2750) — the dial is saved, the place in the set is not
     set((state) => {
       // #2322 — a document load is the rig half + the scene half + the resets. The scene half lives in
       // state/sceneApply.js so a recipe (applyScene) and undo read the very same sanitizers.

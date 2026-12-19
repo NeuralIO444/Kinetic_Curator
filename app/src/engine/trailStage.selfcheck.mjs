@@ -151,4 +151,15 @@ ok('A: a SLOW mover (a tenth of a pixel a frame) still enters the record; a mark
   assert.equal(st.record.has('L|stand'), false);
 });
 
+ok(
+  "TL4.3: an item's `sig` is stamped on its ring and rides on its line; items without one publish lines exactly as before",
+  () => {
+    const st = createTrailStage();
+    run(st, 40, (f) => [item('s', f * 8, 0, { sig: 12345 }), item('n', f * 8, 40)]);
+    const lines = st.lines('L');
+    assert.equal(lines.find((l) => l.key === 's').sig, 12345);
+    assert.ok(!('sig' in lines.find((l) => l.key === 'n')), 'no signature: the line has no sig key');
+  },
+);
+
 console.log(`trailStage selfcheck: ${n} passed`);

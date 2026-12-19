@@ -125,6 +125,8 @@
       "layoutParams.mirror",
       "layoutParams.mode",
       "layoutParams.noiseSpeed",
+      "layoutParams.obstacle",
+      "layoutParams.obstacleRadius",
       "layoutParams.overlap",
       "layoutParams.particleCount",
       "layoutParams.phylloDivergence",
@@ -174,6 +176,7 @@
       "module:curator/castTasteLive.js#getCastBase",
       "module:curator/castTasteLive.js#getCastMarks",
       "module:curator/taste.js#getActivePersonaId",
+      "module:engine/seasonArc.mjs#standingSeason",
       "module:personas/tuning.mjs#tuningValue",
       "morphDurationMs",
       "morphEvolve",
@@ -194,6 +197,7 @@
       "queueSource",
       "running",
       "search",
+      "seasonMinutes",
       "seed",
       "seedOffsets",
       "selectedFxLayerId",
@@ -339,9 +343,12 @@
       "build.dish-tempo",
       "build.motion",
       "build.behave",
+      "build.season",
       "build.particles",
       "build.cohesion",
       "build.gravity",
+      "build.obstacle",
+      "build.obstacle-radius",
       "build.damping",
       "build.noise-speed",
       "build.accum",
@@ -526,7 +533,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 102
+        "controls": 105
       },
       {
         "id": "play",
@@ -556,7 +563,7 @@
         "id": "dev",
         "label": "DEV tools",
         "where": "the DEV tab family: X-RAY, GOV TUNE, SHADER LAB, BIOLOGY, UNITS, KERNEL, MIND, CENSUS, TASTE, SHELF, MEGAMIND, PERSONA TUNE, HEADS",
-        "controls": 25
+        "controls": 26
       },
       {
         "id": "wetlab",
@@ -2435,6 +2442,19 @@
         "source": "panels/layout/ChipRows.jsx"
       },
       {
+        "id": "build.season",
+        "panel": "build",
+        "label": "SET",
+        "kind": "segmented",
+        "does": "How long one set’s season runs, in minutes (0 is off): slow, bounded leans of the standing Look, which itself never changes.",
+        "stress": "walk",
+        "channelKind": "store",
+        "reads": [
+          "seasonMinutes"
+        ],
+        "source": "panels/layout/SeasonDial.jsx"
+      },
+      {
         "id": "build.particles",
         "panel": "build",
         "label": "PARTICLES",
@@ -2472,6 +2492,34 @@
         "reads": [
           "layoutParams.gravityWells"
         ],
+        "source": "panels/layout/SwarmSliders.jsx"
+      },
+      {
+        "id": "build.obstacle",
+        "panel": "build",
+        "label": "OBSTACLE",
+        "kind": "segmented",
+        "does": "Turns the pointer from a pull into a rock the swarm parts round.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.obstacle"
+        ],
+        "note": "Absent from layoutParams at 0.",
+        "source": "panels/layout/SwarmSliders.jsx"
+      },
+      {
+        "id": "build.obstacle-radius",
+        "panel": "build",
+        "label": "RADIUS",
+        "kind": "segmented",
+        "does": "How far round the pointer the swarm parts.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.obstacleRadius"
+        ],
+        "note": "Absent from layoutParams at 120. Does nothing while OBSTACLE is 0.",
         "source": "panels/layout/SwarmSliders.jsx"
       },
       {
@@ -4553,6 +4601,20 @@
         "source": "panels/DevPanel.jsx"
       },
       {
+        "id": "dev.season",
+        "panel": "dev",
+        "label": "SEASON (readout)",
+        "kind": "readout",
+        "does": "The set’s season: its phase and its four leans.",
+        "stress": "probe",
+        "channelKind": null,
+        "reads": [
+          "module:engine/seasonArc.mjs#standingSeason"
+        ],
+        "note": "A readout: it changes no state. The dial is build.season.",
+        "source": "panels/SeasonDevPanel.jsx"
+      },
+      {
         "id": "dev.taste",
         "panel": "dev",
         "label": "TASTE (readout)",
@@ -6221,6 +6283,19 @@
       }
     },
     {
+      "id": "build.season",
+      "source": "panels/layout/SeasonDial.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "seasonMinutes": {
+            "description": "the live value at seasonMinutes"
+          }
+        }
+      }
+    },
+    {
       "id": "build.particles",
       "source": "panels/layout/SwarmSliders.jsx",
       "output": {
@@ -6255,6 +6330,32 @@
         "properties": {
           "layoutParams.gravityWells": {
             "description": "the live value at layoutParams.gravityWells"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.obstacle",
+      "source": "panels/layout/SwarmSliders.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.obstacle": {
+            "description": "the live value at layoutParams.obstacle"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.obstacle-radius",
+      "source": "panels/layout/SwarmSliders.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.obstacleRadius": {
+            "description": "the live value at layoutParams.obstacleRadius"
           }
         }
       }
@@ -7787,6 +7888,19 @@
       }
     },
     {
+      "id": "dev.season",
+      "source": "panels/SeasonDevPanel.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "module:engine/seasonArc.mjs#standingSeason": {
+            "description": "the live value at module:engine/seasonArc.mjs#standingSeason"
+          }
+        }
+      }
+    },
+    {
       "id": "dev.personatune-leaf",
       "source": "panels/PersonaTunePanel.jsx",
       "output": {
@@ -8244,6 +8358,12 @@
           "layoutParams.noiseSpeed": {
             "description": "the live value at layoutParams.noiseSpeed"
           },
+          "layoutParams.obstacle": {
+            "description": "the live value at layoutParams.obstacle"
+          },
+          "layoutParams.obstacleRadius": {
+            "description": "the live value at layoutParams.obstacleRadius"
+          },
           "layoutParams.overlap": {
             "description": "the live value at layoutParams.overlap"
           },
@@ -8391,6 +8511,9 @@
           "module:curator/taste.js#getActivePersonaId": {
             "description": "the live value at module:curator/taste.js#getActivePersonaId"
           },
+          "module:engine/seasonArc.mjs#standingSeason": {
+            "description": "the live value at module:engine/seasonArc.mjs#standingSeason"
+          },
           "module:personas/tuning.mjs#tuningValue": {
             "description": "the live value at module:personas/tuning.mjs#tuningValue"
           },
@@ -8450,6 +8573,9 @@
           },
           "search": {
             "description": "the live value at search"
+          },
+          "seasonMinutes": {
+            "description": "the live value at seasonMinutes"
           },
           "seed": {
             "description": "the live value at seed"
@@ -17700,6 +17826,78 @@
       "stress": "walk"
     },
     {
+      "id": "build.season",
+      "panel": "build",
+      "kind": "segmented",
+      "description": "How long one set’s season runs, in minutes (0 is off): slow, bounded leans of the standing Look, which itself never changes.",
+      "source": "panels/layout/SeasonDial.jsx",
+      "channel": {
+        "kind": "store",
+        "action": "setSeasonMinutes",
+        "args": [
+          "$value"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "enum": [
+              0,
+              20,
+              40,
+              60,
+              90
+            ],
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
       "id": "build.particles",
       "panel": "build",
       "kind": "segmented",
@@ -17942,6 +18140,170 @@
         "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
       ],
       "stress": "walk"
+    },
+    {
+      "id": "build.obstacle",
+      "panel": "build",
+      "kind": "segmented",
+      "description": "Turns the pointer from a pull into a rock the swarm parts round.",
+      "source": "panels/layout/SwarmSliders.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "obstacle",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "the actuation value, in the units the control's channel emits: a segment stop, or an exact value inside the range (the exact editor)",
+            "anyOf": [
+              {
+                "enum": [
+                  0,
+                  0.25,
+                  0.55,
+                  1
+                ]
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            ]
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk",
+      "note": "Absent from layoutParams at 0."
+    },
+    {
+      "id": "build.obstacle-radius",
+      "panel": "build",
+      "kind": "segmented",
+      "description": "How far round the pointer the swarm parts.",
+      "source": "panels/layout/SwarmSliders.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "obstacleRadius",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "the actuation value, in the units the control's channel emits: a segment stop, or an exact value inside the range (the exact editor)",
+            "anyOf": [
+              {
+                "enum": [
+                  120,
+                  160,
+                  200,
+                  280
+                ]
+              },
+              {
+                "type": "number",
+                "minimum": 40,
+                "maximum": 300
+              }
+            ]
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk",
+      "note": "Absent from layoutParams at 120. Does nothing while OBSTACLE is 0."
     },
     {
       "id": "build.damping",

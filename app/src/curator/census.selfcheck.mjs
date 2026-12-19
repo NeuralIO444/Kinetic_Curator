@@ -46,7 +46,7 @@ const {
   CAST_IDS,
 } = await import('./censusReport.mjs');
 const { RESVG_FONT } = await import('../assets/resvgFont.mjs'); // #1970 — the bake raster's pinned font (#1950)
-const { PARAM_SPEC, RANGE_SPEC, DEFAULT_LAYOUT_PARAMS, normalizeLayoutParams } =
+const { PARAM_SPEC, PARAM_REST, RANGE_SPEC, DEFAULT_LAYOUT_PARAMS, normalizeLayoutParams } =
   await import('../data/layout-modes.js');
 const { ASSETS } = await import('../data/assets/index.js');
 const { PALETTES } = await import('../data/palettes.js');
@@ -352,7 +352,11 @@ const jello = jelloMetric();
 // range on both sides. What lands is what the instrument believes.
 {
   const st = useStore.getState();
-  const read = (k) => useStore.getState().layoutParams[k];
+  // teamLab TL6.2 (#2753): OBSTACLE / RADIUS leave no key behind at rest, so an absent one reads as the value its absence means
+  const read = (k) => {
+    const lp = useStore.getState().layoutParams;
+    return Object.hasOwn(lp, k) ? lp[k] : PARAM_REST[k];
+  };
   const clampExp = (spec, v) => {
     const c = Math.min(spec.max, Math.max(spec.min, v));
     return spec.int ? Math.round(c) : c;

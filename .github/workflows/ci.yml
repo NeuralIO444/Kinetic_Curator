@@ -100,6 +100,9 @@ jobs:
       - run: npm run selfcheck
         env:
           SELFCHECK_SHARD: ${{ matrix.shard }}/4
+          # A hang cap, far above the slowest suite (stillBakeWait, ~25-35 min): a wedged suite is killed and named
+          # instead of burning the 6-h job limit (#2892's CI).
+          SELFCHECK_SUITE_TIMEOUT_S: '3600'
           SELFCHECK_TIMINGS_OUT: ${{ runner.temp }}/selfcheck-timings-${{ matrix.shard }}.json
       # Measured seconds per suite, for refreshing app/selfcheck.timings.json (scripts/mergeSelfcheckTimings.mjs).
       - uses: actions/upload-artifact@v4

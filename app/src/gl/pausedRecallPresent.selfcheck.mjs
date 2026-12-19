@@ -269,8 +269,15 @@ if (!skipped) {
   // count that stops advancing entirely for HANG_MS fails as a hang.
   const FRAME_BUDGET = 2400;
   const HANG_MS = 120000;
-  const waitScene = async (kind, { maintainSceneA = false } = {}) => {
+  // #2889: `maintain` generalises maintainSceneA to any scene. A boot hydration that lands after a ONE-SHOT set
+  // overwrites the palette, and the wait then parks on a third palette that is neither scene (measured on #2874's CI:
+  // luminance 104.6 and 110.6 for 2,400 presented frames, never the light scene). Scene B and B2 now hold their set the
+  // same way scene A always has; every re-apply is counted and logged, so an overwrite stays visible, never silent.
+  let reapplied = 0;
+  const waitScene = async (kind, { maintainSceneA = false, maintain = null } = {}) => {
+    if (maintainSceneA) maintain = { paletteId: 'hydra', paletteMixSeconds: 0 };
     let startN = null;
+    let reappliedHere = 0; // a late hydration is ONE overwrite; a store that keeps drifting off the set is a defect
     let lastN = -1;
     let lastAdvance = Date.now();
     let lastLum = null;
@@ -281,15 +288,26 @@ if (!skipped) {
       // boot hydration landing between polls is corrected on this very
       // read, and one inside the turn is impossible (single-threaded) —
       // the #2542 pattern.
-      const g = maintainSceneA
-        ? await page.evaluate(() => {
+      const g = maintain
+        ? await page.evaluate((want) => {
             const s = window.__kcStore.getState();
-            if (s.paletteId !== 'hydra' || s.paletteMixSeconds !== 0) {
-              window.__kcStore.setState({ paletteId: 'hydra', paletteMixSeconds: 0 });
-            }
-            return window.__kcPresentedGrid(8);
-          })
+            const drift = Object.keys(want).some((k) => s[k] !== want[k]);
+            if (drift) window.__kcStore.setState(want);
+            const out = window.__kcPresentedGrid(8);
+            return out ? { ...out, reapplied: drift } : out;
+          }, maintain)
         : await grid();
+      if (g && g.reapplied) {
+        reapplied++;
+        reappliedHere++;
+        assert.ok(
+          reappliedHere <= 3,
+          `the ${kind} scene's set was overwritten ${reappliedHere} times in one wait — something keeps writing the store, not a one-off late hydration`,
+        );
+        console.log(
+          `    [note] ${kind} scene: the store drifted off the set (a late hydration) — re-applied (${reapplied})`,
+        );
+      }
       const now = Date.now();
       if (g) {
         if (startN === null) startN = g.n;
@@ -455,11 +473,9 @@ if (!skipped) {
     });
 
     // — Scene B: a different seed and the light palette, presented live.
-    await page.evaluate(({ seed, paletteId }) => window.__kcStore.setState({ seed, paletteId }), {
-      seed: sA.seed + 12345,
-      paletteId: 'transit',
-    });
-    const gB = await waitScene('light');
+    const sceneB = { seed: sA.seed + 12345, paletteId: 'transit', paletteMixSeconds: 0 };
+    await page.evaluate((want) => window.__kcStore.setState(want), sceneB);
+    const gB = await waitScene('light', { maintain: sceneB });
     const sB = await store();
     ok('scene B is a visibly different stage from A (the pin can tell them apart)', () => {
       assert.ok(dist(gA.grid, gB.grid) > 20, `A/B grid distance ${dist(gA.grid, gB.grid).toFixed(1)} too small`);
@@ -598,11 +614,9 @@ if (!skipped) {
       const favs = window.__kcStore.getState().favorites || [];
       return { favorite: favs[favs.length - 1], index: favs.length - 1 };
     });
-    await page.evaluate(({ seed, paletteId }) => window.__kcStore.setState({ seed, paletteId }), {
-      seed: sA.seed + 54321,
-      paletteId: 'transit',
-    });
-    const gB2 = await waitScene('light'); // scene B2 accumulates
+    const sceneB2 = { seed: sA.seed + 54321, paletteId: 'transit', paletteMixSeconds: 0 };
+    await page.evaluate((want) => window.__kcStore.setState(want), sceneB2);
+    const gB2 = await waitScene('light', { maintain: sceneB2 }); // scene B2 accumulates
     const sB2 = await store();
     const fr = await page.evaluate(() => window.__KC_UI__.act('directors.accum-freeze', true));
     assert.equal(fr.ok, true, 'FREEZE act failed');

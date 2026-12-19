@@ -80,12 +80,13 @@ export function paramDiff(before, after) {
 
 /**
  * LOOK pass. Returns { layoutParams, enabledAssets, lookId, coherent }.
+ * `dealLean` weighs the pool by record (the season's content lean, engine/seasonArc.mjs); a curated set is dealt whole, so it never leans.
  * Moves: composition + the look's structural params (never motion — that is the voice's axis) and the asset pool.
  */
 export function lookPass(
   state,
   rng,
-  { looks = COMPOSITION_PRESETS, records, pool: poolKind = 'library', sets = [], kitContext } = {},
+  { looks = COMPOSITION_PRESETS, records, pool: poolKind = 'library', sets = [], kitContext, dealLean = null } = {},
 ) {
   const lp = state.layoutParams || {};
   const locked = state.lockedParams || {};
@@ -122,6 +123,7 @@ export function lookPass(
           // #1944 — the artist's standing triad wins; otherwise the Look's own kits; otherwise today's deal
           kits: Array.isArray(state.kitTriad) && state.kitTriad.length ? state.kitTriad : look && look.kits,
           kitContext,
+          lean: dealLean, // teamLab TL7.2 (#2750): the season's content lean; null = the deal as before
         });
   // #2108 — the CONSTRUCTS gate: on, the style in play's house constructs lead the pool (engine/constructLead.js).
   // Off, this is skipped and the deal is exactly as it was.
