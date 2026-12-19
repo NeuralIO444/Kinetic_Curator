@@ -145,7 +145,7 @@ export function buildUnlockTree(input = {}) {
   const modes = [
     gate(
       'gate-swarm-family',
-      'PARTICLES · GRAVITY · BREATH',
+      'PARTICLES · GRAVITY · OBSTACLE · RADIUS · BREATH',
       isSwarm || isHype,
       'Live in this mode.',
       'Lights in the swarm modes (swarm, murmuration) and hype.',

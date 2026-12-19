@@ -471,6 +471,10 @@ export const PARAM_SPEC = {
   particleCount: { min: 10, max: 500, int: true },
   swarmCohesion: { min: 0, max: 5.0 },
   gravityWells: { min: 0, max: 5.0 },
+  // teamLab TL6.2 (#2753): OBSTACLE blends the pointer's pull (0 = off, today's attractor) into a rock the swarm parts round (1);
+  // obstacleRadius is its reach. NO DEFAULT (the trails precedent), and dropped again at rest: see PARAM_REST.
+  obstacle: { min: 0, max: 1 },
+  obstacleRadius: { min: 40, max: 300 },
   damping: { min: 0.8, max: 0.99 },
   body: { min: 1, max: 7, int: true },
   flap: { min: 0, max: 1 },
@@ -652,6 +656,9 @@ export const PARAM_STOPS = {
   // the shipped default sits at HIGH.
   swarmCohesion: { stops: [0, 0.2, 0.4, 0.6] },
   gravityWells: { stops: [0, 1, 2.5, 5] },
+  obstacle: { stops: [0, 0.25, 0.55, 1] },
+  // Identity class: the shipped reach is the neutral; the stops run wider. The editor goes down to 40.
+  obstacleRadius: { stops: [120, 160, 200, 280], identity: true },
   // Identity class (Phase 0 names damping explicitly): OFF is the tuned
   // neutral 0.95, and LOW→HIGH runs toward MORE friction — lower numbers,
   // per rule 4. The stops descend on purpose; do not "fix" the order.
@@ -749,6 +756,12 @@ export const RANGE_HARD = {
   rotate: { min: -720, max: 720 },
   alpha: { min: 0, max: 100 },
 };
+
+/**
+ * teamLab TL6.2 (#2753) — what an absent OBSTACLE / RADIUS means. A value at rest is dropped on normalize, so a project or a
+ * recorded input with the dials at rest has the same shape as one that never had them.
+ */
+export const PARAM_REST = Object.freeze({ obstacle: 0, obstacleRadius: 120 });
 
 const RANGE_KEYS = Object.keys(RANGE_SPEC);
 const BOOL_KEYS = ['bleed', 'overlap', 'accumulation', 'glass', 'dish', 'ecology']; // #268: recolor removed; #1202: mirror is a 4-state enum now; #1409: dish is the per-Look cross-strata switch; #1416: ecology is the per-Look dish population mode
@@ -947,7 +960,7 @@ export function normalizeLayoutParams(partial) {
     if (!Object.hasOwn(DEFAULT_LAYOUT_PARAMS, key)) {
       if (!Object.hasOwn(next, key)) continue;
       const v = clampNum(next[key], spec, undefined);
-      if (v === undefined) delete next[key];
+      if (v === undefined || v === PARAM_REST[key]) delete next[key];
       else next[key] = v;
       continue;
     }
