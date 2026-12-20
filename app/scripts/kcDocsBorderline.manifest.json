@@ -485,6 +485,10 @@
             "title": "Unified style database — research + audit (2026-11-09)"
           },
           {
+            "file": "docs/design/weave-spec.md",
+            "title": "WEAVE: the stage's draw order, and the depth weave (spec)"
+          },
+          {
             "file": "docs/design/wet-lab-plan.md",
             "title": "Phase 3 plan: wet lab and hierarchy (#1355, #1206)"
           },
@@ -505,7 +509,7 @@
             "title": "DESIGN (deferred) — Worker-thread kernel"
           }
         ],
-        "docCount": 57,
+        "docCount": 58,
         "subdirectoryFiles": [
           "docs/design/assets-rebuild/score-complex.json"
         ],

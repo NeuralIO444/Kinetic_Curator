@@ -263,6 +263,8 @@ const FIELD_NOTES = {
   film: 'the render law the take was recorded under (#2794 FILM: linear light + filmic curve) — true when FILM stood at the take’s start; absent means off, and every take before the stamp carries no key. Playback stands the take’s own law up over the live toggle; verification does not consume it and the frame hash never sees it. Never a PERFORMANCE_VERSION bump',
   dither:
     "the dither the take was recorded under (#2795: the resolve's STBN blue-noise TPDF vs the 4×4 Bayer) — 'stbn' when the STBN mask stood at the take's start; absent means 'bayer', and every take before the stamp carries no key. Playback stands the take's own dither up over the live setting, so a replay resolves with the same mask family (the slice follows the played frame); verification does not consume it and the frame hash never sees it. Never a PERFORMANCE_VERSION bump",
+  colorMode:
+    "the colour mode the take was played in (teamLab TL5.2 #2747; WAVE is WASH) — 'WASH' or 'INJECT', stamped at the take's start; absent means FADE, the default, and a FADE take carries no key. A note, like the world: verification does not consume it and the frame hash never sees it. Replay applying the stamp is the one-writer liveLoop slice (see docs/staging/agent2-2747-wash-ripple.md).",
   motionLaw:
     'the motion law the take ran under (teamLab TL1.1 #2732, R9: old takes replay as recorded) — an integer law version from engine/motionLaw.mjs; absent means law v0, and a v0 take carries no key. Since TL1.2 (#2733) the live law is v1, so every take recorded live carries motionLaw: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed (a law this build does not know is refused); the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
 };
@@ -271,6 +273,7 @@ const FIELD_SOURCES = {
   simLaw: 'gl/performanceFile.mjs + engine/kernel/simBackends.js',
   simBackends: 'gl/performanceFile.mjs + engine/kernel/simBackends.js',
   motionLaw: 'gl/performanceFile.mjs + engine/motionLaw.mjs',
+  colorMode: 'gl/performanceFile.mjs + engine/colorMode.mjs',
 };
 
 /** One synthetic frame through the recorder — the file's own code stating its key set. */
@@ -292,8 +295,23 @@ function coreFields() {
   const filmKeys = finishKeys({ world: HOUSE_WORLD, motionLaw: MOTION_LAW_VERSION, film: true });
   // #2795 — the dither stamp, derived the same way (an stbn-stamped finish; it lands after film).
   const ditherKeys = finishKeys({ world: HOUSE_WORLD, motionLaw: MOTION_LAW_VERSION, film: true, dither: 'stbn' });
-  const derivedOptional = ditherKeys.filter((k) => !always.includes(k));
+  // teamLab TL5.2 (#2747) — the colour-mode stamp, derived the same way (a WASH-stamped finish).
+  const washKeys = finishKeys({ world: HOUSE_WORLD, motionLaw: MOTION_LAW_VERSION, colorMode: 'WASH' });
+  // Every stamp at once, so the optional keys come out in finish()'s own emission order (#2795 + #2747 merged).
+  const allKeys = finishKeys({
+    world: HOUSE_WORLD,
+    motionLaw: MOTION_LAW_VERSION,
+    film: true,
+    dither: 'stbn',
+    colorMode: 'WASH',
+  });
+  if (![...ditherKeys, ...washKeys].every((k) => allKeys.includes(k)))
+    throw new Error('takeManifest: the all-stamps run lost a key');
+  const derivedOptional = allKeys.filter((k) => !always.includes(k));
   if (!worldKeys.every((k) => lawKeys.includes(k))) throw new Error('takeManifest: the law-stamped run lost a key');
+  if (!lawKeys.every((k) => washKeys.includes(k)))
+    throw new Error('takeManifest: the colour-mode-stamped run lost a key');
+  if (!lawKeys.every((k) => filmKeys.includes(k))) throw new Error('takeManifest: the film-stamped run lost a key');
   // Emission order in finish(): the always keys (inputs last), then initialState, then
   // world. `world` is derived from the world-stamped run; `initialState` is stated in its
   // emission position (see the header note) and pinned by the drift selfcheck's third run.

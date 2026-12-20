@@ -13,6 +13,7 @@
 import { replayInputs } from '../engine/kernel/replay/inputLog.js';
 import { checkPerformance } from './performanceFile.mjs';
 import { checkMotionLawStamp } from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733): a take plays under its own law
+import { checkColorModeStamp } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747): a take plays in its own colour mode
 import { sanitizeWorld } from '../data/world.js'; // #2104: a take's recorded world, stood back up in step 4
 import { checkRouteRecord, routesAt } from './routeRecord.mjs';
 import { checkGestureRecord, frozenAt } from './gestureRecord.mjs';
@@ -95,6 +96,8 @@ export function startPlayback(perf) {
   // for the whole take, never the live stage's leftover setting; the mask slice follows the
   // played frame, so a replay resolves with the same mask the take was recorded with.
   const dither = p.dither === 'stbn' ? 'stbn' : 'bayer';
+  // teamLab TL5.2 (#2747) — the colour mode the take was played in (absent = FADE), the authority while it plays.
+  const colorMode = checkColorModeStamp(p.colorMode);
   active = {
     perf: p,
     frames,
@@ -108,6 +111,7 @@ export function startPlayback(perf) {
     motionLaw,
     film,
     dither,
+    colorMode,
   };
   if (gestures) {
     emit(Events.ACCUM_GESTURE, { action: 'freeze', value: frozenAt(gestures, 0) }, { cause: 'playback' });
@@ -229,5 +233,10 @@ export function overlayScene(state) {
   out.film = active.film; // #2794 — a take plays under its own render law, absent stamp = off
   out.dither = active.dither; // #2795 — a take plays under its own dither, absent stamp = 'bayer'
   if (active.routes) out.audioRoutes = routesAt(active.routes, active.index); // the take's routes, not today's
+  // teamLab TL5.2 (#2747) — the take's colour mode and motion law, not today's: a stamped WASH take washes on replay even
+  // while the live setting is FADE (and an unstamped take plays FADE), and a v0 take washes Euclidean (liveLoop reads
+  // both for the tint machines).
+  out.colorMode = active.colorMode;
+  out.motionLaw = active.motionLaw;
   return out;
 }

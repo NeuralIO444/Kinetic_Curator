@@ -27,6 +27,12 @@
  * colors (the DJ re-base, same as paletteMix), so rapid 1-4 taps converge
  * instead of stacking.
  *
+ * teamLab TL5.2 (#2747) — WAVE is WASH. Under motion law v1 the wavefront is ranked by HOP COUNT along a
+ * nearest-neighbour chain from the item nearest the stage centre (engine/wave.mjs, TL5.1) instead of by
+ * Euclidean distance, so the change travels hop by hop; the three spans read the law's `wash` row. The ranks
+ * are computed ONCE when a wash starts (positions as last shown) and held for its whole length. Law v0
+ * (an explicit `law: 0`) is today's wash, bit for bit; FADE never ranks, so it is byte-identical under any law.
+ *
  * Pure logic, no GL: the live loop (liveLoop.mjs) owns the clock and calls
  * update() once per frame, then applyWash() while a wash runs. Unit-tested
  * in tintWash.selfcheck.mjs.
@@ -55,6 +61,20 @@ const SCHEDULES = {
   FADE: { wave: 0, jitter: FADE_JITTER_SPAN, adopt: FADE_ADOPT_SPAN },
 };
 
+/**
+ * The schedule for a mode under a motion law version (TL5.2). WASH reads the law's `wash` spans (v0 = the constants
+ * above, pinned equal in the selfcheck); FADE is not a law row and never moves. An unknown law reads as v0.
+ */
+export function scheduleFor(mode, lawVersion = 0) {
+  if (mode !== 'WASH') return SCHEDULES[mode] || SCHEDULES.WASH;
+  const w = lawFor(isMotionLawVersion(lawVersion) ? lawVersion : 0).wash;
+  return { wave: w.wave, jitter: w.jitter, adopt: w.adopt };
+}
+
+/** Whether a motion law orders the wash by hop count (law v1) rather than by Euclidean distance (v0). */
+export const washRanksByHop = (lawVersion = 0) =>
+  isMotionLawVersion(lawVersion) && lawFor(lawVersion).wash.rank === 'hop';
+
 // Canvas geometry for the center-out wavefront (scene units, 1000x700).
 const CX = 500;
 const CY = 350;
@@ -77,6 +97,8 @@ export function smootherstep(t) {
 }
 
 import { hexToRgb255Strict, rgb255ToHex } from '../engine/colorHex.mjs';
+import { LIVE_MOTION_LAW, lawFor, isMotionLawVersion } from '../engine/motionLaw.mjs'; // teamLab TL5.2 (#2747): the wash spans + rank law
+import { waveRanks } from '../engine/wave.mjs'; // teamLab TL5.1 (#2746): the hop rank
 
 /** Parse '#rgb' / '#rrggbb' (with or without '#') to [r,g,b] 0..255, else null — canonical: engine/colorHex.mjs (#1682). */
 export const hexToRgb = hexToRgb255Strict;
@@ -112,8 +134,8 @@ export function waveRank(x, y) {
  * When (fraction of the wash) item `gi` starts adopting, from its wavefront
  * rank and its seeded jitter. Same (gi, seed) → same delay, every time.
  */
-export function adoptionDelay(gi, seed, rank, mode = 'WASH') {
-  const sch = SCHEDULES[mode] || SCHEDULES.WASH;
+export function adoptionDelay(gi, seed, rank, mode = 'WASH', lawVersion = 0) {
+  const sch = scheduleFor(mode, lawVersion);
   return rank * sch.wave + hash01(gi, (seed ^ WASH_SALT) | 0) * sch.jitter;
 }
 
@@ -138,6 +160,31 @@ export function colorMap(resolved) {
       out.set(washKey(layer.id, i), { color: it.color, accent: it.accent });
     }
   }
+  return out;
+}
+
+/**
+ * The hop rank of every item in a resolveLayers() result: Map<key, rank 0..1> over the same items, in the same
+ * order, that applyWash walks (FX layers carry no items). One nearest-neighbour chain across ALL layers' items, from
+ * the item nearest the stage centre; the chain itself is never kept (engine/wave.mjs hands back ranks only).
+ * Empty when there is nothing to rank; items not in the map fall back to the Euclidean rank in applyWash.
+ */
+export function hopRankMap(resolved, options = {}) {
+  const keys = [];
+  const pts = [];
+  if (Array.isArray(resolved)) {
+    for (const layer of resolved) {
+      if (!layer || layer.isFx || !Array.isArray(layer.items)) continue;
+      for (let i = 0; i < layer.items.length; i++) {
+        keys.push(washKey(layer.id, i));
+        pts.push({ x: layer.items[i].x, y: layer.items[i].y });
+      }
+    }
+  }
+  const out = new Map();
+  if (!pts.length) return out;
+  const { rank } = waveRanks(pts, options);
+  for (let k = 0; k < keys.length; k++) out.set(keys[k], rank[k]);
   return out;
 }
 
@@ -177,7 +224,9 @@ export function createTintWash() {
   let fromBg = '#000000';
   let lastBg = '#000000'; // displayed bg last frame — the re-base source
 
-  function update({ identity, mode, mixSeconds, now, seed, bg, lastResolved }) {
+  // `law` (TL5.2): the motion law version the wash runs under. Default: the live law — v1 orders WASH by hop count, v0
+  // (an explicit 0, a replay of an old take) is today's Euclidean wash. FADE reads no law row, so it ignores it.
+  function update({ identity, mode, mixSeconds, now, seed, bg, lastResolved, law = LIVE_MOTION_LAW }) {
     const bgNow = typeof bg === 'string' ? bg : '#000000';
     if (!seen) {
       // First sighting: baseline, never wash. (Otherwise the very first
@@ -212,6 +261,12 @@ export function createTintWash() {
         return { washing: false, bg: bgNow };
       }
       active = { startMs: now, durMs, seed: seed >>> 0 || 0, mode };
+      if (mode === 'WASH') {
+        // teamLab TL5.2 (#2747): the law this wash runs under, and — under a hop-rank law — every item's rank, taken once now
+        // from the positions just shown and held for the whole wash (a moving item never re-ranks mid-front).
+        active.law = isMotionLawVersion(law) ? law : 0;
+        if (washRanksByHop(active.law)) active.rankByKey = hopRankMap(lastResolved);
+      }
     }
 
     if (!active) {
@@ -230,6 +285,9 @@ export function createTintWash() {
       t: Math.max(0, t),
       seed: active.seed,
       mode: active.mode,
+      ...(active.mode === 'WASH'
+        ? { law: active.law, ...(active.rankByKey ? { rankByKey: active.rankByKey } : {}) }
+        : {}),
       fromColors,
       bg: lerpHex(fromBg, bgNow, t),
     };
@@ -248,7 +306,7 @@ export function createTintWash() {
  */
 export function applyWash(resolved, ev) {
   const { t, seed, fromColors } = ev;
-  const sch = SCHEDULES[ev.mode] || SCHEDULES.WASH;
+  const sch = scheduleFor(ev.mode, ev.law);
   if (!fromColors || !Array.isArray(resolved)) return;
   let gi = 0;
   for (const layer of resolved) {
@@ -258,7 +316,8 @@ export function applyWash(resolved, ev) {
       const it = items[i];
       const from = fromColors.get(washKey(layer.id, i));
       if (!from) continue;
-      const delay = adoptionDelay(gi, seed, waveRank(it.x, it.y), ev.mode);
+      const held = ev.rankByKey ? ev.rankByKey.get(washKey(layer.id, i)) : undefined;
+      const delay = adoptionDelay(gi, seed, held !== undefined ? held : waveRank(it.x, it.y), ev.mode, ev.law);
       const p = (t - delay) / sch.adopt;
       if (p <= 0) {
         it.color = from.color;

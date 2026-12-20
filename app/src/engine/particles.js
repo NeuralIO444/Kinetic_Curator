@@ -57,6 +57,7 @@ import {
   CURRENT_SPEED,
   ATTRACTOR_DRIFT_SPEED,
 } from './dishCurrents.mjs'; // #1414 — the medium II: currents by mass (call sites below; the law lives in the module)
+import { obstacleFor, pointerForce } from './obstacle.mjs'; // teamLab TL6.2 (#2753)
 import { dishTrailsFor, sampleTrailReadGradient, NO_TRAILS, TRAIL_GAIN } from './dishTrails.mjs'; // #1415 — trails: the stigmergy substrate (call sites below; the law lives in the module)
 import {
   dishEcologyFor,
@@ -125,6 +126,7 @@ registerCostTier('engine/graze-tint', {
 });
 
 export const ATTRACTOR_GAIN = 8;
+const ROCK_OUT = { x: 0, y: 0 };
 const TAU = Math.PI * 2;
 // teamLab TL1.3 (#2734): the turn ceiling (Spine C #389: 600 deg/s, 10 deg/frame at 60 Hz) and the cloud / moth speed
 // ceilings (8.0 / 1.65) moved into the motion law (engine/motionLaw.mjs: turn.degPerSec, speed.cloud, speed.moth). The
@@ -1368,6 +1370,23 @@ export class ParticleSystem {
     const windCurrents = contactRadius > 0 ? dishCurrentsFor(windMul) : NO_CURRENTS;
     const attractorCurrents =
       contactRadius > 0 ? dishCurrentsFor(gravityWells * attractMul * Math.abs(seekMul)) : NO_CURRENTS;
+    const rock = obstacleFor({
+      dial: layoutParams.obstacle,
+      radius: layoutParams.obstacleRadius,
+      seed,
+      step: this._step,
+    });
+    const well =
+      rock.on && attractor
+        ? {
+            x: attractor.x,
+            y: attractor.y,
+            pulls: gravityWells > 0 && attractMul > 0,
+            strength: gravityWells * attractMul * ATTRACTOR_GAIN * seekMul,
+            drift: ATTRACTOR_DRIFT_SPEED * attractorDriftSign(seekMul),
+            currents: attractorCurrents,
+          }
+        : null;
     // #1415 — the trail reading, resolved once per system-step (law in
     // dishTrails.mjs): this stratum's own trail field and the session's
     // total, behind the same gate C1 set (in the dish = contactRadius
@@ -1546,12 +1565,17 @@ export class ParticleSystem {
         fax += o.fx / m;
         fay += o.fy / m;
       }
+      if (well && pointerForce(rock, well, pxi, pyi, VX[i], VY[i], m, VX[i], VY[i], ROCK_OUT)) {
+        fax += ROCK_OUT.x;
+        fay += ROCK_OUT.y;
+      }
       // #454 — defense in depth: the primary fix guards the attractor at
       // its source (useCanvasViewport.js's zero-size-rect case), but a
       // non-finite x/y here would otherwise divide dx/d to NaN below (the
       // speed clamp further down can't bound NaN — every NaN comparison
       // is false) and poison every particle's position permanently.
       if (
+        !rock.on &&
         attractor &&
         Number.isFinite(attractor.x) &&
         Number.isFinite(attractor.y) &&

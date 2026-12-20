@@ -25,6 +25,8 @@ import { DEFAULT_BANK_NAME, sanitizeMidiBanks, sanitizeMidiActiveBank, activeBan
 import { sanitizeCastHand, castHandEmpty } from '../engine/castHand.js'; // Casting C11 (#2606)
 import { sanitizeMathMacros } from '../curator/mathMacros.js';
 import { LIVE_MOTION_LAW, sanitizeMotionLawStamp } from '../engine/motionLaw.mjs'; // teamLab TL1.1 (#2732)
+import { sanitizeColorMode } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747)
+import { sanitizeSet } from '../engine/seasons.mjs'; // teamLab TL7.2 (#2750)
 import {
   sanitizeEnabledAssets,
   sanitizeAssetWeightOverrides,
@@ -228,6 +230,8 @@ export function serializeProject(state) {
   if (state.lifecycle === true) doc.lifecycle = true; // teamLab TL3.2 (#2740) — the LIFECYCLE gate, only when on: an off project serializes as before
   if (state.film === true) doc.film = true; // #2794 FILM — only when on: an off project serializes as before
   if (state.dither === 'stbn') doc.dither = 'stbn'; // #2795 — only when not the default: a 'bayer' project serializes as before
+  if (sanitizeColorMode(state.colorMode) !== 'FADE') doc.colorMode = sanitizeColorMode(state.colorMode); // teamLab TL5.2 (#2747) — WAVE is WASH: the colour mode, only when WASH / INJECT (FADE, the default, is never written)
+  if (sanitizeSet(state.seasonMinutes) !== 0) doc.seasonMinutes = sanitizeSet(state.seasonMinutes); // teamLab TL7.2 (#2750) — the SET dial, only when on: an off project serializes as before
   // teamLab TL1.1 (#2732, R9) — the motion law this build's stage runs, stamped only when it is not v0 (absent = v0):
   // while the stage runs v0, a project serializes exactly as before. A note of the law the document was written
   // under; TL1.1 loads nothing from it (no store field, no behaviour).
@@ -321,6 +325,8 @@ export const DOC_FIELD_CLASS = Object.freeze({
   lifecycle: 'scene', // teamLab TL3.2 (#2740) — the LIFECYCLE gate is a property of the scene (R9: a take replays what the stage ran), so it travels with a recipe
   film: 'scene', // #2794 FILM — how the scene's light is rendered is a property of the scene, so it travels with a recipe
   dither: 'scene', // #2795 — how the scene's resolve dithers is a property of the scene, so it travels with a recipe
+  colorMode: 'scene', // teamLab TL5.2 (#2747) — the colour mode (WAVE is WASH) is a property of the scene, so it travels with a recipe; FADE is the default and is never written
+  seasonMinutes: 'scene', // teamLab TL7.2 (#2750) — the SET dial is a property of the scene (a Choice for Matt: scene vs rig)
   motionLaw: 'scene', // teamLab TL1.1 (#2732) — the law the stage moved under travels with what was on it (Choice for Matt: scene vs rig)
   gaitRecords: 'scene', // #2328 (gait-spec: scene, so share links carry gaits)
   gaitLocks: 'scene', // #2329 follow-up — the user's gait locks travel with the scene (and so with recipes)
@@ -454,6 +460,8 @@ export function parseProject(raw) {
       lifecycle: raw.lifecycle === true, // teamLab TL3.2 (#2740) — the LIFECYCLE gate; absent = off
       film: raw.film === true, // #2794 FILM; absent = off
       dither: raw.dither === 'stbn' ? 'stbn' : 'bayer', // #2795; absent = 'bayer'
+      colorMode: sanitizeColorMode(raw.colorMode), // teamLab TL5.2 (#2747) — the colour mode; absent = FADE
+      seasonMinutes: sanitizeSet(raw.seasonMinutes), // teamLab TL7.2 (#2750) — the SET dial; absent = off
       gaitRecords: sanitizeGaitRecords(raw.gaitRecords), // #2328
       gaitLocks: sanitizeGaitLocks(raw.gaitLocks), // #2329 follow-up — {} when the file has none
       audioRoutes: sanitizeAudioRoutes(raw.audioRoutes), // #790
@@ -530,6 +538,8 @@ export function parseProject(raw) {
     lifecycle: raw.lifecycle === true, // teamLab TL3.2 (#2740) — the LIFECYCLE gate; absent = off
     film: raw.film === true, // #2794 FILM; absent = off
     dither: raw.dither === 'stbn' ? 'stbn' : 'bayer', // #2795; absent = 'bayer'
+    colorMode: sanitizeColorMode(raw.colorMode), // teamLab TL5.2 (#2747) — the colour mode; absent = FADE
+    seasonMinutes: sanitizeSet(raw.seasonMinutes), // teamLab TL7.2 (#2750) — the SET dial; absent = off
     gaitRecords: sanitizeGaitRecords(raw.gaitRecords), // #2328
     gaitLocks: sanitizeGaitLocks(raw.gaitLocks), // #2329 follow-up — {} when the file has none
     audioRoutes: sanitizeAudioRoutes(raw.audioRoutes), // #790

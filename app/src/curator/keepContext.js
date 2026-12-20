@@ -11,6 +11,7 @@
 import { readMeterBandLevels } from '../hooks/audioMeterTap.js';
 import { loisActivity } from './loisActivity.js';
 import { resolvePalette } from '../data/palettes.js';
+import { swatchWarmth } from '../data/swatchWeights.js'; // teamLab TL7.1 (#2749): one warmth formula, shared with the seasons
 
 const clamp01 = (x) => (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0);
 const round2 = (x) => Math.round(clamp01(x) * 100) / 100;
@@ -39,38 +40,6 @@ export function audioEnergyNow() {
   return n > 0 ? round2(sum / n) : null;
 }
 
-function hexToHsl(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
-  if (!m) return null;
-  const n = parseInt(m[1], 16);
-  const r = ((n >> 16) & 255) / 255;
-  const g = ((n >> 8) & 255) / 255;
-  const b = (n & 255) / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  if (max === min) return { h: 0, s: 0, l };
-  const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  let h;
-  if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-  else if (max === g) h = ((b - r) / d + 2) / 6;
-  else h = ((r - g) / d + 4) / 6;
-  return { h: h * 360, s, l };
-}
-
-/**
- * Warmth of one hue, 0..1 (1 = warm). Reds/oranges/yellows/magentas read
- * warm; greens/cyans/blues read cool; achromatic reads neutral.
- */
-function warmthOfHue(h, s) {
-  if (s < 0.15) return 0.5;
-  if (h <= 50 || h >= 340) return 1;
-  if (h >= 150 && h <= 250) return 0;
-  if (h > 50 && h < 150) return 1 - (h - 50) / 100;
-  return (h - 250) / 90;
-}
-
 /**
  * 0..1 palette warmth from the catalog swatches (1 = warm), weighted by the
  * baked swatch weights when present. Unknown ids fall back to the catalog
@@ -90,10 +59,10 @@ export function paletteWarmth(paletteId) {
   let sum = 0;
   let wsum = 0;
   for (let i = 0; i < sw.length; i++) {
-    const hsl = hexToHsl(sw[i]);
-    if (!hsl) continue;
+    const warm = swatchWarmth(sw[i]);
+    if (warm == null) continue;
     const w = weights ? Math.max(0, Number(weights[i]) || 0) : 1;
-    sum += warmthOfHue(hsl.h, hsl.s) * w;
+    sum += warm * w;
     wsum += w;
   }
   return wsum > 0 ? round2(sum / wsum) : null;

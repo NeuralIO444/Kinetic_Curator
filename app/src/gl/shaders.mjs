@@ -14,6 +14,7 @@
  */
 
 import { injectCommon } from './effects/chunks.mjs';
+import { filmFold } from './filmFold.mjs'; // #2794 FILM: the lean (FILM-off) stages
 import { PLATE_GLSL } from '../engine/plateBody.mjs';
 import { WASH_GLSL } from '../engine/washBody.mjs'; // #1549 — material:'wash'
 import { STIPPLE_GLSL } from '../engine/stippleBody.mjs'; // #1549 — material:'stipple'
@@ -679,7 +680,12 @@ export const QUAD_FS = injectCommon(QUAD_FS_SRC);
 // Order matters: the stipple else-if is replaced before the bare stipple test.
 // Every branch listed here is A/B'd pixel-exact against QUAD_FS on the same
 // held frame (src/gl/quadLean.selfcheck.mjs).
-export const QUAD_FEATURES = Object.freeze(['dist', 'hands', 'plate', 'wash', 'stipple', 'eng', 'sun']);
+// #2794 FILM (appended last, so every earlier bit is unchanged): the frame's colour space. FILM's tests are not all
+// `if (…) {` blocks — they are the u_film tests themselves (decode blocks, ternaries, and the off path's alpha caps) —
+// so with the bit clear each `u_film > 0.5` reads `false` and each `u_film < 0.5` reads `true`: exactly what the uniform
+// reads at 0, so the variant is QUAD_FS with u_film = 0, bit for bit, and software GL stops paying for FILM while it is
+// off (every e2e frame: e2e-smoke ran 13.7 min vs main's 7.1 with FILM off before this bit).
+export const QUAD_FEATURES = Object.freeze(['dist', 'hands', 'plate', 'wash', 'stipple', 'eng', 'sun', 'film']);
 export const QUAD_FEATURE_ALL = (1 << QUAD_FEATURES.length) - 1;
 const QUAD_FEATURE_TESTS = Object.freeze({
   dist: ['if (v_dist.y + v_dist.z > 0.0) {'], // melt / tear (a_dist.y, a_dist.z)
@@ -690,11 +696,24 @@ const QUAD_FEATURE_TESTS = Object.freeze({
   eng: ['if (v_engP.x > 1.5) {'], // engraving (a_engP.x)
   sun: ['if (u_sun.w > 0.5) {'], // the sun (u_sun.w)
 });
+// #2794: FILM's token tests — [test, constant it reads with the bit clear, exact count in QUAD_FS].
+export const QUAD_FILM_TESTS = Object.freeze([
+  ['u_film > 0.5', 'false', 4], // ink/accent decode, atlas texel decode, pool ink, pool paper
+  ['u_film < 0.5', 'true', 3], // the encoded pipeline's alpha caps (lit, pool, plain light)
+]);
 /** QUAD_FS with every branch whose feature bit is clear in `mask` compiled out. */
 export function quadFsVariant(mask) {
   let out = QUAD_FS;
   QUAD_FEATURES.forEach((f, bit) => {
     if (mask & (1 << bit)) return;
+    if (f === 'film') {
+      for (const [test, constant, count] of QUAD_FILM_TESTS) {
+        const got = out.split(test).length - 1;
+        if (got !== count) throw new Error(`[gl] quadFsVariant: "${test}" found ${got}x, expected ${count}x`);
+        out = out.split(test).join(constant);
+      }
+      return;
+    }
     for (const test of QUAD_FEATURE_TESTS[f]) {
       const got = out.split(test).length - 1;
       if (got !== 1) throw new Error(`[gl] quadFsVariant: "${test}" found ${got}x, expected once`);
@@ -1197,6 +1216,19 @@ void main() {
 // #2794: the kc_ chunks ride along for the FILM convert-arounds above;
 // film off never calls into them.
 export const COMPOSITE_FS = injectCommon(COMPOSITE_FS_SRC);
+
+// #2794 FILM — the lean (FILM-off) fragment stages. Software GL (SwiftShader, every CI runner) runs a fragment shader
+// as masked SIMD and pays for every branch body, taken or not (the #2645 note above QUAD_FEATURES), so FILM's u_film
+// tests cost full-screen passes on every frame even with FILM off — e2e-smoke ran 13.7 min against main's 7.1. The
+// renderer draws FILM-off frames with these stages instead: each u_film test read as the constant it reads at u_film
+// = 0, so the compiler drops the FILM bodies and the stage is the full one with u_film = 0, exactly. Each test must be
+// found exactly as many times as listed, or the fold refuses: a FILM edit that moves a test is mirrored here, never
+// silently skipped. FILM-on frames keep the full stage.
+export const COMPOSITE_FILM_TESTS = Object.freeze([
+  ['u_film > 0.5', 'false', 4], // blend convert-around, matte luma encode, hue convert-around (dry + wet)
+  ['u_srcFilm > 0.5', 'false', 1], // pattern-texture decode
+]);
+export const COMPOSITE_FS_LEAN = filmFold(COMPOSITE_FS, COMPOSITE_FILM_TESTS, 'COMPOSITE_FS');
 
 /**
  * Single-effect fullscreen pass. u_effect selects the effect; u_p carries

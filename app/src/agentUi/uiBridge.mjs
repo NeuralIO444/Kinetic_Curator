@@ -31,6 +31,7 @@ import * as tuningModule from '../personas/tuning.mjs';
 import * as biologyPolicy from '../biology/policy.js';
 import * as tasteModule from '../curator/taste.js';
 import * as castTasteLive from '../curator/castTasteLive.js';
+import { standingSeason } from '../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750)
 import * as governorLog from '../gl/governorEventLog.mjs';
 import { captureFavorite } from '../state/slices/davisSlice.js';
 import { nextRoute } from '../data/audioRoutes.js';
@@ -55,6 +56,7 @@ export const MODULE_READS = Object.freeze({
   'curator/taste.js#getActivePersonaId': () => tasteModule.getActivePersonaId(),
   'curator/castTasteLive.js#getCastBase': () => castTasteLive.getCastBase(),
   'curator/castTasteLive.js#getCastMarks': () => castTasteLive.getCastMarks(),
+  'engine/seasonArc.mjs#standingSeason': () => standingSeason(),
   'personas/tuning.mjs#tuningValue': ({ param }) => tuningModule.tuningValue(param),
 });
 

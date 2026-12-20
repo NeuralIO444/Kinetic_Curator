@@ -350,6 +350,8 @@ export function PerformanceButton() {
           world: useStore.getState().world,
           film: useStore.getState().film === true, // #2794 — the take stamps its render law
           dither: useStore.getState().dither === 'stbn' ? 'stbn' : 'bayer', // #2795 — the take stamps its dither
+          // teamLab TL5.2 (#2747) — and with the colour mode standing at its start (WAVE is WASH); FADE stamps nothing.
+          colorMode: useStore.getState().colorMode,
           sections: {
             stress: stressSection,
             formation: formationSection,

@@ -79,9 +79,11 @@ import {
   dealMixedPool,
   dealKitTriad,
   kitDescriptors,
+  leanById,
   poolToEnabled,
 } from '../rollPool.mjs'; // #1767: the full-library deal; #1944: kits
 import { kitsById } from '../../data/kits.js';
+import { seasonDealLean } from '../../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750): the content lean
 import { lookPass, voicePass, curatorPass, ACCUM_KEYS } from '../kineticSweep.mjs'; // #1772: look → voice → curator
 import { shownHeat } from '../../panels/layout/kineticHeat.mjs'; // #2452: the run's standing heat, published by the KINETIC button (the davisSlice keep-bands read the same holder)
 import { scopeDecks, sanitizeScope, CURATED_SETS, SCOPE_CYCLE } from '../kineticScope.mjs'; // #1772: the START pill is the ceiling
@@ -102,6 +104,7 @@ import { loopClock } from '../../gl/loopClock.js';
 import { isTapeFull } from '../tapeBudget.js';
 import { rollPatternLayers } from '../../pattern/patternRoll.js'; // PATTERN is part of the KIN and CURATOR systems
 import { rollMathLayers } from '../../fx/mathRoll.mjs'; // #2709: MATH tracks are dealt too (deal freely, 2026-12-09)
+import { rollTrailsParams } from '../trailRoll.mjs'; // teamLab TL4.4 (#2745): KINETIC may deal the TRAILS amount (never from off)
 import { rollCreatureFamily } from '../../curator/creatureFamilyRoll.mjs'; // #2709: a set creature family may be re-dealt
 import { getDirector } from '../../curator/director.js'; // #1145: the room scales the candidate count
 import { getPhase, PHASE_REFINE } from '../../curator/phase.js'; // #1144: refine mutates around what landed
@@ -190,6 +193,7 @@ function scopedChapterLook(state) {
     sets: d.sets,
     records: d.records,
     kitContext: kitContextFor(state),
+    dealLean: seasonDealLean(walk.chapterId), // teamLab TL7.2 (#2750): never which chapter, only what grows in it
   });
   const visits = {
     ...(state.kineticChapterVisits || {}),
@@ -295,6 +299,7 @@ function runRound(state, r) {
           pool: scopeDeck.poolKind,
           sets: scopeDeck.sets,
           records: scopeDeck.records,
+          dealLean: seasonDealLean(landing.chapterId), // teamLab TL7.2 (#2750)
         })
       : null;
     if (redeal && redeal.lookId && redeal.lookId !== lookId) {
@@ -2289,16 +2294,19 @@ export const createLayoutSlice = (set) => ({
       // and the reason lands in `kitNote`); with no triad this line is exactly as before.
       let kitNote = null;
       const chaosRecords = dealRecordsFor(state);
+      // teamLab TL7.2 (#2750) — a press made while a chapter stands leans its deal toward that chapter's material, by the season; else null
+      const dealLean = seasonDealLean(state.kineticChapterId);
       const triad = kitsById(state.kitTriad, state.kits);
       let chaosIds = null;
       if (triad.length) {
         const deal = dealKitTriad(triad, Math.floor(dieRng() * 0x100000000), {
           records: kitContextFor(state)().descriptors,
+          lean: dealLean && leanById(chaosRecords, dealLean),
         });
         if (deal.ids.length) chaosIds = deal.ids;
         kitNote = deal.notes.length ? kitNoteText(deal.notes, triad) : null;
       }
-      const chaosPool = chaosIds || dealMixedPool(chaosRecords, dieRng).ids;
+      const chaosPool = chaosIds || dealMixedPool(chaosRecords, dieRng, dealLean).ids;
       // #2108 — the CONSTRUCTS gate: on, a pool dealt from the whole library is led by a style's house constructs.
       const enabledAssets = poolToEnabled(state.constructLead ? leadWithConstructs(chaosPool) : chaosPool);
 
@@ -2374,6 +2382,11 @@ export const createLayoutSlice = (set) => ({
         deal.stageBirths ? { ...state, stageBirths: deal.stageBirths } : state,
         deal.enabledAssets || finalEnabled,
       );
+      // teamLab TL4.4 (#2745) — a standing TRAILS amount is re-dealt, on its own stream off this roll's seed (it draws
+      // no die). TRAILS off / locked is returned untouched, so every old roll is byte-identical (state/trailRoll.mjs).
+      const trail = rollTrailsParams(poem.layoutParams, 'chaos', mkRng((seed ^ 0x7a3f1c5d) >>> 0 || 1), {
+        locked: state.lockedParams,
+      });
       return {
         ...undo,
         seed,
@@ -2381,7 +2394,7 @@ export const createLayoutSlice = (set) => ({
         paletteOverrides: null,
         paletteLocks: {},
         paletteChosen: false, // #1365 — the roll picked this palette, not the artist
-        layoutParams: poem.layoutParams,
+        layoutParams: trail.layoutParams,
         poemDeal: poem.poemDeal,
         fieldGateRefusal: poem.fieldGateRefusal,
         fieldReview: poem.fieldReview,
@@ -2557,11 +2570,19 @@ export const createLayoutSlice = (set) => ({
       // a born child's tile stands enabled over the pool that lands (the cut's redeal pool when
       // LOIS spent, else the standing pool this pass holds).
       const birth = landBirth(state, round.enabledAssets ?? state.enabledAssets);
+      // teamLab TL4.4 (#2745) — the costume drifts a standing TRAILS amount a little (state/trailRoll.mjs); off / locked
+      // is returned untouched. The stream is a pure function of (seed, kineticBirthPress): this pass's dice are not drawn.
+      const trail = rollTrailsParams(
+        poem.layoutParams,
+        'weather',
+        mkRng(((state.seed ^ 0x7a3f1c5d) + Math.imul(state.kineticBirthPress + 1, 0x9e3779b9)) >>> 0 || 1),
+        { locked: state.lockedParams },
+      );
       return {
         ...(pat.changed || mat.changed ? pushToUndo(state, true, UNDO_KIND_LAYERS) : pushToUndo(state, true)),
         ...(pat.changed || mat.changed ? { layers: mat.changed ? mat.layers : pat.layers } : {}),
         light,
-        layoutParams: poem.layoutParams,
+        layoutParams: trail.layoutParams,
         poemDeal: poem.poemDeal,
         fieldGateRefusal: poem.fieldGateRefusal,
         fieldReview: poem.fieldReview,

@@ -140,7 +140,7 @@ export const MEASURED_COSTS = {
   // errring up. Tier 2 carries no cost band, so the number is informational. Re-bless on hardware (gpu timer).
   'gl/spectrum-marks': { ms: 0.05, method: 'estimate', draws: 90 },
   // #1868 — added by hand, following the #1482 precedent: beast/trails is a
-  // CPU deposit (beastTrails.writeTrail maps a 72-point foot curve to fading
+  // CPU deposit (the old beastTrails.writeTrail mapped a 72-point foot curve to fading
   // segments), not a GL pass, so the sweep has nothing to draw. Measured
   // directly instead: 0.0034 ms/deposit (node, wall clock, median of
   // 5 x 2000 deposits of the wild-type curve, sandbox CPU, 2026-10-30).
@@ -149,6 +149,8 @@ export const MEASURED_COSTS = {
   // the creature/deposit budget, not the governor's perfTier1 GL-pass cut),
   // so it is exempt from measurement by contract; the row is kept anyway
   // as the honest price on record.
+  // teamLab TL4.3 (#2744): the deposit is now one shared kc-trail/1 record write per walking beast per world step (engine/
+  // cultureBeastRecord.mjs), not a curve -> segments map. The row is NOT re-measured; the 0.0034 ms figure above was the old map.
   'beast/trails': { ms: 0.02, method: 'estimate', draws: 90 },
   // teamLab TL4.2 (#2743) — the TRAILS line pass is a renderer program (not a sweep-lab effect), so `npm run measure-costs`
   // cannot draw it. Hand-committed at its declared 0.15 ms: one instanced draw of <= 3,008 four-vertex quads, no texture, no

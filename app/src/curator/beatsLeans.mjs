@@ -23,6 +23,7 @@ import { PATTERN_KIND_VOCAB } from '../pattern/patternKinds.mjs';
 import { CREATURE_KIND_VOCAB } from '../engine/creatureKinds.mjs';
 import { BEAST_KIND_VOCAB } from '../engine/beastKinds.mjs';
 import { MATH_KIND_VOCAB } from '../fx/mathKinds.mjs';
+import { TRAIL_KIND_VOCAB } from '../engine/trailKinds.mjs';
 import { FX_KIND_VOCAB } from '../fx/fxKinds.mjs';
 
 /** The BEATS moods (the vibes the shelf's patterns carry), in a fixed order. */
@@ -43,6 +44,9 @@ const CAP_TENTHS = 3;
 export const KIND_MOOD = Object.freeze({
   creature: Object.freeze({ moth: 'lift', dish: 'calm', assembled: 'weird' }),
   beast: Object.freeze({ strandbeest: 'drive' }),
+  // teamLab TL4.4 (#2745): the trail reads as a mood input only. Matt's 2026-12-11 map predates the trail kind, so this
+  // row is the BUILDER'S DRAFT — a modest lean (the same +0.1 / +0.3, same cap) listed as a Choice for Matt to rule on.
+  trail: Object.freeze({ line: 'shift' }),
   pattern: Object.freeze({
     QUILT: 'calm',
     TIDES: 'calm',
@@ -94,6 +98,7 @@ export const KIND_MOOD = Object.freeze({
 export const LEAN_FAMILY_VOCABS = Object.freeze({
   creature: CREATURE_KIND_VOCAB,
   beast: BEAST_KIND_VOCAB,
+  trail: TRAIL_KIND_VOCAB,
   pattern: PATTERN_KIND_VOCAB,
   math: MATH_KIND_VOCAB,
   fx: FX_KIND_VOCAB,
