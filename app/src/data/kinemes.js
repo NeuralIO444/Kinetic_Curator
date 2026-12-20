@@ -103,8 +103,8 @@ export function spinKineme(rev, variant) {
   return { id: `rotate-spin@${rev}@${variant}`, kind: 'spin', period: 1 / (rev * speed), amp: reverse ? -1 : 0 };
 }
 
-/** Most kinemes one frame may reference — the QUAD_VS uniform table size. */
-export const KINEME_TABLE_MAX = 16;
+/** Most kinemes one frame may reference — the QUAD_VS table texture's width (#2821: 256; it was a 16-slot uniform). */
+export const KINEME_TABLE_MAX = 256;
 
 const BY_ID = new Map(KINEMES.map((k) => [k.id, k]));
 

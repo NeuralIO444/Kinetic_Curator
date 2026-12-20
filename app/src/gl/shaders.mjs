@@ -100,9 +100,11 @@ uniform float u_ambient;  // light that reaches a mark facing away from the sun
 // 1 spin (amp < 0: reversed), 2 osc (± deg), 3 pulse (± scale), 4 blink (duty), 5 bob (± units),
 // 6 scatter (region out-and-back, x mark box), 7 orbit (circle through home, radius x mark box; amp < 0: reversed).
 // Per instance a_inst4.z = slot + 1 (0 = still), a_inst4.w = phase [0,1).
-uniform vec3 u_kineme[16];
-uniform vec3 u_kinemeB[16]; // #2117 stacking: each slot's SECOND member (kind 0 = a single kineme, never enters)
-uniform float u_kinemeF[16]; // #2118 phrases: a slot's cross-fade weight w (0 = no fade, never enters): the member plays at 1 - w, the second at w
+// #2821 — the table is a 256 x 2 RGBA32F texture (KINEME_TABLE_MAX slots; it was a 16-slot uniform array), read with
+// texelFetch, never filtered. Row 0 = (kind, period, amp, f): f is #2118's cross-fade weight w (0 = no fade, never
+// enters; the member plays at 1 - w, the second at w). Row 1 = #2117's stack: the slot's SECOND member (kind, period,
+// amp; kind 0 = a single kineme, never enters).
+uniform highp sampler2D u_kinemeTab;
 uniform float u_kinemeTime;
 uniform vec3 u_break; // #2116 assemble: (tOut, tIn, armed) on the kineme clock; armed 0 (the default, and every scene with no trigger) = rest
 uniform vec2 u_hands;     // x crooked, y open. 0 is today's quad and today's ink.
@@ -169,7 +171,9 @@ void main() {
   // Gated on the slot: a still instance (0) never enters, so it is bit-for-bit
   // the pre-KINEME path.
   if (a_inst4.z > 0.5) {
-    vec3 km = u_kineme[int(a_inst4.z + 0.5) - 1];
+    int kSlot = int(a_inst4.z + 0.5) - 1; // #2821: the table row's column
+    vec4 kt = texelFetch(u_kinemeTab, ivec2(kSlot, 0), 0);
+    vec3 km = kt.xyz;
     float per = max(km.y, 1e-3);
     float ph = fract(u_kinemeTime / per + a_inst4.w);
     float wav = sin(ph * 6.28318530718);
@@ -216,7 +220,7 @@ void main() {
     }
     // #2118 phrases: while a step change cross-fades, the outgoing kineme plays at 1 - w (a pulse arrives pre-scaled in its
     // amp). 0 = no fade: a still, a single kineme and a stack never enter.
-    float kfw = u_kinemeF[int(a_inst4.z + 0.5) - 1];
+    float kfw = kt.w;
     if (kfw > 0.0) {
       float kfa = 1.0 - kfw;
       kDeg *= kfa;
@@ -225,7 +229,7 @@ void main() {
     }
     // #2117 stacking: a stack's second member, same phase, combined commutatively with the first (rotations and offsets add,
     // scale and visibility multiply). Gated on its kind, so a still or single-kineme instance never enters.
-    vec3 kb = u_kinemeB[int(a_inst4.z + 0.5) - 1];
+    vec3 kb = texelFetch(u_kinemeTab, ivec2(kSlot, 1), 0).xyz;
     if (kb.x > 0.5) {
       float phB = fract(u_kinemeTime / max(kb.y, 1e-3) + a_inst4.w);
       float wavB = sin(phB * 6.28318530718);

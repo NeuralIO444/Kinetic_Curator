@@ -77,7 +77,7 @@ import { soakFieldState, WET_SOAK } from './wetSoak.mjs'; // #1814: strata soak 
 import { registerCostTier } from './costTiers.mjs';
 import { ASSET_CELL_KINEME, getCellKineme, cellIndexAt, cellUvWindow, stripFramesFor } from '../data/cellKinemes.js'; // #1431 KINEME C
 import { isStrokeOnlyInkAsset } from '../data/inkPaint.js'; // #2104 Q2: the paint-structure predicate — line work takes the ink
-import { kinemePhase, KINEME_KINDS } from '../data/kinemes.js'; // #1433 R2: per-region phase = the house seed hash of (asset id, region id); #2116: the scatter kind
+import { kinemePhase, KINEME_KINDS, KINEME_TABLE_MAX } from '../data/kinemes.js'; // #1433 R2: per-region phase = the house seed hash of (asset id, region id); #2116: the scatter kind
 import { createContactShadow, CONTACT_SHADOW_COST } from './contactShadow.mjs'; // #1183 contact shadow
 import { PLATE_GEO_DEFAULTS } from '../engine/plateBody.mjs'; // #1585 (Materials M4): packer defaults for the param attribute
 import { WASH_PARAM_DEFAULTS } from '../engine/washBody.mjs'; // #1585
@@ -329,9 +329,7 @@ export const RENDERER_PROGRAMS = [
       'u_ambient',
       'u_sunMat',
       'u_pool',
-      'u_kineme',
-      'u_kinemeB',
-      'u_kinemeF',
+      'u_kinemeTab', // #2821: the 256-slot kineme table texture
       'u_kinemeTime',
       'u_break',
       'u_hands',
@@ -1541,14 +1539,56 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   let worldInk = null;
   let cellShed = false; // #1431: contract.cellShed — strip assets park on cell 0
   let regionAnim = null; // #1433: contract.regionAnim — region playback state (null = pre-R2 path)
-  const kinemeBuf = new Float32Array(16 * 3);
-  const kinemeBufB = new Float32Array(16 * 3); // #2117: each slot's second member (a stack); zeros otherwise
-  const kinemeBufF = new Float32Array(16); // #2118: each slot's phrase cross-fade weight; zeros otherwise
-  // #2116/#2117/#2118 lazy uploads — u_break armed, u_kinemeF holding a fade, u_kinemeB holding a stack — so a scene
-  // without them writes nothing and a scene losing them re-zeroes once. #2645: uniform values live PER PROGRAM and
-  // drawInstances now draws with one of several quad variants, so the written flags are kept per program too (a
-  // variant that never saw the clearing upload must still clear its own stale stack / fade / trigger).
-  const quadLazyWritten = new WeakMap(); // program -> { b, f, brk }
+  // #2821 — the kineme table: KINEME_TABLE_MAX slots x 2 rows of RGBA32F, on its own texture unit (shaders.mjs QUAD_VS).
+  // Row 0 = (kind, period, amp, f #2118), row 1 = #2117's stack member (kind, period, amp, 0); untouched slots stay 0.
+  // One texture serves every quad variant (texture data is not per program), uploaded only when the frame's table
+  // changes — a still scene, or one whose table holds, uploads nothing.
+  const KINEME_UNIT = 6; // clear of the atlas (0), the composite's 0..2, the spectrum (3) and the field body (4, 5)
+  const kinemeTab = new Float32Array(KINEME_TABLE_MAX * 2 * 4);
+  const kinemeTabSent = new Float32Array(KINEME_TABLE_MAX * 2 * 4);
+  let kinemeTex = null;
+  let kinemeTabFresh = false; // the texture holds kinemeTabSent
+  function uploadKinemeTable(table) {
+    kinemeTab.fill(0);
+    if (table) {
+      const row1 = KINEME_TABLE_MAX * 4;
+      table.slice(0, KINEME_TABLE_MAX).forEach((k, i) => {
+        kinemeTab[i * 4] = k.kind;
+        kinemeTab[i * 4 + 1] = k.period;
+        kinemeTab[i * 4 + 2] = k.amp;
+        kinemeTab[i * 4 + 3] = k.f > 0 ? k.f : 0;
+        if (k.b) {
+          kinemeTab[row1 + i * 4] = k.b.kind;
+          kinemeTab[row1 + i * 4 + 1] = k.b.period;
+          kinemeTab[row1 + i * 4 + 2] = k.b.amp;
+        }
+      });
+    }
+    if (!kinemeTex) {
+      kinemeTex = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + KINEME_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, kinemeTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      kinemeTabFresh = false;
+    }
+    let same = kinemeTabFresh;
+    for (let i = 0; same && i < kinemeTab.length; i++) if (kinemeTab[i] !== kinemeTabSent[i]) same = false;
+    gl.activeTexture(gl.TEXTURE0 + KINEME_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, kinemeTex);
+    if (!same) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, KINEME_TABLE_MAX, 2, 0, gl.RGBA, gl.FLOAT, kinemeTab);
+      kinemeTabSent.set(kinemeTab);
+      kinemeTabFresh = true;
+    }
+    gl.activeTexture(gl.TEXTURE0);
+  }
+  // #2116 lazy upload — u_break armed — so a scene without a trigger writes nothing and a scene losing one re-zeroes
+  // once. #2645: uniform values live PER PROGRAM and drawInstances draws with one of several quad variants, so the
+  // written flag is kept per program too (a variant that never saw the clearing upload must still clear its own).
+  const quadLazyWritten = new WeakMap(); // program -> { brk }
   let squash = 0; // #594 PR3: the frame's squash-and-stretch amount (0 = stretch only)
   let distortHeat = 1; // #2010 P3: the distortion channel's heat (1 = full; the tier-2 shed lowers it, never to 0)
   // #1482 P3: the frame's spectrum marks ({ map, scale, displace, colour, tex } or null = off, today's frame).
@@ -1886,42 +1926,11 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(quadProg, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(quadProg, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0); // #594 PR2
     gl.uniform1f(U(quadProg, 'u_pool'), sun ? sun.pool || 0 : 0);
-    // #781 KINEME: (kind, period, amp) per slot; untouched slots stay 0 (unused).
-    kinemeBuf.fill(0);
-    if (kinemeTable)
-      kinemeTable.slice(0, 16).forEach((k, i) => {
-        kinemeBuf[i * 3] = k.kind;
-        kinemeBuf[i * 3 + 1] = k.period;
-        kinemeBuf[i * 3 + 2] = k.amp;
-      });
-    gl.uniform3fv(U(quadProg, 'u_kineme'), kinemeBuf);
-    // #2117: the stack table uploads only while a stack exists (and once more to clear it); a scene with no stack never touches it.
+    // #781 KINEME / #2821: the table texture (kind, period, amp, fade; stack row) per slot; untouched slots stay 0.
+    uploadKinemeTable(kinemeTable);
+    gl.uniform1i(U(quadProg, 'u_kinemeTab'), KINEME_UNIT);
     let lazy = quadLazyWritten.get(quadProg);
-    if (!lazy) quadLazyWritten.set(quadProg, (lazy = { b: false, f: false, brk: false }));
-    const hasStack = !!kinemeTable && kinemeTable.some((k) => k.b);
-    if (hasStack || lazy.b) {
-      kinemeBufB.fill(0);
-      if (hasStack)
-        kinemeTable.slice(0, 16).forEach((k, i) => {
-          if (!k.b) return;
-          kinemeBufB[i * 3] = k.b.kind;
-          kinemeBufB[i * 3 + 1] = k.b.period;
-          kinemeBufB[i * 3 + 2] = k.b.amp;
-        });
-      gl.uniform3fv(U(quadProg, 'u_kinemeB'), kinemeBufB);
-      lazy.b = hasStack;
-    }
-    // #2118: the fade weights upload only while a phrase pair is fading (and once more to clear them).
-    const hasFade = !!kinemeTable && kinemeTable.some((k) => k.f > 0);
-    if (hasFade || lazy.f) {
-      kinemeBufF.fill(0);
-      if (hasFade)
-        kinemeTable.slice(0, 16).forEach((k, i) => {
-          if (k.f > 0) kinemeBufF[i] = k.f;
-        });
-      gl.uniform1fv(U(quadProg, 'u_kinemeF'), kinemeBufF);
-      lazy.f = hasFade;
-    }
+    if (!lazy) quadLazyWritten.set(quadProg, (lazy = { brk: false }));
     gl.uniform1f(U(quadProg, 'u_kinemeTime'), kinemeTime);
     // #2116: the assemble trigger uploads only while one is live (and once more to disarm), so a scene with none writes nothing.
     if (kinemeBreak || lazy.brk) {

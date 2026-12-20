@@ -635,9 +635,14 @@ function figurePalettesOf(resolvedLayers) {
   return map.size ? map : null;
 }
 
-export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = null }) {
+// #2821 — kinemeCap: the kineme table's slot count, KINEME_TABLE_MAX (256, the QUAD_VS table texture's width) unless a
+// caller names a smaller one. The overflow law (drop + report, #2820) is the same at any cap; the selfchecks pin it at
+// the old 16, which a real library can no longer fill.
+export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = null, kinemeCap = KINEME_TABLE_MAX }) {
   if (!doc || typeof doc !== 'object') throw new TypeError('buildSceneContract: doc required');
   if (!Array.isArray(resolvedLayers)) throw new TypeError('buildSceneContract: resolvedLayers required');
+  if (!(Number.isInteger(kinemeCap) && kinemeCap >= 1 && kinemeCap <= KINEME_TABLE_MAX))
+    throw new RangeError(`buildSceneContract: kinemeCap must be an integer 1..${KINEME_TABLE_MAX}`);
 
   const layers = [];
   const instances = [];
@@ -941,7 +946,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
     const phraseT = Number.isFinite(Number(doc.kinemeTime)) ? Number(doc.kinemeTime) : 0;
     const phraseSlot = (key, make) => {
       if (slot.has(key)) return slot.get(key);
-      if (table.length >= KINEME_TABLE_MAX) return 0;
+      if (table.length >= kinemeCap) return 0;
       slot.set(key, table.length + 1);
       table.push(make());
       return table.length;
@@ -977,8 +982,8 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         continue;
       }
       if (!slot.has(k.id)) {
-        if (table.length >= KINEME_TABLE_MAX) {
-          // ponytail: 16-slot cap; a bigger library needs a texture table (#2821)
+        if (table.length >= kinemeCap) {
+          // #2821: the cap is the table texture's width (256)
           dropped.add(k.id); // #2820
           droppedMarks++;
           continue;
@@ -1061,7 +1066,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
             continue;
           }
           if (!slot.has(k.id)) {
-            if (table.length >= KINEME_TABLE_MAX) {
+            if (table.length >= kinemeCap) {
               entry[regionId] = 0;
               dropped.add(k.id); // #2820
               droppedRegions++;
@@ -1096,7 +1101,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         }
       : {};
     // #2820 — the frame's drops, to the patch diagnostics board and (on change) the governor's log line.
-    recordKinemeDrops({ kinemes: dropped.size, marks: droppedMarks, regions: droppedRegions, cap: KINEME_TABLE_MAX });
+    recordKinemeDrops({ kinemes: dropped.size, marks: droppedMarks, regions: droppedRegions, cap: kinemeCap });
     if (!table.length) {
       // #1431 — cell kinemes read the same clock: motion time rides the
       // contract even when no instance kineme is assigned, or a strip-only

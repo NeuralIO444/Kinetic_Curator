@@ -130,7 +130,7 @@ ok('the shader carries the same formula (kind 7, the mark box, the half-angle re
   const gate = QUAD_VS.indexOf('if (a_inst4.z > 0.5) {');
   const k6 = QUAD_VS.indexOf('else if (kind == 6) {');
   const k7 = QUAD_VS.indexOf('else if (kind == 7) {');
-  const kb = QUAD_VS.indexOf('vec3 kb = u_kinemeB[');
+  const kb = QUAD_VS.indexOf('vec3 kb = texelFetch(u_kinemeTab, ivec2(kSlot, 1), 0).xyz;');
   assert.ok(gate > 0 && gate < k6 && k6 < k7 && k7 < kb);
   // the single paths before it are untouched
   for (const line of ['else if (kind == 5) kOff = vec2(0.0, km.z * wav);', 'kOff = a_brk * (km.z * es);'])
