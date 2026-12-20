@@ -146,3 +146,34 @@ export function formatPatchLine({ srcN, dstN, mode, strength, sample, now }) {
   }
   return null;
 }
+
+// #2820 — KINEME TABLE DROPS. KINEME_TABLE_MAX (16) is shared by asset kinemes, stacks, phrases, pairs, region kinemes
+// and ROTATE spin; over the cap a mark silently went still in deal order. The scene contract records each frame's
+// drops here (never silent, the #1069 rule) and the governor's console line names them whenever the count changes.
+// Diagnostics only: nothing reads this back into a frame.
+let kinemeDrops = { kinemes: 0, marks: 0, regions: 0, cap: 16 };
+let kinemeDropsLogged = 0; // the drop count the last log line named (0 = none logged / cleared)
+
+/** The kineme-drop report line, or null when nothing dropped. */
+export function formatKinemeDrops({ kinemes, marks, regions, cap }) {
+  if (!(kinemes > 0)) return null;
+  const parts = [`${marks} mark${marks === 1 ? '' : 's'}`];
+  if (regions > 0) parts.push(`${regions} region${regions === 1 ? '' : 's'}`);
+  return `kineme table full (${cap} slots): ${kinemes} kineme${kinemes === 1 ? '' : 's'} dropped — ${parts.join(', ')} still`;
+}
+
+/** Record one frame's drops. Logs (governor prefix) only when the dropped-kineme count changes, so a held scene never spams. */
+export function recordKinemeDrops({ kinemes = 0, marks = 0, regions = 0, cap = 16 } = {}, log = console.info) {
+  kinemeDrops = { kinemes, marks, regions, cap };
+  if (kinemes !== kinemeDropsLogged) {
+    const line = formatKinemeDrops(kinemeDrops);
+    if (line) log(`[Kinetic] ${line}`);
+    else if (kinemeDropsLogged > 0) log('[Kinetic] kineme table back under its cap — no kineme dropped');
+    kinemeDropsLogged = kinemes;
+  }
+}
+
+/** The last frame's kineme drops: { kinemes, marks, regions, cap }. */
+export function getKinemeDrops() {
+  return { ...kinemeDrops };
+}
