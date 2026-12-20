@@ -37,7 +37,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { QUAD_FS, QUAD_FEATURES, QUAD_FEATURE_ALL, quadFsVariant } from './shaders.mjs';
+import { QUAD_FS, QUAD_FEATURES, QUAD_FEATURE_ALL, QUAD_FILM_TESTS, quadFsVariant } from './shaders.mjs';
 import { quadFeatureMask, QUAD_LEAN_OFFSETS, INSTANCE_STRIDE } from './renderer.mjs';
 
 let n = 0;
@@ -66,6 +66,8 @@ const bit = (f) => 1 << QUAD_FEATURES.indexOf(f);
       'v_stipple > 0.5',
       'if (v_engP.x > 1.5) {',
       'if (u_sun.w > 0.5) {',
+      'u_film > 0.5',
+      'u_film < 0.5',
     ])
       assert.ok(!lean.includes(t), `mask 0 still tests ${t}`);
     assert.equal(lean.split('if (false) {').length - 1, QUAD_FEATURES.length + 1); // stipple has two tests
@@ -73,7 +75,10 @@ const bit = (f) => 1 << QUAD_FEATURES.indexOf(f);
   ok('a dropped branch is only ever a test replaced by false — nothing else in the shader moves', () => {
     const lean = quadFsVariant(0);
     const strip = (s) => s.replace(/(else )?if \([^{]*\) \{/g, 'IF{');
-    assert.equal(strip(lean), strip(QUAD_FS));
+    // #2794: FILM's tests are tokens, not blocks — the only other change is each u_film test read as its constant
+    let full = QUAD_FS;
+    for (const [test, constant] of QUAD_FILM_TESTS) full = full.split(test).join(constant);
+    assert.equal(strip(lean), strip(full));
   });
   const packed = (rows) => {
     const d = new Float32Array(rows.length * INSTANCE_STRIDE);
@@ -99,6 +104,8 @@ const bit = (f) => 1 << QUAD_FEATURES.indexOf(f);
     assert.equal(quadFeatureMask(packed([{}]), { x: 0 }, null), bit('sun'));
     assert.equal(quadFeatureMask(packed([{}]), null, { open: 0.3 }), bit('hands'));
     assert.equal(quadFeatureMask(packed([{}]), null, { crooked: 0.9 }), 0, 'crooked is a vertex-stage term');
+    assert.equal(quadFeatureMask(packed([{}]), null, null, true), bit('film'), '#2794: FILM on keeps its branches');
+    assert.equal(quadFeatureMask(packed([{}]), null, null, false), 0, '#2794: FILM off compiles them out');
     globalThis.__KC_QUAD_LEAN_OFF = true;
     try {
       assert.equal(quadFeatureMask(packed([{}]), null, null), QUAD_FEATURE_ALL);
@@ -112,7 +119,7 @@ const bit = (f) => 1 << QUAD_FEATURES.indexOf(f);
     assert.ok(at >= 0, 'drawInstances located');
     const body = src.slice(at, src.indexOf('gl.drawArraysInstanced', at));
     assert.ok(
-      body.includes('const quadProg = quadProgFor(quadFeatureMask(data, sun, hands));'),
+      body.includes('const quadProg = quadProgFor(quadFeatureMask(data, sun, hands, filmOn));'),
       'per-draw variant pick',
     );
     assert.ok(src.includes('if (mask === QUAD_FEATURE_ALL) return quadProgFull;'), 'every feature = the full program');

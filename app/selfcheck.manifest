@@ -377,6 +377,10 @@ node src/gl/figurePartKineme.selfcheck.mjs
 node src/gl/figureSpin.selfcheck.mjs
 node src/gl/resolve.selfcheck.mjs
 node src/gl/exposureModel.selfcheck.mjs
+node src/gl/filmCurve.selfcheck.mjs
+node src/gl/stbn.selfcheck.mjs
+node src/gl/stbnResolve.selfcheck.mjs
+node src/gl/filmLean.selfcheck.mjs
 node src/gl/presentOrientation.selfcheck.mjs
 node src/gl/liveAtlas.selfcheck.mjs
 node src/gl/liveResolve.selfcheck.mjs
@@ -539,7 +543,6 @@ node src/panels/constructDeal.selfcheck.mjs
 node src/engine/creatureKin.selfcheck.mjs
 node src/engine/creatureMoods.selfcheck.mjs
 node src/engine/beast.selfcheck.mjs
-node src/engine/beastDraw.selfcheck.mjs
 node src/engine/beastRig.selfcheck.mjs
 node src/engine/beastRoam.selfcheck.mjs
 node src/engine/beastTrace.selfcheck.mjs
@@ -990,6 +993,8 @@ node src/engine/castPlacement.selfcheck.mjs
 node src/engine/castLive.selfcheck.mjs
 node src/engine/castType.selfcheck.mjs
 node src/state/castToggle.selfcheck.mjs
+node src/state/filmToggle.selfcheck.mjs
+node src/state/ditherToggle.selfcheck.mjs
 node src/state/seasonDial.selfcheck.mjs
 node src/engine/stageBirthsCap.selfcheck.mjs
 node src/gl/stageCreatureFigures.selfcheck.mjs

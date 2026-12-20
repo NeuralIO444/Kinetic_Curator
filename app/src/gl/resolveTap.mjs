@@ -8,7 +8,7 @@
 //
 // A listener must never break the frame: it runs inside try/catch, and a throwing listener is dropped (reported
 // once) rather than taking the instrument down.
-import { playbackStep } from './playback.mjs'; // #1461 step 2
+import { playbackStep, getPlayback } from './playback.mjs'; // #1461 step 2
 
 let listener = null;
 
@@ -113,6 +113,21 @@ export function lastResolvedInput() {
   return lastInput;
 }
 
+let playedFrame = null;
+
+/**
+ * #2795 — the played index of the take frame the last step through the tap presented, or null
+ * while no take is playing. The step resolves the frame the cursor points at and only then moves
+ * on — it steps past the frame (linear play), holds on it (the loop's own pause/shed) or sits on
+ * it (the end) — so the played index is the cursor's position when the step began. The tap is the
+ * one seat that sees both sides of the step, which is why this translation lives here and not in
+ * the loop. A seek's catch-up frames resolve inside the step, never through this cache: the frame
+ * a seek presents is its target, the cursor's position when that step began.
+ */
+export function takeFrame() {
+  return getPlayback() ? playedFrame : null;
+}
+
 /**
  * Ask for a FRESH resolver before the next frame (#1353 step 4: `rec` restarts the scene). A performance replays
  * from a fresh resolver, so a take has to begin on one: the swarm, the feed delay, the shared scent and the morph
@@ -138,7 +153,9 @@ export function withResolveTap(createResolver) {
     resolveLayers(liveInput) {
       // #1461 step 2 — playing a take: the recorded input replaces the live one, one per resolved frame. After a seek
       // the resolver starts fresh and the frames before the target are resolved here without presenting.
+      const cursor = getPlayback(); // #2795: read before the step — the step moves it
       const pb = playbackStep(liveInput);
+      playedFrame = pb && cursor ? cursor.frame : null; // #2795: the frame this step presented
       let input = liveInput;
       if (pb) {
         input = pb.input;

@@ -56,6 +56,8 @@ import { cultureBackgroundShift, cultureBackgroundHex } from '../engine/dishLife
 import { sanitizeWorld } from '../data/world.js'; // #2104: the standing Canon world, read through its door
 import { withResolveTap } from './resolveTap.mjs'; // #1353: the frame inputs are the performance
 import { lastResolvedInput } from './resolveTap.mjs'; // #1949: the frame's effective input (a take's own, while one plays)
+import { takeFrame } from './resolveTap.mjs'; // #2795: the played take frame (the bag's frame, while a take plays)
+import { isRecordingPerformance, performanceFrames } from './performanceCapture.mjs'; // #2795: the recording seat's counters
 import { audioRoutes, effectiveRoutes, metroBreath } from './audioRoutes.mjs'; // #613: shared with the STIMULI matrix
 import { createBandFeed, BAND_KEYS } from './bandFeed.mjs'; // #790 PR3: the 7 meter bands as route inputs
 import { readSourceFeed, mixLevels } from './sourceFeed.mjs'; // #1475: a synthetic source adds to the same feed
@@ -1496,6 +1498,8 @@ export function createLiveLoop(
         perfTier1: !!s.perfTier1,
         layers: s.layers,
         light: s.light,
+        film: s.film === true, // #2794 — the render law rides the contract doc
+        dither: s.dither === 'stbn' ? 'stbn' : 'bayer', // #2795 — the dither rides the contract doc
         world: worldNow, // #2104: the standing world (the contract omits the key when none stands)
         squash: squashWithAudio(layoutParams.squash, routes.squash ?? 0),
         assetKineme: s.assetKineme,
@@ -2025,6 +2029,8 @@ export function createLiveLoop(
       s.regionKinemes,
       s.assetKineme,
       s.colorMode,
+      s.film, // #2794 — toggling FILM while paused re-presents on the new render law
+      s.dither, // #2795 — toggling DITHER while paused re-presents on the new dither
       s.quality,
       s.perfTier1,
       s.exposureStops,
@@ -2316,6 +2322,11 @@ export function createLiveLoop(
           // countable, hand-played quantity; resolveBind turns stops
           // into the linear gain the resolve shader applies pre-curve.
           exposureStops: st.exposureStops ?? 0,
+          // #2795: the take/performance frame — the STBN slice follows it
+          // (a playing take's played index, read through the resolve tap;
+          // recording: frames since the take's fresh-resolver start;
+          // free play: this loop's own frameCount).
+          frame: takeFrame() ?? (isRecordingPerformance() ? performanceFrames() - 1 : frameCount),
         });
         // #1813: arm the wet-look display pass with the field the
         // service just served (the same wetStep/wetMask/wetAmount the

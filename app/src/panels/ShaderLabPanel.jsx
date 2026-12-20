@@ -32,7 +32,7 @@ const PROGRAMS = [
     name: 'resolve',
     vs: FULL_VS,
     fs: RESOLVE_FS,
-    set: ['u_src', 'u_aces', 'u_exposure', 'u_dither', 'u_fxaa', 'u_weave'],
+    set: ['u_src', 'u_aces', 'u_film', 'u_exposure', 'u_dither', 'u_fxaa', 'u_weave'],
   },
   { name: 'copy', vs: FULL_VS, fs: COPY_FS, set: ['u_src'] },
 ];

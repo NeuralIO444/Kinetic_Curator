@@ -84,7 +84,12 @@ test('unlit path is byte-identical: no striation evaluation outside the sun bloc
   const head = QUAD_FS.split('if (u_sun.w > 0.5)')[0];
   assert.ok(!head.includes('strBand'), 'no banding wave before the sun block');
   assert.ok(!head.includes('strMul'), 'no striation gate before the sun block');
-  assert.ok(QUAD_FS.includes('o.rgb = min(o.rgb * v_light, vec3(o.a));'), 'the unlit else-branch is untouched');
+  // #2794 re-pin: the alpha cap is gated on u_film (linear HDR specular may pass alpha
+  // under FILM); FILM-off the unlit else-branch runs the identical multiply + min().
+  assert.ok(
+    QUAD_FS.includes('o.rgb = o.rgb * v_light;\n      if (u_film < 0.5) o.rgb = min(o.rgb, vec3(o.a));'),
+    'the unlit else-branch is untouched with FILM off',
+  );
 });
 
 test('the four PRs compose without cross-talk: each term gated independently', () => {

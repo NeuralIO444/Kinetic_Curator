@@ -443,6 +443,8 @@ function evaluatePulse(out, soa, ctx) {
   }
 }
 
+// PARKED: the brush-wobble evaluator (dWobble) stays in place but is not
+// ordered work — it wakes only when brush mode (#894/#897) is ordered.
 function evaluateBrushWobble(out, soa, ctx) {
   const n = soa.n | 0;
   const step = ctx.boilStep | 0;

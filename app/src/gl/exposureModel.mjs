@@ -16,10 +16,11 @@
  *                            and compounds;
  *    #1803 palette halation — lens bleed tinted from the look's palette.
  *  The resolve is that buffer's ONLY exit, and inside it the order is:
- *    exposure (stops, this module) → filmic curve (ACES) → dither LAST.
+ *    exposure (stops, this module) → filmic curve → dither LAST.
  *  No filmic curve ever moves upstream of the resolve. ACES stays the
- *  curve family (#532's settled choice); a family change re-opens every
- *  golden and is a separate ruling, not part of this model.
+ *  curve family with FILM off (#532's settled choice); #2794 is the
+ *  separate ruling — under FILM the curve is the OKLCH-lightness sigmoid
+ *  (gl/filmCurve.mjs), exposure still first, dither still last.
  *
  *  EXPOSURE IS COUNTABLE: the performer's quantity is stops (EV), held on
  *  the authored detent table below — half stops from −2 to +2 — never a
