@@ -156,7 +156,7 @@ ok('the shader carries the same formulas (kind 8, armed by u_break, kick 0.12, r
   const gate = QUAD_VS.indexOf('if (a_inst4.z > 0.5) {');
   const k7 = QUAD_VS.indexOf('else if (kind == 7) {');
   const k8 = QUAD_VS.indexOf('else if (kind == 8) {');
-  const kb = QUAD_VS.indexOf('vec3 kb = u_kinemeB[');
+  const kb = QUAD_VS.indexOf('vec3 kb = texelFetch(u_kinemeTab, ivec2(kSlot, 1), 0).xyz;');
   assert.ok(gate > 0 && gate < k7 && k7 < k8 && k8 < kb, 'inside the slot gate, after orbit, before the stack member');
   assert.ok(QUAD_VS.includes('kOff = a_brk * (km.z * es);'), 'scatter untouched');
   assert.ok(near(scatterPose(getKineme('scatter'), 0, 0.9, [10, 0]).dx, 0));

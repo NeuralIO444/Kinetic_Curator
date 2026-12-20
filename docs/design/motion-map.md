@@ -24,7 +24,7 @@ Paths under `app/src/`. "Gate" is how it is switched; LIVE in the repo's sense (
 | **CULTURE** (Phases 0–5, #2109)                     | `engine/cultureWorld.mjs` (`createCultureWorld` `:470`), `culture*.mjs` (`cultureMotion.mjs` = the behaviour API)                      | one 2-D physics dish of assembled citizens (bodies, behaviours, Disney-12 feel)                                           | fixed physics steps (beat as events)                         | `hooks/useCultureWorld.js` (from `App.jsx:607`), hosts `gl/culture*Host.mjs`        | **behind the `cultureDish` gate, off by default**; takeovers of the live kinds are #2828–#2830 |
 | **Kineme stacks / phrases** (#2117, #2118)          | `data/kinemes.js`, `gl/sceneContract.js` (kineme pass)                                                                                 | two kinemes at once per mark; a phrase steps through kinemes on the musical view                                          | `kinemeTime`                                                 | `QUAD_VS` (`u_kinemeB`, `u_kinemeF`)                                                | LIVE where assigned                                                                            |
 
-**Kineme table:** still 16 slots (`data/kinemes.js:107`), shared by asset kinemes, stacks, phrases, pairs, region kinemes
+**Kineme table:** 256 slots since #2821 — a 256 x 2 RGBA32F texture (`data/kinemes.js` `KINEME_TABLE_MAX`, `renderer.mjs` `uploadKinemeTable`; it was a 16-slot uniform array), shared by asset kinemes, stacks, phrases, pairs, region kinemes
 and ROTATE spin (up to 8 per spinning layer). Over the cap, marks go still, **now reported** each frame on the patch
 diagnostics board and in a `[Kinetic]` log line (#2820, `engine/kernel/tracks/patchDiag.mjs:166`). The 256-slot data
 texture is #2821.
@@ -175,7 +175,7 @@ By call chain from the running instrument:
 **[updated 2026-12-20]** Closed since P0: ROTATE spin reaches parts (#2831); the CPU reference exists
 (`motionCore/kinemeSources.js`); the boil clock has a setter; the dead beast builder and `beastMotion.js` are deleted;
 table drops are reported (#2820). Still open: the two anchored clocks (the beat clock, #2845, resolves them); the five
-kinds implemented twice (GLSL and `pattern/elements.js`); no shed rung for instance kinemes; the 16-slot cap (#2821).
+kinds implemented twice (GLSL and `pattern/elements.js`); no shed rung for instance kinemes; ROTATE spin taking one slot, not 8 (#2821 part 2).
 
 Four vocabularies is right, but the seams matter more than the count. **Overlaps:** two anchored clocks (`kinemeTime`,
 `driverSec`) over the same loop time that differ only by the audio rate route; the same five kinds implemented twice (GLSL

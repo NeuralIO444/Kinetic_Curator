@@ -210,9 +210,9 @@ ok('anchor law: every starter stack is exactly rest at t = 0 for a phase-0 node'
 
 // ── the shader ────────────────────────────────────────────────────────
 ok('shader: the second member is gated on its kind INSIDE the slot gate; the single kinds are untouched', () => {
-  assert.ok(QUAD_VS.includes('uniform vec3 u_kinemeB[16];'));
+  assert.ok(QUAD_VS.includes('uniform highp sampler2D u_kinemeTab;')); // #2821: the stack is the table's row 1
   const gate = QUAD_VS.indexOf('if (a_inst4.z > 0.5) {');
-  const b = QUAD_VS.indexOf('vec3 kb = u_kinemeB[int(a_inst4.z + 0.5) - 1];');
+  const b = QUAD_VS.indexOf('vec3 kb = texelFetch(u_kinemeTab, ivec2(kSlot, 1), 0).xyz;');
   const gateB = QUAD_VS.indexOf('if (kb.x > 0.5) {');
   const spec = QUAD_VS.indexOf('float specColour = 0.0;');
   assert.ok(

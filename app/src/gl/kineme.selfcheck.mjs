@@ -163,7 +163,8 @@ const contract = (doc, items) => buildSceneContract({ doc: { seed: 1, ...doc }, 
 }
 
 // ── shader gate ──────────────────────────────────────────────────────────
-assert.match(QUAD_VS, /uniform vec3 u_kineme\[16\];/);
+assert.match(QUAD_VS, /uniform highp sampler2D u_kinemeTab;/); // #2821: the 256-slot table texture
+assert.ok(QUAD_VS.includes('vec4 kt = texelFetch(u_kinemeTab, ivec2(kSlot, 0), 0);'), '#2821: row 0 per slot');
 assert.match(QUAD_VS, /if \(a_inst4\.z > 0\.5\) \{/, 'still instances never enter the motion branch');
 console.log('kineme node: OK');
 

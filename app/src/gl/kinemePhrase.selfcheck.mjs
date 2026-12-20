@@ -408,8 +408,14 @@ const item = (assetId, key, extra = {}) => ({
   seedOffset: 0,
   ...extra,
 });
-const contract = (doc, items) =>
-  buildSceneContract({ doc: { seed: 1, ...doc }, resolvedLayers: [{ id: 'L', isFx: false, items }] });
+const contract = (doc, items, kinemeCap) =>
+  buildSceneContract({
+    doc: { seed: 1, ...doc },
+    resolvedLayers: [{ id: 'L', isFx: false, items }],
+    ...(kinemeCap ? { kinemeCap } : null),
+  });
+// #2821: the table is 256 slots now; the over-budget pins run at the old 16, which the library can fill.
+const OLD_CAP = 16;
 
 ok('goldens: a doc with no phrase builds the identical contract with or without a musical view', () => {
   const musical = createPhraseClock().at({ pos: 13.7, bpm: 133 });
@@ -694,7 +700,7 @@ ok(
       ...fillers.map((_, i) => item(assets[i], 'solo')),
       ...[pa, pb, pc].flatMap((a) => Array.from({ length: 6 }, (_, i) => item(a, `m${i}`, { seedOffset: i * 977 }))),
     ];
-    const at = (pos) => contract({ assetKineme, kinemeTime: 5, musical: { pos, bpm: 120 } }, items);
+    const at = (pos) => contract({ assetKineme, kinemeTime: 5, musical: { pos, bpm: 120 } }, items, OLD_CAP);
     const steady = at(0.5);
     const firstKind = { [pa]: KINEME_KINDS.blink, [pb]: KINEME_KINDS.bob, [pc]: KINEME_KINDS.pulse };
     let full = 0;
@@ -704,8 +710,8 @@ ok(
       for (const beat of [0.5, 3.5]) {
         const pos = bar * 4 + beat;
         const c = at(pos);
-        assert.ok(c.kinemes.length <= KINEME_TABLE_MAX);
-        if (c.kinemes.length === KINEME_TABLE_MAX) full++;
+        assert.ok(c.kinemes.length <= OLD_CAP);
+        if (c.kinemes.length === OLD_CAP) full++;
         for (const inst of c.instances) {
           const id = phraseOf[inst.asset];
           if (!id) continue;
@@ -742,12 +748,12 @@ ok(
 ok(
   'shader: the fade weight is gated (0 never enters) inside the slot gate; the single and stack lines are untouched',
   () => {
-    assert.ok(QUAD_VS.includes('uniform float u_kinemeF[16];'));
+    assert.ok(QUAD_VS.includes('uniform highp sampler2D u_kinemeTab;')); // #2821: the fade is row 0's w
     const gate = QUAD_VS.indexOf('if (a_inst4.z > 0.5) {');
     const k7 = QUAD_VS.indexOf('else if (kind == 7) {');
-    const f = QUAD_VS.indexOf('float kfw = u_kinemeF[int(a_inst4.z + 0.5) - 1];');
+    const f = QUAD_VS.indexOf('float kfw = kt.w;');
     const fa = QUAD_VS.indexOf('if (kfw > 0.0) {');
-    const kb = QUAD_VS.indexOf('vec3 kb = u_kinemeB[int(a_inst4.z + 0.5) - 1];');
+    const kb = QUAD_VS.indexOf('vec3 kb = texelFetch(u_kinemeTab, ivec2(kSlot, 1), 0).xyz;');
     const spec = QUAD_VS.indexOf('float specColour = 0.0;');
     assert.ok(gate > 0 && gate < k7 && k7 < f && f < fa && fa < kb && kb < spec);
     for (const line of [
