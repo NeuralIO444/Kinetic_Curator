@@ -881,6 +881,7 @@ function expandBeast(
     tileKey,
     pullSampler,
     wear = null,
+    floor = false, // WEAVE DO3 (#2897): under drawLaw 1 the trace is tagged for the shared FLOOR
   },
 ) {
   const linkage = { ...rig.linkage, phase: rig.linkage.phase + phase };
@@ -945,11 +946,17 @@ function expandBeast(
       legs = worn.slice(1);
     }
   }
-  // #1868 S5b — the feet's signed trace, set down behind everything: a fading ovoid per crank turn. A frozen frame, a
-  // beast walking in place, and `trace === false` (the A/B switch) leave none.
+  // #1868 S5b — the feet's signed trace: a fading ovoid per crank turn, set down behind the beast's own legs and beam
+  // (it paints at the beast's slot, so earlier marks show through it — "behind everything" it was not, D6). WEAVE DO3
+  // (#2897): under drawLaw 1 each trace mark carries band 'floor', and the scene contract sets the floor under every
+  // mark of the layer (the shared FLOOR, W4). A frozen frame, a beast walking in place, and `trace === false` (the A/B
+  // switch) leave none.
   const trail =
     roam && !frozen && trace !== false
-      ? traceMarks(rig.linkage.measures, spec, t, trace).map((m, i) => placeMark(it, m, i, glow, co, si, flip))
+      ? traceMarks(rig.linkage.measures, spec, t, trace).map((m, i) => {
+          const mark = placeMark(it, m, i, glow, co, si, flip);
+          return floor ? { ...mark, band: 'floor' } : mark;
+        })
       : [];
   return [...trail, ...legs, beam]; // the trace behind, the legs, the body beam over them
 }
@@ -1052,7 +1059,7 @@ export function figureFootprintRadius(rig) {
   return r;
 }
 /** The ground as an instance: the plain ellipse (the BEAST_TRACE_MARK precedent), centred on the tile, turned with the tile's own transform. */
-function placeGround(it, radius, bg, flip) {
+function placeGround(it, radius, bg, flip, floor = false) {
   const s = (2 * radius * GROUND_HALO) / 100;
   return {
     ...it,
@@ -1064,6 +1071,7 @@ function placeGround(it, radius, bg, flip) {
     scaleX: r3(Math.abs(it.scaleX) * s * flip),
     scaleY: r3(it.scaleY * s),
     rotation: r3(it.rotation),
+    ...(floor ? { band: 'floor' } : null), // WEAVE DO3 (#2897): the shared FLOOR under drawLaw 1
   };
 }
 /** The library stroke a beast wears when no other shape is on the stage. */
@@ -1084,6 +1092,7 @@ export function expandCreatureInstances(
     beastRoam = null,
     beastTrace = null,
     motionLaw = LIVE_MOTION_LAW, // teamLab TL1.3 (#2734): the law the beast roams under (the live stage: the live law)
+    drawLaw = 0, // WEAVE DO3 (#2897): 1 tags the figure ground and the beast trace band 'floor'; 0 / absent = untagged, as before
     poseFigure = null,
     sourcePalette = null,
     pullField = null,
@@ -1214,6 +1223,7 @@ export function expandCreatureInstances(
           roamOpt: beastRoam,
           roamLaw: lawFor(motionLaw), // TL1.3 (#2734)
           trace: beastTrace,
+          floor: drawLaw === 1, // WEAVE DO3 (#2897)
           poseFigureFn,
           motion: poseFigureFn
             ? effectiveLinkageMotion(rig, { frozen, palette: sourcePalette, seed, hand })
@@ -1324,7 +1334,7 @@ export function expandCreatureInstances(
     // gait wear above never moves it, and a frozen frame keeps it (it is not motion).
     const ground =
       figureStage && !figureGroundShed && figPal && figPal.bg
-        ? placeGround(heroIt, figureFootprintRadius(rig), figPal.bg, flip)
+        ? placeGround(heroIt, figureFootprintRadius(rig), figPal.bg, flip, drawLaw === 1)
         : null;
     // #2568 slice 4 — the ornament: satellites along the bones, dealt from the same pile through the
     // same deal machinery under their own hand (`${hand}|orn`, a running index), wearing the limb role's

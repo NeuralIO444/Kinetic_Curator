@@ -389,6 +389,9 @@ ok('4. zero behaviour change on stage: assembling moves only the record bank, an
     // #2905: the reduced-motion spin suite builds a tile through the assembler's door to prove a figure slows with
     // the plain marks (a test, not a stage reader — it reads contract output only)
     'gl/reducedMotionSpin.selfcheck.mjs',
+    // WEAVE DO3 (#2897): the shared-FLOOR suite builds a figure tile through the assembler's door to prove its ground
+    // paints under the layer's marks (a test, not a stage reader — it reads contract output only)
+    'gl/drawLawFloor.selfcheck.mjs',
     // #2119: the P7 step-3.2 mobile suite bakes its fixture through mobileTile, the tile bake beside
     // creatureTile (a test, not a stage reader — the stage reaches a mobile through its pool TILE's rig)
     'engine/mobileFigure.selfcheck.mjs',
