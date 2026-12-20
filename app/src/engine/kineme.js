@@ -873,7 +873,7 @@ export function applyKinemeDrivers(soa, ctx, still = null) {
 // a device-class cap — and its mechanism is built below (selectTravelers):
 // on the desktop class the cap is the full 800-mark placement cap, so a
 // desktop scene travels exactly as P1 built it; tighter classes travel a
-// deterministic subset. See STAGING-REPORT.md.
+// deterministic subset. See docs/staging/STAGING-REPORT.md.
 
 /** The transport vocabulary: 'still' (the default — home is home), 'flow'
  *  (P1's curl-field roam) and 'path' (P2 #1575's pure-function anchors). */

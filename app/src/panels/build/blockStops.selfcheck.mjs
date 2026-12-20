@@ -213,7 +213,7 @@ ok('the surface: block editors render mode rows; no bare RangeRow remains in the
   // The recorded stop: MixBar is a transient crossfade scrubber over
   // state.voiceMix — it holds no stored param, has no default, and
   // authors nothing, so there is no stop table to write for it. Its
-  // slider stays until a ruling says otherwise (see STAGING-REPORT.md).
+  // slider stays until a ruling says otherwise (see docs/staging/STAGING-REPORT.md).
   const mix = read('../layout/MixBar.jsx');
   assert.ok(mix.includes('<RangeRow'), 'MixBar keeps its scrubber — recorded stop, not an oversight');
   const row = read('./te/ModeRow.jsx');

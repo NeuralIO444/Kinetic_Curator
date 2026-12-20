@@ -38,3 +38,6 @@ mlx-report.json
 /base.project.json
 /taste.npz
 /taste.json
+
+# #2835: sweep logs never land at the root (also covered by *.log above)
+/sweep-*.log

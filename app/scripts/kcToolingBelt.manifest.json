@@ -1855,6 +1855,16 @@
             }
           },
           {
+            "file": "app/scripts/repoRoot.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "repoRoot.selfcheck.mjs — #2835 (Matt, 2026-12-11): the repo root stays to an allow-list.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
             "file": "app/scripts/runSelfcheck.mjs",
             "kind": "cli",
             "role": "runSelfcheck.mjs — run the selfcheck manifest (#620).",
@@ -2137,7 +2147,7 @@
             }
           }
         ],
-        "fileCount": 75,
+        "fileCount": 76,
         "verify": {
           "selfchecks": [
             "app/scripts/bakeRebuilds.selfcheck.mjs",
@@ -2152,6 +2162,7 @@
             "app/scripts/kcToolingBelt.selfcheck.mjs",
             "app/scripts/personaMcpServer.selfcheck.mjs",
             "app/scripts/refreshFixtureCheckpoints.selfcheck.mjs",
+            "app/scripts/repoRoot.selfcheck.mjs",
             "app/scripts/runSelfcheck.selfcheck.mjs",
             "app/scripts/selfcheckManifest.selfcheck.mjs",
             "app/scripts/verifyPerformance.selfcheck.mjs"

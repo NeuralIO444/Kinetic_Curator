@@ -131,7 +131,7 @@ for (const [id, want] of Object.entries(PINNED_COST)) {
 
 // 3. F2's landed contract, pinned deliberately (restated by #2168: the accent is now the outfit's partner swatch, not the ink): every dish item's accent is the palette ink,
 //    never its own colour — the split that lets a disc's interior art (drawn in the asset's
-//    accent slot) show against the disc's swatch fill (STAGING-REPORT.md, fork F2, landed).
+//    accent slot) show against the disc's swatch fill (docs/staging/STAGING-REPORT.md, fork F2, landed).
 {
   const PAL = { bg: '#111111', ink: '#eeeeee', swatches: ['#e8762d', '#2a9d8f'] };
   const b = createDishCreatureBuilder();
