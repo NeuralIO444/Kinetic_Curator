@@ -34,6 +34,7 @@ import {
   sanitizeQuality,
   sanitizePaletteLocks,
 } from './projectNormalize.js';
+import { checkClockLawStamp } from '../engine/clockLaw.mjs'; // Beat clock BC1 (#2813): the project's clock law door
 
 export const PROJECT_VERSION = 1;
 export const AUTOSAVE_KEY = 'kc:project:v1';
@@ -408,6 +409,13 @@ function midiDocFields(raw) {
 export function parseProject(raw) {
   if (raw == null || typeof raw !== 'object') {
     return { ok: false, error: 'Not a JSON object' };
+  }
+  // Beat clock BC1 (#2813) — the clock law the project ran under: absent = v0 (today's clocks, and the only law this
+  // build knows), so a present stamp is a project from a newer build: refused by name, never silently re-timed.
+  try {
+    checkClockLawStamp(raw.clockLaw);
+  } catch (e) {
+    return { ok: false, error: e.message };
   }
 
   const isLegacy = raw.version == null && (raw.layout || raw.palette || raw.seed != null);

@@ -4,18 +4,25 @@
 //
 // The bus carries decisions, not frames: there is no per-frame tick event. The renderer and the personas read the
 // phase straight from now() every frame.
+//
+// Beat clock BC1 (#2813) — ONE musical clock: the live stage drives this module from the loop's frame clock record
+// (gl/frameClock.mjs, observeFrameClock: the record's own ticks and restart), so the bus and the stage share one clock.
+// While a take plays, the resolve tap does not run, so the bus publishes nothing (Matt, 2026-12-20: the bus stays
+// silent in replay) — and when the take ends it resumes on the same clock, with no jump. observeClock (the bus's own
+// clock) stays for the selfchecks and any caller without a loop.
 import { createMusicalClock } from '../gl/musicalClock.mjs';
 import { emit, Events, setStampProvider, releaseTick, clearPending, resetEnvelope } from './eventBus.js';
 
 const clock = createMusicalClock();
 let loopMs = 0;
+let fromRecord = null; // BC1: the last frame-clock record's musical view, while the loop drives the bus
 
-setStampProvider(() => ({ loopMs, ...stampOf(clock.now()) }));
+setStampProvider(() => ({ loopMs, ...stampOf(fromRecord || clock.now()) }));
 const stampOf = (v) => ({ bar: v.bar, beat: v.beat, phase: +v.phase.toFixed(4), bpm: v.bpm });
 
 /** The musical time right now: { pos, bar, beat, phase, bpm }. */
 export function getMusicalTime() {
-  return clock.now();
+  return fromRecord ? { ...fromRecord } : clock.now();
 }
 
 /** The loop clock's current time in ms (what the bus stamps as meta.loopMs). */
@@ -23,10 +30,8 @@ export function getLoopMs() {
   return loopMs;
 }
 
-/** Drive the clock. Returns the tick list (the bus has already been told). */
-export function observeClock(loopTimeMs, bpm) {
-  const r = clock.advance(loopTimeMs, bpm);
-  if (Number.isFinite(loopTimeMs)) loopMs = loopTimeMs;
+/** The bus side of one advance: the restart and the beat / bar ticks, published; the tick list returned. */
+function publish(r) {
   if (r.restarted) {
     clearPending();
     resetEnvelope();
@@ -48,9 +53,34 @@ export function observeClock(loopTimeMs, bpm) {
   return r.ticks;
 }
 
+/** Drive the bus's own clock (selfchecks; a caller without a loop). Returns the tick list (the bus has been told). */
+export function observeClock(loopTimeMs, bpm) {
+  fromRecord = null;
+  const r = clock.advance(loopTimeMs, bpm);
+  if (Number.isFinite(loopTimeMs)) loopMs = loopTimeMs;
+  return publish(r);
+}
+
+/**
+ * Beat clock BC1 (#2813) — drive the bus from the loop's frame clock record (one musical clock): the record's musical
+ * view becomes now(), its loop time the bus stamp, its ticks and restart are published. A missing or malformed record
+ * (a frame from before BC1) publishes nothing.
+ */
+export function observeFrameClock(rec) {
+  if (!rec || typeof rec !== 'object' || !Number.isFinite(rec.beatPos)) return [];
+  fromRecord = { pos: rec.beatPos, bar: rec.bar, beat: rec.beat, phase: rec.phase, bpm: rec.bpm };
+  if (Number.isFinite(rec.loopMs)) loopMs = rec.loopMs;
+  return publish({
+    ...fromRecord,
+    ticks: Array.isArray(rec.ticks) ? rec.ticks : [],
+    restarted: rec.restarted === true,
+  });
+}
+
 /** Start over (tests; a take begins from a fresh clock). */
 export function resetClock() {
   clock.reset();
+  fromRecord = null;
   loopMs = 0;
   clearPending();
   resetEnvelope();

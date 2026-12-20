@@ -146,7 +146,8 @@ const MUST_LOOP_ALLOW = {
       /prevTime|rawDtMs|clampedDtMs/, // Spine A tick source -> loopTimeMs
       /lastErrTs/, // frame-error throttle
     ],
-    mustContain: [/loopTimeMs \+=/, /kinemeClock\.at\(loopTimeMs/],
+    // Beat clock BC1 (#2813): the kineme clock lives in gl/frameClock.mjs now, ticked with the loop time (pinned below)
+    mustContain: [/loopTimeMs \+=/, /frameClock\.tick\(\{\s*loopTimeMs/],
     noDateNow: true,
   },
   'src/state/slices/voiceSlice.js': {
@@ -168,6 +169,15 @@ const MUST_LOOP_ALLOW = {
     mustContain: [/GrowthHooks\.cellAge/],
   },
 };
+
+test('BC1 (#2813): the frame clock runs the kineme clock on the loop time it is handed, never a wall clock', () => {
+  const src = read('src/gl/frameClock.mjs');
+  assert.match(src, /const loopSec = loopTimeMs \/ 1000;/);
+  assert.match(src, /kineme\.at\(loopSec, kinemeRate\)/);
+  assert.match(src, /music\.advance\(loopTimeMs, bpm\)/);
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''); // the code, not its comments
+  assert.ok(!/Date\.now|performance\.now/.test(code), 'no wall clock in the frame clock');
+});
 
 test('#806 must-loop files justify every wall-clock read', () => {
   for (const [f, policy] of Object.entries(MUST_LOOP_ALLOW)) {

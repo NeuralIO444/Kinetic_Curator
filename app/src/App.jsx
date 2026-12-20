@@ -109,7 +109,7 @@ import { SPECTRUM_PARAMS } from './curator/mindConduct.js'; // #1483 stage 2: th
 import { observeAudio } from './composition/audioLive.js'; // #1459: audio events on the bus
 import { readMeterBandLevels, getAudioMeterTap } from './hooks/audioMeterTap.js';
 import { startSpectrum, readSpectrum } from './gl/spectrumLive.mjs'; // #1482 P2: the live spectrum
-import { observeClock, getLoopMs, getMusicalTime } from './composition/clockLive.js'; // #1458: bar / beat / phase on the loop clock
+import { observeFrameClock, getLoopMs, getMusicalTime } from './composition/clockLive.js'; // #1458: bar / beat / phase on the loop clock
 import { observeMotion } from './composition/motionLive.js'; // #1469: the frame's living-motion read, to the MOTION strip's tap
 import { setResolveFrameTap } from './gl/resolveTap.mjs';
 import { captureFavorite } from './state/slices/davisSlice.js';
@@ -181,7 +181,7 @@ function AppInner() {
     // the loop stamps on the next frame's input; the loop writes the homes to the store when they move.
     setResolveFrameTap((input, output) => {
       // #1458: musical time on the loop clock (one call a frame; bus events only on whole beats and bars)
-      observeClock(input && input.loopTimeMs, useStore.getState().beatBpm);
+      observeFrameClock(input && input.frameClock); // Beat clock BC1 (#2813): the bus reads the loop's one frame clock
       // #1459: discrete audio detections (onset, tempo, energy, silence) from the meter's band levels
       observeAudio(
         input && input.loopTimeMs,

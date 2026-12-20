@@ -25,6 +25,7 @@ import {
 import { sanitizeWorld } from '../data/world.js';
 import { LIVE_MOTION_LAW, motionLawStamp, checkMotionLawStamp } from '../engine/motionLaw.mjs';
 import { LIVE_DRAW_LAW, drawLawStamp, checkDrawLawStamp } from '../engine/drawBands.mjs'; // WEAVE DO0 (#2894)
+import { checkClockLawStamp } from '../engine/clockLaw.mjs'; // Beat clock BC1 (#2813)
 import { colorModeStamp, checkColorModeStamp } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747)
 
 export const PERFORMANCE_FORMAT = 'kc-performance';
@@ -391,6 +392,7 @@ export function checkPerformance(p) {
   try {
     checkMotionLawStamp(p.motionLaw);
     checkDrawLawStamp(p.drawLaw); // WEAVE DO0 (#2894) — absent is lawful (today's order); a present one must be a known law
+    checkClockLawStamp(p.clockLaw); // Beat clock BC1 (#2813) — absent = v0 (today's clocks); v0 is the only law, so a present stamp is refused
     checkColorModeStamp(p.colorMode); // teamLab TL5.2 (#2747) — absent is lawful (FADE); a present one must be WASH | INJECT
   } catch (e) {
     throw new PerformanceFileError(e.message);

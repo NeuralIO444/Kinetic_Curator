@@ -393,6 +393,7 @@ node src/gl/dishWeather.selfcheck.mjs
 node src/gl/uniformLocations.selfcheck.mjs
 node src/gl/dishContacts.selfcheck.mjs
 node src/gl/performanceFile.selfcheck.mjs
+node src/gl/frameClock.selfcheck.mjs
 node src/gl/takeManifest.selfcheck.mjs
 node src/gl/replayGate.selfcheck.mjs
 node src/gl/creatureGate.selfcheck.mjs
