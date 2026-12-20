@@ -7,6 +7,8 @@
 //   5..6  a lock wins layer by layer; the governor's cap holds; bloom leans in the FX entry
 //   7     a take: the season is an optional key of the recorded input, PERFORMANCE_VERSION stands, and it plays back exactly
 //   8     the fenced files hold exactly the granted lines
+//   9..10 TL8.2 (#2756): checks 3 and 5 again under FULL stillness. The two density leans add (Matt's ruling 3 on #2755), so stillness
+//         gives the cool half back exactly what it thins, and the caps stay the one ceiling
 //
 // "No step" is measured against the same stage with no season, frame by frame: what the base picture does on its own (a glide, a
 // respawn) is not the season's. One test frame is one second of the set, sixty times coarser than the instrument runs.
@@ -25,6 +27,7 @@ import { startPlayback, stopPlayback } from './playback.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { createSeasonArc, seasonInput, standingSeason } from '../engine/seasonArc.mjs';
 import { hexToRgb255Strict } from '../engine/colorHex.mjs';
+import { STILL_CAPS } from '../engine/stillness.mjs';
 import { swatchWarmth } from '../data/swatchWeights.js';
 import { useStore } from '../state/store.js';
 
@@ -319,8 +322,65 @@ await ok('8 the fenced files read the season at the granted sites and nowhere el
       .split('\n')
       .filter((l) => /season/i.test(l)).length;
   assert.equal(lines('./liveLoop.mjs'), 2);
-  assert.equal(lines('./liveResolve.mjs'), 9);
+  assert.equal(lines('./liveResolve.mjs'), 10); // TL8.2 (#2756): the swarm's count and the marks read the composed leans
   assert.equal(lines('../engine/particles.js'), 0);
 });
+await ok('9 check 3 under full stillness: the leans add, the cool half thins nothing, and still nothing steps', () => {
+  const stillness = { ...STILL_CAPS };
+  for (const mode of ['grid', 'poisson', 'fibonacci', 'murmuration', 'hype']) {
+    const s = view({ layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode, count: 160, particleCount: 120 } });
+    const arc = createSeasonArc();
+    const { rows, most } = compare(
+      () => ({ s }),
+      1200,
+      (v, t) => ({ ...arc.input(v, t), stillness }),
+    );
+    const [start, warm, , cool, end] = [0, 300, 600, 900, 1200].map((f) => rows[f]);
+    assert.ok(warm.warm > 0.005 && cool.warm < -0.005, `${mode}: stillness leaves the colour lean alone`);
+    if (mode === 'murmuration')
+      assert.deepEqual(
+        [start.n, warm.n, cool.n, end.n],
+        [135, 149, 120, 135],
+        'the count each half asks for, plus 12 %',
+      );
+    else if (mode === 'hype') assert.ok(warm.n > start.n && cool.n < start.n && end.n === start.n, mode);
+    else {
+      assert.ok(
+        rows.every((r) => r.n === start.n && Math.abs(r.ink - 1) < 1e-9),
+        `${mode}: full stillness cancels the whole of the cool half’s thinning`,
+      );
+      assert.equal(most.place, 0, `${mode}: no mark moves`);
+    }
+    assert.ok(most.color <= 24 && most.alpha <= 12, `${mode}: ${JSON.stringify(most)}`);
+  }
+  // half the stillness, half the thinning: they add, neither stands down
+  const inkAt = (density) => {
+    const season = { phase: 0.75, temperature: 0, density: -0.12, bloom: 0, content: 0 };
+    const s = view();
+    const r = createLiveResolver();
+    return ink(contentOf(r.resolveLayers({ ...frame(s, 0), season, stillness: { regrow: 0, density } })));
+  };
+  const [none, half, full] = [0, 0.06, 0.12].map(inkAt);
+  assert.ok(none < half && half < full, `${none} ${half} ${full}`);
+});
+await ok(
+  '10 check 5 under full stillness: a lock still wins on its own layer, and the governor’s cap still holds',
+  () => {
+    const season = { phase: 0.75, temperature: 0, density: -0.12, bloom: 0, content: 0 };
+    const run = (over, lean = season) =>
+      contentOf(
+        createLiveResolver().resolveLayers({ ...frame(view(over), 0), season: lean, stillness: { ...STILL_CAPS } }),
+      );
+    const plain = contentOf(createLiveResolver().resolveLayers(frame(view(), 0)));
+    assert.deepEqual(run({}), plain, 'the cool peak and full stillness: the picture as dealt');
+    assert.deepEqual(run({ lockedParams: { count: true } }), plain);
+    const swarm = (over, lean) =>
+      run({ layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'murmuration', particleCount: 345 }, ...over }, lean)
+        .length;
+    assert.equal(swarm({}), 345);
+    for (const density of [0, 0.06, 0.12]) assert.equal(swarm({}, { ...season, density }), 350, 'the one ceiling');
+    assert.equal(swarm({ lockedParams: { particleCount: true } }, { ...season, density: 0.12 }), 345);
+  },
+);
 
 console.log(`liveResolve.season.selfcheck: ${passed} checks passed`);

@@ -89,6 +89,13 @@ export function startPlayback(perf) {
   // live law; every played frame names the take's own (input.motionLaw wins for that frame), so a v0 take played on a
   // v1 build moves exactly as it did, and a v1 take keeps its floors. checkPerformance already refused a bad stamp.
   const motionLaw = checkMotionLawStamp(p.motionLaw);
+  // #2794 FILM — the render law the take was recorded under (absent = off). The overlay stands it up
+  // for the whole take, never the live stage's leftover toggle.
+  const film = p.film === true;
+  // #2795 — the dither the take was recorded under (absent = 'bayer'). The overlay stands it up
+  // for the whole take, never the live stage's leftover setting; the mask slice follows the
+  // played frame, so a replay resolves with the same mask the take was recorded with.
+  const dither = p.dither === 'stbn' ? 'stbn' : 'bayer';
   // teamLab TL5.2 (#2747) — the colour mode the take was played in (absent = FADE), the authority while it plays.
   const colorMode = checkColorModeStamp(p.colorMode);
   active = {
@@ -102,6 +109,8 @@ export function startPlayback(perf) {
     gNext: 0,
     world,
     motionLaw,
+    film,
+    dither,
     colorMode,
   };
   if (gestures) {
@@ -221,6 +230,8 @@ export function overlayScene(state) {
   // world the resolver sees: the playing frame's own when it carries one, else the take's
   // stamp, else none — a take never plays under the live stage's leftover world.
   out.world = rec.world !== undefined ? rec.world : active.world;
+  out.film = active.film; // #2794 — a take plays under its own render law, absent stamp = off
+  out.dither = active.dither; // #2795 — a take plays under its own dither, absent stamp = 'bayer'
   if (active.routes) out.audioRoutes = routesAt(active.routes, active.index); // the take's routes, not today's
   // teamLab TL5.2 (#2747) — the take's colour mode and motion law, not today's: a stamped WASH take washes on replay even
   // while the live setting is FADE (and an unstamped take plays FADE), and a v0 take washes Euclidean (liveLoop reads

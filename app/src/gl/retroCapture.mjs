@@ -58,6 +58,8 @@ export const RETRO_DEFAULTS = Object.freeze({
 export function createRetroCapture({
   snapshotProvider,
   worldProvider = null,
+  filmProvider = null,
+  ditherProvider = null,
   motionLaw = LIVE_MOTION_LAW,
   checkpointEvery = RETRO_DEFAULTS.checkpointEvery,
   snapshotEvery = RETRO_DEFAULTS.snapshotEvery,
@@ -66,6 +68,10 @@ export function createRetroCapture({
   if (typeof snapshotProvider !== 'function') throw new TypeError('[retroCapture] a snapshotProvider is required');
   if (worldProvider != null && typeof worldProvider !== 'function')
     throw new TypeError('[retroCapture] worldProvider must be a function when given');
+  if (filmProvider != null && typeof filmProvider !== 'function')
+    throw new TypeError('[retroCapture] filmProvider must be a function when given');
+  if (ditherProvider != null && typeof ditherProvider !== 'function')
+    throw new TypeError('[retroCapture] ditherProvider must be a function when given');
   const lawStamp = motionLawStamp(motionLaw); // TL1.2 — throws on an unknown law, at creation
   if (!Number.isInteger(checkpointEvery) || checkpointEvery < 1)
     throw new RangeError('[retroCapture] checkpointEvery must be a positive integer');
@@ -79,6 +85,8 @@ export function createRetroCapture({
 
   // #2104 step 3 — the standing world, through its door; null when no provider or no world.
   const sampleWorld = () => (worldProvider ? sanitizeWorld(worldProvider()) : null);
+  const sampleFilm = () => (filmProvider ? filmProvider() === true : false); // #2794 — sampled where the world is
+  const sampleDither = () => (ditherProvider && ditherProvider() === 'stbn' ? 'stbn' : 'bayer'); // #2795 — sampled where the world is
 
   let log = createInputLog();
   let chain = createHashChain();
@@ -86,6 +94,8 @@ export function createRetroCapture({
   let snapshots = []; // { frame, snapshot, chainSeed, world } — frame = the boundary's last resolved frame
   let baseFrame = 0; // the ring frame the log's frame 0 currently is
   let baseWorld = sampleWorld(); // #2104 step 3 — the world the current window opened under (a from-launch take's stamp)
+  let baseFilm = sampleFilm(); // #2794 — the render law the current window opened under
+  let baseDither = sampleDither(); // #2795 — the dither the current window opened under
   let resolved = 0; // outputs seen = frames resolved since the window started
   let pending = false; // an input was recorded and its output has not arrived yet
   let shedInput = false; // the governor's tier-1 signal, read off the input stream
@@ -99,6 +109,8 @@ export function createRetroCapture({
     snapshots = [];
     baseFrame = 0;
     baseWorld = sampleWorld(); // the restarted window opens under the world standing now
+    baseFilm = sampleFilm();
+    baseDither = sampleDither();
     resolved = 0;
     pending = false;
   }
@@ -144,7 +156,15 @@ export function createRetroCapture({
     if (frame % checkpointEvery === 0) checkpoints.push({ frame, hash: chain.value() });
     if ((frame + 1) % snapshotEvery === 0 && !shedInput && !shedManual) {
       const snapshot = snapshotProvider();
-      if (snapshot) snapshots.push({ frame, snapshot, chainSeed: chain.value(), world: sampleWorld() });
+      if (snapshot)
+        snapshots.push({
+          frame,
+          snapshot,
+          chainSeed: chain.value(),
+          world: sampleWorld(),
+          film: sampleFilm(),
+          dither: sampleDither(), // #2795
+        });
     }
     prune();
   }
@@ -174,6 +194,8 @@ export function createRetroCapture({
     // take, the window's opening world for a from-launch one; absent when neither was sampled
     // (no provider, or no world standing), so those takes are exactly what they always were.
     const world = entry ? entry.world : baseWorld;
+    const film = entry ? entry.film === true : baseFilm; // #2794 — the boundary's render law, like the world
+    const dither = entry ? entry.dither : baseDither; // #2795 — the boundary's dither, like the render law
     return checkPerformance({
       format: PERFORMANCE_FORMAT,
       version: PERFORMANCE_VERSION,
@@ -189,6 +211,8 @@ export function createRetroCapture({
       // teamLab TL1.2 (#2733, R9) — the motion law the ring's frames were resolved under (the live resolver's: the
       // live law by default). Without it a v1 window would verify under v0 and its floored transitions would diverge.
       ...lawStamp,
+      ...(film ? { film: true } : {}), // #2794 — absent when off, exactly as before
+      ...(dither === 'stbn' ? { dither: 'stbn' } : {}), // #2795 — absent when 'bayer', exactly as before
     });
   }
 

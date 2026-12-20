@@ -57,7 +57,12 @@ test('unlit path is byte-identical: v_glass never leaks outside the sun block', 
   assert.equal(decls, 1, 'exactly one v_glass declaration before the sun block');
   const uses = (head.match(/v_glass/g) || []).length;
   assert.equal(uses, 1, 'no other v_glass reference before the sun block');
-  assert.ok(QUAD_FS.includes('o.rgb = min(o.rgb * v_light, vec3(o.a));'), 'the unlit else-branch is untouched');
+  // #2794 re-pin: the alpha cap is gated on u_film (linear HDR specular may pass alpha
+  // under FILM); FILM-off the unlit else-branch runs the identical multiply + min().
+  assert.ok(
+    QUAD_FS.includes('o.rgb = o.rgb * v_light;\n      if (u_film < 0.5) o.rgb = min(o.rgb, vec3(o.a));'),
+    'the unlit else-branch is untouched with FILM off',
+  );
 });
 
 test('vertex stage carries the glass flag: attrib 6 in, varying out', () => {

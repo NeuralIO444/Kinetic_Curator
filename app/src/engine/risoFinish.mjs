@@ -100,6 +100,7 @@ uniform sampler2D u_tex;
 uniform vec2 u_res;
 uniform float u_amount;
 uniform float u_shift;
+uniform float u_film;   // #2794: ink multiply is authored in encoded space; convert around
 in vec2 v_cuv;
 out vec4 o;
 void main() {
@@ -113,7 +114,14 @@ void main() {
   vec4 s2 = texture(u_tex, v_cuv + off);
   vec3 c = s.a > 1e-6 ? s.rgb / s.a : vec3(0.0);
   vec3 c2 = s2.a > 1e-6 ? s2.rgb / s2.a : vec3(1.0);
+  // #2794 FILM: the chain buffer is linear; the overprint multiply is
+  // authored (and CPU-mirrored) on encoded values, so convert around.
+  if (u_film > 0.5) {
+    c = clamp(kc_lin2srgb(c), 0.0, 1.0);
+    c2 = clamp(kc_lin2srgb(c2), 0.0, 1.0);
+  }
   vec3 printed = c * mix(vec3(1.0), c2, amt);
+  if (u_film > 0.5) printed = kc_srgb2lin(clamp(printed, 0.0, 1.0));
   o = vec4(clamp(printed, 0.0, 1.0) * s.a, s.a);
 }
 `;

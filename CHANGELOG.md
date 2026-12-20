@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — teamLab motion law + bloom land, OV1 overprint, the #2709 deal wiring (2026-12-16)
+
+Everything merged to `main` since the 2026-12-11 entry (22 commits).
+
+- **teamLab TL1 — the motion law (epic #2717)** — TL1.1 the motion law's shared source + version stamp, no behaviour change (#2732; PR #2854); TL1.2 the transitions bind — SHUFFLE dissolves, the MIX floor, the squeeze floor (#2733; PR #2855); TL1.3 speed and turn ceilings bind, from one table (#2734; PR #2860); TL1.4 governor cut 6 relaxes instead of freezing (#2735; PR #2861).
+- **teamLab TL2 — bloom, colour as light** — TL2.1 the bloom FX kind (#2736; PR #2862): a chroma-gated glow dealt like any other effect; TL2.2 bloom's loot law — the FX menu, the KINETIC deal, bloom-before-halo ordering (#2737; PR #2863); TL2.3 three light-on-dark palette records built for bloom — DEEP FIELD, LANTERN DRIFT, GILT FIELD, hand-authored hexes (#2738; PR #2865). The bloom cost row is still a software-GL estimate, not a reference-rig measurement.
+- **OV1 — overprint (#2770; PR #2857)** — `overlapMode` becomes a Look field and NEO BRUTALISM's content draws multiply. Review caught a real leak before merge: once dealt, overprint survived into every later deal; the fix stands the field down on all three Look-landing roads, and #2864 (open) completes the same stand-down law for the scanography and accumulation keys on the roll and sweep roads.
+- **CAST + the capture rig (#2781)** — the QUEEN recast and TASTE step drivers reset on clock restart (PR #2856); the gl-inspector capture rig takes full-app stills at desktop + phone, byte-checked (PR #2808); test stills wait for a pending atlas bake (#2703; PR #2803).
+- **FM1 — the scene and figure families registered, both empty** (#2773; PR #2858) — the family registry gains its two missing kinds so later slices deal into a declared home.
+- **The #2709 wiring** — the shared kind lists are wired into the KINETIC / CURATOR deal (PR #2852), and the BEATS mood leans land: standing kinds lean the Queen's pick (#2709; PR #2853).
+- **The ranker binds (#2362 slice B; PR #2809)** — the per-persona ranker binds at LOIS's cut, inert until his labeled rows accrue; DAVIS stays out of the binding by law.
+- **Dish + WetLab** — the dish creature becomes a pure rig, dealt from the stage (#2168; PR #2851); TEST DRIVE T3 — the baby preview (#2344; PR #2849).
+- **GL fixes (#2801)** — culture hosts' readback PBOs join the shared pool, specified once per size, not per frame (PR #2807); fluid culture-coupling texture uploads happen in place instead of reallocating every frame (PR #2802).
+- **Design + process docs** — the GARDEN spec, the teamLab × Davis motion system (PR #2811); the beat clock spec — one clock for everything that moves (PR #2810); the docs-borderline census regenerated after #2811 left main red (PR #2848).
+
 ## Unreleased — Casting complete, one list per kind (TASTE v5), TEST DRIVE, CULTURE remainders, contracts complete (2026-12-11)
 
 Everything merged to `main` since the 2026-12-01 entry (66 commits), with the Dec-1 landings that entry left in flight recorded late.
