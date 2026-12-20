@@ -45,6 +45,36 @@ export function bandOf(item, ctx = {}) {
   return 'marks';
 }
 
+/** The five bands as arrays, each in input order — for a caller that orders inside one band (MARKS: small-first, glass). */
+export function splitBands(items, ctx = {}) {
+  const out = { floor: [], marks: [], type: [], heroes: [], lead: [] };
+  if (!Array.isArray(items)) return out;
+  for (const it of items) out[bandOf(it, ctx)].push(it);
+  return out;
+}
+
+/**
+ * WEAVE DO1 (#2895) — the mirror under the bands: every copy right after its original (W3), never appended after the
+ * heroes and the type (D1). `mirrored` is mirrorItems' output for the non-hero items — the originals, then one block of copies per
+ * reflection pass, each block in the originals' order — so copy p of item i sits at (p + 1) * n + i. Heroes never copy
+ * (casting rule 6): pass them in `items` and they come through alone. Returns a new array; the input is never mutated.
+ */
+export function interleaveMirror(items, mirrored, isHero = () => false) {
+  const ordinary = items.filter((it) => !isHero(it));
+  const n = ordinary.length;
+  if (!n || mirrored.length === n) return items.slice();
+  const passes = (mirrored.length - n) / n;
+  const out = [];
+  let i = 0;
+  for (const it of items) {
+    out.push(it);
+    if (isHero(it)) continue;
+    for (let p = 1; p <= passes; p++) out.push(mirrored[p * n + i]);
+    i++;
+  }
+  return out;
+}
+
 /**
  * The stable band partition: FLOOR → MARKS → TYPE → HEROES → LEAD. Returns a new array (the same item objects); the input
  * is never mutated. A list already in band order comes back equal element for element.
@@ -63,10 +93,10 @@ export const DRAW_LAW_VERSION = 1;
 /** Every draw law this build knows, oldest first. 0 = today's order (absent). */
 export const DRAW_LAW_VERSIONS = Object.freeze([0, 1]);
 /**
- * The law the stage PAINTS under. 0 until DO1 (#2895) wires the bands on stage, so no take claims an order its frames
- * were not painted in.
+ * The law the stage PAINTS under. 1 since DO1 (#2895) wired the bands on stage (buildPlacements via the live
+ * resolver); every take recorded live carries drawLaw: 1, and verify / playback replay each take under its own stamp.
  */
-export const LIVE_DRAW_LAW = 0;
+export const LIVE_DRAW_LAW = 1;
 
 export function isDrawLawVersion(v) {
   return Number.isInteger(v) && v >= 0 && v <= DRAW_LAW_VERSION;

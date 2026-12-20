@@ -100,6 +100,7 @@ import {
   lawSqueezedSeconds,
   clampSpeed,
 } from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733): the transition floors; TL1.3 (#2734): the ceilings
+import { LIVE_DRAW_LAW, isDrawLawVersion } from '../engine/drawBands.mjs'; // WEAVE DO1 (#2895): the draw law
 import { readMeterBandLevels } from '../hooks/audioMeterTap.js'; // #720 — default audio drive for DLA/Eden growth
 import { ensureAggregate, GrowthHooks } from '../engine/kernel/sample/growth.js'; // #793 — biology regrow
 import { assessAggregate, decideLifecycle, recordLifecycleState } from '../biology/lifecycle.js';
@@ -560,7 +561,9 @@ export function setLiveWetSampler(fn) {
   liveWetSampler = typeof fn === 'function' ? fn : null;
 }
 
-export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
+export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW, drawLaw = LIVE_DRAW_LAW } = {}) {
+  // WEAVE DO1 (#2895) — the draw law, the motion law's pattern: live by default, a take's stamped law under verify.
+  if (!isDrawLawVersion(drawLaw)) throw new Error(`drawLaw ${String(drawLaw)} is not a known draw law`);
   // teamLab TL1.2 (#2733, R9) — the motion law this resolver runs: the live law by default (the loop's resolver), the
   // take's stamped law for a replay (verifyPerformance). A frame may name its own law (input.motionLaw: playback of a
   // take on the live resolver), which wins for that frame. lawFor refuses an unknown version here, at construction.
@@ -1079,6 +1082,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
     // law read below — the transition floors, the particle speed/turn ceilings, the GPU swarm's cap, the kineme-rate
     // ceiling — takes this one table, so a v0 take replays under v0 throughout.
     const frameLaw = isMotionLawVersion(input.motionLaw) ? lawFor(input.motionLaw) : resolverLaw;
+    const frameDrawLaw = isDrawLawVersion(input.drawLaw) ? input.drawLaw : drawLaw; // WEAVE DO1: a played take's own
     registerSpawnState(spawnState); // #1694 slice 1 — whichever resolver ran last owns the live channel (the getLastFrameMotion law)
     W = input.canvasW || CANVAS_W;
     H = input.canvasH || CANVAS_H;
@@ -1704,6 +1708,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW } = {}) {
             })
           : null;
         items = buildPlacements({
+          drawLaw: frameDrawLaw, // WEAVE DO1 (#2895)
           cast: stageCast,
           layoutParams,
           seed,

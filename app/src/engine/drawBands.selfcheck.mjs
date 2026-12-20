@@ -110,12 +110,12 @@ ok('W3 / acceptance: a mirror copy stays with its source band (its key extends t
   assert.ok(out.indexOf('a-mx') === out.indexOf('a') + 1, 'a copy right after its original (W3)');
 });
 
-ok('the drawLaw stamp: law 0 is absent; the live law stays 0 until DO1 paints in bands', () => {
+ok('the drawLaw stamp: law 0 is absent; the live law is 1 since DO1 (#2895) paints in bands', () => {
   assert.equal(DRAW_LAW_VERSION, 1);
   assert.deepEqual(DRAW_LAW_VERSIONS, [0, 1]);
-  assert.equal(LIVE_DRAW_LAW, 0, 'DO1 (#2895) moves it — never before the stage paints in bands');
+  assert.equal(LIVE_DRAW_LAW, 1, 'DO1 (#2895): the stage paints in bands');
   assert.deepEqual(drawLawStamp(0), {});
-  assert.deepEqual(drawLawStamp(), {}, 'default = the live law');
+  assert.deepEqual(drawLawStamp(), { drawLaw: 1 }, 'default = the live law');
   assert.deepEqual(drawLawStamp(1), { drawLaw: 1 });
   assert.throws(() => drawLawStamp(2), /not a known draw law/);
   assert.equal(checkDrawLawStamp(undefined), 0);
@@ -130,16 +130,14 @@ const finish = (opts) => {
   return r.finish();
 };
 
-ok('acceptance: an absent stamp leaves the take byte-identical; law 1 stamps drawLaw: 1 and validates', () => {
-  const plain = finish({});
-  assert.equal('drawLaw' in plain, false, 'the default take carries no key');
-  assert.equal(
-    JSON.stringify(finish({ drawLaw: 0 })),
-    JSON.stringify(plain),
-    'law 0 = the default take, byte for byte',
-  );
+ok('acceptance: a law-0 take carries no key; the live default stamps drawLaw: 1 and validates', () => {
+  const plain = finish({ drawLaw: 0 });
+  assert.equal('drawLaw' in plain, false, 'a law-0 take carries no key');
   const stamped = finish({ drawLaw: 1 });
-  assert.equal(stamped.drawLaw, 1);
+  assert.equal(JSON.stringify(finish({})), JSON.stringify(stamped), 'the default take is a live law-1 take (DO1)');
+  const { drawLaw, ...rest } = stamped;
+  assert.equal(JSON.stringify(rest), JSON.stringify(plain), 'the stamp is the only difference');
+  assert.equal(drawLaw, 1);
   assert.doesNotThrow(() => checkPerformance(stamped));
   assert.throws(() => checkPerformance({ ...stamped, drawLaw: 7 }), /not a stampable draw law/);
 });
