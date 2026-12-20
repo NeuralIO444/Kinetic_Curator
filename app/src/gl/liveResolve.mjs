@@ -100,7 +100,7 @@ import {
   lawSqueezedSeconds,
   clampSpeed,
 } from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733): the transition floors; TL1.3 (#2734): the ceilings
-import { LIVE_DRAW_LAW, isDrawLawVersion } from '../engine/drawBands.mjs'; // WEAVE DO1 (#2895): the draw law
+import { LIVE_DRAW_LAW, isDrawLawVersion, interleaveMirror } from '../engine/drawBands.mjs'; // WEAVE DO1 (#2895) / DO2 (#2896)
 import { readMeterBandLevels } from '../hooks/audioMeterTap.js'; // #720 — default audio drive for DLA/Eden growth
 import { ensureAggregate, GrowthHooks } from '../engine/kernel/sample/growth.js'; // #793 — biology regrow
 import { assessAggregate, decideLifecycle, recordLifecycleState } from '../biology/lifecycle.js';
@@ -1063,7 +1063,11 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW, drawLaw = LIVE
     // it to mirror:'x' for new documents.
     const stampState = ctx.layoutParams.symmetry === 'stamp' ? 'x' : ctx.layoutParams.mirror;
     if (ctx.caps.allowMirror) {
-      items = mirrorItems(items, stampState, W, H);
+      // WEAVE DO2 (#2896, D1) — under the bands each copy paints right after its original; absent = appended, as before
+      items =
+        ctx.drawLaw === 1
+          ? interleaveMirror(items, mirrorItems(items, stampState, W, H))
+          : mirrorItems(items, stampState, W, H);
     }
     return items;
   }
@@ -1593,6 +1597,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW, drawLaw = LIVE
           dtSec: input.dtSec ?? 1 / 60,
           loopTimeMs: input.loopTimeMs ?? 0,
           law: frameLaw, // teamLab TL1.3 (#2734): the speed/turn ceilings the swarm steps under (system.update, the GPU seam)
+          drawLaw: frameDrawLaw, // WEAVE DO2 (#2896): the organism path's mirror under the bands
           // Spine C (#389): forward motionSmoothing.
           motionSmoothing: input.motionSmoothing ?? layoutParams.motionSmoothing,
           // #1410 — forward the stillness flag to the swarm update.

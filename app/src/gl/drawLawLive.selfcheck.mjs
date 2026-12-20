@@ -7,6 +7,7 @@ import { createLiveResolver } from './liveResolve.mjs';
 import { createPerformanceRecorder, verifyPerformance } from './performanceFile.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { LIVE_DRAW_LAW } from '../engine/drawBands.mjs';
+import { CANVAS_W } from '../hooks/useCanvasViewport.js'; // the resolver's canvas when the input names none
 
 let passed = 0;
 function ok(name, fn) {
@@ -120,6 +121,45 @@ ok(
     const stripped = { ...t1 };
     delete stripped.drawLaw;
     assert.equal(verifyPerformance(stripped).ok, false, 'without its stamp the take replays in the old order');
+  },
+);
+
+ok(
+  'E DO2 (#2896): the organism path (a live swarm) mirrors under the bands — each copy right after its original',
+  () => {
+    const SWARM = { mode: 'murmuration', count: 12, mirror: 'x' };
+    const items = (drawLaw) => {
+      const r = createLiveResolver({ drawLaw });
+      let out = null;
+      try {
+        for (let f = 0; f < 3; f++) out = r.resolveLayers(inputAt(f, SWARM));
+      } finally {
+        r.dispose();
+      }
+      return out[0].items;
+    };
+    const a = items(1);
+    const b = items(0);
+    const sorted = (xs) => xs.map((x) => JSON.stringify(x)).sort();
+    assert.deepEqual(sorted(a), sorted(b), 'the same items under both laws: law 1 only reorders');
+    assert.notDeepEqual(
+      a.map((x) => x._mirrored === true),
+      b.map((x) => x._mirrored === true),
+      'the order moved',
+    );
+    const copies = a.filter((x) => x._mirrored === true).length;
+    assert.ok(copies > 0 && copies * 2 === a.length, `${copies} copies of ${a.length}`);
+    for (let i = 0; i < a.length; i += 2) {
+      assert.ok(!a[i]._mirrored && a[i + 1]._mirrored === true, `item ${i}: original then its copy`);
+      assert.ok(
+        Math.abs(a[i + 1].x - (CANVAS_W - a[i].x)) < 1e-6 && a[i + 1].y === a[i].y,
+        `item ${i}: the copy reflects its original`,
+      );
+    }
+    // law 0 (and a take with no stamp) is today's order: every original, then every copy
+    assert.ok(
+      b.slice(0, b.length / 2).every((x) => !x._mirrored) && b.slice(b.length / 2).every((x) => x._mirrored === true),
+    );
   },
 );
 
