@@ -21,6 +21,7 @@ export const KINEME_KINDS = Object.freeze({
   scatter: 6,
   orbit: 7,
   assemble: 8,
+  rotateSpin: 9, // #2821: a layer's ROTATE spin — one slot per rate; each mark's signed period rides its phase float
 });
 
 /**
@@ -101,6 +102,21 @@ export function spinKineme(rev, variant) {
   const speed = SPIN_SPEEDS[variant % SPIN_SPEEDS.length];
   const reverse = variant >= SPIN_SPEEDS.length;
   return { id: `rotate-spin@${rev}@${variant}`, kind: 'spin', period: 1 / (rev * speed), amp: reverse ? -1 : 0 };
+}
+
+/**
+ * #2821 — a layer's ROTATE spin as ONE table entry per rate (it was SPIN_VARIANTS entries, one per speed and
+ * direction). The entry says only "spin at your own period"; each mark's own speed and direction ride its phase float
+ * as a signed period (spinSignedPeriod), which the shader's kind-9 branch reads, so a spinning layer takes one slot.
+ * The period is spinKineme's own value, so the frame is the pre-#2821 frame bit for bit.
+ */
+export function rotateSpinKineme(rev) {
+  return { id: `rotate-spin@${rev}`, kind: 'rotateSpin', period: 1 / rev, amp: 0 };
+}
+/** #2821 — a mark's ROTATE spin as a signed period in seconds: spinKineme's period, negative = turning the other way. */
+export function spinSignedPeriod(rev, variant) {
+  const k = spinKineme(rev, variant);
+  return k.amp < 0 ? -k.period : k.period;
 }
 
 /** Most kinemes one frame may reference — the QUAD_VS table texture's width (#2821: 256; it was a 16-slot uniform). */

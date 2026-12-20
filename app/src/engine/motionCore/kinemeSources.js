@@ -117,6 +117,16 @@ export function assemblePose(kineme, t, phase01, brk = [0, 0], trig = null) {
   return { dx: brk[0] * k + 0, dy: brk[1] * k + 0 }; // + 0: a rest of -0 reads as 0
 }
 
+/**
+ * kind 9 (#2821, the shader's ROTATE spin branch): kind 1's turn at the mark's OWN period, read from `signedPeriod` (the
+ * instance's phase float: seconds, negative = the other way); the table entry's period is not read. -> dRot (degrees).
+ */
+export function rotateSpinPose(kineme, t, signedPeriod = 0) {
+  const p = Math.max(Math.abs(signedPeriod), 1e-3);
+  const ph = fract(t / p);
+  return { dRot: (signedPeriod < 0 ? -ph : ph) * 360 };
+}
+
 const BY_KIND = Object.freeze({
   [KINEME_KINDS.spin]: spinPose,
   [KINEME_KINDS.osc]: oscPose,
@@ -126,6 +136,7 @@ const BY_KIND = Object.freeze({
   [KINEME_KINDS.scatter]: scatterPose,
   [KINEME_KINDS.orbit]: orbitPose,
   [KINEME_KINDS.assemble]: assemblePose,
+  [KINEME_KINDS.rotateSpin]: rotateSpinPose,
 });
 
 /** The pose delta of a kineme record ({ kind, period, amp }) at motion time t (seconds) for an instance phase in [0, 1). */

@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildSceneContract, REDUCED_MOTION_SPIN } from './sceneContract.js';
-import { spinKineme, spinVariant } from '../data/kinemes.js';
+import { spinKineme, spinVariant, KINEME_KINDS } from '../data/kinemes.js';
 import { sourceRecord } from '../engine/creatureBreed.js';
 import { creatureTile } from '../engine/creatureAssembler.js';
 import { sanitizeOverlay } from '../assets/overlay.js';
@@ -42,10 +42,13 @@ const stage = ({ reducedMotion, t = 0, customAssets = [], items }) =>
     doc: { seed: 7, customAssets, kinemeTime: t, ...(reducedMotion ? { reducedMotion: true } : {}) },
     resolvedLayers: [{ id: 'L', isFx: false, items, layoutParams: { rotateSpin: REV } }],
   });
+// #2821: a plain mark's spin is the layer's one rotateSpin slot; its own period and direction ride its phase float as a
+// signed period — read back here as the { period, amp } spinKineme would give (amp -1 = the other way).
 const plainKineme = (c) => {
   const p = c.instances.find((i) => i.key === 'plain');
   assert.ok(Number.isInteger(p.kineme) && p.kineme >= 1, 'the plain mark spins');
-  return c.kinemes[p.kineme - 1];
+  assert.equal(c.kinemes[p.kineme - 1].kind, KINEME_KINDS.rotateSpin);
+  return { period: Math.abs(p.kinemePhase), amp: p.kinemePhase < 0 ? -1 : 0 };
 };
 
 ok('the constant is a quarter', () => assert.equal(REDUCED_MOTION_SPIN, 0.25));
