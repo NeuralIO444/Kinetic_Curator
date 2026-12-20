@@ -39,6 +39,7 @@ import {
 } from './accum.mjs';
 import { normalizeSeedOffsets } from '../engine/kernel/rng.js';
 import { expandCreatureInstances, davisFitOf, sanitizeFigurePalette } from '../engine/creatureRig.js'; // #1851 — creature rigs, #1945 role deal; #2568 slice 1 — the figure palette door
+import { recordKinemeDrops } from '../engine/kernel/tracks/patchDiag.mjs'; // #2820 — kineme table drops, never silent
 import { spinFigures } from '../engine/figureSpin.mjs'; // #2831 — ROTATE spin carries a rig's parts with its body
 import { poseFigure } from '../engine/motionCore/rigSources.js'; // #2119 step 3.3 — the figure poser the expansion is re-piped through
 import '../engine/motionCore/kinemeSources.js'; // #2119 step 3.3 — registration is the consuming seam's job (step 3.1's note): the kineme sources poseFigure resolves bone sources through
@@ -924,6 +925,12 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
     const map = sanitizeAssetKineme(doc.assetKineme) || {};
     const table = [];
     const slot = new Map();
+    // #2820 — over the 16-slot cap a mark silently went still. Count every drop (never silent, the #1069 rule): the
+    // distinct kinemes refused a slot, the marks left still, the regions left still. Reported, never stored — the
+    // contract (and its hash) is exactly what it was.
+    const dropped = new Set();
+    let droppedMarks = 0;
+    let droppedRegions = 0;
     // #2118 — kineme PHRASES. A phrase mark resolves, HERE and every contract, to the kineme its step names (never stored):
     // a pure function of (phrase, the doc's musical view, the mark's seed phase). The musical view is read only when a
     // phrase id is present and never rides the scene, so a phrase-less contract is byte-identical. Slots: one per phrase
@@ -970,7 +977,12 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         continue;
       }
       if (!slot.has(k.id)) {
-        if (table.length >= KINEME_TABLE_MAX) continue; // ponytail: 16-slot cap; a bigger library needs a texture table
+        if (table.length >= KINEME_TABLE_MAX) {
+          // ponytail: 16-slot cap; a bigger library needs a texture table (#2821)
+          dropped.add(k.id); // #2820
+          droppedMarks++;
+          continue;
+        }
         slot.set(k.id, table.length + 1);
         // #2117: a stack takes ONE slot; its second member rides the entry as `b` (the renderer's parallel table). A
         // single kineme's entry has no `b`, so a scene without a stack builds exactly the pre-stacking table.
@@ -989,7 +1001,12 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
     for (const m of phraseMarks) phraseMemberSlot(m.r.out);
     for (const m of phraseMarks) {
       const s = phrasePlaySlot(m.r, m.first);
-      if (!s) continue; // only where a single kineme in its place would also have been skipped by the cap
+      if (!s) {
+        // only where a single kineme in its place would also have been skipped by the cap
+        dropped.add(m.r.out.id); // #2820
+        droppedMarks++;
+        continue;
+      }
       m.inst.kineme = s;
       m.inst.kinemePhase = m.phase01;
     }
@@ -1046,6 +1063,8 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
           if (!slot.has(k.id)) {
             if (table.length >= KINEME_TABLE_MAX) {
               entry[regionId] = 0;
+              dropped.add(k.id); // #2820
+              droppedRegions++;
               continue;
             } // 16-slot cap, shared with instance kinemes
             slot.set(k.id, table.length + 1);
@@ -1076,6 +1095,8 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
           },
         }
       : {};
+    // #2820 — the frame's drops, to the patch diagnostics board and (on change) the governor's log line.
+    recordKinemeDrops({ kinemes: dropped.size, marks: droppedMarks, regions: droppedRegions, cap: KINEME_TABLE_MAX });
     if (!table.length) {
       // #1431 — cell kinemes read the same clock: motion time rides the
       // contract even when no instance kineme is assigned, or a strip-only
