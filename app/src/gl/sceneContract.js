@@ -39,6 +39,7 @@ import {
 } from './accum.mjs';
 import { normalizeSeedOffsets } from '../engine/kernel/rng.js';
 import { expandCreatureInstances, davisFitOf, sanitizeFigurePalette } from '../engine/creatureRig.js'; // #1851 — creature rigs, #1945 role deal; #2568 slice 1 — the figure palette door
+import { spinFigures } from '../engine/figureSpin.mjs'; // #2831 — ROTATE spin carries a rig's parts with its body
 import { poseFigure } from '../engine/motionCore/rigSources.js'; // #2119 step 3.3 — the figure poser the expansion is re-piped through
 import '../engine/motionCore/kinemeSources.js'; // #2119 step 3.3 — registration is the consuming seam's job (step 3.1's note): the kineme sources poseFigure resolves bone sources through
 import { contractLight } from '../data/light.js';
@@ -843,6 +844,14 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         if (assignment) for (const kid of Object.values(assignment)) if (!getKinemePhrase(kid)) paletteIds.add(kid);
       }
       const sourcePalette = [...paletteIds].sort().map((id) => `kineme:${id}`);
+      // #2831 — the tiles on a ROTATE-spinning layer that would take the layer's spin (an asset with its own kineme
+      // keeps it, the kineme pass's rule): read before expansion, so their figures can turn as one about the tile.
+      const spinTiles = new Map();
+      for (const inst of instances) {
+        const rev = spinning.get(inst);
+        if (!rev || typeof inst.key !== 'string' || getAssetKineme(assetKinemeMap[inst.asset])) continue;
+        spinTiles.set(inst.key, { x: inst.x, y: inst.y, seedOffset: inst.seedOffset, key: inst.key, rev });
+      }
       const expanded = expandCreatureInstances(instances, overlayById, {
         fitOf,
         poseFigure,
@@ -891,9 +900,12 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
             : doc.beastTrace || globalThis.__KC_BEAST_TRACE || null,
       });
       if (expanded !== instances) {
+        // #2831 — a figure on a spinning layer turns as one about its tile's centre (engine/figureSpin.mjs); its
+        // members are new instances, so none of them is in `spinning` and the shader never turns them a second time.
+        const spun = spinFigures(expanded, spinTiles, Number(doc.kinemeTime) || 0).instances;
         instances.length = 0;
-        instances.push(...expanded);
-        for (const it of expanded) assetIds.add(it.asset);
+        instances.push(...spun);
+        for (const it of spun) assetIds.add(it.asset);
       }
     }
   }

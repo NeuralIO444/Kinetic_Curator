@@ -383,6 +383,9 @@ ok('4. zero behaviour change on stage: assembling moves only the record bank, an
     // #2119: the P7 step-1 pin suite builds tiles through the assembler's own door to prove a part takes
     // its asset kineme and region kinemes (a test, not a stage reader — it reads contract output only)
     'gl/figurePartKineme.selfcheck.mjs',
+    // #2831: the figure-spin suite builds tiles through the assembler's own door to prove a spinning figure turns
+    // as one (a test, not a stage reader — it reads contract output only)
+    'gl/figureSpin.selfcheck.mjs',
     // #2119: the P7 step-3.2 mobile suite bakes its fixture through mobileTile, the tile bake beside
     // creatureTile (a test, not a stage reader — the stage reaches a mobile through its pool TILE's rig)
     'engine/mobileFigure.selfcheck.mjs',
