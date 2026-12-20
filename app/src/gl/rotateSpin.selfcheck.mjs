@@ -16,6 +16,9 @@ const ok = (name, fn) => {
   console.log(`  [ok] ${name}`);
 };
 
+// #2821: a spinning layer's plain marks share ONE table slot (kind rotateSpin); each mark's own period and direction ride
+// its phase float as a signed period. markSpin reads them back as { period, amp } (amp -1 = the other way).
+const markSpin = (inst) => ({ period: Math.abs(inst.kinemePhase), amp: inst.kinemePhase < 0 ? -1 : 0 });
 const item = (assetId, key, x = 500) => ({
   assetId,
   x,
@@ -68,7 +71,7 @@ ok('a saved project round-trips its spin, and an old project file loads static',
   assert.equal(parseProject(old).doc.layoutParams.rotateSpin, 0);
 });
 
-ok('contract: a spinning layer gives every plain mark a SPIN slot at phase 0; no spin = no keys at all', () => {
+ok('contract: a spinning layer gives every plain mark its ONE spin slot (#2821); no spin = no keys at all', () => {
   const none = contract({}, [item('geo_tri_01', 'a')], 0);
   assert.ok(
     !('kinemes' in none) && !('kinemeTime' in none) && !('kineme' in none.instances[0]),
@@ -80,21 +83,17 @@ ok('contract: a spinning layer gives every plain mark a SPIN slot at phase 0; no
     [item('geo_tri_01', 'a'), item('geo_chev_01', 'b'), item('geo_tri_02', 'c')],
     0.25,
   );
-  assert.ok(c.kinemes.every((k) => k.kind === KINEME_KINDS.spin));
-  assert.deepEqual(
-    c.instances.map((i) => i.kinemePhase),
-    [0, 0, 0],
-  );
-  assert.ok(c.instances.every((i) => i.kineme >= 1 && i.kineme <= c.kinemes.length));
+  assert.deepEqual(c.kinemes, [{ kind: KINEME_KINDS.rotateSpin, period: 1 / 0.25, amp: 0 }], 'one slot for the layer');
+  assert.ok(c.instances.every((i) => i.kineme === 1));
   assert.equal(c.kinemeTime, 2);
   assert.deepEqual(JSON.parse(JSON.stringify(c)).kinemes, c.kinemes);
-  for (const k of c.kinemes)
+  for (const k of c.instances.map(markSpin))
     assert.ok(
       SPIN_SPEEDS.some((sp) => Math.abs(k.period - 1 / (0.25 * sp)) < 1e-9),
       `period ${k.period} is the dial's rate times one of the variant speeds`,
     );
   assert.equal(
-    contract({}, [item('geo_tri_01', 'a')], 7).kinemes[0].period,
+    markSpin(contract({}, [item('geo_tri_01', 'a')], 7).instances[0]).period,
     1 / SPIN_SPEEDS[spinVariant(0, 'a') % SPIN_SPEEDS.length],
     'clamped at 1 rev/s',
   );
@@ -105,16 +104,21 @@ ok(
   () => {
     const items = Array.from({ length: 80 }, (_, i) => item('geo_tri_01', `p${i}-x`, 20 + i * 11));
     const c = contract({}, items, 0.2);
-    const per = c.instances.map((i) => c.kinemes[i.kineme - 1]);
+    const per = c.instances.map(markSpin);
     const speeds = new Set(per.map((k) => k.period.toFixed(6)));
     const rev = per.filter((k) => k.amp < 0).length;
     assert.ok(speeds.size >= 4, `${speeds.size} different periods among 80 marks`);
     assert.ok(rev > 20 && rev < 60, `${rev} of 80 turn the other way`);
-    assert.ok(c.kinemes.length <= SPIN_VARIANTS, 'a handful of table slots, never one per mark');
+    assert.equal(
+      c.kinemes.length,
+      1,
+      '#2821: one table slot for the whole layer, never one per mark (was <= SPIN_VARIANTS)',
+    );
+    assert.ok(SPIN_VARIANTS >= speeds.size);
     const again = contract({}, items, 0.2);
     assert.deepEqual(
-      again.instances.map((i) => i.kineme),
-      c.instances.map((i) => i.kineme),
+      again.instances.map((i) => i.kinemePhase),
+      c.instances.map((i) => i.kinemePhase),
       'same marks, same turning',
     );
     const other = contract(
@@ -123,8 +127,8 @@ ok(
       0.2,
     );
     assert.notDeepEqual(
-      other.instances.map((i) => i.kineme),
-      c.instances.map((i) => i.kineme),
+      other.instances.map((i) => i.kinemePhase),
+      c.instances.map((i) => i.kinemePhase),
       'another seed turns differently',
     );
     // the average speed is the dial's rev/s (within the spread of the four speeds)
@@ -139,7 +143,7 @@ ok('an asset with its own kineme keeps it; the spin only takes the rest; each la
     [item('geo_tri_01', 'a'), item('geo_chev_01', 'b')],
     0.1,
   );
-  assert.equal(c.kinemes[c.instances[0].kineme - 1].kind, KINEME_KINDS.spin);
+  assert.equal(c.kinemes[c.instances[0].kineme - 1].kind, KINEME_KINDS.rotateSpin);
   assert.equal(c.kinemes[c.instances[1].kineme - 1].kind, KINEME_KINDS.pulse, 'the pulse asset keeps its pulse');
   assert.notEqual(c.instances[1].kinemePhase, 0, 'its own kineme keeps its per-copy phase');
   const two = buildSceneContract({
@@ -151,6 +155,10 @@ ok('an asset with its own kineme keeps it; the spin only takes the rest; each la
   });
   assert.ok(
     Math.abs(two.kinemes[1].period * 5 - two.kinemes[0].period) < 1e-9,
+    'the 5x dial is its own slot at a fifth of the period',
+  );
+  assert.ok(
+    Math.abs(markSpin(two.instances[1]).period * 5 - markSpin(two.instances[0]).period) < 1e-9,
     'the same mark turns 5x faster on the 5x dial',
   );
 });
@@ -160,7 +168,11 @@ async function gpu() {
   const { renderViaGL, closeGlDriver } = await import('./parity/glDriver.mjs');
   const mark = (spin, t, amp) => {
     const c = contract({ kinemeTime: t }, [item('geo_tri_01', 'solo')], spin);
-    if (amp !== undefined && c.kinemes) c.kinemes[0].amp = amp;
+    // #2821: the direction is the sign of the mark's signed period
+    if (amp !== undefined && c.kinemes) {
+      const p = Math.abs(c.instances[0].kinemePhase);
+      c.instances[0].kinemePhase = amp < 0 ? -p : p;
+    }
     return c;
   };
   const shot = async (c) => (await renderViaGL(c, { width: 400, height: 280, bg: '#000000' })).pixels;
@@ -169,7 +181,7 @@ async function gpu() {
     const still = await shot(mark(0, 0));
     assert.ok(same(still, await shot(mark(0.05, 0))), 'spin on, time 0: the very same pixels as spin off');
     assert.ok(!same(still, await shot(mark(0.05, 5))), 'spin on, 5 s later: the mark has turned');
-    const P = mark(0.25, 0).kinemes[0].period;
+    const P = markSpin(mark(0.25, 0).instances[0]).period;
     assert.ok(
       same(await shot(mark(0.25, 0)), await shot(mark(0.25, P))),
       'one period later it is back in the same pose',

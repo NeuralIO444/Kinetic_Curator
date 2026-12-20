@@ -99,7 +99,8 @@ uniform float u_ambient;  // light that reaches a mark facing away from the sun
 // #781 KINEME: whole-mark motion. Slot i = (kind, period s, amp); kinds
 // 1 spin (amp < 0: reversed), 2 osc (± deg), 3 pulse (± scale), 4 blink (duty), 5 bob (± units),
 // 6 scatter (region out-and-back, x mark box), 7 orbit (circle through home, radius x mark box; amp < 0: reversed).
-// Per instance a_inst4.z = slot + 1 (0 = still), a_inst4.w = phase [0,1).
+// Per instance a_inst4.z = slot + 1 (0 = still), a_inst4.w = phase [0,1) — except kind 9 (#2821, a layer's ROTATE
+// spin, one slot per rate), where a_inst4.w is the mark's own signed period in seconds (negative = the other way).
 // #2821 — the table is a 256 x 2 RGBA32F texture (KINEME_TABLE_MAX slots; it was a 16-slot uniform array), read with
 // texelFetch, never filtered. Row 0 = (kind, period, amp, f): f is #2118's cross-fade weight w (0 = no fade, never
 // enters; the member plays at 1 - w, the second at w). Row 1 = #2117's stack: the slot's SECOND member (kind, period,
@@ -179,6 +180,12 @@ void main() {
     float wav = sin(ph * 6.28318530718);
     int kind = int(km.x + 0.5);
     if (kind == 1) kDeg = (km.z < 0.0 ? -ph : ph) * 360.0; // #1127: a negative amp turns the other way
+    else if (kind == 9) {
+      // #2821 ROTATE spin at the mark's own period: the kind-1 turn with its period (and direction) from a_inst4.w.
+      float sp = max(abs(a_inst4.w), 1e-3);
+      float sph = fract(u_kinemeTime / sp);
+      kDeg = (a_inst4.w < 0.0 ? -sph : sph) * 360.0;
+    }
     else if (kind == 2) kDeg = km.z * wav;
     else if (kind == 3) c *= 1.0 + km.z * wav;
     else if (kind == 4) kVis = ph < km.z ? 1.0 : 0.0;

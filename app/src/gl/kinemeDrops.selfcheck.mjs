@@ -2,10 +2,10 @@
 // are now counted and reported (patch diagnostics + the governor's console line, never silent — the #1069 rule), with
 // no behaviour change: the contract is exactly what it was.
 //
-// Fixture: three ROTATE layers at three rates. Each rate deals up to 8 spin variants (data/kinemes.js SPIN_VARIANTS), so
-// at a 16-slot cap the first two layers fill the table and the third layer's marks are refused. #2821: the real table is
-// 256 slots (a texture); the overflow law is cap-agnostic, so it is pinned at the old 16 (buildSceneContract's
-// kinemeCap), and the real cap is pinned to keep every one of the fixture's kinemes.
+// Fixture: twenty ROTATE layers at twenty rates. #2821: a spinning layer takes ONE slot per rate (it took up to 8, one
+// per spin variant), so at a 16-slot cap the first sixteen layers fill the table and the last four layers' marks are
+// refused. The real table is 256 slots (a texture); the overflow law is cap-agnostic, so it is pinned at the old 16
+// (buildSceneContract's kinemeCap), and the real cap is pinned to keep every one of the fixture's kinemes.
 import assert from 'node:assert/strict';
 import { buildSceneContract } from './sceneContract.js';
 import { KINEME_TABLE_MAX } from '../data/kinemes.js';
@@ -32,7 +32,7 @@ const mark = (key, i) => ({
 const layer = (id, rev) => ({
   id,
   isFx: false,
-  items: Array.from({ length: 40 }, (_, i) => mark(`${id}${i}`, i)),
+  items: Array.from({ length: 4 }, (_, i) => mark(`${id}${i}`, i)),
   layoutParams: { rotateSpin: rev },
 });
 const quiet = (fn) => {
@@ -46,6 +46,9 @@ const quiet = (fn) => {
   }
 };
 const OLD_CAP = 16;
+const MANY = Array.from({ length: 20 }, (_, j) => layer(`L${String(j).padStart(2, '0')}x`, (j + 1) / 20));
+const REFUSED = new Set(MANY.slice(16).map((l) => l.id));
+const isRefused = (i) => [...REFUSED].some((id) => i.key.startsWith(id));
 const contract = (layers, kinemeCap = OLD_CAP) =>
   buildSceneContract({ doc: { seed: 7, kinemeTime: 0.5 }, resolvedLayers: layers, kinemeCap });
 
@@ -56,9 +59,9 @@ ok('under the cap nothing drops, and nothing is logged', () => {
 });
 
 ok('over the cap: the refused kinemes and the marks left still are counted, and logged once', () => {
-  const { out, lines } = quiet(() => contract([layer('A', 0.3), layer('B', 0.6), layer('C', 0.9)]));
+  const { out, lines } = quiet(() => contract([...MANY]));
   assert.equal(out.kinemes.length, OLD_CAP, 'the table is full');
-  const still = out.instances.filter((i) => i.key.startsWith('C') && !i.kineme).length;
+  const still = out.instances.filter((i) => isRefused(i) && !i.kineme).length;
   const d = getKinemeDrops();
   assert.ok(d.kinemes > 0, 'some of layer C’s spin variants were refused');
   assert.equal(d.marks, still, 'every still mark is counted');
@@ -67,32 +70,32 @@ ok('over the cap: the refused kinemes and the marks left still are counted, and 
   assert.equal(lines.length, 1, 'one line when the count changes');
   assert.match(lines[0], /^\[Kinetic\] kineme table full \(16 slots\): \d+ kinemes? dropped — \d+ marks? still$/);
   // the same frame again: no new line (a held scene never spams)
-  const again = quiet(() => contract([layer('A', 0.3), layer('B', 0.6), layer('C', 0.9)]));
+  const again = quiet(() => contract([...MANY]));
   assert.equal(again.lines.length, 0);
 });
 
 ok('back under the cap: one clearing line, then silence', () => {
-  quiet(() => contract([layer('A', 0.3), layer('B', 0.6), layer('C', 0.9)]));
+  quiet(() => contract([...MANY]));
   const { lines } = quiet(() => contract([layer('A', 0.3)]));
   assert.deepEqual(lines, ['[Kinetic] kineme table back under its cap — no kineme dropped']);
   assert.equal(quiet(() => contract([layer('A', 0.3)])).lines.length, 0);
 });
 
 ok('no behaviour change: the contract carries no new key, and the refused marks stay still exactly as before', () => {
-  const { out } = quiet(() => contract([layer('A', 0.3), layer('B', 0.6), layer('C', 0.9)]));
+  const { out } = quiet(() => contract([...MANY]));
   assert.deepEqual(
     Object.keys(out).filter((k) => /drop/i.test(k)),
     [],
   );
   for (const i of out.instances) assert.ok(!('kinemeDrops' in i));
   // a refused mark has no kineme field at all (the pre-#2820 shape), not a 0
-  const refused = out.instances.filter((i) => i.key.startsWith('C') && !i.kineme);
+  const refused = out.instances.filter((i) => isRefused(i) && !i.kineme);
   assert.ok(refused.every((i) => i.kineme === undefined));
 });
 
-ok('#2821 at the real cap (256): the same three layers keep every kineme, and nothing drops or logs', () => {
+ok('#2821 at the real cap (256): the same twenty layers keep every kineme, and nothing drops or logs', () => {
   assert.equal(KINEME_TABLE_MAX, 256);
-  const { out, lines } = quiet(() => contract([layer('A', 0.3), layer('B', 0.6), layer('C', 0.9)], KINEME_TABLE_MAX));
+  const { out, lines } = quiet(() => contract([...MANY], KINEME_TABLE_MAX));
   assert.ok(out.kinemes.length > OLD_CAP, `more than the old 16 slots in use (${out.kinemes.length})`);
   assert.ok(
     out.instances.every((i) => i.kineme > 0),
@@ -100,16 +103,13 @@ ok('#2821 at the real cap (256): the same three layers keep every kineme, and no
   );
   assert.deepEqual(getKinemeDrops(), { kinemes: 0, marks: 0, regions: 0, cap: KINEME_TABLE_MAX });
   assert.equal(lines.length, 1, 'one clearing line after the overflow above, then silence');
-  assert.equal(
-    quiet(() => contract([layer('A', 0.3), layer('B', 0.6), layer('C', 0.9)], KINEME_TABLE_MAX)).lines.length,
-    0,
-  );
+  assert.equal(quiet(() => contract([...MANY], KINEME_TABLE_MAX)).lines.length, 0);
   // the default cap is the real one
   assert.deepEqual(
     JSON.stringify(
       buildSceneContract({
         doc: { seed: 7, kinemeTime: 0.5 },
-        resolvedLayers: [layer('A', 0.3), layer('B', 0.6), layer('C', 0.9)],
+        resolvedLayers: [...MANY],
       }),
     ),
     JSON.stringify(out),

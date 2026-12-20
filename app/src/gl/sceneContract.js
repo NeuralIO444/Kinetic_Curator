@@ -57,7 +57,8 @@ import {
   getAssetKineme,
   kinemePhase,
   sanitizeAssetKineme,
-  spinKineme,
+  rotateSpinKineme,
+  spinSignedPeriod,
   spinVariant,
   BEND_KINEME_ID,
 } from '../data/kinemes.js';
@@ -964,11 +965,12 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
     const phraseMarks = [];
     for (const inst of instances) {
       // #1127 — an asset with its own kineme keeps it; every other mark takes the layer's ROTATE spin, if it has one.
-      // Each mark spins at its own speed and direction (kinemes.js spinVariant). Phase stays 0, so at motion time 0
-      // every mark sits exactly on its static angle.
+      // Each mark spins at its own speed and direction (kinemes.js spinVariant), from the angle it stands at: at motion
+      // time 0 every mark sits exactly on its static angle. #2821: the layer's spin takes ONE slot per rate
+      // (rotateSpinKineme); the mark's own speed and direction ride its phase float as a signed period (kind 9).
       const rev = spinning.get(inst);
       const own = getAssetKineme(map[inst.asset]); // #2117: a single kineme or a stack of two
-      const k = own || (rev ? spinKineme(rev, spinVariant(inst.seedOffset, inst.key)) : null);
+      const k = own || (rev ? rotateSpinKineme(rev) : null);
       if (!k) continue;
       if (k.kind === 'phrase') {
         // first steps join this pass (interleaved with the singles and stacks); actives and pairs follow it, below
@@ -1000,7 +1002,9 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         table.push(entry);
       }
       inst.kineme = slot.get(k.id);
-      inst.kinemePhase = own ? kinemePhase(inst.seedOffset, inst.key) : 0;
+      inst.kinemePhase = own
+        ? kinemePhase(inst.seedOffset, inst.key)
+        : spinSignedPeriod(rev, spinVariant(inst.seedOffset, inst.key));
     }
     // #2118: phrase active steps first, then the fade pairs (the spec's allocation order)
     for (const m of phraseMarks) phraseMemberSlot(m.r.out);

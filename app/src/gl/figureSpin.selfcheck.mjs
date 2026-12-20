@@ -160,7 +160,7 @@ ok('no double turn: members carry no shader spin; a plain mark on the same layer
   for (const m of figureOf(c)) assert.equal(m.kineme, undefined, `${m.key}: no spin slot`);
   const plain = c.instances.find((i) => i.key === 'plain');
   assert.ok(Number.isInteger(plain.kineme) && plain.kineme >= 1, 'the plain mark spins in the shader');
-  assert.equal(c.kinemes[plain.kineme - 1].kind, KINEME_KINDS.spin);
+  assert.equal(c.kinemes[plain.kineme - 1].kind, KINEME_KINDS.rotateSpin); // #2821: the layer's one spin slot
 });
 
 ok('parts keep their own kinemes on top', () => {
