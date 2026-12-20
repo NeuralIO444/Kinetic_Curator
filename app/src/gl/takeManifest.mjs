@@ -267,7 +267,7 @@ const FIELD_NOTES = {
   colorMode:
     "the colour mode the take was played in (teamLab TL5.2 #2747; WAVE is WASH) — 'WASH' or 'INJECT', stamped at the take's start; absent means FADE, the default, and a FADE take carries no key. A note, like the world: verification does not consume it and the frame hash never sees it. Replay applying the stamp is the one-writer liveLoop slice (see docs/staging/agent2-2747-wash-ripple.md).",
   drawLaw:
-    'the draw law the take was painted under (WEAVE DO0 #2894, spec docs/design/weave-spec.md §3, C-A) — an integer from engine/drawBands.mjs; absent means law 0, today\u2019s paint order, and a law-0 take carries no key. Law 1 is the authored bands (FLOOR → MARKS → TYPE → HEROES → LEAD: the lead paints last, mirror copies sit beside their originals). The live law moves to 1 when the stage paints in bands (DO1 #2895), so no take claims an order its frames were not painted in. Checked fail-closed; the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
+    'the draw law the take was painted under (WEAVE DO0 #2894, spec docs/design/weave-spec.md §3, C-A) — an integer from engine/drawBands.mjs; absent means law 0, today\u2019s paint order, and a law-0 take carries no key. Law 1 is the authored bands (FLOOR → MARKS → TYPE → HEROES → LEAD: the lead paints last, mirror copies sit beside their originals). Since DO1 (#2895) the stage paints in bands and the live law is 1, so every take recorded live carries drawLaw: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed; the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
   motionLaw:
     'the motion law the take ran under (teamLab TL1.1 #2732, R9: old takes replay as recorded) — an integer law version from engine/motionLaw.mjs; absent means law v0, and a v0 take carries no key. Since TL1.2 (#2733) the live law is v1, so every take recorded live carries motionLaw: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed (a law this build does not know is refused); the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
 };
@@ -291,7 +291,8 @@ function finishKeys(opts) {
 function coreFields() {
   // teamLab TL1.2 (#2733) — the baseline run is a law-v0 take: the live law is v1 now, so a default run carries the
   // stamp, but the key is still optional (every v0 take lacks it). The law-stamped run below derives it as optional.
-  const always = finishKeys({ motionLaw: 0 });
+  // WEAVE DO1 (#2895) — and a law-0 draw take, for the same reason: the live draw law is 1, the key still optional.
+  const always = finishKeys({ motionLaw: 0, drawLaw: 0 });
   const worldKeys = finishKeys({ world: HOUSE_WORLD });
   // teamLab TL1.1 (#2732) — the motion-law stamp, derived the same way (a law-stamped finish; it lands after world).
   const lawKeys = finishKeys({ world: HOUSE_WORLD, motionLaw: MOTION_LAW_VERSION });

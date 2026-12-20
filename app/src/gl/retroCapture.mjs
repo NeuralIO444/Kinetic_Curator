@@ -35,6 +35,7 @@ import {
   MACHINE_KEYS,
 } from './performanceFile.mjs';
 import { sanitizeWorld } from '../data/world.js';
+import { LIVE_DRAW_LAW, drawLawStamp } from '../engine/drawBands.mjs'; // WEAVE DO1 (#2895)
 import { LIVE_MOTION_LAW, motionLawStamp } from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733)
 
 export const RETRO_DEFAULTS = Object.freeze({
@@ -61,6 +62,7 @@ export function createRetroCapture({
   filmProvider = null,
   ditherProvider = null,
   motionLaw = LIVE_MOTION_LAW,
+  drawLaw = LIVE_DRAW_LAW, // WEAVE DO1 (#2895)
   checkpointEvery = RETRO_DEFAULTS.checkpointEvery,
   snapshotEvery = RETRO_DEFAULTS.snapshotEvery,
   maxSnapshots = RETRO_DEFAULTS.maxSnapshots,
@@ -72,7 +74,7 @@ export function createRetroCapture({
     throw new TypeError('[retroCapture] filmProvider must be a function when given');
   if (ditherProvider != null && typeof ditherProvider !== 'function')
     throw new TypeError('[retroCapture] ditherProvider must be a function when given');
-  const lawStamp = motionLawStamp(motionLaw); // TL1.2 — throws on an unknown law, at creation
+  const lawStamp = { ...motionLawStamp(motionLaw), ...drawLawStamp(drawLaw) }; // DO1: throws on an unknown draw law too
   if (!Number.isInteger(checkpointEvery) || checkpointEvery < 1)
     throw new RangeError('[retroCapture] checkpointEvery must be a positive integer');
   if (!Number.isInteger(snapshotEvery) || snapshotEvery < checkpointEvery || snapshotEvery % checkpointEvery !== 0) {

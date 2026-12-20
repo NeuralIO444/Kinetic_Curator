@@ -68,6 +68,7 @@ import { mirrorMultiplier } from '../data/layout-modes.js';
 import { getBiologyPolicy } from '../biology/policy.js';
 import { fadeForAge } from '../biology/lifecycle.js';
 import { sortGlassInstances } from './glassSort.mjs';
+import { splitBands, interleaveMirror } from './drawBands.mjs'; // WEAVE DO1 (#2895)
 import { isGlassMaterial, glassAlphaFrom } from './glassBody.mjs'; // #1547 — material:'glass'
 import { isPlateMaterial, plateGeoFrom, PLATE_GEO_DEFAULTS } from './plateBody.mjs'; // #1548 — material:'plate'
 import { isWashMaterial, washParamsFrom, WASH_PARAM_DEFAULTS } from './washBody.mjs'; // #1549 — material:'wash'
@@ -313,6 +314,10 @@ function spectrumColor(swatches, [a, b, t]) {
  * Build fully attributed items for the canvas (or offline render).
  */
 export function buildPlacements({
+  // WEAVE DO1 (#2895) — the draw law (engine/drawBands.mjs). 0 / absent = today's order, byte-identical; 1 = the bands
+  // FLOOR → MARKS → TYPE → HEROES → LEAD: mirror copies right after their originals, the small-first and glass sorts
+  // inside MARKS only, supporting heroes in slot order, the lead (a leading poem, a plate, the lead figure) last.
+  drawLaw = 0,
   layoutParams,
   seed,
   seedOffsets = null,
@@ -1217,7 +1222,12 @@ export function buildPlacements({
     : null;
   if (heroItems && heroItems.length) mapped = [...mapped, ...heroItems];
 
-  if (!layoutParams.overlap) {
+  // WEAVE DO1 — under the bands the sort waits for the final pass (MARKS only, D4); the pool is not stashed either,
+  // exactly as when the sort runs here, so the pool's life is the same under both laws.
+  const bands = drawLaw === 1;
+  if (!layoutParams.overlap && bands) {
+    // sorted in the band pass below
+  } else if (!layoutParams.overlap) {
     // `mapped` is already a fresh array we own — no defensive copy needed.
     // Never stash a sorted array into cache.itemPool: the pool is indexed by
     // soa slot (item[k] <-> soa.x[k]/scale[k]/...), and sorting breaks that
@@ -1239,7 +1249,12 @@ export function buildPlacements({
   // #1202 — 4-state reflection via the shared helper (off/x/y/xy).
   // Casting C3 (rule 6) — heroes never copy: only the ordinary items reflect. The originals keep their order (the
   // overlap sort's), and the copies append exactly as mirrorItems would append them for the ordinary list alone.
-  if (caps.allowMirror) {
+  if (caps.allowMirror && bands) {
+    // WEAVE DO1 (W3, D1) — each copy right after its original; heroes never copy.
+    const isHero = (it) => it.castSlot !== undefined;
+    const ordinary = mapped.filter((it) => !isHero(it));
+    mapped = interleaveMirror(mapped, mirrorItems(ordinary, mirrorState, canvasW, canvasH), isHero);
+  } else if (caps.allowMirror) {
     if (heroItems && heroItems.length) {
       const ordinary = mapped.filter((it) => it.castSlot === undefined);
       mapped = [...mapped, ...mirrorItems(ordinary, mirrorState, canvasW, canvasH).slice(ordinary.length)];
@@ -1341,7 +1356,7 @@ export function buildPlacements({
       it.matParams = [stippleScale, 0, 0, 0];
     }
   }
-  if (glassOn) mapped = sortGlassInstances(mapped);
+  if (glassOn && !bands) mapped = sortGlassInstances(mapped); // WEAVE DO1: under the bands, MARKS only (D5)
 
   // #2018 — the plate's room, applied (audit levers 1 + 3): on the final
   // list, after the overlap sort, mirroring and the glass sort, so the
@@ -1413,6 +1428,30 @@ export function buildPlacements({
       for (const item of mapped) (isPlateItem(item) ? plateItems : marks).push(item);
       mapped = [...marks, ...plateItems];
     }
+  }
+
+  // WEAVE DO1 (#2895) — the band pass, on the final list (after the rooms, so a plate's alpha is settled): FLOOR →
+  // MARKS → TYPE → HEROES → LEAD, each band in its built order; MARKS alone takes the small-first sort (OVERLAP off,
+  // keyed on the placed — designed — scale; lifecycle scales are applied downstream) and the glass sort. Both sorts are
+  // stable, so a mirror copy (same scale, same tier) stays right after its original.
+  if (bands) {
+    const leadSlot = castRec ? castRec.lead : null;
+    const poemLeads = !!leadSlot && castRec.heroes.some((h) => h.slot === leadSlot && h.kind === 'type');
+    const plateKeys = plateRoom ? plateRoom.keys : null;
+    const isPlate = plateKeys
+      ? (item) => {
+          const k = item.key;
+          if (typeof k !== 'string') return false;
+          if (plateKeys.has(k)) return true;
+          const m = /-m[xy]{1,2}$/.exec(k);
+          return !!m && plateKeys.has(k.slice(0, m.index));
+        }
+      : null;
+    const b = splitBands(mapped, { poemLeads, isPlate });
+    let marks = b.marks;
+    if (!layoutParams.overlap) marks = marks.slice().sort((x, y) => x.scale - y.scale);
+    if (glassOn) marks = sortGlassInstances(marks);
+    mapped = [...b.floor, ...marks, ...b.type, ...b.heroes, ...b.lead];
   }
 
   if (undoFluidDrift) undoFluidDrift(); // one force seam — reverse of application (applied last)

@@ -88,7 +88,9 @@ function inputAt(f, change, extra = {}) {
 
 /** Run a change: the whole run's hash, and the standing morph's choreography one frame in. */
 function run(change, extra, law = 1) {
-  const r = createLiveResolver({ motionLaw: law });
+  // drawLaw 0: the BEFORE hashes were taken in today's paint order (a3794b6); the wave, not the order, is under test —
+  // WEAVE DO1 (#2895) moves a mirrored scene's copies beside their originals under the live draw law 1.
+  const r = createLiveResolver({ motionLaw: law, drawLaw: 0 });
   const chain = createHashChain(null);
   let choreo = null;
   try {

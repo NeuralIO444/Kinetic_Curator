@@ -411,7 +411,11 @@ export function verifyPerformance(perf, { resolverFactory = createLiveResolver }
   const sim = checkSimStamp(p.simLaw, p.simBackends); // checkPerformance already refused a malformed stamp
   const want = new Map(p.checkpoints.map((c) => [c.frame, c.hash]));
   // teamLab TL1.2 (#2733, R9) — a take replays under the motion law it was recorded under: its stamp, absent = v0.
-  const resolver = resolverFactory({ motionLaw: checkMotionLawStamp(p.motionLaw) });
+  // WEAVE DO1 (#2895) — and under the draw law it was painted in: its stamp, absent = 0 (today's order).
+  const resolver = resolverFactory({
+    motionLaw: checkMotionLawStamp(p.motionLaw),
+    drawLaw: checkDrawLawStamp(p.drawLaw),
+  });
   // #1367 — a mid-session take: the fresh resolver starts from the snapshot, and the chain from the seed,
   // so the take's checkpoints (relative to its own input log) compare exactly like a from-launch take's.
   // A snapshot the resolver refuses makes the take unverifiable — fail closed, like a malformed file.
