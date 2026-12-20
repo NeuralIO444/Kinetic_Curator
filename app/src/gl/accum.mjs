@@ -94,6 +94,8 @@ import { FULL_VS, COPY_FS } from './shaders.mjs';
 import { buildProgramChecked, auditProgramChecked } from './debug/diagnostics.mjs';
 import { registerCostTier } from './costTiers.mjs';
 import { sampleFlowField } from './flowField.mjs';
+import { srgb2lin3 } from './filmCurve.mjs'; // #2794 FILM: ground/tint decode at upload
+import { injectCommon } from './effects/chunks.mjs'; // #2794: kc_lin2srgb for the glow gate
 
 export const ACCUM_VERSION = 2;
 
@@ -1013,7 +1015,7 @@ void main() {
 // generateMipmap, near-free), and it has its own look: dreamier than
 // gaussian, broken into engraving dots by the stipple, fringed at the
 // edges by the chromatic offset.
-export const GLOW_FS = `#version 300 es
+const GLOW_FS_SRC = `#version 300 es
 precision highp float;
 uniform sampler2D u_base;    // full-res accum
 uniform sampler2D u_glow;    // mipmapped glow target (RGBA8, LINEAR_MIPMAP_LINEAR)
@@ -1023,6 +1025,7 @@ uniform float u_stipple;     // 0..1: how pointillist the glow reads
 uniform float u_chromaTexels;// radial RGB shift, in texels of the sampled mip
 uniform float u_amount;
 uniform vec3 u_tint;
+uniform float u_film;        // #2794: 1 = buffer/glow hold linear light
 in vec2 v_cuv;
 out vec4 o;
 uint ihash(uvec2 p) {
@@ -1065,11 +1068,16 @@ void main() {
   // same quantization), isolating cross-check noise to the glow value.
   vec2 grid = floor(gl_FragCoord.xy / ${STIPPLE_PITCH}.0);
   float h = float(ihash(uvec2(grid)) >> 16u) * 1.52587890625e-05;
-  float lum = dot(glow, vec3(0.299, 0.587, 0.114));
+  // #2794: the stipple gate thresholds authored (encoded) luminance;
+  // under FILM the glow read is linear, so encode for the gate only.
+  float lum = dot(u_film > 0.5 ? kc_lin2srgb(clamp(glow, 0.0, 1.0)) : glow, vec3(0.299, 0.587, 0.114));
   float gate = mix(1.0, step(h, clamp(lum * 2.0, 0.0, 1.0)), u_stipple);
   vec3 lit = base.rgb + u_amount * u_tint * glow * gate;
   o = vec4(softCeil3(lit), base.a);
 }`;
+
+// #2794: kc_ chunks for the FILM gate encode; film off never calls in.
+export const GLOW_FS = injectCommon(GLOW_FS_SRC);
 
 // #970 slice 2/3 — wet programs. Built from the dry strings so FEED_FS /
 // FADE_FS / GLOW_FS stay the dry path. Not registered as cost tiers: they
@@ -1311,7 +1319,17 @@ export const ACCUM_PROGRAMS = {
   glow: {
     fs: GLOW_FS,
     file: 'accum.mjs:GLOW_FS',
-    uniforms: ['u_base', 'u_glow', 'u_glowSize', 'u_lod', 'u_stipple', 'u_chromaTexels', 'u_amount', 'u_tint'],
+    uniforms: [
+      'u_base',
+      'u_glow',
+      'u_glowSize',
+      'u_lod',
+      'u_stipple',
+      'u_chromaTexels',
+      'u_amount',
+      'u_tint',
+      'u_film',
+    ],
     cost: {
       tier: 1,
       memoryBytes: FRAME_16F,
@@ -1441,14 +1459,19 @@ function makeStatsTarget(gl, w, h) {
  * WebGL2 implementation with no float-filtering extension. Glow is
  * additive lift light; 8 bits per channel is plenty.
  */
-function makeGlowTarget(gl, w, h) {
+function makeGlowTarget(gl, w, h, film = false) {
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  // #2794 FILM: the glow chain carries linear HDR light, so the target
+  // is RGBA16F like the rest of the feedback (the bridge glow target's
+  // precedent — float-linear filtering is already assumed there). Film
+  // off keeps the RGBA8 target byte for byte.
+  if (film) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   const fb = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
@@ -2120,6 +2143,12 @@ export function createAccum(gl, bridge, { width, height, resDiv = 1 }) {
   let H = Math.max(4, Math.round(height));
   // Resolution divisor of the incoming frame vs the feedback pair (#309).
   const RD = Math.max(1, resDiv);
+  // #2794 FILM: 1 while the feedback buffer holds linear light. The
+  // renderer arms it from the scene contract (setFilm); ground and
+  // tint colours decode at upload, the glow target goes 16F. Toggling
+  // mid-session leaves held trails in the old space until they fade or
+  // the buffer re-begins — the loop owns reseeds, this only follows.
+  let filmOn = false;
 
   const progs = {};
   const locs = {};
@@ -2168,6 +2197,7 @@ export function createAccum(gl, bridge, { width, height, resDiv = 1 }) {
         'u_chromaTexels',
         'u_amount',
         'u_tint',
+        'u_film',
         'u_srcSize',
         'u_age',
         'u_dt',
@@ -2238,6 +2268,7 @@ export function createAccum(gl, bridge, { width, height, resDiv = 1 }) {
     'u_chromaTexels',
     'u_amount',
     'u_tint',
+    'u_film',
     'u_wetMask',
     'u_wetAmount',
   ]);
@@ -2268,7 +2299,7 @@ export function createAccum(gl, bridge, { width, height, resDiv = 1 }) {
     scratch = {
       rs: makeTarget(gl, W, H), // #309: frame -> pair-size resample target
       em: makeTarget(gl, W, H), // B3 echo mix target
-      gm: makeGlowTarget(gl, gw, gh), // mip-chain bloom source (RGBA8)
+      gm: makeGlowTarget(gl, gw, gh, filmOn), // mip-chain bloom source (RGBA8; RGBA16F under FILM)
       gw,
       gh,
     };
@@ -2549,6 +2580,18 @@ export function createAccum(gl, bridge, { width, height, resDiv = 1 }) {
   return {
     version: ACCUM_VERSION,
 
+    /** #2794: arm/disarm the linear-light feedback space. Reallocates
+     *  the glow target when the format actually changes. */
+    setFilm(v) {
+      const on = !!v;
+      if (on === filmOn) return;
+      filmOn = on;
+      if (scratch) {
+        deleteTarget(gl, scratch.gm);
+        scratch.gm = makeGlowTarget(gl, scratch.gw, scratch.gh, filmOn);
+      }
+    },
+
     /** Clear the feedback buffer to the background color (opaque). */
     begin(background = '#000000') {
       if (bridge.lost) throw new Error('[accum] context lost — chain paused');
@@ -2559,7 +2602,7 @@ export function createAccum(gl, bridge, { width, height, resDiv = 1 }) {
       stepsTaken = 0; // #1808: CLEAR begins a new buffer epoch — stamps restart
       stepCount = 0; // #1807: a begun buffer holds no light and no stats yet
       statsNow = null;
-      const [r, g, b] = hexToRgb(background);
+      const [r, g, b] = filmOn ? srgb2lin3(hexToRgb(background)) : hexToRgb(background);
       for (const t of [L.t0, L.t1]) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
         gl.viewport(0, 0, t.w, t.h);
@@ -2686,7 +2729,8 @@ export function createAccum(gl, bridge, { width, height, resDiv = 1 }) {
         passWet(pigOn ? 'fadePig' : 'fadeWet', write, (u, bind) => {
           gl.uniform1i(u.u_src, bind(0, cur.tex));
           gl.uniform3f(u.u_keep, p.keepVec[0], p.keepVec[1], p.keepVec[2]);
-          gl.uniform3f(u.u_bg, p.bg[0], p.bg[1], p.bg[2]);
+          const bgF = filmOn ? srgb2lin3(p.bg) : p.bg;
+          gl.uniform3f(u.u_bg, bgF[0], bgF[1], bgF[2]);
           gl.uniform1f(u.u_tunnelZoom, p.tunnelZoom);
           gl.uniform1f(u.u_tunnelSpin, p.tunnelSpin);
           gl.uniform1f(u.u_prism, p.prismUv);
@@ -2698,7 +2742,8 @@ export function createAccum(gl, bridge, { width, height, resDiv = 1 }) {
         pass('fade', write, (u, bind) => {
           gl.uniform1i(u.u_src, bind(0, cur.tex));
           gl.uniform3f(u.u_keep, p.keepVec[0], p.keepVec[1], p.keepVec[2]);
-          gl.uniform3f(u.u_bg, p.bg[0], p.bg[1], p.bg[2]);
+          const bgF = filmOn ? srgb2lin3(p.bg) : p.bg;
+          gl.uniform3f(u.u_bg, bgF[0], bgF[1], bgF[2]);
           gl.uniform1f(u.u_tunnelZoom, p.tunnelZoom);
           gl.uniform1f(u.u_tunnelSpin, p.tunnelSpin);
           gl.uniform1f(u.u_prism, p.prismUv);
@@ -2715,7 +2760,8 @@ export function createAccum(gl, bridge, { width, height, resDiv = 1 }) {
         pass('age', ageNext, (u, bind) => {
           gl.uniform1i(u.u_age, bind(0, ageCur.tex));
           gl.uniform1i(u.u_src, bind(1, cur.tex));
-          gl.uniform3f(u.u_bg, p.bg[0], p.bg[1], p.bg[2]);
+          const bgF = filmOn ? srgb2lin3(p.bg) : p.bg;
+          gl.uniform3f(u.u_bg, bgF[0], bgF[1], bgF[2]);
           gl.uniform1f(u.u_dt, p.dt);
           gl.uniform1f(u.u_floor, AGE_LIGHT_FLOOR);
           gl.uniform1f(u.u_mode, 0);
@@ -2781,7 +2827,9 @@ export function createAccum(gl, bridge, { width, height, resDiv = 1 }) {
             gl.uniform1f(u.u_stipple, p.stipple);
             gl.uniform1f(u.u_chromaTexels, p.chromaTexels);
             gl.uniform1f(u.u_amount, amount);
-            gl.uniform3f(u.u_tint, tint[0], tint[1], tint[2]);
+            const tintF = filmOn ? srgb2lin3(tint) : tint;
+            gl.uniform3f(u.u_tint, tintF[0], tintF[1], tintF[2]);
+            gl.uniform1f(u.u_film, filmOn ? 1 : 0);
             if (wetOn) {
               gl.uniform1i(u.u_wetMask, bind(2, wetMaskTex));
               gl.uniform1f(u.u_wetAmount, p.wetAmount);

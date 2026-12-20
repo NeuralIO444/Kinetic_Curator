@@ -2102,6 +2102,7 @@
             "checkpoints.frame",
             "checkpoints.hash",
             "colorMode",
+            "film",
             "format",
             "frames",
             "initialState",

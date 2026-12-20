@@ -227,6 +227,12 @@ export const HELP_TOPICS = [
     text: 'The resolve exposure, in stops: half-stop detents from −2 to +2 EV, applied before the filmic curve — photoreal light over a graphic picture. 0 EV is gain exactly 1: the frame as it always resolved. A per-machine display preference, never project content; it rides the live canvas and exports alike.',
   },
   {
+    id: 'output-film',
+    group: 'Pipeline',
+    title: 'film',
+    text: 'FILM renders the scene in linear light through a filmic curve that holds hue and chroma — saturated colour rolls off like film instead of clipping to white. A property of the scene: it saves with the project, rides recipe links, and a take replays under the law it was recorded with. Off is the frame exactly as it always resolved.',
+  },
+  {
     id: 'output-taste',
     group: 'Pipeline',
     title: 'taste',

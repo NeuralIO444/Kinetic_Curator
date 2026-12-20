@@ -18,12 +18,12 @@ import { isBrowserMissingError } from './exportStill.mjs';
     'present samples un-flipped, a readback target flips',
   );
   const r = readFileSync(new URL('./renderer.mjs', import.meta.url), 'utf8');
-  assert.match(r, /\{ \.\.\.ro, present: true \}/, 'the live present passes present: true');
+  assert.match(r, /\{ film: b\.filmOn \? 1 : 0, \.\.\.ro, present: true \}/, 'the live present passes present: true'); // #2794: film rides first, ro may still override
   const bind = readFileSync(new URL('./resolveBind.mjs', import.meta.url), 'utf8');
   assert.match(bind, /present = false/, 'readbacks default to the flip');
   assert.match(
     r,
-    /resolveTargetToBytes[\s\S]{0,400}bindResolveProbe\(gl, \(n\) => U\(resProg, n\), \{ \.\.\.resolveOpts, weave: null \}\)/,
+    /resolveTargetToBytes[\s\S]{0,600}bindResolveProbe\(gl, \(n\) => U\(resProg, n\), \{ film: filmOn \? 1 : 0, \.\.\.resolveOpts, weave: null \}\)/,
     'the readback path is unchanged',
   );
 }

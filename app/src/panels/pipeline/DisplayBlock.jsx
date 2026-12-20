@@ -10,6 +10,8 @@ import { EXPOSURE_STOPS_MAX, EXPOSURE_STOPS_MIN, formatExposureStops } from '../
 // export); gate weave is live-only — recordings get it, stills stay exact.
 // #1830: exposure joins them — the resolve exposure in stops, on the
 // exposure model's detent table; the amber value IS the stop readout (TE).
+// #2794: FILM sits with them but is NOT per-machine — it is a saved scene
+// toggle (store.film), so it writes the store directly, no display event.
 const setFxaa = (on) => emit(Events.DISPLAY_FXAA, { on });
 const setWeave = (on) => emit(Events.DISPLAY_WEAVE, { on });
 const setExposureStops = (stops) => emit(Events.DISPLAY_EXPOSURE, { stops });
@@ -19,6 +21,8 @@ export function DisplayBlock() {
   const shed = useStore((s) => s.fxaaShed);
   const weave = useStore((s) => s.weave);
   const exposureStops = useStore((s) => s.exposureStops);
+  const film = useStore((s) => s.film === true);
+  const setFilm = useStore((s) => s.setFilm);
   return (
     <>
       <div className="pipeline-row" title={helpText('output-fxaa')}>
@@ -48,6 +52,20 @@ export function DisplayBlock() {
           ]}
           value={weave}
           onChange={setWeave}
+        />
+      </div>
+      <div className="pipeline-row" title={helpText('output-film')}>
+        <span className="lbl" style={{ flex: 1, fontSize: 11 }}>
+          FILM · linear light
+        </span>
+        <DsMatrix
+          label="FILM"
+          options={[
+            { value: true, label: 'ON' },
+            { value: false, label: 'OFF' },
+          ]}
+          value={film}
+          onChange={setFilm}
         />
       </div>
       <div className="pipeline-row" title={helpText('output-exposure')}>
