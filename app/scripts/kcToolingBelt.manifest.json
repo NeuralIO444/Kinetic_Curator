@@ -1783,6 +1783,28 @@
             }
           },
           {
+            "file": "app/scripts/pageDeadline.mjs",
+            "kind": "cli",
+            "role": "pageDeadline.mjs — #2911: the browser selfchecks' waits are bounded, so a wedged renderer fails by name.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/pageDeadline.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/pageDeadline.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "pageDeadline.selfcheck.mjs — #2911: the shared browser-suite bounds, on fake pages (no browser needed).",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
             "file": "app/scripts/personaMcpServer.mjs",
             "kind": "cli",
             "role": "scripts/personaMcpServer.mjs — #2461 slice 5: the standalone MCP server for the persona surface.",
@@ -2169,7 +2191,7 @@
             }
           }
         ],
-        "fileCount": 78,
+        "fileCount": 80,
         "verify": {
           "selfchecks": [
             "app/scripts/bakeRebuilds.selfcheck.mjs",
@@ -2183,6 +2205,7 @@
             "app/scripts/kcRecordIndex.selfcheck.mjs",
             "app/scripts/kcTauriLoot.selfcheck.mjs",
             "app/scripts/kcToolingBelt.selfcheck.mjs",
+            "app/scripts/pageDeadline.selfcheck.mjs",
             "app/scripts/personaMcpServer.selfcheck.mjs",
             "app/scripts/refreshFixtureCheckpoints.selfcheck.mjs",
             "app/scripts/repoRoot.selfcheck.mjs",

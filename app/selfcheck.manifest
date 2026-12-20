@@ -655,6 +655,7 @@ node scripts/kcToolingBelt.selfcheck.mjs
 node scripts/kcPanelsHooks.selfcheck.mjs
 node scripts/kcDocsBorderline.selfcheck.mjs
 node scripts/buildDist.selfcheck.mjs
+node scripts/pageDeadline.selfcheck.mjs
 node scripts/repoRoot.selfcheck.mjs
 node scripts/kcContractPin.selfcheck.mjs
 node scripts/bakeRebuilds.selfcheck.mjs

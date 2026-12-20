@@ -99,6 +99,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDist } from '../../scripts/buildDist.mjs';
+import { guardPage, boundedClose, suiteWatchdog } from '../../scripts/pageDeadline.mjs'; // #2911: bounded reads
 
 let n = 0;
 const ok = (name, fn) => {
@@ -225,7 +226,11 @@ if (!skipped) {
   const browser = await chromium.launch({
     args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  // #2911 — every page read is bounded (scripts/pageDeadline.mjs): on #2936's CI this suite printed its source pins and
+  // then nothing for 50 min — a page.evaluate on a wedged renderer has no deadline of its own.
+  const watch = suiteWatchdog('pausedRecallPresent', 25 * 60 * 1000);
+  const rawPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const page = guardPage(rawPage, { label: 'pausedRecallPresent read', progress: watch });
   const frameErrors = [];
   page.on('console', (m) => {
     if (m.type() === 'error' && m.text().includes('[gl-live] frame error')) frameErrors.push(m.text());
@@ -290,6 +295,7 @@ if (!skipped) {
   // same way scene A always has; every re-apply is counted and logged, so an overwrite stays visible, never silent.
   let reapplied = 0;
   const waitScene = async (kind, { maintainSceneA = false, maintain = null } = {}) => {
+    watch.at(`waitScene ${kind}`); // #2911: what the watchdog names
     if (maintainSceneA) maintain = { paletteId: 'hydra', paletteMixSeconds: 0 };
     let startN = null;
     let reappliedHere = 0; // a late hydration is ONE overwrite; a store that keeps drifting off the set is a defect
@@ -444,6 +450,7 @@ if (!skipped) {
   // the caller's describe() of the last frame — dA/dB at the recall
   // sites) so a future failure is diagnosable from the log alone.
   const waitPresented = async (nPre, isExpected, what = 'the expected scene', describe = null) => {
+    watch.at(`waitPresented ${what}`); // #2911
     let lastN = -1;
     let lastAdvance = Date.now();
     let lastG = null;
@@ -734,10 +741,12 @@ if (!skipped) {
       assert.deepEqual(frameErrors, [], `frame errors: ${(frameErrors[0] || '').slice(0, 160)}`);
     });
   } finally {
-    await page.close();
-    await browser.close();
+    const closed = await boundedClose([() => rawPage.close(), () => browser.close()], { name: 'pausedRecallPresent' });
     server.close();
+    watch.stop();
+    if (!closed) process.exitCode = 1;
   }
 }
 
+if (process.exitCode) process.exit(process.exitCode); // #2911: a wedged browser child must not keep the run alive
 console.log(`pausedRecallPresent.selfcheck: ok (${n} groups${skipped ? ', browser skipped' : ''})`);
