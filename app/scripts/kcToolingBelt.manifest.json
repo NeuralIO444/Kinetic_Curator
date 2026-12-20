@@ -1379,6 +1379,28 @@
             }
           },
           {
+            "file": "app/scripts/buildDist.mjs",
+            "kind": "cli",
+            "role": "buildDist.mjs — #2911: the browser selfchecks' build, bounded.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/buildDist.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/buildDist.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "buildDist.selfcheck.mjs — #2911: the browser suites' build is bounded, retried once, and named when it fails.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
             "file": "app/scripts/censusSnapshot.mjs",
             "kind": "cli",
             "role": "censusSnapshot.mjs — #1507: write the census artifacts the dev-panel",
@@ -2147,10 +2169,11 @@
             }
           }
         ],
-        "fileCount": 76,
+        "fileCount": 78,
         "verify": {
           "selfchecks": [
             "app/scripts/bakeRebuilds.selfcheck.mjs",
+            "app/scripts/buildDist.selfcheck.mjs",
             "app/scripts/kcContractPin.selfcheck.mjs",
             "app/scripts/kcDocsBorderline.selfcheck.mjs",
             "app/scripts/kcKernelHosted.selfcheck.mjs",

@@ -59,13 +59,13 @@
 // (PR #2540).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PALETTES, resolvePalette } from '../data/palettes.js';
 import { buildHarmony, SCHEME_IDS } from '../engine/harmony.js';
+import { buildDist } from '../../scripts/buildDist.mjs';
 
 let n = 0;
 // #2911 source pin: every page read goes through readWithin — a bare page.evaluate has no deadline.
@@ -170,7 +170,7 @@ const within = async (promise, ms, what) => {
 
 if (!skipped) {
   // Always build: the pin tests the current tree, not whatever dist happens to lie around.
-  execFileSync('npm', ['run', 'build'], { cwd: APP, stdio: 'pipe', timeout: 10 * 60 * 1000 }); // #2911: bounded
+  buildDist(APP); // #2911: bounded (3 min), retried once, named — scripts/buildDist.mjs
 
   const DIST = path.join(APP, 'dist');
   const MIME = {
