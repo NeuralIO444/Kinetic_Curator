@@ -377,6 +377,7 @@ node src/gl/figurePartKineme.selfcheck.mjs
 node src/gl/resolve.selfcheck.mjs
 node src/gl/exposureModel.selfcheck.mjs
 node src/gl/filmCurve.selfcheck.mjs
+node src/gl/filmLean.selfcheck.mjs
 node src/gl/presentOrientation.selfcheck.mjs
 node src/gl/liveAtlas.selfcheck.mjs
 node src/gl/liveResolve.selfcheck.mjs

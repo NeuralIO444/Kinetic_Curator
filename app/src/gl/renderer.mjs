@@ -42,12 +42,13 @@ import {
   MESH_VS,
   FULL_VS,
   COMPOSITE_FS,
+  COMPOSITE_FS_LEAN, // #2794 FILM: the FILM-off composite
   COPY_FS,
   ROT_COPY_FS,
   UPSCALE_FS,
   blendIdFor,
 } from './shaders.mjs';
-import { RESOLVE_FS } from './resolveFs.mjs';
+import { RESOLVE_FS, RESOLVE_FS_LEAN } from './resolveFs.mjs'; // #2794 FILM: RESOLVE_FS_LEAN is the FILM-off resolve
 import { WET_LOOK, WET_LOOK_FS } from './wetLook.mjs';
 import { bindResolveProbe } from './resolveBind.mjs';
 import { srgb2lin3 } from './filmCurve.mjs'; // #2794 FILM: authored sRGB -> linear at upload
@@ -942,6 +943,7 @@ const effectiveInk = (it, frameInk) => (frameInk && isStrokeOnlyInkAsset(it.asse
  *   plate / wash / stipple          ← some a_plate == 1 / 2 / 3 (QUAD_VS: v_plate = a_plate == 1.0, ...)
  *   eng     v_engP.x > 1.5          ← some a_engP.x not <= 1
  *   dist    v_dist.y + v_dist.z > 0 ← some a_dist.y or a_dist.z not <= 0
+ *   film    u_film > 0.5            ← the frame's filmOn (#2794)
  * A clear bit is a proof that no fragment of the draw enters that branch
  * (NaN and any doubt set the bit), so the variant without it renders the
  * full shader's output bit for bit. The test-only `__KC_QUAD_LEAN_OFF`
@@ -949,10 +951,11 @@ const effectiveInk = (it, frameInk) => (frameInk && isStrokeOnlyInkAsset(it.asse
  */
 export const QUAD_LEAN_OFFSETS = Object.freeze({ plate: 24, engCount: 41, melt: 46, tear: 47 });
 const QBIT = Object.fromEntries(QUAD_FEATURES.map((f, i) => [f, 1 << i]));
-export function quadFeatureMask(data, sun, hands) {
+export function quadFeatureMask(data, sun, hands, film = false) {
   if (typeof globalThis !== 'undefined' && globalThis.__KC_QUAD_LEAN_OFF === true) return QUAD_FEATURE_ALL;
   let m = 0;
   if (sun) m |= QBIT.sun;
+  if (film) m |= QBIT.film; // #2794: u_film = filmOn ? 1 : 0 — off compiles FILM out
   const open = (hands && hands.open) || 0; // the uniform's own reading (u_hands.y = hands.open || 0)
   if (!(open <= 0)) m |= QBIT.hands;
   const { plate, engCount, melt, tear } = QUAD_LEAN_OFFSETS;
@@ -1215,8 +1218,37 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   }
   const fieldProg = progs.fieldBody; // #2178
   const trailProg = progs.trailLine; // teamLab TL4.2 (#2743)
-  const compProg = progs.composite;
-  const resProg = progs.resolve;
+  // #2794 FILM — the lean (FILM-off) composite and resolve (shaders.mjs COMPOSITE_FS_LEAN, resolveFs.mjs
+  // RESOLVE_FS_LEAN: every u_film test read as its constant at u_film = 0). Software GL pays for every branch body,
+  // taken or not, so FILM-off frames draw with these; a FILM-on frame swaps the full registry programs back in
+  // (selectFilmProgs, from renderFrameInto). Built once through the same checked build + audit; a failed build keeps
+  // the full program, exactly as before.
+  const compFull = progs.composite;
+  const resFull = progs.resolve;
+  const buildFilmLean = (key, fs) => {
+    const def = RENDERER_PROGRAMS.find((d) => d.key === key);
+    let p = null;
+    try {
+      p = buildProgramChecked(gl, def.vs, fs, { name: `${def.name}~lean`, vsFile: def.vsFile, fsFile: def.fsFile });
+      auditProgramChecked(
+        gl,
+        p,
+        def.uniforms.filter((n) => gl.getUniformLocation(p, n) !== null),
+        { name: `${def.name}~lean`, file: def.fsFile },
+      );
+    } catch (e) {
+      console.warn(`[gl] lean ${key} unavailable — FILM-off frames use the full ${key} shader:`, e);
+      if (p) gl.deleteProgram(p);
+      p = null;
+    }
+    return p;
+  };
+  const compLean = buildFilmLean('composite', COMPOSITE_FS_LEAN) || compFull;
+  const resLean = buildFilmLean('resolve', RESOLVE_FS_LEAN) || resFull;
+  let compProg = compLean;
+  let resProg = resLean;
+  progs.composite = compProg;
+  progs.resolve = resProg;
   const copyProg = progs.copy;
   const rotcopyProg = progs.rotcopy;
 
@@ -1399,7 +1431,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(u.u_srcFilm, srcFilm && filmOn ? 1 : 0);
     drawFullscreen(prog);
   }
-  const compU = {
+  const compUFor = (compProg) => ({
     u_src: U(compProg, 'u_src'),
     u_dst: U(compProg, 'u_dst'),
     u_blend: U(compProg, 'u_blend'),
@@ -1422,7 +1454,19 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     u_soakVelScale: U(compProg, 'u_soakVelScale'),
     u_film: U(compProg, 'u_film'),
     u_srcFilm: U(compProg, 'u_srcFilm'),
-  };
+  });
+  const compULean = compUFor(compLean);
+  const compUFull = compLean === compFull ? compULean : compUFor(compFull);
+  let compU = compULean;
+  // #2794 — the frame's FILM state picks the stage pair: full programs while FILM is on, the lean ones while off.
+  // `progs` is shared with the present/playback paths (b.progs), so they follow the same pick.
+  function selectFilmProgs() {
+    compProg = filmOn ? compFull : compLean;
+    resProg = filmOn ? resFull : resLean;
+    compU = filmOn ? compUFull : compULean;
+    progs.composite = compProg;
+    progs.resolve = resProg;
+  }
 
   // #1183 — the contact shadow's programs go through the same checked build + uniform audit as the renderer's.
   const contactShadow = createContactShadow(gl, {
@@ -1814,7 +1858,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     uploadMeterNoteUpload(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)); // #533 PR1: measure-only
     // #2645 — the variant without the branches this draw cannot enter (the
     // full quad shader when it may enter all of them).
-    const quadProg = quadProgFor(quadFeatureMask(data, sun, hands));
+    const quadProg = quadProgFor(quadFeatureMask(data, sun, hands, filmOn));
     gl.useProgram(quadProg);
     gl.uniform2f(U(quadProg, 'u_canvas'), sceneW, sceneH);
     gl.uniform3f(U(quadProg, 'u_smear'), SMEAR_K, SMEAR_MAX, squash); // #594 PR3: z = squash
@@ -2342,6 +2386,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     sceneH = payload.sceneH || 700;
     sun = contract.light || null;
     filmOn = !!contract.film; // #2794: absent = off, the pre-FILM pipeline
+    selectFilmProgs(); // #2794: FILM-off frames draw with the lean composite + resolve
     bridge.film = filmOn ? 1 : 0; // template/builtin FX read it as u_film
     hands = contract.hands || { crooked: 0, open: 0 };
     spec = contract.spectrum || null; // #1482 P3
@@ -2753,7 +2798,9 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
         gl.deleteFramebuffer(t.fb);
       }
     finScratch = null;
-    for (const p of [quadProg, compProg, resProg, copyProg, rotcopyProg]) gl.deleteProgram(p);
+    // #2794: both stage pairs (a lean build that failed is the full program — delete each once)
+    for (const p of new Set([quadProg, compFull, resFull, compLean, resLean, copyProg, rotcopyProg]))
+      gl.deleteProgram(p);
     for (const p of quadVariants.values()) if (p) gl.deleteProgram(p); // #2645
     quadVariants.clear();
     gl.deleteBuffer(fullVbo);
@@ -3515,9 +3562,11 @@ export function createLiveRenderer(canvas) {
     mixW = 0,
     mixH = 0;
   let compU = null;
+  let compUProg = null; // #2794: the table belongs to one program; FILM swaps b.progs.composite
   const getCompU = () => {
-    if (!compU) {
+    if (!compU || compUProg !== b.progs.composite) {
       const p = b.progs.composite;
+      compUProg = p;
       compU = {
         u_src: b.U(p, 'u_src'),
         u_dst: b.U(p, 'u_dst'),

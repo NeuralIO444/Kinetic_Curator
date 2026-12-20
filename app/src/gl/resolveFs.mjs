@@ -15,6 +15,7 @@
  */
 import { injectCommon } from './effects/chunks.mjs';
 import { filmCurveGlsl } from './filmCurve.mjs';
+import { filmFold } from './filmFold.mjs';
 
 const RESOLVE_FS_SRC = `#version 300 es
 precision highp float;
@@ -162,3 +163,11 @@ void main() {
 // The kc_ chunk library (sRGB decode/encode, Oklab) rides along the
 // same way QUAD_FS carries it; FILM off never calls into it.
 export const RESOLVE_FS = injectCommon(RESOLVE_FS_SRC);
+
+// #2794 FILM — the lean (FILM-off) resolve: every u_film test read as its constant at u_film = 0 (shaders.mjs
+// filmFold, which explains why). FILM-on frames keep RESOLVE_FS.
+export const RESOLVE_FILM_TESTS = Object.freeze([
+  ['u_film >= 0.5', 'false', 5], // filmic curve (tap + main), wrap luma weights, wrap colour, shape-dot encode
+  ['u_film < 0.5', 'true', 2], // the bypass condition, the fake shoulder's retirement
+]);
+export const RESOLVE_FS_LEAN = filmFold(RESOLVE_FS, RESOLVE_FILM_TESTS, 'RESOLVE_FS');

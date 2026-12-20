@@ -213,3 +213,37 @@ file is +2 lines, 0 changed, and the fenced neighbours
   caused by the fence lines. CI is authoritative for those four.
   (`wetSoak` and `wetWarmup` also needed the 150 s cap and pass there.)
 - Lint on `liveLoop.mjs`: eslint 0 errors; `prettier --check` clean.
+
+## Addendum — Claude, 2026-12-19: FILM-off is free on software GL (e2e-smoke fix)
+Matt lifted the FILM hold on 2026-12-19 (14:44 PT) and asked Claude to clear and merge the open PRs.
+
+- **Cause.** With FILM off, e2e-smoke ran 13.7 min with 9 UI specs timing out, against main's 7.1 min. SwiftShader,
+  the software GL on every CI runner, runs a fragment shader as masked SIMD and executes every branch body whether
+  it is taken or not (the #2645 note in `shaders.mjs`). So FILM's runtime `u_film` tests cost every fragment of
+  every frame, even with FILM off. Proof, as a local A/B on the two specs that failed (`routes-matrix` and
+  `slider-tones`, one worker):
+  - main passes in 1.7 min;
+  - FILM fails both;
+  - FILM with every `u_film` test folded to a constant passes in 1.7 min;
+  - folding only QUAD still fails;
+  - folding QUAD, COMPOSITE and RESOLVE passes in 1.8 min.
+- **Fix.** FILM-off frames now draw with **lean stages**: each `u_film` test is read as the constant it gives at
+  `u_film = 0` (`u_film > 0.5` becomes `false`, `u_film < 0.5` becomes `true`). The lean stage is therefore the
+  full stage at FILM off, exactly, and FILM-on frames keep the full stages.
+  - QUAD: a new `film` bit in #2645's lean-variant system (appended last, so earlier bits are unchanged), with 7
+    pinned token tests; `quadFeatureMask(…, filmOn)`.
+  - COMPOSITE and RESOLVE: `COMPOSITE_FS_LEAN` and `RESOLVE_FS_LEAN`, built with the new `gl/filmFold.mjs`. Its
+    test counts are pinned, so a FILM edit that moves a test refuses to build rather than being silently skipped.
+    The renderer builds both through the checked build and audit, picks the pair per frame (`selectFilmProgs`,
+    right after `filmOn` is set), and falls back to the full program if a lean build fails. The playback
+    composite-uniform table re-keys when the program swaps.
+- **Not folded.** EFFECT_FS, GLOW_FS and the contact shadow run only when those layers or effects stand, and the A/B
+  didn't need them.
+- **Verified:**
+  - new `gl/filmLean.selfcheck.mjs` (5 checks);
+  - `quadLean.selfcheck`'s GPU pixel A/B passes with the film bit;
+  - 366 suites touching shaders, renderer, quad, film, composite, goldens, parity, the registry and costs: 364
+    passed, and 2 heavy browser suites (`castRestartStability`, `stillBakeWait`) were left to CI because they
+    exceed the 2-core sandbox;
+  - lint and prettier clean;
+  - the local e2e A/B above.
