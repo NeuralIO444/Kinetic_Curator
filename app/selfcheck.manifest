@@ -385,6 +385,7 @@ node src/gl/stbnResolve.selfcheck.mjs
 node src/gl/filmLean.selfcheck.mjs
 node src/gl/presentOrientation.selfcheck.mjs
 node src/gl/liveAtlas.selfcheck.mjs
+node src/gl/rasterDeadline.selfcheck.mjs
 node src/gl/liveResolve.selfcheck.mjs
 node src/gl/resolveTap.selfcheck.mjs
 node src/gl/dishGround.selfcheck.mjs

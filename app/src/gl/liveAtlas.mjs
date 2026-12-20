@@ -45,9 +45,32 @@ const withGradient = (svg, gradient) => applyGradient(svg, gradient, { ink: '#ff
 
 const subColors = (svg, ink, accent) => svg.replace(/var\(--ink[^)]*\)/g, ink).replace(/var\(--accent[^)]*\)/g, accent);
 
-function rasterizeSvg(svgString, w, h) {
+/**
+ * #2891 — a decode that never fires onload / onerror used to leave this promise pending forever: bakeLiveAtlas never
+ * settled, startStaticBuild (liveLoop.mjs) never reached its `finally`, and `building` stuck true for the session — no
+ * rebake on stage, and every still held for good. The raster now has a deadline: past it the promise rejects with a
+ * named error, so the #266 catch backs off, retries and, after RENDER_FAULT_FAILS, raises the RENDER FAULT pill — a
+ * stuck decode becomes a visible, retried fault, never a silent freeze. A late onload / onerror after the deadline
+ * does nothing (the handlers are detached, and a settled promise ignores it anyway).
+ */
+export const RASTER_DEADLINE_MS = 15000;
+
+export function rasterizeSvg(svgString, w, h, { deadlineMs = RASTER_DEADLINE_MS } = {}) {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    let settled = false;
+    const settle = (fn, v) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      fn(v);
+    };
+    const timer = setTimeout(
+      () => settle(reject, new Error(`[liveAtlas] SVG rasterization timed out after ${deadlineMs / 1000} s`)),
+      deadlineMs,
+    );
     img.onload = () => {
       try {
         const c = document.createElement('canvas');
@@ -56,12 +79,12 @@ function rasterizeSvg(svgString, w, h) {
         const ctx = c.getContext('2d', { willReadFrequently: true });
         ctx.clearRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(ctx.getImageData(0, 0, w, h));
+        settle(resolve, ctx.getImageData(0, 0, w, h));
       } catch (e) {
-        reject(e);
+        settle(reject, e);
       }
     };
-    img.onerror = () => reject(new Error('[liveAtlas] SVG rasterization failed'));
+    img.onerror = () => settle(reject, new Error('[liveAtlas] SVG rasterization failed'));
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
   });
 }
