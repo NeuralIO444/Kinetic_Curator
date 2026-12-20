@@ -68,6 +68,12 @@ import { PALETTES, resolvePalette } from '../data/palettes.js';
 import { buildHarmony, SCHEME_IDS } from '../engine/harmony.js';
 
 let n = 0;
+// #2911 source pin: every page read goes through readWithin — a bare page.evaluate has no deadline.
+{
+  const src = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  const bare = src.split('\n').filter((l) => /page\.evaluate\(/.test(l) && !/Promise\.race\(\[page\.evaluate/.test(l));
+  assert.deepEqual(bare, [], `bgWhiteScene: bare page.evaluate outside readWithin (no deadline): ${bare.join(' | ')}`);
+}
 const ok = (name, fn) => {
   fn();
   n++;
@@ -199,13 +205,36 @@ if (!skipped) {
     timeout: 180000, // #2889: a hang guard, not a pace bet — the boot shares a contended runner's main thread
   });
 
-  const act = (id, value, param) =>
-    page.evaluate((a) => window.__KC_UI__.act(a.id, a.value, a.param), { id, value, param });
-  const state = () =>
-    page.evaluate(() => {
-      const s = window.__kcStore.getState();
-      return { nodes: s.nodeCount, bg: s.canvasBg, fault: s.renderFault };
+  // #2911 — Playwright's page.evaluate has NO deadline. A wedged renderer never answers, so the HANG_MS check in
+  // waitForGrid (which runs only between reads) never ran, and the in-page setTimeout race in forceFrames cannot
+  // fire on a blocked main thread: on #2913's CI this suite sat 44 min until the job was cancelled. Every page read
+  // is raced against a Node-side deadline (the stillBakeWait readWithin pattern), so the hang is named in minutes.
+  const READ_DEADLINE_MS = 120000; // = HANG_MS below: a read with no answer for that long is the same hang
+  const readWithin = async (fn, arg, what, ms = READ_DEADLINE_MS) => {
+    let timer;
+    const dead = new Promise((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`renderer unresponsive: ${what} did not answer within ${ms / 1000} s (hang)`)),
+        ms,
+      );
     });
+    try {
+      return await Promise.race([page.evaluate(fn, arg), dead]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const act = (id, value, param) =>
+    readWithin((a) => window.__KC_UI__.act(a.id, a.value, a.param), { id, value, param }, `act ${id}`);
+  const state = () =>
+    readWithin(
+      () => {
+        const s = window.__kcStore.getState();
+        return { nodes: s.nodeCount, bg: s.canvasBg, fault: s.renderFault };
+      },
+      undefined,
+      'state read',
+    );
   // Presented-frame stats on a 32x32 grid: the modal (most common) cell is the
   // field colour; devShare is the share of cells deviating from it by > 25 in
   // any channel (the marks); distinct/range are the accumFreezeClear flatness
@@ -214,7 +243,7 @@ if (!skipped) {
   // low end is a sparse scene: distinct 29, range 90 — marks plainly present);
   // the one unreproduced blank read devShare 0.014 with a 100% modal field.
   const gridStats = async () => {
-    const g = await page.evaluate(() => window.__kcPresentedGrid(32));
+    const g = await readWithin(() => window.__kcPresentedGrid(32), undefined, 'presented grid read');
     if (!g) return null;
     const cells = [];
     for (let i = 0; i < g.grid.length; i += 3) cells.push([g.grid[i], g.grid[i + 1], g.grid[i + 2]]);
@@ -239,9 +268,12 @@ if (!skipped) {
     return { n: g.n, modal, devShare: dev / cells.length, distinct, range: Math.round(range) };
   };
   const forceFrames = async (count, budgetMs) => {
-    await page.evaluate(
+    // The in-page race bounds a slow still; the Node deadline (budget + READ_DEADLINE_MS) bounds a dead renderer.
+    await readWithin(
       ({ f, budget }) => Promise.race([window.__kcStill(f), new Promise((r) => setTimeout(r, budget))]),
       { f: count, budget: budgetMs },
+      `still of ${count} frames`,
+      budgetMs + READ_DEADLINE_MS,
     );
     return gridStats();
   };
@@ -354,10 +386,14 @@ if (!skipped) {
 
     // Open/close the palette lab (the wing toggle in the strip; inert by
     // design, and the sequence includes it, so the pin walks it too).
-    await page.evaluate(() => {
-      const lab = document.querySelector('button.palette-save-btn');
-      if (lab) lab.click();
-    });
+    await readWithin(
+      () => {
+        const lab = document.querySelector('button.palette-save-btn');
+        if (lab) lab.click();
+      },
+      undefined,
+      'palette lab click',
+    );
     await forceFrames(3, 60000);
     await page.keyboard.press('Escape').catch(() => {});
     const gLab = await sampleWhite(6, 60000);
