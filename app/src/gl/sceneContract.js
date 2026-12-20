@@ -389,6 +389,12 @@ const spinOf = (v) => {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? Math.min(1, n) : 0;
 };
+/**
+ * #2905 — under the OS reduced-motion setting, ROTATE spin keeps turning at a quarter of its rate (Matt, 2026-12-18):
+ * still the layer's look, gentler. Read in ONE place (the layer's rev/s below), so plain marks (the shader spin
+ * kineme) and figures (engine/figureSpin.mjs, #2831) slow together. Off (the default) is byte-identical.
+ */
+export const REDUCED_MOTION_SPIN = 0.25;
 
 /**
  * #1183 contact shadow — is it shed? Tier 2 (Matt, 2026-10-12): it goes only after the tier-1 extras are already
@@ -805,7 +811,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
       // #1411 — the coalescence fields; key absent unless a pair is mid-merge (and not tier-1 shed)
       ...((co) => (co ? { coalesce: co } : {}))(contractCoalesce(rl, coalesceShed)),
     });
-    const layerSpin = spinOf(rl.layoutParams?.rotateSpin);
+    const layerSpin = spinOf(rl.layoutParams?.rotateSpin) * (doc && doc.reducedMotion ? REDUCED_MOTION_SPIN : 1); // #2905
     for (const item of rl.items || []) {
       assetIds.add(String(item.assetId));
       const inst = toInstance(item, layerId, itemBlend, deformShed);
