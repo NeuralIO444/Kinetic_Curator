@@ -10,7 +10,7 @@
 //   C  coverage: the sections stated are exactly the registry parsed from
 //      PerformanceButton.jsx (names, factories, order), joined both ways to their record
 //      modules; the core fields stated are exactly the key universe four recorder runs
-//      produce (plain / world-stamped / initialState / motion-law-stamped), and every key in both fixtures is
+//      produce (plain / world-stamped / initialState / motion-law-stamped / draw-law-stamped), and every key in both fixtures is
 //      accounted for; the fixture list is the fixtures directory
 //   D  the contract minimum: every Act with invocation + typed input + output + failure
 //      modes; every Query with a typed output; Verify readback stated, naming verify:take
@@ -176,7 +176,13 @@ await ok('C2 the stated core fields are exactly the key universe the recorder it
     wash.includes('colorMode') && !plain.includes('colorMode'),
     'colorMode is optional: only a stamped finish has it',
   );
-  const universe = [...new Set([...plain, ...world, ...mid, ...law, ...film, ...dither, ...wash])];
+  // WEAVE DO0 (#2894) — the draw-law stamp: optional, present only on a law-1 finish (the live law stays 0 until DO1).
+  const draw = finishKeys({ drawLaw: 1 });
+  assert.ok(
+    draw.includes('drawLaw') && !plain.includes('drawLaw'),
+    'drawLaw is optional: only a stamped finish has it',
+  );
+  const universe = [...new Set([...plain, ...world, ...mid, ...law, ...film, ...dither, ...wash, ...draw])];
   const fields = MANIFEST.discover.header.fields;
   assert.deepEqual(
     fields.map((f) => f.key).sort(),
@@ -402,6 +408,7 @@ await ok('F2 the generator reads only the format modules, the record modules and
     '../curator/stressRecord.js',
     '../curator/treatmentRecord.mjs',
     '../data/world.js',
+    '../engine/drawBands.mjs', // WEAVE DO0 (#2894) — the draw-law stamp's format module
     '../engine/kernel/replay/inputLog.js',
     '../engine/kernel/simBackends.js',
     '../engine/kernel/version.js',
