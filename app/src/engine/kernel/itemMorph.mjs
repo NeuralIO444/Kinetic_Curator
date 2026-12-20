@@ -72,6 +72,8 @@
 // #951 — hero-first, beat-quantized choreography. The plan carries the
 // slot schedule (computed once per transition); blendItems reads it.
 import { choreoPlan, choreoWindow, transitionPlan, waveWindow } from './beatChoreo.mjs';
+// WEAVE WV0 (#2898) — sleight's depth key and wavefront, shared with the live weave.
+import { depthKey, depthWeight, sortByDepthKey, wavefront } from './depthKey.mjs';
 
 function dist2(a, b) {
   const dx = a.x - b.x,
@@ -554,34 +556,9 @@ export function leaveMoveFor(i, seed) {
   return hash01(i, (seed ^ LEAVE_SALT) | 0) < 0.5 ? LEAVE_FADE : LEAVE_SHRINK;
 }
 
-/**
- * Center-out wavefront over the to-list: each item's distance from the
- * centroid, normalized by the max. Wave joiners stagger by this instead of
- * the hash stagger, so the fade-up visibly sweeps outward from the middle.
- */
-function wavefront(toList) {
-  const n = toList.length;
-  let cx = 0,
-    cy = 0;
-  for (const it of toList) {
-    const x = Number(it.x),
-      y = Number(it.y);
-    cx += Number.isFinite(x) ? x : 0;
-    cy += Number.isFinite(y) ? y : 0;
-  }
-  cx /= n || 1;
-  cy /= n || 1;
-  const ds = new Array(n);
-  let maxD = 0;
-  for (let k = 0; k < n; k++) {
-    const x = Number(toList[k].x),
-      y = Number(toList[k].y);
-    const d = Math.hypot(Number.isFinite(x) ? x - cx : 0, Number.isFinite(y) ? y - cy : 0);
-    ds[k] = d;
-    if (d > maxD) maxD = d;
-  }
-  return { ds, maxD: maxD || 1 };
-}
+// #626 — the center-out wavefront over the to-list (each item's distance from the centroid, normalized by the max;
+// wave joiners stagger by it, so the fade-up sweeps outward from the middle) lives in engine/kernel/depthKey.mjs
+// (WEAVE WV0, #2898), shared with the live weave.
 
 /**
  * Blend fromItems -> toItems at eased t in [0,1]. t<=0 returns fromItems
@@ -617,7 +594,7 @@ function wavefront(toList) {
  * t = ORDER_SETTLE, so from there the first |to| entries ARE raw to-order (and
  * leavers trail, at ~0 scale since #564) — no flip at the handoff either.
  */
-const ORDER_SETTLE = 0.9;
+// ORDER_SETTLE, the key and its stable sort: engine/kernel/depthKey.mjs (WEAVE WV0, #2898).
 
 export function blendItems(fromItems, toItems, t, plan = null) {
   if (t <= 0) return fromItems;
@@ -640,7 +617,7 @@ export function blendItems(fromItems, toItems, t, plan = null) {
   const idxFrom = new Map(fromList.map((it, i) => [it, i]));
   const fromLen = fromList.length || 1;
   const toLen = toList.length || 1;
-  const w = Math.min(1, t / ORDER_SETTLE); // depth-key weight: 0 = from order, 1 = to order
+  const w = depthWeight(t); // depth-key weight: 0 = from order, 1 = to order
   // #626: the joiner's window — pop rides the seeded stagger, wave rides the
   // center-out spatial wavefront. The wavefront is computed lazily, once per
   // blend, and only if a wave joiner actually needs it.
@@ -697,7 +674,7 @@ export function blendItems(fromItems, toItems, t, plan = null) {
         o.vy = dy * vAmt;
       }
       out.push({
-        k: (1 - w) * fromRank + w * toRank,
+        k: depthKey(fromRank, toRank, w),
         o,
       });
     } else {
@@ -738,12 +715,10 @@ export function blendItems(fromItems, toItems, t, plan = null) {
     const baseScale = Number(f.scale) || 1;
     const baseAlpha = numOr(f.alpha, 100);
     out.push({
-      k: (1 - w) * fromRank + w * 2,
+      k: depthKey(fromRank, 2, w),
       o: lm === LEAVE_FADE ? { ...f, alpha: baseAlpha * shrinkEnv(lu) } : { ...f, scale: baseScale * shrinkEnv(lu) },
     });
     wi++;
   }
-  // Array.prototype.sort is stable: ties keep emission order.
-  out.sort((x, y) => x.k - y.k);
-  return out.map((e) => e.o);
+  return sortByDepthKey(out); // stable: ties keep emission order
 }
