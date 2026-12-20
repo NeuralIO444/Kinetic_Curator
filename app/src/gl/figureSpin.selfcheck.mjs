@@ -10,7 +10,7 @@
 //   · a plain mark on the same layer still spins in the shader, exactly as before;
 //   · a beast turns the same way; no spin, or an asset with its own kineme on the tile, changes nothing.
 import assert from 'node:assert/strict';
-import { buildSceneContract, serializeSceneContract } from './sceneContract.js';
+import { buildSceneContract, serializeSceneContract, REDUCED_MOTION_SPIN } from './sceneContract.js';
 import { sourceRecord } from '../engine/creatureBreed.js';
 import { creatureTile } from '../engine/creatureAssembler.js';
 import { dealBeastMeasures, beastTile } from '../engine/beastTile.js';
@@ -77,6 +77,9 @@ const near = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a}
 const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
 const T = 1.3;
 const TILE_ID = { seedOffset: 3, key: 'C' };
+// The stage fixture runs under reducedMotion (it holds the rig at rest, so only the spin moves), and reduced motion
+// quarters ROTATE spin (#2905): the stage's effective rev/s is the layer's 0.5 × REDUCED_MOTION_SPIN.
+const STAGE_REV = 0.5 * REDUCED_MOTION_SPIN;
 
 ok(
   'membership: the body and its # children turn; the ground and the foot trace are the floor, never the figure',
@@ -136,7 +139,7 @@ ok('creature: the whole figure turns as one about the body centre by the tile an
     rest.map((i) => i.key),
     'same members, same order',
   );
-  const deg = figureSpinDeg(TILE_ID, 0.5, T);
+  const deg = figureSpinDeg(TILE_ID, STAGE_REV, T);
   const th = (deg * Math.PI) / 180;
   let moved = 0;
   for (let k = 0; k < rest.length; k++) {
@@ -173,7 +176,7 @@ ok('parts keep their own kinemes on top', () => {
   const rest = stage(squiggle, { t: 0, doc: { assetKineme: { line_squiggle_03: 'pulse' } } });
   const p0 = rest.instances.find((i) => i.key === parts[0].key);
   near(
-    wrap(parts[0].rotation - p0.rotation - figureSpinDeg(TILE_ID, 0.5, T)),
+    wrap(parts[0].rotation - p0.rotation - figureSpinDeg(TILE_ID, STAGE_REV, T)),
     0,
     0.002,
     'and still turn with the body',
@@ -185,7 +188,7 @@ ok('beast: the linkage turns as one too; its foot trace stays on the floor', () 
   const rest = figureOf(stage(beast, { t: 0 }));
   const live = figureOf(stage(beast, { t: T }));
   assert.ok(rest.length > 1, 'fixture: legs + beam');
-  const deg = figureSpinDeg(TILE_ID, 0.5, T);
+  const deg = figureSpinDeg(TILE_ID, STAGE_REV, T);
   for (let k = 0; k < rest.length; k++)
     near(wrap(live[k].rotation - rest[k].rotation - deg), 0, 0.002, `${rest[k].key}`);
 });
