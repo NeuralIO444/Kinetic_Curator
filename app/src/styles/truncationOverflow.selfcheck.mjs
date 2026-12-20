@@ -48,11 +48,11 @@
 //               footer hash in full ink, the shelf slot naming its keep.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildDist } from '../../scripts/buildDist.mjs';
 
 // #2889 — every condition wait below is a hang guard, not a pace expectation: the panels render on the same main thread
 // as the live GL loop, which under a contended runner costs seconds per frame. A 30 s deadline expired on PR #2867's
@@ -164,7 +164,7 @@ try {
 }
 
 if (!skipped) {
-  execFileSync('npm', ['run', 'build'], { cwd: APP, stdio: 'pipe' });
+  buildDist(APP); // #2911: bounded (3 min), retried once, named — scripts/buildDist.mjs
 
   const DIST = path.join(APP, 'dist');
   const MIME = {
