@@ -206,9 +206,15 @@ if (!skipped) {
   // mean 10.32 / max 122.22 — ratio 1.29. Healthy loads measured 0.03–0.10. RATIO_TOL sits well clear of both.
   // The absolute numbers are still printed on every load.
   const RATIO_TOL = 0.35;
-  // ...capped at the old absolute scale (QA NIT on #2892): on a high-change load 0.35x would allow a mean of ~6, so a
-  // mostly-baked leak there must still clear the cap. Healthy loads read mean <= 2.52 (see above).
-  const MEAN_CAP = 3;
+  // ...capped (QA NIT on #2892): on a high-change load 0.35x alone would allow a large mean, so a mostly-baked leak
+  // there must still clear a cap. #2911 (Matt, 2026-12-20): the cap SCALES with the change — the fixed 3 was set when
+  // load changes read 2.88–7.59, and on CI they now read 18–25, where the healthy ambient floor scales too: healthy
+  // loads failed the fixed cap at mean 4.41 (ratio 0.23, change 18.9) and 3.64 (ratio 0.14, change 25.1), while the
+  // reverted-hold defect reads ratio 1.29. The cap is max(MEAN_CAP_FLOOR, MEAN_CAP_SHARE x change): never under the
+  // old 3, and always under the 0.35 ratio, so the defect still fails it on any load.
+  const MEAN_CAP_FLOOR = 3;
+  const MEAN_CAP_SHARE = 0.25; // Matt, 2026-12-20: 0.2 left the #2918 case (needs >= 0.234) failing
+  const meanCap = (change) => Math.max(MEAN_CAP_FLOOR, MEAN_CAP_SHARE * change);
   // The raced grid must differ from the settled 48-mark grid by at
   // least this mean, or the race verdict is vacuous. Measured real
   // changes: 2.88–7.59 across loads (coverage varies); a vacuous race
@@ -456,8 +462,8 @@ if (!skipped) {
         `load ${i + 1} (${conclusive}/${LOADS} conclusive): the raced still froze the post-bake picture (ratio ${(verdict.mean / change.mean).toFixed(3)}, mean ${verdict.mean.toFixed(3)}, max ${verdict.max.toFixed(2)})`,
         () => {
           assert.ok(
-            verdict.mean <= Math.min(RATIO_TOL * change.mean, MEAN_CAP),
-            `load ${i + 1}: raced still froze a part-baked picture: race-vs-reference mean ${verdict.mean.toFixed(3)} is ${(verdict.mean / change.mean).toFixed(2)} of the race-vs-settled change ${change.mean.toFixed(3)} (tol ${RATIO_TOL}, cap mean ${MEAN_CAP}; max cell ${verdict.max.toFixed(2)}) — the bake's landing frame leaked into the frozen picture`,
+            verdict.mean <= Math.min(RATIO_TOL * change.mean, meanCap(change.mean)),
+            `load ${i + 1}: raced still froze a part-baked picture: race-vs-reference mean ${verdict.mean.toFixed(3)} is ${(verdict.mean / change.mean).toFixed(2)} of the race-vs-settled change ${change.mean.toFixed(3)} (tol ${RATIO_TOL}, cap mean ${meanCap(change.mean).toFixed(2)}; max cell ${verdict.max.toFixed(2)}) — the bake's landing frame leaked into the frozen picture`,
           );
         },
       );
