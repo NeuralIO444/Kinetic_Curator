@@ -465,6 +465,7 @@ node src/data/regionAssignment.selfcheck.mjs
 node src/gl/rotateSpin.selfcheck.mjs
 node src/gl/kinemeDrops.selfcheck.mjs
 node src/gl/kinemeTable.selfcheck.mjs
+node src/gl/kinemeParity.selfcheck.mjs
 node src/gl/rotateSpinSlot.selfcheck.mjs
 node src/gl/livingMotion.selfcheck.mjs
 node src/gl/audioBallistics.selfcheck.mjs
