@@ -241,5 +241,6 @@ export function overlayScene(state) {
   // both for the tint machines).
   out.colorMode = active.colorMode;
   out.motionLaw = active.motionLaw;
+  out.drawLaw = active.drawLaw; // WEAVE DO3 (#2897): the contract's FLOOR follows the take's draw law, absent stamp = 0
   return out;
 }

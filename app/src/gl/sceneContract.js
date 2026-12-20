@@ -40,6 +40,7 @@ import {
 import { normalizeSeedOffsets } from '../engine/kernel/rng.js';
 import { expandCreatureInstances, davisFitOf, sanitizeFigurePalette } from '../engine/creatureRig.js'; // #1851 — creature rigs, #1945 role deal; #2568 slice 1 — the figure palette door
 import { recordKinemeDrops } from '../engine/kernel/tracks/patchDiag.mjs'; // #2820 — kineme table drops, never silent
+import { LIVE_DRAW_LAW, isDrawLawVersion } from '../engine/drawBands.mjs'; // WEAVE DO3 (#2897): the shared FLOOR
 import { spinFigures } from '../engine/figureSpin.mjs'; // #2831 — ROTATE spin carries a rig's parts with its body
 import { poseFigure } from '../engine/motionCore/rigSources.js'; // #2119 step 3.3 — the figure poser the expansion is re-piped through
 import '../engine/motionCore/kinemeSources.js'; // #2119 step 3.3 — registration is the consuming seam's job (step 3.1's note): the kineme sources poseFigure resolves bone sources through
@@ -636,6 +637,29 @@ function figurePalettesOf(resolvedLayers) {
   return map.size ? map : null;
 }
 
+/** WEAVE DO3 (#2897) — the contract's draw law: a known doc.drawLaw (a take played back names its own), else the live law. */
+export function contractDrawLaw(doc) {
+  return doc && isDrawLawVersion(doc.drawLaw) ? doc.drawLaw : LIVE_DRAW_LAW;
+}
+/**
+ * WEAVE DO3 (#2897, spec D6 / W4) — the shared FLOOR: under drawLaw 1 a layer's FLOOR items (band 'floor': the figure
+ * ground and the beast trace, tagged where creatureRig makes them) move to the bottom of that layer's content, keeping
+ * their relative order; everything else keeps its order. Law 0, or a list with no floor item, is returned as it is.
+ */
+export function floorFirst(instances, drawLaw) {
+  if (drawLaw !== 1 || !instances.some((it) => it && it.band === 'floor')) return instances;
+  const byLayer = new Map();
+  for (const it of instances) {
+    const k = it.layer;
+    if (!byLayer.has(k)) byLayer.set(k, { floor: [], rest: [] });
+    byLayer.get(k)[it.band === 'floor' ? 'floor' : 'rest'].push(it);
+  }
+  // layers keep the order they first appear in (a layer's instances are contiguous: the stage packs layer by layer)
+  const out = [];
+  for (const { floor, rest } of byLayer.values()) out.push(...floor, ...rest);
+  return out;
+}
+
 // #2821 — kinemeCap: the kineme table's slot count, KINEME_TABLE_MAX (256, the QUAD_VS table texture's width) unless a
 // caller names a smaller one. The overflow law (drop + report, #2820) is the same at any cap; the selfchecks pin it at
 // the old 16, which a real library can no longer fill.
@@ -901,6 +925,9 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         // teamLab TL1.3 (#2734) — the law the beast roams under (engine/creatureRig.js caps its crank rate and turn gain).
         // The live loop's doc names none, so the stage gets the live law; a pinned golden names v0.
         motionLaw: doc.motionLaw,
+        // WEAVE DO3 (#2897) — the draw law the stage paints under: the doc's (a played take's, laid over the view by
+        // playback.mjs), else the live law, the same default the resolver's placements take for every caller.
+        drawLaw: contractDrawLaw(doc),
         beastRoam:
           doc.beastRoam === false || globalThis.__KC_BEAST_ROAM_OFF === true
             ? false
@@ -917,7 +944,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         // members are new instances, so none of them is in `spinning` and the shader never turns them a second time.
         const spun = spinFigures(expanded, spinTiles, Number(doc.kinemeTime) || 0).instances;
         instances.length = 0;
-        instances.push(...spun);
+        instances.push(...floorFirst(spun, contractDrawLaw(doc))); // WEAVE DO3 (#2897): the shared FLOOR
         for (const it of spun) assetIds.add(it.asset);
       }
     }

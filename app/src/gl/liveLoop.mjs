@@ -1500,6 +1500,7 @@ export function createLiveLoop(
         light: s.light,
         film: s.film === true, // #2794 — the render law rides the contract doc
         dither: s.dither === 'stbn' ? 'stbn' : 'bayer', // #2795 — the dither rides the contract doc
+        drawLaw: s.drawLaw, // WEAVE DO3 (#2897): a replayed take's draw law, laid over the view; live: absent = the live law
         world: worldNow, // #2104: the standing world (the contract omits the key when none stands)
         squash: squashWithAudio(layoutParams.squash, routes.squash ?? 0),
         assetKineme: s.assetKineme,
