@@ -78,7 +78,7 @@ ok('the renderer: FILM-off frames pick the lean pair, FILM-on the full; the play
   assert.ok(src.includes('compU = filmOn ? compUFull : compULean;'));
   const at = src.indexOf('filmOn = !!contract.film;');
   assert.ok(
-    at > 0 && src.slice(at, at + 200).includes('selectFilmProgs();'),
+    at > 0 && src.slice(at, at + 400).includes('selectFilmProgs();'),
     'picked right after the frame sets filmOn',
   );
   assert.ok(

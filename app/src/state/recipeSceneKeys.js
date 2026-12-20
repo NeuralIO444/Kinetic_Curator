@@ -28,6 +28,7 @@ export const SCENE_BLOCK_KEYS = Object.freeze([
   'cultureDish', // CULTURE Phase 0 — the dish gate is a scene key, so a recipe link carries it like the CONSTRUCTS gate
   'lifecycle', // teamLab TL3.2 (#2740) — the LIFECYCLE gate is a scene key, so a recipe link carries it
   'film', // #2794 FILM — the render law is a scene key, so a recipe link carries it
+  'dither', // #2795 — the dither law is a scene key, so a recipe link carries it
   'colorMode', // teamLab TL5.2 (#2747) — the colour mode is a scene key, so a recipe link carries it (a FADE scene writes none)
   'seasonMinutes', // teamLab TL7.2 (#2750) — the SET dial is a scene key, so a recipe link carries it (off writes none)
   'motionLaw', // teamLab TL1.1 (#2732) — the motion-law stamp is a scene key (written only when the live law is not v0, so today's links are unchanged)

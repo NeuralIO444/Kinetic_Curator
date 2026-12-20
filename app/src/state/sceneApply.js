@@ -151,6 +151,7 @@ export function sceneFieldsFromDoc(doc, state, { kits = [] } = {}) {
   next.cultureDish = doc.cultureDish === true; // CULTURE Phase 0 — the dish gate rides the project; absent = off
   next.lifecycle = doc.lifecycle === true; // teamLab TL3.2 (#2740) — the LIFECYCLE gate rides the project; absent = off
   next.film = doc.film === true; // #2794 FILM rides the project; absent = off (never the session's leftover)
+  next.dither = doc.dither === 'stbn' ? 'stbn' : 'bayer'; // #2795 rides the project; absent = 'bayer' (never the session's leftover)
   next.colorMode = sanitizeColorMode(doc.colorMode); // teamLab TL5.2 (#2747) — the colour mode rides the project; absent = FADE
   next.seasonMinutes = sanitizeSet(doc.seasonMinutes); // teamLab TL7.2 (#2750) — the SET dial rides the project; absent = off
   next.gaitRecords = sanitizeGaitRecords(doc.gaitRecords); // #2328 — a doc without gaits has none

@@ -105,6 +105,9 @@ export const MEASURED_COSTS = {
   // `npm run measure-costs` on hardware (gpu timer) to bless real numbers.
   // #2794 — FILM curve estimate (OKLCH sigmoid + encode vs the ACES fit):
   // same one-tap class, declared 0.4 in renderer.mjs. Re-bless on hardware.
+  // #2795: the STBN dither adds one R8 texture tap inside this same resolve
+  // (two texelFetches when armed) — no new pass or draw; the estimate and
+  // the governor's view of the resolve are unchanged (Δ ≈ 0).
   'renderer/resolve': { ms: 0.4, method: 'estimate', draws: 90 },
   'renderer/resolve-fxaa': { ms: 0.3333, method: 'wall', draws: 90 },
   // #1010 — added by hand: the twelve math ops are pure-ALU tier-3 tone

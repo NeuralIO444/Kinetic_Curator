@@ -306,6 +306,7 @@ export function PerformanceButton() {
     startRetroCapture({
       worldProvider: () => useStore.getState().world,
       filmProvider: () => useStore.getState().film === true, // #2794 — retro takes stamp the render law too
+      ditherProvider: () => useStore.getState().dither, // #2795 — retro takes stamp the dither too
     });
   }, []);
   const onRetro = async () => {
@@ -348,6 +349,7 @@ export function PerformanceButton() {
           // #2104 step 3 — the take is stamped with the world standing at its start.
           world: useStore.getState().world,
           film: useStore.getState().film === true, // #2794 — the take stamps its render law
+          dither: useStore.getState().dither === 'stbn' ? 'stbn' : 'bayer', // #2795 — the take stamps its dither
           // teamLab TL5.2 (#2747) — and with the colour mode standing at its start (WAVE is WASH); FADE stamps nothing.
           colorMode: useStore.getState().colorMode,
           sections: {

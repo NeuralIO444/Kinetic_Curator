@@ -152,6 +152,11 @@ await ok('C2 the stated core fields are exactly the key universe the recorder it
   const law = finishKeys({ motionLaw: MOTION_LAW_VERSION }); // teamLab TL1.1 (#2732) — the motion-law stamp
   const film = finishKeys({ film: true }); // #2794 — the FILM render-law stamp
   assert.ok(film.includes('film') && !plain.includes('film'), 'film is optional: only a stamped finish has it');
+  const dither = finishKeys({ dither: 'stbn' }); // #2795 — the STBN dither stamp joins the key universe
+  assert.ok(
+    dither.includes('dither') && !plain.includes('dither'),
+    'dither is optional: only an stbn-stamped finish has it',
+  );
   assert.ok(
     law.includes('motionLaw') && !plain.includes('motionLaw'),
     'motionLaw is optional: only a stamped finish has it',
@@ -171,7 +176,7 @@ await ok('C2 the stated core fields are exactly the key universe the recorder it
     wash.includes('colorMode') && !plain.includes('colorMode'),
     'colorMode is optional: only a stamped finish has it',
   );
-  const universe = [...new Set([...plain, ...world, ...mid, ...law, ...film, ...wash])];
+  const universe = [...new Set([...plain, ...world, ...mid, ...law, ...film, ...dither, ...wash])];
   const fields = MANIFEST.discover.header.fields;
   assert.deepEqual(
     fields.map((f) => f.key).sort(),
