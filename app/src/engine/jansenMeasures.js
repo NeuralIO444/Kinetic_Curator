@@ -14,7 +14,7 @@
 // scale linearly. (An earlier transcription here carried ripple 0.267,
 // step 2.73, clearance 1.12, duty 0.249 — none of those match the source;
 // step 2.73 in particular is physically impossible for a leg whose bars
-// run 40–66 long. Corrected 2026-10-30; see STAGING-REPORT.md.)
+// run 40–66 long. Corrected 2026-10-30; see docs/staging/STAGING-REPORT.md.)
 
 export const JANSEN_HOLY = Object.freeze({
   a: 38.0,

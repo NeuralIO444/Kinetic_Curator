@@ -24,7 +24,7 @@
 // healthy engine, the filed 15-tile cycle, a mix standing scrubbed at
 // 50%, a mid-mix scrub + resume, and a held engine included. The missing
 // piece is a pending indication on the chip; that is a design decision
-// (see STAGING-REPORT-2493.md), not something this pin invents.
+// (see docs/staging/STAGING-REPORT-2493.md), not something this pin invents.
 //
 // The driver below replicates useVoiceMixDriver's decision order against
 // the REAL store (the #1935 pin's pattern); source pins at the end bind
