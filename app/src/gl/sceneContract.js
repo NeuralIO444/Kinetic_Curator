@@ -1002,7 +1002,9 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         table.push(entry);
       }
       inst.kineme = slot.get(k.id);
-      inst.kinemePhase = own ? kinemePhase(inst.seedOffset, inst.key) : spinSignedPeriod(rev, spinVariant(inst.seedOffset, inst.key));
+      inst.kinemePhase = own
+        ? kinemePhase(inst.seedOffset, inst.key)
+        : spinSignedPeriod(rev, spinVariant(inst.seedOffset, inst.key));
     }
     // #2118: phrase active steps first, then the fade pairs (the spec's allocation order)
     for (const m of phraseMarks) phraseMemberSlot(m.r.out);
