@@ -88,6 +88,10 @@
 // frame budget, or the count stops advancing entirely (the wall clock
 // remains only as that hang detector). The boot gate maintains the
 // scene-A set inside the read's own page turn. Criteria unchanged.
+//
+// #2911 (2026-12-20) — a scene also counts as shown once its mean luminance has SETTLED past a wide margin (see
+// waitScene): the fixed light > 170 read is deal-dependent, and a light scene parked at 166.2 on CI. Criteria otherwise
+// unchanged; the fast thresholds still return first.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -269,6 +273,17 @@ if (!skipped) {
   // count that stops advancing entirely for HANG_MS fails as a hang.
   const FRAME_BUDGET = 2400;
   const HANG_MS = 120000;
+  // #2911 — the SETTLED-PLATEAU rule. The fixed thresholds (light > 170, dark < 70) read the presented grid's mean
+  // luminance, and that mean depends on how densely the deal inks the ground: on #2910's CI a light (transit) scene
+  // settled at 166.2 for 2,412 presented frames — unmistakably light (the dark scene sits below 70) yet never past 170.
+  // So a scene also counts as shown once its luminance has SETTLED on the right side of a wide margin: the last
+  // PLATEAU_POLLS samples, across at least PLATEAU_FRAMES presented frames, all past the margin (light > 150, dark
+  // < 100) and within PLATEAU_SPREAD of each other. A crossfade or a still-converging bake moves between polls, so it
+  // never reads as a plateau; the fast thresholds stay first, unchanged.
+  const PLATEAU_POLLS = 6;
+  const PLATEAU_FRAMES = 60;
+  const PLATEAU_SPREAD = 2;
+  const PLATEAU_MARGIN = { light: 150, dark: 100 };
   // #2889: `maintain` generalises maintainSceneA to any scene. A boot hydration that lands after a ONE-SHOT set
   // overwrites the palette, and the wait then parks on a third palette that is neither scene (measured on #2874's CI:
   // luminance 104.6 and 110.6 for 2,400 presented frames, never the light scene). Scene B and B2 now hold their set the
@@ -281,6 +296,7 @@ if (!skipped) {
     let lastN = -1;
     let lastAdvance = Date.now();
     let lastLum = null;
+    const recent = []; // #2911 — { n, lum } of the latest polls that saw a new presented frame
     for (;;) {
       // With maintainSceneA (the boot gate), sample-and-act share one
       // page turn: the store is read and the scene-A set re-applied in
@@ -311,12 +327,31 @@ if (!skipped) {
       const now = Date.now();
       if (g) {
         if (startN === null) startN = g.n;
-        if (g.n !== lastN) {
+        const advanced = g.n !== lastN;
+        if (advanced) {
           lastN = g.n;
           lastAdvance = now;
         }
         lastLum = meanLum(g);
         if (g.n > 0 && (kind === 'dark' ? lastLum < 70 : lastLum > 170)) return g;
+        if (advanced && g.n > 0) {
+          recent.push({ n: g.n, lum: lastLum });
+          if (recent.length > PLATEAU_POLLS) recent.shift();
+          if (recent.length === PLATEAU_POLLS && recent[recent.length - 1].n - recent[0].n >= PLATEAU_FRAMES) {
+            const lums = recent.map((r) => r.lum);
+            const past =
+              kind === 'dark'
+                ? lums.every((l) => l < PLATEAU_MARGIN.dark)
+                : lums.every((l) => l > PLATEAU_MARGIN.light);
+            if (past && Math.max(...lums) - Math.min(...lums) <= PLATEAU_SPREAD) {
+              console.log(
+                `    [note] ${kind} scene settled at luminance ${lastLum.toFixed(1)} (past the ${PLATEAU_MARGIN[kind]} margin, ` +
+                  `spread ${(Math.max(...lums) - Math.min(...lums)).toFixed(1)} over ${recent[recent.length - 1].n - recent[0].n} frames) — #2911 plateau`,
+              );
+              return g;
+            }
+          }
+        }
         if (lastN - startN >= FRAME_BUDGET) {
           throw new Error(
             `presented grid never showed the ${kind} scene after ${lastN - startN} presented frames (last luminance ${lastLum.toFixed(1)}, threshold ${kind === 'dark' ? '< 70' : '> 170'})`,
