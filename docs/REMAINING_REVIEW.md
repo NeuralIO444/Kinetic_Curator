@@ -7,7 +7,7 @@ and a keep / merge / archive recommendation. Terse by design.
 ## Motion (6 docs, heavy overlap)
 
 - `KINETICS.md` — the naming glossary (umbrella nouns for issues/PRs). **Keep** — it's the vocabulary contract.
-- `MOTION_SYSTEMS.md` — inventory traced live with file:line + play script. **Keep** — the only grounded one.
+- `MOTION_SYSTEMS.md` — inventory traced live with file:line + play script. **Archived 2026-12-20 (#2833)** to `docs/archive/`; the single motion inventory is `docs/design/motion-map.md`.
 - `ORGANIC_MOTION.md` — plan-not-patch diagnosis; companion to 4 other docs. **Merge** into MOTION_SYSTEMS or archive — its "plan" framing predates #287.
 - `KINEME_SPEC.md` — "no code." **Archive** once #1151 (palette-breath) lands or dies; until then it's the only kineme spec.
 - `NOISE_AND_LAYERS.md`, `kc-animation-research.md` — weather-on-tape research. **Keep** (research), but note ORGANIC_MOTION already summarizes them.

@@ -386,7 +386,7 @@
           },
           {
             "file": "docs/design/motion-map.md",
-            "title": "Motion map (Motion Core P0, #2110)"
+            "title": "Motion map (Motion Core P0, #2110) — the single motion inventory"
           },
           {
             "file": "docs/design/one-force-seam.md",
