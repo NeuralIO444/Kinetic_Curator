@@ -143,9 +143,34 @@ try {
   else throw e;
 }
 
+// #2911 part 3 — a hang names itself and EXITS. Part 2 raced every page read against a deadline, but on #2917's CI the
+// suite still sat 40+ min after pausedStillCoalesce: a read's deadline threw, and then the cleanup (browser.close() on
+// the wedged renderer) never returned, so the error never surfaced. Every remaining wait is bounded: the build, the
+// Escape key, the cleanup (CLOSE_MS, then the process exits with the error), and a whole-suite watchdog far above a
+// healthy run (2-5 min local, ~10 min on CI) that exits by name if anything else wedges.
+const SUITE_WATCHDOG_MS = 25 * 60 * 1000;
+const CLOSE_MS = 30000;
+const watchdog = setTimeout(() => {
+  console.error(`bgWhiteScene: hang — the suite ran past its ${SUITE_WATCHDOG_MS / 60000}-min watchdog; exiting`);
+  process.exit(1);
+}, SUITE_WATCHDOG_MS);
+watchdog.unref();
+/** Race a promise against a Node-side deadline; on expiry reject with a named hang. */
+const within = async (promise, ms, what) => {
+  let timer;
+  const dead = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} did not finish within ${ms / 1000} s (hang)`)), ms);
+  });
+  try {
+    return await Promise.race([promise, dead]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 if (!skipped) {
   // Always build: the pin tests the current tree, not whatever dist happens to lie around.
-  execFileSync('npm', ['run', 'build'], { cwd: APP, stdio: 'pipe' });
+  execFileSync('npm', ['run', 'build'], { cwd: APP, stdio: 'pipe', timeout: 10 * 60 * 1000 }); // #2911: bounded
 
   const DIST = path.join(APP, 'dist');
   const MIME = {
@@ -395,7 +420,9 @@ if (!skipped) {
       'palette lab click',
     );
     await forceFrames(3, 60000);
-    await page.keyboard.press('Escape').catch(() => {});
+    await within(page.keyboard.press('Escape'), 120000, 'the Escape key').catch((e) => {
+      if (/\(hang\)/.test(e.message)) throw e; // a wedged renderer is a hang, not a missing dialog
+    });
     const gLab = await sampleWhite(6, 60000);
     ok('WHITE after lab open/close: marks still present', () => {
       assert.ok(marksOnWhite(gLab), `post-lab white grid ${JSON.stringify(gLab)} — marks missing on white`);
@@ -434,10 +461,22 @@ if (!skipped) {
       assert.deepEqual(frameErrors, [], `frame errors: ${(frameErrors[0] || '').slice(0, 160)}`);
     });
   } finally {
-    await page.close();
-    await browser.close();
+    // #2911: a wedged renderer can hold browser.close() forever — bound it, so the suite's own error surfaces
+    const closed = await within(
+      (async () => {
+        await page.close();
+        await browser.close();
+      })(),
+      CLOSE_MS,
+      'browser close',
+    ).then(
+      () => true,
+      (e) => (console.error(`bgWhiteScene: ${e.message} — the renderer is wedged; exiting after the report`), false),
+    );
     server.close();
+    if (!closed) process.exitCode = 1;
   }
 }
 
+if (process.exitCode) process.exit(process.exitCode); // #2911: a wedged browser child must not keep the run alive
 console.log(`bgWhiteScene.selfcheck: ok (${n} groups${skipped ? ', browser skipped' : ''})`);
