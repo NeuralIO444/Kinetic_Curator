@@ -79,6 +79,7 @@ import {
 } from '../engine/kernel/simBackends.js';
 import { HOUSE_WORLD } from '../data/world.js';
 import { MOTION_LAW_VERSION } from '../engine/motionLaw.mjs';
+import { DRAW_LAW_VERSION } from '../engine/drawBands.mjs'; // WEAVE DO0 (#2894)
 import { STRESS_RECORD_VERSION } from '../curator/stressRecord.js';
 import { FORMATION_RECORD_VERSION } from '../curator/formation.js';
 import { SHIFT_RECORD_VERSION } from '../curator/davisShift.js';
@@ -265,6 +266,8 @@ const FIELD_NOTES = {
     "the dither the take was recorded under (#2795: the resolve's STBN blue-noise TPDF vs the 4×4 Bayer) — 'stbn' when the STBN mask stood at the take's start; absent means 'bayer', and every take before the stamp carries no key. Playback stands the take's own dither up over the live setting, so a replay resolves with the same mask family (the slice follows the played frame); verification does not consume it and the frame hash never sees it. Never a PERFORMANCE_VERSION bump",
   colorMode:
     "the colour mode the take was played in (teamLab TL5.2 #2747; WAVE is WASH) — 'WASH' or 'INJECT', stamped at the take's start; absent means FADE, the default, and a FADE take carries no key. A note, like the world: verification does not consume it and the frame hash never sees it. Replay applying the stamp is the one-writer liveLoop slice (see docs/staging/agent2-2747-wash-ripple.md).",
+  drawLaw:
+    'the draw law the take was painted under (WEAVE DO0 #2894, spec docs/design/weave-spec.md §3, C-A) — an integer from engine/drawBands.mjs; absent means law 0, today\u2019s paint order, and a law-0 take carries no key. Law 1 is the authored bands (FLOOR → MARKS → TYPE → HEROES → LEAD: the lead paints last, mirror copies sit beside their originals). The live law moves to 1 when the stage paints in bands (DO1 #2895), so no take claims an order its frames were not painted in. Checked fail-closed; the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
   motionLaw:
     'the motion law the take ran under (teamLab TL1.1 #2732, R9: old takes replay as recorded) — an integer law version from engine/motionLaw.mjs; absent means law v0, and a v0 take carries no key. Since TL1.2 (#2733) the live law is v1, so every take recorded live carries motionLaw: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed (a law this build does not know is refused); the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
 };
@@ -273,6 +276,7 @@ const FIELD_SOURCES = {
   simLaw: 'gl/performanceFile.mjs + engine/kernel/simBackends.js',
   simBackends: 'gl/performanceFile.mjs + engine/kernel/simBackends.js',
   motionLaw: 'gl/performanceFile.mjs + engine/motionLaw.mjs',
+  drawLaw: 'gl/performanceFile.mjs + engine/drawBands.mjs',
   colorMode: 'gl/performanceFile.mjs + engine/colorMode.mjs',
 };
 
@@ -301,6 +305,7 @@ function coreFields() {
   const allKeys = finishKeys({
     world: HOUSE_WORLD,
     motionLaw: MOTION_LAW_VERSION,
+    drawLaw: DRAW_LAW_VERSION, // WEAVE DO0 (#2894)
     film: true,
     dither: 'stbn',
     colorMode: 'WASH',

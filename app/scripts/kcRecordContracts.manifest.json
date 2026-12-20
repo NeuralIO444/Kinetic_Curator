@@ -2103,6 +2103,7 @@
             "checkpoints.hash",
             "colorMode",
             "dither",
+            "drawLaw",
             "film",
             "format",
             "frames",

@@ -24,6 +24,7 @@ import {
 } from '../engine/kernel/simBackends.js';
 import { sanitizeWorld } from '../data/world.js';
 import { LIVE_MOTION_LAW, motionLawStamp, checkMotionLawStamp } from '../engine/motionLaw.mjs';
+import { LIVE_DRAW_LAW, drawLawStamp, checkDrawLawStamp } from '../engine/drawBands.mjs'; // WEAVE DO0 (#2894)
 import { colorModeStamp, checkColorModeStamp } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747)
 
 export const PERFORMANCE_FORMAT = 'kc-performance';
@@ -227,6 +228,7 @@ export function createPerformanceRecorder({
   initialState = null,
   world = null,
   motionLaw = LIVE_MOTION_LAW,
+  drawLaw = LIVE_DRAW_LAW, // WEAVE DO0 (#2894): the draw law the take paints under (0 = today's order, absent)
   film = false,
   dither = 'bayer',
   colorMode = 'FADE',
@@ -235,6 +237,9 @@ export function createPerformanceRecorder({
   // teamLab TL1.1 (#2732, R9) — the motion law the take runs under, read once at its start and stamped by finish().
   // Default: the law the stage runs (LIVE_MOTION_LAW, 0 until TL1.2–TL1.4 wire v1). The stamp is empty for v0.
   const stampedMotionLaw = motionLawStamp(motionLaw);
+  // WEAVE DO0 (#2894, C-A) — the draw law, read once at the take's start. Empty for 0 (today's order), so every take is
+  // exactly what it always was until DO1 moves LIVE_DRAW_LAW to 1; then a take names the band order it was painted in.
+  const stampedDrawLaw = drawLawStamp(drawLaw);
   // teamLab TL5.2 (#2747) — the colour mode (WAVE is WASH) the take ran under, read once at its start. Empty for FADE, the
   // default, so a FADE take is exactly what it always was; WASH / INJECT stamp it so the take names the mode it was played in.
   const stampedColorMode = colorModeStamp(colorMode);
@@ -335,6 +340,7 @@ export function createPerformanceRecorder({
         // the world: the frame hash never sees it, so a stamped take's checkpoints are the ones it would carry unstamped.
         // Optional key; PERFORMANCE_VERSION is untouched (spec §11: a bump would stop every old take loading).
         ...stampedMotionLaw,
+        ...stampedDrawLaw, // WEAVE DO0 (#2894) — absent for 0
         // #2794 FILM — absent when off (every take before the stamp, and every un-filmed take), so those
         // files are exactly what they always were. A note in the header, like the world: the frame hash
         // never sees it; playback stands the take's own render law up (gl/playback.mjs).
@@ -384,6 +390,7 @@ export function checkPerformance(p) {
   // teamLab TL1.1 (#2732, R9) — the motion-law stamp: absent is lawful (law v0); a present one must be a known law.
   try {
     checkMotionLawStamp(p.motionLaw);
+    checkDrawLawStamp(p.drawLaw); // WEAVE DO0 (#2894) — absent is lawful (today's order); a present one must be a known law
     checkColorModeStamp(p.colorMode); // teamLab TL5.2 (#2747) — absent is lawful (FADE); a present one must be WASH | INJECT
   } catch (e) {
     throw new PerformanceFileError(e.message);
