@@ -150,8 +150,15 @@ try {
 // healthy run (2-5 min local, ~10 min on CI) that exits by name if anything else wedges.
 const SUITE_WATCHDOG_MS = 25 * 60 * 1000;
 const CLOSE_MS = 30000;
+// #2911 part 5 — what the suite was doing when the watchdog fired: on #2932's CI it fired 20 min after "a standing
+// scene is up" with no other line, so the next failure must name its wait, the presented frames it spent and the last
+// grid it read (a slow-but-moving convergence and a dead renderer read differently).
+const progress = { what: 'boot', since: Date.now(), frames: 0, lastGrid: null };
 const watchdog = setTimeout(() => {
   console.error(`bgWhiteScene: hang — the suite ran past its ${SUITE_WATCHDOG_MS / 60000}-min watchdog; exiting`);
+  console.error(
+    `bgWhiteScene: in "${progress.what}" for ${((Date.now() - progress.since) / 1000).toFixed(0)} s, ${progress.frames} presented frames past its baseline; last grid ${JSON.stringify(progress.lastGrid)}`,
+  );
   process.exit(1);
 }, SUITE_WATCHDOG_MS);
 watchdog.unref();
@@ -322,7 +329,9 @@ if (!skipped) {
   const FRAME_BUDGET = 2400;
   const HANG_MS = 120000;
   const waitForGrid = async (criterion, what, seedFrames, seedBudgetMs, guard = null) => {
+    Object.assign(progress, { what, since: Date.now(), frames: 0, lastGrid: null });
     let g = await forceFrames(seedFrames, seedBudgetMs);
+    progress.lastGrid = g;
     if (criterion(g)) return g;
     let baseline = g ? g.n : null;
     let lastN = g ? g.n : -1;
@@ -330,6 +339,8 @@ if (!skipped) {
     for (;;) {
       if (guard) await guard(); // #2889: a state the wait depends on must still hold, or fail now by name
       g = await forceFrames(6, 60000);
+      progress.lastGrid = g;
+      if (g && baseline !== null) progress.frames = g.n - baseline;
       const now = Date.now();
       if (g) {
         if (baseline === null) baseline = g.n;
