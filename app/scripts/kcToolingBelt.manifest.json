@@ -2399,6 +2399,17 @@
             }
           },
           {
+            "file": "scripts/file-next-issues.sh",
+            "kind": "script",
+            "role": "File the next-generation feature issues via the GitHub CLI.",
+            "issueRefs": [],
+            "status": "live tooling — an asset-pipeline generator whose output is committed data in the app",
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
             "file": "scripts/gen-bitmap.mjs",
             "kind": "generator",
             "role": "Bitmap stamp pack generator — Persona Kernel P5 · HYBRID's bitmap type (#2385): one coarse-pixel variant of every",
@@ -2539,7 +2550,7 @@
             }
           }
         ],
-        "fileCount": 26,
+        "fileCount": 27,
         "counts": {
           "generators": 11,
           "buildScripts": 2,
