@@ -9,7 +9,7 @@
 
 `liveResolve.mjs` and `particles.js` are untouched.
 
-**A re-slice to flag (Choice 1).** The ruled split put the rig, beast and moth in BC2c. Tracing the clocks shows they can't move separately without a second clock:
+**Re-slice (accepted by Matt, 2026-12-21).** The ruled split put the rig, beast and moth in BC2c. Tracing the clocks shows they can't move separately without a second clock:
 
 - The GPU kinemes, region / cell kinemes, phrases, the assembled rig (`t: doc.kinemeTime`), the beast crank (linkage) and roam, and figure spin all read one time base: the contract's `kinemeTime`, Motion Core `timeBase: 'kineme'`.
 - Splitting them would mean running two kineme clocks for a slice, which is the very divergence BC2 removes.
@@ -40,7 +40,6 @@ Locally, 344 / 344 related suites pass (liveLoop, liveResolve, frame clock, cloc
 
 **Choices for Matt.**
 
-1. **The re-slice above.** BC2b moves everything on the kineme base; BC2c is the live flip.
-2. **Phrase periods vs GPU periods.** A phrase snaps its kineme's period to whole beats at 120 (ruled), so spin (4 s = 8 beats) stays in lockstep with the GPU kineme. Rock (2.4 s) cycles in 5 beats as a phrase and 4.8 as a GPU kineme, as it does today. BC3 (#2815) snaps the library periods to note values and closes that.
+1. **Phrase periods vs GPU periods.** A phrase snaps its kineme's period to whole beats at 120 (ruled), so spin (4 s = 8 beats) stays in lockstep with the GPU kineme. Rock (2.4 s) cycles in 5 beats as a phrase and 4.8 as a GPU kineme, as it does today. BC3 (#2815) snaps the library periods to note values and closes that.
 
 **Next.** BC2c (#2814): v1 goes live (`LIVE_CLOCK_LAW = 1`, the recorder and project stamp), with captures re-pinned for your review lane.
