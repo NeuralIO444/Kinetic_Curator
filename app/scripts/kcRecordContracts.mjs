@@ -127,6 +127,7 @@ export const RECORD_GROUPS = [
       'kc-assembled',
       'kc-audio-envelope',
       'kc-beat',
+      'kc-behave',
       'kc-construct',
       'kc-creature',
       'kc-feat',
