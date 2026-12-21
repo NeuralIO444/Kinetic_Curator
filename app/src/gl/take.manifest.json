@@ -198,6 +198,12 @@
           "note": "the draw law the take was painted under (WEAVE DO0 #2894, spec docs/design/weave-spec.md §3, C-A) — an integer from engine/drawBands.mjs; absent means law 0, today’s paint order, and a law-0 take carries no key. Law 1 is the authored bands (FLOOR → MARKS → TYPE → HEROES → LEAD: the lead paints last, mirror copies sit beside their originals). Since DO1 (#2895) the stage paints in bands and the live law is 1, so every take recorded live carries drawLaw: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed; the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump"
         },
         {
+          "key": "garden",
+          "presence": "optional",
+          "source": "gl/performanceFile.mjs + engine/garden.js",
+          "note": "the GARDEN law the take played under (GD0 #2836 / GD1 #2837, spec docs/design/garden-spec.md §3) — an integer from engine/garden.js; absent means off (every take before GD1), and an off take carries no key. Law 1 is the oscillators (GD1); GD2 / GD3 add follow and layout morphs as laws 2 / 3, each keeping the earlier paths. Since GD1 the live law is 1, so every take recorded live carries garden: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed; the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump"
+        },
+        {
           "key": "clockLaw",
           "presence": "optional",
           "source": "gl/performanceFile.mjs + engine/clockLaw.mjs",
