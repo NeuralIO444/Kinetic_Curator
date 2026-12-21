@@ -36,7 +36,7 @@
 - E: steady. At 120 BPM and 1× over 3600 frames, v1 kineme time equals v0's to < 1e-9. At 90 BPM v1 counts slower, which is the fix.
 - F: the wiring.
 
-Locally, 354 / 354 related suites pass (every suite reading liveLoop, liveResolve, the frame clock, clock law, playback, performanceFile, takeManifest, projectDocument, sceneContract, phrases, kinemes, rig, gaits and musicalClock). Lint and prettier are clean.
+Locally, every related suite passes (354 / 354 reading liveLoop, liveResolve, the frame clock, clock law, playback, performanceFile, takeManifest, projectDocument, sceneContract, phrases, kinemes, rig, gaits and musicalClock; plus the recipe and project field suites, where the `clockLaw` scene key was found and fixed). Lint and prettier are clean.
 
 **What you will see live.**
 
