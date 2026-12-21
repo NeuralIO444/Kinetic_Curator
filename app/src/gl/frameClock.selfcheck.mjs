@@ -178,7 +178,10 @@ ok('E the loop ticks the one record before the resolve, owns no other clock, and
   assert.ok(tick > 0 && tick < resolve && resolve < contract, 'tick → resolve → contract');
   assert.ok(loop.slice(resolve, resolve + 200).includes('frameClock: clockRec,'), 'the record rides the input');
   assert.ok(loop.includes('const kinemeNow = clockRec.kinemeTime;'));
-  assert.ok(loop.includes('musical: phraseClock.at(musicalOf(clockRec)),'));
+  assert.ok(
+    loop.includes('musical: phraseClock.at(phraseViewOf(clockRec)),'),
+    'the phrases read the record (BC2b: phraseViewOf; v0 = musicalOf)',
+  );
   const fnAt = loop.indexOf('function buildFrame(');
   assert.ok(fnAt < tick && tick < loop.indexOf('\n  }\n', fnAt), 'ticked inside buildFrame');
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');
