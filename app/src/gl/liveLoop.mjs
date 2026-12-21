@@ -92,7 +92,7 @@ import { fieldStamp, clampCycleGens } from '../engine/dishLifeField.mjs'; // #19
 import { installDishLifeTouch } from './dishLifeTouchDom.mjs';
 import { createPhraseClock } from '../data/kinemePhrases.js'; // #2118: kineme phrases read the musical position
 import { createBreakTrigger } from '../engine/motionCore/breakTrigger.js'; // #2116: the assemble trigger fold
-import { createFrameClock, musicalOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock
+import { createFrameClock, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
 import { seasonInput } from '../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750)
 import { stillnessInput } from '../engine/stillnessInput.mjs'; // teamLab TL8.2 (#2756)
 import { gateWeaveOffset } from './gateWeave.mjs';
@@ -1509,7 +1509,7 @@ export function createLiveLoop(
         squash: squashWithAudio(layoutParams.squash, routes.squash ?? 0),
         assetKineme: s.assetKineme,
         kinemeTime: kinemeNow,
-        musical: phraseClock.at(musicalOf(clockRec)), // #2118: read by the contract only when a phrase is assigned
+        musical: phraseClock.at(phraseViewOf(clockRec)), // #2118: read by the contract only when a phrase is assigned; BC2b (#2814): v1 counts motionBeats
         kinemeBreak: breakTrigger.at(s.breakSeq, kinemeNow), // #2116: null unless a trigger is live; read by the contract only for an assemble region
         palette: activePalette,
         // #1433 — the governor state the region shed ladder reads

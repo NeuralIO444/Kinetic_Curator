@@ -72,15 +72,20 @@ ok('A steps: the dial snaps to the musical steps, nearest in ratio', () => {
   for (const bad of [0, -1, NaN, Infinity, '2', null, undefined]) assert.equal(snapRateStep(bad), 1);
 });
 
-ok('B v0: the record is today\u2019s; a v1 record only adds what the movers count', () => {
+ok('B v0: the record is today\u2019s; a v1 record differs only in what the movers count', () => {
   const v0 = run(0);
   const v1 = run(1);
   for (let i = 0; i < FRAMES.length; i++) {
     assert.equal(v0[i].law, 0);
     assert.equal(v0[i].motionBeats, null);
     assert.ok(Object.is(v0[i].rateStep, FRAMES[i].kinemeRate), 'v0 rateStep is the dial, unsnapped');
-    const { law: _a, rateStep: _b, motionBeats: _c, ...shared0 } = v0[i];
-    const { law: _d, rateStep: _e, motionBeats: _f, ...shared1 } = v1[i];
+    const { law: _a, rateStep: _b, motionBeats: _c, kinemeTime: _k0, ...shared0 } = v0[i];
+    const { law: _d, rateStep: _e, motionBeats: _f, kinemeTime: k1, ...shared1 } = v1[i];
+    assert.equal(
+      k1,
+      v1[i].motionBeats * MOTION_SEC_PER_BEAT,
+      'BC2b: the v1 kineme clock is motionBeats in kineme seconds',
+    );
     assert.deepEqual(shared1, shared0, `frame ${i}`);
   }
   assert.equal(createFrameClock().tick(FRAMES[0]).law, LIVE_CLOCK_LAW, 'the default clock runs the live law');
