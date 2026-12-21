@@ -2021,7 +2021,15 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW, drawLaw = LIVE
       // #2329 follow-up — the gait each construct wears is the frame's eased one (gaitWorn); #2327 — the creatures'
       // items count against the same piece budget (`taken`).
       if (input.constructPieces) {
-        const gaitStage = gaitWorn ? gaitStageOptionsFor(gaitWorn, { driverSec, seed, canvasW: W, canvasH: H }) : null;
+        const gaitStage = gaitWorn
+          ? gaitStageOptionsFor(gaitWorn, {
+              driverSec,
+              beatPos: input.frameClock?.beatPos,
+              seed,
+              canvasW: W,
+              canvasH: H,
+            })
+          : null;
         let stageOpts = gaitStage || {};
         const breakPrefix = `${layer.id}|`;
         if (breakField || gaitBreak.size) {
