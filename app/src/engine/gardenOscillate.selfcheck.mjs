@@ -172,7 +172,7 @@ ok('E speed: the motion law caps the peak speed at any tempo and step', () => {
       `${w}: slope ${worst.toFixed(2)} ≤ ${waveSlope(w, 0.0625).toFixed(2)}`,
     );
   }
-  const capPx = LAW.speed.cloud * 60;
+  const capPx = LAW.speed.garden * 60; // GARDEN's own class (Matt, 2026-12-21)
   for (const style of CANON_STYLE_IDS) {
     const rec = oscOf(style);
     for (const secPerBeat of [0.125, 0.25, 0.5, 1]) {
@@ -183,7 +183,7 @@ ok('E speed: the motion law caps the peak speed at any tempo and step', () => {
         const perSec = waveSlope(rec.wave, rec.edgeBeats / P) / (P * secPerBeat); // the wave's steepest part
         const t = rec.targets;
         assert.ok(Math.max(t.x || 0, t.y || 0) * 1000 * s * perSec <= capPx + 1e-6, `${style}: translation capped`);
-        assert.ok((t.rot || 0) * s * perSec <= LAW.turn.degPerSec + 1e-6, `${style}: rotation capped`);
+        assert.ok((t.rot || 0) * s * perSec <= LAW.turn.gardenDegPerSec + 1e-6, `${style}: rotation capped`);
       }
     }
   }

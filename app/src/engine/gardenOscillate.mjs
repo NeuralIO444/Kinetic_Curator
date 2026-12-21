@@ -10,8 +10,8 @@
 //     couplings (centre waves, vortex carry) land in GD5 / GD7.
 //
 // Laws it keeps:
-//   - SLOW IN TIME (G3): periods ≥ 1 beat; and the motion law's ceilings cap the speed (translation at the cloud
-//     ceiling, rotation at the turn ceiling): the amplitude drops until the peak speed fits.
+//   - SLOW IN TIME (G3): periods ≥ 1 beat; and the motion law's GARDEN class caps the speed (speed.garden,
+//     turn.gardenDegPerSec): the amplitude drops until the peak speed fits.
 //   - ROUNDED EDGES (G13): square and saw edges ease over ≥ the record's edgeBeats (≥ ⅛ beat). No one-frame jump.
 //   - NO JUMP AT A DEAL: the new phrase's deal crossfades in over its first beat from the last phrase's.
 //   - ANCHOR LAW: the oscillation fades in over the first bar from motion time 0, so the first frame is the placed
@@ -116,8 +116,9 @@ export function dealFor(seed, poolId, phrase, rec) {
 export function speedScale(rec, periodBeats, unitPx, secPerBeat, law) {
   if (!law || !law.speed || !(secPerBeat > 0)) return 1;
   const perSec = waveSlope(rec.wave, rec.edgeBeats / periodBeats) / (periodBeats * secPerBeat);
-  const capPx = law.speed.cloud * 60; // px per frame at 60 fps → px/s
-  const capDeg = law.turn.degPerSec;
+  // GARDEN's own class in the motion law (Matt, 2026-12-21): px per 60 fps frame → px/s, and its own turn ceiling
+  const capPx = law.speed.garden * 60;
+  const capDeg = law.turn.gardenDegPerSec;
   const t = rec.targets || {};
   let s = 1;
   const px = Math.max(Math.abs(t.x || 0), Math.abs(t.y || 0)) * unitPx * perSec;
