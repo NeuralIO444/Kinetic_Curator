@@ -34,7 +34,7 @@ import {
   sanitizeQuality,
   sanitizePaletteLocks,
 } from './projectNormalize.js';
-import { checkClockLawStamp } from '../engine/clockLaw.mjs'; // Beat clock BC1 (#2813): the project's clock law door
+import { LIVE_CLOCK_LAW, checkClockLawStamp } from '../engine/clockLaw.mjs'; // Beat clock BC1 (#2813) / BC2c (#2814): the project's clock law
 import { checkGardenStamp } from '../engine/garden.js'; // GARDEN GD0 (#2836): the project's GARDEN law door
 
 export const PROJECT_VERSION = 1;
@@ -238,6 +238,10 @@ export function serializeProject(state) {
   // while the stage runs v0, a project serializes exactly as before. A note of the law the document was written
   // under; TL1.1 loads nothing from it (no store field, no behaviour).
   if (LIVE_MOTION_LAW !== 0) doc.motionLaw = LIVE_MOTION_LAW;
+  // Beat clock BC2c (#2814, C6) — the clock law this build's stage runs, stamped when it is not v0 (absent = v0): a note of
+  // the clocks the document was written under. Matt's ruling (2026-12-21): live play always runs the current law, so
+  // nothing loads from it; the door refuses a law this build cannot run.
+  if (LIVE_CLOCK_LAW !== 0) doc.clockLaw = LIVE_CLOCK_LAW;
   // #2328 — gait records. Written only when there are some: a project with none exports as before.
   const gaits = sanitizeGaitRecords(state.gaitRecords);
   if (gaits.length) doc.gaitRecords = gaits;
@@ -329,6 +333,7 @@ export const DOC_FIELD_CLASS = Object.freeze({
   dither: 'scene', // #2795 — how the scene's resolve dithers is a property of the scene, so it travels with a recipe
   colorMode: 'scene', // teamLab TL5.2 (#2747) — the colour mode (WAVE is WASH) is a property of the scene, so it travels with a recipe; FADE is the default and is never written
   seasonMinutes: 'scene', // teamLab TL7.2 (#2750) — the SET dial is a property of the scene (a Choice for Matt: scene vs rig)
+  clockLaw: 'scene', // Beat clock BC2c (#2814) — a note of the clocks the stage counted (live play runs the current law)
   motionLaw: 'scene', // teamLab TL1.1 (#2732) — the law the stage moved under travels with what was on it (Choice for Matt: scene vs rig)
   gaitRecords: 'scene', // #2328 (gait-spec: scene, so share links carry gaits)
   gaitLocks: 'scene', // #2329 follow-up — the user's gait locks travel with the scene (and so with recipes)

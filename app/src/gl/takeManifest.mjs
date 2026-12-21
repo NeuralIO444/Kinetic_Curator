@@ -79,6 +79,7 @@ import {
 } from '../engine/kernel/simBackends.js';
 import { HOUSE_WORLD } from '../data/world.js';
 import { MOTION_LAW_VERSION } from '../engine/motionLaw.mjs';
+import { CLOCK_LAW_VERSION } from '../engine/clockLaw.mjs'; // Beat clock BC2c (#2814)
 import { DRAW_LAW_VERSION } from '../engine/drawBands.mjs'; // WEAVE DO0 (#2894)
 import { STRESS_RECORD_VERSION } from '../curator/stressRecord.js';
 import { FORMATION_RECORD_VERSION } from '../curator/formation.js';
@@ -268,6 +269,8 @@ const FIELD_NOTES = {
     "the colour mode the take was played in (teamLab TL5.2 #2747; WAVE is WASH) — 'WASH' or 'INJECT', stamped at the take's start; absent means FADE, the default, and a FADE take carries no key. A note, like the world: verification does not consume it and the frame hash never sees it. Replay applying the stamp is the one-writer liveLoop slice (see docs/staging/agent2-2747-wash-ripple.md).",
   drawLaw:
     'the draw law the take was painted under (WEAVE DO0 #2894, spec docs/design/weave-spec.md §3, C-A) — an integer from engine/drawBands.mjs; absent means law 0, today\u2019s paint order, and a law-0 take carries no key. Law 1 is the authored bands (FLOOR → MARKS → TYPE → HEROES → LEAD: the lead paints last, mirror copies sit beside their originals). Since DO1 (#2895) the stage paints in bands and the live law is 1, so every take recorded live carries drawLaw: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed; the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
+  clockLaw:
+    'the clock law the take ran under (Beat clock BC1 #2813 / BC2c #2814, spec docs/design/beat-clock-spec.md C6: old takes replay as recorded) — an integer from engine/clockLaw.mjs; absent means law v0, today\u2019s clocks (the anchored kinemeRate clock and the resolver\u2019s driver clock), and a v0 take carries no key. Since BC2c the live law is v1 (every mover counts the frame clock\u2019s motionBeats), so every take recorded live carries clockLaw: 1; each recorded frame carries its own frame-clock record, and playback lays the stamp over the loop\u2019s view so the contract side counts the take\u2019s clocks too. Checked fail-closed; the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
   motionLaw:
     'the motion law the take ran under (teamLab TL1.1 #2732, R9: old takes replay as recorded) — an integer law version from engine/motionLaw.mjs; absent means law v0, and a v0 take carries no key. Since TL1.2 (#2733) the live law is v1, so every take recorded live carries motionLaw: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed (a law this build does not know is refused); the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
 };
@@ -276,6 +279,7 @@ const FIELD_SOURCES = {
   simLaw: 'gl/performanceFile.mjs + engine/kernel/simBackends.js',
   simBackends: 'gl/performanceFile.mjs + engine/kernel/simBackends.js',
   motionLaw: 'gl/performanceFile.mjs + engine/motionLaw.mjs',
+  clockLaw: 'gl/performanceFile.mjs + engine/clockLaw.mjs',
   drawLaw: 'gl/performanceFile.mjs + engine/drawBands.mjs',
   colorMode: 'gl/performanceFile.mjs + engine/colorMode.mjs',
 };
@@ -292,7 +296,8 @@ function coreFields() {
   // teamLab TL1.2 (#2733) — the baseline run is a law-v0 take: the live law is v1 now, so a default run carries the
   // stamp, but the key is still optional (every v0 take lacks it). The law-stamped run below derives it as optional.
   // WEAVE DO1 (#2895) — and a law-0 draw take, for the same reason: the live draw law is 1, the key still optional.
-  const always = finishKeys({ motionLaw: 0, drawLaw: 0 });
+  // Beat clock BC2c (#2814) — and a v0 clock take, for the same reason: the live clock law is 1, the key still optional.
+  const always = finishKeys({ motionLaw: 0, drawLaw: 0, clockLaw: 0 });
   const worldKeys = finishKeys({ world: HOUSE_WORLD });
   // teamLab TL1.1 (#2732) — the motion-law stamp, derived the same way (a law-stamped finish; it lands after world).
   const lawKeys = finishKeys({ world: HOUSE_WORLD, motionLaw: MOTION_LAW_VERSION });
@@ -307,6 +312,7 @@ function coreFields() {
     world: HOUSE_WORLD,
     motionLaw: MOTION_LAW_VERSION,
     drawLaw: DRAW_LAW_VERSION, // WEAVE DO0 (#2894)
+    clockLaw: CLOCK_LAW_VERSION, // Beat clock BC2c (#2814)
     film: true,
     dither: 'stbn',
     colorMode: 'WASH',

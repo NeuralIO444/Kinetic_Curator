@@ -14,6 +14,7 @@ import { replayInputs } from '../engine/kernel/replay/inputLog.js';
 import { checkPerformance } from './performanceFile.mjs';
 import { checkDrawLawStamp } from '../engine/drawBands.mjs'; // WEAVE DO1 (#2895): a take plays in its own draw order
 import { checkMotionLawStamp } from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733): a take plays under its own law
+import { checkClockLawStamp } from '../engine/clockLaw.mjs'; // Beat clock BC2c (#2814): a take plays on its own clocks
 import { checkColorModeStamp } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747): a take plays in its own colour mode
 import { sanitizeWorld } from '../data/world.js'; // #2104: a take's recorded world, stood back up in step 4
 import { checkRouteRecord, routesAt } from './routeRecord.mjs';
@@ -91,6 +92,10 @@ export function startPlayback(perf) {
   // v1 build moves exactly as it did, and a v1 take keeps its floors. checkPerformance already refused a bad stamp.
   const motionLaw = checkMotionLawStamp(p.motionLaw);
   const drawLaw = checkDrawLawStamp(p.drawLaw); // WEAVE DO1 (#2895): absent = 0, today's order
+  // Beat clock BC2c (#2814, C6) — the clock law the take was recorded under (absent = v0). Its frames carry their own
+  // frame-clock records (the resolver reads those); the overlay hands the law to the loop's frame clock, so the contract
+  // side (GPU kinemes, phrases, the rig) counts the take's clock too — a v0 take on a v1 stage moves exactly as it did.
+  const clockLaw = checkClockLawStamp(p.clockLaw);
   // #2794 FILM — the render law the take was recorded under (absent = off). The overlay stands it up
   // for the whole take, never the live stage's leftover toggle.
   const film = p.film === true;
@@ -112,6 +117,7 @@ export function startPlayback(perf) {
     world,
     motionLaw,
     drawLaw,
+    clockLaw,
     film,
     dither,
     colorMode,
@@ -242,5 +248,6 @@ export function overlayScene(state) {
   out.colorMode = active.colorMode;
   out.motionLaw = active.motionLaw;
   out.drawLaw = active.drawLaw; // WEAVE DO3 (#2897): the contract's FLOOR follows the take's draw law, absent stamp = 0
+  out.clockLaw = active.clockLaw; // Beat clock BC2c (#2814): the loop's frame clock ticks the take's law, absent stamp = v0
   return out;
 }

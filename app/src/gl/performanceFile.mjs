@@ -25,7 +25,7 @@ import {
 import { sanitizeWorld } from '../data/world.js';
 import { LIVE_MOTION_LAW, motionLawStamp, checkMotionLawStamp } from '../engine/motionLaw.mjs';
 import { LIVE_DRAW_LAW, drawLawStamp, checkDrawLawStamp } from '../engine/drawBands.mjs'; // WEAVE DO0 (#2894)
-import { checkClockLawStamp } from '../engine/clockLaw.mjs'; // Beat clock BC1 (#2813)
+import { LIVE_CLOCK_LAW, clockLawStamp, checkClockLawStamp } from '../engine/clockLaw.mjs'; // Beat clock BC1 (#2813) / BC2c (#2814)
 import { LIVE_GARDEN_LAW, gardenStamp, checkGardenStamp } from '../engine/garden.js'; // GARDEN GD0 (#2836)
 import { colorModeStamp, checkColorModeStamp } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747)
 
@@ -232,6 +232,7 @@ export function createPerformanceRecorder({
   motionLaw = LIVE_MOTION_LAW,
   drawLaw = LIVE_DRAW_LAW, // WEAVE DO0 (#2894): the draw law the take paints under (0 = today's order, absent)
   garden = LIVE_GARDEN_LAW, // GARDEN GD0 (#2836): the GARDEN law the take plays under (0 = off, absent)
+  clockLaw = LIVE_CLOCK_LAW, // Beat clock BC2c (#2814): the clock law the take runs under (0 = today's clocks, absent)
   film = false,
   dither = 'bayer',
   colorMode = 'FADE',
@@ -246,6 +247,9 @@ export function createPerformanceRecorder({
   // GARDEN GD0 (#2836, §3) — the GARDEN law, read once at the take's start. Empty for 0 (off), so every take is exactly
   // what it always was until GD1 puts the garden on stage; then a take names the behaviour law it was played under.
   const stampedGarden = gardenStamp(garden);
+  // Beat clock BC2c (#2814, C6) — the clock law, read once at the take's start: v1 since BC2c, so a take names the clocks
+  // its movers counted; empty for v0.
+  const stampedClockLaw = clockLawStamp(clockLaw);
   // teamLab TL5.2 (#2747) — the colour mode (WAVE is WASH) the take ran under, read once at its start. Empty for FADE, the
   // default, so a FADE take is exactly what it always was; WASH / INJECT stamp it so the take names the mode it was played in.
   const stampedColorMode = colorModeStamp(colorMode);
@@ -348,6 +352,7 @@ export function createPerformanceRecorder({
         ...stampedMotionLaw,
         ...stampedDrawLaw, // WEAVE DO0 (#2894) — absent for 0
         ...stampedGarden, // GARDEN GD0 (#2836) — absent for 0 (off)
+        ...stampedClockLaw, // Beat clock BC2c (#2814) — absent for v0
         // #2794 FILM — absent when off (every take before the stamp, and every un-filmed take), so those
         // files are exactly what they always were. A note in the header, like the world: the frame hash
         // never sees it; playback stands the take's own render law up (gl/playback.mjs).
