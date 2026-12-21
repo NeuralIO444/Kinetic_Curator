@@ -14,22 +14,78 @@
 // the frame's loop time.
 import { createKinemeClock } from '../data/kinemes.js';
 import { createMusicalClock } from './musicalClock.mjs';
-import { LIVE_CLOCK_LAW, isClockLawVersion } from '../engine/clockLaw.mjs';
+import { LIVE_CLOCK_LAW, MOTION_SEC_PER_BEAT, isClockLawVersion } from '../engine/clockLaw.mjs';
+import { BEATS_PER_BAR } from './musicalClock.mjs';
 
 export {
   CLOCK_LAW_VERSION,
   CLOCK_LAW_VERSIONS,
   LIVE_CLOCK_LAW,
+  MOTION_SEC_PER_BEAT,
   isClockLawVersion,
+  isStampableClockLaw,
+  motionBeatsOf,
+  motionSecOf,
+  gaitBeatOf,
   clockLawStamp,
   checkClockLawStamp,
 } from '../engine/clockLaw.mjs';
+
+// ── law v1 (BC2a #2814): the musical rate steps (C3) and motionBeats ─────────────────────────────────────────────
+/** The kinemeRate dial's musical steps (C3). */
+export const RATE_STEPS = Object.freeze([0.25, 0.5, 2 / 3, 1, 2, 4]);
+/** The step nearest a dial value, in log space (ratios, not differences); a non-finite or non-positive dial is 1×. */
+export function snapRateStep(rate) {
+  if (!(typeof rate === 'number' && Number.isFinite(rate) && rate > 0)) return 1;
+  let best = 1;
+  let bestD = Infinity;
+  for (const s of RATE_STEPS) {
+    const d = Math.abs(Math.log(rate / s));
+    if (d < bestD - 1e-12) {
+      best = s;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * The v1 integrator: motionBeats counts the musical clock's beats times the step in force. A new step waits for the
+ * next bar (C3: never mid-beat — the first frame whose bar index differs takes it) and the count carries on from where
+ * it stands, so a step change bends the future and never jumps. A loop restart (time going back) re-anchors at the new
+ * position × the step; a frame the musical clock could not read (non-finite time) holds.
+ */
+function createMotionBeats() {
+  let step = null;
+  let pending = 1;
+  let lastPos = null;
+  let lastBar = null;
+  let mb = 0;
+  return (m, dial, restarted) => {
+    pending = snapRateStep(dial);
+    if (step === null || restarted || lastPos === null || !(m.pos >= lastPos)) {
+      step = step === null || restarted || lastPos === null ? pending : step;
+      mb = m.pos * step;
+    } else {
+      // the beats since last frame, split at the first bar line crossed: before it at the old step, after it at the new
+      const lineAt = (lastBar + 1) * BEATS_PER_BAR;
+      if (pending !== step && m.bar !== lastBar && m.pos >= lineAt) {
+        mb += (lineAt - lastPos) * step + (m.pos - lineAt) * pending;
+        step = pending;
+      } else mb += (m.pos - lastPos) * step;
+    }
+    lastPos = m.pos;
+    lastBar = m.bar;
+    return { step, motionBeats: mb };
+  };
+}
 
 /** One frame clock: tick it once per built frame with the frame's loop time, BEAT and effective kinemeRate. */
 export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
   if (!isClockLawVersion(law)) throw new Error(`clockLaw ${String(law)} is not a known clock law`);
   const kineme = createKinemeClock();
   const music = createMusicalClock();
+  const motion = law >= 1 ? createMotionBeats() : null;
   let last = null;
   return {
     /** The frame's record (also kept as `last()`). */
@@ -38,6 +94,7 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
       const loopSec = loopTimeMs / 1000;
       const kinemeTime = kineme.at(loopSec, kinemeRate);
       const m = music.advance(loopTimeMs, bpm);
+      const v1 = motion ? motion(m, kinemeRate, m.restarted) : null; // v0: today's record, byte for byte
       last = {
         law,
         loopMs,
@@ -47,8 +104,8 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
         beat: m.beat,
         phase: m.phase,
         bpm: m.bpm,
-        rateStep: kinemeRate,
-        motionBeats: null,
+        rateStep: v1 ? v1.step : kinemeRate,
+        motionBeats: v1 ? v1.motionBeats : null,
         kinemeTime,
         ticks: m.ticks,
         restarted: m.restarted,

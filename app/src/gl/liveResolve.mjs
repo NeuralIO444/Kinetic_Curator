@@ -178,6 +178,7 @@ import {
   fieldLevelGrid,
   culturePatternDriftFactor,
 } from '../engine/dishLifeCouple.mjs'; // #1923 Phase 2: the coupling seam — sample the field stage's publication, fold the governor's hold
+import { motionSecOf, gaitBeatOf } from '../engine/clockLaw.mjs'; // Beat clock BC2a (#2814): what the beat-reading movers count
 
 const HOP_MAX_PX = 4;
 
@@ -1112,6 +1113,9 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW, drawLaw = LIVE
       input.loopTimeMs ?? 0,
       clampSpeed('kinemeRate', input.layoutParams?.kinemeRate ?? 1, frameLaw),
     );
+    // Beat clock BC2a (#2814): under clock law v1 the CPU drivers, rhythm patterns and gaits count the frame clock's
+    // motionBeats (the record rides the input, so a take replays it); v0 / no record: driverSec, exactly as before.
+    const motionSec = motionSecOf(input.frameClock) ?? driverSec;
     // #2104 step 4 — the frame's standing world, through the door once per resolve (the input
     // is recorded data on replay: an unrecorded or malformed world fails closed to none).
     // Only the boil binds here; the ground, finish and pattern/cell clocks read the world
@@ -1668,7 +1672,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW, drawLaw = LIVE
         const kineme = livingMotion(
           layoutParams,
           seed,
-          driverSec,
+          motionSec, // BC2a (#2814)
           W,
           H,
           input.slowRender,
@@ -2024,7 +2028,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW, drawLaw = LIVE
         const gaitStage = gaitWorn
           ? gaitStageOptionsFor(gaitWorn, {
               driverSec,
-              beatPos: input.frameClock?.beatPos,
+              beatPos: gaitBeatOf(input.frameClock), // BC0 (#2812) / BC2a (#2814): v1 motionBeats, v0 beatPos
               seed,
               canvasW: W,
               canvasH: H,
@@ -2061,7 +2065,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW, drawLaw = LIVE
                     ? gaitWorn.get(tile.assetId).gait
                     : rebuildGaitFor(REBUILD_SOURCE, tile.assetId), // Rebuild B4 — the one fixed default gait
                 bpm: gaitWorn && gaitWorn.has(tile.assetId) ? gaitWorn.get(tile.assetId).bpm : null,
-                driverSec,
+                driverSec: motionSec, // BC2a (#2814)
                 seed,
               }).marks;
             },
@@ -2546,7 +2550,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW, drawLaw = LIVE
           livingMotion(
             e.layoutParams || {},
             e.morphSeed,
-            driverSec,
+            motionSec, // BC2a (#2814)
             W,
             H,
             input.slowRender,
@@ -2584,7 +2588,7 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW, drawLaw = LIVE
           livingMotion(
             e.layoutParams || {},
             e.morphSeed,
-            driverSec,
+            motionSec, // BC2a (#2814)
             W,
             H,
             input.slowRender,
