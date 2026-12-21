@@ -32,7 +32,7 @@
 // Hard gate: no worn map, a tile nobody picked, or a frozen frame → the very same instances (the contract and its hash
 // unchanged). Pure apart from the fold readout gaitContractFields reads. No clock, no random.
 import { poseConstruct } from './gaitStage.js';
-import { gaitBeatTime } from './gait.js';
+import { gaitBeatTime, GAIT_DEFAULT_BPM } from './gait.js';
 import { gaitBlendStepFor } from './gaitBlend.js';
 import { canonGaits } from '../data/canon/gaits.js';
 import { assetStyle } from '../data/assetStyle.js';
@@ -118,6 +118,8 @@ export function gaitContractFields(input) {
     gaitWorn: {
       worn,
       driverSec: fin(st.driverSec) ? st.driverSec : 0,
+      // BC0 (#2812): the frame clock's integrated beat, when the input carries one (a take recorded before it has none)
+      ...(fin(input.frameClock?.beatPos) ? { beatPos: input.frameClock.beatPos } : {}),
       canvasW: fin(input.canvasW) ? input.canvasW : 0,
       canvasH: fin(input.canvasH) ? input.canvasH : 0,
     },
@@ -130,6 +132,7 @@ export function sanitizeGaitWorn(raw) {
   return {
     worn: raw.worn,
     driverSec: fin(raw.driverSec) ? raw.driverSec : 0,
+    beatPos: fin(raw.beatPos) ? raw.beatPos : null,
     canvasW: fin(raw.canvasW) && raw.canvasW > 0 ? raw.canvasW : 0,
     canvasH: fin(raw.canvasH) && raw.canvasH > 0 ? raw.canvasH : 0,
   };
@@ -204,8 +207,8 @@ export function wearCreatureGait(nodes, tile, wear, seed = 0) {
   const who = `${tile.asset}|${tile.key ?? ''}`;
   const bpm = fin(w.bpm) && w.bpm > 0 ? w.bpm : null;
   const posed = poseConstruct(marks, pieces, w.gait, {
-    beatTime: gaitBeatTime({ bpm, driverSec: wear.driverSec }),
-    bpm,
+    beatTime: gaitBeatTime({ beatPos: wear.beatPos, bpm, driverSec: wear.driverSec }),
+    bpm: Number.isFinite(wear.beatPos) ? GAIT_DEFAULT_BPM : bpm, // BC0: see gaitStage.js — the fixed beat→seconds scale on the integrated beat
     wearerSeed: ((seed >>> 0) ^ hash32(who)) >>> 0,
     seed: seed | 0,
     slot: hash32(who) % 1024,

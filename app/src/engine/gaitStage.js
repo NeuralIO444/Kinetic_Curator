@@ -17,7 +17,7 @@
 //
 // Hard gate: no stamp, or no moving gait → no options at all (the hook then sees no `moving` and returns the same
 // array). Anchored drivers: at beat time where every node's driver time is 0 the pose is the rest pose.
-import { evaluateGait, gaitBeatTime } from './gait.js';
+import { evaluateGait, gaitBeatTime, GAIT_DEFAULT_BPM } from './gait.js';
 import { evaluateKineme } from './kineme.js';
 import { gaitsOfStamp } from './gaitAssign.js';
 
@@ -125,7 +125,8 @@ export function poseConstruct(marks, pieces, gait, o) {
  * The stage options for one frame: { moving, pose } for constructPieceItems, or null when no moving gait stands
  * (pass nothing: the hook's hard gate).
  * @param stamp   the frame input's `gaits` (engine/gaitAssign.js gaitInputStamp)
- * @param frame   { driverSec, seed, canvasW, canvasH } — the kineme clock and the layer's seed
+ * @param frame   { driverSec, beatPos?, seed, canvasW, canvasH } — the kineme clock, the integrated beat (BC0 #2812:
+ *                the frame clock's beatPos; absent = driverSec × bpm / 60, as a take recorded before it replays) and the seed
  */
 export function gaitStageOptions(stamp, frame = {}) {
   const gaits = gaitsOfStamp(stamp);
@@ -140,7 +141,7 @@ export function gaitStageOptions(stamp, frame = {}) {
  * target → { gait, bpm }, a cross-fade mid-swap or the stamped record itself). Each wearer's beat counts at its own
  * tempo, so a wearer easing to still after the stamp is gone keeps the beat it was moving on.
  */
-export function gaitStageOptionsFor(worn, { driverSec = 0, seed = 0, canvasW = 0, canvasH = 0 } = {}) {
+export function gaitStageOptionsFor(worn, { driverSec = 0, beatPos = null, seed = 0, canvasW = 0, canvasH = 0 } = {}) {
   if (!(worn instanceof Map) || !worn.size) return null;
   return {
     moving: (item) => !!item && worn.has(item.assetId),
@@ -149,8 +150,10 @@ export function gaitStageOptionsFor(worn, { driverSec = 0, seed = 0, canvasW = 0
       if (!w) return marks;
       const who = `${tile.assetId}|${tile.key ?? slot}`;
       return poseConstruct(marks, pieces, w.gait, {
-        beatTime: gaitBeatTime({ bpm: w.bpm, driverSec }),
-        bpm: w.bpm,
+        beatTime: gaitBeatTime({ beatPos, bpm: w.bpm, driverSec }), // BC0 (#2812): the integrated beat when one stands
+        // BC0: on the integrated beat the beat→seconds scale is the fixed default (an integrated clock never re-scales its
+        // past; w.bpm would re-scale every driver's time at a tap). Without a beatPos: the wearer's own tempo, as ever.
+        bpm: Number.isFinite(beatPos) ? GAIT_DEFAULT_BPM : w.bpm,
         wearerSeed: (seed ^ hash32(who)) >>> 0,
         seed,
         slot,
