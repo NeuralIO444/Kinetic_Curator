@@ -33,6 +33,7 @@
 // unchanged). Pure apart from the fold readout gaitContractFields reads. No clock, no random.
 import { poseConstruct } from './gaitStage.js';
 import { gaitBeatTime, GAIT_DEFAULT_BPM } from './gait.js';
+import { gaitBeatOf } from './clockLaw.mjs'; // Beat clock BC2a (#2814)
 import { gaitBlendStepFor } from './gaitBlend.js';
 import { canonGaits } from '../data/canon/gaits.js';
 import { assetStyle } from '../data/assetStyle.js';
@@ -119,7 +120,8 @@ export function gaitContractFields(input) {
       worn,
       driverSec: fin(st.driverSec) ? st.driverSec : 0,
       // BC0 (#2812): the frame clock's integrated beat, when the input carries one (a take recorded before it has none)
-      ...(fin(input.frameClock?.beatPos) ? { beatPos: input.frameClock.beatPos } : {}),
+      // BC2a (#2814): under clock law v1, the record's motionBeats (gaitBeatOf); v0 its beatPos
+      ...(fin(gaitBeatOf(input.frameClock)) ? { beatPos: gaitBeatOf(input.frameClock) } : {}),
       canvasW: fin(input.canvasW) ? input.canvasW : 0,
       canvasH: fin(input.canvasH) ? input.canvasH : 0,
     },
