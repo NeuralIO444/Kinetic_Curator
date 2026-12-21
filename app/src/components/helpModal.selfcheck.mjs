@@ -36,7 +36,7 @@ ok('About carries the signed content: name, mailto email, https links with noope
     ABOUT_LINKS.map((l) => [l.label, l.href]),
     [
       ['website', 'https://www.mattciaglia.com/'],
-      ['email', 'mailto:neural_io_444@icloud.com'],
+      ['email', 'mailto:hello@mattciaglia.com'],
       ['instagram', 'https://www.instagram.com/prismthief'],
       ['github', 'https://github.com/NeuralIO444'],
       ['blockwalk', 'https://blockwalk.io'],

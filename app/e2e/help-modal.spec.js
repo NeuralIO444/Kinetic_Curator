@@ -88,7 +88,7 @@ test('About: exact name, mailto email and https links, a photo, no emoji', async
   await expect(page.getByRole('heading', { name: 'Kinetic Curator by Matt Ciaglia' })).toBeVisible();
   const mail = page.locator('.hotkey-about a[href^="mailto:"]');
   await expect(mail).toHaveCount(1);
-  await expect(mail).toHaveAttribute('href', 'mailto:neural_io_444@icloud.com');
+  await expect(mail).toHaveAttribute('href', 'mailto:hello@mattciaglia.com');
   const web = page.locator('.hotkey-about a[href="https://www.mattciaglia.com/"]');
   await expect(web).toHaveText('www.mattciaglia.com');
   await expect(web).toHaveAttribute('target', '_blank');
@@ -97,7 +97,7 @@ test('About: exact name, mailto email and https links, a photo, no emoji', async
   const hrefs = await page.locator('.hotkey-about a').evaluateAll((els) => els.map((e) => e.getAttribute('href')));
   expect(hrefs).toEqual([
     'https://www.mattciaglia.com/',
-    'mailto:neural_io_444@icloud.com',
+    'mailto:hello@mattciaglia.com',
     'https://www.instagram.com/prismthief',
     'https://github.com/NeuralIO444',
     'https://blockwalk.io',

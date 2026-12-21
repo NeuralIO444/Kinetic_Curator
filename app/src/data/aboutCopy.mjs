@@ -9,7 +9,7 @@ export const ABOUT_BIO = [
 ];
 export const ABOUT_LINKS = Object.freeze([
   { label: 'website', text: 'www.mattciaglia.com', href: 'https://www.mattciaglia.com/' },
-  { label: 'email', text: 'neural_io_444@icloud.com', href: 'mailto:neural_io_444@icloud.com' },
+  { label: 'email', text: 'hello@mattciaglia.com', href: 'mailto:hello@mattciaglia.com' },
   { label: 'instagram', text: 'prismthief', href: 'https://www.instagram.com/prismthief' },
   { label: 'github', text: 'NeuralIO444', href: 'https://github.com/NeuralIO444' },
   { label: 'blockwalk', text: 'blockwalk.io', href: 'https://blockwalk.io' },
