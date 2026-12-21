@@ -2,8 +2,8 @@
 # File the next-generation feature issues via the GitHub CLI.
 #
 #   gh auth login
-#   ./file-next-issues.sh              # file them
-#   ./file-next-issues.sh --dry-run    # print without filing
+#   ./scripts/file-next-issues.sh              # file them
+#   ./scripts/file-next-issues.sh --dry-run    # print without filing
 #
 # NOTE: issues #6 and #7 already open on the tracker ('Clean legacy folders...'
 # and 'Improve panel density...') are chore/UX work, not render/engine work —
@@ -12,7 +12,7 @@ set -euo pipefail
 REPO="NeuralIO444/Kinetic_Curator"
 DRY=""
 [[ "${1:-}" == "--dry-run" ]] && DRY="echo [dry-run]"
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 for L in render engine research; do
   $DRY gh label create "$L" --repo "$REPO" --force >/dev/null 2>&1 || true
