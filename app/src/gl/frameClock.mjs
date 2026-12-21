@@ -14,7 +14,7 @@
 // the frame's loop time.
 import { createKinemeClock } from '../data/kinemes.js';
 import { createMusicalClock } from './musicalClock.mjs';
-import { LIVE_CLOCK_LAW, MOTION_SEC_PER_BEAT, isClockLawVersion } from '../engine/clockLaw.mjs';
+import { LIVE_CLOCK_LAW, MOTION_SEC_PER_BEAT, MOTION_BPM, isClockLawVersion } from '../engine/clockLaw.mjs';
 import { BEATS_PER_BAR } from './musicalClock.mjs';
 
 export {
@@ -22,6 +22,7 @@ export {
   CLOCK_LAW_VERSIONS,
   LIVE_CLOCK_LAW,
   MOTION_SEC_PER_BEAT,
+  MOTION_BPM,
   isClockLawVersion,
   isStampableClockLaw,
   motionBeatsOf,
@@ -106,7 +107,10 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
         bpm: m.bpm,
         rateStep: v1 ? v1.step : kinemeRate,
         motionBeats: v1 ? v1.motionBeats : null,
-        kinemeTime,
+        // BC2b (#2814): under v1 the kineme clock IS motionBeats in kineme seconds — the one time base the GPU kinemes,
+        // region / cell kinemes, phrases, the assembled rig, the beast crank and roam and figure spin read (the contract's
+        // kinemeTime). v0: the anchored kinemeRate clock, exactly as before.
+        kinemeTime: v1 ? v1.motionBeats * MOTION_SEC_PER_BEAT : kinemeTime,
         ticks: m.ticks,
         restarted: m.restarted,
       };
@@ -114,6 +118,19 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
     },
     last: () => last,
   };
+}
+
+/**
+ * The musical view the kineme PHRASES count (BC2b #2814). v0: the record's musical view (musicalOf). v1: motionBeats as
+ * the position, at the fixed MOTION_BPM, so a phrase cycles on the same clock as the GPU kinemes (kinemeTime) — a rate
+ * step bends it like every mover, and a tap never re-anchors its cycles (its bpm never changes).
+ */
+export function phraseViewOf(rec) {
+  if (!(rec && rec.law >= 1 && typeof rec.motionBeats === 'number' && Number.isFinite(rec.motionBeats)))
+    return musicalOf(rec);
+  const pos = Math.max(0, rec.motionBeats);
+  const w = Math.floor(pos);
+  return { pos, bar: Math.floor(w / BEATS_PER_BAR), beat: w % BEATS_PER_BAR, phase: pos - w, bpm: MOTION_BPM };
 }
 
 /** The musical view of a record, in the shape the phrase clock and the bus read ({ pos, bar, beat, phase, bpm }). */

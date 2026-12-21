@@ -15,6 +15,8 @@ export const LIVE_CLOCK_LAW = 0;
 
 /** A beat → seconds scale for movers whose drivers count seconds: v1 runs them at motionBeats × this (120 BPM). */
 export const MOTION_SEC_PER_BEAT = 0.5;
+/** The tempo that scale stands for: phrases count motionBeats at this fixed BPM under v1, so a tap never re-anchors them. */
+export const MOTION_BPM = 60 / MOTION_SEC_PER_BEAT;
 
 export function isClockLawVersion(v) {
   return Number.isInteger(v) && v >= 0 && v <= CLOCK_LAW_VERSION;
