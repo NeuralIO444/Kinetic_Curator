@@ -120,6 +120,8 @@ await ok('B1 v0 speed + turn ceilings are today’s constants, read from their s
   assert.strictEqual(V0.speed.beastCrankHz, BEAST.crankHz, 'beastBuilder.js BEAST.crankHz');
   assert.strictEqual(V0.speed.beastCrankHz, LINKAGE_CRANK_HZ, 'beastRig.js LINKAGE_CRANK_HZ');
   assert.strictEqual(V0.turn.beastTurnGain, BEAST_ROAM.turnGain, 'beastRoam.js BEAST_ROAM.turnGain');
+  // GARDEN GD1 (#2837) — GARDEN's own class: no v0 mover reads it; its v0 row is 3× cloud and 2× the particle turn
+  assert.deepStrictEqual([V0.speed.garden, V0.turn.gardenDegPerSec], [3 * V0.speed.cloud, 2 * V0.turn.degPerSec]);
 });
 
 await ok(

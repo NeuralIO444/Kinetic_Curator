@@ -37,7 +37,15 @@ export const LIVE_MOTION_LAW = 1;
 export const MOTION_LAW_VERSIONS = Object.freeze([0, 1]);
 
 /** The speed classes the law caps (the `clampSpeed` vocabulary). */
-export const SPEED_CLASSES = Object.freeze(['cloud', 'moth', 'swarm', 'cultureSwarm', 'kinemeRate', 'beastCrankHz']);
+export const SPEED_CLASSES = Object.freeze([
+  'cloud',
+  'moth',
+  'swarm',
+  'cultureSwarm',
+  'kinemeRate',
+  'beastCrankHz',
+  'garden',
+]);
 
 /** The transition eases the law can name. Only one today: the house smootherstep. */
 const EASES = Object.freeze({ smootherstep: morphEase });
@@ -60,6 +68,10 @@ const deepFreeze = (o) => {
  *   speed.cultureSwarm               engine/cultureSwarm.mjs CULTURE_SWARM_PARAMS.maxSpeed.
  *   speed.kinemeRate                 data/layout-modes.js kinemeRate.max (the KINEME RATE ceiling).
  *   speed.beastCrankHz               engine/beastBuilder.js BEAST.crankHz (= beastRig.js LINKAGE_CRANK_HZ).
+ *   speed.garden / turn.gardenDegPerSec  GARDEN GD1 (#2837, Matt 2026-12-21: GARDEN has its own class) — the oscillators'
+ *                                    peak speed in px per 60 fps frame and their peak turn. No v0 mover reads them
+ *                                    (GARDEN is off under every v0 take); the v0 row is the baseline the v1 ≤ 0.6×
+ *                                    rule reads: 3× the cloud speed and 2× the particle turn (Choices for Matt).
  *   turn.degPerSec                   particles.js MAX_TURN_DEG_PER_SEC.
  *   turn.beastTurnGain               engine/beastRoam.js BEAST_ROAM.turnGain.
  *   ease                             the transition ease: smootherstep (paletteMix mixEase, tintWash smootherstep,
@@ -78,8 +90,8 @@ const LAW_V0 = deepFreeze({
   squeezeFloorBeats: 0,
   relaxBeats: 0,
   driftFloor: 0,
-  speed: { cloud: 8.0, moth: 1.65, swarm: 8.0, cultureSwarm: 8.0, kinemeRate: 4, beastCrankHz: 0.18 },
-  turn: { degPerSec: 600, beastTurnGain: 0.5 },
+  speed: { cloud: 8.0, moth: 1.65, swarm: 8.0, cultureSwarm: 8.0, kinemeRate: 4, beastCrankHz: 0.18, garden: 24 },
+  turn: { degPerSec: 600, beastTurnGain: 0.5, gardenDegPerSec: 1200 },
   ease: 'smootherstep',
   wash: { wave: 0.55, jitter: 0.25, adopt: 0.2, rank: 'euclid' },
 });
@@ -102,8 +114,8 @@ const LAW_V1 = deepFreeze({
   squeezeFloorBeats: 1,
   relaxBeats: 2,
   driftFloor: 0.25,
-  speed: { cloud: 4.8, moth: 0.99, swarm: 4.8, cultureSwarm: 4.8, kinemeRate: 2.4, beastCrankHz: 0.108 },
-  turn: { degPerSec: 360, beastTurnGain: 0.3 },
+  speed: { cloud: 4.8, moth: 0.99, swarm: 4.8, cultureSwarm: 4.8, kinemeRate: 2.4, beastCrankHz: 0.108, garden: 14.4 },
+  turn: { degPerSec: 360, beastTurnGain: 0.3, gardenDegPerSec: 720 },
   ease: 'smootherstep',
   wash: { wave: 0.55, jitter: 0.25, adopt: 0.2, rank: 'hop' },
 });

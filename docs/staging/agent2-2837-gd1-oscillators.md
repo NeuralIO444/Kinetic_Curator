@@ -30,10 +30,11 @@
   - **The pose:** the style pool's Canon oscillator, the role / type amplitude and the record's phase spread (centre distance or index).
     - At each phrase boundary the new deal crossfades in over one beat, so a deal never jumps.
     - The oscillation fades in over the first bar from motion time 0 (the anchor law), so the first frame is the placed picture.
-  - **The speed cap (G3):** the peak speed stays under the motion law's ceilings (translation at `speed.cloud`, rotation at `turn.degPerSec`).
+  - **The speed cap (G3):** the peak speed stays under GARDEN's own class in the motion law (Matt, 2026-12-21): `speed.garden` and `turn.gardenDegPerSec`.
     - **Found by the selfcheck:** it uses each wave's peak slope. An eased square edge moves far faster than a sine of the same amplitude, so a sine-based cap let swiss and pixel exceed the ceiling.
   - **`applyGarden(items, …)`:** moves the whole wearer (x, y, rotation, scale, alpha), copies only what it moves, and returns the same array when nothing moves.
   - **Motion Core source `garden:oscillate`** (family `driver`, time base `bars`, cost tier `engine/garden-oscillate`).
+- **`engine/motionLaw.mjs`:** a `garden` speed class and a `turn.gardenDegPerSec` row in both law tables (Matt, 2026-12-21). `motionLaw.selfcheck` pins the v0 baseline.
 - **`engine/garden.js`:** `GARDEN_LAW_VERSION 1` and `LIVE_GARDEN_LAW 1`. The door accepts a stamped law up to the live one.
 - **The take**
   - The recorder stamps `garden: 1`, and an off take carries no key.
@@ -62,11 +63,11 @@
 
 `engine/garden.selfcheck` F now pins the live law, and `takeManifest.selfcheck` adds the stamp. Locally, 381 / 381 related suites pass (every suite reading liveResolve, the garden, Motion Core, performanceFile, playback, takeManifest, projectDocument, recipes and Canon). `liveLoop.dishFluid` timed out once under load and passes alone in 83 s. Lint and prettier are clean.
 
-**Goldens.** The placement goldens (`goldenPlacement`, `allEraGolden`) are untouched, because the garden runs after placement. Any pixel captures the browser shards pin to a default stage are re-pinned in this PR as CI reports them, listed below with before / after.
+**Goldens.** The placement goldens (`goldenPlacement`, `allEraGolden`) are untouched, because the garden runs after placement. Per Matt's ruling (2026-12-21), any pixel captures the browser shards pin to a default stage are re-pinned from this PR's CI artifacts, listed below with before / after.
 
 **Choices for Matt.**
 
-1. **The speed ceilings.** Translation is capped at the motion law's cloud speed (4.8 px/frame ≈ 288 px/s) and rotation at 360°/s. At 120 BPM that trims the fast square styles (swiss, pixel, techno) to a few tens of px. Raise the cap, or give GARDEN its own class in the motion law, if you want them bigger.
+1. **GARDEN's speed class.** v1: `speed.garden` 14.4 px/frame (≈ 864 px/s) and `turn.gardenDegPerSec` 720 °/s. The v0 baseline rows are 3× cloud and 2× the particle turn, which no v0 mover reads; the law's v1 ≤ 0.6× v0 rule holds. Raise either if the fast square styles still read small.
 2. **The fade-in:** one bar from motion time 0.
 3. **The deal crossfade:** one beat.
 4. **Hue is not moved yet.** Motion Core's pose has no colour channel, so a record's `hue` target (no Canon record uses one) waits for a colour slice.
