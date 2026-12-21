@@ -14,7 +14,8 @@ import { replayInputs } from '../engine/kernel/replay/inputLog.js';
 import { checkPerformance } from './performanceFile.mjs';
 import { checkDrawLawStamp } from '../engine/drawBands.mjs'; // WEAVE DO1 (#2895): a take plays in its own draw order
 import { checkMotionLawStamp } from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733): a take plays under its own law
-import { checkClockLawStamp } from '../engine/clockLaw.mjs'; // Beat clock BC2c (#2814): a take plays on its own clocks
+import { checkClockLawStamp } from '../engine/clockLaw.mjs';
+import { checkGardenStamp } from '../engine/garden.js'; // GARDEN GD1 (#2837): a take plays under its own garden law // Beat clock BC2c (#2814): a take plays on its own clocks
 import { checkColorModeStamp } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747): a take plays in its own colour mode
 import { sanitizeWorld } from '../data/world.js'; // #2104: a take's recorded world, stood back up in step 4
 import { checkRouteRecord, routesAt } from './routeRecord.mjs';
@@ -96,6 +97,7 @@ export function startPlayback(perf) {
   // frame-clock records (the resolver reads those); the overlay hands the law to the loop's frame clock, so the contract
   // side (GPU kinemes, phrases, the rig) counts the take's clock too — a v0 take on a v1 stage moves exactly as it did.
   const clockLaw = checkClockLawStamp(p.clockLaw);
+  const garden = checkGardenStamp(p.garden); // GARDEN GD1 (#2837): absent = off (every take before GD1)
   // #2794 FILM — the render law the take was recorded under (absent = off). The overlay stands it up
   // for the whole take, never the live stage's leftover toggle.
   const film = p.film === true;
@@ -118,6 +120,7 @@ export function startPlayback(perf) {
     motionLaw,
     drawLaw,
     clockLaw,
+    garden,
     film,
     dither,
     colorMode,
@@ -197,7 +200,9 @@ export function playbackStep(liveInput) {
   let rewind = false;
   if (a.pendingSeek !== null) {
     rewind = true;
-    catchUp = a.frames.slice(0, a.pendingSeek).map((f) => ({ ...f, motionLaw: a.motionLaw, drawLaw: a.drawLaw })); // TL1.2: under the take's law
+    catchUp = a.frames
+      .slice(0, a.pendingSeek)
+      .map((f) => ({ ...f, motionLaw: a.motionLaw, drawLaw: a.drawLaw, garden: a.garden })); // TL1.2: under the take's law
     a.pendingSeek = null;
   }
   const held = !!(liveInput && liveInput.slowRender); // the loop's own pause / shed: hold the cursor and the picture
@@ -217,7 +222,7 @@ export function playbackStep(liveInput) {
   // frame (a landing mid-take replays exactly); an older stamped take's frames carry none,
   // so the stamp fills in. The recorded frame object is never mutated.
   const withWorld = base.world !== undefined ? base : { ...base, world: a.world };
-  const input = { ...withWorld, motionLaw: a.motionLaw, drawLaw: a.drawLaw }; // teamLab TL1.2 (#2733): the take's law, per frame
+  const input = { ...withWorld, motionLaw: a.motionLaw, drawLaw: a.drawLaw, garden: a.garden }; // GD1: and its garden // teamLab TL1.2 (#2733): the take's law, per frame
   if (!held) {
     if (a.index < a.frames.length - 1) {
       a.index += 1;

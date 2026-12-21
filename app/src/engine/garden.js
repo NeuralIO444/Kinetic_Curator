@@ -213,9 +213,9 @@ export const gardenDraw = (seed, index = 0) => hashU01(seed >>> 0, GARDEN_CHANNE
 
 // ── the take stamp (§3: beside clockLaw and motionLaw; absent = off) ────────────────────────────────────────────
 /** The newest GARDEN law this build knows. 0 = off (absent); GD1 (#2837) adds law 1, the garden on stage. */
-export const GARDEN_LAW_VERSION = 0;
+export const GARDEN_LAW_VERSION = 1;
 /** The law the stage runs: 0 until a slice puts the garden on stage, so no take claims motion it did not play. */
-export const LIVE_GARDEN_LAW = 0;
+export const LIVE_GARDEN_LAW = 1;
 export function isGardenLawVersion(v) {
   return Number.isInteger(v) && v >= 0 && v <= GARDEN_LAW_VERSION;
 }
@@ -227,7 +227,7 @@ export function gardenStamp(version = LIVE_GARDEN_LAW) {
 /** The take door (fail-closed): absent reads as 0 (off); a present stamp must be a stampable law — none yet. */
 export function checkGardenStamp(garden) {
   if (garden === undefined) return 0;
-  if (!isGardenLawVersion(garden) || garden === 0)
-    throw new Error(`garden ${JSON.stringify(garden)} is not a stampable GARDEN law (this build knows off only)`);
+  if (!isGardenLawVersion(garden) || garden === 0 || garden > LIVE_GARDEN_LAW)
+    throw new Error(`garden ${JSON.stringify(garden)} is not a stampable GARDEN law`);
   return garden;
 }

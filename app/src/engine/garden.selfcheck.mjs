@@ -8,8 +8,8 @@
 //              slow in time (period ≥ 1 beat, edges ≥ the floor, oscillator amplitudes under the modest caps).
 //   D pools    every item joins its style's pool and its cast role's pool; members sorted; order-independent.
 //   E draw     the `garden` channel is registered (noise group); a draw is deterministic, in [0, 1), and its own stream.
-//   F stamps   absent = off; off is the only law, so a take or a project naming a garden is refused by name; a recorded
-//              take carries no garden field.
+//   F stamps   absent = off; since GD1 the live law is 1, so a recorded take names garden 1; an off take carries no key;
+//              a newer law is refused by name.
 import assert from 'node:assert/strict';
 import {
   BEHAVE_KIND,
@@ -188,24 +188,30 @@ ok('E draw: the garden channel is registered, deterministic, its own stream', ()
   assert.notEqual(gardenDraw(12346, 0), xs[0]);
 });
 
-ok('F stamps: absent = off; a present garden is refused by take and project doors', () => {
-  assert.equal(GARDEN_LAW_VERSION, 0);
-  assert.equal(LIVE_GARDEN_LAW, 0, 'nothing on stage until GD1');
-  assert.deepEqual(gardenStamp(), {});
-  assert.throws(() => gardenStamp(1), /not a known GARDEN law/);
+ok('F stamps: absent = off; since GD1 the live law is 1 (oscillators) and takes name it; newer laws are refused', () => {
+  assert.equal(GARDEN_LAW_VERSION, 1);
+  assert.equal(LIVE_GARDEN_LAW, 1, 'GD1 (#2837): the oscillators are on stage');
+  assert.deepEqual(gardenStamp(0), {});
+  assert.deepEqual(gardenStamp(), { garden: 1 });
+  assert.throws(() => gardenStamp(2), /not a known GARDEN law/);
   assert.equal(checkGardenStamp(undefined), 0);
-  for (const bad of [0, 1, '1', null, true]) assert.throws(() => checkGardenStamp(bad), /not a stampable GARDEN law/);
+  assert.equal(checkGardenStamp(1), 1);
+  for (const bad of [0, 2, '1', null, true]) assert.throws(() => checkGardenStamp(bad), /not a stampable GARDEN law/);
   const rec = createPerformanceRecorder();
   rec.onInput({ seed: 1 });
   rec.onOutput({});
   const take = rec.finish();
-  assert.ok(!('garden' in take), 'a recorded take carries no garden field');
+  assert.equal(take.garden, 1, 'a take recorded now names its garden');
   checkPerformance(take);
-  assert.throws(() => checkPerformance({ ...take, garden: 1 }), /GARDEN/);
+  const off = createPerformanceRecorder({ garden: 0 });
+  off.onInput({ seed: 1 });
+  off.onOutput({});
+  assert.ok(!('garden' in off.finish()), 'an off take carries no key');
+  assert.throws(() => checkPerformance({ ...take, garden: 2 }), /GARDEN/);
   const proj = serializeProject({});
-  assert.ok(!('garden' in proj));
+  assert.ok(!('garden' in proj), 'projects carry nothing: GARDEN is on for every project (G9, G27)');
   assert.equal(parseProject(proj).ok, true);
-  const refused = parseProject({ ...proj, garden: 1 });
+  const refused = parseProject({ ...proj, garden: 2 });
   assert.equal(refused.ok, false);
   assert.match(refused.error, /GARDEN/);
 });
