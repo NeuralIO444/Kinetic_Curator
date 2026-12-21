@@ -20,3 +20,9 @@
 2. The gait break-up (`gaitBreakup.js`) still counts `driverSec × its own fixed bpm`; self-consistent per entry, so no jump. Left alone.
 
 **Next.** BC2 (#2814).
+
+**Rulings (Matt, 2026-12-21, on review).**
+
+1. **Gait speed follows tempo on the integrated beat** (`beatPos × 0.5 s`; identical at 120 BPM). Accepted as C1, "the beat is master".
+2. **The `kinemeRate` dial no longer changes gait speed until BC2a** restores it as musical rate steps on `motionBeats`. The gap is accepted.
+3. **Takes recorded between BC1 and BC0 replay their gaits on the integrated beat.** No take in that window needs protecting, so it ships.
