@@ -490,6 +490,7 @@
             "dither",
             "colorMode",
             "seasonMinutes",
+            "clockLaw",
             "motionLaw",
             "gaitRecords",
             "gaitLocks",

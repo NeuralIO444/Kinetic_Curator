@@ -147,7 +147,7 @@ await ok('C2 the stated core fields are exactly the key universe the recorder it
     r.onOutput({});
     return Object.keys(r.finish());
   };
-  const plain = finishKeys({ motionLaw: 0, drawLaw: 0 }); // TL1.2 (#2733) / DO1 (#2895): a law-0 baseline (both live laws stamp)
+  const plain = finishKeys({ motionLaw: 0, drawLaw: 0, clockLaw: 0 }); // TL1.2 (#2733) / DO1 (#2895): a law-0 baseline (both live laws stamp)
   const world = finishKeys({ world: HOUSE_WORLD });
   const law = finishKeys({ motionLaw: MOTION_LAW_VERSION }); // teamLab TL1.1 (#2732) — the motion-law stamp
   const film = finishKeys({ film: true }); // #2794 — the FILM render-law stamp
@@ -182,7 +182,13 @@ await ok('C2 the stated core fields are exactly the key universe the recorder it
     draw.includes('drawLaw') && !plain.includes('drawLaw'),
     'drawLaw is optional: only a stamped finish has it',
   );
-  const universe = [...new Set([...plain, ...world, ...mid, ...law, ...film, ...dither, ...wash, ...draw])];
+  // Beat clock BC2c (#2814) — the clock-law stamp: optional, present only on a law-1 finish (the live law since BC2c).
+  const clock = finishKeys({ clockLaw: 1 });
+  assert.ok(
+    clock.includes('clockLaw') && !plain.includes('clockLaw'),
+    'clockLaw is optional: only a stamped finish has it',
+  );
+  const universe = [...new Set([...plain, ...world, ...mid, ...law, ...film, ...dither, ...wash, ...draw, ...clock])];
   const fields = MANIFEST.discover.header.fields;
   assert.deepEqual(
     fields.map((f) => f.key).sort(),
@@ -408,6 +414,7 @@ await ok('F2 the generator reads only the format modules, the record modules and
     '../curator/stressRecord.js',
     '../curator/treatmentRecord.mjs',
     '../data/world.js',
+    '../engine/clockLaw.mjs', // Beat clock BC2c (#2814) — the clock-law stamp's format module
     '../engine/drawBands.mjs', // WEAVE DO0 (#2894) — the draw-law stamp's format module
     '../engine/kernel/replay/inputLog.js',
     '../engine/kernel/simBackends.js',

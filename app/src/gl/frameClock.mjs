@@ -53,8 +53,10 @@ export function snapRateStep(rate) {
 /**
  * The v1 integrator: motionBeats counts the musical clock's beats times the step in force. A new step waits for the
  * next bar (C3: never mid-beat — the first frame whose bar index differs takes it) and the count carries on from where
- * it stands, so a step change bends the future and never jumps. A loop restart (time going back) re-anchors at the new
- * position × the step; a frame the musical clock could not read (non-finite time) holds.
+ * it stands, so a step change bends the future and never jumps. The count is anchored at LOOP ZERO, like v0's kineme
+ * clock (data/kinemes.js createKinemeClock: kinemeTime = loopSec at 1×): the first frame (and a restart, time going
+ * back) sets it to the loop time in beats × the step, so at a steady tempo and 1× v1 moves exactly as v0 (BC2c: the
+ * default stage holds). A frame the musical clock could not read (non-finite time) holds.
  */
 function createMotionBeats() {
   let step = null;
@@ -62,11 +64,12 @@ function createMotionBeats() {
   let lastPos = null;
   let lastBar = null;
   let mb = 0;
-  return (m, dial, restarted) => {
+  return (m, dial, restarted, loopMs) => {
     pending = snapRateStep(dial);
     if (step === null || restarted || lastPos === null || !(m.pos >= lastPos)) {
       step = step === null || restarted || lastPos === null ? pending : step;
-      mb = m.pos * step;
+      const loopBeats = Number.isFinite(loopMs) ? (Math.max(0, loopMs) / 1000) * (m.bpm / 60) : m.pos;
+      mb = loopBeats * step;
     } else {
       // the beats since last frame, split at the first bar line crossed: before it at the old step, after it at the new
       const lineAt = (lastBar + 1) * BEATS_PER_BAR;
@@ -86,18 +89,23 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
   if (!isClockLawVersion(law)) throw new Error(`clockLaw ${String(law)} is not a known clock law`);
   const kineme = createKinemeClock();
   const music = createMusicalClock();
-  const motion = law >= 1 ? createMotionBeats() : null;
+  // BC2c (#2814): both laws' integrators always run, so the law can change per tick — a v0 take played on a v1 stage
+  // ticks v0 and the live stage picks v1 back up on the same clocks, with no restart and no jump.
+  const motion = createMotionBeats();
   let last = null;
   return {
     /** The frame's record (also kept as `last()`). */
-    tick({ loopTimeMs, bpm, kinemeRate }) {
+    tick({ loopTimeMs, bpm, kinemeRate, law: tickLaw }) {
+      const lawNow = tickLaw === undefined || tickLaw === null ? law : tickLaw;
+      if (!isClockLawVersion(lawNow)) throw new Error(`clockLaw ${String(lawNow)} is not a known clock law`);
       const loopMs = loopTimeMs;
       const loopSec = loopTimeMs / 1000;
       const kinemeTime = kineme.at(loopSec, kinemeRate);
       const m = music.advance(loopTimeMs, bpm);
-      const v1 = motion ? motion(m, kinemeRate, m.restarted) : null; // v0: today's record, byte for byte
+      const mv = motion(m, kinemeRate, m.restarted, loopTimeMs);
+      const v1 = lawNow >= 1 ? mv : null; // v0: today's record, byte for byte
       last = {
-        law,
+        law: lawNow,
         loopMs,
         loopSec,
         beatPos: m.pos,

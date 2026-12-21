@@ -10,8 +10,8 @@
 /** The newest clock law this build knows. 0 = today's clocks (BC1); 1 = the beat-reading movers (BC2). */
 export const CLOCK_LAW_VERSION = 1;
 export const CLOCK_LAW_VERSIONS = Object.freeze([0, 1]);
-/** The law the stage runs. 0 until BC2c (#2814) flips it. */
-export const LIVE_CLOCK_LAW = 0;
+/** The law the stage runs: 1 since BC2c (#2814) — every mover counts the beat. v0 stays the frozen reference path. */
+export const LIVE_CLOCK_LAW = 1;
 
 /** A beat → seconds scale for movers whose drivers count seconds: v1 runs them at motionBeats × this (120 BPM). */
 export const MOTION_SEC_PER_BEAT = 0.5;

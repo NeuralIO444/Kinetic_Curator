@@ -1,6 +1,6 @@
 // clockLawV1.selfcheck.mjs — Beat clock BC2a (#2814): clock law v1, dark. The frame clock's musical rate steps (C3)
 // and motionBeats, and the CPU drivers / rhythm patterns / gaits reading them — with v1 known but not live (Matt,
-// 2026-12-21: BC2 lands in three slices; v1 goes live at BC2c).
+// 2026-12-21: BC2 lands in three slices; v1 went live at BC2c — E pins the live state).
 //
 //   A steps      the kinemeRate dial snaps to ¼ ½ ⅔ 1 2 4 (nearest in ratio); nonsense reads 1×.
 //   B v0         a v0 clock's record is exactly today's (motionBeats null, rateStep = the dial) and every shared field of
@@ -99,7 +99,11 @@ ok('C integrate: motionBeats never jumps; a step waits for the bar line; restart
     const b = v1[i];
     if (i === 900) {
       assert.ok(b.restarted || b.beatPos < a.beatPos, 'the restart frame');
-      assert.ok(Math.abs(b.motionBeats - b.beatPos * b.rateStep) < 1e-9, 're-anchored at the new position × the step');
+      const loopBeats = (FRAMES[i].loopTimeMs / 1000) * (b.bpm / 60);
+      assert.ok(
+        Math.abs(b.motionBeats - loopBeats * b.rateStep) < 1e-9,
+        're-anchored at loop zero (BC2c): loop beats × the step',
+      );
       continue;
     }
     if (i === 700 || i === 701) continue; // the NaN frame and the one after
@@ -153,26 +157,27 @@ ok('D readers: null under v0 (driverSec stands); one phase for drivers and gaits
   assert.equal(MOTION_SEC_PER_BEAT, 0.5, '120 BPM: identical to v0 at 120 BPM and 1×');
 });
 
-ok('E stamps: v1 known, not live, not stampable', () => {
+ok('E stamps: v1 known and (since BC2c) live and stampable; nothing newer', () => {
   assert.equal(CLOCK_LAW_VERSION, 1);
   assert.deepEqual([...CLOCK_LAW_VERSIONS], [0, 1]);
-  assert.equal(LIVE_CLOCK_LAW, 0, 'v1 goes live at BC2c');
+  assert.equal(LIVE_CLOCK_LAW, 1, 'v1 went live at BC2c (#2814)');
   assert.ok(isClockLawVersion(1) && !isClockLawVersion(2));
-  assert.ok(!isStampableClockLaw(1) && !isStampableClockLaw(0));
+  assert.ok(isStampableClockLaw(1) && !isStampableClockLaw(0));
   assert.deepEqual(clockLawStamp(0), {});
-  assert.throws(() => clockLawStamp(1), /not a stampable clock law/);
+  assert.deepEqual(clockLawStamp(1), { clockLaw: 1 });
   assert.throws(() => clockLawStamp(2), /not a known clock law/);
   assert.equal(checkClockLawStamp(undefined), 0);
-  for (const bad of [0, 1, 2, '1', null]) assert.throws(() => checkClockLawStamp(bad), /not a stampable clock law/);
+  assert.equal(checkClockLawStamp(1), 1);
+  for (const bad of [0, 2, '1', null]) assert.throws(() => checkClockLawStamp(bad), /not a stampable clock law/);
   assert.throws(() => createFrameClock({ law: 2 }), /not a known clock law/);
-  const rec = createPerformanceRecorder();
+  const rec = createPerformanceRecorder({ clockLaw: 0 });
   rec.onInput({ seed: 1 });
   rec.onOutput({});
   const take = rec.finish();
   assert.ok(!('clockLaw' in take));
-  assert.throws(() => checkPerformance({ ...take, clockLaw: 1 }), /not a stampable clock law/);
+  assert.throws(() => checkPerformance({ ...take, clockLaw: 2 }), /not a stampable clock law/);
   const proj = serializeProject({});
-  assert.equal(parseProject({ ...proj, clockLaw: 1 }).ok, false);
+  assert.equal(parseProject({ ...proj, clockLaw: 2 }).ok, false);
 });
 
 ok('F wiring: the resolver hands the v1 counts to the CPU drivers, the gait break-up and the gait stage', () => {
