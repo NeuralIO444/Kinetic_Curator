@@ -51,6 +51,7 @@
           "kc-assembled",
           "kc-audio-envelope",
           "kc-beat",
+          "kc-behave",
           "kc-construct",
           "kc-creature",
           "kc-feat",
@@ -66,6 +67,7 @@
           "kc-assembled/1",
           "kc-audio-envelope/1",
           "kc-beat/1",
+          "kc-behave/1",
           "kc-construct/1",
           "kc-creature/1",
           "kc-feat/1",
@@ -738,6 +740,93 @@
           "app/src/curator/beatPlayer.mjs",
           "app/src/curator/beatSynth.mjs",
           "app/src/curator/beatSynthLive.js"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-behave/1",
+        "name": "kc-behave",
+        "version": 1,
+        "group": "stage-records",
+        "definingModule": {
+          "module": "app/src/engine/garden.js",
+          "how": "const"
+        },
+        "door": {
+          "module": "app/src/engine/garden.js",
+          "exports": [
+            "sanitizeBehave",
+            "sanitizeBehaveRecords",
+            "isGardenLawVersion",
+            "checkGardenStamp"
+          ]
+        },
+        "fields": {
+          "names": [
+            "canon",
+            "family",
+            "kind",
+            "name",
+            "parent"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/engine/garden.js"
+            },
+            {
+              "kind": "door",
+              "module": "app/src/engine/garden.js"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "BEHAVE_KIND",
+          "GARDEN_CHANNEL",
+          "MAX_BEHAVE_RECORDS",
+          "MIN_PERIOD_BEATS",
+          "MAX_PERIOD_BEATS",
+          "MIN_EDGE_BEATS",
+          "WAVES",
+          "SPREAD_BY",
+          "TARGET_RANGES",
+          "LEADER_PATHS",
+          "MORPH_LAYOUTS",
+          "PHRASE_BEATS",
+          "BEHAVE_FAMILIES",
+          "BEHAVE_FAMILY_IDS",
+          "behaveIdFor",
+          "bankBehaveRecord",
+          "CAST_POOL_ROLES",
+          "stylePoolId",
+          "rolePoolId",
+          "castRoleOf",
+          "gardenPools",
+          "gardenDraw",
+          "GARDEN_LAW_VERSION",
+          "LIVE_GARDEN_LAW",
+          "gardenStamp"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/engine/garden.js"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": [
+            "app/src/engine/garden.selfcheck.mjs"
+          ]
+        },
+        "appearsIn": [
+          "app/src/data/canon/garden.js",
+          "app/src/engine/garden.js"
         ],
         "dataFiles": []
       },
@@ -2108,6 +2197,7 @@
             "film",
             "format",
             "frames",
+            "garden",
             "initialState",
             "initialState.atFrame",
             "initialState.chainSeed",

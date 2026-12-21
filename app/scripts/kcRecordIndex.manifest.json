@@ -58,6 +58,12 @@
         ]
       },
       {
+        "id": "kc-behave",
+        "versions": [
+          1
+        ]
+      },
+      {
         "id": "kc-construct",
         "versions": [
           1
@@ -458,6 +464,31 @@
           "app/src/curator/beatPlayer.mjs",
           "app/src/curator/beatSynth.mjs",
           "app/src/curator/beatSynthLive.js"
+        ]
+      },
+      {
+        "schema": "kc-behave/1",
+        "name": "kc-behave",
+        "version": 1,
+        "definingModule": {
+          "module": "app/src/engine/garden.js",
+          "how": "const"
+        },
+        "validator": {
+          "module": "app/src/engine/garden.js",
+          "exports": [
+            "sanitizeBehave",
+            "sanitizeBehaveRecords",
+            "isGardenLawVersion",
+            "checkGardenStamp"
+          ]
+        },
+        "selfchecks": [
+          "app/src/engine/garden.selfcheck.mjs"
+        ],
+        "appearsIn": [
+          "app/src/data/canon/garden.js",
+          "app/src/engine/garden.js"
         ]
       },
       {

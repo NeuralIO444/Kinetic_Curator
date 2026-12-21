@@ -35,6 +35,7 @@ import {
   sanitizePaletteLocks,
 } from './projectNormalize.js';
 import { checkClockLawStamp } from '../engine/clockLaw.mjs'; // Beat clock BC1 (#2813): the project's clock law door
+import { checkGardenStamp } from '../engine/garden.js'; // GARDEN GD0 (#2836): the project's GARDEN law door
 
 export const PROJECT_VERSION = 1;
 export const AUTOSAVE_KEY = 'kc:project:v1';
@@ -414,6 +415,7 @@ export function parseProject(raw) {
   // build knows), so a present stamp is a project from a newer build: refused by name, never silently re-timed.
   try {
     checkClockLawStamp(raw.clockLaw);
+    checkGardenStamp(raw.garden); // GARDEN GD0 (#2836) — absent = off; a newer build's garden is refused by name
   } catch (e) {
     return { ok: false, error: e.message };
   }
