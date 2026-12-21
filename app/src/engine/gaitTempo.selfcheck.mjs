@@ -8,7 +8,7 @@
 //   wearers     gaitStage (constructs), creatureGait (creatures / beasts) and cultureGait (the CULTURE world) are each
 //               continuous in POSE across a tempo change, to the baseline's own frame-to-frame step — and the old path of
 //               the first two is shown to jump, so the test can fail
-//   seam        gaitContractFields reads input.frameClock.beatPos; the resolver's gaitStageOptionsFor call passes it
+//   seam        gaitContractFields reads the record's gait beat (gaitBeatOf: v0 beatPos, v1 motionBeats); the resolver's gaitStageOptionsFor call passes it
 //   old takes   no frame-clock record / no beatPos → exactly driverSec × bpm / 60 (a take recorded before replays as recorded)
 //   fades       gaitBlend still eases over one beat (its own clock is untouched)
 import assert from 'node:assert/strict';
@@ -183,11 +183,11 @@ ok('seam: gaitContractFields reads input.frameClock.beatPos; the resolver passes
   assert.deepEqual(gaitContractFields({ constructPieces: true, gaits: stamp }), {});
   const src = readFileSync(new URL('../gl/liveResolve.mjs', import.meta.url), 'utf8');
   assert.ok(
-    /gaitStageOptionsFor\(gaitWorn, \{\s+driverSec,\s+beatPos: input\.frameClock\?\.beatPos,/.test(src),
+    /gaitStageOptionsFor\(gaitWorn, \{\s+driverSec,\s+beatPos: gaitBeatOf\(input\.frameClock\),/.test(src),
     'the resolver passes beatPos',
   );
   const cg = readFileSync(new URL('./creatureGait.mjs', import.meta.url), 'utf8');
-  assert.ok(/input\.frameClock\?\.beatPos/.test(cg), 'the contract field carries beatPos');
+  assert.ok(/gaitBeatOf\(input\.frameClock\)/.test(cg), 'the contract field carries the gait beat (BC2a: gaitBeatOf)');
   assert.equal(sanitizeGaitWorn({ worn: new Map([['T', { gait: GAIT, bpm: 120 }]]), beatPos: 12.5 }).beatPos, 12.5);
   assert.equal(sanitizeGaitWorn({ worn: new Map([['T', { gait: GAIT, bpm: 120 }]]), beatPos: NaN }).beatPos, null);
 });
