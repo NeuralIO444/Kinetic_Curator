@@ -32,6 +32,7 @@ export const SCENE_BLOCK_KEYS = Object.freeze([
   'colorMode', // teamLab TL5.2 (#2747) — the colour mode is a scene key, so a recipe link carries it (a FADE scene writes none)
   'seasonMinutes', // teamLab TL7.2 (#2750) — the SET dial is a scene key, so a recipe link carries it (off writes none)
   'motionLaw', // teamLab TL1.1 (#2732) — the motion-law stamp is a scene key (written only when the live law is not v0, so today's links are unchanged)
+  'clockLaw', // Beat clock BC2c (#2814) — the clock-law stamp is a scene key (written only when the live law is not v0)
   'gaitRecords',
   'gaitLocks',
   'kitTriad',
