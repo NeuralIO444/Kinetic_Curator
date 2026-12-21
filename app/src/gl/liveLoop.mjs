@@ -90,10 +90,9 @@ import { HAND_WET_AMOUNT } from '../engine/handTrack.mjs'; // #2153: one wet sta
 import { quietStamp, DEFAULT_STRENGTH } from '../engine/dishLifeQuiet.mjs'; // #1923: the secondary read's cycle stamp
 import { fieldStamp, clampCycleGens } from '../engine/dishLifeField.mjs'; // #1923 Phase 2: the field culture's cycle stamp (produced while the coupling dial is up); Phase 4: the re-seed interval's detent clamp
 import { installDishLifeTouch } from './dishLifeTouchDom.mjs';
-import { createKinemeClock } from '../data/kinemes.js';
 import { createPhraseClock } from '../data/kinemePhrases.js'; // #2118: kineme phrases read the musical position
 import { createBreakTrigger } from '../engine/motionCore/breakTrigger.js'; // #2116: the assemble trigger fold
-import { createMusicalClock } from './musicalClock.mjs'; // #2118
+import { createFrameClock, musicalOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock
 import { seasonInput } from '../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750)
 import { stillnessInput } from '../engine/stillnessInput.mjs'; // teamLab TL8.2 (#2756)
 import { gateWeaveOffset } from './gateWeave.mjs';
@@ -231,10 +230,10 @@ export function createLiveLoop(
 
   let live = createLiveRenderer(canvas);
   const resolver = withResolveTap(createLiveResolver); // #1353: same resolver; observable, and restartable for a take
-  const kinemeClock = createKinemeClock(); // #781 KINEME RATE (anchored)
-  // #2118 — the musical position a kineme phrase resolves on: the same deterministic fold of (loop time, BEAT) the bus's
-  // musical clock runs (composition/clockLive.js), kept here so the loop imports nothing from composition/.
-  const phraseMusic = createMusicalClock();
+  // Beat clock BC1 (#2813) — the ONE frame clock (gl/frameClock.mjs): the anchored kinemeRate clock (#781) and the
+  // musical clock (#2118, the bus's — composition/clockLive.js reads this record) in one record, ticked once per built
+  // frame before the resolve. It rides the resolver input; under law v0 every value is today's.
+  const frameClock = createFrameClock();
   const phraseClock = createPhraseClock();
   const breakTrigger = createBreakTrigger(); // #2116 assemble: breakSeq -> trigger stamps on the kineme clock
   // #278 — VJ MIX: palette crossfade state machine (pure) + the last
@@ -831,6 +830,13 @@ export function createLiveLoop(
       effRoutes,
       shapedBands,
     );
+    // Beat clock BC1 (#2813) — the frame's clock record: the same (loop time, kinemeRate after its audio route, BEAT)
+    // the contract's kineme clock and phrase clock read, once per built frame.
+    const clockRec = frameClock.tick({
+      loopTimeMs,
+      bpm: s.beatBpm,
+      kinemeRate: applyKinemeRateAudio(layoutParams.kinemeRate ?? 1, routes.kinemeRate),
+    });
     // #1477 — the metro's own breath: an empty table is not inert. With no audio and no set, the BEAT's pulse (the
     // dialed BPM) breathes the stage a little, exactly while the artist has no routes. Routing the beat anywhere, or
     // real audio, replaces it. (The default routes never did this with audio off: the loop reads beatPulse only
@@ -1193,6 +1199,7 @@ export function createLiveLoop(
     if (s.castOn === true && !castWasOn) castDealCount += 1;
     castWasOn = s.castOn === true;
     let resolved = resolver.resolveLayers({
+      frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
       ...(worldNow ? { world: worldNow } : {}),
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
       ...(dishFieldStamp
@@ -1486,10 +1493,7 @@ export function createLiveLoop(
     // rides on top of the layout squash dial (the #594 squash-and-stretch
     // amount, u_smear.z). 0 on the default table (routes.squash undefined)
     // → the contract is exactly as built, today's render bit-identical.
-    const kinemeNow = kinemeClock.at(
-      loopTimeMs / 1000,
-      applyKinemeRateAudio(layoutParams.kinemeRate ?? 1, routes.kinemeRate),
-    );
+    const kinemeNow = clockRec.kinemeTime; // Beat clock BC1 (#2813): the frame clock's (v0: the anchored kinemeRate clock)
     const contract = buildSceneContract({
       doc: {
         seed: s.seed,
@@ -1505,7 +1509,7 @@ export function createLiveLoop(
         squash: squashWithAudio(layoutParams.squash, routes.squash ?? 0),
         assetKineme: s.assetKineme,
         kinemeTime: kinemeNow,
-        musical: phraseClock.at(phraseMusic.advance(loopTimeMs, s.beatBpm)), // #2118: read by the contract only when a phrase is assigned
+        musical: phraseClock.at(musicalOf(clockRec)), // #2118: read by the contract only when a phrase is assigned
         kinemeBreak: breakTrigger.at(s.breakSeq, kinemeNow), // #2116: null unless a trigger is live; read by the contract only for an assemble region
         palette: activePalette,
         // #1433 — the governor state the region shed ladder reads
