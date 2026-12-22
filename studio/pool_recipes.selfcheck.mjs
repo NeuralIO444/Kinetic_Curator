@@ -6,6 +6,9 @@ import { FX_MENU_KINDS } from '../app/src/fx/fxFilters.js';
 import { rollFxKinds } from '../app/src/fx/rollSafety.js';
 import { MATH_KIND_VOCAB } from '../app/src/fx/mathKinds.mjs';
 import { recipeFeatures } from '../app/src/curator/recipeFeatures.js';
+import { fxBeforeMath } from '../app/src/state/layerOrder.js';
+import { resolveLayers } from './render.mjs';
+import { getRenderCaps } from '../app/src/data/quality.js';
 import { MAX_LAYERS } from '../app/src/state/projectNormalize.js';
 
 let n = 0;
@@ -68,7 +71,12 @@ ok('every variant carries 0 to 3 effects, never INVERT, and every effect the rol
   }
   assert.deepEqual([...sizes].sort(), [0, 1, 2, 3]);
   const dealt = Object.keys(count);
-  assert.deepEqual(dealt.sort(), rollFxKinds(FX_MENU_KINDS).sort());
+  assert.deepEqual(
+    dealt.sort(),
+    rollFxKinds(FX_MENU_KINDS)
+      .filter((k) => k !== 'slice')
+      .sort(),
+  );
   assert.ok(
     Object.values(count).every((c) => c >= 15),
     JSON.stringify(count),
@@ -87,7 +95,22 @@ ok('some carry a pattern and some a math track, and the head can read all of it'
     for (const [k, v] of Object.entries(f.num)) if (/^(fx|pt|math)_/.test(k) && v > 0) seen.add(k);
   }
   const of = (p) => [...seen].filter((k) => k.startsWith(p)).length;
-  assert.ok(of('fx_') >= 9 && of('pt_') >= 3 && of('math_') >= MATH_KIND_VOCAB.length / 2, [...seen].join(' '));
+  assert.ok(of('fx_') >= 8 && of('pt_') >= 3 && of('math_') >= MATH_KIND_VOCAB.length / 2, [...seen].join(' '));
+});
+ok('the still draws what the recipe says: one layer of marks, the effects below the math, the math as a grade', () => {
+  const math = { id: 'm', type: 'math', visible: true, effects: [], layerOpacity: 1 };
+  for (const r of poolRecipes({ ...base, layers: [content, math] }, { count: 60 })) {
+    assert.equal(fxBeforeMath(r.layers).moved, false);
+    const drawn = resolveLayers(
+      { ...r, activeLayerId: 'a' },
+      { caps: { ...getRenderCaps('balanced', false), maxInstances: 40 } },
+    );
+    const kindOf = (l) => (l.isMath ? 'math' : l.isFx ? 'fx' : l.isPattern ? 'pattern' : 'content');
+    assert.deepEqual(
+      drawn.map(kindOf),
+      r.layers.map((l) => l.type),
+    );
+  }
 });
 ok('a base with no effect track gets one; a full project keeps its tracks; nothing in the base is written to', () => {
   const bare = poolRecipes({ ...base, layers: [content] }, { count: 40 });

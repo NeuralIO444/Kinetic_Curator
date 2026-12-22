@@ -6,7 +6,7 @@ head that has.
 
 Each recipe now also deals, from streams of its own:
 
-- 0 to 3 effects, by the chaos roll's rules (`fx/rollSafety.js`: never INVERT, a gentle HAZE; the glow goes under the halo);
+- 0 to 3 effects, by the chaos roll's rules (`fx/rollSafety.js`: never INVERT, a gentle HAZE; the glow goes under the halo), without the slicer, which a still cannot show;
 - the pattern track by `rollPatternLayers`, and one on a quarter of the recipes when the base has none;
 - the math track by `rollMathLayers`, with its own one-in-four chance.
 
@@ -16,3 +16,6 @@ Choice for Matt: KINETIC itself never adds a pattern track (his ruling of 2026-1
 recipes, because the head cannot weigh what it never sees. It changes nothing on stage.
 
 Checks: `studio/pool_recipes.selfcheck.mjs`. The retrain itself is Matt's, on the Mac Studio (docs/MLX_CURATOR_RUNBOOK.md).
+
+Fixed on the way: `studio/render.mjs` did not know a MATH track and drew it as a second copy of the marks, so every still of a
+project with one was wrong. It is now the grade the live stage draws.

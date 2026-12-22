@@ -25,9 +25,12 @@ import { rollFxKinds, rollFxParams } from '../app/src/fx/rollSafety.js';
 import { rollMathLayers } from '../app/src/fx/mathRoll.mjs';
 import { rollPatternLayers } from '../app/src/pattern/patternRoll.js';
 import { MAX_LAYERS } from '../app/src/state/projectNormalize.js';
+import { fxBeforeMath } from '../app/src/state/layerOrder.js';
 
 /** The most effects one variant carries (the chaos roll's own number). */
 export const MAX_POOL_FX = 3;
+/** The slicer cuts on the beat, so a still never shows it: a row that names it would teach the head from a picture without it. */
+const UNSEEN_IN_A_STILL = new Set(['slice']);
 /** KINETIC never adds a pattern track by itself, but the pool must show the head some: this share gets one. */
 export const POOL_PATTERN_CHANCE = 0.25;
 
@@ -42,7 +45,7 @@ function scatter(n) {
 /** 0-3 effects on the project's effect track (a new one when it has none), then the pattern and math tracks. */
 function dealContent(layers, id) {
   const fxRng = mkRng((id ^ 0x2f6b3a91) >>> 0 || 1);
-  const bag = rollFxKinds(FX_MENU_KINDS);
+  const bag = rollFxKinds(FX_MENU_KINDS).filter((k) => !UNSEEN_IN_A_STILL.has(k));
   const effects = [];
   for (let n = Math.floor(fxRng() * (MAX_POOL_FX + 1)); n > 0; n--) {
     const kind = bag.splice(Math.floor(fxRng() * bag.length), 1)[0];
@@ -51,7 +54,7 @@ function dealContent(layers, id) {
   const track = layers.find(isFxLayer);
   let out = track ? layers.map((l) => (l === track ? { ...l, effects: bloomBeforeHalo(effects) } : l)) : layers;
   if (!track && effects.length && layers.length < MAX_LAYERS)
-    out = [
+    out = fxBeforeMath([
       ...layers,
       {
         id: `fx-pool-${id.toString(36)}`,
@@ -62,7 +65,7 @@ function dealContent(layers, id) {
         layerBlendMode: 'normal',
         layerOpacity: 1,
       },
-    ];
+    ]).layers;
   // the roll's own helpers, on the streams the roll gives them
   out = rollPatternLayers(out, 'chaos', mkRng((id ^ 0x51ed270b) >>> 0 || 1), {
     canAdd: out.length < MAX_LAYERS,
