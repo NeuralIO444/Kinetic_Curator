@@ -20,21 +20,28 @@ test('a CHAOS roll lands creatures that draw as figures (body + parts)', async (
   const nodes = page.locator('.panel-canvas .meter-pill', { hasText: /NODES/i }).first();
   await expect(nodes).toContainText(/[1-9]/, { timeout: 30_000 });
 
+  // The quality governor withholds figure parts from a slow stage (software GL on a busy runner), and then a creature rightly draws as its
+  // body tile alone. That is a different promise from this one, so the governor stands down here.
+  await page.evaluate(() => window.__kcStore.getState().setAutoQuality(false));
+
   // Roll until a placed creature tile reaches the contract (a dealt creature can miss a sparse layout's few slots).
   let counts = null;
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 12; i++) {
     const births = await page.evaluate(() => {
       window.__kcStore.getState().kineticRoll();
       return (window.__kcStore.getState().stageBirths || []).length;
     });
     expect(births, 'the CHAOS roll deals creatures onto the stage').toBeGreaterThan(0);
-    await expect
-      .poll(() => page.evaluate(() => window.__kcContractCreatures || null), { timeout: 15_000 })
-      .not.toBeNull();
-    await page.waitForTimeout(500);
-    counts = await page.evaluate(() => window.__kcContractCreatures);
-    if (counts.creatureTiles > 0) break;
+    // The figure stands once its art has loaded and a frame has been drawn, however long that takes here; a roll that shows none in five
+    // seconds dealt no creature a place, and the next roll takes over.
+    for (let wait = 0; wait < 20; wait++) {
+      await page.waitForTimeout(250);
+      counts = (await page.evaluate(() => window.__kcContractCreatures)) || counts;
+      if (counts?.creatureParts > 0) break;
+    }
+    if (counts?.creatureParts > 0) break;
   }
+  expect(counts, 'the live loop published its contract').not.toBeNull();
   expect(counts.creatureTiles, 'a dealt creature tile is placed in the contract').toBeGreaterThan(0);
   expect(counts.creatureParts, 'and it expands into its figure parts').toBeGreaterThan(0);
 });
