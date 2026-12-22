@@ -25,9 +25,9 @@ their hash. Pressing the standing mode again on an old scene moves it to the new
 
 **Changed test.** `census.selfcheck.mjs` (crown integrity) now expects the stamp on the crowned params and on the keep.
 
-**Still to do before merge.** `gl/liveResolve.mjs` restarts the growth clock on the old form's lifecycle, so under law 1 the form
-would snap back to its first cells every 8 to 25 seconds. The fix is to skip that restart under law 1. The file belongs to the Garden
-lane until #2846 closes, so that edit waits.
+**The form stays grown.** `gl/liveResolve.mjs` restarts the growth clock on the old form's lifecycle, which would have snapped the new form back to its
+first cells every 8 to 25 seconds. Under the new law that restart is skipped: the form grows once and stands. Old scenes keep their lifecycle.
+`liveResolve.growthLaw.selfcheck.mjs` (new, 2 checks) plays 40 seconds through the real resolver under both laws.
 
 **Old favorites.** The independent review found that morphing to an old favorite, or mixing into an old scene, kept the new law and redrew the
 old picture. Both now drop the stamp. `layoutLawRoads.selfcheck.mjs` (new, 3 checks) covers recall, morph, MIX and the way to the kernel.
