@@ -59,6 +59,8 @@ function lsystemWalk(str, angleDeg) {
   const xs = [];
   const ys = [];
   const ds = [];
+  const fromX = []; // where each segment starts, so a mark can stand anywhere along it
+  const fromY = [];
   for (let k = 0; k < str.length; k++) {
     switch (str[k]) {
       case 'F': {
@@ -68,6 +70,8 @@ function lsystemWalk(str, angleDeg) {
         // as a frond, with a trunk and finer twigs, instead of a lattice of
         // equal-length struts.
         const step = Math.pow(LSYS_BRANCH_SCALE, depth);
+        fromX.push(x);
+        fromY.push(y);
         x += Math.cos(a) * step;
         y += Math.sin(a) * step;
         xs.push(x);
@@ -99,7 +103,7 @@ function lsystemWalk(str, angleDeg) {
         break;
     }
   }
-  return { xs, ys, ds, maxDepth };
+  return { xs, ys, ds, fromX, fromY, maxDepth };
 }
 
 // Cached per (seed, depth, angle): the walk is a one-time cost, not per point.
@@ -134,12 +138,16 @@ export function lsystemPlant(seed, seedOffsets, depth, angleDeg, rule = null) {
     const ux = new Float64Array(walk.xs.length);
     const uy = new Float64Array(walk.ys.length);
     const ut = new Float64Array(walk.ds.length);
+    const fx = new Float64Array(walk.xs.length);
+    const fy = new Float64Array(walk.ys.length);
     for (let k = 0; k < walk.xs.length; k++) {
       ux[k] = 0.5 + (walk.xs[k] - ox) / span;
       uy[k] = 0.5 + (walk.ys[k] - oy) / span;
+      fx[k] = 0.5 + (walk.fromX[k] - ox) / span;
+      fy[k] = 0.5 + (walk.fromY[k] - oy) / span;
       ut[k] = walk.maxDepth > 0 ? walk.ds[k] / walk.maxDepth : 0;
     }
-    plant = { ux, uy, ut, rule: pick.name, n: ux.length };
+    plant = { ux, uy, ut, fx, fy, rule: pick.name, n: ux.length };
     _lsysCache.set(key, plant);
   }
   return plant;
