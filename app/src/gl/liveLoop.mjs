@@ -1234,9 +1234,9 @@ export function createLiveLoop(
       nowMs: loopTimeMs,
     });
     let resolved = resolver.resolveLayers({
+      frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
       ...(crookedLate !== undefined ? { crookedLate } : {}), // only while the big marks are still on their way
       markLaw: LIVE_MARK_LAW, // recorded, so the take is drawn under the law it was painted under; the resolver ignores it
-      frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
       ...culture, // Beat clock BC6 (#2818): the dish's frame stamp; gate off or an older law adds no key
       ...(worldNow ? { world: worldNow } : {}),
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
