@@ -409,8 +409,8 @@ ok('E1 the loop’s one line: the resolver input carries the BEAT clock’s beat
   const call = loop.slice(loop.indexOf('resolver.resolveLayers({'));
   const body = call.slice(0, call.indexOf('\n    });'));
   assert.ok(
-    /\n {6}beatMs: s\.beatBpm > 0 \? 60000 \/ s\.beatBpm : null,/.test(body),
-    'beatMs rides the resolver input',
+    /\n {6}beatMs: clockRec\.bpm > 0 \? 60000 \/ clockRec\.bpm : null,/.test(body),
+    'beatMs rides the resolver input, at the tempo in force (BC4 #2816)',
   );
 });
 
