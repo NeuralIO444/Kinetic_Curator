@@ -649,6 +649,13 @@ function figurePalettesOf(resolvedLayers) {
 export function contractDrawLaw(doc) {
   return doc && isDrawLawVersion(doc.drawLaw) ? doc.drawLaw : LIVE_DRAW_LAW;
 }
+/** A blend mode that is melting into another (gl/layerEase.mjs): { blendFrom: { mode, mix } }, carried only while it does. */
+function blendFromOf(layer) {
+  const f = layer?.blendFrom;
+  if (!f || !KNOWN_BLENDS.has(f.mode) || !(f.mix >= 0 && f.mix < 1)) return {};
+  return { blendFrom: { mode: f.mode, mix: f.mix } };
+}
+
 /**
  * WEAVE DO3 (#2897, spec D6 / W4) — the shared FLOOR: under drawLaw 1 a layer's FLOOR items (band 'floor': the figure
  * ground and the beast trace, tagged where creatureRig makes them) move to the bottom of that layer's content, keeping
@@ -738,6 +745,8 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         blend: 'normal',
         fx: sanitizeMathEffects(rl.layer?.effects), // top-down, #185 order preserved
         soloGrade: !!rl.soloGrade,
+        // the grey is coming up or going (gl/layerEase.mjs): carried only while it does
+        ...(rl.soloGrade && rl.layer?.soloMix < 1 ? { soloMix: clamp01(rl.layer.soloMix) } : {}),
         matte: sanitizeMatte(rl.layer?.matte),
         // #2038 — rotation detent, carried only while non-zero.
         ...(sanitizeStratumRotation(rl.rotation ?? rl.layer?.rotation ?? docLayerById.get(String(rl.id))?.rotation)
@@ -763,6 +772,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         visible: true,
         opacity: clamp01(rl.layerOpacity ?? 1),
         blend: KNOWN_BLENDS.has(rl.layerBlendMode) ? rl.layerBlendMode : 'normal',
+        ...blendFromOf(rl.layer),
         matte: sanitizeMatte(docLayerById.get(String(rl.id))?.matte),
         // #1806 slice 2 — FEEDS ACCUM, carried only while OFF (see the
         // content branch below for the rule).
@@ -802,6 +812,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
       visible: true,
       opacity: clamp01(rl.layerOpacity ?? 1),
       blend: KNOWN_BLENDS.has(rl.layerBlendMode) ? rl.layerBlendMode : 'normal',
+      ...blendFromOf(rl.layer),
       matte: sanitizeMatte(docLayerById.get(layerId)?.matte),
       // #1806 slice 2 — the FEEDS ACCUM flag (#1806 design: a per-stratum
       // property, default on). Carried ONLY while off: absence means the

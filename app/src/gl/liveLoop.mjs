@@ -96,6 +96,7 @@ import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
 import { createLayerEase } from './layerEase.mjs';
+import { createSwitchEase } from './switchEase.mjs';
 import { createGlowWeight, comeOn } from './glowWeight.mjs';
 import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
 import { motionBeatsOf } from '../engine/clockLaw.mjs';
@@ -275,6 +276,7 @@ export function createLiveLoop(
   const smoothedLayoutParams = {};
   const dialWeight = createDialWeight();
   const layerEase = createLayerEase();
+  const switchEase = createSwitchEase(); // the light, and FILM
   const glowWeight = createGlowWeight();
   /** The audio envelopes and the breath, back to rest: a new GPU session, or a test still (#2976). */
   function restBreath() {
@@ -740,13 +742,16 @@ export function createLiveLoop(
     const layoutParams = { ...rawParams };
     // Layers and effects come on and leave smoothly (gl/layerEase.mjs). As they are: a played take (it holds the drawn
     // ones), a test still, smoothing off, and a paused stage once its list has changed.
+    const asIs = s.markLaw !== undefined || !!stillRun || s.motionSmoothing === false;
     const drawnLayers = layerEase.view(
       s.layers,
-      s.markLaw !== undefined ||
-        !!stillRun ||
-        s.motionSmoothing === false ||
-        (s.running === false && !layerEase.knows(s.layers)),
+      asIs || (s.running === false && !layerEase.knows(s.layers)),
+      s.soloStash?.id ?? null,
     );
+    // The scene's own switches do the same (gl/switchEase.mjs). FILM has no half-way: the old picture melts into the new.
+    const drawnLight = switchEase.light(s.light, asIs || (s.running === false && !switchEase.knows(s.light)));
+    if (switchEase.filmTurned(s.film === true, asIs || s.running === false)) live.holdPresented();
+    live.setHeld(switchEase.held());
 
     // #417 — layer-focus swap: wipe the slider-spring cache BEFORE the
     // springs run so this frame seeds cold from the new layer's raw
@@ -1633,7 +1638,7 @@ export function createLiveLoop(
         quality: s.quality,
         perfTier1: !!s.perfTier1,
         layers: drawnLayers,
-        light: s.light,
+        light: drawnLight,
         film: s.film === true, // #2794 — the render law rides the contract doc
         dither: s.dither === 'stbn' ? 'stbn' : 'bayer', // #2795 — the dither rides the contract doc
         drawLaw: s.drawLaw, // WEAVE DO3 (#2897): a replayed take's draw law, laid over the view; live: absent = the live law
@@ -2430,6 +2435,7 @@ export function createLiveLoop(
       // clock backwards a second step. (The inner block keeps its #823
       // shape verbatim; clock.freeze pins it.)
       if (!paused) layerEase.advance(dtSec);
+      if (!paused) switchEase.advance(dtSec);
       if (!paused) {
         if (frozenOf(getState())) {
           loopTimeMs -= advMs;

@@ -89,6 +89,12 @@ export function lightColor(slot, palette) {
 export function contractLight(raw, palette) {
   const l = sanitizeLight(raw);
   if (!l) return null;
+  let color = lightColor(l.slot, palette);
+  const was = raw.slotFrom; // one colour melting into the next (gl/switchEase.mjs)
+  if (was && LIGHT_SLOTS.includes(was.slot) && was.mix >= 0 && was.mix < 1) {
+    const from = lightColor(was.slot, palette);
+    color = color.map((c, i) => from[i] + (c - from[i]) * was.mix);
+  }
   return {
     x: l.x,
     y: l.y,
@@ -98,6 +104,6 @@ export function contractLight(raw, palette) {
     bevel: l.bevel,
     spec: l.spec,
     pool: l.pool,
-    color: lightColor(l.slot, palette),
+    color,
   };
 }
