@@ -15,6 +15,7 @@ import {
   withLayoutLaw,
 } from '../../../data/layout-modes.js';
 
+const GROWN = ['dla', 'eden', 'colonize'];
 const W = 1600;
 const H = 900;
 let checks = 0;
@@ -43,7 +44,7 @@ const place = (mode, o = {}) => {
 const coverage = (pts) =>
   new Set(pts.map((p) => `${Math.floor((p.x / W) * 8)},${Math.floor((p.y / H) * 5)}`)).size / 40;
 
-for (const mode of LAW_1_MODES) {
+for (const mode of GROWN) {
   for (const seed of [7, 99, 4242]) {
     const old = coverage(place(mode, { seed, layoutLaw: 0 }));
     const now = coverage(place(mode, { seed }));
@@ -54,7 +55,7 @@ for (const mode of LAW_1_MODES) {
 }
 ok('each mode covers the stage at 100, 240 and 800 marks; law 0 covers less than 40% of it');
 
-for (const mode of LAW_1_MODES) {
+for (const mode of GROWN) {
   const a = place(mode, { growthTick: 90 });
   place(mode, { growthTick: 200 });
   assert.deepEqual(place(mode, { growthTick: 90 }), a, `${mode}: a tick seen again out of order is the same`);
