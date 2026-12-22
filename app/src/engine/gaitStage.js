@@ -138,8 +138,8 @@ const topAmount = (gait) => {
  */
 function wearFeel(posed, tree, gait, o) {
   const loudest = (style) => topAmount(CANON_GAITS[style]?.performing);
-  const mix = o.styleFrom && loudest(o.styleFrom) > 0 ? (o.styleMix ?? 1) : 1; // one style's feel eases into the next's
-  const full = mix < 1 ? loudest(o.styleFrom) * (1 - mix) + loudest(o.style) * mix : loudest(o.style);
+  const styles = typeof o.style === 'string' ? [[o.style, 1]] : (o.style ?? []); // several while one eases into the next
+  const full = styles.reduce((sum, [id, w]) => sum + loudest(id) * w, 0);
   if (!(full > 0)) return posed;
   const level = Math.min(1, topAmount(gait) / full);
   const cascade = Number.isFinite(gait.cascade) ? gait.cascade : 0;
@@ -148,9 +148,7 @@ function wearFeel(posed, tree, gait, o) {
     const { parent, depth } = tree.nodes[k];
     const up = parent >= 0 && parent < k ? ride[parent] : { deg: 0, tx: 0, ty: 0 };
     const f = gaitFeel(o.beatTime - depth * cascade, {
-      style: o.style,
-      from: o.styleFrom,
-      mix,
+      style: styles,
       feel: o.feel,
       level,
       side: ((o.wearerSeed >>> 0) + k) & 1 ? 1 : -1,
@@ -224,8 +222,6 @@ export function gaitStageOptionsFor(
         canvasH,
         feel, // #2827
         style: w.style ?? w.gait.canon,
-        styleFrom: w.styleFrom ?? null,
-        styleMix: w.styleMix ?? 1,
       });
     },
   };
