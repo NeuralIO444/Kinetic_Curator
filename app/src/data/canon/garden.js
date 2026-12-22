@@ -1,6 +1,6 @@
 // data/canon/garden.js — GARDEN GD0 (#2836, spec docs/design/garden-spec.md §2, G8): each Canon style's behaviours, as data.
 //
-// Three per style, one per family (G2): an oscillator, a follow and a layout morph. DAVIS deals among them per pool on
+// Four per style, one per family (G2, and WEAVE's C-F): an oscillator, a follow, a layout morph and a weave. DAVIS deals among them per pool on
 // phrase boundaries (GD1+); nothing on stage reads them yet. Every record passes the `kc-behave/1` door, so each is
 // exactly what a project could store. Wild in shape, slow in time (G3): periods of at least one beat, amplitudes the
 // style's lean. All values are modest defaults — Choices for Matt on the PR.
@@ -69,10 +69,18 @@ function recordsFor(style) {
     family: 'morph',
     morph: { layout: l.layout, outBeats: 4, holdBeats: 4, backBeats: 4 }, // G12: 12 of a 16-beat phrase, home by its end
   });
-  return [osc, follow, morph];
+  const weave = sanitizeBehave({
+    kind: BEHAVE_KIND,
+    name: `${style} weave`,
+    canon: style,
+    family: 'weave',
+    // WEAVE (#2903): a loud style crosses quickly, a quiet one slowly
+    weave: { spanBeats: 4, edgeBeats: r4(1 + 2 * (1 - l.amp)) },
+  });
+  return [osc, follow, morph, weave];
 }
 
-/** Every Canon style's three behaviours, keyed by style. Frozen. */
+/** Every Canon style's four behaviours, keyed by style. Frozen. */
 export const CANON_BEHAVES = Object.freeze(
   Object.fromEntries(CANON_STYLE_IDS.map((s) => [s, Object.freeze(recordsFor(s).map((r) => Object.freeze(r)))])),
 );

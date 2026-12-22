@@ -18,6 +18,7 @@ import { allCostTiers } from '../gl/costTiers.mjs';
 import { MEASURED_COSTS, MEASURED_AT } from '../gl/effects/measuredCosts.mjs';
 import { startupTimer } from '../dev/startupTimer.mjs';
 import { buildXray } from '../gl/governorXray.mjs';
+import { WeaveReadout } from './WeaveReadout.jsx';
 import {
   getGovernorEvents,
   clearGovernorEvents,
@@ -251,6 +252,8 @@ export function GovernorXrayPanel() {
           </tbody>
         </table>
       </div>
+
+      <WeaveReadout />
 
       <h4 style={{ margin: '10px 0 4px' }}>
         Event log — {governorEventLogSize()} events

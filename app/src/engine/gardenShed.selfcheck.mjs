@@ -1,9 +1,9 @@
 // gardenShed.selfcheck.mjs — GARDEN GD8 (#2844): governor shed rungs (pure; the hook waits its turn).
 //
-//   A order     the rungs run in the ruled order (G18): bloom, weave slot, trails, wakes, water, relax.
+//   A order     the rungs run in the ruled order (G18): bloom, weave, trails, wakes, water, relax.
 //   B cumulative level n sheds the first n rungs; clamps and junk levels read as 0 or the deepest level.
 //   C report    every shed rung is named, in order; nothing is shed silently.
-//   D weave     the slot is inert: shedding it changes no switch and no GD6 output.
+//   D weave     the rung (WV4 #2902) flips its own switch and leaves GD6's output alone.
 //   E relax     the progress ramps over relaxBeats, the amplitude eases to the drift floor with no jump, and recovers.
 //   F parity    level 0 is GD6 byte for byte: no input stamp, and GD6's own functions give the unshed answer.
 //   G replay    deterministic, and the module reads no clock and no random.
@@ -37,27 +37,27 @@ const ok = (name, fn) => {
 
 const LAW = 3; // the garden law GD6 introduces (TRAILS_GARDEN_LAW is named at wiring)
 const LIVE = lawFor(LIVE_MOTION_LAW);
-const FLAGS = ['bloom', 'trails', 'wakes', 'water', 'relax'];
+const FLAGS = ['bloom', 'weave', 'trails', 'wakes', 'water', 'relax'];
 const offSet = (s) => FLAGS.filter((f) => s[f]);
 
-ok('A order: the ruled order, weave slot between bloom and trails', () => {
+ok('A order: the ruled order, weave between bloom and trails', () => {
   assert.deepEqual(
     GARDEN_SHED_RUNGS.map((r) => r.id),
     ['bloom', 'weave', 'trails', 'wakes', 'water', 'relax'],
   );
   assert.equal(GARDEN_SHED_MAX, 6);
-  assert.equal(GARDEN_SHED_RUNGS[1].inert, true);
-  assert.equal(GARDEN_SHED_RUNGS[1].flag, null);
+  assert.equal(GARDEN_SHED_RUNGS[1].inert, false);
+  assert.equal(GARDEN_SHED_RUNGS[1].flag, 'weave');
 });
 
 ok('B cumulative: level n sheds exactly the first n rungs', () => {
   const expect = [
     [],
     ['bloom'],
-    ['bloom'],
-    ['bloom', 'trails'],
-    ['bloom', 'trails', 'wakes'],
-    ['bloom', 'trails', 'wakes', 'water'],
+    ['bloom', 'weave'],
+    ['bloom', 'weave', 'trails'],
+    ['bloom', 'weave', 'trails', 'wakes'],
+    ['bloom', 'weave', 'trails', 'wakes', 'water'],
     FLAGS,
   ];
   for (let lv = 0; lv <= 6; lv++) assert.deepEqual(offSet(gardenShedFor(lv)), expect[lv], `level ${lv}`);
@@ -81,13 +81,13 @@ ok('B clamps: junk reads as 0, over-deep as the deepest, fractions floor', () =>
   assert.deepEqual(offSet(gardenShedFor(99)), FLAGS);
 });
 
-ok('C report: every shed rung is named, in order; the weave slot is named while shed', () => {
+ok('C report: every shed rung is named, in order', () => {
   assert.deepEqual(gardenShedFor(0).report, []);
   assert.deepEqual(gardenShedFor(1).report, ['garden-bloom']);
-  assert.deepEqual(gardenShedFor(2).report, ['garden-bloom', 'garden-weave-slot']);
+  assert.deepEqual(gardenShedFor(2).report, ['garden-bloom', 'garden-weave']);
   assert.deepEqual(gardenShedFor(6).report, [
     'garden-bloom',
-    'garden-weave-slot',
+    'garden-weave',
     'garden-trails',
     'garden-wakes',
     'garden-water',
@@ -95,7 +95,7 @@ ok('C report: every shed rung is named, in order; the weave slot is named while 
   ]);
   for (let lv = 0; lv <= 6; lv++) {
     const s = gardenShedFor(lv);
-    // one report line per rung shed (flags and the inert slot), nothing extra, nothing missing
+    // one report line per rung shed, nothing extra, nothing missing
     assert.equal(s.report.length, Math.min(lv, 6), `level ${lv} count`);
     for (const r of GARDEN_SHED_RUNGS.slice(0, lv)) assert.ok(s.report.includes(r.report), `${r.id} named`);
   }
@@ -107,11 +107,11 @@ ok('C report: GD6 names match gardenTrails.gardenShedReport', () => {
   assert.deepEqual(mine, g6);
 });
 
-ok('D weave: the inert slot changes no switch and no GD6 output', () => {
+ok('D weave: the rung flips its own switch and leaves GD6 output alone', () => {
   const { level: _l1, report: _r1, ...s1 } = gardenShedFor(1);
   const { level: _l2, report: _r2, ...s2 } = gardenShedFor(2);
-  assert.deepEqual(s1, s2, 'the switches are the same at 1 and 2');
-  assert.deepEqual(gardenShedInput(1), gardenShedInput(2));
+  assert.deepEqual(s2, { ...s1, weave: true }, 'one switch between level 1 and 2');
+  assert.deepEqual(gardenShedInput(2), { ...gardenShedInput(1), weave: true });
   const items = [
     { key: 'a', assetId: 'x', x: 150, y: 120, scale: 1, rotation: 0, alpha: 100, color: '#cc3322' },
     { key: 'b', assetId: 'x', x: 820, y: 640, scale: 1, rotation: 0, alpha: 100, color: '#2233cc' },
@@ -258,6 +258,7 @@ ok('H governor: GARDEN sheds after travel, before the tier, stepping over the ru
   assert.deepEqual(walk({ gardenShedActive: true, gardenShedLevel: 0 }), [
     'travel',
     'garden:1',
+    'garden:2',
     'garden:3',
     'garden:6',
     'quality',
@@ -273,7 +274,7 @@ ok('H governor: GARDEN sheds after travel, before the tier, stepping over the ru
   );
   assert.deepEqual(shedSummary({ renderScale: 1, gardenShedLevel: 3 }), [
     'garden-bloom',
-    'garden-weave-slot',
+    'garden-weave',
     'garden-trails',
   ]);
   const back = GOVERNOR_RESTORE_CUTS.find((c) => c.kind === 'gardenShed');
