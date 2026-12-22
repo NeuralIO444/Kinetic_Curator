@@ -153,7 +153,7 @@ ok('L11 the loop draws and records the eased view, and time moves only for a fra
   const loop = src('./liveLoop.mjs');
   assert.equal(loop.match(/ layers: drawnLayers,\n/g).length, 2);
   assert.ok(!loop.includes(' layers: s.layers,'));
-  assert.ok(loop.includes('      if (!paused) {\n        layerEase.advance(dtSec);'));
+  assert.ok(loop.includes('if (!paused) layerEase.advance(dtSec);'));
   assert.ok(loop.includes('s.markLaw !== undefined ||'));
 });
 ok(

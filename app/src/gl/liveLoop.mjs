@@ -2388,8 +2388,8 @@ export function createLiveLoop(
       // paused fall-through (the one-still present) must not walk the
       // clock backwards a second step. (The inner block keeps its #823
       // shape verbatim; clock.freeze pins it.)
+      if (!paused) layerEase.advance(dtSec);
       if (!paused) {
-        layerEase.advance(dtSec);
         if (frozenOf(getState())) {
           loopTimeMs -= advMs;
           presentedMs -= presentedDtMs;
