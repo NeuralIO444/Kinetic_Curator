@@ -184,8 +184,14 @@ await ok('5b dispose forgets the stroke', () => {
 await ok('6 the fence: liveLoop.mjs passes exactly the two granted lines, from the frame’s effective input', () => {
   const src = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');
   const call = src.slice(src.indexOf('wetFrame.frame({'), src.indexOf('});', src.indexOf('wetFrame.frame({')));
-  assert.ok(call.includes('hand: lastResolvedInput()?.attractor ?? null,'));
-  assert.ok(call.includes('loopMs: loopTimeMs,'));
+  assert.ok(
+    call.includes('hand: lastResolvedInput()?.handStirs === 1 ? (lastResolvedInput().attractor ?? null) : null,'),
+  );
+  assert.ok(call.includes('loopMs: lastResolvedInput()?.loopTimeMs ?? loopTimeMs,'), 'the take’s own time');
+  assert.ok(
+    src.includes('...(layoutParams.accumulationWetness > 0 ? { handStirs: 1 } : {}),'),
+    'a dry frame records nothing new',
+  );
   assert.ok(call.indexOf('hand:') > call.indexOf('stamps:'));
   assert.equal((src.match(/handVortex|emitVortons/g) || []).length, 0, 'the loop never reaches the emitter itself');
 });

@@ -56,3 +56,9 @@ These are TL10.1's, unchanged; this slice adds none.
 1. **Floor:** 120 scene units a second. Slower is still.
 2. **Gain:** 1.5× a mark's stir at the same speed. Raise it if the curl reads faint on real hardware.
 3. **Gap:** a frame more than 250 ms after the last starts a new stroke.
+
+## Added on 2026-12-22, after an independent review
+
+- The input now carries `handStirs: 1` while WETNESS is above 0. A take recorded before this has no mark and paints as it did.
+- The stroke's speed is read from the take's own loop time, so a take stirs the same on a 60 Hz and a 120 Hz screen.
+- A mouse that only hovers over the stage stirs too, when it moves faster than the floor. That is the issue's wording: motion, not presence.
