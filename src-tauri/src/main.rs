@@ -802,6 +802,27 @@ mod tests {
         use crate::curator::{CoreMLCurator, CVPixelBufferRelease};
         use crate::metal::state::MetalContext;
 
+        // RSS belongs to the whole process, and cargo runs the tests as threads of one: the video and codec tests'
+        // allocations landed inside this measurement and failed it at random. So the run is measured in a process of
+        // its own: this test starts its own binary again with only itself selected, and the child does the work.
+        const ALONE: &str = "KC_QA_ENDURANCE_ALONE";
+        if std::env::var_os(ALONE).is_none() {
+            let exe = std::env::current_exe().expect("the test binary's own path");
+            let out = std::process::Command::new(exe)
+                .args(["--exact", "tests::test_qa_audit_endurance_and_stability_run", "--nocapture", "--test-threads=1"])
+                .env(ALONE, "1")
+                .output()
+                .expect("the endurance run starts in its own process");
+            let said = String::from_utf8_lossy(&out.stdout);
+            println!("{said}");
+            assert!(
+                out.status.success() && said.contains("1 passed"),
+                "the endurance run failed in its own process:\n{said}\n{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            return;
+        }
+
         let width = 320u32;
         let height = 240u32;
         let mut ctx = MetalContext::new(width, height, 100).expect("MetalContext initialization");
