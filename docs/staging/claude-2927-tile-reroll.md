@@ -18,8 +18,8 @@ RAD's ring count and twist.
 
 MORE is exempt: there each press opens or closes it.
 
-**Still to do before merge.** A press on the lit tile lands at once. To glide there like the double-click does, `gl/liveResolve.mjs` must count the
-seed offsets as part of the picture it glides from. The Garden lane holds that file until #2846 closes, so that edit waits.
+**The glide.** A tap glides to the new arrangement over the MIX time, as the double-click does. `gl/liveResolve.mjs` now sees a tap as a change of picture. A
+re-roll of one seed stream in an old take still snaps, so old takes replay as they were.
 
 **What each mode rolls.** Every mode gets a new COUNT, from 120 to 420. On top of that:
 
@@ -46,7 +46,7 @@ locked MODE refuses other tiles.
   fire the browser's own double-click everywhere.
 - A double-click on another tile first starts the usual MIX toward it, then the roll takes over from what is on screen.
 
-**Checks.** `tileRoll.selfcheck.mjs` (new, 7 checks): the ranges, no empty or broken picture at either end of them, one undo, locks,
+**Checks.** `tileRoll.selfcheck.mjs` (new, 8 checks): the ranges, no empty or broken picture at either end of them, one undo, locks,
 and that the glide eases in and out through the real resolver. Tried in the running app in Chromium with a mouse and with emulated touch.
 Not tried on a real iPad.
 

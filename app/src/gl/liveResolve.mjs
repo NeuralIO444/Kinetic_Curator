@@ -2076,6 +2076,7 @@ export function createLiveResolver({
       // #1202 — mirror is a 4-state string now; a legacy boolean still reads
       // (true → 'x'), and an unset mirror hashes as 'off' like before.
       const srcMirror = src.layoutParams?.mirror;
+      const [offSpatial, offNoise] = [seedOffsets?.spatial || 0, seedOffsets?.noise || 0];
       const morphSig = [
         layoutParams.mode,
         layoutParams.behave,
@@ -2083,6 +2084,9 @@ export function createLiveResolver({
         assetSig,
         srcMirror === true ? 'x' : typeof srcMirror === 'string' ? srcMirror : 'off',
         src.layoutParams?.symmetry ?? 'none',
+        // #2927 — a tap on the lit tile (varyLayout) deals new places, and the marks glide there. It writes one value to both streams,
+        // and that tells it apart from a re-roll of a single stream (#305), which snaps in old takes and replays that way.
+        ...(layoutParams.layoutLaw || (offSpatial && offSpatial === offNoise) ? [`${offSpatial}:${offNoise}`] : []),
       ].join('|');
       // #1411 — coalescence: the swarm system's composed merge fields
       // ride the resolved layer (key present only while pairs actually

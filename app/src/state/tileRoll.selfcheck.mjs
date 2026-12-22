@@ -182,4 +182,53 @@ ok('two quick presses on one tile are a double, and MORE is exempt');
   assert.ok(steps[0] < peak * 0.25 && steps[125] < peak * 0.25, `ease in and out: ${steps[0]}, ${peak}, ${steps[125]}`);
 }
 ok('the marks glide to the new picture, easing in and out');
+
+// The same for a tap on the lit tile, in every layout, and an old scene whose single stream is re-rolled still snaps.
+{
+  const layer = { id: 'a', name: 'A', visible: true, layerBlendMode: 'normal', layerOpacity: 1 };
+  const firstStep = (id, off, stamped = true) => {
+    const r = createLiveResolver({ motionLaw: 1 });
+    const plainParams = { ...DEFAULT_LAYOUT_PARAMS, mode: id, count: 120, density: 100, lifeDrift: 0 };
+    const layoutParams = stamped ? withLayoutLaw(plainParams) : plainParams;
+    const frame = (f, seedOffsets) => {
+      const [e] = r.resolveLayers({
+        ...{
+          layers: [layer],
+          activeLayerId: 'a',
+          layerSnapshots: {},
+          seed: 5,
+          seedOffsets,
+          layoutParams,
+          caGrid: null,
+        },
+        ...{ paletteId: 'hydra', paletteOverrides: null, userPalettes: [], customAssets: [], assetWeightOverrides: {} },
+        ...{
+          enabledAssets: { geo_circle_01: true },
+          quality: 'balanced',
+          lockedParams: {},
+          scaleMul: 1,
+          alphaBoost: 0,
+        },
+        ...{ effectiveScale: [0.2, 0.3], effectiveAlpha: [80, 100], phraseWrapGen: 0, attractor: null },
+        ...{ loopTimeMs: (f * 1000) / 60, dtSec: 1 / 60, mixSeconds: 2, beatMs: 500 },
+      });
+      return new Map(e.items.map((it) => [it.key, { x: it.x, y: it.y }]));
+    };
+    const zero = { spatial: 0, color: 0, asset: 0, noise: 0 };
+    let was;
+    for (let f = 0; f < 6; f++) was = frame(f, zero);
+    const now = frame(6, { ...zero, ...off });
+    r.dispose();
+    const moves = [...now]
+      .filter(([k]) => was.has(k))
+      .map(([k, p]) => Math.hypot(p.x - was.get(k).x, p.y - was.get(k).y));
+    return moves.reduce((a, b) => a + b, 0) / moves.length;
+  };
+  for (const { id } of LAYOUT_MODES) {
+    const step = firstStep(id, { spatial: 777, noise: 777 });
+    assert.ok(step < 20, `${id}: a tap moves the marks ${step.toFixed(0)} px in its first frame`);
+  }
+  assert.ok(firstStep('random', { spatial: 777 }, false) > 100, 'an old take replays its snap');
+}
+ok('a tap on the lit tile glides in every layout; an old single-stream re-roll still snaps');
 console.log(`tileRoll.selfcheck: ${checks} checks passed`);
