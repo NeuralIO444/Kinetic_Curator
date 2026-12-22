@@ -20,6 +20,7 @@
 // Time is the frame clock's motionBeats (clock law v1, BC2): the beat is master (C1).
 import { gardenDraw, castRoleOf, PHRASE_BEATS, MIN_PERIOD_BEATS } from './garden.js';
 import { followDelta, wanderPhases } from './gardenFollow.mjs'; // GARDEN GD2 (#2838)
+import { applyMorph } from './gardenMorph.mjs'; // GARDEN GD3 (#2839)
 import { canonBehavesFor } from '../data/canon/garden.js';
 import { CANON_STYLE_IDS } from '../data/canon/styles.js';
 import { POSE_IDENTITY, composePose, registerMotionSource } from './motionCore/index.js';
@@ -238,7 +239,7 @@ export const isTypeMark = (it) =>
  * nothing moves (garden off, t ≤ 0, no item in a Canon style pool). Pure: copies only the items it moves.
  * @param items  the layer's placed items (before constructs expand into pieces: G25)
  * @param o      { t (motionBeats), seed, W, H, styleOf(item) → Canon style id | null, secPerBeat, law (motion-law table),
- *                 gardenLaw (1 = oscillators, GD1; 2 = + follow, GD2; absent = 1) }
+ *                 gardenLaw (1 = oscillators, GD1; 2 = + follow, GD2; 3 = + layout morphs, GD3; absent = 1) }
  */
 export function applyGarden(items, o) {
   if (!Array.isArray(items) || !items.length || !o || !(o.t > 0)) return items;
@@ -324,7 +325,11 @@ export function applyGarden(items, o) {
     if (p.dAlpha !== 0) next.alpha = (fin(it.alpha) ? it.alpha : 100) * Math.max(0, 1 + p.dAlpha);
     return next;
   });
-  return moved ? out : items;
+  const result = moved ? out : items;
+  // GD3 (#2839): garden law 3 adds the stage-wide layout morph, carrying the moving stage (G10–G12)
+  return (o.gardenLaw | 0) >= 3
+    ? applyMorph(result, { t: o.t, seed: o.seed, W, H, styleOf: o.styleOf, secPerBeat: o.secPerBeat, law: o.law })
+    : result;
 }
 
 // ── Motion Core (law for new movers) ────────────────────────────────────────────────────────────────────────────
