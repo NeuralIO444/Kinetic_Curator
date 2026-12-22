@@ -448,10 +448,10 @@ export function withLayoutLaw(params, locked = null) {
 }
 
 /**
- * #2924 — keys whose absence is a value: an old scene has no `layoutLaw`, and that says "drawn as it always was". A road that
+ * #2924 — keys whose absence is a value: an old scene has no `layoutLaw`, and that says "drawn as it always was"; no `gaussianSigma` is the old spread of GAUS (#2930). A road that
  * lays a kept scene over the standing one (morphToFavorite, the voice MIX) must drop them when the kept scene has none.
  */
-export const STAMP_KEYS = Object.freeze(['layoutLaw']);
+export const STAMP_KEYS = Object.freeze(['layoutLaw', 'gaussianSigma']);
 
 /** `standing` without the stamps that `target` does not carry. */
 export function dropAbsentStamps(standing, target) {
