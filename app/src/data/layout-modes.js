@@ -445,6 +445,19 @@ export function withLayoutLaw(params, locked = null) {
   return next;
 }
 
+/**
+ * #2924 — keys whose absence is a value: an old scene has no `layoutLaw`, and that says "drawn as it always was". A road that
+ * lays a kept scene over the standing one (morphToFavorite, the voice MIX) must drop them when the kept scene has none.
+ */
+export const STAMP_KEYS = Object.freeze(['layoutLaw']);
+
+/** `standing` without the stamps that `target` does not carry. */
+export function dropAbsentStamps(standing, target) {
+  const next = { ...standing };
+  for (const k of STAMP_KEYS) if (target?.[k] === undefined) delete next[k];
+  return next;
+}
+
 export const PARAM_SPEC = {
   count: { min: 10, max: 800, int: true },
   jitter: { min: 0, max: 200 },
