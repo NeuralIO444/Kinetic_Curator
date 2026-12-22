@@ -11,7 +11,7 @@ checked: 2026-12-22
 
 ## The daily site (1998 on)
 tags: fresh, motion
-source: https://webarchive.ars.electronica.art/festival2001/update/showtopiclong.asp%3FID=127.html
+source: https://webarchive.ars.electronica.art/festival2001/update/showtopiclong.asp%3FID=127.html; https://en.wikipedia.org/wiki/Joshua_Davis_(designer) (the year, the open source)
 
 A calendar of small working modules, often one a day, posted on the day each was finished, with the source open. Newer
 entries leave a residue that can change how later layouts sit. Take from it: make one small thing now, let it stay on
@@ -21,8 +21,9 @@ the stage, and let the next thing react to it. In KC-1 that is a new seed over a
 tags: fresh, keep
 source: https://en.wikipedia.org/wiki/Joshua_Davis_(designer)
 
-The files of the site's second year, compiled on a CD anyone could buy and open. Take from it: the archive is part of the work. A keep is worth sharing with its misses beside it, because the misses
-show how it was found.
+The files of the site's second year, compiled on a CD and handed out in a small run by a
+magazine. Take from it: the archive is part of the work. A keep is worth sharing with its misses beside it, because the
+misses show how it was found.
 
 ## The forest (1999)
 tags: marks, layout, quiet
@@ -76,21 +77,21 @@ tags: marks, material, layout
 source: https://digitalartarchive.siggraph.org/?p=17493
 
 Vases and prints about tropism, the way a plant turns toward what moves it. Rule-based animations were stopped at one
-moment, printed as ceramic paint and fired into the glaze. The drawing came from a book of flower mechanics. Take from
+moment, printed as ceramic paint and fired into the surface. The drawing came from a book of flower mechanics. Take from
 it: growth leans toward something. Give the marks a light or a pole to turn to, then freeze the best moment.
 
-## Stage work with electronic acts (2003 on)
+## Work for bands and producers (2003 on)
 tags: audio, beat, peak
 source: https://en.wikipedia.org/wiki/Joshua_Davis_(designer); https://thegreatdiscontent.com/?p=3682
 
-Visual work for loud bands and producers, and black and white studies made to the music he was hearing. Take from it: at
+Design work for a rock band and electronic producers, and black and white programs written to the music he was listening to. Take from it: at
 the peak, drop colour and let shape and rhythm carry it. One strong pulse in size beats six small ones everywhere.
 
-## Kaleidoscope and curve (2013)
+## Kaleidoscope and curve
 tags: layout, marks
 source: https://thegreatdiscontent.com/?p=3682
 
-A poster built from kaleidoscope folds and curve code. Take from it: symmetry forgives wild marks. When the parts are
+A poster for a book, built from kaleidoscope folds and curve code. Take from it: symmetry forgives wild marks. When the parts are
 unruly, mirror them, and the eye finds an order he never drew.
 
 ## Silver over canvas (2024)

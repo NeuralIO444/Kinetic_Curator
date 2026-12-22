@@ -46,10 +46,9 @@ and then left. Holding on to it is how the next one never comes.
 
 ## Loves: accident on purpose
 tags: material, fresh
-source: https://www.printmag.com/id-mag/flashforward/; https://old.rhizome.org/editorial/2007/aug/01/dynamic-abstraction
+source: https://www.printmag.com/id-mag/flashforward/
 
-As a student he froze and baked paintings to see what stress did to the pigment. He admires the drip painters for the idea
-more than the look. Put the material under some strain, with WETNESS, PRISM or a long trail, and watch where it breaks.
+As a student he froze and baked paintings to see what stress did to the pigment. He admires a famous drip painter for the idea of accident more than for the look. Put the material under some strain, with WETNESS, PRISM or a long trail, and watch where it breaks.
 
 ## Loves: paper, objects, pattern
 tags: color, layout

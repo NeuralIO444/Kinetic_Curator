@@ -429,6 +429,14 @@ await ok('H5: a grown shelf is read around, phrase by phrase, and the same phras
   for (let bar = 0; bar < 320; bar += 8) assert.ok(stuck.includes(at(bar, 'UGLY')[0]), 'the shake never outranks what the bar is about');
 });
 
+await ok('H5b: the live thinker hands over the document seed, so the notes hold for a whole phrase', async () => {
+  const turns = [];
+  await driveMind({ snippetsFor: async (persona, context, turn) => (turns.push(turn), []) });
+  assert.ok(turns.length > 1);
+  assert.deepEqual([...new Set(turns.map((t) => t.seed))], [4242]);
+  assert.ok(new Set(turns.map((t) => t.bar)).size > 1, 'over several bars');
+});
+
 await ok('H6: an entry on a grown shelf needs its tags and its source, and neither is read aloud', () => {
   const file = (head) => ({ persona: 'x', file: 'works', text: `---\npersona: x\nfile: works\nsource: s\nchecked: 2026-12-22\n---\n\n## One\n${head}\n\nsome words\n` });
   const good = buildArchiveCorpus([file('tags: color\nsource: https://example.org/a')]);

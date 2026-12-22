@@ -15,7 +15,7 @@
 //
 // Without an embeddings model the shelf is still read (Matt's persona plan, 2026-12-22, step 2): an entry
 // may open with a `tags:` line naming what it speaks to, and pickByTags matches those tags to the room.
-// Pure and deterministic: the same room always reads the same entries. An untagged section is reached by
+// Pure and deterministic: the same room, seed and phrase always read the same entries. An untagged section is reached by
 // embeddings only, so house rulings and life dates stay out of the tag path. The rules path never sees
 // either, and withArchiveSnippets still returns the context object itself when nothing matched.
 import { nearestNeighbours } from '../curator/megamindEmbed.mjs';
@@ -285,7 +285,7 @@ function shake(turn, id) {
 /**
  * The persona's own tagged entries that speak to this room, best first: how many of its tags this bar is about,
  * then how much of the entry fits the room at all (so many tags win nothing by themselves), then shelf order. With a
- * `turn` ({ seed, bar }) the second step is shaken once a phrase, so a long library is read around instead of the same
+ * `turn` ({ seed, bar }, the document's seed, not the ask's) the second step is shaken once a phrase, so a long library is read around instead of the same
  * few entries every bar; the same seed and bar always shake it the same way. An entry that shares nothing is left out, never padded in.
  */
 export function pickByTags(chunks, persona, context, turn = null) {

@@ -10,8 +10,8 @@ Step 3 of the persona plan Matt approved on 2026-12-22. No issue. **Matt reads t
 - **Left out on purpose:** his family, health and money, which some interviews cover. They are not needed on stage.
 - **Reading:** a persona may now carry the shelves `works`, `methods` and `taste`; each entry there must have tags and a source.
 - **Variety:** with a long shelf the same few notes would win every bar. The order is now shaken once every 8 bars, from the
-  seed and the bar, and what the bar is about still comes first. A take replays its recorded decisions, as before.
-- **Not touched:** LOIS's and the third's shelves, what DAVIS may do, the rules path.
+  seed and the bar, for all three personas, and what the bar is about still comes first. A take replays its recorded decisions, as before.
+- **Not touched:** the words on LOIS's and the third's shelves, what DAVIS may do, the rules path.
 - **Still open from the plan:** the History shelf (what Matt kept and passed on while he played) needs its own step.
 
-Checks: `personaArchive.selfcheck` 24.
+Checks: `personaArchive.selfcheck` 25.

@@ -60,8 +60,9 @@ tags: motion, marks
 source: https://thegreatdiscontent.com/?p=3682
 
 The three behaviours he names: things that flock, things that know they have hit each other, things that swing back and
-forth. Move: give one group COHESION, one group an obstacle, and one group a slow swing. Three simple habits at once
-look alive; one complicated habit looks like a machine.
+forth. Move: let the swarm hold together with
+COHESION, give it an OBSTACLE to break around, and swing something slow behind it. Three simple habits at once look alive;
+one complicated habit looks like a machine.
 
 ## A small part, attached
 tags: motion, beat
@@ -110,7 +111,7 @@ come back tamer than the keep.
 tags: marks, fresh
 source: https://creativebloq.com/computer-arts/joshua-davis-11089199
 
-He feeds other people's drawings to his programs because their style pushes the system to places he would not go. Move:
+He feeds other people's drawings to his programs so the system works in styles that are not his. Move:
 bring in one asset that does not belong with the others and see what it does to them.
 
 ## Freeze it

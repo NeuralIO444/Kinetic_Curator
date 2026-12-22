@@ -140,7 +140,7 @@ export function startMind({
         let ctx = context;
         if (archive && typeof archive.snippetsFor === 'function') {
           try {
-            ctx = withArchiveSnippets(context, await archive.snippetsFor(persona, context, { seed: meta.seed, bar: meta.bar }));
+            ctx = withArchiveSnippets(context, await archive.snippetsFor(persona, context, { seed: getSeed(), bar: meta.bar })); // the document's seed: meta.seed changes every bar
           } catch {
             ctx = context;
           }
