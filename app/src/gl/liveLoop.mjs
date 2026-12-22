@@ -2848,10 +2848,10 @@ export function createLiveLoop(
         // rewinds. Left behind, it sat before its own start and held the outgoing picture for as long as stills kept
         // rewinding. It begins again at 0, so a still stays a function of (scene, count); a settled one stays settled.
         restampTransitions((startMs) => Math.min(startMs, 0));
-        // The STBN dither picks its slice by frame, so its count is history too: a still starts it from its first slice.
-        ditherFrom = frameCount;
         loopTimeMs = 0;
         prevTime = 0;
+        // The STBN dither picks its slice by frame, so its count is history too: a still starts it from its first slice.
+        ditherFrom = frameCount;
         stillRun = { left: frames, done: resolve };
       });
     // #2957 — what a still that went wrong was standing on: a black field on CI has not been seen here, so the suite prints this.
