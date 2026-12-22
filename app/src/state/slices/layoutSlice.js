@@ -1113,6 +1113,10 @@ export const createLayoutSlice = (set) => ({
    * engine already honors as "cut".
    */
   beatBpm: BEAT_DEFAULT_BPM,
+  /** BC4 (#2816) — who set the BPM in force ('hand' jumps, 'queen' glides) and the last tap ({ n, atMs on the loop
+   *  clock }). Session only: the loop hands both to the frame clock as its recorded tempo input. */
+  beatBpmBy: 'hand',
+  beatTap: null,
   /** #1144 — the metro pulse: the dialed BPM as a real beatPulse when audio is off. On by default (Matt, 2026-10-11):
    *  a quiet room still breathes at the dialed tempo. The artist's own switch turns it off; audio on always wins. */
   beatMetro: true,
@@ -1415,14 +1419,16 @@ export const createLayoutSlice = (set) => ({
    * TL1.2 (#2733, R1) retires that zone under v1: a fast BEAT gives the law's
    * shortest dissolve, max(1 beat, 0.75 s), never a cut.
    */
-  setBeatBpm: (bpm) => {
+  setBeatBpm: (bpm, { by = 'hand', tapAgeMs } = {}) => {
     const clean = sanitizeBeatBpm(bpm);
     const secs = beatSeconds(clean);
     const law = lawFor(LIVE_MOTION_LAW);
-    set({
+    set((st) => ({
       beatBpm: clean,
+      beatBpmBy: by === 'queen' ? 'queen' : 'hand',
+      ...(Number.isFinite(tapAgeMs) ? { beatTap: { n: (st.beatTap?.n ?? 0) + 1, atMs: loopClock.ms - tapAgeMs } } : {}),
       paletteMixSeconds: lawBeatHardCut(law, secs) ? 0 : lawStoredMixSeconds(secs, clean, law),
-    });
+    }));
   },
   /** Sleight-of-hand v2 (#624, #625): FADE | WASH | INJECT. Unknown values fall back to FADE. */
   setColorMode: (mode) =>

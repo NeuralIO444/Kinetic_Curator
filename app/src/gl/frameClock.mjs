@@ -14,7 +14,8 @@
 // the frame's loop time.
 import { createKinemeClock } from '../data/kinemes.js';
 import { createMusicalClock } from './musicalClock.mjs';
-import { LIVE_CLOCK_LAW, MOTION_SEC_PER_BEAT, MOTION_BPM, isClockLawVersion } from '../engine/clockLaw.mjs';
+import { createTempoClock } from './tempoAuthority.mjs'; // Beat clock BC4 (#2816)
+import { LIVE_CLOCK_LAW, TEMPO_LAW, MOTION_SEC_PER_BEAT, MOTION_BPM, isClockLawVersion } from '../engine/clockLaw.mjs';
 import { BEATS_PER_BAR } from './musicalClock.mjs';
 
 export {
@@ -92,17 +93,26 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
   // BC2c (#2814): both laws' integrators always run, so the law can change per tick — a v0 take played on a v1 stage
   // ticks v0 and the live stage picks v1 back up on the same clocks, with no restart and no jump.
   const motion = createMotionBeats();
+  // BC4 (#2816): law 3's clock and its movers' count run beside the others for the same reason, so a tap or a glide
+  // never touches what a law 0–2 tick returns.
+  const tempoMusic = createTempoClock();
+  const tempoMotion = createMotionBeats();
   let last = null;
   return {
     /** The frame's record (also kept as `last()`). */
-    tick({ loopTimeMs, bpm, kinemeRate, law: tickLaw }) {
+    tick({ loopTimeMs, bpm, kinemeRate, law: tickLaw, tempo }) {
       const lawNow = tickLaw === undefined || tickLaw === null ? law : tickLaw;
       if (!isClockLawVersion(lawNow)) throw new Error(`clockLaw ${String(lawNow)} is not a known clock law`);
       const loopMs = loopTimeMs;
       const loopSec = loopTimeMs / 1000;
       const kinemeTime = kineme.at(loopSec, kinemeRate);
-      const m = music.advance(loopTimeMs, bpm);
-      const mv = motion(m, kinemeRate, m.restarted, loopTimeMs);
+      const plain = music.advance(loopTimeMs, bpm);
+      const plainMv = motion(plain, kinemeRate, plain.restarted, loopTimeMs);
+      const bent = tempoMusic.advance(loopTimeMs, bpm, tempo);
+      const bentMv = tempoMotion(bent, kinemeRate, bent.restarted, loopTimeMs);
+      const authority = lawNow >= TEMPO_LAW;
+      const m = authority ? bent : plain;
+      const mv = authority ? bentMv : plainMv;
       const v1 = lawNow >= 1 ? mv : null; // v0: today's record, byte for byte
       last = {
         law: lawNow,
@@ -121,6 +131,10 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
         kinemeTime: v1 ? v1.motionBeats * MOTION_SEC_PER_BEAT : kinemeTime,
         ticks: m.ticks,
         restarted: m.restarted,
+        // BC4: what a law-3 tick was fed, so the record alone says why the beat bent (`bpm` above is the tempo in force)
+        ...(authority && tempo
+          ? { tempo: { bpm, by: tempo.by === 'queen' ? 'queen' : 'hand', tap: tempo.tap ? { ...tempo.tap } : null } }
+          : {}),
       };
       return last;
     },

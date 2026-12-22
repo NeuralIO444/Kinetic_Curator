@@ -79,7 +79,7 @@ import {
 } from '../engine/kernel/simBackends.js';
 import { HOUSE_WORLD } from '../data/world.js';
 import { MOTION_LAW_VERSION } from '../engine/motionLaw.mjs';
-import { CLOCK_LAW_VERSION } from '../engine/clockLaw.mjs'; // Beat clock BC2c (#2814)
+import { LIVE_CLOCK_LAW } from '../engine/clockLaw.mjs'; // Beat clock BC2c (#2814)
 import { GARDEN_LAW_VERSION } from '../engine/garden.js'; // GARDEN GD1 (#2837)
 import { DRAW_LAW_VERSION } from '../engine/drawBands.mjs'; // WEAVE DO0 (#2894)
 import { STRESS_RECORD_VERSION } from '../curator/stressRecord.js';
@@ -316,7 +316,7 @@ function coreFields() {
     world: HOUSE_WORLD,
     motionLaw: MOTION_LAW_VERSION,
     drawLaw: DRAW_LAW_VERSION, // WEAVE DO0 (#2894)
-    clockLaw: CLOCK_LAW_VERSION, // Beat clock BC2c (#2814)
+    clockLaw: LIVE_CLOCK_LAW, // Beat clock BC2c (#2814); BC4 (#2816): the newest law is known before it is stampable
     garden: GARDEN_LAW_VERSION, // GARDEN GD1 (#2837)
     film: true,
     dither: 'stbn',

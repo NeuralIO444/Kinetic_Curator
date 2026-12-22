@@ -31,7 +31,11 @@ export function createMusicalClock({ beatsPerBar = BEATS_PER_BAR } = {}) {
     return { pos, bar: Math.floor(w / per), beat: w % per, phase: Math.max(0, pos - w), bpm };
   };
   return {
-    advance(loopMs, rawBpm) {
+    /**
+     * @param shape  optional (law 3, gl/tempoAuthority.mjs): ({ dtMs, nowMs, bpm, pos }) -> { beats, bpm }, the beats
+     *   this advance adds (>= 0) and the tempo it ran at. Absent = dt at the given BPM, as ever.
+     */
+    advance(loopMs, rawBpm, shape) {
       bpm = sanitizeBeatBpm(rawBpm);
       const t = Number(loopMs);
       if (!Number.isFinite(t)) return { ...view(), ticks: [], restarted: false };
@@ -46,7 +50,11 @@ export function createMusicalClock({ beatsPerBar = BEATS_PER_BAR } = {}) {
         return { ...view(), ticks: [], restarted: true };
       }
       const before = whole(pos);
-      pos += ((t - last) * bpm) / 60000;
+      if (shape) {
+        const s = shape({ dtMs: t - last, nowMs: t, bpm, pos });
+        bpm = s.bpm;
+        pos += s.beats;
+      } else pos += ((t - last) * bpm) / 60000;
       last = t;
       const after = whole(pos);
       const ticks = [];

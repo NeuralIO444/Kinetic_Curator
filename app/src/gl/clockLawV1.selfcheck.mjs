@@ -157,19 +157,19 @@ ok('D readers: null under v0 (driverSec stands); one phase for drivers and gaits
   assert.equal(MOTION_SEC_PER_BEAT, 0.5, '120 BPM: identical to v0 at 120 BPM and 1×');
 });
 
-ok('E stamps: v1 known and (since BC2c) live and stampable; nothing newer', () => {
-  assert.equal(CLOCK_LAW_VERSION, 2);
-  assert.deepEqual([...CLOCK_LAW_VERSIONS], [0, 1, 2]);
+ok('E stamps: v1 live and stampable; v3 (BC4) known, not live; nothing newer', () => {
+  assert.equal(CLOCK_LAW_VERSION, 3); // BC4 (#2816): known, not yet live
+  assert.deepEqual([...CLOCK_LAW_VERSIONS], [0, 1, 2, 3]);
   assert.equal(LIVE_CLOCK_LAW, 2, 'v1 went live at BC2c (#2814), v2 at BC3 (#2815)');
-  assert.ok(isClockLawVersion(2) && !isClockLawVersion(3));
+  assert.ok(isClockLawVersion(3) && !isClockLawVersion(4));
   assert.ok(isStampableClockLaw(1) && !isStampableClockLaw(0));
   assert.deepEqual(clockLawStamp(0), {});
   assert.deepEqual(clockLawStamp(1), { clockLaw: 1 });
-  assert.throws(() => clockLawStamp(3), /not a known clock law/);
+  assert.throws(() => clockLawStamp(4), /not a known clock law/);
   assert.equal(checkClockLawStamp(undefined), 0);
   assert.equal(checkClockLawStamp(1), 1);
   for (const bad of [0, 3, '1', null]) assert.throws(() => checkClockLawStamp(bad), /not a stampable clock law/);
-  assert.throws(() => createFrameClock({ law: 3 }), /not a known clock law/);
+  assert.throws(() => createFrameClock({ law: 4 }), /not a known clock law/);
   const rec = createPerformanceRecorder({ clockLaw: 0 });
   rec.onInput({ seed: 1 });
   rec.onOutput({});

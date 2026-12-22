@@ -8,13 +8,17 @@
 // law whose meaning is still growing, so the door refuses a present stamp until LIVE_CLOCK_LAW reaches it.
 
 /** The newest clock law this build knows. 0 = today's clocks (BC1); 1 = the beat-reading movers (BC2); 2 = v1 with
- *  the kineme library periods snapped to note values (BC3 #2815). */
-export const CLOCK_LAW_VERSION = 2;
-export const CLOCK_LAW_VERSIONS = Object.freeze([0, 1, 2]);
+ *  the kineme library periods snapped to note values (BC3 #2815); 3 = v2 with tempo authority (BC4 #2816): a tap
+ *  bends the beat into phase over one beat and the QUEEN's tempo glides (gl/tempoAuthority.mjs). v3 is KNOWN but, as
+ *  v1 was in BC2a, not LIVE and not STAMPABLE until the loop feeds it. */
+export const CLOCK_LAW_VERSION = 3;
+export const CLOCK_LAW_VERSIONS = Object.freeze([0, 1, 2, 3]);
 /** The law the stage runs: 2 since BC3 (#2815). v0 and v1 stay frozen reference paths for their takes (C6). */
 export const LIVE_CLOCK_LAW = 2;
 /** The first law whose kineme periods are note values. */
 export const NOTE_PERIOD_LAW = 2;
+/** The first law with tempo authority (BC4 #2816). */
+export const TEMPO_LAW = 3;
 /** Does this law play the note-value periods? Absent (a still, an export, a live frame naming none) = the live law. */
 export function usesNotePeriods(law) {
   return (law === undefined || law === null ? LIVE_CLOCK_LAW : law) >= NOTE_PERIOD_LAW;
