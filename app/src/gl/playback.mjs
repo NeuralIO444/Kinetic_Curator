@@ -21,6 +21,18 @@ import { sanitizeWorld } from '../data/world.js'; // #2104: a take's recorded wo
 import { checkRouteRecord, routesAt } from './routeRecord.mjs';
 import { checkGestureRecord, frozenAt } from './gestureRecord.mjs';
 import { emit, Events } from '../composition/eventBus.js';
+import { COLOR_MODES } from '../engine/colorMode.mjs'; // #2868: the set-level colour override
+import { MIX_DEFAULT, sanitizeMixSeconds } from './paletteMix.mjs'; // #2868: the timeline MIX's range
+
+/** #2868 — the play timeline's MIX until someone sets one: 2 s (Matt, 2026-12-22). */
+export const PLAYBACK_MIX_DEFAULT = MIX_DEFAULT;
+
+/**
+ * #2868 — the play timeline's own settings, for every take played on it (never saved with a take):
+ *   mixSeconds  the one MIX its transitions run at (0–8 s, as the MIX control; the motion law's floor still binds)
+ *   colorMode   null = each take plays its own stamped mode; 'FADE' | 'WASH' | 'INJECT' = that one for all of them
+ */
+const timeline = { mixSeconds: PLAYBACK_MIX_DEFAULT, colorMode: null };
 
 /** The scene-defining fields of a recorded input that the loop's store view takes from the take while it plays. */
 export const SCENE_KEYS = Object.freeze([
@@ -65,6 +77,37 @@ const notify = () => {
     }
   }
 };
+
+/** #2868 — set the play timeline's MIX (seconds). A glide under way keeps its length; the next one takes it. */
+export function setPlaybackMix(seconds) {
+  timeline.mixSeconds = sanitizeMixSeconds(seconds);
+  notify();
+  return timeline.mixSeconds;
+}
+
+/** #2868 — one colour mode for the whole play timeline, or null to let each take play its own. */
+export function setPlaybackColorMode(mode) {
+  timeline.colorMode = COLOR_MODES.includes(mode) ? mode : null;
+  notify();
+  return timeline.colorMode;
+}
+
+/** #2868 — { mixSeconds, colorMode }: the play timeline's settings. */
+export const getPlaybackTimeline = () => ({ ...timeline });
+
+/**
+ * A recorded frame as the timeline plays it: under the take's own laws, its glides at the timeline's MIX when the take
+ * was recorded for that (`sleight`, #2868), and the state wave that goes with the timeline's colour mode. The recorded
+ * frame is never touched.
+ */
+function asPlayed(frame, a) {
+  const out = { ...frame, motionLaw: a.motionLaw, drawLaw: a.drawLaw, garden: a.garden }; // TL1.2, DO1, GD1
+  if (frame.sleight !== 1) return out;
+  out.playbackMorph = { mixSeconds: timeline.mixSeconds };
+  if (timeline.colorMode === 'WASH') out.stateWave = true;
+  else if (timeline.colorMode !== null) delete out.stateWave;
+  return out;
+}
 
 /** Load a take and start from frame 0. Returns false for anything that is not a valid performance. */
 export function startPlayback(perf) {
@@ -170,7 +213,9 @@ export function isPlaybackActive() {
 
 /** { frame, total, ended, perf } or null. */
 export function getPlayback() {
-  return active ? { frame: active.index, total: active.frames.length, ended: active.ended, perf: active.perf } : null;
+  if (!active) return null;
+  const { index, frames, ended, perf } = active;
+  return { frame: index, total: frames.length, ended, perf, onTimeline: frames[0].sleight === 1 }; // #2868
 }
 
 /** Jump to a frame: a fresh resolver replays up to it on the next resolve (no presenting). */
@@ -200,9 +245,7 @@ export function playbackStep(liveInput) {
   let rewind = false;
   if (a.pendingSeek !== null) {
     rewind = true;
-    catchUp = a.frames
-      .slice(0, a.pendingSeek)
-      .map((f) => ({ ...f, motionLaw: a.motionLaw, drawLaw: a.drawLaw, garden: a.garden })); // TL1.2: under the take's law
+    catchUp = a.frames.slice(0, a.pendingSeek).map((f) => asPlayed(f, a)); // under the take's laws
     a.pendingSeek = null;
   }
   const held = !!(liveInput && liveInput.slowRender); // the loop's own pause / shed: hold the cursor and the picture
@@ -222,7 +265,7 @@ export function playbackStep(liveInput) {
   // frame (a landing mid-take replays exactly); an older stamped take's frames carry none,
   // so the stamp fills in. The recorded frame object is never mutated.
   const withWorld = base.world !== undefined ? base : { ...base, world: a.world };
-  const input = { ...withWorld, motionLaw: a.motionLaw, drawLaw: a.drawLaw, garden: a.garden }; // GD1: and its garden // teamLab TL1.2 (#2733): the take's law, per frame
+  const input = asPlayed(withWorld, a);
   if (!held) {
     if (a.index < a.frames.length - 1) {
       a.index += 1;
@@ -250,7 +293,10 @@ export function overlayScene(state) {
   // teamLab TL5.2 (#2747) — the take's colour mode and motion law, not today's: a stamped WASH take washes on replay even
   // while the live setting is FADE (and an unstamped take plays FADE), and a v0 take washes Euclidean (liveLoop reads
   // both for the tint machines).
-  out.colorMode = active.colorMode;
+  // #2868: a take recorded for the play timeline takes the timeline's colour mode when one is set, and its MIX.
+  const onTimeline = rec.sleight === 1;
+  out.colorMode = (onTimeline && timeline.colorMode) || active.colorMode;
+  if (onTimeline) out.paletteMixSeconds = timeline.mixSeconds;
   out.motionLaw = active.motionLaw;
   out.drawLaw = active.drawLaw; // WEAVE DO3 (#2897): the contract's FLOOR follows the take's draw law, absent stamp = 0
   out.clockLaw = active.clockLaw; // Beat clock BC2c (#2814): the loop's frame clock ticks the take's law, absent stamp = v0

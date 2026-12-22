@@ -1219,6 +1219,7 @@ export function createLiveLoop(
       nowMs: loopTimeMs,
     });
     let resolved = resolver.resolveLayers({
+      sleight: 1, // #2868: the play timeline may re-time this take's glides (an older take lacks it and plays as recorded)
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
       ...culture, // Beat clock BC6 (#2818): the dish's frame stamp; gate off or an older law adds no key
       ...(worldNow ? { world: worldNow } : {}),
