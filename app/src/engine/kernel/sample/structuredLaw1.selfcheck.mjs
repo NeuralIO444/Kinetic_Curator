@@ -29,7 +29,7 @@ const place = (mode, seed, layoutLaw = 1, o = {}) => {
     caGrid,
     ...o,
   });
-  return Array.from({ length: s.n }, (_, k) => ({ x: s.x[k], y: s.y[k], t: s.t[k] }));
+  return Array.from({ length: s.n }, (_, k) => ({ x: s.x[k], y: s.y[k], t: s.t[k], size: s.uScale[k] }));
 };
 const groupBy = (list, key) => {
   const out = new Map();
@@ -64,14 +64,22 @@ for (const seed of SEEDS) {
 ok('ABACUS: beads touch in groups, with gaps between the groups');
 
 for (const seed of SEEDS) {
-  const bands = [...groupBy(place('layers', seed), (p) => p.t).values()].map((b) => b.map((p) => p.y));
-  assert.equal(bands.length, 5);
-  const tall = bands.map((ys) => Math.max(...ys) - Math.min(...ys)).sort((a, b) => a - b);
-  assert.ok(tall[4] > tall[0] * 3, `Z seed ${seed}: thick ${tall[4].toFixed(0)}, thin ${tall[0].toFixed(0)}`);
-  const ends = bands.map((ys) => [Math.min(...ys), Math.max(...ys)]).sort((a, b) => a[0] - b[0]);
-  for (let k = 1; k < 5; k++) assert.ok(ends[k][0] - ends[k - 1][1] > H * 0.04, 'an empty seam between two bands');
+  const bands = groupBy(place('layers', seed), (p) => p.t);
+  assert.equal(bands.size, 5);
+  const rows = [...bands.values()].map((b) => ({
+    n: b.length,
+    y: b[0].y,
+    size: b[0].size,
+    flat: b.every((p) => p.y === b[0].y),
+  }));
+  assert.ok(
+    rows.every((r) => r.flat),
+    'each layer is one straight row',
+  );
+  rows.sort((a, b) => a.size - b.size);
+  assert.ok(rows[4].size > rows[0].size * 5 && rows[0].n > rows[4].n * 1.5, `Z seed ${seed}: thick and thin`);
 }
-ok('Z: some bands thick, some thin, with a seam between them');
+ok('Z: five straight layers, the thick ones big marks set wide, the thin ones small marks set close');
 
 {
   const angles = new Set();
