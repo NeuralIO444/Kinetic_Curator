@@ -48,6 +48,8 @@ export function TeaMatrix({
             data-pending={pending ? 'true' : undefined}
             title={typeof opt === 'string' ? undefined : opt.title}
             onClick={(e) => press(id, e.timeStamp)}
+            // a held Enter repeats the click many times a second; one press is one deal
+            onKeyDown={onDouble ? (e) => e.repeat && e.key === 'Enter' && e.preventDefault() : undefined}
           >
             {typeof opt !== 'string' && opt.glyph && (
               <span className="te-glyph" aria-hidden="true">

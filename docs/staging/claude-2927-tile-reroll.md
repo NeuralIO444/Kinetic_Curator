@@ -7,8 +7,9 @@ dials. The marks travel to the new picture over the MIX time, eased, and what th
 picture back. A single click still selects the mode.
 
 **Press the lit tile for a variation.** Matt asked for a quick way to vary a layout without leaving it. A press on the tile that is already lit
-deals another arrangement of the same layout. Only the places are dealt again: the dials, the colours, the marks and the master seed stay, and
-the marks glide over the MIX time. Every press is one undo step. A double-click on the lit tile varies it first and then re-rolls it, so that
+deals another arrangement of the same layout. The places are dealt again, and with them each mark's own size
+and turn, inside the dials. The dials, the palette, the cast and the master seed stay. In a few layouts (VEIN, FLOW) a mark's colour follows its
+place, so some marks change colour. Every press is one undo step. A double-click on the lit tile varies it first and then re-rolls it, so that
 one takes two.
 
 GRID, PHI, RAD, ORBIT, FLOW, BRUSH and STREAM used to ignore a new arrangement. ORBIT, FLOW, BRUSH and STREAM drew from a named hash channel
@@ -16,6 +17,9 @@ that skips the seed offset. GRID, PHI and RAD had nothing to deal: a seed now de
 RAD's ring count and twist.
 
 MORE is exempt: there each press opens or closes it.
+
+**Still to do before merge.** A press on the lit tile lands at once. To glide there like the double-click does, `gl/liveResolve.mjs` must count the
+seed offsets as part of the picture it glides from. The Garden lane holds that file until #2846 closes, so that edit waits.
 
 **What each mode rolls.** Every mode gets a new COUNT, from 120 to 420. On top of that:
 

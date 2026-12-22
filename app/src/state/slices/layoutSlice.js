@@ -1524,9 +1524,9 @@ export const createLayoutSlice = (set) => ({
     }),
 
   /**
-   * #2927 — a press on the layout tile that is already lit: another arrangement of the same layout. Only where the marks stand is dealt
-   * again (the spatial and noise streams, #305). The master seed, every dial, the colours and the cast stay, and the marks glide over the
-   * MIX time. A scene made under an older layout law takes the current one, as loadStubMode does.
+   * #2927 — a press on the layout tile that is already lit: another arrangement of the same layout. The spatial and noise streams are dealt
+   * again (#305): where the marks stand, and each mark's own size and turn inside the dials. The master seed, every dial, the palette and
+   * the cast stay. A scene made under an older layout law takes the current one, as loadStubMode does.
    */
   varyLayout: () =>
     set((state) => {

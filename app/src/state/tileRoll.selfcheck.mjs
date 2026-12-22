@@ -134,6 +134,12 @@ assert.ok(
 const tiles = readFileSync(new URL('../panels/layout/CompositionTiles.jsx', import.meta.url), 'utf8');
 assert.match(tiles, /id === mode && !pendingId \? emit\(Events\.LAYOUT_VARY\)/, 'a press on the lit tile varies it');
 assert.match(tiles, /onDouble=\{\(id\) => \(id === MORE_ID \? setMoreOpen/, 'MORE opens and closes on every press');
+const matrix = readFileSync(new URL('../panels/build/te/TeaMatrix.jsx', import.meta.url), 'utf8');
+assert.match(
+  matrix,
+  /onKeyDown=\{onDouble \? \(e\) => e\.repeat && e\.key === 'Enter' && e\.preventDefault\(\)/,
+  'a held Enter deals once',
+);
 ok('two quick presses on one tile are a double, and MORE is exempt');
 
 // The glide, through the real resolver: no mark jumps on the frame of the roll, and it eases in and out over the MIX time.
