@@ -10,13 +10,16 @@
 /** The newest clock law this build knows. 0 = today's clocks (BC1); 1 = the beat-reading movers (BC2); 2 = v1 with
  *  the kineme library periods snapped to note values (BC3 #2815); 3 = v2 with tempo authority (BC4 #2816): a tap
  *  bends the beat into phase over one beat and the QUEEN's tempo glides (gl/tempoAuthority.mjs); 4 = v3 with the CULTURE
- *  dish on the loop clock (BC6 #2818): its inputs ride the resolver input (engine/cultureClock.mjs). */
-export const CLOCK_LAW_VERSION = 4;
+ *  dish on the loop clock (BC6 #2818): its inputs ride the resolver input (engine/cultureClock.mjs); 5 = v4 with kineme
+ *  phase origins in double on the CPU (BC7 #2819, gl/kinemePhase.mjs): KNOWN, not LIVE, until the GPU reads them. */
+export const CLOCK_LAW_VERSION = 5;
 export const CLOCK_LAW_VERSIONS = Object.freeze(Array.from({ length: CLOCK_LAW_VERSION + 1 }, (_, v) => v));
 /** The law the stage runs: 4 since BC6 (#2818). v0 to v3 stay frozen reference paths for their takes (C6). */
 export const LIVE_CLOCK_LAW = 4;
 /** The first law that runs the CULTURE dish on the loop clock (BC6 #2818). */
 export const CULTURE_LOOP_LAW = 4;
+/** The first law whose GPU kinemes read a CPU phase origin instead of the raw float32 seconds (BC7 #2819). */
+export const KINEME_PHASE_LAW = 5;
 /** The first law whose kineme periods are note values. */
 export const NOTE_PERIOD_LAW = 2;
 /** The first law with tempo authority (BC4 #2816). */
