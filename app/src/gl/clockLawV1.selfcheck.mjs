@@ -157,27 +157,28 @@ ok('D readers: null under v0 (driverSec stands); one phase for drivers and gaits
   assert.equal(MOTION_SEC_PER_BEAT, 0.5, '120 BPM: identical to v0 at 120 BPM and 1×');
 });
 
-ok('E stamps: v1 live and stampable; v3 live (BC4); nothing newer', () => {
-  assert.equal(CLOCK_LAW_VERSION, 3);
-  assert.deepEqual([...CLOCK_LAW_VERSIONS], [0, 1, 2, 3]);
-  assert.equal(LIVE_CLOCK_LAW, 3, 'v1 went live at BC2c (#2814), v2 at BC3 (#2815), v3 at BC4 (#2816)');
-  assert.ok(isClockLawVersion(3) && !isClockLawVersion(4));
+ok('E stamps: v1 on are stampable up to the live law; nothing newer', () => {
+  assert.equal(CLOCK_LAW_VERSION, 4);
+  assert.deepEqual([...CLOCK_LAW_VERSIONS], [0, 1, 2, 3, 4]);
+  assert.equal(LIVE_CLOCK_LAW, 4, 'v1 live at BC2c (#2814), v2 at BC3 (#2815), v3 at BC4 (#2816), v4 at BC6 (#2818)');
+  assert.ok(isClockLawVersion(3) && !isClockLawVersion(CLOCK_LAW_VERSION + 1));
   assert.ok(isStampableClockLaw(1) && !isStampableClockLaw(0));
   assert.deepEqual(clockLawStamp(0), {});
   assert.deepEqual(clockLawStamp(1), { clockLaw: 1 });
-  assert.throws(() => clockLawStamp(4), /not a known clock law/);
+  assert.throws(() => clockLawStamp(CLOCK_LAW_VERSION + 1), /not a known clock law/);
   assert.equal(checkClockLawStamp(undefined), 0);
   assert.equal(checkClockLawStamp(1), 1);
-  for (const bad of [0, 4, '1', null]) assert.throws(() => checkClockLawStamp(bad), /not a stampable clock law/);
-  assert.throws(() => createFrameClock({ law: 4 }), /not a known clock law/);
+  for (const bad of [0, CLOCK_LAW_VERSION + 1, '1', null])
+    assert.throws(() => checkClockLawStamp(bad), /not a stampable clock law/);
+  assert.throws(() => createFrameClock({ law: CLOCK_LAW_VERSION + 1 }), /not a known clock law/);
   const rec = createPerformanceRecorder({ clockLaw: 0 });
   rec.onInput({ seed: 1 });
   rec.onOutput({});
   const take = rec.finish();
   assert.ok(!('clockLaw' in take));
-  assert.throws(() => checkPerformance({ ...take, clockLaw: 4 }), /not a stampable clock law/);
+  assert.throws(() => checkPerformance({ ...take, clockLaw: CLOCK_LAW_VERSION + 1 }), /not a stampable clock law/);
   const proj = serializeProject({});
-  assert.equal(parseProject({ ...proj, clockLaw: 4 }).ok, false);
+  assert.equal(parseProject({ ...proj, clockLaw: CLOCK_LAW_VERSION + 1 }).ok, false);
 });
 
 ok('F wiring: the resolver hands the v1 counts to the CPU drivers, the gait break-up and the gait stage', () => {

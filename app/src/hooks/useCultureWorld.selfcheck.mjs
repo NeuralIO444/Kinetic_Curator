@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { runCultureShell } from './useCultureWorld.js';
 import { standingCultureWorld, setStandingCultureWorld, createCultureWorld } from '../engine/cultureWorld.mjs';
 import { useStore } from '../state/store.js';
+import { CULTURE_LOOP_LAW } from '../engine/clockLaw.mjs';
 
 let checks = 0;
 const ok = (name) => {
@@ -21,7 +22,8 @@ const ok = (name) => {
 };
 /** A fake frame host: records requests and cancels; `frame(t)` runs the pending callback at time t. */
 function host() {
-  const h = { requests: 0, cancels: [], pending: null, id: 0, worlds: [] };
+  // the rAF feed is the path of the laws before BC6 (#2818); the loop-clock path is pinned in engine/cultureClock.selfcheck.mjs
+  const h = { requests: 0, cancels: [], pending: null, id: 0, worlds: [], law: CULTURE_LOOP_LAW - 1 };
   h.requestAnimationFrame = (f) => {
     h.requests++;
     h.pending = f;

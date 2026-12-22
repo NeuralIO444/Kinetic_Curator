@@ -96,6 +96,8 @@ import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { motionBeatsOf } from '../engine/clockLaw.mjs';
 import { createFrameClock, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
+import { standingCultureWorld } from '../engine/cultureWorld.mjs'; // Beat clock BC6 (#2818)
+import { feedCultureFrame } from '../engine/cultureClock.mjs'; // Beat clock BC6 (#2818)
 import { seasonInput } from '../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750)
 import { stillnessInput } from '../engine/stillnessInput.mjs'; // teamLab TL8.2 (#2756)
 import { gateWeaveOffset } from './gateWeave.mjs';
@@ -1204,8 +1206,15 @@ export function createLiveLoop(
     // on — deals exactly once.
     if (s.castOn === true && !castWasOn) castDealCount += 1;
     castWasOn = s.castOn === true;
+    // Beat clock BC6 (#2818): the dish eats the loop's delta (0 while held); its stamp rides the input below.
+    const culture = feedCultureFrame(standingCultureWorld(), {
+      dtSec,
+      held: frozenOf(s) || !s.running,
+      nowMs: loopTimeMs,
+    });
     let resolved = resolver.resolveLayers({
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
+      ...culture, // Beat clock BC6 (#2818): the dish's frame stamp; gate off or an older law adds no key
       ...(worldNow ? { world: worldNow } : {}),
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
       ...(dishFieldStamp

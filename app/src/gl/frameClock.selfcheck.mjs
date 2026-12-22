@@ -150,7 +150,7 @@ ok(
   () => {
     assert.deepEqual(clockLawStamp(0), {});
     assert.equal(checkClockLawStamp(undefined), 0);
-    for (const bad of [0, '0', null, 4]) assert.throws(() => checkClockLawStamp(bad), /not a stampable clock law/);
+    for (const bad of [0, '0', null, 5]) assert.throws(() => checkClockLawStamp(bad), /not a stampable clock law/);
     const r = createPerformanceRecorder({ clockLaw: 0 });
     r.onInput({ seed: 1 });
     r.onOutput({});
@@ -161,7 +161,7 @@ ok(
     const proj = JSON.parse(JSON.stringify(serializeProject({ seed: 1, layoutParams: {}, paletteId: 'bone' })));
     const { clockLaw: _c, ...v0proj } = proj;
     assert.equal(parseProject(v0proj).ok, true, 'an unstamped project loads (and plays live on the current law)');
-    assert.equal(parseProject({ ...proj, clockLaw: 4 }).ok, false, 'a newer build\u2019s law is refused by name');
+    assert.equal(parseProject({ ...proj, clockLaw: 5 }).ok, false, 'a newer build\u2019s law is refused by name');
   },
 );
 

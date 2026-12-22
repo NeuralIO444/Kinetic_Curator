@@ -157,11 +157,11 @@ ok('E laws: 0–2 are untouched by taps and glides; 3 with no tempo input is 2',
   }
 });
 
-ok('F stamps: law 3 is live, and a take carries it', () => {
-  assert.equal(CLOCK_LAW_VERSION, 3);
+ok('F stamps: law 3 is stampable, and a take of today carries the live law', () => {
+  assert.ok(CLOCK_LAW_VERSION >= 3 && LIVE_CLOCK_LAW >= TEMPO_LAW);
   assert.equal(TEMPO_LAW, 3);
-  assert.equal(LIVE_CLOCK_LAW, 3);
-  assert.deepEqual(clockLawStamp(), { clockLaw: 3 });
+  assert.deepEqual(clockLawStamp(3), { clockLaw: 3 });
+  assert.deepEqual(clockLawStamp(), { clockLaw: LIVE_CLOCK_LAW });
   assert.equal(checkClockLawStamp(3), 3);
 });
 
