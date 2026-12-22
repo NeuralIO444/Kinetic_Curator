@@ -112,6 +112,7 @@
       "layoutParams.fieldMapChannel",
       "layoutParams.fieldMapField",
       "layoutParams.flowFade",
+      "layoutParams.gaussianSigma",
       "layoutParams.gravityWells",
       "layoutParams.groundLean",
       "layoutParams.groundNudge",
@@ -306,6 +307,7 @@
       "build.rift",
       "build.math",
       "build.divergence",
+      "build.spread",
       "build.mirror",
       "build.symmetry",
       "build.bleed",
@@ -533,7 +535,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 105
+        "controls": 106
       },
       {
         "id": "play",
@@ -1950,6 +1952,19 @@
         "channelKind": "bus",
         "reads": [
           "layoutParams.phylloDivergence"
+        ],
+        "source": "panels/layout/LayoutSliders.jsx"
+      },
+      {
+        "id": "build.spread",
+        "panel": "build",
+        "label": "SPREAD",
+        "kind": "dialog",
+        "does": "How far the groups spread, from tight knots to a wide nebula (gaussian mode only).",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.gaussianSigma"
         ],
         "source": "panels/layout/LayoutSliders.jsx"
       },
@@ -5949,6 +5964,19 @@
       }
     },
     {
+      "id": "build.spread",
+      "source": "panels/layout/LayoutSliders.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.gaussianSigma": {
+            "description": "the live value at layoutParams.gaussianSigma"
+          }
+        }
+      }
+    },
+    {
       "id": "build.mirror",
       "source": "panels/layout/ChipRows.jsx",
       "output": {
@@ -8318,6 +8346,9 @@
           },
           "layoutParams.flowFade": {
             "description": "the live value at layoutParams.flowFade"
+          },
+          "layoutParams.gaussianSigma": {
+            "description": "the live value at layoutParams.gaussianSigma"
           },
           "layoutParams.gravityWells": {
             "description": "the live value at layoutParams.gravityWells"
@@ -15093,6 +15124,75 @@
             "type": "number",
             "minimum": -20,
             "maximum": 20,
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.spread",
+      "panel": "build",
+      "kind": "dialog",
+      "description": "How far the groups spread, from tight knots to a wide nebula (gaussian mode only).",
+      "source": "panels/layout/LayoutSliders.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "gaussianSigma",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0.03,
+            "maximum": 0.45,
             "description": "the actuation value, in the units the control's channel emits"
           }
         },

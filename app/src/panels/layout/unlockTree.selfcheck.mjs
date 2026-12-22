@@ -261,6 +261,7 @@ ok('catalogue-from-code: the pinned set of lock reasons across the gating source
     'SNAP',
     'WEATHER',
     'DIVERGENCE',
+    'SPREAD', // #2930
     'GLASS',
     'PLATE',
     'WASH',

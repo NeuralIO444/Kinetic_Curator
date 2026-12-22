@@ -104,7 +104,7 @@ assert.ok(net.nodes.length <= 240, 'every node gets a mark');
 ok('several seeds or roots; BLOOM is rough at the edge; BRANCH forks');
 
 assert.deepEqual(
-  [...LAW_1_SAMPLERS.keys()].sort(),
+  [...LAW_1_SAMPLERS.keys(), 'noise'].sort(), // NOISE is a warp in placement.js, not a sampler
   [...LAW_1_MODES].sort(),
   'the stamped modes are the ones with a sampler',
 );

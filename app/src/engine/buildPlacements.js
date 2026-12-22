@@ -509,6 +509,7 @@ export function buildPlacements({
     streamlineSteps: layoutParams.streamlineSteps,
     streamlineStep: layoutParams.streamlineStep,
     layoutLaw: layoutParams.layoutLaw,
+    gaussianSigma: layoutParams.gaussianSigma,
     displacement: layoutParams.displacement,
     noiseFreq: layoutParams.noiseFreq,
     noiseSpeed: layoutParams.noiseSpeed,

@@ -1317,6 +1317,19 @@ export const UI_CONTROLS_3 = Object.freeze([
       source: 'panels/layout/LayoutSliders.jsx',
     },
   ),
+  ctl(
+    'build.spread',
+    'build',
+    'SPREAD',
+    'dialog',
+    'How far the groups spread, from tight knots to a wide nebula (gaussian mode only).',
+    {
+      channel: lp('gaussianSigma'),
+      range: rng(0.03, 0.45, 0.01),
+      reads: R('layoutParams.gaussianSigma'),
+      source: 'panels/layout/LayoutSliders.jsx',
+    },
+  ),
   ctl('build.mirror', 'build', 'Mirror', 'segmented', 'Mirrors the layout across an axis.', {
     channel: lp('mirror'),
     options: MIRROR_STATES,
