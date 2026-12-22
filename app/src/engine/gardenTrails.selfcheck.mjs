@@ -9,6 +9,9 @@
 //   G replay   same inputs, same output; a snapshot restores the lines; a rewind empties them.
 //   H dial     where the TRAILS dial already holds a mark's line, the garden adds none.
 import assert from 'node:assert/strict';
+import { createLiveResolver } from '../gl/liveResolve.mjs';
+import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
+import { readFileSync } from 'node:fs';
 import {
   GARDEN_MOVING,
   GARDEN_TRAIL_PARAMS,
@@ -173,6 +176,67 @@ ok('H dial: a line the TRAILS dial already holds is not doubled', () => {
   stage.apply([e]);
   assert.equal(e.trails.filter((l) => l.key === 'a').length, 1);
   assert.equal(e.trails[0], dial);
+});
+
+const liveInput = (mb) => ({
+  layers: [{ id: 'lyr-a', name: 'A', visible: true, layerBlendMode: 'normal', layerOpacity: 1 }],
+  activeLayerId: 'lyr-a',
+  layerSnapshots: {},
+  seed: 1234,
+  paletteId: 'bone',
+  paletteOverrides: null,
+  userPalettes: [],
+  layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'scatter', count: 24, lifeDrift: 0, kinemeBreath: 0, kinemeDrift: 0 },
+  caGrid: null,
+  enabledAssets: null,
+  assetWeightOverrides: {},
+  customAssets: [],
+  quality: 'balanced',
+  lockedParams: {},
+  batchPaused: false,
+  focusSwap: false,
+  loopTimeMs: mb * 500,
+  dtSec: 1 / 60,
+  perfClampOverride: null,
+  perfTier1: false,
+  assetThin: false,
+  slowRender: false,
+  scaleMul: 1,
+  alphaBoost: 0,
+  effectiveScale: [0.5, 1.5],
+  effectiveAlpha: [20, 100],
+  phraseWrapGen: 0,
+  attractor: null,
+  mixSeconds: 2,
+  beatMs: 500,
+  lifecycle: true,
+  frameClock: { law: 1, beatPos: mb, motionBeats: mb, bpm: 120, rateStep: 1 },
+});
+// Wired (2026-12-21, garden law 6): the resolver tags and trails moving marks only at law 6+; law 5 has neither.
+ok('wired: law 6 trails and tags bloom, law 5 does not', () => {
+  const run = (garden) => {
+    const r = createLiveResolver({ garden });
+    let lines = 0;
+    let bloom = 0;
+    let xy = [];
+    for (let f = 0; f < 120; f++) {
+      const res = r.resolveLayers(liveInput(6 + f / 30));
+      const e = (Array.isArray(res) ? res : res.layers)[0];
+      lines += (e.trails || []).length;
+      bloom += e.items.filter((it) => it.gardenBloom > 0).length;
+      xy.push(JSON.stringify(e.items.map((it) => [it.x, it.y])));
+    }
+    return { lines, bloom, xy };
+  };
+  const a = run(6);
+  const b = run(5);
+  assert.deepEqual(a.xy, b.xy, 'trails and tags move nothing');
+  assert.equal(b.lines, 0);
+  assert.equal(b.bloom, 0);
+  assert.ok(a.bloom > 0, 'moving marks are tagged at law 6');
+  assert.ok(a.lines > 0, 'and leave lines');
+  const lr = readFileSync(new URL('../gl/liveResolve.mjs', import.meta.url), 'utf8');
+  assert.ok(lr.indexOf('gardenTrails.apply(out);') > lr.indexOf('trailStage.end();'), "after the TRAILS dial's lines");
 });
 
 console.log(`gardenTrails.selfcheck: ok (${n} checks)`);

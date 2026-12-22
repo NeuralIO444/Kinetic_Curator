@@ -42,8 +42,11 @@ widen that.
 1. Imports, after the `applyGarden` import:
 
 ```js
-import { createGardenTrailStage, tagGardenMotion } from '../engine/gardenTrails.mjs'; // GARDEN GD6 (#2842)
-import { TRAILS_GARDEN_LAW } from '../engine/garden.js';
+import {
+  createGardenTrailStage,
+  tagGardenMotion,
+} from "../engine/gardenTrails.mjs"; // GARDEN GD6 (#2842)
+import { TRAILS_GARDEN_LAW } from "../engine/garden.js";
 ```
 
 2. After `const trailStage = createTrailStage();`:
@@ -56,7 +59,11 @@ const gardenTrails = createGardenTrailStage({ law: TRAILS_GARDEN_LAW }); // GARD
 
 ```js
 const gardenTrailsUp = input.gardenShed?.trails !== true; // GD8 sheds these two
-gardenTrails.begin({ t: gardenBeats, gardenLaw: frameGarden, trails: gardenTrailsUp });
+gardenTrails.begin({
+  t: gardenBeats,
+  gardenLaw: frameGarden,
+  trails: gardenTrailsUp,
+});
 ```
 
 4. Replace `items = applyGarden(items, { … });` with:
@@ -112,3 +119,14 @@ cover `liveLoop.mjs`.
 
 Wire the hook; then per-mark bloom in the renderer; GD8 sheds bloom, then trails. Constructs get no line (their pieces
 share one key, as with the TRAILS dial), and whether their pieces keep the bloom tag is unchecked.
+
+## Wired (2026-12-21)
+
+The hook above is in, under the per-slice grant for `liveResolve.mjs`.
+
+- **Law.** `TRAILS_GARDEN_LAW = 6`, and the live garden law is now 6 (`garden.selfcheck` F re-pinned).
+- **Resolver.** `liveResolve` splits the `applyGarden` call so it can tag motion (`gardenOscillate.selfcheck` H follows the new line).
+  `gardenTrails.apply(out)` runs after the TRAILS dial's lines.
+- **Snapshot.** It carries an OPTIONAL `gardenTrails` key.
+- **Not yet.** `input.gardenShed` is still unsent; it waits for GD8's liveLoop line. Bloom tags are not drawn yet; that waits for the per-mark glow slice.
+- **Proof.** `gardenTrails.selfcheck` adds a wired check: at law 6 marks get lines and bloom tags and their positions don't change; at law 5 there are neither.
