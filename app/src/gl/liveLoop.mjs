@@ -2837,7 +2837,11 @@ export function createLiveLoop(
         lastModRms = 0;
         restBreath();
         live.dropAccum(); // no feedback-trail history: the frame is a function of (scene, count)
-        live.dropScanography(); // the slit-scan's ring is the same kind of history: SLIT-SCAN kept showing rows of the scene before
+        // The slit-scan's ring is the same kind of history: its rows kept showing the scene before. The loop lets go of it too,
+        // or a frozen still would present the picture that was just deleted.
+        live.dropScanography();
+        scanoObj = null;
+        scanoActive = false;
         // #2950/#2957 — a transition under way (palette dissolve, WASH or INJECT tint, item morph) is stamped on the clock this
         // rewinds. Left behind, it sat before its own start and held the outgoing picture for as long as stills kept
         // rewinding. It begins again at 0, so a still stays a function of (scene, count); a settled one stays settled.

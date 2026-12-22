@@ -158,4 +158,11 @@ ok('E the still stamps every transition again before it rewinds, and the settle 
   assert.ok(src.includes('window.__kcSettle = () => restampTransitions(() => -3600000);'));
 });
 
+ok('F the still drops the slit-scan ring as it drops the ACCUM trails, and the loop lets go of it', () => {
+  const src = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');
+  const hook = src.slice(src.indexOf('window.__kcStill = '), src.indexOf('stillRun = { left: frames'));
+  assert.match(hook, /live\.dropAccum\(\)/);
+  assert.match(hook, /live\.dropScanography\(\);\s+scanoObj = null;\s+scanoActive = false;/);
+});
+
 console.log(`stillTransitions.selfcheck: ${n} checks passed`);

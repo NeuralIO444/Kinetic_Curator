@@ -21,7 +21,7 @@ So after a palette change most rows still showed the old palette for up to 18 fr
 
 **The other half of #2957 is not here.** `stillBakeWait` also failed with a field of 0,0,0. That one is a bug in the app, not in the hook: SLIT SCAN shows no
 background, and the suite's random boot roll sometimes deals it. It has its own PR, `claude/2957-slit-scan-ground`, which closes #2957. The suite now
-prints the loop's state, the picture, the Look and any page error when it fails, so the next cause names itself.
+prints the loop's state, the picture, the Look and any page error when its settle check fails, so the next cause names itself.
 
 **Audit of the suites that call `__kcStill` (#2950).**
 
