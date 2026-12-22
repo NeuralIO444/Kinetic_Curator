@@ -42,42 +42,49 @@ widen that.
 1. Imports, after the `applyGarden` import:
 
 ```js
-import { createGardenTrailStage, tagGardenMotion } from '../engine/gardenTrails.mjs'; // GARDEN GD6 (#2842)
-import { TRAILS_GARDEN_LAW } from '../engine/garden.js';
+import {
+  createGardenTrailStage,
+  tagGardenMotion,
+} from "../engine/gardenTrails.mjs"; // GARDEN GD6 (#2842)
+import { TRAILS_GARDEN_LAW } from "../engine/garden.js";
 ```
 
 2. After `const trailStage = createTrailStage();`:
 
 ```js
-  const gardenTrails = createGardenTrailStage({ law: TRAILS_GARDEN_LAW }); // GARDEN GD6
+const gardenTrails = createGardenTrailStage({ law: TRAILS_GARDEN_LAW }); // GARDEN GD6
 ```
 
 3. After `} else if (trailStage.size) trailStage.reset();`:
 
 ```js
-    const gardenTrailsUp = input.gardenShed?.trails !== true; // GD8 sheds these two
-    gardenTrails.begin({ t: gardenBeats, gardenLaw: frameGarden, trails: gardenTrailsUp });
+const gardenTrailsUp = input.gardenShed?.trails !== true; // GD8 sheds these two
+gardenTrails.begin({
+  t: gardenBeats,
+  gardenLaw: frameGarden,
+  trails: gardenTrailsUp,
+});
 ```
 
 4. Replace `items = applyGarden(items, { … });` with:
 
 ```js
-        const gardenOpts = { /* the same object literal, unchanged */ };
-        const placed = items;
-        const posed = applyGarden(placed, gardenOpts);
-        // GARDEN GD6 (#2842): tag the moving marks (trail, bloom)
-        items = tagGardenMotion(placed, posed, {
-          ...gardenOpts,
-          trailsLaw: TRAILS_GARDEN_LAW,
-          bloom: input.gardenShed?.bloom !== true,
-          trails: gardenTrailsUp,
-        });
+const gardenOpts = {/* the same object literal, unchanged */};
+const placed = items;
+const posed = applyGarden(placed, gardenOpts);
+// GARDEN GD6 (#2842): tag the moving marks (trail, bloom)
+items = tagGardenMotion(placed, posed, {
+  ...gardenOpts,
+  trailsLaw: TRAILS_GARDEN_LAW,
+  bloom: input.gardenShed?.bloom !== true,
+  trails: gardenTrailsUp,
+});
 ```
 
 5. After the closing brace of `if (trailsOn) { … trailStage.observe … }`, before `return out;`:
 
 ```js
-    gardenTrails.apply(out); // GARDEN GD6: after the TRAILS dial's lines, which win
+gardenTrails.apply(out); // GARDEN GD6: after the TRAILS dial's lines, which win
 ```
 
 6. State:
