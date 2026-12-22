@@ -165,7 +165,6 @@ export function startTrio({
   const gate = createRoomGate(); // the Director's word: how big a move may be, and when to rest
   let glide = null; // the move easing in now: { pairs, cancel }
   const homes = new Map(); // key -> { home, mine }: where the artist left a stage control he has moved, and where he put it
-  const past = new Map(); // key -> the last such entry that ended, in case an undo brings his value back
   let lastStage = null; // the stage control he moved last
   let room = null; // the Director's last word, for what his library hears
   let last = null; // his last landed move, for the one-tap undo: { op, delta, why, bar }
@@ -315,7 +314,6 @@ export function startTrio({
       return () => {
         ownWrite(() => setParam(key, value));
         homes.delete(key);
-        past.delete(key);
       };
     }
     if (delta.op === 'spectrum') {
@@ -502,13 +500,7 @@ export function startTrio({
   };
   /** Forget a home the stage has moved on from: a roll, a preset, an undo or a hand put the control somewhere else. */
   const keepHomes = (params) => {
-    for (const [key, h] of homes) {
-      if (params[key] === h.mine) continue;
-      homes.delete(key);
-      past.set(key, h);
-    }
-    // an undo can bring back a value he put there: it is still his, so its home is too
-    for (const [key, h] of past) if (!homes.has(key) && params[key] === h.mine) homes.set(key, h);
+    for (const [key, h] of homes) if (params[key] !== h.mine) homes.delete(key);
   };
   /**
    * Persona plan step 5: once every 16 bars his library may move one BUILD or colour control. The entry comes first; the
@@ -578,10 +570,6 @@ export function startTrio({
     }
     const op = value === p.op.value ? p.op : { ...p.op, value };
     const delta = { op: 'param', before: { key, value: before }, after: { key, value } };
-    if (value === home) {
-      homes.delete(key);
-      past.set(key, { home, mine: before });
-    } else homes.set(key, { home, mine: value });
     last = { op, delta, why: p.why ?? whyFor(op), bar: landBar };
     lastStage = key;
     const way = wayTo(c, before, value);
@@ -592,7 +580,11 @@ export function startTrio({
       step(t) {
         const now = readParams();
         if (!now || now.locked[key]) return false; // locked while it moved: it stops where it is
-        ownWrite(() => setParam(key, t >= 1 ? value : alongWay(c, before, way, easeInOut(t))));
+        const v = t >= 1 ? value : alongWay(c, before, way, easeInOut(t));
+        ownWrite(() => setParam(key, v));
+        // kept step by step, so a move that is cut short still knows where home is
+        if (v === home) homes.delete(key);
+        else homes.set(key, { home, mine: v });
         return true;
       },
     });
@@ -824,7 +816,6 @@ export function startTrio({
       } else owns(p.key);
       // the artist moving a stage control he had moved: it is theirs now, and it counts as a revert
       // (a double-tap reset hands it back to him, which is no complaint)
-      past.delete(p.key);
       if (homes.delete(p.key) && p.reset !== true) conductor.revert(bar);
       // stage 2: the artist moving a marks dial Davis set undoes his move — it is theirs now, and it counts as a revert
       const k = SPECTRUM_KEY_OF[p.key];
@@ -858,7 +849,6 @@ export function startTrio({
       conductor.reset();
       mineMarks.clear();
       homes.clear();
-      past.clear();
       lastStage = null;
       fromLoad = true;
       publish();
@@ -966,7 +956,6 @@ export function startTrio({
       pending = null;
       mineMarks.clear();
       homes.clear();
-      past.clear();
       lastStage = null;
       conductor.reset();
       fromLoad = false;

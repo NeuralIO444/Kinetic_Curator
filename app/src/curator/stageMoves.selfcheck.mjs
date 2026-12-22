@@ -2,6 +2,7 @@
 // Persona plan step 5 — DAVIS moves BUILD and colour controls: his library picks, the doorway limits, he never wanders.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { FLAGSHIP_VOICES } from '../data/voices.js';
 import { useStore } from '../state/store.js';
 import { emit, on, Events } from '../composition/eventBus.js';
 import { startTrio, getTrioView } from './trioLive.js';
@@ -138,7 +139,7 @@ function rig({ tier = 't4', seed = 11 } = {}) {
     getBpm: () => 120,
     getSeed: () => seed,
     getEntries: (context, turn) => entriesForRoom(SHELF, 'davis', context, STAGE_TAGS, turn),
-    getParams: () => ({ params: st.params, locked: st.locked }),
+    getParams: () => (ctl.mixing ? null : { params: st.params, locked: st.locked }),
     setParam: (key, value) => {
       writes.push([key, value]);
       st.params = { ...st.params, [key]: value };
@@ -266,20 +267,23 @@ ok('C6 a model that keeps asking for more stops at his range, one notch from hom
   assert.equal(leash(c, 0.9, 0.9), 0.9);
   assert.equal(leash(stageControl('hueRotate'), 0, 200), 330, 'the short way round, one notch');
 });
-ok('C7 an undo that brings his value back does not make it the artist’s home', () => {
+ok('C7 a move cut short half way still knows where home is', () => {
   const r = rig();
   for (const c of STAGE_CONTROLS) if (c.key !== 'crooked') r.st.locked[c.key] = true;
-  r.to(12);
-  const his = r.st.params.crooked;
-  assert.ok(his > 0);
-  let b = 12;
-  while (r.st.params.crooked !== 0 && b < 200) r.to(++b);
-  assert.equal(r.st.params.crooked, 0, 'home again');
-  r.st.params = { ...r.st.params, crooked: his }; // Cmd-Z on an older edit
-  while (++b < 600) {
+  r.to(12, () => r.tick(8)); // eight steps in, then a voice crossfade takes the stage and is cancelled
+  const half = r.st.params.crooked;
+  assert.ok(half > 0 && half < r.out[0].op.value);
+  r.ctl.mixing = true;
+  r.finish();
+  r.ctl.mixing = false;
+  assert.equal(r.st.params.crooked, half);
+  const seen = new Set();
+  for (let b = 13; b < 600; b++) {
     r.to(b);
+    seen.add(r.st.params.crooked);
     assert.ok(r.st.params.crooked <= stageControl('crooked').notch + 1e-9);
   }
+  assert.ok(seen.has(0), 'he went home');
   r.done();
 });
 ok('C8 his write keeps the artist’s chosen voice, and an artist’s write still lets go of it', () => {
@@ -290,6 +294,16 @@ ok('C8 his write keeps the artist’s chosen voice, and an artist’s write stil
   assert.equal(useStore.getState().activeVoiceId, 'v1');
   setLayoutParam('crooked', 0.1);
   assert.equal(useStore.getState().activeVoiceId, null);
+  // the lit chip answers a tap when his move has taken the stage away from the voice, and only then
+  const { id } = FLAGSHIP_VOICES[0];
+  useStore.getState().loadVoice(id);
+  useStore.getState().commitVoiceMix();
+  useStore.getState().loadVoice(id);
+  assert.equal(useStore.getState().voiceMix, null);
+  const at = useStore.getState().layoutParams.crooked;
+  setLayoutParam('crooked', at > 0.5 ? at - 0.3 : at + 0.3, { skipUndo: true, keepVoice: true });
+  useStore.getState().loadVoice(id);
+  assert.equal(useStore.getState().voiceMix.targetVoiceId, id);
 });
 ok('D1 the app wires it: the active layer’s parameters, its locks, and no step on the artist’s undo stack', () => {
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');
