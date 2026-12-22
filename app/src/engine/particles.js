@@ -89,6 +89,7 @@ import {
 import { createScentField } from './kernel/field/scent.js';
 import { snapshotParticleSystem, restoreParticleSystem } from './particlesSnapshot.mjs'; // #1367 — state snapshot (the surface lives in its own module)
 import { registerCostTier } from '../gl/costTiers.mjs';
+import { calmPushes, calmShare, edgeRoll } from './calmFlight.mjs'; // #2925: HYPE and DEEP ease in and out
 import { lawFor } from './motionLaw.mjs'; // teamLab TL1.3 (#2734): the speed and turn ceilings come from the motion law
 
 /**
@@ -427,6 +428,7 @@ export class ParticleSystem {
     // Throws on an unknown mode — never a silent fallback.
     this._trig = resolveTrig(opts.trig);
     this._behaveEase = null;
+    this._push = null; // #2925
     this.canvasW = canvasW;
     this.canvasH = canvasH;
     // #818 — one climate. seedOffsets.noise is a domain offset applied at
@@ -1927,6 +1929,9 @@ export class ParticleSystem {
     // DIFFUSION RATE is what stays frame-rate true. Exactly 1 at
     // 60 fps, like every other dt form in this integrator.
     const dtSqrt = Math.sqrt(dtFrames);
+    // #2925 — calm flight (spread-only, like dishSession): each bird follows its push through a short lag. Off = absent.
+    const calm = layoutParams.calmFlight === true ? calmShare(dtSec) : 0;
+    this._push = calm > 0 ? calmPushes(this._push, this._cap) : null;
 
     for (let i = 0; i < numParticles; i++) {
       // #167 — dead particles (die) hold no state and integrate nothing.
@@ -1940,6 +1945,13 @@ export class ParticleSystem {
       const dampI = wetDrag
         ? Math.pow(damp, dtFrames) * Math.pow(mediumDampRetentionAt(wetDrag(X[i], Y[i])), dtFrames)
         : dampDt;
+      if (calm > 0) {
+        const push = this._push;
+        const rollX = organism ? edgeRoll(X[i], this.canvasW) : 0;
+        const rollY = organism ? edgeRoll(Y[i], this.canvasH) : 0;
+        AX[i] = push.x[i] += (AX[i] + rollX - push.x[i]) * calm;
+        AY[i] = push.y[i] += (AY[i] + rollY - push.y[i]) * calm;
+      }
       let vxi = (VX[i] + AX[i] * dtFrames) * dampI;
       let vyi = (VY[i] + AY[i] * dtFrames) * dampI;
       // #1538 — TEMPO: the thermal kick (law in dishThermal.mjs).
@@ -1968,7 +1980,7 @@ export class ParticleSystem {
       AY[i] = 0;
       if (speed > 0.04) {
         const next = T.atan2(vyi, vxi) * (180 / Math.PI);
-        if (organism) {
+        if (organism || calm > 0) {
           let dlt = next - this.rotation[i];
           while (dlt > 180) dlt -= 360;
           while (dlt < -180) dlt += 360;
