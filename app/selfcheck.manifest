@@ -717,6 +717,7 @@ node src/data/canvasPresets.led.selfcheck.mjs
 node src/data/canvasPresets.mine.selfcheck.mjs
 node src/gl/stimuliTargets.selfcheck.mjs
 node src/gl/hands.selfcheck.mjs
+node src/gl/markSeed.selfcheck.mjs
 node src/fx/efRackTile.selfcheck.mjs
 node src/components/motionGlyph.selfcheck.mjs
 node src/panels/build/trackNumeral.selfcheck.mjs

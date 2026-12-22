@@ -596,7 +596,7 @@ export function leaveMoveFor(i, seed) {
  */
 // ORDER_SETTLE, the key and its stable sort: engine/kernel/depthKey.mjs (WEAVE WV0, #2898).
 
-export function blendItems(fromItems, toItems, t, plan = null) {
+export function blendItems(fromItems, toItems, t, plan = null, ownHand = false) {
   if (t <= 0) return fromItems;
   if (t >= 1) return toItems;
   const resolved = plan || planMorph(fromItems, toItems);
@@ -664,6 +664,15 @@ export function blendItems(fromItems, toItems, t, plan = null) {
         rotation: lerpAngle(Number(f.rotation) || 0, Number(to.rotation) || 0, g),
         alpha: lerp(numOr(f.alpha, 100), numOr(to.alpha, 100), g) * moveAlpha(move, u),
       };
+      // The key swaps with the costume, and a mark's bend belongs to its key: it lets go of the bend around the swap.
+      // Only under mark law 1 (gl/markSeed.mjs): a take from before it resolves to the items it always did.
+      // A morph that interrupts another starts from marks still letting go: they take hold again along the way.
+      if (ownHand) {
+        const left = (f.loose || 0) * (1 - u);
+        const swap = f.key !== to.key && u > 0 && u < 1 ? Math.sin(Math.PI * u) ** 2 : 0;
+        delete o.loose;
+        if (left > 0 || swap > 0) o.loose = Math.max(left, swap);
+      }
       if (move === MOVE_SMEAR) {
         // Stretch along the travel direction, peaking mid-window — the
         // velocitySmear carrier (QUAD_VS stretches a_inst2.zw; toInstance

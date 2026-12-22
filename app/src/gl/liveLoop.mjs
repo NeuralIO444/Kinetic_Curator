@@ -94,6 +94,8 @@ import { createPhraseClock } from '../data/kinemePhrases.js'; // #2118: kineme p
 import { createBreakTrigger } from '../engine/motionCore/breakTrigger.js'; // #2116: the assemble trigger fold
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
+import { LIVE_MARK_LAW } from './markSeed.mjs';
+import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
 import { motionBeatsOf } from '../engine/clockLaw.mjs';
 import { createFrameClock, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
 import { standingCultureWorld } from '../engine/cultureWorld.mjs'; // Beat clock BC6 (#2818)
@@ -269,6 +271,7 @@ export function createLiveLoop(
   let breathRotSmoothed = 0;
   // Spine E: loop-clock slider springs (exp damp)
   const smoothedLayoutParams = {};
+  const dialWeight = createDialWeight();
   /** The audio envelopes and the breath, back to rest: a new GPU session, or a test still (#2976). */
   function restBreath() {
     resetBallistics(ballisticsState);
@@ -741,15 +744,26 @@ export function createLiveLoop(
     const focusSwap = lastActiveLayerId !== null && s.activeLayerId !== lastActiveLayerId;
     if (focusSwap) {
       for (const k of Object.keys(smoothedLayoutParams)) delete smoothedLayoutParams[k];
+      dialWeight.clear();
     }
 
+    const riding = s.markLaw === undefined && s.running !== false;
     // Spine E: Sliders: current → target exp damp on the loop clock.
     // Float count; fade spawn/death. Round only when the gesture ends.
     if (s.motionSmoothing !== false) {
       const lambdaScale = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1.0;
       const sliderDampFactor = 1 - Math.exp(-14 * lambdaScale * dtSec);
       for (const [k, val] of Object.entries(rawParams)) {
-        if (typeof val === 'number') {
+        if (typeof val === 'number' && s.markLaw !== 0 && WEIGHTED_DIALS.includes(k)) {
+          // the dial travels with weight (gl/dialWeight.mjs); a played take already holds the drawn value, and a paused
+          // stage holds the ride where it stood until the choice changes, then shows the choice
+          smoothedLayoutParams[k] = riding
+            ? dialWeight.step(k, val, dtSec * lambdaScale)
+            : s.markLaw === undefined
+              ? dialWeight.still(k, val)
+              : val;
+          layoutParams[k] = smoothedLayoutParams[k];
+        } else if (typeof val === 'number') {
           const cur = smoothedLayoutParams[k];
           if (typeof cur !== 'number') {
             smoothedLayoutParams[k] = val;
@@ -779,6 +793,22 @@ export function createLiveLoop(
       for (const [k, val] of Object.entries(rawParams)) {
         smoothedLayoutParams[k] = val;
       }
+    }
+
+    // Size is weight: the big marks ride the same dial slower. Absent once both have settled.
+    let crookedLate = s.crookedLate; // a played take's own
+    const drawnCrooked = Number(layoutParams.crooked) || 0;
+    if (riding && s.motionSmoothing !== false) {
+      const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
+      const late = dialWeight.step('crooked:big', Number(rawParams.crooked) || 0, dtSec * pace, WEIGHT_SPEED_BIG);
+      crookedLate = late === drawnCrooked ? undefined : late;
+    } else if (s.markLaw === undefined && s.motionSmoothing !== false) {
+      const late = dialWeight.still('crooked:big', Number(rawParams.crooked) || 0);
+      crookedLate = late === drawnCrooked ? undefined : late;
+    } else if (s.running !== false) {
+      // a take, or smoothing off, moved the picture: when the hand is back, the dials ride on from what is on stage
+      for (const k of WEIGHTED_DIALS) dialWeight.hold(k, Number(layoutParams[k]) || 0);
+      dialWeight.hold('crooked:big', crookedLate ?? drawnCrooked);
     }
 
     // Spine C (#389): Advance life clock and audio ballistics on the GL loop clock
@@ -1222,6 +1252,8 @@ export function createLiveLoop(
     });
     let resolved = resolver.resolveLayers({
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
+      ...(crookedLate !== undefined ? { crookedLate } : {}), // only while the big marks are still on their way
+      markLaw: s.markLaw ?? LIVE_MARK_LAW, // recorded, so the take is drawn under the law it was painted under
       ...culture, // Beat clock BC6 (#2818): the dish's frame stamp; gate off or an older law adds no key
       ...(worldNow ? { world: worldNow } : {}),
       ...(s.stageClear > 0 ? { stageClear: s.stageClear } : {}), // LOIS's cut: recorded, so a take replays it; the resolver ignores it
@@ -1638,7 +1670,9 @@ export function createLiveLoop(
       window.__kcContractCreatures = { creatureTiles, creatureParts };
     }
 
+    contract.markLaw = s.markLaw ?? LIVE_MARK_LAW; // a played take names its own
     contract.hands = { crooked: Number(layoutParams.crooked) || 0, open: Number(layoutParams.open) || 0 };
+    if (crookedLate !== undefined) contract.hands.crookedLate = crookedLate;
     // #1482 P3 — spectrum marks: only while a dial is up and the governor has not made its first cut. Off leaves the key
     // absent, so the frame is exactly what it was. The texture bytes are the live spectrum (gl/spectrumLive), packed once.
     const spectrumMarks = spectrumMarksFor(
@@ -1929,6 +1963,12 @@ export function createLiveLoop(
       // #1490 — the feedback warp amount for this frame (0 = off; see buildFrame's read).
       feedbackWarp,
       paused: !s.running,
+      // what the weighted dials were drawn at, for a still made while paused
+      weighted: {
+        crooked: drawnCrooked,
+        squash: Number(layoutParams.squash) || 0,
+        'crooked:big': crookedLate ?? drawnCrooked,
+      },
       // #278 — the pixel dissolve now backs only manual voice-MIX
       // scrubbing (dragging the MIX control by hand). Auto chip-triggered
       // transitions (mode/behave/palette/asset-set) morph at the item
@@ -2238,6 +2278,7 @@ export function createLiveLoop(
     const preBallistics = { ...ballisticsState };
     const preSmoothedKeys = new Set(Object.keys(smoothedLayoutParams));
     const preSmoothed = { ...smoothedLayoutParams };
+    const preWeight = dialWeight.save();
     const rollBackLifeClocks = () => {
       loopLifeT = preLoopLifeT;
       breathScaleSmoothed = preBreathScale;
@@ -2246,6 +2287,7 @@ export function createLiveLoop(
       Object.assign(ballisticsState, preBallistics);
       for (const k of Object.keys(smoothedLayoutParams)) if (!preSmoothedKeys.has(k)) delete smoothedLayoutParams[k];
       Object.assign(smoothedLayoutParams, preSmoothed);
+      dialWeight.restore(preWeight);
     };
 
     try {
@@ -2314,6 +2356,7 @@ export function createLiveLoop(
           return;
         }
         if (!pausedStillDue(sig, now)) return; // #2638: one still per change, once it settles
+        for (const [k, v] of Object.entries(frame.weighted)) dialWeight.shown(k, v); // play goes on from what is shown
         // Paused AND frozen with ACCUM on, the frozen branch would
         // present the buffer's pre-change texture — the recall could
         // never show. Ask A2's reseed law for the one render + step

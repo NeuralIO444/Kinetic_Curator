@@ -194,6 +194,8 @@ function toInstance(item, layerId, itemBlend, deformShed = false) {
     zTier: Number(item.zTier) || 0,
     key: String(item.key ?? ''),
     seedOffset: Number(item.seedOffset) || 0,
+    // a mark halfway through becoming another one lets go of its bend (gl/markSeed.mjs markWord); absent at rest
+    ...(r3(item.loose || 0) > 0 ? { loose: r3(item.loose) } : {}),
     // #1410 — petri dish B1 impact deform: [axisX, axisY, amount], the
     // world-space squash QUAD_VS applies (area-preserving). The key rides
     // only on a body that is actually dented or wobbling, and never when

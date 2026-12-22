@@ -2540,7 +2540,7 @@ export function createLiveResolver({
         if (raw >= 1) {
           morphState.delete(e.id);
         } else {
-          shown = blendItems(tr.fromItems, e.items, morphEase(Math.max(0, raw)), tr.plan);
+          shown = blendItems(tr.fromItems, e.items, morphEase(Math.max(0, raw)), tr.plan, input.markLaw >= 1);
         }
       }
       // #2006 slice 3 — the review channel below starts its settle from
@@ -2648,7 +2648,7 @@ export function createLiveResolver({
               });
             }
           }
-          e.items = blendItems(st.fromItems, target, eased, st.plan);
+          e.items = blendItems(st.fromItems, target, eased, st.plan, input.markLaw >= 1);
         }
       }
     } else if (reviewMorphState.size || reviewMorphPlayed.size || reviewMorphPrev.size) {

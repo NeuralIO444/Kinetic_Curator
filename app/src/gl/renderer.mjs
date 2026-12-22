@@ -84,6 +84,7 @@ import {
   cellUvWindow,
   stripFramesFor,
 } from '../data/cellKinemes.js'; // #1431 KINEME C
+import { LIVE_MARK_LAW, markSeed, markWord } from './markSeed.mjs';
 import { NOTE_PERIOD_LAW } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
 import { isStrokeOnlyInkAsset } from '../data/inkPaint.js'; // #2104 Q2: the paint-structure predicate — line work takes the ink
 import { kinemePhase, KINEME_KINDS, KINEME_TABLE_MAX } from '../data/kinemes.js'; // #1433 R2: per-region phase = the house seed hash of (asset id, region id); #2116: the scatter kind
@@ -343,6 +344,7 @@ export const RENDERER_PROGRAMS = [
       'u_kinemeTime',
       'u_break',
       'u_hands',
+      'u_handsLate',
       'u_spec',
       'u_specA',
       'u_specN',
@@ -1156,6 +1158,9 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
       buf[o + 27] = 0;
       buf[o + 28] = 0;
     }
+    // The fourth material float is spare in every body: it carries the mark's own number (gl/markSeed.mjs), only when the
+    // frame asks for it. 0 = the shader hashes the position, as it always did.
+    if (cellFrame && cellFrame.ownSeeds) buf[o + 28] = markWord(it);
     // Phase 2 S4: the engraving block (engine/engraveBody.mjs). Absent
     // (the common case) the sixteen floats stay zero — exactly the old
     // tail — because the buffer is zero-initialised and nothing writes.
@@ -1556,6 +1561,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     return filmOn ? srgb2lin3(sun.color) : sun.color;
   };
   let hands = { crooked: 0, open: 0 };
+  let ownSeeds = true; // mark law 1 (gl/markSeed.mjs); a take recorded before it draws under law 0
   let kinemeTable = null; // #781: the frame's kineme table (null = nothing moves)
   let kinemeTime = 0;
   let kinemeBreak = null; // #2116: the contract's assemble trigger stamps [tOut, tIn] (null = no trigger live)
@@ -2034,6 +2040,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       lazy.brk = !!kinemeBreak;
     }
     gl.uniform2f(U(quadProg, 'u_hands'), hands.crooked || 0, hands.open || 0);
+    gl.uniform1f(U(quadProg, 'u_handsLate'), hands.crookedLate ?? (hands.crooked || 0));
     gl.uniform1i(U(quadProg, 'u_atlas'), bindTex(0, atlasTex));
     // #1482 P3: off uploads nothing and sends zeros, so the shader's branch never enters (byte-identical frame).
     uploadSpectrum();
@@ -2175,6 +2182,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       const mx = (it.scaleX < 0 ? -1 : 1) * (cell.u1 < cell.u0 ? -1 : 1);
       const my = (it.scaleY < 0 ? -1 : 1) * (cell.v1 < cell.v0 ? -1 : 1);
       const base = verts.length / MESH_STRIDE;
+      const own = ownSeeds ? markSeed(it) : 0;
       for (let v = 0; v < m.pos.length; v += 2) {
         verts.push(
           m.pos[v],
@@ -2190,7 +2198,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
           it.x,
           it.y,
           it.rotation,
-          index,
+          own + index,
           co,
           si,
           mx,
@@ -2304,6 +2312,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       ...(noteCells ? { noteCells } : {}),
       regions: regionAnim,
       kinemes: kinemeTable,
+      ...(ownSeeds ? { ownSeeds } : {}),
       // #2104 step 4 — the standing world's boil rides the frame clock only while a world
       // stands, so a world-less frame's cellFrame is exactly the pre-world shape.
       ...(worldBoilFps > 0 ? { boilFps: worldBoilFps } : {}),
@@ -2519,6 +2528,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     selectFilmProgs(); // #2794: FILM-off frames draw with the lean composite + resolve
     bridge.film = filmOn ? 1 : 0; // template/builtin FX read it as u_film
     hands = contract.hands || { crooked: 0, open: 0 };
+    ownSeeds = (contract.markLaw ?? LIVE_MARK_LAW) !== 0;
     spec = contract.spectrum || null; // #1482 P3
     specUploaded = false;
     squash = contract.squash || 0; // #594 PR3
