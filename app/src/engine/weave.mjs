@@ -189,9 +189,14 @@ export function weaveShifts(items, o) {
 }
 
 // ── the order ───────────────────────────────────────────────────────────────────────────────────────────────────
+const COPY_OR_PIECE = /(?:-mxmy|-mx|-my)?(?:#.*)?$/;
+/** The placed mark an item came from: a mirror copy and a construct's pieces name their original. */
+const groupOf = (it) => (it && typeof it.key === 'string' ? it.key.replace(COPY_OR_PIECE, '') : null);
+
 /**
  * The items in weave order: each one's key is its home (its band, and its place inside it) plus its shift. The SAME
- * array when nothing is off home. An item seated after a higher band (Life's copies, a moth) keeps that seat.
+ * array when nothing is off home. A mirror copy (W3) and a construct's pieces cross as one with their original: a run of them
+ * shares one key, so the stable sort never seats another mark between them. An item seated after a higher band (Life's copies, a moth) keeps that seat.
  * @param shiftOf (item, index) → bands off home
  */
 export function weaveOrder(items, shiftOf, ctx = {}) {
@@ -215,16 +220,23 @@ export function weaveOrder(items, shiftOf, ctx = {}) {
     size[top]++;
   }
   const at = new Array(BANDS.length).fill(0);
-  return sortByDepthKey(
-    items.map((o, i) => {
-      const r = seat[i];
-      const home = r + (at[r]++ + 0.5) / size[r];
-      if (shifts[i] === 0 || own[i] !== r || (r !== MARKS && r !== HEROES)) return { o, k: home };
+  const keyed = new Array(n);
+  for (let i = 0; i < n;) {
+    const r = seat[i];
+    const group = groupOf(items[i]);
+    let end = i + 1;
+    while (group !== null && end < n && seat[end] === r && own[end] === own[i] && groupOf(items[end]) === group) end++;
+    const home = r + (at[r] + (end - i) / 2) / size[r];
+    at[r] += end - i;
+    let k = home;
+    if (shifts[i] !== 0 && own[i] === r && (r === MARKS || r === HEROES)) {
       // one band up or down, never into LEAD, never under FLOOR (their keys lie strictly outside [MARKS, LEAD])
       const w = Math.min(1, Math.abs(shifts[i]));
-      return { o, k: Math.min(LEAD, Math.max(MARKS, depthKey(home, home + Math.sign(shifts[i]), w))) };
-    }),
-  );
+      k = Math.min(LEAD, Math.max(MARKS, depthKey(home, home + Math.sign(shifts[i]), w)));
+    }
+    for (; i < end; i++) keyed[i] = { o: items[i], k };
+  }
+  return sortByDepthKey(keyed);
 }
 
 // ── TASTE ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -286,6 +298,8 @@ export function createWeave() {
         const last = taps && taps.accents.length ? taps.accents[taps.accents.length - 1] : null;
         const pushing = !!last && last.kind === 'hit' && taps.now - last.beat <= HIT_HOLD_BEATS;
         start = { phrase, beats: pushing ? ACCENT_BAR_BEATS : 0 };
+        // a layer that sat the last phrase out (or is gone) starts afresh, so its record is not kept
+        layers = Object.fromEntries(Object.entries(layers).filter(([, l]) => l.phrase === phrase - 1));
       }
       const d = shed.at === null || t < shed.at ? 0 : (t - shed.at) / WEAVE_SHED_BEATS;
       shed = { p: clamp01(shed.p + (off ? d : -d)), at: t };

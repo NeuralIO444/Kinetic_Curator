@@ -180,18 +180,23 @@ ok('D textile: at the height one strand stands over the other; mirror copies kee
   assert.ok(mean(up) - mean(down) > MARKS.length * 0.35, `parted by ${mean(up) - mean(down)} places`);
   const mirrored = MARKS.flatMap((it) => [it, { ...it, key: `${it.key}-mx`, x: W - it.x }]);
   for (let into = 0; into < PHRASE_BEATS; into += 0.5) {
-    const o = order(mirrored, at(into));
-    let apart = 0;
-    for (const it of MARKS) {
-      const a = o.findIndex((x) => x.key === it.key);
-      const b = o.findIndex((x) => x.key === `${it.key}-mx`);
-      apart = Math.max(apart, Math.abs(a - b));
-    }
-    // they cross together (one slot, one shift); others may slide between the pair on the way, not at the height
-    assert.ok(
-      apart <= (into === 8 ? 2 : mirrored.length / 5),
-      `a copy stays by its original (${apart} apart at ${into})`,
-    );
+    const o = order(mirrored, at(into)).map((x) => x.key);
+    for (const it of MARKS)
+      assert.equal(o[o.indexOf(it.key) + 1], `${it.key}-mx`, `W3: a copy paints right after its original (at ${into})`);
+  }
+  // a construct's pieces, and its mirrored twin's, cross as one mark: nothing paints between a head and its torso
+  const PARTS = ['head', 'torso', 'legs'];
+  const pieces = mirrored.flatMap((it, i) =>
+    i % 6 < 2 ? PARTS.map((part) => ({ ...it, key: `${it.key}#${part}` })) : [it],
+  );
+  const whole = mirrored.findIndex((_, i) => i % 6 === 0);
+  for (let into = 0; into < PHRASE_BEATS; into += 0.5) {
+    const sh = weaveShifts(mirrored, at(into));
+    const by = new Map(mirrored.map((it, i) => [it.key, sh ? sh[i] : 0]));
+    const o = weaveOrder(pieces, (x) => by.get(x.key.split('#')[0])).map((x) => x.key);
+    const k = mirrored[whole].key;
+    const want = [k, `${k}-mx`].flatMap((key) => PARTS.map((part) => `${key}#${part}`));
+    assert.deepEqual(o.slice(o.indexOf(want[0]), o.indexOf(want[0]) + want.length), want, `pieces together at ${into}`);
   }
 });
 
@@ -290,6 +295,17 @@ ok('G stage: a pushing room starts a bar late; the shed slides home; the snapsho
   b.restoreState(JSON.parse(JSON.stringify(a.snapshotState())));
   assert.deepEqual(run(a, t0 + 5, t0 + 30), run(b, t0 + 5, t0 + 30));
   assert.equal(createWeave().snapshotState(), null);
+  // a layer that has gone is not carried past the phrase after it
+  const g = createWeave();
+  for (const [phrase, key] of [
+    [4, 'gone'],
+    [5, 'here'],
+    [6, 'here'],
+  ]) {
+    g.frame({ t: phrase * PHRASE_BEATS });
+    g.shifts(key, MARKS, at(0));
+  }
+  assert.deepEqual(Object.keys(g.snapshotState().layers), ['here']);
   // the DEV readout names the strands off home, the damp and the shed
   const r = createWeave();
   run(r, t0 - 1, t0 + 8);
@@ -367,6 +383,13 @@ ok('H live: law 9 crosses the strands and moves nothing else; law 8, draw law 0,
   still(run({ garden: 9 }, { overlapMode: 'overprint' }), 'overprint');
   still(run({ garden: 9 }, {}, { gardenShed: gardenShedInput(2) }), 'shed');
   assert.deepEqual(keys(run({ garden: 9 }, {}, {}, 15.5)), keys(run({ garden: 8 }, {}, {}, 15.5)), 'home again');
+  // W3 on the real stage: every copy right after its original, all the way through the pass
+  for (const into of [2.5, 4, 8, 11]) {
+    const l = keys(run({ garden: 9 }, { mirror: 'x' }, {}, into));
+    const pairs = l.filter((k) => k && k.endsWith('-mx'));
+    assert.ok(pairs.length > 0, 'the stage is mirrored');
+    for (const k of pairs) assert.equal(l[l.indexOf(k) - 1], k.slice(0, -3), `mirrored at ${into}`);
+  }
   // bands on the real stage
   const ranks = nine.map((it) => BANDS.indexOf(bandOf(it)));
   assert.ok(ranks.every((r) => r >= 0));
