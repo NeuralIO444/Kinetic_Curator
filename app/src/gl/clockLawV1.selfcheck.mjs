@@ -158,9 +158,13 @@ ok('D readers: null under v0 (driverSec stands); one phase for drivers and gaits
 });
 
 ok('E stamps: v1 on are stampable up to the live law; nothing newer', () => {
-  assert.equal(CLOCK_LAW_VERSION, 5);
-  assert.deepEqual([...CLOCK_LAW_VERSIONS], [0, 1, 2, 3, 4, 5]);
-  assert.equal(LIVE_CLOCK_LAW, 5, 'v1 BC2c (#2814), v2 BC3 (#2815), v3 BC4 (#2816), v4 BC6 (#2818), v5 BC7 (#2819)');
+  assert.equal(CLOCK_LAW_VERSION, 6);
+  assert.deepEqual([...CLOCK_LAW_VERSIONS], [0, 1, 2, 3, 4, 5, 6]);
+  assert.equal(
+    LIVE_CLOCK_LAW,
+    6,
+    'v1 BC2c, v2 BC3 (#2815), v3 BC4 (#2816), v4 BC6 (#2818), v5 BC7 (#2819), v6 BC5 (#2817)',
+  );
   assert.ok(isClockLawVersion(3) && !isClockLawVersion(CLOCK_LAW_VERSION + 1));
   assert.ok(isStampableClockLaw(1) && !isStampableClockLaw(0));
   assert.deepEqual(clockLawStamp(0), {});

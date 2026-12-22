@@ -210,7 +210,11 @@ const movedCount = (xs, ys) => xs.filter((it, k) => !Object.is(it.x, ys[k].x) ||
 {
   const lr = readFileSync(new URL('./liveResolve.mjs', import.meta.url), 'utf8');
   assert.equal((lr.match(/createDishSession\(/g) || []).length, 1, 'one dish session per resolver');
-  assert.equal((lr.match(/armDish\(/g) || []).length, 1, 'armed once per resolve');
+  assert.equal(
+    (lr.match(/armDish\(/g) || []).length,
+    1,
+    'armed at one call site (once per swarm step, Beat clock BC5 #2817)',
+  );
   assert.equal((lr.match(/enrolDishBody\(/g) || []).length, 1, 'enrolled at one call site');
   const pj = readFileSync(new URL('../engine/particles.js', import.meta.url), 'utf8');
   assert.equal((pj.match(/runDishContacts\(/g) || []).length, 1, 'particles.js takes one call site');
