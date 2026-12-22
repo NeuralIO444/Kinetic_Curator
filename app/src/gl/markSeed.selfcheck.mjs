@@ -69,7 +69,7 @@ ok('A4 the shaders read it, fall back to the position under law 0, and turn the 
 ok('A5 live runs law 1 and records it; a take from before the law plays under law 0', () => {
   assert.equal(LIVE_MARK_LAW, 1);
   const loop = src('./liveLoop.mjs');
-  assert.ok(loop.includes('markLaw: LIVE_MARK_LAW,'));
+  assert.ok(loop.includes('markLaw: s.markLaw ?? LIVE_MARK_LAW,'));
   assert.ok(loop.includes('contract.markLaw = s.markLaw ?? LIVE_MARK_LAW;'));
   assert.ok(src('./playback.mjs').includes('out.markLaw = rec.markLaw === undefined ? 0 : rec.markLaw;'));
   assert.equal(overlayScene({ seed: 1 }).markLaw, undefined, 'live: the live law');
@@ -156,7 +156,7 @@ ok('A6 in a morph the hand lets go before the mark becomes another one, and take
   let swaps = 0;
   let last = null;
   for (let t = 0.002; t < 1; t += 0.002) {
-    const now = blendItems(from, to, t, plan);
+    const now = blendItems(from, to, t, plan, true);
     if (last)
       now.forEach((it, i) => {
         if (it.key === last[i].key) return;
@@ -166,10 +166,16 @@ ok('A6 in a morph the hand lets go before the mark becomes another one, and take
     last = now;
   }
   assert.equal(swaps, 8);
+  assert.ok(
+    blendItems(from, to, 0.5, plan).every((it) => !('loose' in it)),
+    'an old take resolves to the items it had',
+  );
   const same = blendItems(
     from,
-    from.map((f) => ({ ...f, x: f.x + 50 })),
+    from.map((f) => ({ ...f, x: f.x + 5 })),
     0.5,
+    null,
+    true,
   );
   assert.ok(
     same.every((it) => it.loose === undefined),

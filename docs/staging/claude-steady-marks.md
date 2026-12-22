@@ -13,7 +13,7 @@ Branch `claude/steady-marks`, off main. No issue: Matt asked for it on 2026-12-2
 - `gl/dialWeight.mjs`: CROOKED and SQUASH ease out, go about 9% past, and settle. There is no wind-up on the artist's own tap.
 - CROOKED reaches big marks later than small ones ("size is weight").
 
-- When a layout change turns one mark into another halfway through its travel, its bend relaxes first and the new one grows in (`loose` on the item).
+- When a layout change turns one mark into another halfway through its travel, its bend relaxes first and the new one grows in (`loose` on the item, only under mark law 1).
 - A paused stage holds the dial's ride until the next frame that is shown. When a take stops, the dials ride on from what the take left on stage.
 
 ## Old takes
