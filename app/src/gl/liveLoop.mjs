@@ -101,7 +101,7 @@ import { stillnessInput } from '../engine/stillnessInput.mjs'; // teamLab TL8.2 
 import { gateWeaveOffset } from './gateWeave.mjs';
 import { createPaletteMix } from './paletteMix.mjs'; // #278: VJ MIX crossfade state machine
 import { createTintWash, applyWash, paletteIdentity } from './tintWash.mjs'; // #624: WASH tint adoption state machine
-import { stampGrazers } from './grazerGround.mjs'; // #2951
+import { grazersOnGround } from './grazerGround.mjs'; // #2951
 import { createTintInject, applyInject } from './tintInject.mjs'; // #625: INJECT field-first propagation
 import { bakeLiveAtlas, comboKey } from './liveAtlas.mjs';
 import { buildSceneContract } from './sceneContract.js';
@@ -1521,10 +1521,10 @@ export function createLiveLoop(
         bgCss = cultureBackgroundHex(bgCss, cultureBackgroundShift(couplingBg.meanLevel, couplingBg.coupling));
       }
     }
-    // #2951 — the grazers erase to the background this frame shows. Here, on the picture's side of the resolver: a take
-    // records and hashes what it always did, and played over another background it erases to that one.
-    stampGrazers(resolved, bgCss);
     lastResolved = resolved;
+    // #2951 — the grazers erase to the background this frame shows. On copies, after the resolver and the tints: a take records
+    // and hashes what it always did, and played over another background it erases to that one.
+    resolved = grazersOnGround(resolved, bgCss);
     // TL4.2 (#2743) — the TRAILS lines, read AFTER WASH/INJECT/FADE so a line carries its mark's current ink. Out of band, like the
     // field body's density: they ride the payload, never the contract or the take hash. Null (no key) when TRAILS is off.
     const trailData = trailInstances(resolved);

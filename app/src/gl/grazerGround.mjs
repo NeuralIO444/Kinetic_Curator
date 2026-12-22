@@ -5,18 +5,22 @@
 // another colour, and there the grazers mowed discs of the wrong one. The loop owns the background, so it re-stamps here.
 
 /**
- * Paint every grazing item in the shown background, in place (the frame's own items, like applyWash).
+ * The frame's layers with every grazing item in the shown background. The layers and items are copied, never written: the
+ * resolver keeps its last items for morphs and snapshots, and a colour written there would reach the take's hashes.
  * @param resolved the resolver's layers
  * @param ground   the shown background, or null when it is transparent: nothing to match, so the palette stamp stands
+ * @returns the same array when nothing grazes
  */
-export function stampGrazers(resolved, ground) {
-  if (!ground || !Array.isArray(resolved)) return;
-  for (const layer of resolved) {
-    if (!layer || !Array.isArray(layer.items)) continue;
-    for (const it of layer.items)
-      if (it && it.graze === true) {
-        it.color = ground;
-        it.accent = ground;
-      }
-  }
+export function grazersOnGround(resolved, ground) {
+  if (!ground || !Array.isArray(resolved)) return resolved;
+  const grazes = (layer) => !!layer && Array.isArray(layer.items) && layer.items.some((it) => it && it.graze === true);
+  if (!resolved.some(grazes)) return resolved;
+  return resolved.map((layer) =>
+    grazes(layer)
+      ? {
+          ...layer,
+          items: layer.items.map((it) => (it && it.graze === true ? { ...it, color: ground, accent: ground } : it)),
+        }
+      : layer,
+  );
 }

@@ -2,7 +2,7 @@
 // Left: the palette stamp (before #2951). Right: stamped in the background shown, as the live loop does now.
 import { writeFileSync } from "node:fs";
 import { createLiveResolver } from "../../app/src/gl/liveResolve.mjs";
-import { stampGrazers } from "../../app/src/gl/grazerGround.mjs";
+import { grazersOnGround } from "../../app/src/gl/grazerGround.mjs";
 import { buildSceneContract } from "../../app/src/gl/sceneContract.js";
 import {
   DEFAULT_LAYOUT_PARAMS,
@@ -64,7 +64,6 @@ function frames(ground) {
       mixSeconds: 0,
       beatMs: 500,
     });
-    stampGrazers(layers, ground);
     if (f % 4 !== 3) continue;
     const doc = {
       seed: SEED,
@@ -74,7 +73,9 @@ function frames(ground) {
     out.push(
       buildSceneContract({
         doc,
-        resolvedLayers: JSON.parse(JSON.stringify(layers)),
+        resolvedLayers: JSON.parse(
+          JSON.stringify(grazersOnGround(layers, ground)),
+        ),
         caps: null,
         accum: null,
       }),

@@ -19,7 +19,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { ParticleSystem } from './particles.js';
 import { createLiveResolver } from '../gl/liveResolve.mjs';
-import { stampGrazers } from '../gl/grazerGround.mjs';
+import { grazersOnGround } from '../gl/grazerGround.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { resolvePalette } from '../data/palettes.js';
 
@@ -333,26 +333,27 @@ ok('grazers stamp the background shown; transparent keeps the palette stamp; nob
   let layers = [];
   for (let f = 0; f < 4; f++) layers = r.resolveLayers({ ...input, loopTimeMs: f * 16.7 });
   r.dispose();
+  const kept = JSON.stringify(layers);
   const items = layers[0].items;
   const grazing = items.filter((it) => it.graze);
   assert.ok(grazing.length > 5 && grazing.length < items.length, `some graze (${grazing.length} of ${items.length})`);
-  const inks = () => [...new Set(grazing.flatMap((it) => [it.color, it.accent]))];
-  const others = () => items.filter((it) => !it.graze).map((it) => [it.color, it.accent]);
-  const dealt = others();
+  const inks = (l) => [...new Set(l[0].items.filter((it) => it.graze).flatMap((it) => [it.color, it.accent]))];
   const bg = resolvePalette('neon-brood').bg;
-  assert.deepEqual(inks(), [bg], 'the resolver, and so the take, deals what it always did');
-  stampGrazers(layers, null);
-  assert.deepEqual(inks(), [bg], 'transparent: nothing to match');
-  stampGrazers(layers, '#ffffff');
-  assert.deepEqual(inks(), ['#ffffff']);
-  assert.deepEqual(others(), dealt);
-  stampGrazers([{ isFx: true }, null], '#ffffff'); // layers without items are passed over
+  assert.deepEqual(inks(layers), [bg], 'the resolver, and so the take, deals what it always did');
+  assert.equal(grazersOnGround(layers, null), layers, 'transparent: nothing to match');
+  const white = grazersOnGround(layers, '#ffffff');
+  assert.deepEqual(inks(white), ['#ffffff']);
+  white[0].items.forEach((it, i) => assert.ok(it.graze || it === items[i], 'nobody else is touched'));
+  // the resolver morphs and snapshots from these very items, so a colour written on them would reach the take's hashes
+  assert.equal(JSON.stringify(layers), kept, 'the resolver\u2019s own items are not written');
+  const none = [{ isFx: true }, null, { items: [{ color: '#111111' }] }];
+  assert.equal(grazersOnGround(none, '#ffffff'), none, 'no grazer: the same array');
   // the frame stamps the very colour it clears to: after the tints and the culture's fold, before the contract
   const loop = readFileSync(new URL('../gl/liveLoop.mjs', import.meta.url), 'utf8');
   const at = [
     'let bgCss =',
     'bgCss = cultureBackgroundHex(',
-    'stampGrazers(resolved, bgCss);',
+    'resolved = grazersOnGround(resolved, bgCss);',
     'const contract = buildSceneContract(',
   ].map((x) => loop.indexOf(x));
   assert.ok(
