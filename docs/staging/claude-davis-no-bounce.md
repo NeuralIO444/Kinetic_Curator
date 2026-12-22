@@ -6,4 +6,6 @@ On a flat show DAVIS moves one of his own routes every phrase. With two good can
 
 Now a target he has just moved a route off is left alone for 32 bars (`LEFT_BARS`). He goes somewhere new, or he lets it play. The skip trace names the reason `just-left`. The bars start afresh when a take restarts the count. An artist's own routes are untouched, as before.
 
-Verified: `mindConduct.selfcheck.mjs` plays 160 flat bars; without the memory he flips, with it he never does and still answers. All curator and persona suites pass.
+The rule stands at the one door every route move comes through, so it holds for a model that speaks for him too. Models are not shown it. A project load forgets it.
+
+Verified: `mindConduct.selfcheck.mjs` plays 160 flat bars; without the memory he flips, with it he never does and still answers. `trioLive.selfcheck.mjs` walks the live wiring: recorded on landing, refused inside 32 bars, run out after, kept across a bar restart, forgotten on a load.

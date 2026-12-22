@@ -137,6 +137,42 @@ ok('one edit per phrase: one is held for the boundary, a second waits for the ne
   g.done();
 });
 
+ok(
+  'he does not go back to a target he just moved a row off, whoever speaks for him; the bars run out, and a load forgets',
+  () => {
+    const g = rig();
+    audioOn();
+    const move = (from, to) => ({ op: 'retarget', input: 'band.mids', from, to });
+    const left = () => g.trio.showBlock().left;
+    const to = () => g.st.audioRoutes.find((r) => r.by === 'davis').target;
+    g.bar(5);
+    g.request(5);
+    g.bar(8);
+    assert.deepEqual(left(), []);
+    g.request(9, move('render.glow', 'render.breath'));
+    g.bar(12);
+    assert.equal(to(), 'render.breath');
+    assert.deepEqual(left(), ['render.glow']);
+    g.request(13, move('render.breath', 'render.glow'));
+    assert.equal(g.out.dropped.at(-1).reason, 'just-left');
+    g.bar(16);
+    assert.equal(to(), 'render.breath', 'it stays where he put it');
+    g.bar(43);
+    assert.deepEqual(left(), ['render.glow'], '31 bars on');
+    g.bar(44);
+    assert.deepEqual(left(), [], '32 bars on he may');
+    g.bar(1); // REC: the bars start again
+    assert.deepEqual(left(), [], 'what had run out stays out');
+    g.request(1, move('render.breath', 'render.squash'));
+    g.bar(4);
+    g.bar(0);
+    assert.deepEqual(left(), ['render.breath'], 'and what had not is counted afresh');
+    emit(Events.PROJECT_LOADED, {});
+    assert.deepEqual(left(), []);
+    g.done();
+  },
+);
+
 ok('tier 2 does not ask for an add: no drop rows for what it may not make', () => {
   const g = rig({ tier: 't2' });
   audioOn();
