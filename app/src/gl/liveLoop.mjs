@@ -38,6 +38,7 @@ import { gaitInputStamp } from '../engine/gaitAssign.js'; // #2329: the gaits th
 import { halfLifeToKeep } from '../components/taper.js'; // #274: fade stored as half-life frames
 import {
   createLiveResolver,
+  groundInput,
   withoutStageType,
   getLastSpawnDecisions,
   getLastDishWet,
@@ -1211,6 +1212,9 @@ export function createLiveLoop(
     let resolved = resolver.resolveLayers({
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
       ...(worldNow ? { world: worldNow } : {}),
+      // #2951 — the background this frame shows when it is not the palette's own, so grazers erase to it. Recorded with
+      // the input: a take from before this names none and keeps the palette stamp.
+      ...groundInput(bgMode, worldNow),
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
       ...(dishFieldStamp
         ? {

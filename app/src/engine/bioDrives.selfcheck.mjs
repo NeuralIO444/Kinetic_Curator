@@ -13,9 +13,14 @@
  *  9. the scent field exists only for organism casts;
  * 10. capacity growth keeps leakRgb at 3 channels per agent (no RangeError,
  *     working pigment preserved).
+ * 11. grazers stamp the background the stage shows, not always the palette's (#2951).
  */
 import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { ParticleSystem } from './particles.js';
+import { createLiveResolver, groundInput } from '../gl/liveResolve.mjs';
+import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
+import { resolvePalette } from '../data/palettes.js';
 
 const PAL = { id: 'test', bg: '#000000', swatches: ['#ff0000', '#00ff00', '#0000ff'], leak: 0 };
 const LEAK_PAL = { ...PAL, leak: 0.5 };
@@ -293,6 +298,64 @@ ok('scent field exists only for organism casts', () => {
   cloud.init(10, 1000, 700, ASSETS, PAL, 42, null, { graze: 0 });
   for (let k = 0; k < 3; k++) cloud.update(clp, ASSETS, PAL, 42, k * 16.7, null);
   assert.equal(cloud._scent, null);
+});
+
+// #2951 — a grazer erases to the background the stage SHOWS. It stamped the palette's bg whatever was up, so on white BG a
+// dark palette's grazers mowed near-black discs across the page.
+ok('grazers stamp the shown background: white BG, a world\u2019s ground, else the palette\u2019s', () => {
+  const world = { ground: '#191008' };
+  assert.deepEqual(groundInput('white', null), { ground: '#ffffff' });
+  assert.deepEqual(groundInput('white', world), { ground: '#ffffff' }, 'white is the override, world or not');
+  assert.deepEqual(groundInput('palette', world), { ground: '#191008' });
+  assert.deepEqual(groundInput('palette', null), {}, 'the palette\u2019s own bg needs no key');
+  assert.deepEqual(groundInput('transparent', world), {}, 'nothing shown to match');
+  const stamped = (extra) => {
+    const r = createLiveResolver();
+    const input = {
+      layers: [{ id: 'a', name: 'A', visible: true, layerBlendMode: 'normal', layerOpacity: 1 }],
+      activeLayerId: 'a',
+      layerSnapshots: {},
+      seed: 2951,
+      paletteId: 'neon-brood',
+      paletteOverrides: null,
+      userPalettes: [],
+      layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'hype', behave: 'cruise', particleCount: 60, graze: 0.5 },
+      caGrid: null,
+      enabledAssets: null,
+      assetWeightOverrides: {},
+      customAssets: [],
+      quality: 'balanced',
+      lockedParams: {},
+      dtSec: 1 / 60,
+      scaleMul: 1,
+      alphaBoost: 0,
+      effectiveScale: [0.5, 1],
+      effectiveAlpha: [50, 100],
+      phraseWrapGen: 0,
+      attractor: null,
+      mixSeconds: 0,
+      beatMs: 500,
+      ...extra,
+    };
+    let items = [];
+    for (let f = 0; f < 4; f++) items = r.resolveLayers({ ...input, loopTimeMs: f * 16.7 })[0].items;
+    r.dispose();
+    const g = items.filter((it) => it.graze);
+    assert.ok(g.length > 5 && g.length < items.length, `some agents graze (${g.length} of ${items.length})`);
+    return { ground: new Set(g.flatMap((it) => [it.color, it.accent])), rest: items.filter((it) => !it.graze) };
+  };
+  const bg = resolvePalette('neon-brood').bg;
+  const dealt = stamped({});
+  const white = stamped(groundInput('white', null));
+  assert.deepEqual([...dealt.ground], [bg], 'no key (an older take): the palette stamp, as before');
+  assert.deepEqual([...white.ground], ['#ffffff']);
+  assert.deepEqual(
+    white.rest.map((it) => it.color),
+    dealt.rest.map((it) => it.color),
+    'nobody else changes colour',
+  );
+  const loop = readFileSync(new URL('../gl/liveLoop.mjs', import.meta.url), 'utf8');
+  assert.ok(loop.includes('...groundInput(bgMode, worldNow),'), 'the loop names the ground it shows');
 });
 
 console.log(`[selfcheck] bio-drives: ${passed} passed, ${failed} failed`);
