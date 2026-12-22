@@ -154,6 +154,7 @@ export function computeGeometrySoA(
     noiseSpeed = 0.5,
     seedOffsets = null,
     phylloDivergence = 0,
+    phylloForm = null, // #2931
     lsysDepth = 4,
     lsysAngle = 25,
     // #720 — DLA / Eden growth. growthRate/growthBranch are curator-driven
@@ -265,6 +266,7 @@ export function computeGeometrySoA(
     // #585 — sampler scalar; undefined for every other mode, and the sampler
     // treats a non-finite value as the golden angle.
     phylloDivergence,
+    phylloForm,
     // sampler scalars; ignored by every other mode.
     lsysDepth,
     lsysAngle,
@@ -546,6 +548,7 @@ export function geometrySignature(p) {
     p.streamlineStep || 0,
     p.layoutLaw || 0,
     p.gaussianSigma || 0,
+    p.phylloForm || 0, // #2931
     // Casting C3 — the keep-out zones are read in stage A (0 when CAST is off).
     castZonesKey(p.castZones),
     o.spatial || 0,
