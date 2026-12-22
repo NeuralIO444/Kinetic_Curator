@@ -1,0 +1,90 @@
+// stageLaw1.selfcheck.mjs — #2926: PHI, PHYLLO and FROND under layout law 1, each measured against law 0.
+import assert from 'node:assert/strict';
+import { computeGeometrySoA } from '../../placement.js';
+
+const W = 1000;
+const H = 700;
+const SEEDS = [7, 101, 5150, 31337];
+let checks = 0;
+const ok = (m) => {
+  checks++;
+  console.log(`  ok ${m}`);
+};
+const place = (mode, seed, layoutLaw = 1, o = {}) => {
+  const w = o.canvasW ?? W;
+  const h = o.canvasH ?? H;
+  const base = {
+    mode,
+    seed,
+    layoutLaw,
+    count: 240,
+    density: 100,
+    jitter: 0,
+    zTiers: 1,
+    bleed: false,
+    canvasW: w,
+    canvasH: h,
+  };
+  const s = computeGeometrySoA({ ...base, ...o });
+  return Array.from({ length: s.n }, (_, k) => ({ x: s.x[k], y: s.y[k], t: s.t[k] }));
+};
+/** Share of an 8 x 6 grid of the stage that holds at least one mark. */
+const filled = (pts, w = W, h = H) => {
+  const hit = pts.filter((p) => p.x >= 0 && p.x < w && p.y >= 0 && p.y < h);
+  return new Set(hit.map((p) => Math.floor((p.x / w) * 8) + 8 * Math.floor((p.y / h) * 6))).size / 48;
+};
+
+for (const [canvasW, canvasH] of [
+  [1000, 700],
+  [1600, 600],
+  [600, 1000],
+]) {
+  const o = { canvasW, canvasH };
+  const now = place('fibonacci', 7, 1, o);
+  const corner = Math.hypot(canvasW, canvasH) * 0.16;
+  for (const cx of [0, canvasW])
+    for (const cy of [0, canvasH])
+      assert.ok(
+        Math.min(...now.map((p) => Math.hypot(p.x - cx, p.y - cy))) < corner,
+        `PHI ${canvasW}x${canvasH}: a corner is bare`,
+      );
+  const [before, after] = [filled(place('fibonacci', 7, 0, o), canvasW, canvasH), filled(now, canvasW, canvasH)];
+  assert.ok(after > 0.97 && before < 0.85, `PHI ${canvasW}x${canvasH}: ${before} filled before, ${after} now`);
+  assert.ok(
+    now.every((p) => p.x >= 0 && p.x <= canvasW && p.y >= 0 && p.y <= canvasH),
+    'PHI stays on the stage',
+  );
+}
+ok('PHI: the spiral fills the stage, corners too, wide or tall, and nothing is cut off');
+
+const phi = place('fibonacci', 7);
+assert.deepEqual(place('phyllotaxis', 7, 1, { phylloDivergence: 0 }), phi, 'PHYLLO at 0 is PHI');
+assert.deepEqual(place('fibonacci', 7, 1, { phylloDivergence: 5 }), phi, 'PHI ignores the PHYLLO dial');
+assert.notDeepEqual(place('phyllotaxis', 7, 1, { phylloDivergence: 5 }), phi, 'the dial still turns PHYLLO');
+ok('PHYLLO shares the stage, and at divergence 0 it is PHI exactly');
+
+const garden = { lsysDepth: 4, lsysAngle: 25 };
+for (const seed of SEEDS) {
+  const now = place('lsystem', seed, 1, garden);
+  const [before, after] = [filled(place('lsystem', seed, 0, garden)), filled(now)];
+  assert.ok(after >= 0.5 && after > before * 1.8, `FROND seed ${seed}: ${before} filled before, ${after} now`);
+  assert.ok(
+    new Set(now.map((p) => Math.floor((p.x / W) * 4))).size >= 4,
+    `FROND seed ${seed}: every quarter has a plant`,
+  );
+}
+const off = SEEDS.flatMap((seed) => place('lsystem', seed, 1, garden)).filter(
+  (p) => p.x < 0 || p.x > W || p.y < 0 || p.y > H,
+);
+assert.ok(off.length > 0, 'FROND may grow off the stage');
+ok('FROND: several plants fill the stage, and they may grow off it');
+
+for (const mode of ['fibonacci', 'phyllotaxis', 'lsystem']) {
+  assert.deepEqual(place(mode, 7, 1, garden), place(mode, 7, 1, garden), `${mode}: same seed, same picture`);
+  for (const count of [1, 2, 5, 3000])
+    for (const p of place(mode, 7, 1, { ...garden, count }))
+      assert.ok(Number.isFinite(p.x + p.y), `${mode} at ${count}`);
+}
+assert.notDeepEqual(place('lsystem', 7, 1, garden), place('lsystem', 8, 1, garden), 'each seed plants its own garden');
+ok('deterministic per seed, and every place is a real number at any count');
+console.log(`stageLaw1.selfcheck: ${checks} checks passed`);

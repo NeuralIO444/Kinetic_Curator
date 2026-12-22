@@ -1,0 +1,24 @@
+# claude/2926-fill-stage: PHI and FROND fill the stage (#2926)
+
+Stacked on the texture family change (#2928). Merge that one first.
+
+| Mode   | Before                                           | Now                                                                                                  |
+| ------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| PHI    | a disc in the middle, corners bare               | the same golden-angle spiral stretched to the whole stage, corners included, wide or tall            |
+| PHYLLO | the same disc, with its own dial                 | the same stretch. At dial 0 it is still PHI exactly                                                  |
+| FROND  | one plant from one root, fitted inside the plate | a garden: four to six plants, each with its own rule, size and lean, and they may grow off the stage |
+
+PHYLLO is not named in the issue. It is stretched too because it is defined as PHI plus a dial.
+
+**Still to do on #2926.** SWARM's wider roam lives in `particles.js`, which is a one-writer file held by the Garden lane, so it follows
+as its own PR. This PR does not close the issue.
+
+The plant code moved from `registry.js` to `lsystem.js` so the garden can use it. Its output is unchanged for one plant.
+
+**Old work is safe.** Takes, projects and links made before this carry no law stamp and keep their look.
+
+**Checks.** `stageLaw1.selfcheck.mjs` (new, 4 checks). The layout, placement, state, data and curator suites that need no browser were
+run locally.
+
+**Capture.** `docs/captures-2926-fill-stage/sheet.png`: the left column is before, the other three are new seeds. The lower three rows
+are the same modes at COUNT 700.

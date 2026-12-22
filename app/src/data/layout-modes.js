@@ -437,6 +437,7 @@ export const LAW_1_MODES = Object.freeze([
   ...['grid', 'abacus', 'layers', 'rails', 'ca'], // #2929
   ...['stratified', 'poisson', 'noise'], // #2930
   ...['voronoi', 'truchet', 'streamline'], // #2928
+  ...['fibonacci', 'phyllotaxis', 'lsystem'], // #2926
 ]);
 
 /** The params a press or a deal lands, under the current law. A locked mode keeps the law it stands under. */
