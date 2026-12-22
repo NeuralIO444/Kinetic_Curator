@@ -67,11 +67,10 @@ ok('amber means one thing: only these files may use it, and a new one has to be 
   // value is a continuous signal sampled from a field at the project seed,
   // which is Davis's family per rule 5. The tile face and tier stay TE.)
   // (#1560 S2: RoomFaces reads Davis's token to paint his dithered face — the face IS Davis, amber's family
-  // by rule 6, the same reason the sigil component is on this list.)
+  // by rule 6.)
   assert.deepEqual(
     users,
     [
-      'components/DavisSigil.jsx',
       'panels/KernelPanel.jsx',
       'panels/directors/RoomFaces.jsx',
       'panels/stimulus/MeterHero.jsx',
