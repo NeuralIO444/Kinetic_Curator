@@ -66,8 +66,16 @@ ok('ABACUS: beads touch in groups, with gaps between the groups');
 for (const seed of SEEDS) {
   const bands = groupBy(place('layers', seed), (p) => p.t);
   assert.equal(bands.size, 5);
-  const rows = [...bands.values()].map((b) => ({ n: b.length, y: b[0].y, size: b[0].size, flat: b.every((p) => p.y === b[0].y) }));
-  assert.ok(rows.every((r) => r.flat), 'each layer is one straight row');
+  const rows = [...bands.values()].map((b) => ({
+    n: b.length,
+    y: b[0].y,
+    size: b[0].size,
+    flat: b.every((p) => p.y === b[0].y),
+  }));
+  assert.ok(
+    rows.every((r) => r.flat),
+    'each layer is one straight row',
+  );
   rows.sort((a, b) => a.size - b.size);
   assert.ok(rows[4].size > rows[0].size * 5 && rows[0].n > rows[4].n * 1.5, `Z seed ${seed}: thick and thin`);
 }

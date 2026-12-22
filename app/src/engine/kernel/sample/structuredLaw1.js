@@ -103,7 +103,7 @@ export function layersUneven(ctx) {
 
 /** RAIL: six rails at one angle per seed, each running edge to edge. */
 const RAILS = 6;
-const RAIL_ANGLES = [0, 18, 32, 58, 90, 122, 148, 162]; // degrees; 90 is the upright rail of law 0
+const RAIL_ANGLES = [18, 32, 45, 58, 90, 122, 135, 148, 162]; // degrees; 90 is the upright rail of law 0. Flat rows are Z and ABACUS
 export function railsAngled(ctx) {
   const { i, count } = ctx;
   const rails = dealt(ctx, 'rails', (deal, w, h) => {
