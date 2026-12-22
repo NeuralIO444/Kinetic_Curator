@@ -296,6 +296,7 @@ export const Events = {
   MIND_REQ: 'mind:req', // #1463: { persona, bar, seed, contextHash } a persona asks the model
   MIND_REPLY: 'mind:reply', // #1463: { persona, bar, backend, latencyMs, reply | null, error? } every answer, used or not
   TRIO_HANDBACK: 'trio:handback', // #2092 PR 3: { targets: string[], bar } the artist's double-tap reset handed these back to Davis
+  PERSONA_UNDO: 'persona:undo', // persona plan step 4: the artist takes a persona's last move back (one tap in DIRECTORS)
   BAND_TURN: 'band:turn', // #2387: { kind, phrase, by, ... } one turn of the band (solo / trade / cut / yield / in / out); a take records it, playback re-publishes it
   GAIT_ASSIGN: 'gait:assign', // #2329: { target, gaitId, by: queen | davis | user, locked } a wearer's gait changed (a take records it; playback re-publishes it)
   MIND_ROUTE: 'mind:route', // #1483: { status: applied | dropped, reason?, op, delta?, bar, landBar? } what became of Davis's route proposal

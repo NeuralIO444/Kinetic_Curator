@@ -414,6 +414,13 @@ function AppInner() {
       },
       // #2095: his marks write is not the artist's action: it never lands on the artist's undo stack
       setMarkParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true }),
+      // persona plan step 4: a landed move eases in over a bar of the beat, and names the entry of his library behind it
+      getBpm: () => useStore.getState().beatBpm,
+      getWhy: (tags) => ensureArchiveRetriever().entryForMove('davis', tags),
+      every: (fn, ms) => {
+        const timer = setInterval(fn, ms);
+        return () => clearInterval(timer);
+      },
     });
     // #2049 — the Canon binder: wires each Canon record's own declared bus binding (what it listens to, what it
     // announces) and keeps the Canon state the minds are handed each bar. It only watches and announces — it

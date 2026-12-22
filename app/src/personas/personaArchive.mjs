@@ -276,6 +276,22 @@ export function pickByTags(chunks, persona, context) {
   return hits.sort((a, b) => b.now - a.now || b.share - a.share || a.i - b.i);
 }
 
+/**
+ * The one entry of the persona's own shelf that stands behind a move: { cite, title }, or null. `tags` are the systems the
+ * move touches; most tags in common wins, then the entry that is about the fewest other things, then shelf order.
+ */
+export function entryForMove(chunks, persona, tags) {
+  let best = null;
+  for (const chunk of Array.isArray(chunks) ? chunks : []) {
+    if (!chunk || chunk.persona !== persona || !Array.isArray(chunk.tags)) continue;
+    const shared = chunk.tags.filter((t) => tags.includes(t)).length;
+    if (!shared) continue;
+    const share = shared / chunk.tags.length;
+    if (!best || shared > best.shared || (shared === best.shared && share > best.share)) best = { chunk, shared, share };
+  }
+  return best ? { cite: best.chunk.cite, title: best.chunk.section } : null;
+}
+
 /** Retrieve without a model: the entries whose tags fit the room, inside the same budget and window. */
 export function retrieveByTags({ chunks, persona, context } = {}) {
   return fitArchiveSnippets(pickByTags(chunks, persona, context), context);

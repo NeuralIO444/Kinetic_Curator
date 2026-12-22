@@ -30,7 +30,7 @@ import {
   semanticEnabled,
 } from '../curator/megamindEmbed.mjs';
 import { ensureEmbedDriver, getEmbedView, sha256Hex } from '../curator/megamindEmbedLive.js';
-import { ARCHIVE_FILES, archiveQueryText, buildArchiveCorpus, chunkEmbedText, retrieveByTags, retrieveSnippets } from './personaArchive.mjs';
+import { ARCHIVE_FILES, archiveQueryText, buildArchiveCorpus, chunkEmbedText, entryForMove, retrieveByTags, retrieveSnippets } from './personaArchive.mjs';
 import { personaIds } from './registry.mjs';
 
 // The shelves, bundled: Vite rewrites this call at build time into the .md files' raw text. It rewrites the call and
@@ -72,7 +72,7 @@ function safeGet(storage, key) {
  * getRecord (the embed slot's measured record — the live default reads the embed driver's view),
  * storage (the slot's vector cache), hashText (SHA-256 hex of a text).
  *
- * @returns { indexAtIdle, snippetsFor, state }
+ * @returns { indexAtIdle, snippetsFor, entryForMove, state }
  */
 export function createArchiveRetriever({
   fetchImpl = (...a) => globalThis.fetch(...a),
@@ -206,6 +206,8 @@ export function createArchiveRetriever({
   return {
     indexAtIdle,
     snippetsFor,
+    /** The entry behind one move, by the systems it touches ({ cite, title } or null). Never throws, never asks a model. */
+    entryForMove: (persona, tags) => entryForMove(chunks, persona, Array.isArray(tags) ? tags : []),
     /** The corpus as built (chunks + shelf problems) — the dev surface and the staging probe read it. */
     state: () => ({ problems: corpus.problems, chunks: chunks.length, indexedModel }),
   };

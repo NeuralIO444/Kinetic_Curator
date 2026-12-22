@@ -20,7 +20,20 @@ import {
   SPECTRUM_PARAMS,
   spectrumTarget,
   ownableTargets,
+  opTargets,
 } from './mindConduct.js';
+import {
+  GLIDE_BEATS,
+  GLIDE_STEP_MS,
+  capMark,
+  capRouteOp,
+  createRoomGate,
+  easeInOut,
+  moveTags,
+  moveWords,
+  routesDuring,
+  routesUndone,
+} from './stageDoorway.mjs'; // persona plan step 4: the rules every persona move shares
 import { personaTuning } from '../personas/tuning.mjs';
 import { notePersonaAction } from '../personas/personaActionRecord.mjs'; // #2362 slice 1 — the attributed action record
 import { DEFAULT_ROUTES } from '../gl/audioRoutes.mjs';
@@ -96,7 +109,10 @@ const notify = () => {
  *                    (locked = the `spectrum` keys whose dial the artist has locked: treated as owned)
  * @param setMarkParam (layoutKey, value) => void   stage 2: a programmatic layout write (the store's setLayoutParam —
  *                    NOT the slider's layout:param event, which is the artist's hand: learn mode, the honest feed)
- * @returns { showBlock(), conductor, stop() }
+ * @param getBpm      () => number   the loop's beat: how long a glide takes (persona plan step 4)
+ * @param getWhy      (tags) => { cite, title } | null   the entry of his library behind a move on these systems
+ * @param every       (fn, ms) => cancel   the glide's timer; absent = a move lands whole, at once
+ * @returns { showBlock(), conductor, undoLast(), stop() }
  */
 export function startTrio({
   getRoutes,
@@ -110,8 +126,14 @@ export function startTrio({
   subscribe = null,
   getMarks = null,
   setMarkParam = null,
+  getBpm = null,
+  getWhy = null,
+  every = null,
 }) {
   const conductor = createConductor();
+  const gate = createRoomGate(); // the Director's word: how big a move may be, and when to rest
+  let glide = null; // the move easing in now: { pairs, cancel }
+  let last = null; // his last landed move, for the one-tap undo: { op, delta, why, bar }
   const flatness = createFlatness();
   const mineMarks = new Set(); // stage 2: the marks dials (spectrum keys) Davis set and the artist has not touched since
   /** The spectrum marks now, or null (no reader, or it threw / gave nothing usable). */
@@ -176,8 +198,100 @@ export function startTrio({
       marksMine: [...mineMarks].sort(),
       pending: pending ? { desc: describeOp(pending.op), landBar: pending.landBar } : null,
       log: log.slice(),
+      last: last ? { bar: last.bar, words: moveWords(last.op), why: last.why, undoable: canUndo() } : null,
     };
     notify();
+  };
+  const ownWrite = (fn) => {
+    applying = true;
+    try {
+      fn();
+    } finally {
+      applying = false;
+    }
+  };
+  // #2095: his edit is not the artist's action: it never lands on the artist's undo stack (Cmd-Z walks only the artist's own)
+  const writeRoutes = (routes, cause) =>
+    ownWrite(() => emit(Events.AUDIO_ROUTES_SET, { routes, continuous: false, skipUndo: true }, { cause }));
+  const stopGlide = () => {
+    if (!glide) return;
+    const g = glide;
+    glide = null;
+    g.cancel();
+  };
+  /**
+   * Ease one landed move in over a bar of the beat. step(t) writes the stage t (0..1) of the way and answers false when
+   * there is nothing left to write. The timer is wall time; a take records what each step wrote, frame by frame.
+   */
+  const startGlide = (targets, step) => {
+    stopGlide();
+    if (typeof every !== 'function') {
+      step(1);
+      return;
+    }
+    if (step(0) === false) return;
+    let bpm;
+    try {
+      bpm = Number(getBpm && getBpm());
+    } catch {
+      bpm = NaN;
+    }
+    const steps = Math.max(1, Math.round((GLIDE_BEATS * 60000) / (bpm > 0 ? bpm : 120) / GLIDE_STEP_MS));
+    let k = 0;
+    const g = { targets, cancel: () => {} };
+    glide = g;
+    g.cancel = every(() => {
+      if (glide !== g) return;
+      if (isReplaying()) {
+        stopGlide(); // a take took the stage: its own record speaks
+        return;
+      }
+      k++;
+      if (step(k / steps) === false || k >= steps) stopGlide();
+    }, GLIDE_STEP_MS);
+  };
+  const whyFor = (op) => {
+    try {
+      return (getWhy && getWhy(moveTags(op))) || null;
+    } catch {
+      return null;
+    }
+  };
+  /** The write that takes his last move back, or null when the stage has moved on from it. */
+  const undoWrite = () => {
+    if (!last || isReplaying()) return null;
+    const { delta } = last;
+    if (delta.op === 'spectrum') {
+      const m = readMarks();
+      const { key, value } = delta.before;
+      if (!m || typeof setMarkParam !== 'function' || !mineMarks.has(key) || marksLocked(m, key)) return null;
+      if (!glide && m[key] !== delta.after.value) return null;
+      return () => {
+        ownWrite(() => setMarkParam(SPECTRUM_PARAMS[key], value));
+        mineMarks.delete(key);
+      };
+    }
+    const table = glide ? routesDuring(effective(getRoutes()), delta, 1, DAVIS_TAG) : effective(getRoutes());
+    const back = table && routesUndone(table, delta);
+    return back ? () => writeRoutes(back, 'persona:undo') : null;
+  };
+  const canUndo = () => undoWrite() !== null;
+  /**
+   * One tap takes his last move back. It is the artist's word on that move: the control is theirs for 32 bars and it
+   * counts as a revert, so taking several back makes him sit out for a while.
+   */
+  const undoLast = () => {
+    const write = undoWrite();
+    if (!write) return false;
+    stopGlide();
+    write();
+    conductor.touch(opTargets(last.op), bar);
+    conductor.revert(bar);
+    log.unshift({ bar, landBar: null, status: 'undone', reason: null, desc: describeOp(last.op) });
+    if (log.length > LOG_MAX) log.length = LOG_MAX;
+    last = null;
+    publish();
+    return true;
   };
   const announce = (e) => {
     emit(Events.MIND_ROUTE, e, { cause: 'mind' });
@@ -266,23 +380,28 @@ export function startTrio({
       announce({ status: 'dropped', reason: 'stale', op: p.op, bar: p.bar, landBar });
       return;
     }
-    applying = true;
-    try {
-      setMarkParam(param, p.op.value);
-    } finally {
-      applying = false;
-    }
-    mineMarks.add(p.op.key);
+    const key = p.op.key;
+    const value = capMark(key, before, p.op.value, gate.intensity());
+    const op = value === p.op.value ? p.op : { ...p.op, value };
+    const delta = { op: 'spectrum', before: { key, value: before }, after: { key, value } };
+    last = { op, delta, why: whyFor(op), bar: landBar };
+    mineMarks.add(key);
+    startGlide(opTargets(op), (t) => {
+      const now = readMarks();
+      if (!now || marksLocked(now, key)) return false; // locked while it moved: it stops where it is
+      ownWrite(() => setMarkParam(param, key === 'map' || t >= 1 ? value : before + (value - before) * easeInOut(t)));
+      return key !== 'map';
+    });
     conductor.commit(landBar);
     announce({
       status: 'applied',
-      op: p.op,
-      delta: { op: 'spectrum', before: { key: p.op.key, value: before }, after: { key: p.op.key, value: p.op.value } },
+      op,
+      delta,
       bar: p.bar,
       landBar,
     });
     // #2362 slice 1 — the landed mark move is DAVIS's adjustment of a standing parameter.
-    notePersonaAction({ persona: 'davis', parameter: param, before, after: p.op.value });
+    notePersonaAction({ persona: 'davis', parameter: param, before, after: value });
   };
 
   // #2362 slice 1 — an applied route op is DAVIS's adjustment of a standing route, noted off the
@@ -317,28 +436,40 @@ export function startTrio({
       landMarks(p, landBar);
       return;
     }
-    const table = effective(getRoutes());
-    const res = applyRouteOp(table, p.op, DAVIS_TAG);
-    if (!res) {
-      announce({ status: 'dropped', reason: 'stale', op: p.op, bar: p.bar, landBar });
+    // the artist moved one of its controls while the proposal waited for the boundary: it is theirs now
+    if (opTargets(p.op).some((t) => conductor.isOwned(t, bar))) {
+      announce({ status: 'dropped', reason: 'owned', op: p.op, bar: p.bar, landBar });
       return;
     }
-    applying = true;
-    try {
-      // #2095: his edit is not the artist's action: it never lands on the artist's undo stack (Cmd-Z walks only the artist's own)
-      emit(
-        Events.AUDIO_ROUTES_SET,
-        { routes: res.routes, continuous: false, skipUndo: true },
-        { cause: 'persona:davis' },
-      );
-    } finally {
-      applying = false;
+    const table = effective(getRoutes());
+    const op = capRouteOp(table, p.op, gate.intensity());
+    const res = applyRouteOp(table, op, DAVIS_TAG);
+    if (!res) {
+      announce({ status: 'dropped', reason: 'stale', op, bar: p.bar, landBar });
+      return;
     }
+    last = { op, delta: res.delta, why: whyFor(op), bar: landBar };
+    startGlide(opTargets(op), (t) => {
+      const routes = t >= 1 && !glide ? res.routes : routesDuring(effective(getRoutes()), res.delta, t, DAVIS_TAG);
+      if (!routes) return false;
+      writeRoutes(routes, 'persona:davis');
+      return true;
+    });
     conductor.commit(landBar);
-    announce({ status: 'applied', op: p.op, delta: res.delta, bar: p.bar, landBar });
+    announce({ status: 'applied', op, delta: res.delta, bar: p.bar, landBar });
     noteRouteAction(res.delta); // #2362 slice 1 — the landed route op, into the take's action record
   };
 
+  stops.push(
+    on(Events.DIRECTOR_ROOM, (room) => {
+      gate.hear(room, bar);
+    }),
+  );
+  stops.push(
+    on(Events.PERSONA_UNDO, () => {
+      undoLast();
+    }),
+  );
   stops.push(
     on(Events.CLOCK_BAR, (p) => {
       if (!p || !Number.isInteger(p.bar)) return;
@@ -358,6 +489,7 @@ export function startTrio({
           });
         }
         conductor.rebase();
+        gate.rebase();
       }
       bar = p.bar;
       if (isReplaying()) return; // a take plays: its own record speaks for the trio
@@ -411,7 +543,11 @@ export function startTrio({
       bias = flatBias(act || {});
       flatness.setBias(bias);
       flatness.push(bands, spectrum); // stage 2: LOIS judges the spectrum when every bar of the phrase carried one
-      if (pending && p.bar >= pending.landBar) land(p.bar);
+      if (pending && p.bar >= pending.landBar) {
+        // the Director rests the room after a peak: the move waits for the next phrase boundary, it is not lost
+        if (gate.resting(p.bar)) while (pending.landBar <= p.bar) pending.landBar += PHRASE_BARS;
+        else land(p.bar);
+      }
       publish();
     }),
   );
@@ -451,8 +587,12 @@ export function startTrio({
   // Moving a target's own dial owns that target too (decision 3). That is read from the slider's own event
   // (layout:param), never from a diff of the layout: a recalled hit, a morph, an evolve or a preset rewrites many dials
   // at once, and none of that is the artist moving a dial by hand.
+  const handOn = (targets) => {
+    conductor.touch(targets, bar);
+    if (glide && glide.targets.some((t) => targets.includes(t))) stopGlide(); // their hand is on it: his move stops where it is
+  };
   const owns = (key) => {
-    for (const [target, keys] of Object.entries(DIAL_FOR_TARGET)) if (keys.includes(key)) conductor.touch(target, bar);
+    for (const [target, keys] of Object.entries(DIAL_FOR_TARGET)) if (keys.includes(key)) handOn([target]);
   };
   // #2092 PR 3 (Matt, 2026-11-17): the double-tap reset IS the hand-back. A reset releases the dial's targets at once
   // instead of owning them. A locked marks dial stays owned while locked: the lock is read from getMarks, not from here.
@@ -510,6 +650,8 @@ export function startTrio({
         pending = null;
         announce({ status: 'dropped', reason: 'stale', op: held.op, bar: held.bar, landBar: held.landBar });
       }
+      stopGlide();
+      last = null;
       conductor.reset();
       mineMarks.clear();
       fromLoad = true;
@@ -541,7 +683,7 @@ export function startTrio({
             touched.add(b.target);
             if (b.by === DAVIS_TAG) reverted = true;
           }
-          if (touched.size) conductor.touch([...touched], bar);
+          if (touched.size) handOn([...touched]);
           if (reverted) conductor.revert(bar);
           // an edited row of his is the artist's now: clear the mark, once, as a plain table write
           if (Array.isArray(state.audioRoutes) && now.some((r) => r.by === DAVIS_TAG && changed.has(pairKey(r)))) {
@@ -556,50 +698,54 @@ export function startTrio({
               applying = false;
             }
           }
+          if (touched.size) publish(); // what he may still take back has changed
         }
       }),
     );
   }
 
+  /** The `show` block for the personas' context, or null while audio is off or a take plays. */
+  function showBlock() {
+    if (!audio.on || isReplaying()) return null;
+    return {
+      energy: audio.energy,
+      bpm: audio.bpm,
+      confidence: audio.confidence,
+      onsets: audio.onsets,
+      silent: audio.silent,
+      sinceBars: audio.sinceBars,
+      flatBars: flatness.flatBars(),
+      // LOIS's brake: passes piling up — he holds Davis to the safe moves until keeps come back (the tuning table's brake.at, #2382)
+      ...(bias >= personaTuning().personas.lois.knobs.brake.at ? { brake: true } : {}),
+      routes: effective(getRoutes()).map((r) => ({
+        input: r.input,
+        target: r.target,
+        depth: r.depth,
+        ...(r.by ? { by: r.by } : {}),
+      })),
+      owned: [
+        ...new Set([
+          ...conductor.owned(bar),
+          // a marks dial the artist locked is theirs too (stage 2)
+          ...((m) =>
+            m && Array.isArray(m.locked) ? m.locked.filter((k) => SPECTRUM_PARAMS[k]).map(spectrumTarget) : [])(
+            readMarks(),
+          ),
+        ]),
+      ],
+      ...(spectrum ? { spectrum } : {}),
+      ...(trail ? { trail } : {}), // #1807: beside the spectrum summary, per the issue
+      ...(wet ? { wet } : {}), // #1841: the wet field's shed line, beside the trail — present only while the field is not whole
+      ...((m) => (m ? { marks: { map: m.map, scale: m.scale, displace: m.displace, colour: m.colour } } : {}))(
+        readMarks(),
+      ),
+    };
+  }
+
   return {
     conductor,
-    /** The `show` block for the personas' context, or null while audio is off or a take plays. */
-    showBlock() {
-      if (!audio.on || isReplaying()) return null;
-      return {
-        energy: audio.energy,
-        bpm: audio.bpm,
-        confidence: audio.confidence,
-        onsets: audio.onsets,
-        silent: audio.silent,
-        sinceBars: audio.sinceBars,
-        flatBars: flatness.flatBars(),
-        // LOIS's brake: passes piling up — he holds Davis to the safe moves until keeps come back (the tuning table's brake.at, #2382)
-        ...(bias >= personaTuning().personas.lois.knobs.brake.at ? { brake: true } : {}),
-        routes: effective(getRoutes()).map((r) => ({
-          input: r.input,
-          target: r.target,
-          depth: r.depth,
-          ...(r.by ? { by: r.by } : {}),
-        })),
-        owned: [
-          ...new Set([
-            ...conductor.owned(bar),
-            // a marks dial the artist locked is theirs too (stage 2)
-            ...((m) =>
-              m && Array.isArray(m.locked) ? m.locked.filter((k) => SPECTRUM_PARAMS[k]).map(spectrumTarget) : [])(
-              readMarks(),
-            ),
-          ]),
-        ],
-        ...(spectrum ? { spectrum } : {}),
-        ...(trail ? { trail } : {}), // #1807: beside the spectrum summary, per the issue
-        ...(wet ? { wet } : {}), // #1841: the wet field's shed line, beside the trail — present only while the field is not whole
-        ...((m) => (m ? { marks: { map: m.map, scale: m.scale, displace: m.displace, colour: m.colour } } : {}))(
-          readMarks(),
-        ),
-      };
-    },
+    undoLast,
+    showBlock,
     stop() {
       for (const s of stops) {
         try {
@@ -608,6 +754,8 @@ export function startTrio({
           /* best effort */
         }
       }
+      stopGlide();
+      last = null;
       pending = null;
       mineMarks.clear();
       conductor.reset();
