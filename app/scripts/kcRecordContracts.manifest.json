@@ -809,6 +809,8 @@
           "gardenDraw",
           "GARDEN_LAW_VERSION",
           "LIVE_GARDEN_LAW",
+          "SHED_GARDEN_LAW",
+          "TRAILS_GARDEN_LAW",
           "gardenStamp"
         ],
         "era": {
@@ -826,7 +828,8 @@
         },
         "appearsIn": [
           "app/src/data/canon/garden.js",
-          "app/src/engine/garden.js"
+          "app/src/engine/garden.js",
+          "app/src/engine/gardenFollow.mjs"
         ],
         "dataFiles": []
       },
@@ -5099,6 +5102,7 @@
         "verify": {
           "selfchecks": [
             "app/src/engine/cultureBeastRecord.selfcheck.mjs",
+            "app/src/engine/gardenTrails.selfcheck.mjs",
             "app/src/engine/trail.selfcheck.mjs",
             "app/src/engine/trailStage.selfcheck.mjs"
           ]
@@ -5108,6 +5112,7 @@
           "app/src/engine/cultureBeastRecord.mjs",
           "app/src/engine/cultureBeastTrail.mjs",
           "app/src/engine/cultureWorld.mjs",
+          "app/src/engine/gardenTrails.mjs",
           "app/src/engine/trail.mjs",
           "app/src/engine/trailKinds.mjs",
           "app/src/engine/trailStage.mjs",

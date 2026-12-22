@@ -7,6 +7,9 @@ on:
     branches: [main]
     types: [opened, edited, reopened, synchronize]
 
+permissions:
+  contents: read # the job only reads the event payload (#2940)
+
 jobs:
   # House rule (CLAUDE.md): every PR body carries a literal `Closes #N`, so
   # the merge closes the issue. #1017 / #1018 merged without one and stayed

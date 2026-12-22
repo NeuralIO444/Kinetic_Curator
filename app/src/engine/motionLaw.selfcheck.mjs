@@ -328,6 +328,7 @@ await ok(
     assert.deepStrictEqual(importers, [
       'engine/creatureRig.js',
       'engine/cultureWorld.mjs',
+      'engine/gardenShed.mjs', // GARDEN GD8 (#2844): the relax rung eases on the law's transition, to its drift floor
       'engine/governorRelax.mjs',
       'engine/lifecycle.mjs', // TL3.1 (#2739): the lifecycle record's progress ease (pure, not wired)
       'engine/particles.js',

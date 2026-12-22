@@ -193,6 +193,11 @@ export function usePerformanceGovernor() {
   const dishFluidActive = useStore((s) => s.dishFluidAwake);
   const travelShed = useStore((s) => s.travelShed);
   const setTravelShed = useStore((s) => s.setTravelShed);
+  // GARDEN GD8 (#2844) — the GARDEN rung (cut 1.65): the shed level, and whether the garden is moving marks (the loop
+  // publishes it) — no garden moving, no rung.
+  const gardenShedLevel = useStore((s) => s.gardenShedLevel);
+  const setGardenShedLevel = useStore((s) => s.setGardenShedLevel);
+  const gardenShedActive = useStore((s) => s.gardenAwake);
   // #1576 — P3's siblings are travel too: a scene whose only travel is
   // surge or parallax drift (either amount up, any transport mode) is
   // live for this rung, and the same shed holds them (surge dies,
@@ -314,6 +319,8 @@ export function usePerformanceGovernor() {
       trailSteerShed,
       travelActive,
       travelShed,
+      gardenShedActive,
+      gardenShedLevel,
       slowRender,
       motionLaw: LIVE_GOVERNOR_LAW, // TL1.4 (#2735): the law names cut 6's copy (freeze under v0, relax under v1)
       constructPiecesActive,
@@ -344,6 +351,8 @@ export function usePerformanceGovernor() {
       trailSteerShed,
       travelActive,
       travelShed,
+      gardenShedActive,
+      gardenShedLevel,
       slowRender,
       constructPiecesActive,
       constructCollapse,
@@ -710,6 +719,7 @@ export function usePerformanceGovernor() {
       dishLifeShed,
       dishFluidShed,
       travelShed,
+      gardenShedLevel, // GARDEN GD8 (#2844)
       weatherShed,
       feedbackWarpShed,
       accumFeedShed,
@@ -753,6 +763,9 @@ export function usePerformanceGovernor() {
           break;
         case 'travel':
           setTravelShed(false);
+          break;
+        case 'gardenShed':
+          setGardenShedLevel?.(0); // GARDEN GD8 (#2844): the garden back whole
           break;
         case 'quality':
           // #264 M1 — restore the tier the governor stepped down from,
@@ -852,6 +865,9 @@ export function usePerformanceGovernor() {
       case 'travel':
         setTravelShed(true);
         break;
+      case 'gardenShed':
+        setGardenShedLevel?.(cut.gardenShedLevel); // GARDEN GD8 (#2844): one rung per step
+        break;
       case 'quality':
         // #264 — record the tier being stepped down from, once per shed
         // episode, so recovery restores exactly it (never the operator's
@@ -924,6 +940,9 @@ export function usePerformanceGovernor() {
     setDishFluidShed,
     travelActive,
     travelShed,
+    gardenShedActive,
+    gardenShedLevel,
+    setGardenShedLevel,
     setTravelShed,
     slowRender,
     slowRenderSource,

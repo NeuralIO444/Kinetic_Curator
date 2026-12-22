@@ -250,6 +250,9 @@ function toInstance(item, layerId, itemBlend, deformShed = false) {
     // present only when a producer stamped a non-zero record on the item, so an undistorted contract (and its hash)
     // is byte-identical. packInstanceData reads it into the appended a_dist attribute.
     ...((d) => (d ? { distort: d } : {}))(contractDistort(item.distort)),
+    // GARDEN (#2842) — a moving GARDEN mark's bloom weight (engine/gardenTrails.mjs tagGardenMotion), drawn by the renderer's
+    // per-mark glow pass (gl/glowPass.mjs). Rides only on a tagged mark, so a frame with nothing moving is byte-identical.
+    ...(r3(Math.min(1, Number(item.gardenBloom) || 0)) > 0 ? { glow: r3(Math.min(1, item.gardenBloom)) } : {}),
   };
 }
 
@@ -1442,6 +1445,9 @@ export function assertSceneContract(scene) {
       }
       if (Math.abs(Math.hypot(d[0], d[1]) - 1) > 0.01) fail(`instance ${it.key}: deform axis must be a unit vector`);
       if (!(d[2] > 0 && d[2] <= 1)) fail(`instance ${it.key}: deform amount must be in (0, 1]`);
+    }
+    if (it.glow !== undefined && !(Number.isFinite(it.glow) && it.glow > 0 && it.glow <= 1)) {
+      fail(`instance ${it.key}: glow must be in (0, 1]`); // GARDEN (#2842) per-mark glow
     }
     if (it.distort !== undefined) {
       // #2010 P3 distortion channel

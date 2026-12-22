@@ -5,7 +5,7 @@
 // Desktop reads the folder natively; Chrome and Edge keep a folder handle (slice 5b). A browser with neither shows its reason
 // instead of a dead button (like Syphon, #962). The folder is this machine's: it lives in its own local key and never
 // travels in a project, a bundle or a share link.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { seenLine } from '../../loot/lootNative.mjs';
 import { createLootBackend } from '../../loot/lootBackend.mjs';
 import { isTauriRuntime } from '../../platform/desktop.mjs';
@@ -82,40 +82,46 @@ export function LootRow() {
   // take effect on the NEXT fill, never mid-fill. The listing pass is
   // names-only (no hashing) — it exists so an iCloud conflict copy at
   // the root can be named and ignored, never read.
-  const applyPrefs = async (ix) => {
-    if (!ix?.root) return;
-    let rels = [];
-    try {
-      const listing = await native.scan(ix.root);
-      if (listing?.ok) rels = (listing.entries || []).map((e) => e.rel).filter(Boolean);
-    } catch {
-      /* names are a courtesy; the read below is the substance */
-    }
-    let r;
-    try {
-      r = await loadShelfPrefs({ backend: native, root: ix.root, rels });
-    } catch (e) {
-      // #1644 — the launch path used to let this rejection float unhandled:
-      // prefs silently stayed at shipped defaults and the export kick below
-      // never ran. The scan path's catch has always spoken; this does too.
-      setNote(String((e && e.message) || e).slice(0, 120));
-      return;
-    }
-    useStore.getState().setShelfPrefs(r.prefs, r.lines, r.source);
-    useStore.getState().setShelfExportPrefs(r.exportPrefs); // #1591: the same file's export namespace
-    kickShelfExports(); // a bound or export-pref change may release (or stop) exports
-  };
+  const applyPrefs = useCallback(
+    async (ix) => {
+      if (!ix?.root) return;
+      let rels = [];
+      try {
+        const listing = await native.scan(ix.root);
+        if (listing?.ok) rels = (listing.entries || []).map((e) => e.rel).filter(Boolean);
+      } catch {
+        /* names are a courtesy; the read below is the substance */
+      }
+      let r;
+      try {
+        r = await loadShelfPrefs({ backend: native, root: ix.root, rels });
+      } catch (e) {
+        // #1644 — the launch path used to let this rejection float unhandled:
+        // prefs silently stayed at shipped defaults and the export kick below
+        // never ran. The scan path's catch has always spoken; this does too.
+        setNote(String((e && e.message) || e).slice(0, 120));
+        return;
+      }
+      useStore.getState().setShelfPrefs(r.prefs, r.lines, r.source);
+      useStore.getState().setShelfExportPrefs(r.exportPrefs); // #1591: the same file's export namespace
+      kickShelfExports(); // a bound or export-pref change may release (or stop) exports
+    },
+    [native],
+  );
+  // The launch read: the index the boot load found, never a later one (a scan applies its own). Every dependency is
+  // stable for the life of the row, so this runs once, at mount.
+  const bootIndex = bootLoad.index;
   useEffect(() => {
-    if (!index.root) return;
+    if (!bootIndex.root) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- applyPrefs only sets the note after an awaited read rejects, never synchronously
-    applyPrefs(index);
+    applyPrefs(bootIndex);
     // #1591 — the disk tier wakes with its last known listing: the
     // persisted index's stubs stand in the collection until a scan
     // reads their records (the anchor counts them unread until then,
     // and says so). The export wire arms on the folder.
-    registerShelfDiskPort(native, index.root);
-    applyShelfDiskScan(useStore.getState, { root: index.root, connected: false, index });
-  }, []); // launch read (mount only)
+    registerShelfDiskPort(native, bootIndex.root);
+    applyShelfDiskScan(useStore.getState, { root: bootIndex.root, connected: false, index: bootIndex });
+  }, [applyPrefs, native, bootIndex]);
 
   const scan = async (from) => {
     setBusy(LABELS.scanning);

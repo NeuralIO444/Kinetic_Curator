@@ -27,6 +27,9 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    // #2943 — the plugin's default is a warning, which let 11 stale-closure reports pile up behind a green lint.
+    // A deliberate exception is waived on its own line, with the reason.
+    rules: { 'react-hooks/exhaustive-deps': 'error' },
   },
   {
     // Determinism law (#1637, audit fix 4): no unseeded Math.random and

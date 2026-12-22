@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDist, BUILD_TIMEOUT_MS, BUILD_ATTEMPTS } from './buildDist.mjs';
+import { startupChunks, startupLine } from './startupSize.mjs';
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let n = 0;
@@ -83,5 +84,27 @@ ok('no browser suite builds unbounded: every suite that builds goes through buil
   }
   assert.deepEqual(raw, [], `unbounded builds: ${raw.join(', ')}`);
   assert.ok(through.length >= 9, `${through.length} suites build through buildDist`);
+});
+ok('the startup line counts the entry and its static imports, not the lazy chunks (#2941)', () => {
+  const chunk = (name, bytes, imports, rest = {}) => ({
+    type: 'chunk',
+    name,
+    code: 'x'.repeat(bytes),
+    imports,
+    ...rest,
+  });
+  const bundle = {
+    'index.js': chunk('index', 4000, ['art.js', 'store.js'], { isEntry: true, dynamicImports: ['lab.js'] }),
+    'art.js': chunk('art', 9000, ['base.js']),
+    'store.js': chunk('store', 2000, ['base.js']), // base is shared: counted once
+    'base.js': chunk('base', 1000, ['index.js']), // a cycle ends
+    'lab.js': chunk('lab', 50000, ['base.js']),
+    'index.css': { type: 'asset', source: '' },
+  };
+  assert.deepEqual(startupChunks(bundle).sort(), ['art.js', 'base.js', 'index.js', 'store.js']);
+  assert.match(
+    startupLine(bundle),
+    /^startup JS: 16 kB \(\d+ kB gzip\) in 4 chunks; largest: art 9 kB, index 4 kB, store 2 kB$/,
+  );
 });
 console.log(`buildDist.selfcheck: ok (${n} checks)`);

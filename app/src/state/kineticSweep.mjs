@@ -23,7 +23,13 @@ import { liveScene } from '../curator/contentFeatures.mjs';
 import { VOICE_DECK } from '../data/voiceDeck.js';
 import { resolveVoiceState } from '../data/voices.js';
 import { getCatalogPalette } from '../data/palettes.js';
-import { validateLayoutParams, SCANO_KEYS, OVERLAP_KEYS, DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
+import {
+  validateLayoutParams,
+  SCANO_KEYS,
+  OVERLAP_KEYS,
+  POLES_KEYS,
+  DEFAULT_LAYOUT_PARAMS,
+} from '../data/layout-modes.js';
 import { RANDOMIZABLE_KEYS } from './paramUtils.js';
 import { REFINE_RANGES, mutateKey } from '../curator/refineMutate.js';
 import { MOTION_KEYS, pinRollScope } from './rollScope.mjs';
@@ -106,7 +112,7 @@ export function lookPass(
     for (const k of SCANO_KEYS) if (!(k in look.params) && !locked[k]) delete merged[k];
     // #2770 OV1: same reset for the overlap mode — overprint is the dealt
     // Look's alone; a leaked 'overprint' on a dark ground is a dead frame.
-    for (const k of OVERLAP_KEYS) if (!(k in look.params) && !locked[k]) delete merged[k];
+    for (const k of [...OVERLAP_KEYS, ...POLES_KEYS]) if (!(k in look.params) && !locked[k]) delete merged[k];
     // #2102, completed on the deal road: accumulation keys the dealt Look
     // does not declare return to defaults — applyPreset has always done
     // this; the sweep road missed it, so a dealt Look inherited the

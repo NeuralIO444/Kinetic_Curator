@@ -64,6 +64,7 @@ import { createPatternFrames, patternBytes, patternDrawSize } from '../pattern/p
 import { boilSec, boilStep } from '../engine/kineme.js'; // #2104 step 4: the world's boil grid, for the clocks it binds
 import { TRAIL_VS, TRAIL_FS } from './trailShaders.mjs'; // teamLab TL4.2 (#2743): the TRAILS line pass
 import { TRAIL_FLOATS } from './trailLines.mjs';
+import { GLOW_VS, GLOW_FS, GLOW_FLOATS, glowRows } from './glowPass.mjs'; // GARDEN (#2842): the per-mark glow pass
 import { packFieldDensity, fieldBodyDrawCount, FIELD_BODY_VOCAB_MAX } from '../engine/dishFluidChannel.mjs'; // #2178: the field-body channel's packing + budget law
 
 // #520 Phase 2: kept local so renderer.mjs stays browser-safe (the parity
@@ -447,6 +448,25 @@ export const RENDERER_PROGRAMS = [
       timeMs: 0.15,
       notes:
         'teamLab TL4.2 trails: one instanced draw per layer that has lines (<= 64 citizens x 47 segments = 3008 quads, 44 B each), no texture, no pass; off = never entered; shed on the contact shadow rung (perfTier1 + PERF quality)',
+    },
+  },
+  {
+    // GARDEN (#2842, spec G6/G21) — the per-mark glow: one soft radial halo per instance carrying a `glow` key (a moving
+    // GARDEN mark's bloom weight), added over its layer's marks (ONE, ONE). GL-only (parity/corpus.mjs 'glow-gl-only').
+    // Shed on GARDEN's bloom rung (engine/gardenShed.mjs): a shed frame tags no mark, so this program never runs.
+    key: 'glowHalo',
+    name: 'glowHalo',
+    vs: GLOW_VS,
+    fs: GLOW_FS,
+    vsFile: 'glowPass.mjs:GLOW_VS',
+    fsFile: 'glowPass.mjs:GLOW_FS',
+    uniforms: ['u_canvas', 'u_opacity'],
+    cost: {
+      tier: 2,
+      memoryBytes: 512 * GLOW_FLOATS * 4,
+      timeMs: 0.1,
+      notes:
+        'GARDEN per-mark glow: one instanced draw per layer that has glowing marks (moving GARDEN marks only), 28 B a halo, no texture, no pass; no glow key = never entered; shed on the GARDEN bloom rung',
     },
   },
   {
@@ -1232,6 +1252,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   }
   const fieldProg = progs.fieldBody; // #2178
   const trailProg = progs.trailLine; // teamLab TL4.2 (#2743)
+  const glowProg = progs.glowHalo; // GARDEN (#2842)
   // #2795: the STBN mask, uploaded once beside the resolve resources and
   // bound at unit 1 by every resolve draw (gl/stbn.mjs owns the layout).
   const stbnTex = createStbnTexture(gl);
@@ -1624,6 +1645,8 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   let fieldBody = null;
   // teamLab TL4.2 (#2743) — the TRAILS instances for this frame ({ [layerId]: { data: Float32Array, count } }), out of band.
   let trailFrame = null;
+  let glowVbo = null; // GARDEN (#2842): the halo rows
+  let glowVboBytes = 0;
   let trailVbo = null;
   let trailVboBytes = 0;
   let fieldBodyData = null;
@@ -1695,6 +1718,43 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, t.count);
     for (const loc of [1, 2, 3]) {
+      gl.vertexAttribDivisor(loc, 0);
+      gl.disableVertexAttribArray(loc);
+    }
+  }
+
+  /**
+   * GARDEN (#2842) — draw one layer's halos into the bound layer target, OVER its marks (called after they flush). Fails
+   * closed: no instance carries `glow` → no state touched at all (a frame with nothing moving is exactly as before).
+   */
+  function drawGlow(instances, groupOpacity) {
+    const g = glowRows(instances);
+    if (!g) return;
+    if (!glowVbo) glowVbo = gl.createBuffer();
+    gl.useProgram(glowProg);
+    gl.uniform2f(U(glowProg, 'u_canvas'), sceneW, sceneH);
+    gl.uniform1f(U(glowProg, 'u_opacity'), groupOpacity);
+    gl.bindBuffer(gl.ARRAY_BUFFER, glowVbo);
+    if (g.data.byteLength > glowVboBytes) {
+      gl.bufferData(gl.ARRAY_BUFFER, g.data, gl.DYNAMIC_DRAW);
+      glowVboBytes = g.data.byteLength;
+    } else gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.data);
+    const stride = GLOW_FLOATS * 4;
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, stride, 0);
+    gl.vertexAttribDivisor(1, 1);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 16);
+    gl.vertexAttribDivisor(2, 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, cornerVbo);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribDivisor(0, 0);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.count);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    for (const loc of [1, 2]) {
       gl.vertexAttribDivisor(loc, 0);
       gl.disableVertexAttribArray(loc);
     }
@@ -2297,6 +2357,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     if (isolatedRun.length) flushIsolatedRun(isolatedRun, isolatedRunBlend);
     flushNormal();
     flushMesh();
+    drawGlow(instances, groupOpacity); // GARDEN (#2842): a moving mark's bloom, light added over the layer's marks
     // #2178 — the ferrofluid's body rides the TOP content layer's slot: when this render is
     // that layer's (its composite pass, or a mask bake of it), the channel draws after the
     // layer's own items, into the same target, under the same group opacity — the retired

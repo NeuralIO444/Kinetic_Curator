@@ -58,6 +58,12 @@ export const KNOWN_DIVERGENCES = Object.freeze([
     svg: 'no trail lines: the print path carries no motion history. Corpus scenes run with TRAILS 0, so they are byte-identical',
     signed: '#2743',
   }),
+  Object.freeze({
+    id: 'glow-gl-only',
+    gl: "GARDEN per-mark glow (#2842): a moving GARDEN mark's bloom weight (the instance's `glow` key) draws a soft additive halo over its layer's marks",
+    svg: 'no halo: the print path carries no motion. Corpus scenes have no moving GARDEN marks, so no instance carries `glow`',
+    signed: '#2842',
+  }),
 ]);
 
 // Text is baked into these stamp assets as SVG <text>; keep them out of the

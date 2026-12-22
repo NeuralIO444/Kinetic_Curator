@@ -6,8 +6,9 @@
 //   - the deal: every 16-beat phrase a seeded note value (½×, 1×, 2× the Canon period, never under a beat) and a
 //     seeded amplitude (0.6–1.0); the record itself stays Canon;
 //   - type (poem) marks move gently: half amplitude (2026-12-21);
-//   - GD1 is oscillators only: the amplitude multipliers (lifecycle, season, LOIS, QUEEN swell, governor) and the
-//     couplings (centre waves, vortex carry) land in GD5 / GD7.
+//   - GD1 is oscillators only. The amplitude multipliers stack in the spec's order (§3): lifecycle → season → LOIS
+//     damp → QUEEN tap swell → governor relax. GD4 (engine/gardenTap.mjs) adds the swell; the rest, and the couplings
+//     (centre waves, vortex carry), land in GD5 / GD7.
 //
 // Laws it keeps:
 //   - SLOW IN TIME (G3): periods ≥ 1 beat; and the motion law's GARDEN class caps the speed (speed.garden,
@@ -19,8 +20,11 @@
 //   - DETERMINISM: every draw on the registered `garden` channel (engine/garden.js gardenDraw). No clock, no random.
 // Time is the frame clock's motionBeats (clock law v1, BC2): the beat is master (C1).
 import { gardenDraw, castRoleOf, PHRASE_BEATS, MIN_PERIOD_BEATS } from './garden.js';
+import { followDelta, wanderPhases } from './gardenFollow.mjs'; // GARDEN GD2 (#2838)
+import { applyMorph } from './gardenMorph.mjs'; // GARDEN GD3 (#2839)
 import { canonBehavesFor } from '../data/canon/garden.js';
 import { CANON_STYLE_IDS } from '../data/canon/styles.js';
+import { tapEnvelope, swellGain, RIPPLE_BEATS } from './gardenTap.mjs';
 import { POSE_IDENTITY, composePose, registerMotionSource } from './motionCore/index.js';
 import { registerCostTier } from '../gl/costTiers.mjs';
 
@@ -114,17 +118,22 @@ export function dealFor(seed, poolId, phrase, rec) {
  * px/s and deg/s at the frame's beat length) stays under the motion law's ceilings. 1 when it already fits.
  */
 export function speedScale(rec, periodBeats, unitPx, secPerBeat, law) {
-  if (!law || !law.speed || !(secPerBeat > 0)) return 1;
+  return Math.min(1, speedHeadroom(rec, periodBeats, unitPx, secPerBeat, law));
+}
+
+/** How far the record's full amplitude could grow before its peak speed meets the ceiling (under 1: it is over). */
+export function speedHeadroom(rec, periodBeats, unitPx, secPerBeat, law) {
+  if (!law || !law.speed || !(secPerBeat > 0)) return Infinity;
   const perSec = waveSlope(rec.wave, rec.edgeBeats / periodBeats) / (periodBeats * secPerBeat);
   // GARDEN's own class in the motion law (Matt, 2026-12-21): px per 60 fps frame → px/s, and its own turn ceiling
   const capPx = law.speed.garden * 60;
   const capDeg = law.turn.gardenDegPerSec;
   const t = rec.targets || {};
-  let s = 1;
+  let s = Infinity;
   const px = Math.max(Math.abs(t.x || 0), Math.abs(t.y || 0)) * unitPx * perSec;
-  if (px > capPx) s = Math.min(s, capPx / px);
+  if (px > 0) s = Math.min(s, capPx / px);
   const deg = Math.abs(t.rot || 0) * perSec;
-  if (deg > capDeg) s = Math.min(s, capDeg / deg);
+  if (deg > 0) s = Math.min(s, capDeg / deg);
   return s;
 }
 
@@ -153,21 +162,101 @@ const lerpPose = (p, q, k) => ({
 });
 
 /**
+ * One deal's oscillator amplitude for a mark: role / type amp under the speed cap, then the QUEEN's tap swell (GD4),
+ * which takes only the speed headroom left. The spec's order (§3): lifecycle → season → LOIS damp (GD5 / GD7, before
+ * the swell) → QUEEN swell → governor relax (GD8, after).
+ */
+function oscillatorAmp(rec, deal, o, own = o.amp) {
+  const head = speedHeadroom(rec, deal.periodBeats, o.unitPx, o.secPerBeat, o.law);
+  let amp = own * Math.min(1, head);
+  if (o.swell > 0) {
+    const slope = waveSlope(rec.wave, rec.edgeBeats / deal.periodBeats);
+    const sb = o.swellSecPerBeat > 0 ? o.swellSecPerBeat : o.secPerBeat;
+    const q = sb > 0 ? (deal.periodBeats * o.secPerBeat) / (slope * sb) : 0;
+    amp *= 1 + swellGain(head, amp * deal.amp, q) * o.swell;
+  }
+  return amp;
+}
+
+/**
  * The oscillator pose for one mark at motion beat t: its pool's dealt Canon oscillator, the role / type amplitude, the
  * centre-distance (or index) phase spread, the deal crossfade over a phrase's first beat, the fade-in from 0 and the
  * motion-law speed cap. POSE_IDENTITY at t ≤ 0.
- * @param o { rec, poolId, seed, amp, spread01, unitPx, secPerBeat, law }
+ * @param o { rec, poolId, seed, amp, spread01, unitPx, secPerBeat, law, swell?, swellSecPerBeat? }
+ *   swell           the QUEEN's tap envelope at this mark, 0..1 (absent or 0 = no tap)
+ *   swellSecPerBeat the beat the envelope counts (the music's, whatever the motion rate step)
+ *   shape           GD7: (phrase) → { amp, families } — the phrase's season × LOIS damp factor (0 stands it down)
+ *                   and the families it may run (engine/gardenJudge.mjs). Absent = no judge.
  */
 export function gardenOscillatePose(t, o) {
   if (!(t > 0) || !o || !o.rec || !o.rec.targets) return POSE_IDENTITY;
   const { rec } = o;
   const phrase = Math.floor(t / PHRASE_BEATS);
-  const phaseBeats = (o.spread01 || 0) * (rec.spread ? rec.spread.beats : 0);
+  // GD5: a passed centre wave adds its arrival time to the pool's spread (engine/gardenCouplings.mjs)
+  const phaseBeats = (o.spread01 || 0) * (rec.spread ? rec.spread.beats : 0) + (o.shiftBeats || 0);
   const poseOf = (ph) => {
     const deal = dealFor(o.seed, o.poolId, ph, rec);
-    const cap = speedScale(rec, deal.periodBeats, o.unitPx, o.secPerBeat, o.law);
-    return dealPose(rec, deal, t, phaseBeats, o.amp * cap, o.unitPx);
+    return dealPose(rec, deal, t, phaseBeats, oscillatorAmp(rec, deal, o, shapedAmp(o, ph)), o.unitPx);
   };
+  let pose = poseOf(phrase);
+  const into = t - phrase * PHRASE_BEATS;
+  if (phrase > 0 && into < DEAL_BLEND_BEATS) pose = lerpPose(poseOf(phrase - 1), pose, smooth(into / DEAL_BLEND_BEATS));
+  const fade = smooth(t / FADE_IN_BEATS);
+  return fade >= 1 ? pose : lerpPose(POSE_IDENTITY, pose, fade);
+}
+
+/** A mark's amplitude in one phrase: its own, times the phrase shape's factor (GD7; no shape = its own). */
+function shapedAmp(o, ph) {
+  return o.shape ? o.amp * o.shape(ph).amp : o.amp;
+}
+
+// ── GD2 (#2838): the family deal — garden law 2 adds follow ─────────────────────────────────────────────────────
+/** The families DAVIS deals from, per garden law (law 1: oscillators only; law 2: + follow; GD3 adds morph at law 3). */
+export const LAW_FAMILIES = Object.freeze({
+  1: Object.freeze(['oscillate']),
+  2: Object.freeze(['oscillate', 'follow']),
+});
+/** The family a style pool runs in one phrase: seeded, per pool and phrase; law 1 is always the oscillator. */
+export function familyFor(seed, poolId, phrase, gardenLaw = 1) {
+  const fams = LAW_FAMILIES[Math.min(2, Math.max(1, gardenLaw | 0))] || LAW_FAMILIES[1];
+  if (fams.length === 1) return fams[0];
+  const base = ((seed >>> 0) ^ hashStr(poolId) ^ 0x2838) >>> 0;
+  return fams[Math.min(fams.length - 1, Math.floor(gardenDraw(base, phrase) * fams.length))];
+}
+
+/**
+ * One mark's garden pose at motion beat t under a garden law ≥ 2: each phrase runs the family DAVIS dealt its pool
+ * (oscillate or follow), the new phrase crossfading in over its first beat (a family change never jumps), the whole
+ * fading in from 0 over the first bar. Under law 1 this is exactly gardenOscillatePose.
+ * @param o  gardenOscillatePose's options plus { gardenLaw, followRec, ph, lead, lead01 }
+ */
+export function gardenMarkPose(t, o) {
+  if (!o || !((o.gardenLaw | 0) >= 2) || !o.followRec) return gardenOscillatePose(t, o);
+  if (!(t > 0) || !o.rec || !o.rec.targets) return POSE_IDENTITY;
+  const { rec } = o;
+  // GD5: a passed centre wave adds its arrival time to the pool's spread, as in gardenOscillatePose
+  const phaseBeats = (o.spread01 || 0) * (rec.spread ? rec.spread.beats : 0) + (o.shiftBeats || 0);
+  const poseOf = (ph) => {
+    let fam = familyFor(o.seed, o.poolId, ph, o.gardenLaw);
+    if (o.shape && !o.shape(ph).families.includes(fam)) fam = 'oscillate'; // GD7: the season's palette (G22)
+    const amp = shapedAmp(o, ph);
+    const deal = dealFor(o.seed, o.poolId, ph, rec);
+    if (fam === 'follow') {
+      const d = followDelta(t, {
+        rec: o.followRec,
+        ph: o.ph,
+        amp: amp * deal.amp,
+        lead: !!o.lead,
+        lead01: o.lead01,
+        unitPx: o.unitPx,
+        secPerBeat: o.secPerBeat,
+        law: o.law,
+      });
+      return { ...POSE_IDENTITY, dx: d.dx, dy: d.dy };
+    }
+    return dealPose(rec, deal, t, phaseBeats, oscillatorAmp(rec, deal, o, amp), o.unitPx);
+  };
+  const phrase = Math.floor(t / PHRASE_BEATS);
   let pose = poseOf(phrase);
   const into = t - phrase * PHRASE_BEATS;
   if (phrase > 0 && into < DEAL_BLEND_BEATS) pose = lerpPose(poseOf(phrase - 1), pose, smooth(into / DEAL_BLEND_BEATS));
@@ -184,7 +273,11 @@ export const isTypeMark = (it) =>
  * Apply the garden to a frame's items (the whole wearer: x, y, rotation, scale, alpha), or return the SAME array when
  * nothing moves (garden off, t ≤ 0, no item in a Canon style pool). Pure: copies only the items it moves.
  * @param items  the layer's placed items (before constructs expand into pieces: G25)
- * @param o      { t (motionBeats), seed, W, H, styleOf(item) → Canon style id | null, secPerBeat, law (motion-law table) }
+ * @param o      { t (motionBeats), seed, W, H, styleOf(item) → Canon style id | null, secPerBeat, law (motion-law table),
+ *                 gardenLaw (1 = oscillators, GD1; 2 = + follow, GD2; 3 = + layout morphs, GD3; absent = 1),
+ *                 taps? (createGardenTapper().frame(): the QUEEN's taps; absent = none), layerKey?,
+ *                 couplings? (GD5: gardenCouplingFrame's result: centre waves, lifecycle; absent / null = no couplings),
+ *                 judge? (GD7: createGardenJudge().frame().layer(); absent / null = no judge) }
  */
 export function applyGarden(items, o) {
   if (!Array.isArray(items) || !items.length || !o || !(o.t > 0)) return items;
@@ -196,18 +289,72 @@ export function applyGarden(items, o) {
   const cy = H / 2;
   const maxD = Math.hypot(cx, cy) || 1;
   const recFor = new Map();
-  let moved = false;
-  const out = items.map((it, i) => {
-    if (!it || !fin(it.x) || !fin(it.y)) return it;
+  const gardenLaw = (o.gardenLaw | 0) >= 2 ? 2 : 1;
+  // GD2 (#2838): each style pool's leader (its cast lead, else its first mark by key) and the wander's phases
+  const leaders = new Map();
+  if (gardenLaw >= 2) {
+    items.forEach((it) => {
+      if (!it || !fin(it.x) || !fin(it.y)) return;
+      const style = typeof o.styleOf === 'function' ? o.styleOf(it) : null;
+      if (!CANON_STYLE_IDS.includes(style)) return;
+      const cur = leaders.get(style);
+      const better =
+        !cur ||
+        (it.castLead === true && cur.castLead !== true) ||
+        (it.castLead === cur.castLead && String(it.key ?? '') < String(cur.key ?? ''));
+      if (better) leaders.set(style, it);
+    });
+  }
+  const followFor = new Map();
+  // GD7 (#2843): the phrase shape per style pool; the judge asks for the marks only when a new phrase opens
+  const shapeAt = o.judge
+    ? o.judge({
+        seed: o.seed >>> 0,
+        unitPx,
+        secPerBeat: o.secPerBeat,
+        law: o.law,
+        gardenLaw,
+        marks: () => judgeMarks(items, o.styleOf, leaders, gardenLaw),
+      })
+    : null;
+  const oscillatorOf = (it) => {
+    if (!it || !fin(it.x) || !fin(it.y)) return null;
     const style = typeof o.styleOf === 'function' ? o.styleOf(it) : null;
-    if (!CANON_STYLE_IDS.includes(style)) return it;
+    if (!CANON_STYLE_IDS.includes(style)) return null;
     if (!recFor.has(style)) recFor.set(style, canonBehavesFor(style).find((r) => r.family === 'oscillate') || null);
     const rec = recFor.get(style);
-    if (!rec) return it;
+    return rec ? { style, rec } : null;
+  };
+  const swellAt = tapSwell(items, o, oscillatorOf, Math.hypot(W, H));
+  let moved = false;
+  const out = items.map((it, i) => {
+    const osc = oscillatorOf(it);
+    if (!osc) return it;
+    const { style, rec } = osc;
     const spread01 =
       rec.spread && rec.spread.by === 'index' ? (i % 16) / 16 : Math.min(1, Math.hypot(it.x - cx, it.y - cy) / maxD);
     const amp = (ROLE_AMP[castRoleOf(it)] ?? ROLE_AMP.ground) * (isTypeMark(it) ? TYPE_AMP : 1);
-    const p = gardenOscillatePose(o.t, {
+    let followOpts = null;
+    if (gardenLaw >= 2) {
+      if (!followFor.has(style)) {
+        const followRec = canonBehavesFor(style).find((r) => r.family === 'follow') || null;
+        followFor.set(
+          style,
+          followRec ? { followRec, ph: wanderPhases(o.seed >>> 0, hashStr(`pool:style:${style}`)) } : null,
+        );
+      }
+      const fo = followFor.get(style);
+      const leader = leaders.get(style);
+      if (fo && leader)
+        followOpts = {
+          gardenLaw,
+          followRec: fo.followRec,
+          ph: fo.ph,
+          lead: leader === it,
+          lead01: Math.min(1, Math.hypot(it.x - leader.x, it.y - leader.y) / maxD),
+        };
+    }
+    const base = {
       rec,
       poolId: `pool:style:${style}`,
       seed: o.seed,
@@ -216,8 +363,14 @@ export function applyGarden(items, o) {
       unitPx,
       secPerBeat: o.secPerBeat,
       law: o.law,
-    });
-    if (p === POSE_IDENTITY) return it;
+      swell: swellAt ? swellAt(it, style) : 0, // GD4 (#2840): the QUEEN's tap envelope at this mark
+      swellSecPerBeat: o.taps ? o.taps.secPerBeat : 0,
+    };
+    if (shapeAt) base.shape = (ph) => shapeAt(style, ph); // GD7 (#2843)
+    // GD5 (#2841): the couplings wrap whichever pose the mark runs (oscillate, or the law-2+ family pose)
+    const poseFn = followOpts ? (tt, a) => gardenMarkPose(tt, { ...a, ...followOpts }) : gardenOscillatePose;
+    const p = o.couplings ? o.couplings.pose(it, style, o.t, base, poseFn) : poseFn(o.t, base);
+    if (p === POSE_IDENTITY || (shapeAt && isRest(p))) return it; // GD7: a stood-down mark is the placed mark
     moved = true;
     const scale = fin(it.scale) ? it.scale : 1;
     const next = {
@@ -232,7 +385,63 @@ export function applyGarden(items, o) {
     if (p.dAlpha !== 0) next.alpha = (fin(it.alpha) ? it.alpha : 100) * Math.max(0, 1 + p.dAlpha);
     return next;
   });
-  return moved ? out : items;
+  const result = moved ? out : items;
+  // GD3 (#2839): garden law 3 adds the stage-wide layout morph, carrying the moving stage (G10–G12)
+  return (o.gardenLaw | 0) >= 3
+    ? applyMorph(result, { t: o.t, seed: o.seed, W, H, styleOf: o.styleOf, secPerBeat: o.secPerBeat, law: o.law })
+    : result;
+}
+
+/** The QUEEN's taps on one layer: (item, style) → the envelope at that mark, or null when no tap is ringing. */
+function tapSwell(items, o, oscillatorOf, diagonal) {
+  const taps = o.taps;
+  if (!taps || !taps.accents.length) return null;
+  const leaders = new Map(); // style → its leader: the cast lead, else a supporting hero, else its first mark
+  const rank = { lead: 2, supporting: 1, ground: 0 };
+  for (const it of items) {
+    const osc = oscillatorOf(it);
+    if (!osc) continue;
+    const r = rank[castRoleOf(it)];
+    const cur = leaders.get(osc.style);
+    if (!cur || r > cur.r) leaders.set(osc.style, { r, x: it.x, y: it.y });
+  }
+  const pools = CANON_STYLE_IDS.filter((id) => leaders.has(id)).map((id) => ({ id, ...leaders.get(id) }));
+  const ringing = taps.accents.map((a) => ({ a, at: taps.land(o.layerKey ?? '', a, pools) })).filter((r) => r.at);
+  if (!ringing.length) return null;
+  return (it, style) => {
+    let env = 0;
+    for (const { a, at } of ringing) {
+      if (at.pool !== style) continue;
+      const delay = (RIPPLE_BEATS * Math.hypot(it.x - at.x, it.y - at.y)) / diagonal;
+      env = Math.max(env, tapEnvelope(taps.now - a.beat - delay)); // two taps on one pool: the stronger, never a sum
+    }
+    return env;
+  };
+}
+
+const isRest = (p) => p.dx === 0 && p.dy === 0 && p.dRot === 0 && p.sx === 1 && p.sy === 1 && p.dAlpha === 0;
+
+/** The stage's marks as TASTE reads them (GD7): style pool, cast role, amplitude and the records its pool runs. */
+function judgeMarks(items, styleOf, leaders, gardenLaw) {
+  const out = [];
+  for (const it of items) {
+    if (!it || !fin(it.x) || !fin(it.y)) continue;
+    const style = typeof styleOf === 'function' ? styleOf(it) : null;
+    if (!CANON_STYLE_IDS.includes(style)) continue;
+    const recs = canonBehavesFor(style);
+    const rec = recs.find((r) => r.family === 'oscillate');
+    if (!rec) continue;
+    const role = castRoleOf(it);
+    out.push({
+      style,
+      role,
+      amp: (ROLE_AMP[role] ?? ROLE_AMP.ground) * (isTypeMark(it) ? TYPE_AMP : 1),
+      rec,
+      followRec: gardenLaw >= 2 ? recs.find((r) => r.family === 'follow') || null : null,
+      lead: leaders.get(style) === it,
+    });
+  }
+  return out;
 }
 
 // ── Motion Core (law for new movers) ────────────────────────────────────────────────────────────────────────────
