@@ -13,12 +13,15 @@ checked: 2026-12-22
   plus generosity: make the system, feed it drawings, share the source.
 - **HYPE:** his toolkit, summed up in his own short line as "a collection of things that does
   things" (the character file's lingo dictionary). Small authored parts, composed by rules.
-- **HYPE v2.1.0 (11 December 2026):** the current release, and the reference for his method. Motion
-  is a small behaviour attached to a mark; a layout is a system that hands out places; colour is
-  picked by hand and dealt by chance, or belongs to a place on the stage; a magnetic field turns
-  marks instead of pulling them.
 - **Weighted probability:** controlled chaos — the drawings are his, the choosing is the system's,
   inside weights he set. His record's lens carries his own split: half in the programming, half in
   the drawings he feeds it.
 - **Sifting:** the misses are compost, not failure. A keep after a long sift is the payoff state
   (BLOOM in his record).
+
+## HYPE, his toolkit (v2.1.0, 11 December 2026)
+
+The current release of HYPE_Processing, and the reference for his method. Motion is a small behaviour
+attached to a mark. A layout is a system that hands out places. Colour is picked by hand and dealt by
+chance, or belongs to a place on the stage. A magnetic field turns marks instead of pulling them.
+Small authored parts, composed by rules, left to surprise him.
