@@ -138,6 +138,14 @@ assert.ok(midBend(1, { wobbleAmp: 40 }) > midBend(1) * 1.2, 'WOBBLE AMP adds to 
 ok('BRUSH: the line staggers in smooth bends with no corners, and WOBBLE AMP adds to it');
 
 for (const mode of ['radial', 'circlepack', 'voronoi-cells', 'orbit', 'flow', 'brush'])
+  for (let count = 1; count <= 4; count++)
+    for (let seed = 1; seed <= 40; seed++) {
+      const pts = place(mode, seed, 1, { count });
+      assert.equal(new Set(pts.map((p) => `${p.x}:${p.y}`)).size, count, `${mode} seed ${seed} draws ${count} apart`);
+    }
+ok('COUNT and DENSITY at their lowest still draw every mark');
+
+for (const mode of ['radial', 'circlepack', 'voronoi-cells', 'orbit', 'flow', 'brush'])
   assert.deepEqual(place(mode, 7), place(mode, 7), `${mode} is deterministic`);
 ok('deterministic per seed');
 
