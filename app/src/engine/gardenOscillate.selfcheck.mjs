@@ -213,6 +213,21 @@ ok('F stage: only Canon-styled marks move; same array when still; pure; determin
   assert.equal(applyGarden(items, { ...o, t: 0 }), items, 't = 0: the same array');
   assert.equal(applyGarden(items, { ...o, styleOf: () => null }), items, 'no pool: the same array');
   assert.equal(applyGarden([], o).length, 0);
+  // alpha is 0..100 on items: an alpha oscillator dims it by a share, never past 0, never above the placed opacity
+  const fade = { ...oscOf('organic'), targets: { alpha: 0.5 } };
+  const dims = gardenOscillatePose(11.7, {
+    rec: fade,
+    poolId: 'p',
+    seed: 3,
+    amp: 1,
+    spread01: 0,
+    unitPx: 1000,
+    secPerBeat: 0.5,
+    law: LAW,
+  });
+  assert.ok(dims.dAlpha <= 0 && dims.dAlpha >= -0.5, 'a share, dimming only');
+  const a = 80 * Math.max(0, 1 + dims.dAlpha);
+  assert.ok(a >= 40 && a <= 80, 'on a 0..100 alpha the dim stays a share of it');
 });
 
 const inputAt = (mb, extra = {}) => ({
