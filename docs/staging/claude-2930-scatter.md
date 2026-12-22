@@ -19,6 +19,13 @@ size as well as spacing, and NOISE reads as a pulled net and not as loose dots.
 **Later.** The live drift of NOISE when DISPLACE is up is worked out in `gl/liveResolve.mjs`, which the Garden lane holds until #2846
 closes. Until then that drift keeps its old, finer pace on top of the new swirls.
 
+**Fixed after review.** Morphing from a new scene to an old GAUS favorite kept the new SPREAD. It no longer does.
+
+**Changed tests, please look.** `fieldReview.selfcheck.mjs` counts how often a dealt poem lands under too many marks. It was 11 of 148 deals, and all
+11 were in POIS, whose marks used to clump. It is now 2, so the exact counts there and in `fieldReviewLadder.selfcheck.mjs` moved. No ordinary deal
+needs the strongest repair any more, so `fieldReviewQuiet.selfcheck.mjs` now tests that repair on old POIS scenes with MODE locked. There the same 11
+landings come back with the same readings, plus one more, and all 12 are repaired.
+
 **Checks.** `scatterLaw1.selfcheck.mjs` (new, 5 checks). The suites for state, data, curator, panels, layout, placement and GL that
 need no browser were run locally. The agent UI manifest and the stress baseline gain the SPREAD control.
 
