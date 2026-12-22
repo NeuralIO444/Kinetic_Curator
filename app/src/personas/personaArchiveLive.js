@@ -8,8 +8,8 @@
 // Standing laws, inherited from the embeddings slot and the spec:
 // - The slot is MEASURED, never assumed: retrieval runs only while the embed driver's own view
 //   carries a record that semanticEnabled grades clean. On a machine whose Ollama serves only the
-//   House model (no embeddings), no record exists, snippetsFor returns [] forever, and every ask
-//   is byte-identical to the pre-Archive instrument — silently, by construction.
+//   House model (no embeddings), no record exists and snippetsFor finds entries by their tags instead
+//   (retrieveByTags): no network, no vectors, the same answer for the same room.
 // - Embedded at build/idle, never per frame: the shelf is indexed by scheduleArchiveIndexing
 //   (requestIdleCallback after the mind boots) or lazily on the first ask that finds a measured
 //   slot — never inside a frame, a bar, or a render. The one per-ask embed is the QUERY (a single
@@ -30,16 +30,29 @@ import {
   semanticEnabled,
 } from '../curator/megamindEmbed.mjs';
 import { ensureEmbedDriver, getEmbedView, sha256Hex } from '../curator/megamindEmbedLive.js';
-import { ARCHIVE_FILES, archiveQueryText, buildArchiveCorpus, chunkEmbedText, retrieveSnippets } from './personaArchive.mjs';
+import {
+  ARCHIVE_SHELVES,
+  archiveQueryText,
+  buildArchiveCorpus,
+  chunkEmbedText,
+  entriesForRoom,
+  entryForMove,
+  retrieveByTags,
+  retrieveSnippets,
+} from './personaArchive.mjs';
 import { personaIds } from './registry.mjs';
 
-// The shelves, bundled: Vite resolves this glob at build time to the .md files' raw text. The
-// typeof guard keeps the module importable where import.meta.glob does not exist (Node tooling);
-// under Vite the call is transformed statically, exactly as written.
-const RAW =
-  typeof import.meta.glob === 'function'
-    ? import.meta.glob('./archive/*/*.md', { query: '?raw', eager: true, import: 'default' })
-    : {};
+// The shelves, bundled: Vite rewrites this call at build time into the .md files' raw text. It rewrites the call and
+// nothing around it: `typeof import.meta.glob` is still 'undefined' in the browser, so a typeof guard here empties every
+// shelf in the app. Node tooling has no glob, so there the call throws and the shelves are simply absent. voice.md is not
+// a shelf: it is the whole prompt already.
+const RAW = (() => {
+  try {
+    return import.meta.glob(['./archive/*/*.md', '!./archive/*/voice.md'], { query: '?raw', eager: true, import: 'default' });
+  } catch {
+    return {};
+  }
+})();
 
 /** The bundled shelf files as [{ persona, file, text }], in registry order then dossier order. */
 export function bundledArchiveFiles() {
@@ -49,7 +62,7 @@ export function bundledArchiveFiles() {
     if (m) byKey.set(`${m[1]}/${m[2]}`, { persona: m[1], file: m[2], text: String(text ?? '') });
   }
   const out = [];
-  for (const id of personaIds()) for (const file of ARCHIVE_FILES) if (byKey.has(`${id}/${file}`)) out.push(byKey.get(`${id}/${file}`));
+  for (const id of personaIds()) for (const file of ARCHIVE_SHELVES) if (byKey.has(`${id}/${file}`)) out.push(byKey.get(`${id}/${file}`));
   return out;
 }
 
@@ -63,12 +76,15 @@ function safeGet(storage, key) {
   }
 }
 
+/** Four decimals keep the ranking and cut a stored vector to about a third: it shares localStorage with the artist's work. */
+const short = (vector) => vector.map((v) => Math.round(v * 1e4) / 1e4);
+
 /**
  * The retriever. Injected seams mirror the embed driver's: fetchImpl (the visitor's Ollama),
  * getRecord (the embed slot's measured record — the live default reads the embed driver's view),
  * storage (the slot's vector cache), hashText (SHA-256 hex of a text).
  *
- * @returns { indexAtIdle, snippetsFor, state }
+ * @returns { indexAtIdle, snippetsFor, entryForMove, entriesForRoom, state }
  */
 export function createArchiveRetriever({
   fetchImpl = (...a) => globalThis.fetch(...a),
@@ -78,7 +94,8 @@ export function createArchiveRetriever({
   files = null,
 } = {}) {
   const corpus = buildArchiveCorpus(files ?? bundledArchiveFiles(), personaIds());
-  const chunks = corpus.chunks.map((c) => ({ ...c }));
+  // Only tagged entries are ever read to a model, by meaning or by tag: they are the ones checked to carry no real name.
+  const chunks = corpus.chunks.filter((c) => c.tags.length).map((c) => ({ ...c }));
   let indexedModel = null;
   let indexing = null;
 
@@ -138,9 +155,9 @@ export function createArchiveRetriever({
           );
           if (!vectors) break;
           batch.forEach((m, j) => {
-            m.chunk.vector = vectors[j];
+            m.chunk.vector = short(vectors[j]);
             if (m.key) {
-              cachePut(cache, m.key, { vector: vectors[j], dims: vectors[j].length, text: chunkEmbedText(m.chunk), at: Date.now() });
+              cachePut(cache, m.key, { vector: m.chunk.vector, dims: m.chunk.vector.length, text: chunkEmbedText(m.chunk), at: Date.now() });
               dirty = true;
             }
           });
@@ -158,11 +175,21 @@ export function createArchiveRetriever({
   };
 
   /**
-   * Top-k cited snippets of the persona's OWN shelf for one ask, fitted inside Mind's window —
-   * or []: no measured slot, an unindexed shelf, a failed query embed, or a window with no room.
-   * Never throws.
+   * Top-k cited snippets of the persona's OWN shelf for one ask, fitted inside Mind's window. With a measured
+   * slot they are ranked by meaning; with none, or when an embed fails, they are found by tag. [] when nothing
+   * fits the room or the window. Never throws.
    */
-  const snippetsFor = async (persona, context) => {
+  const snippetsFor = async (persona, context, turn = null) => {
+    try {
+      const near = await nearestFor(persona, context);
+      return near.length ? near : retrieveByTags({ chunks, persona, context, turn });
+    } catch {
+      return [];
+    }
+  };
+
+  /** The snippets nearest in meaning, or [] on any gate: no slot, an unindexed shelf, a failed embed. */
+  const nearestFor = async (persona, context) => {
     try {
       const rec = record();
       if (!rec || !semanticEnabled(rec)) return [];
@@ -177,7 +204,7 @@ export function createArchiveRetriever({
       if (!queryVector) {
         const vectors = await embedBatch(rec, [queryText]);
         if (!vectors) return [];
-        queryVector = vectors[0];
+        queryVector = short(vectors[0]);
         if (key) {
           cachePut(cache, key, { vector: queryVector, dims: queryVector.length, text: queryText, at: Date.now() });
           saveCache(cache);
@@ -192,6 +219,10 @@ export function createArchiveRetriever({
   return {
     indexAtIdle,
     snippetsFor,
+    /** The entry behind one move, by the systems it touches ({ cite, title } or null). Never throws, never asks a model. */
+    entryForMove: (persona, tags) => entryForMove(chunks, persona, Array.isArray(tags) ? tags : []),
+    /** The entries that fit this room, best first, limited to the given systems. Never asks a model. */
+    entriesForRoom: (persona, context, tags, turn) => entriesForRoom(chunks, persona, context, tags, turn),
     /** The corpus as built (chunks + shelf problems) — the dev surface and the staging probe read it. */
     state: () => ({ problems: corpus.problems, chunks: chunks.length, indexedModel }),
   };

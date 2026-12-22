@@ -106,10 +106,14 @@ ok('wiring pins: the trio writes both its table edits with skipUndo, and App wri
   assert.ok(
     trio.includes(
       flat(
-        "emit(Events.AUDIO_ROUTES_SET, { routes: res.routes, continuous: false, skipUndo: true }, { cause: 'persona:davis' })",
+        'const writeRoutes = (routes, cause) => ownWrite(() => emit(Events.AUDIO_ROUTES_SET, { routes, continuous: false, skipUndo: true }, { cause }));',
       ),
     ),
     "Davis's landed route edit",
+  );
+  assert.ok(
+    trio.includes(flat("writeRoutes(routes, 'persona:davis')")),
+    'every step of his move goes through that write',
   );
   assert.ok(
     trio.includes(
