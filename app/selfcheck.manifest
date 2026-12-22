@@ -430,6 +430,7 @@ node src/gl/pausedRecallPresent.selfcheck.mjs
 node src/gl/pausedStillCoalesce.selfcheck.mjs
 node src/gl/castRestartStability.selfcheck.mjs
 node src/gl/quadLean.selfcheck.mjs
+node src/gl/bgWhiteGrid.selfcheck.mjs
 node src/gl/bgWhiteScene.selfcheck.mjs
 node src/gl/trailGrid.selfcheck.mjs
 node src/gl/atlasKeyGuard.selfcheck.mjs

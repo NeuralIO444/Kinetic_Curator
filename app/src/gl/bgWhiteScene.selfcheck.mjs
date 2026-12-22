@@ -57,6 +57,12 @@
 // whole budget and still fails — the wait cannot mask the defect this
 // pin guards. Same pattern as the pausedRecallPresent hardening
 // (PR #2540).
+//
+// #2911 (2026-12-21) — the scene is PINNED to the factory opener (?boot=factory). The default boot is a random wild
+// roll (#946), and some rolls cover most of the stage with near-black or saturated marks: BG WHITE works (white shows
+// between them), but the modal cell is not white, so the wait could never be met and rode the 25-min watchdog (modal
+// [8,8,8] and [0,0,0] on CI; 3 of 17 local rolls failed the criterion). Each wait now also has a wall-clock deadline
+// (bgWhiteGrid.waitVerdict), so an unmet one fails by name with the scene it saw.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
@@ -66,6 +72,8 @@ import { fileURLToPath } from 'node:url';
 import { PALETTES, resolvePalette } from '../data/palettes.js';
 import { buildHarmony, SCHEME_IDS } from '../engine/harmony.js';
 import { buildDist } from '../../scripts/buildDist.mjs';
+import { within } from '../../scripts/pageDeadline.mjs';
+import { gridStats, marksOnWhite, standingScene, waitVerdict } from './bgWhiteGrid.mjs';
 
 let n = 0;
 // #2911 source pin: every page read goes through readWithin — a bare page.evaluate has no deadline.
@@ -162,19 +170,6 @@ const watchdog = setTimeout(() => {
   process.exit(1);
 }, SUITE_WATCHDOG_MS);
 watchdog.unref();
-/** Race a promise against a Node-side deadline; on expiry reject with a named hang. */
-const within = async (promise, ms, what) => {
-  let timer;
-  const dead = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${what} did not finish within ${ms / 1000} s (hang)`)), ms);
-  });
-  try {
-    return await Promise.race([promise, dead]);
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
 if (!skipped) {
   // Always build: the pin tests the current tree, not whatever dist happens to lie around.
   buildDist(APP); // #2911: bounded (3 min), retried once, named — scripts/buildDist.mjs
@@ -216,7 +211,7 @@ if (!skipped) {
     }
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const url = `http://127.0.0.1:${server.address().port}/Kinetic_Curator/`;
+  const url = `http://127.0.0.1:${server.address().port}/Kinetic_Curator/?boot=factory`; // #2911: a pinned scene, never the random opening roll
 
   const browser = await chromium.launch({
     args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -267,38 +262,10 @@ if (!skipped) {
       undefined,
       'state read',
     );
-  // Presented-frame stats on a 32x32 grid: the modal (most common) cell is the
-  // field colour; devShare is the share of cells deviating from it by > 25 in
-  // any channel (the marks); distinct/range are the accumFreezeClear flatness
-  // metrics. A flat field reads devShare ~0, distinct ~1, range ~0. Healthy
-  // WHITE frames measured devShare 0.026-0.317 across the probe spread (the
-  // low end is a sparse scene: distinct 29, range 90 — marks plainly present);
-  // the one unreproduced blank read devShare 0.014 with a 100% modal field.
-  const gridStats = async () => {
-    const g = await readWithin(() => window.__kcPresentedGrid(32), undefined, 'presented grid read');
-    if (!g) return null;
-    const cells = [];
-    for (let i = 0; i < g.grid.length; i += 3) cells.push([g.grid[i], g.grid[i + 1], g.grid[i + 2]]);
-    const counts = new Map();
-    for (const c of cells) {
-      const k = c.map((v) => Math.round(v)).join(',');
-      counts.set(k, (counts.get(k) || 0) + 1);
-    }
-    const modal = [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])[0][0]
-      .split(',')
-      .map(Number);
-    let dev = 0;
-    for (const c of cells)
-      if (Math.max(Math.abs(c[0] - modal[0]), Math.abs(c[1] - modal[1]), Math.abs(c[2] - modal[2])) > 25) dev++;
-    const distinct = new Set(cells.map((c) => c.map((v) => Math.round(v / 8)).join(','))).size;
-    let range = 0;
-    for (let ch = 0; ch < 3; ch++) {
-      const vals = cells.map((c) => c[ch]);
-      range = Math.max(range, Math.max(...vals) - Math.min(...vals));
-    }
-    return { n: g.n, modal, devShare: dev / cells.length, distinct, range: Math.round(range) };
-  };
+  // Presented-frame stats on a 32x32 grid (bgWhiteGrid.gridStats): the modal cell is the field colour, devShare the
+  // share of marks off it, distinct/range the flatness metrics. Healthy WHITE frames measured devShare 0.026-0.317.
+  const readGrid = async () =>
+    gridStats(await readWithin(() => window.__kcPresentedGrid(32), undefined, 'presented grid read'));
   const forceFrames = async (count, budgetMs) => {
     // The in-page race bounds a slow still; the Node deadline (budget + READ_DEADLINE_MS) bounds a dead renderer.
     await readWithin(
@@ -307,57 +274,57 @@ if (!skipped) {
       `still of ${count} frames`,
       budgetMs + READ_DEADLINE_MS,
     );
-    return gridStats();
+    return readGrid();
   };
-  // The pass condition is the accumFreezeClear flatness bar (distinct >= 8,
-  // range >= 40) on a field whose modal cell is white: the reported defect is
-  // a PURE-WHITE BLANK, which reads distinct ~1 / range ~0. devShare is
-  // reported in the failure text but not gated — a sparse scene on white
-  // legitimately reads devShare 0.026 while carrying 29 distinct colours at
-  // range 90 (measured), so gating on it would fail healthy scenes.
-  const marksOnWhite = (g) => !!g && g.modal.every((v) => v >= 170) && g.distinct >= 8 && g.range >= 40;
   // Hardening (2026-11-26): sampling a presented state is a convergence
   // wait budgeted in PRESENTED FRAMES, not one sample (or two re-reads)
   // after a wall-clock race — see the header note. FRAME_BUDGET is the
   // same 2400 the pausedRecallPresent hardening uses (≈6–8× its observed
-  // convergence), and the wall clock survives only as a hang detector:
-  // a presented count that stops advancing entirely for HANG_MS fails
-  // as a hang. A truly blank frame is stable (the #2487 blank held
-  // across a frozen buffer), so the wait cannot mask the defect this
-  // pin guards — a blank spends the whole budget and still fails, with
-  // the last grid carried in the failure message.
-  const FRAME_BUDGET = 2400;
-  const HANG_MS = 120000;
+  // convergence). The wall clock bounds it too (#2911): the pinned scene converges on the first sample or a few
+  // after, and at ~2 s a frame the frame budget alone outlasts the suite watchdog. A truly blank frame is stable
+  // (the #2487 blank held across a frozen buffer), so the wait cannot mask the defect this pin guards — a blank
+  // spends a bound and still fails, with the last grid carried in the failure message.
+  const BOUNDS = { frameBudget: 2400, deadlineMs: 240000, stallMs: 120000 };
   const waitForGrid = async (criterion, what, seedFrames, seedBudgetMs, guard = null) => {
     Object.assign(progress, { what, since: Date.now(), frames: 0, lastGrid: null });
     let g = await forceFrames(seedFrames, seedBudgetMs);
     progress.lastGrid = g;
     if (criterion(g)) return g;
+    const startedAt = Date.now();
     let baseline = g ? g.n : null;
     let lastN = g ? g.n : -1;
-    let lastAdvance = Date.now();
+    let lastAdvance = startedAt;
     for (;;) {
       if (guard) await guard(); // #2889: a state the wait depends on must still hold, or fail now by name
       g = await forceFrames(6, 60000);
       progress.lastGrid = g;
-      if (g && baseline !== null) progress.frames = g.n - baseline;
       const now = Date.now();
       if (g) {
         if (baseline === null) baseline = g.n;
+        progress.frames = g.n - baseline;
         if (g.n !== lastN) {
           lastN = g.n;
           lastAdvance = now;
         }
         if (criterion(g)) return g;
-        if (lastN - baseline >= FRAME_BUDGET) {
-          throw new Error(
-            `presented grid never showed ${what} after ${lastN - baseline} presented frames (last grid ${JSON.stringify(g)})`,
-          );
-        }
       }
-      if (now - lastAdvance > HANG_MS) {
+      const why = waitVerdict(
+        { frames: progress.frames, elapsedMs: now - startedAt, stalledMs: now - lastAdvance },
+        BOUNDS,
+      );
+      if (why) {
+        const scene = await readWithin(
+          () => {
+            const s = window.__kcStore.getState();
+            const { mode, composition } = s.layoutParams;
+            return { seed: s.seed, mode, composition, palette: s.paletteId, bg: s.canvasBg, nodes: s.nodeCount };
+          },
+          undefined,
+          'scene read',
+        );
         throw new Error(
-          `presented count stopped advancing waiting for ${what} — hang (last n ${lastN}, last grid ${JSON.stringify(g)})`,
+          `presented grid never showed ${what}: ${why} after ${progress.frames} presented frames ` +
+            `(last grid ${JSON.stringify(g)}; scene ${JSON.stringify(scene)})`,
         );
       }
     }
@@ -373,14 +340,11 @@ if (!skipped) {
   try {
     const chip = await act('topbar.palette-chip', undefined, 'praystation');
     assert.equal(chip.ok, true, 'palette-chip act failed');
-    const gScene = await waitForGrid((g) => !!g && g.distinct >= 8 && g.range >= 40, 'a standing scene', 24, 150000);
+    const gScene = await waitForGrid(standingScene, 'a standing scene', 24, 150000);
     const stScene = await state();
     ok('a standing scene is up (count > 0, frame not flat)', () => {
       assert.ok(stScene.nodes > 0, `nodeCount ${stScene.nodes}`);
-      assert.ok(
-        !!gScene && gScene.distinct >= 8 && gScene.range >= 40,
-        `scene grid ${JSON.stringify(gScene)} reads flat`,
-      );
+      assert.ok(standingScene(gScene), `scene grid ${JSON.stringify(gScene)} reads flat`);
     });
 
     // The recorded sequence: BG PALETTE > TRANSPARENT > WHITE.
