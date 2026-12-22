@@ -2,15 +2,17 @@
 
 Stacked on the scatter family change (#2930). Merge that one first.
 
-| Mode   | Before                                                    | Now                                                                              |
-| ------ | --------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| VEIN   | 14 cells                                                  | 26 cells, filled evenly, so the cracks are closer and can be read                |
-| TILE   | four marks a tile, arcs only                              | about ten marks a tile. A seed deals arcs, or slashes in hard chevrons (4 in 10) |
-| STREAM | 42 lines, and only the first few steps of each were shown | up to 76 lines, about twice as long, each shown from end to end                  |
+| Mode   | Before                                                    | Now                                                                                                                    |
+| ------ | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| VEIN   | loose marks somewhere near 14 cells' borders              | the marks stand on the cracks themselves, evenly spaced, so the net closes round every cell. More marks cut more cells |
+| TILE   | four marks a tile, arcs only                              | about ten marks a tile. A seed deals arcs, or slashes in hard chevrons (4 in 10)                                       |
+| STREAM | 42 lines, and only the first few steps of each were shown | long lines that run into the field's sources, each shown from end to end                                               |
 
-STREAM lines now stop where they meet another line, so no stretch is drawn twice. The TRACES and STEPS dials still work.
+Matt's note on the first version was that the modes blurred into scatter. VEIN now finds the exact border between each two cells and draws that.
+STREAM keeps the longest lines first, and drops any stretch that runs too near a line already laid, so lines never merge into a blob. More marks
+show more lines. The TRACES and STEPS dials still work.
 
-**Cost.** STREAM keeps its two hard caps. Building one plate took 2.7 to 3.7 ms at the median in Node, the same as before. It is built once
+**Cost.** STREAM keeps its two hard caps. It is built once
 per seed and setting, not per frame. It has not been timed on an iPad.
 
 **Old work is safe.** Takes, projects and links made before this carry no law stamp and keep their look.

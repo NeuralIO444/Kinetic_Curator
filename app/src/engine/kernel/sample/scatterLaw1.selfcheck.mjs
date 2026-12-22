@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { computeGeometrySoA } from '../../placement.js';
 import { DEFAULT_LAYOUT_PARAMS, normalizeLayoutParams } from '../../../data/layout-modes.js';
-import { breathingSet } from './scatterLaw1.js';
+import { breathingSet, noiseNet } from './scatterLaw1.js';
 
 const W = 1000;
 const H = 700;
@@ -58,13 +58,18 @@ for (const seed of SEEDS) {
 ok('POIS: a strict minimum distance that is short in some regions and long in others');
 
 for (const seed of SEEDS) {
-  // A smooth warp keeps neighbours together: how much the shift of a mark differs from the shift of the next one.
+  // A smooth warp keeps neighbours together: how much the shift of a mark differs from the shift of the one nearest to it.
   const rough = (law, o) => {
-    const flat = place('grid', seed, 0);
+    const threads = (i) => noiseNet({ i, count: 240, w: W, h: H, rng: () => 0.5, jitter: 0 });
+    const flat = law ? Array.from({ length: 240 }, (_, i) => threads(i)) : place('grid', seed, 0);
     const pts = place('noise', seed, law, o);
     const shift = pts.map((p, k) => ({ x: p.x - flat[k].x, y: p.y - flat[k].y }));
     const reach = mean(shift.map((s) => Math.hypot(s.x, s.y)));
-    const step = shift.slice(1).map((s, k) => Math.hypot(s.x - shift[k].x, s.y - shift[k].y));
+    const step = shift.map((s, k) => {
+      const away = flat.map((q, o) => (o === k ? Infinity : Math.hypot(q.x - flat[k].x, q.y - flat[k].y)));
+      const o = away.indexOf(Math.min(...away));
+      return Math.hypot(s.x - shift[o].x, s.y - shift[o].y);
+    });
     return { reach, rough: step.sort((a, b) => a - b)[120] / reach };
   };
   const law0 = rough(0, { displacement: 60 });

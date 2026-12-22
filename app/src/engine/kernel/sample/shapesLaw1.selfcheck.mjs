@@ -2,6 +2,7 @@
 // law 0 at the same seed, so a check that stops telling the two apart fails.
 import assert from 'node:assert/strict';
 import { computeGeometrySoA } from '../../placement.js';
+import { PACK_UNIT_PX } from './circlepack.js';
 
 const W = 1000;
 const H = 700;
@@ -25,7 +26,7 @@ const place = (mode, seed, layoutLaw = 1, o = {}) => {
     packScale: [0.15, 0.5],
     ...o,
   });
-  return Array.from({ length: s.n }, (_, k) => ({ x: s.x[k], y: s.y[k], t: s.t[k] }));
+  return Array.from({ length: s.n }, (_, k) => ({ x: s.x[k], y: s.y[k], t: s.t[k], size: s.uScale[k] }));
 };
 const SEEDS = [7, 99, 5150, 31337];
 const spread = (v) => {
@@ -59,10 +60,22 @@ const discDensity = (pts) => {
 }
 
 for (const seed of SEEDS) {
-  const size = (law) => place('circlepack', seed, law).map((p) => 0.15 + 0.35 * p.t);
-  assert.ok(spread(size(1)) < spread(size(0)) * 0.8, `PACK seed ${seed}`);
+  /** The packed circles as they are drawn at this SCALE range: 36 px is the nominal radius at scale 1 (circlepack.js). */
+  const circles = (law) =>
+    place('circlepack', seed, law).map((p) => ({ ...p, r: PACK_UNIT_PX * (0.15 + 0.35 * p.size) }));
+  const full = (law) => circles(law).reduce((sum, c) => sum + Math.PI * c.r ** 2, 0) / (W * H);
+  assert.ok(full(1) > 0.6 && full(0) < 0.3, `PACK seed ${seed}: ${full(0)} of the stage before, ${full(1)} now`);
+  const all = circles(1);
+  for (let a = 0; a < all.length; a++)
+    for (let b = 0; b < a; b++)
+      assert.ok(
+        Math.hypot(all[a].x - all[b].x, all[a].y - all[b].y) > all[a].r + all[b].r - 0.01,
+        'no two circles overlap',
+      );
+  const radii = all.map((c) => c.r).sort((a, b) => a - b);
+  assert.ok(radii[220] > radii[20] * 1.8, 'big circles and small ones');
 }
-ok('PACK: the circles are closer in size');
+ok('PACK: the circles fill the stage, big and small, and none overlap');
 
 for (const seed of SEEDS) {
   const area = (law) => {
