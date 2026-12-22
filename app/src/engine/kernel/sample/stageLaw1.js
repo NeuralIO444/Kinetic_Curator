@@ -1,6 +1,6 @@
 // stageLaw1.js — #2926: PHI, PHYLLO and FROND use the whole stage under layout law 1 (Matt's rulings, Dec 20, 2026).
 // Each is a pure function of (seed, index, plate, count), like the law 0 sampler of the same mode, which is untouched.
-import { CH, hashU32 } from '../rng.js';
+import { CH, hashU01, hashU32 } from '../rng.js';
 import { mkRng } from '../../prng.js';
 import { makeSmallCache } from '../cache.js';
 import { writeSampleColumns } from './columns.js';
@@ -12,14 +12,14 @@ const PHI = (1 + Math.sqrt(5)) / 2;
 const jittered = ({ rng, jitter }, v) => v + (rng() - 0.5) * jitter * SHAPE_JITTER;
 
 /**
- * PHI and PHYLLO: the golden-angle spiral stretched to the stage. The disc becomes a rounded rectangle: near the middle the rings are
- * ellipses, and toward the edge they square off, so the corners fill. PHYLLO at divergence 0 is PHI exactly, as in law 0.
+ * PHI: the golden-angle spiral stretched to the stage. The disc becomes a rounded rectangle: near the middle the rings are ellipses, and
+ * toward the edge they square off, so the corners fill.
  */
 const SQUARE = 6; // how square the outer ring is: 2 is an ellipse, higher is boxier
 const REACH = 0.49;
-function spiral(ctx, off) {
+export function phiFilled(ctx) {
   const { i, count, w, h } = ctx;
-  const angle = (TAU * i) / (PHI * PHI) + (i * off * Math.PI) / 180;
+  const angle = (TAU * i) / (PHI * PHI);
   const r = Math.sqrt((i + 0.5) / count);
   const c = Math.cos(angle);
   const s = Math.sin(angle);
@@ -30,9 +30,31 @@ function spiral(ctx, off) {
   if (writeSampleColumns(ctx, x, y)) return undefined;
   return { x, y };
 }
-/** PHI never reads the PHYLLO dial, so the two stay two modes. */
-export const phiFilled = (ctx) => spiral(ctx, 0);
-export const phylloFilled = (ctx) => spiral(ctx, Number.isFinite(ctx.phylloDivergence) ? ctx.phylloDivergence : 0);
+
+/**
+ * PHYLLO: the seed head. A plant that turns a little more or less than the golden angle shows its spiral arms, and their number is always
+ * a Fibonacci number. A seed deals 5, 8 or 13 arms and which way they curl; the DIVERGENCE dial turns on from there. The marks grow
+ * from the heart to the rim, as florets do.
+ */
+const ARMS = [5, 8, 13];
+const CURL = 75; // degrees an arm sweeps from the heart to the rim
+export function phylloArms(ctx) {
+  const { i, count, w, h, seed, seedOffsets } = ctx;
+  const arms = ARMS[Math.floor(hashU01(seed, CH.geo, 0x7e0000, seedOffsets) * ARMS.length)];
+  const curl = hashU01(seed, CH.geo, 0x7e0001, seedOffsets) < 0.5 ? -CURL : CURL;
+  const golden = 360 / (PHI * PHI);
+  const straight = (Math.round((golden * arms) / 360) * 360) / arms; // the turn at which every `arms`-th mark lines up in a spoke
+  const dial = Number.isFinite(ctx.phylloDivergence) ? ctx.phylloDivergence : 0;
+  const angle = (i * (straight + curl / count + dial) * Math.PI) / 180;
+  const r = Math.sqrt((i + 0.5) / count);
+  const reach = Math.min(w, h) * REACH;
+  ctx.size = 0.1 + 0.8 * r;
+  const x = jittered(ctx, w / 2 + Math.cos(angle) * r * reach);
+  const y = jittered(ctx, h / 2 + Math.sin(angle) * r * reach);
+  const t = (i % arms) / Math.max(1, arms - 1);
+  if (writeSampleColumns(ctx, x, y, t)) return undefined;
+  return { x, y, t };
+}
 
 /**
  * FROND: two or three whole plants, each rooted on the ground with its own rule, height and lean (#588: "branching fronds that fork, fork

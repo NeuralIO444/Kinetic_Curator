@@ -5,7 +5,7 @@ import { radialEven, packSofter, cellsUneven, orbitDealt, flowStacked, brushDrun
 import { gridBrick, abacusSlid, layersUneven, railsAngled, caInverted } from './structuredLaw1.js';
 import { stratRelaxed, poissonBreathing, noiseNet } from './scatterLaw1.js';
 import { voronoiFine, truchetDense, streamLong } from './textureLaw1.js';
-import { phiFilled, phylloFilled, frondGarden } from './stageLaw1.js';
+import { phiFilled, phylloArms, frondGarden } from './stageLaw1.js';
 
 export const LAW_1_SAMPLERS = new Map([
   ['dla', (ctx) => sampleSpreadGrowth(ctx, 'dla')], // #2924
@@ -29,6 +29,6 @@ export const LAW_1_SAMPLERS = new Map([
   ['truchet', truchetDense],
   ['streamline', streamLong],
   ['fibonacci', phiFilled], // #2926, and the two below
-  ['phyllotaxis', phylloFilled],
+  ['phyllotaxis', phylloArms],
   ['lsystem', frondGarden],
 ]);
