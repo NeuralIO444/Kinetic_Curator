@@ -15,6 +15,7 @@ import { useCanvasViewport, CANVAS_W, CANVAS_H } from '../hooks/useCanvasViewpor
 import { on, emit, Events } from '../composition/eventBus.js';
 import { overlayScene } from '../gl/playback.mjs';
 import { createLiveLoop } from '../gl/liveLoop.mjs';
+import { startupTimer, watchFirstPicture } from '../dev/startupTimer.mjs'; // #2941
 import { getPreset } from '../data/presets.js';
 import { peekHandSample } from '../engine/handBus.mjs'; // #2153
 import { runRenderStill } from '../hooks/renderStill.mjs'; // #2674
@@ -151,6 +152,7 @@ export function CanvasPanel() {
     if (!canvas) return;
 
     let loop;
+    startupTimer.mark('stage');
     try {
       loop = createLiveLoop(canvas, {
         getState: () => overlayScene(useStore.getState()), // #1461: a take being played lays its scene over the view
@@ -166,9 +168,12 @@ export function CanvasPanel() {
     }
     loop.setBgMode(canvasBg);
     glLoopRef.current = loop;
+    startupTimer.mark('stageReady');
     loop.start();
+    const stopWatching = watchFirstPicture(() => useStore.getState().nodeCount);
 
     return () => {
+      stopWatching();
       loop.dispose();
       if (glLoopRef.current === loop) glLoopRef.current = null;
     };

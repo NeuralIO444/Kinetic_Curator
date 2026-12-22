@@ -95,13 +95,20 @@ export function checkGlError(gl, label) {
 /** In-memory record of compile/link events for the Shader Lab panel. */
 export function createDiagnosticsLog(limit = 200) {
   const events = [];
+  const spent = { ms: 0, count: 0 }; // #2941: kept apart from the list, which forgets
   return {
     record(ev) {
+      if (ev.kind === 'compile' || ev.kind === 'link') spent.ms += ev.ms || 0;
+      if (ev.kind === 'link') spent.count++;
       events.push({ at: new Date().toISOString().slice(11, 19), ...ev });
       if (events.length > limit) events.splice(0, events.length - limit);
     },
     events() {
       return events.slice();
+    },
+    /** Time spent on shaders since the page loaded, and how many programs were built. */
+    totals() {
+      return { ...spent };
     },
     clear() {
       events.length = 0;
