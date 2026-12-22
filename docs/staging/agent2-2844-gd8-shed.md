@@ -112,3 +112,23 @@ Trails and bloom need no further line: GD6's `input.gardenShed?.trails !== true`
 - Ask for the grant on `governorCuts.js` (cut and readout), then wire the hook above at its turn.
 - GD5's wake and water lines wait for GD5's merge (its branch is not merged here).
 - Per-mark bloom in the renderer (GPU, pixel-proofed) is GD6's open item; GD8 switches it off with the `bloom` rung.
+
+## Wired (2026-12-21)
+
+The hook above is in, under the per-slice grants for `liveResolve.mjs` and `liveLoop.mjs`. `governorCuts.js`, the governor hook and the store are not one-writer files.
+
+- **Law.** `SHED_GARDEN_LAW = 8`, and the live garden law is now 8. Bloom and trails shed under GD6's law, as GD6 already reads `input.gardenShed`. The relax rung runs at law 8+, so a law-7 take ignores it.
+- **Governor.**
+  - Cut 1.65 sits after travel and before the tier (Choice 4 as recommended). It is opt-in by `gardenShedActive`, so older ladder walks keep the pre-GD8 ladder.
+  - The restore entry brings the garden back whole, after travel and before the tier in the reverse walk.
+  - `shedSummary` names every GARDEN rung shed.
+- **Sensor.** The resolver's `gardenAwake()` reports whether the last resolve moved a GARDEN mark. liveLoop publishes the transitions as `gardenAwake`, the way `dishLifeAwake` works, so no rung is spent on a scene with no garden.
+- **Store.** `gardenShedLevel` (clamped by `gardenShedLevelOf`) and `gardenAwake`, both runtime only and never serialized.
+- **Input.** liveLoop stamps `input.gardenShed` (null at level 0), so the input log records the shed with the take.
+- **Relax.** The resolver keeps the ramp, and a seek counts as no time. It reaches the marks as GD5's `amp.relax`, and rides an OPTIONAL `gardenRelax` snapshot key.
+- **Proof.** `gardenShed.selfcheck` H (governor) and I (resolver): the ladder order, the restore, the badge, the sensor, the relax ramp, the snapshot key, and law-7 parity.
+
+Choices for Matt:
+
+1. **The governor steps over the rungs that draw nothing yet.** `GARDEN_SHED_FED` is trails and relax: bloom has no glow pass yet, the weave slot is inert, and wakes and water are not fed. Under pressure the ladder goes travel → GARDEN level 3 (trails) → level 6 (relax) → tier, so it doesn't spend four shed cycles that buy nothing back. The level map is unchanged, and the report names every rung shed. Each rung joins the list when its feature draws.
+2. **Relax does not reach a follow-family pose.** That pose reads no amplitude. Oscillators, morph-free, carry it.

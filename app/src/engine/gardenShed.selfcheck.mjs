@@ -8,11 +8,15 @@
 //   F parity    level 0 is GD6 byte for byte: no input stamp, and GD6's own functions give the unshed answer.
 //   G replay    deterministic, and the module reads no clock and no random.
 import assert from 'node:assert/strict';
+import { createLiveResolver } from '../gl/liveResolve.mjs';
+import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
+import { nextGovernorCut, shedSummary, GOVERNOR_RESTORE_CUTS, MIN_RENDER_SCALE } from '../hooks/governorCuts.js';
 import { readFileSync } from 'node:fs';
 import {
   GARDEN_SHED_RUNGS,
   GARDEN_SHED_MAX,
   gardenShedLevelOf,
+  gardenShedNextLevel,
   gardenShedFor,
   gardenShedInput,
   gardenRelaxStep,
@@ -199,6 +203,119 @@ ok('G replay: deterministic, and no clock or random in the module', () => {
   assert.equal(a, b);
   const src = readFileSync(new URL('./gardenShed.mjs', import.meta.url), 'utf8');
   assert.ok(!/Date\.now|Math\.random|performance\.now/.test(src), 'no clock, no random');
+});
+
+const liveInput = (mb) => ({
+  layers: [{ id: 'lyr-a', name: 'A', visible: true, layerBlendMode: 'normal', layerOpacity: 1 }],
+  activeLayerId: 'lyr-a',
+  layerSnapshots: {},
+  seed: 1234,
+  paletteId: 'bone',
+  paletteOverrides: null,
+  userPalettes: [],
+  layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'scatter', count: 24, lifeDrift: 0, kinemeBreath: 0, kinemeDrift: 0 },
+  caGrid: null,
+  enabledAssets: null,
+  assetWeightOverrides: {},
+  customAssets: [],
+  quality: 'balanced',
+  lockedParams: {},
+  batchPaused: false,
+  focusSwap: false,
+  loopTimeMs: mb * 500,
+  dtSec: 1 / 60,
+  perfClampOverride: null,
+  perfTier1: false,
+  assetThin: false,
+  slowRender: false,
+  scaleMul: 1,
+  alphaBoost: 0,
+  effectiveScale: [0.5, 1.5],
+  effectiveAlpha: [20, 100],
+  phraseWrapGen: 0,
+  attractor: null,
+  mixSeconds: 2,
+  beatMs: 500,
+  lifecycle: true,
+  frameClock: { law: 1, beatPos: mb, motionBeats: mb, bpm: 120, rateStep: 1 },
+});
+// Wired (2026-12-21, garden law 8).
+ok('H governor: GARDEN sheds after travel, before the tier, stepping over the rungs that draw nothing yet', () => {
+  const walk = (extra) => {
+    const st = { renderScale: MIN_RENDER_SCALE, quality: 'high', travelActive: true, travelShed: false, ...extra };
+    const kinds = [];
+    for (let i = 0; i < 12; i++) {
+      const c = nextGovernorCut(st);
+      if (!c) break;
+      kinds.push(c.kind === 'gardenShed' ? `garden:${c.gardenShedLevel}` : c.kind);
+      const { kind, label, ...rest } = c;  
+      Object.assign(st, rest);
+      if (kind === 'quality') break;
+    }
+    return kinds;
+  };
+  assert.deepEqual(walk({ gardenShedActive: true, gardenShedLevel: 0 }), ['travel', 'garden:3', 'garden:6', 'quality']);
+  assert.deepEqual(walk({}), ['travel', 'quality'], 'no garden moving (or an older caller): the pre-GD8 ladder');
+  assert.deepEqual(
+    gardenShedNextLevel(
+      0,
+      GARDEN_SHED_RUNGS.map((r) => r.id),
+    ),
+    1,
+    'with every rung fed, one per step',
+  );
+  assert.deepEqual(shedSummary({ renderScale: 1, gardenShedLevel: 3 }), [
+    'garden-bloom',
+    'garden-weave-slot',
+    'garden-trails',
+  ]);
+  const back = GOVERNOR_RESTORE_CUTS.find((c) => c.kind === 'gardenShed');
+  assert.equal(back.needsRestore({ gardenShedLevel: 3 }, { healthy: true }), true);
+  assert.equal(back.needsRestore({ gardenShedLevel: 3 }, { healthy: false }), false);
+  assert.equal(back.needsRestore({ gardenShedLevel: 0 }, { healthy: true }), false);
+  const kinds = GOVERNOR_RESTORE_CUTS.map((c) => c.kind);
+  assert.ok(
+    kinds.indexOf('travel') < kinds.indexOf('gardenShed') && kinds.indexOf('gardenShed') < kinds.indexOf('quality'),
+  );
+});
+
+ok('I resolver: the relax rung eases the swing down by motion beats and back; the sensor; the snapshot key', () => {
+  const run = (garden, shedFrom, frames = 240) => {
+    const r = createLiveResolver({ garden });
+    const out = [];
+    let awake = false;
+    let snap = null;
+    for (let f = 0; f < frames; f++) {
+      const extra = f >= shedFrom ? { gardenShed: gardenShedInput(GARDEN_SHED_MAX) } : {};
+      const res = r.resolveLayers({ ...liveInput(6 + f / 30), ...extra });
+      out.push((Array.isArray(res) ? res : res.layers)[0].items.map((it) => [it.x, it.y]));
+      awake = awake || r.gardenAwake();
+      if (f === frames - 1) snap = r.snapshotState();
+    }
+    return { out, awake, snap, r };
+  };
+  const placed = run(0, Infinity);
+  const off = (a, from) =>
+    a
+      .slice(from)
+      .reduce(
+        (n, fr, f) =>
+          n +
+          fr.reduce(
+            (m, [x, y], k) => m + Math.hypot(x - placed.out[from + f][k][0], y - placed.out[from + f][k][1]),
+            0,
+          ),
+        0,
+      );
+  const full = run(8, Infinity);
+  const relaxed = run(8, 0);
+  const old = run(7, 0);
+  assert.equal(full.awake, true, 'a moving garden wakes the sensor');
+  assert.equal(placed.awake, false, 'no garden, no rung');
+  assert.ok(off(relaxed.out, 180) < off(full.out, 180), 'relaxed marks swing less once the ramp has run');
+  assert.deepEqual(old.out, run(7, Infinity).out, 'a law-7 take ignores the relax rung');
+  assert.ok(relaxed.snap.gardenRelax && relaxed.snap.gardenRelax.p > 0, 'the ramp rides an OPTIONAL snapshot key');
+  assert.ok(!('gardenRelax' in full.snap), 'absent at full amplitude');
 });
 
 console.log(`gardenShed.selfcheck: ${n} checks ok`);

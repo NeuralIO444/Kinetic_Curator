@@ -34,6 +34,21 @@ export const GARDEN_SHED_RUNGS = Object.freeze([
 /** The deepest level: every rung shed. */
 export const GARDEN_SHED_MAX = GARDEN_SHED_RUNGS.length;
 
+/**
+ * The rungs whose feature draws today (wired 2026-12-21). The governor steps over the rest, so it never spends a
+ * sustain-and-cooldown cycle on a rung that buys nothing back. The level → rung map does not move: a step over lands on
+ * the next fed rung's level, so the rungs before it are shed (and reported) with it. Each one joins this list when its
+ * feature draws: bloom with the per-mark glow pass, weave with WV4 (#2902), wakes and water with GD5's recorded water.
+ */
+export const GARDEN_SHED_FED = Object.freeze(['trails', 'relax']);
+
+/** The governor's next GARDEN level after `level`: the level of the next fed rung, or null when none is left. */
+export function gardenShedNextLevel(level, fed = GARDEN_SHED_FED) {
+  for (let n = gardenShedLevelOf(level) + 1; n <= GARDEN_SHED_MAX; n++)
+    if (fed.includes(GARDEN_SHED_RUNGS[n - 1].id)) return n;
+  return null;
+}
+
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const clamp01 = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x);
 
