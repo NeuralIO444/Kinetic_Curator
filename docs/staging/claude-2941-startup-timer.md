@@ -15,6 +15,8 @@ time is the sum that `diagnostics.mjs` already measured for each compile and lin
 **Limits.** If a browser does not report when scripts arrived, the download shows as 0 and its time lands in "read and run". On hardware where the
 graphics driver finishes a shader on its first draw, that part shows under "draw the first picture" and not in the shader line.
 
+It stops looking after a minute if the stage is still empty, so marks added later are not counted as the launch.
+
 **Checks.** `startupTimer.selfcheck.mjs` (new, 4 checks). Read in a release build in Chromium with software graphics: 1.78 s and 5.20 s at normal
 speed, 4.90 s with the processor slowed 4×. The opening scene is dealt at random, and "draw the first picture" went from 0.68 s to 4.02 s between two
 launches, so take several launches before drawing a conclusion. Not tried on a real iPad.

@@ -49,16 +49,22 @@ export function createStartupTimer({
 
 export const startupTimer = createStartupTimer();
 
+/** A stage still empty after this long was left empty. Marks added later are the player's, not the launch. */
+export const STOP_LOOKING_MS = 60000;
+
 /** Stamp `picture` on the frame after the stage first reports marks. Returns a stop function. */
 export function watchFirstPicture(
   nodesOnStage,
   timer = startupTimer,
   raf = requestAnimationFrame,
   cancel = cancelAnimationFrame,
+  clock = now,
 ) {
+  const from = clock();
   let id = 0;
   const look = () => {
-    id = nodesOnStage() > 0 ? raf(() => timer.mark('picture')) : raf(look);
+    if (nodesOnStage() > 0) id = raf(() => timer.mark('picture'));
+    else if (clock() - from < STOP_LOOKING_MS) id = raf(look);
   };
   id = raf(look);
   return () => cancel(id);

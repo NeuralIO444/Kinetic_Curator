@@ -1,7 +1,7 @@
 // startupTimer.selfcheck.mjs — #2941: the launch timer adds up, counts one launch, and is wired where it says.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createStartupTimer, scriptsArrived, watchFirstPicture } from './startupTimer.mjs';
+import { createStartupTimer, scriptsArrived, STOP_LOOKING_MS, watchFirstPicture } from './startupTimer.mjs';
 import { createDiagnosticsLog } from '../gl/debug/diagnostics.mjs';
 
 const ok = (m) => console.log(`  ok ${m}`);
@@ -60,6 +60,20 @@ const ok = (m) => console.log(`  ok ${m}`);
   queue.shift()();
   assert.deepEqual(marked, ['picture']);
   assert.equal(queue.length, 0, 'it stops looking');
+
+  let ms = 0;
+  watchFirstPicture(
+    () => 0,
+    { mark: (n) => marked.push(n) },
+    (f) => queue.push(f),
+    () => {},
+    () => ms,
+  );
+  queue.shift()();
+  assert.equal(queue.length, 1);
+  ms = STOP_LOOKING_MS;
+  queue.shift()();
+  assert.equal(queue.length, 0, 'a stage left empty is not watched for ever');
   ok('the first picture is the frame after the stage first holds marks');
 }
 
