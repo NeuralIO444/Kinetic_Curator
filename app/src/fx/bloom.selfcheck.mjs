@@ -441,6 +441,27 @@ try {
       assert.ok(haloOnly.data.some((v) => v > 0));
     });
 
+    await ok(
+      'GL: a fading effect is laid over its input, also when it reads a smaller target than it writes',
+      async () => {
+        for (const wet of [0.1, 0.5]) {
+          const r = await page.evaluate((w) => window.__kcBloom.fadeOverHalfSize(w), wet);
+          assert.equal(r.error, 0);
+          for (const px of [r.low, r.high]) {
+            [0.8, 0.8, 0.8, 1].forEach((v, i) => assert.ok(Math.abs(px[i] - v) < 0.002, `wet ${wet}: ${px}`));
+          }
+        }
+        const src = disc(blank(), 64, 64, 20, [0.9, 0.1, 0.1]);
+        const step = { kind: 'invert', params: {} };
+        const full = (await gl(src, [step])).data;
+        const part = (await gl(src, [{ ...step, wet: 0.25 }])).data;
+        assert.ok(
+          part.every((v, i) => Math.abs(v - (src[i] + (full[i] - src[i]) * 0.25)) < 0.003),
+          'a quarter of the way',
+        );
+      },
+    );
+
     await ok('GL: no page errors across the whole run', () => {
       assert.deepEqual(pageErrors, []);
     });

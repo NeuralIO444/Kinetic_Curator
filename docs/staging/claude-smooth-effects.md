@@ -17,14 +17,14 @@ A change starts on the next frame, a drag is followed closely, and a tap back tu
 A take records the layers as they were drawn, so it replays them. A take from before plays as it was painted. A paused stage shows a change at once. At rest the store's own list is used and the frame is the same as before.
 
 ## How a fade is drawn
-A fading effect carries `wet` (0 to 1). The effect bridge keeps the effect's input and lays it back over the result. This costs two small extra passes per fading effect, only while it fades.
+A fading effect carries `wet` (0 to 1). The effect bridge keeps the effect's input and lays it back over the result. This costs two small extra passes per fading effect, only while it fades. What else reads an effect (the air of HAZE, the settle of GRAIN, MATH on the marks, the 50% ceiling of HUE ROTATE) fades with it.
 
 ## Choice for Matt
 INVERT passes through grey halfway, because a picture and its negative average to grey. It lasts about a third of a second.
 
 ## Still pops, next in line
-Light on and off, blend mode switches, FILM.
+Light on and off, blend mode switches, FILM, the grey of a MATH solo. SLICE on a Look that trades strips still trades them whole on a peak hit while it fades: the beat drives that.
 
 ## Verified
-- `gl/layerEase.selfcheck.mjs`, 11 checks; 343 suites around the renderer, effects and state.
+- `gl/layerEase.selfcheck.mjs`, 13 checks; `fx/bloom.selfcheck.mjs` draws the fade in a real browser; 343 suites around the renderer, effects and state.
 - The running app, filmed before and after with BLOOM, DISPLACE, POSTERIZE and INVERT.

@@ -26,9 +26,13 @@ export const GROWS = Object.freeze({
 });
 /** Dials that count things or name a pattern: they have no half-way. */
 const STEPS = new Set(['seed', 'slices', 'bands', 'cell', 'levels', 'steps']);
+/** Dials that go round: they take the short way. */
+const ROUND = new Set(['hue', 'degrees']);
 const REST = 1e-3;
 
 const smooth = (u) => u * u * (3 - 2 * u);
+const round180 = (v) => (v >= -180 && v <= 180 ? v : ((((v + 180) % 360) + 360) % 360) - 180);
+const opacityOf = (l) => (Number.isFinite(Number(l.layerOpacity ?? 1)) ? Number(l.layerOpacity ?? 1) : 1);
 const isAdjust = (l) => l.type === 'fx' || l.type === 'math';
 const isContent = (l) => !isAdjust(l) && l.type !== 'pattern';
 const defOf = (kind) => FX_EFFECT_DEFS[kind] || MATH_EFFECT_DEFS[kind] || null;
@@ -69,8 +73,10 @@ export function createLayerEase() {
         const v = Number(e.params?.[k]);
         if (!Number.isFinite(v) || STEPS.has(k)) continue;
         const d = r.dials.get(k);
-        if (d && r.u > 0) d.to = v;
-        else r.dials.set(k, dial(v));
+        if (d && r.u > 0) {
+          if (ROUND.has(k)) d.x += 360 * Math.round((v - d.x) / 360);
+          d.to = v;
+        } else r.dials.set(k, dial(v));
       }
       return r;
     });
@@ -99,11 +105,11 @@ export function createLayerEase() {
       }
       const shown = layer.visible !== false;
       const whole = first || (!r && isContent(layer) && !castStays);
-      if (!r) r = { id: layer.id, u: whole && shown ? 1 : 0, op: dial(Number(layer.layerOpacity ?? 1)), fx: [] };
+      if (!r) r = { id: layer.id, u: whole && shown ? 1 : 0, op: dial(opacityOf(layer)), fx: [] };
       const fresh = !r.layer; // a new track fades in whole: its effects are not faded a second time
       r.layer = layer;
       r.to = shown ? 1 : 0;
-      r.op.to = Number(layer.layerOpacity ?? 1);
+      r.op.to = opacityOf(layer);
       if (r.u === 0) r.op = dial(r.op.to);
       r.fx = effectRows(layer, r.fx, fresh);
       return r;
@@ -123,7 +129,7 @@ export function createLayerEase() {
   const drawEffect = (f, layerIn) => {
     const u = smooth(f.u) * layerIn;
     const params = { ...(f.e.params || {}) };
-    for (const [k, d] of f.dials) params[k] = d.x;
+    for (const [k, d] of f.dials) params[k] = ROUND.has(k) ? round180(d.x) : d.x;
     const grows = GROWS[f.e.kind];
     if (u >= 1) return { ...f.e, params };
     if (!grows) return { ...f.e, params, wet: u };
@@ -171,7 +177,7 @@ export function createLayerEase() {
   return {
     /** What to draw. `whole`: a played take, a still, or a paused stage after a change shows the layers as they are. */
     view(layers, whole = false) {
-      if (!Array.isArray(layers)) return layers;
+      if (!Array.isArray(layers) || layers.includes(null) || layers.includes(undefined)) return layers;
       if (whole) {
         if (seen !== layers || moving) {
           seen = null;

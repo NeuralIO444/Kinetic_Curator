@@ -132,7 +132,9 @@ export function mathToneChain(ops, r, g, b) {
   let out = [r, g, b];
   for (const fx of ops || []) {
     const next = mathToneOp(fx && fx.kind, fx && fx.params, out[0], out[1], out[2]);
-    if (next) out = next;
+    if (!next) continue;
+    const wet = fx.wet ?? 1; // an op that is fading in or out (gl/layerEase.mjs)
+    out = wet < 1 ? out.map((v, i) => v + (next[i] - v) * wet) : next;
   }
   return out;
 }
@@ -230,7 +232,7 @@ export function applyMathPull(soa, { ops, strength, W, H } = {}, stillMarks = nu
       if (stillMarks && stillMarks[k] === 1) continue;
       const x = soa.x[k];
       const y = soa.y[k];
-      const f = s * mathVignetteFalloff(fx.params, x / W, y / H);
+      const f = s * (fx.wet ?? 1) * mathVignetteFalloff(fx.params, x / W, y / H);
       if (!(f > 0)) continue;
       if (!touched[k]) {
         touched[k] = 1;

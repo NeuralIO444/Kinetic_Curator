@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DIAL_SPEED, EASE_SEC, GROWS, createLayerEase } from './layerEase.mjs';
 import { FX_EFFECT_DEFS, sanitizeFxEffects } from '../fx/fxFilters.js';
-import { sanitizeMathEffects } from '../fx/mathFilters.js';
+import { mathToneChain } from '../engine/dishMath.mjs';
+import { nearestWeatherAbove } from './dishWeather.mjs';
+import { mathTrackWetCeiling, sanitizeMathEffects } from '../fx/mathFilters.js';
 import { compileFxShaders } from './effects/fxShaders.mjs';
 
 let n = 0;
@@ -153,5 +155,31 @@ ok('L11 the loop draws and records the eased view, and time moves only for a fra
   assert.ok(!loop.includes(' layers: s.layers,'));
   assert.ok(loop.includes('      if (!paused) {\n        layerEase.advance(dtSec);'));
   assert.ok(loop.includes('s.markLaw !== undefined ||'));
+});
+ok(
+  'L12 what else reads a fading effect fades with it: the air, the settle, the force and tone, the wet ceiling',
+  () => {
+    const air = (wet) => nearestWeatherAbove([marks(), fx([{ ...haze(0.8), ...wet }])], 'a').haze.amount;
+    assert.ok(Math.abs(air({ wet: 0.25 }) - 0.2) < 1e-9 && air({}) === 0.8);
+    const op = { kind: 'gain', params: { exposure: 1 } };
+    const full = mathToneChain([op], 0.2, 0.2, 0.2)[0];
+    const half = mathToneChain([{ ...op, wet: 0.5 }], 0.2, 0.2, 0.2)[0];
+    assert.ok(Math.abs(half - (0.2 + full) / 2) < 1e-9);
+    const cap = (wet) => mathTrackWetCeiling({ type: 'math', effects: [{ kind: 'hueRotate', params: {}, ...wet }] });
+    assert.ok(cap({}) === 0.5 && cap({ wet: 0 }) === 1 && cap({ wet: 0.5 }) === 0.75);
+  },
+);
+ok('L13 hue takes the short way round, and junk neither throws nor keeps the loop busy', () => {
+  const e = createLayerEase();
+  const hue = (h) => [fx([{ kind: 'grade', params: { hue: h, chroma: 1, lift: 1 } }])];
+  e.view(hue(170));
+  const to = hue(-170);
+  for (const v of run(e, to, 120)) assert.ok(Math.abs(v[0].effects[0].params.hue) >= 169.9);
+  assert.equal(e.view(to), to);
+  const junk = [marks('a', { layerOpacity: NaN }), marks('b')];
+  run(e, junk);
+  assert.equal(e.view(junk), junk);
+  const holes = [null, marks()];
+  assert.equal(e.view(holes), holes);
 });
 console.log(`layerEase.selfcheck: ${n} checks passed`);

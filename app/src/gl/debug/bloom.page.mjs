@@ -46,6 +46,18 @@ export function start() {
         error: gl.getError(),
       };
     },
+    /** Two pixels of an effect that changes nothing, fading at `wet`, reading a target of half its own size (the finish
+     *  chain after ACCUM on a retina screen). */
+    fadeOverHalfSize(wet) {
+      const half = bridge.layer('halfsize', { div: 2 });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, half.t0.fb);
+      gl.clearColor(0.8, 0.8, 0.8, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      const step = { kind: 'grain', params: { amount: 0 }, wet };
+      const px = read(bridge.runChain('bloomtest', half.t0, [step]));
+      const at = (x, y) => px.slice((y * SIZE + x) * 4, (y * SIZE + x) * 4 + 4);
+      return { low: at(10, 10), high: at(SIZE - 10, SIZE - 10), error: gl.getError() };
+    },
     hasBloom: bridge.hasEffect('bloom'),
   };
 }
