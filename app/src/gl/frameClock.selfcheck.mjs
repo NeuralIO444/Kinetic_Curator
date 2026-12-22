@@ -44,7 +44,7 @@ const FRAMES = (() => {
 })();
 
 ok('A the record is exactly the two old clocks, frame for frame', () => {
-  const fc = createFrameClock();
+  const fc = createFrameClock({ law: 0 }); // BC1's equivalence is the v0 path (live is v1 since BC2c)
   const kin = createKinemeClock();
   const mus = createMusicalClock();
   let restarts = 0;
@@ -93,7 +93,7 @@ const capture = (drive) => {
 
 ok('B the bus fed from the records publishes what its own clock published, with the same now() and loop time', () => {
   const own = capture((i) => observeClock(FRAMES[i].loopTimeMs, FRAMES[i].bpm));
-  const fc = createFrameClock();
+  const fc = createFrameClock({ law: 0 }); // BC1's equivalence is the v0 path (live is v1 since BC2c)
   const recs = FRAMES.map((f) => fc.tick(f));
   const fed = capture((i) => observeFrameClock(recs[i]));
   assert.ok(own.log.length >= 20, `${own.log.length} bus events`);
@@ -107,7 +107,7 @@ ok('B the bus fed from the records publishes what its own clock published, with 
 });
 
 ok('C a take playing: the clock runs, the bus is silent, then resumes on the same clock with no catch-up burst', () => {
-  const fc = createFrameClock();
+  const fc = createFrameClock({ law: 0 }); // BC1's equivalence is the v0 path (live is v1 since BC2c)
   const recs = FRAMES.slice(0, 400).map((f) => fc.tick(f));
   const played = new Set(Array.from({ length: 150 }, (_, k) => 100 + k)); // frames 100..249: a take plays
   const beats = [];
@@ -145,25 +145,25 @@ ok('C a take playing: the clock runs, the bus is silent, then resumes on the sam
   assert.ok(atResume > 1, `today's split bursts ${atResume} beats on resume — the jump this ruling removes`);
 });
 
-ok('D clockLaw: absent = v0; a take or a project naming a law is refused by name (this build knows v0 only)', () => {
-  assert.equal(LIVE_CLOCK_LAW, 0);
-  assert.deepEqual(clockLawStamp(), {});
-  assert.equal(checkClockLawStamp(undefined), 0);
-  for (const bad of [0, 1, '0', null, 2]) assert.throws(() => checkClockLawStamp(bad), /not a stampable clock law/);
-  const r = createPerformanceRecorder();
-  r.onInput({ seed: 1 });
-  r.onOutput({});
-  const take = r.finish();
-  assert.ok(!('clockLaw' in take), 'a v0 take carries no key');
-  assert.doesNotThrow(() => checkPerformance(take));
-  assert.throws(() => checkPerformance({ ...take, clockLaw: 1 }), /not a stampable clock law/);
-  const proj = JSON.parse(JSON.stringify(serializeProject({ seed: 1, layoutParams: {}, paletteId: 'bone' })));
-  assert.ok(!('clockLaw' in proj), 'a v0 project carries no key');
-  assert.equal(parseProject(proj).ok, true);
-  const newer = parseProject({ ...proj, clockLaw: 1 });
-  assert.equal(newer.ok, false);
-  assert.match(newer.error, /not a stampable clock law/);
-});
+ok(
+  'D clockLaw: absent = v0, and a v0 take or project carries no key (v1 is live since BC2c: clockLawLive.selfcheck)',
+  () => {
+    assert.deepEqual(clockLawStamp(0), {});
+    assert.equal(checkClockLawStamp(undefined), 0);
+    for (const bad of [0, '0', null, 2]) assert.throws(() => checkClockLawStamp(bad), /not a stampable clock law/);
+    const r = createPerformanceRecorder({ clockLaw: 0 });
+    r.onInput({ seed: 1 });
+    r.onOutput({});
+    const take = r.finish();
+    assert.ok(!('clockLaw' in take), 'a v0 take carries no key');
+    assert.doesNotThrow(() => checkPerformance(take));
+    assert.ok(LIVE_CLOCK_LAW >= 0);
+    const proj = JSON.parse(JSON.stringify(serializeProject({ seed: 1, layoutParams: {}, paletteId: 'bone' })));
+    const { clockLaw: _c, ...v0proj } = proj;
+    assert.equal(parseProject(v0proj).ok, true, 'an unstamped project loads (and plays live on the current law)');
+    assert.equal(parseProject({ ...proj, clockLaw: 2 }).ok, false, 'a newer build\u2019s law is refused by name');
+  },
+);
 
 ok('E the loop ticks the one record before the resolve, owns no other clock, and the tap hands it to the bus', () => {
   const loop = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');

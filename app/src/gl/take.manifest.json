@@ -198,6 +198,12 @@
           "note": "the draw law the take was painted under (WEAVE DO0 #2894, spec docs/design/weave-spec.md §3, C-A) — an integer from engine/drawBands.mjs; absent means law 0, today’s paint order, and a law-0 take carries no key. Law 1 is the authored bands (FLOOR → MARKS → TYPE → HEROES → LEAD: the lead paints last, mirror copies sit beside their originals). Since DO1 (#2895) the stage paints in bands and the live law is 1, so every take recorded live carries drawLaw: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed; the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump"
         },
         {
+          "key": "clockLaw",
+          "presence": "optional",
+          "source": "gl/performanceFile.mjs + engine/clockLaw.mjs",
+          "note": "the clock law the take ran under (Beat clock BC1 #2813 / BC2c #2814, spec docs/design/beat-clock-spec.md C6: old takes replay as recorded) — an integer from engine/clockLaw.mjs; absent means law v0, today’s clocks (the anchored kinemeRate clock and the resolver’s driver clock), and a v0 take carries no key. Since BC2c the live law is v1 (every mover counts the frame clock’s motionBeats), so every take recorded live carries clockLaw: 1; each recorded frame carries its own frame-clock record, and playback lays the stamp over the loop’s view so the contract side counts the take’s clocks too. Checked fail-closed; the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump"
+        },
+        {
           "key": "film",
           "presence": "optional",
           "source": "gl/performanceFile.mjs",
