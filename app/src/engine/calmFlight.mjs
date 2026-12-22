@@ -18,8 +18,12 @@ export const CALM_LAG_SEC = 0.25;
 export const CALM_EDGE_PX = 150;
 export const CALM_EDGE_PUSH = 0.05;
 
+const CALM_MODES = new Set(['hype', 'murmuration']);
 /** Does this layer fly calm? */
-export const fliesCalm = (lp) => !!lp && lp.layoutLaw >= 1 && (lp.mode === 'hype' || lp.mode === 'murmuration');
+export const fliesCalm = (lp) => !!lp && lp.layoutLaw >= 1 && CALM_MODES.has(lp.mode);
+
+/** A factory voice's params as a load lands them: HYPE and DEEP arrive under the calm flight, every other voice as it is. */
+export const landCalm = (params) => (CALM_MODES.has(params.mode) ? { ...params, layoutLaw: 1 } : params);
 
 /** The share of the way the eased push moves toward the real one in a step of `dtSec`. */
 export const calmShare = (dtSec) => 1 - Math.exp(-dtSec / CALM_LAG_SEC);

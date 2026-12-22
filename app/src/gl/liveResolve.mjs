@@ -1070,7 +1070,7 @@ export function createLiveResolver({
       ctx.activeAssets,
       ctx.palette.swatches?.length || 0,
     );
-    const pace = fliesCalm(ctx.layoutParams) ? CALM_RATE : 1; // #2925: a velocity is per frame of the show, not of the half-rate clock
+    const pace = fliesCalm(ctx.layoutParams) ? CALM_RATE : 1; // #2925: a velocity is per frame of the show (the lead, MOD), not of the half-rate clock
     let items = st.system.getItems(ctx.activeAssets).map((item) => {
       const swatches = ctx.palette.swatches || [];
       // #287 — grazers are stamped in the palette bg: the ACCUM
@@ -1091,6 +1091,7 @@ export function createLiveResolver({
       const uScale = item.role === 'wing' ? 1 + u * 0.18 : 1;
       return {
         ...item,
+        ...(pace !== 1 ? { vx: (item.vx || 0) * pace, vy: (item.vy || 0) * pace } : null),
         // Beat clock BC5 (#2817): drawn at the frame's own moment, `lead` of a step past the last one, along its velocity
         ...(lead !== 0 ? { x: item.x + (item.vx || 0) * pace * lead, y: item.y + (item.vy || 0) * pace * lead } : null),
         assetId: item.asset?.id,

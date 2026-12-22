@@ -8,7 +8,8 @@
 import assert from 'node:assert/strict';
 import { CALM_EDGE_PX, CALM_EDGE_PUSH, calmPushes, calmShare, edgeRoll, fliesCalm } from './calmFlight.mjs';
 import { DEFAULT_LAYOUT_PARAMS, withLayoutLaw } from '../data/layout-modes.js';
-import { FLAGSHIP_VOICES } from '../data/voices.js';
+import { FLAGSHIP_VOICES, mixVoiceState } from '../data/voices.js';
+import { useStore } from '../state/store.js';
 import { createLiveResolver } from '../gl/liveResolve.mjs';
 
 let n = 0;
@@ -85,6 +86,29 @@ ok('A a press on HYPE or DEEP stamps the calm flight; unstamped scenes and other
   }
   assert.ok(!fliesCalm({ mode: 'swarm', layoutLaw: 1 }) && !fliesCalm(null));
 });
+
+ok(
+  'A loading either voice lands it, from the first mixed frame to the commit; a voice kept before lands as kept',
+  () => {
+    const st = () => useStore.getState();
+    for (const mode of MODES) {
+      const def = FLAGSHIP_VOICES.find((v) => v.params.mode === mode);
+      st().loadVoice('swarm');
+      st().commitVoiceMix();
+      assert.ok(!('layoutLaw' in st().layoutParams), 'the swarm voice carries no stamp');
+      st().loadVoice(def.id);
+      assert.ok(fliesCalm(mixVoiceState(st().voiceMix.from, st().voiceMix.to, 0.01).params), `${mode}, mixing in`);
+      st().commitVoiceMix();
+      assert.ok(st().layoutParams.mode === mode && fliesCalm(st().layoutParams), `${mode}, landed`);
+      const { id, name, params, palette, fx, assets } = def;
+      const kept = { id: `kept-${id}`, name, state: { params, palette, fx, assets } };
+      useStore.setState({ userVoices: [kept] });
+      st().loadVoice(kept.id);
+      st().commitVoiceMix();
+      assert.ok(st().layoutParams.mode === mode && !fliesCalm(st().layoutParams), `${mode}, kept before`);
+    }
+  },
+);
 
 ok('B half the speed', () => {
   for (const mode of MODES) {
