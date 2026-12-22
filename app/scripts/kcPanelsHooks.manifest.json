@@ -685,6 +685,15 @@
             ]
           },
           {
+            "file": "app/src/panels/WeaveReadout.jsx",
+            "component": "WeaveReadout",
+            "role": "unregistered component",
+            "registeredAs": null,
+            "importers": [
+              "app/src/panels/GovernorXrayPanel.jsx"
+            ]
+          },
+          {
             "file": "app/src/panels/WetLab.jsx",
             "component": "WetLab",
             "role": "unregistered component",
@@ -752,7 +761,7 @@
             ]
           }
         ],
-        "topLevelCount": 34,
+        "topLevelCount": 35,
         "subdirectories": [
           {
             "dir": "app/src/panels/build",
@@ -867,7 +876,7 @@
           }
         ],
         "subdirectoryFileCount": 75,
-        "totalJsx": 109,
+        "totalJsx": 110,
         "verify": {
           "selfchecks": [
             "app/src/panels/assetPool.selfcheck.mjs",
