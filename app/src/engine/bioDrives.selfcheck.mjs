@@ -13,9 +13,15 @@
  *  9. the scent field exists only for organism casts;
  * 10. capacity growth keeps leakRgb at 3 channels per agent (no RangeError,
  *     working pigment preserved).
+ * 11. grazers stamp the background the stage shows, not always the palette's (#2951).
  */
 import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { ParticleSystem } from './particles.js';
+import { createLiveResolver } from '../gl/liveResolve.mjs';
+import { grazersOnGround } from '../gl/grazerGround.mjs';
+import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
+import { resolvePalette } from '../data/palettes.js';
 
 const PAL = { id: 'test', bg: '#000000', swatches: ['#ff0000', '#00ff00', '#0000ff'], leak: 0 };
 const LEAK_PAL = { ...PAL, leak: 0.5 };
@@ -293,6 +299,68 @@ ok('scent field exists only for organism casts', () => {
   cloud.init(10, 1000, 700, ASSETS, PAL, 42, null, { graze: 0 });
   for (let k = 0; k < 3; k++) cloud.update(clp, ASSETS, PAL, 42, k * 16.7, null);
   assert.equal(cloud._scent, null);
+});
+
+// #2951 — a grazer erases to the background the stage SHOWS. It stamped the palette's bg whatever was up, so on white BG a
+// dark palette's grazers mowed near-black discs across the page.
+ok('grazers stamp the background shown; transparent keeps the palette stamp; nobody else changes', () => {
+  const r = createLiveResolver();
+  const input = {
+    layers: [{ id: 'a', name: 'A', visible: true, layerBlendMode: 'normal', layerOpacity: 1 }],
+    activeLayerId: 'a',
+    layerSnapshots: {},
+    seed: 2951,
+    paletteId: 'neon-brood',
+    paletteOverrides: null,
+    userPalettes: [],
+    layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'hype', behave: 'cruise', particleCount: 60, graze: 0.5 },
+    caGrid: null,
+    enabledAssets: null,
+    assetWeightOverrides: {},
+    customAssets: [],
+    quality: 'balanced',
+    lockedParams: {},
+    dtSec: 1 / 60,
+    scaleMul: 1,
+    alphaBoost: 0,
+    effectiveScale: [0.5, 1],
+    effectiveAlpha: [50, 100],
+    phraseWrapGen: 0,
+    attractor: null,
+    mixSeconds: 0,
+    beatMs: 500,
+  };
+  let layers = [];
+  for (let f = 0; f < 4; f++) layers = r.resolveLayers({ ...input, loopTimeMs: f * 16.7 });
+  r.dispose();
+  const kept = JSON.stringify(layers);
+  const items = layers[0].items;
+  const grazing = items.filter((it) => it.graze);
+  assert.ok(grazing.length > 5 && grazing.length < items.length, `some graze (${grazing.length} of ${items.length})`);
+  const inks = (l) => [...new Set(l[0].items.filter((it) => it.graze).flatMap((it) => [it.color, it.accent]))];
+  const bg = resolvePalette('neon-brood').bg;
+  assert.deepEqual(inks(layers), [bg], 'the resolver, and so the take, deals what it always did');
+  assert.equal(grazersOnGround(layers, null), layers, 'transparent: nothing to match');
+  const white = grazersOnGround(layers, '#ffffff');
+  assert.deepEqual(inks(white), ['#ffffff']);
+  white[0].items.forEach((it, i) => assert.ok(it.graze || it === items[i], 'nobody else is touched'));
+  // the resolver morphs and snapshots from these very items, so a colour written on them would reach the take's hashes
+  assert.equal(JSON.stringify(layers), kept, 'the resolver\u2019s own items are not written');
+  const none = [{ isFx: true }, null, { items: [{ color: '#111111' }] }];
+  assert.equal(grazersOnGround(none, '#ffffff'), none, 'no grazer: the same array');
+  // the frame stamps the very colour it clears to: after the tints and the culture's fold, before the contract
+  const loop = readFileSync(new URL('../gl/liveLoop.mjs', import.meta.url), 'utf8');
+  const at = [
+    'let bgCss =',
+    'bgCss = cultureBackgroundHex(',
+    'resolved = grazersOnGround(resolved, bgCss);',
+    'const contract = buildSceneContract(',
+  ].map((x) => loop.indexOf(x));
+  assert.ok(
+    at.every((v, i) => v > (at[i - 1] ?? -1)),
+    `order ${at}`,
+  );
+  assert.ok(!/bgCss = /.test(loop.slice(at[2], loop.indexOf('bg: bgCss ||'))), 'and nothing moves it after');
 });
 
 console.log(`[selfcheck] bio-drives: ${passed} passed, ${failed} failed`);

@@ -414,6 +414,7 @@ node src/engine/gardenTap.selfcheck.mjs
 node src/engine/gardenCouplings.selfcheck.mjs
 node src/engine/gardenTrails.selfcheck.mjs
 node src/engine/gardenJudge.selfcheck.mjs
+node src/engine/weave.selfcheck.mjs
 node src/engine/gardenShed.selfcheck.mjs
 node src/gl/clockLawV1.selfcheck.mjs
 node src/gl/clockLawShared.selfcheck.mjs

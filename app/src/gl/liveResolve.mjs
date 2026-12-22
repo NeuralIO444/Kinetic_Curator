@@ -184,7 +184,8 @@ import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs';
 import { LIVE_GARDEN_LAW, isGardenLawVersion, TRAILS_GARDEN_LAW } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
 import { createGardenJudge, JUDGE_GARDEN_LAW } from '../engine/gardenJudge.mjs'; // GARDEN GD7 (#2843)
 import { gardenRelax, gardenRelaxStep } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844)
-import { SHED_GARDEN_LAW } from '../engine/garden.js';
+import { SHED_GARDEN_LAW, WEAVE_GARDEN_LAW } from '../engine/garden.js';
+import { createWeave, weaveOrder } from '../engine/weave.mjs'; // WEAVE (#2903)
 import { createGardenTrailStage, tagGardenMotion } from '../engine/gardenTrails.mjs'; // GARDEN GD6 (#2842): trails + bloom tags
 import { applyGarden } from '../engine/gardenOscillate.mjs'; // GARDEN GD1 (#2837): oscillators on stage
 import { createGardenTapper, TAP_GARDEN_LAW } from '../engine/gardenTap.mjs'; // GARDEN GD4 (#2840): the QUEEN's taps
@@ -535,6 +536,11 @@ export function getLastCastMarks() {
 }
 export function getLastCasts() {
   return lastCasts;
+}
+let lastWeave = null; // WEAVE WV4 (#2902): the DEV readout, null while no garden law 9 frame has been resolved
+/** Which strands stand off home, the pass's beat and each layer's damp (engine/weave.mjs readout), for the DEV X-ray. */
+export function getLastWeave() {
+  return lastWeave;
 }
 let lastCouplingBackground = null;
 export function getLastCouplingBackground() {
@@ -1138,6 +1144,7 @@ export function createLiveResolver({
   const gardenTapper = createGardenTapper(); // GARDEN GD4 (#2840): the QUEEN's taps, owned by this resolver
 
   const gardenJudge = createGardenJudge(); // GARDEN GD7 (#2843): TASTE / LOIS / season / still, owned by this resolver
+  const weave = createWeave(); // WEAVE (#2903): the strands' crossing, owned by this resolver
   function resolveLayers(input) {
     // teamLab TL1.2 / TL1.3 (#2733, #2734, R9) — the frame's motion law, once per resolve: the frame's own (input.motionLaw:
     // playback of a take on the live resolver) or the resolver's (the live law; a take's stamped law under verify). Every
@@ -1179,6 +1186,10 @@ export function createLiveResolver({
       gardenBeats !== null && frameGarden >= TAP_GARDEN_LAW
         ? gardenTapper.frame(input.frameClock, input.beatDrive)
         : null;
+    // WEAVE (#2903) — garden law 9+, on the bands (draw law 1): the strands cross in paint order, home by the phrase's end
+    const weaving = gardenBeats !== null && frameGarden >= WEAVE_GARDEN_LAW && frameDrawLaw === 1;
+    if (weaving) weave.frame({ t: gardenBeats, taps: gardenTaps, off: input.gardenShed?.weave === true });
+    let weaveCtx = null; // layer id → what bandOf cannot read off an item, for the layers with a strand off home
     registerSpawnState(spawnState); // #1694 slice 1 — whichever resolver ran last owns the live channel (the getLastFrameMotion law)
     W = input.canvasW || CANVAS_W;
     H = input.canvasH || CANVAS_H;
@@ -2160,6 +2171,29 @@ export function createLiveResolver({
           bloom: input.gardenShed?.bloom !== true,
           trails: gardenTrailsUp,
         });
+        // WEAVE (#2903) — each mark's shift, read off the placed marks and carried on the item; the order itself is set at
+        // the end of the resolve, so nothing that reads the list by index sees it. Multiply has no order: overprint skips.
+        if (weaving && layoutParams.overlapMode !== 'overprint') {
+          const cast = frameCasts?.[layer.id]?.cast;
+          const ctx = {
+            poemLeads:
+              layoutParams.fieldForm?.register === 'plate' ||
+              !!cast?.heroes?.some((h) => h.slot === cast.lead && h.kind === 'type'),
+          };
+          const shifts = weave.shifts(layer.id, gardenPlaced, {
+            t: gardenBeats,
+            seed,
+            W,
+            H,
+            styleOf: gardenStyleOf,
+            ctx,
+          });
+          if (shifts) {
+            items = items.map((it, i) => (shifts[i] ? { ...it, weave: shifts[i] } : it));
+            (weaveCtx || (weaveCtx = {}))[layer.id] = ctx;
+            gardenMoved = true; // GARDEN GD8's sensor: a weave is garden work the governor can shed
+          }
+        }
       }
       if (input.season) {
         // TL7.2 (#2750): marks and swarm read the leaned swatch weights, mark by mark
@@ -2906,6 +2940,12 @@ export function createLiveResolver({
       }
     }
     gardenTrails.apply(out); // GARDEN GD6 (#2842): after the TRAILS dial's lines, which win
+    // WEAVE (#2903) — the paint order, last: a layer with a strand off home is sorted by its sliding keys
+    lastWeave = weaving ? weave.readout() : null;
+    if (weaveCtx)
+      for (const e of out)
+        if (e && !e.isFx && !e.isPattern && Array.isArray(e.items) && weaveCtx[e.id])
+          e.items = weaveOrder(e.items, (it) => (it ? it.weave : 0), weaveCtx[e.id]);
     return out;
   }
 
@@ -2935,6 +2975,7 @@ export function createLiveResolver({
     gardenTrails.reset(); // GARDEN GD6 (#2842)
     gardenRelaxP = 0; // GARDEN GD8 (#2844)
     gardenRelaxAt = null;
+    weave.reset(); // WEAVE (#2903)
     gaitBlend.reset(); // #2329 follow-up
     figureBirths.reset(); // #2568 slice 5
     patternDisturbance.reset(); // #1796 slice 2a
@@ -2973,6 +3014,7 @@ export function createLiveResolver({
     const figureBirthsSnap = figureBirths.snapshot(); // #2568 slice 5
     const patternDisturbanceSnap = patternDisturbance.snapshot(); // #1796 slice 2a
     const gardenJudgeSnap = gardenJudge.snapshotState(); // GARDEN GD7 (#2843)
+    const weaveSnap = weave.snapshotState(); // WEAVE (#2903)
     const gardenTapSnap = gardenTapper.snapshotState(); // GARDEN GD4 (#2840)
     const gardenCoupleSnap = snapshotGardenCouplings(gardenCoupling); // GARDEN GD5 (#2841)
     return {
@@ -3027,6 +3069,7 @@ export function createLiveResolver({
         ? { gardenCouple: { state: gardenCoupleSnap, waves: gardenWaves } }
         : {}), // GD5: OPTIONAL
       ...(gardenTapSnap ? { gardenTaps: gardenTapSnap } : {}), // GARDEN GD4: an OPTIONAL key (absent until a tap clock runs)
+      ...(weaveSnap ? { weave: weaveSnap } : {}), // WEAVE (#2903) — OPTIONAL key: absent until a phrase opens under law 9
       ...(gardenJudgeSnap ? { gardenJudge: gardenJudgeSnap } : {}), // GARDEN GD7 — OPTIONAL key: absent until the judge runs
       spawn: spawnState.snapshotState(), // #1694 slice 1 — the channel rides the snapshot (an OPTIONAL key: pre-repipe snapshots stay valid)
       // travel kinemes (#1574/#1575) — the roam is accumulative state: each mark's offset + velocity, each scene's
@@ -3141,6 +3184,7 @@ export function createLiveResolver({
     gardenTapper.restoreState(snap.gardenTaps); // GARDEN GD4 (#2840) — absent = a fresh tap clock
     gardenCoupling = restoreGardenCouplings(snap.gardenCouple?.state); // GARDEN GD5 (#2841) — absent = fresh
     gardenWaves = Array.isArray(snap.gardenCouple?.waves) ? snap.gardenCouple.waves.slice() : [];
+    weave.restoreState(snap.weave); // WEAVE (#2903) — absent = no phrase open yet
     gardenJudge.restoreState(snap.gardenJudge); // GARDEN GD7 (#2843) — absent = nothing judged yet
     patternDisturbance.restore(snap.patternDisturbance); // #1796 slice 2a — absent (every pre-slice snapshot, or clean ground) = clean ground, as a fresh resolver's
     // travel kinemes — a pre-travel snapshot carries no roam: every mark home, the clock unanchored (a fresh resolver's state)

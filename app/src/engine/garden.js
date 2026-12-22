@@ -104,6 +104,12 @@ export const BEHAVE_FAMILIES = Object.freeze({
       },
     };
   },
+  // WEAVE (#2903, Choice C-F): strands cross in paint order. span = the front's trip from the stage centre to its corner,
+  // edge = one strand's slide over or under. The bounds keep every pass inside its phrase, a late start included.
+  weave: (raw) => {
+    const w = isObj(raw.weave) ? raw.weave : {};
+    return { weave: { spanBeats: beats(w.spanBeats, 1, 4, 4), edgeBeats: beats(w.edgeBeats, MIN_EDGE_BEATS, 3, 2) } };
+  },
 });
 export const BEHAVE_FAMILY_IDS = Object.freeze(Object.keys(BEHAVE_FAMILIES));
 
@@ -213,9 +219,11 @@ export const gardenDraw = (seed, index = 0) => hashU01(seed >>> 0, GARDEN_CHANNE
 
 // ── the take stamp (§3: beside clockLaw and motionLaw; absent = off) ────────────────────────────────────────────
 /** The newest GARDEN law this build knows. 0 = off (absent); GD1 (#2837) adds law 1, the garden on stage. */
-export const GARDEN_LAW_VERSION = 8; // GD2 (#2838): 2 = + follow; GD3 (#2839): 3 = + layout morphs; GD4 (#2840): 4 = + the QUEEN's taps; GD5 (#2841): 5 = + centre waves and lifecycle; GD6 (#2842): 6 = + trails and bloom tags; GD7 (#2843): 7 = + TASTE judge, LOIS damp, seasons, still; GD8 (#2844): 8 = + the governor's relax rung
+export const GARDEN_LAW_VERSION = 9; // GD2 (#2838): 2 = + follow; GD3 (#2839): 3 = + layout morphs; GD4 (#2840): 4 = + the QUEEN's taps; GD5 (#2841): 5 = + centre waves and lifecycle; GD6 (#2842): 6 = + trails and bloom tags; GD7 (#2843): 7 = + TASTE judge, LOIS damp, seasons, still; GD8 (#2844): 8 = + the governor's relax rung; WEAVE (#2903): 9 = + strands crossing in paint order
 /** The law the stage runs: 0 until a slice puts the garden on stage, so no take claims motion it did not play. */
-export const LIVE_GARDEN_LAW = 8;
+export const LIVE_GARDEN_LAW = 9;
+/** The garden law WEAVE runs under (W11: the weave law rides the `garden` stamp). */
+export const WEAVE_GARDEN_LAW = 9;
 /** The garden law GD8's relax rung runs under (landing order). Bloom and trails shed under GD6's law. */
 export const SHED_GARDEN_LAW = 8;
 /** The garden law GD6's trails and bloom tags run under (landing order). */
