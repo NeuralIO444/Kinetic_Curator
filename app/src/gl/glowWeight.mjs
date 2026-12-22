@@ -60,7 +60,8 @@ export function createGlowWeight() {
 
 /**
  * The buffer's recipe inputs with the trails `w` of the way here. Coming on, the glow, zoom and split grow from nothing
- * (the trails themselves grow by being drawn). Leaving, the trails shorten until the frame is the plain picture.
+ * (the trails themselves grow by being drawn). Leaving, the trails shorten until the frame is the plain picture; the loop
+ * scales the sound by `w` as well, so nothing is added back.
  */
 export function comeOn(params, w, leaving) {
   if (w >= 1) return params;
@@ -69,6 +70,8 @@ export function comeOn(params, w, leaving) {
   if (leaving) {
     out.fade = (params.ribbon ? Math.max(params.fade, 0.96) : params.fade) * w;
     out.ribbon = false;
+    out.echoes = Math.round((Number(params.echoes) || 0) * w);
+    out.scan = (Number(params.scan) || 0) * w;
     if (params.leave && Number(params.leaveFade) > 0) out.leaveFade = 1 - (1 - Number(params.leaveFade)) * w;
   }
   return out;

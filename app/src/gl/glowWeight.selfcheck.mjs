@@ -82,6 +82,7 @@ ok('F coming on grows the glow, leaving shortens the trails, and home is the par
   const on = comeOn(p, 0.5, false);
   assert.deepEqual([on.optics, on.tunnel, on.prism, on.fade, on.ribbon], [0.1, 0.25, 0.2, 0.9, true]);
   const gone = accumRecipeParams({ ...comeOn(p, 1e-6, true), background: '#000000' });
+  assert.equal(gone.echoes ?? 0, 0);
   assert.ok(gone.keep < 1e-5, 'at the end of the leave nothing of the last frame is kept');
 });
 ok('G a hit is quick in and slow to settle, at any frame rate', () => {
@@ -114,8 +115,10 @@ ok('G a hit is quick in and slow to settle, at any frame rate', () => {
 ok('H the loop: a played take and a test still are drawn as they are; a shed takes trails off at once', () => {
   const loop = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');
   assert.ok(loop.includes('glowRides: s.markLaw === undefined && !stillRun'));
-  assert.ok(loop.includes('glowRides ? glowWeight.hear(sound, paused ? 0 : dtSec) : sound'));
-  assert.ok(loop.includes('accumOn || (trails > 0 && accumActive && !accumShed)'));
+  const hears = loop.indexOf('const heard = glowRides ? glowWeight.hear(sound, paused ? 0 : dtSec) : sound');
+  assert.ok(hears > 0 && hears < loop.indexOf('} else if (drawTrails) {'), 'heard on every shown frame, trails or not');
+  assert.ok(loop.includes('accumOn || (trails > 0 && accumActive && !accumShed && !frozen)'));
+  assert.ok(loop.includes('accumAudio: (accumAudio || 0) * trails'), 'a routed sound leaves with the trails');
   assert.ok(loop.includes('const ballisticsParams = LIVE_BALLISTICS;'));
 });
 console.log(`glowWeight.selfcheck: ${n} checks passed`);

@@ -38,7 +38,7 @@ export const BALLISTICS_DEFAULTS = Object.freeze({
  * What the live loop shapes the sound with: a hit lands quickly and settles slowly (Matt, 2026-12-22: "Quick in, slow
  * settle"). The bend keeps the levels the marks are tuned to, now that the follower holds its value.
  */
-export const LIVE_BALLISTICS = Object.freeze({ attackMs: 40, releaseMs: 480, bend: 2.5, hold: true });
+export const LIVE_BALLISTICS = Object.freeze({ attackMs: 40, releaseMs: 480, bend: 3, hold: true });
 
 // Below this a shaped value is exactly 0 — silence is a true no-op downstream.
 const EPSILON = 1e-4;

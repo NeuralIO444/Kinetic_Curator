@@ -277,6 +277,7 @@ export function createLiveLoop(
   /** The audio envelopes and the breath, back to rest: a new GPU session, or a test still (#2976). */
   function restBreath() {
     resetBallistics(ballisticsState);
+    bandFeed.read({ routes: [] }); // no route reads a band: its follower rests too
     glowWeight.clear();
     breathScaleSmoothed = 1;
     breathRotSmoothed = 0;
@@ -846,12 +847,11 @@ export function createLiveLoop(
     // #503 — two-stage envelope, DELIBERATE (documented, pinned by
     // audioPipeline.selfcheck.mjs). Stage 1 (useAudioInput) shapes the mic
     // bands with the user's attack/decay/response knobs on the rAF clock;
-    // this stage re-shapes those store bands with processBallistics'
-    // defaults on the GL clock for dt-correct scale/alpha/glow smoothing.
+    // this stage re-shapes those store bands with LIVE_BALLISTICS on the
+    // GL clock: quick in, slow to settle (Matt, 2026-12-22), dt-correct.
     // Neither stage is redundant: removing one changes the response
     // character (feel) — that call is Matt's, not a cleanup. The old
-    // voice/state ballistics lookup is gone (neither field ever existed);
-    // this always ran on internal defaults, and now says so honestly.
+    // voice/state ballistics lookup is gone (neither field ever existed).
     const ballisticsParams = LIVE_BALLISTICS;
     const shapedAudio = processBallistics(ballisticsState, rawAudio, dtSec * 1000, ballisticsParams);
     // #1010 — flux (transient punch) for MATH per-knob MOD: the positive
@@ -2463,9 +2463,17 @@ export function createLiveLoop(
       const cpuFallback = !timer.isHardware;
       const cpuT0 = cpuFallback ? performance.now() : 0;
       if (!cpuFallback) timer.begin('frame');
-      // The trails come on and leave smoothly (gl/glowWeight.mjs). A shed or a scan takes them off at once.
+      // The trails come on and leave smoothly (gl/glowWeight.mjs). A shed, a scan or a freeze takes them off at once. The
+      // buffer's slow sound is followed on every shown frame, so trails that come on later meet the sound of now.
       const trails = !glowRides || paused ? (accumOn ? 1 : 0) : glowWeight.come(accumOn, dtSec);
-      const drawTrails = accumOn || (trails > 0 && accumActive && !accumShed);
+      const drawTrails = accumOn || (trails > 0 && accumActive && !accumShed && !frozen);
+      const bands = audioBands || { rms: 0, beatPulse: 0 };
+      const sound = {
+        rms: audioOn ? bands.rms || 0 : 0,
+        flux: 0,
+        beatPulse: audioOn ? bands.beatPulse || 0 : 0,
+      };
+      const heard = glowRides ? glowWeight.hear(sound, paused ? 0 : dtSec) : sound;
       try {
         if (scanoOn) {
           // #2252 — scanography owns the frame's memory (ruling 4):
@@ -2577,12 +2585,6 @@ export function createLiveLoop(
                 if (frozen) accumReseedPending = true;
               }
               const { target, fxFinishChains } = renderMixedFrame(payload, true, mix);
-              const bands = audioBands || { rms: 0, beatPulse: 0 };
-              const sound = {
-                rms: audioOn ? bands.rms || 0 : 0,
-                flux: 0,
-                beatPulse: audioOn ? bands.beatPulse || 0 : 0,
-              };
               // Silence is a true no-op: the envelope passes params through at 0.
               // #306: the bands are already shaped by the ballistics follower
               // (useAudioInput); swell scales the glow gesture only.
@@ -2607,8 +2609,8 @@ export function createLiveLoop(
                   // readout) wants them; unrequested, nothing allocates.
                   stats: statsWanted(),
                 }),
-                glowRides ? glowWeight.hear(sound, paused ? 0 : dtSec) : sound,
-                { swell: audioSwell ?? 1, accumAudio },
+                trails < 1 ? { rms: heard.rms * trails, flux: 0, beatPulse: heard.beatPulse * trails } : heard,
+                { swell: audioSwell ?? 1, accumAudio: (accumAudio || 0) * trails },
               );
               // #1490 — the spectral feedback warp rides the same recipe, after the band envelope:
               // the spectrum state the core analysed (during a take, the recorded rows — the same
