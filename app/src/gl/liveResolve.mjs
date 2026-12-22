@@ -1914,6 +1914,7 @@ export function createLiveResolver({
           : null;
         items = buildPlacements({
           drawLaw: frameDrawLaw, // WEAVE DO1 (#2895)
+          phylloSec: input.reducedMotion ? null : motionSec, // #2931: PHYLLO's slow drift
           cast: stageCast,
           layoutParams,
           seed,

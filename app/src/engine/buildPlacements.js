@@ -20,6 +20,8 @@ import { computeGeometrySoA, applyAttributes, geometrySignature } from './placem
 import { makeHeroInfo, applyHeroes } from './kernel/field/attractors.js';
 import { dealPoles, applyPoles } from './kernel/field/poleField.js';
 import { applyKinemeDrivers, applyRhythm, applyTransport, isFamilyAnchored } from './kineme.js';
+import { applyPhylloDrift, phylloTurn } from './phylloDrift.mjs'; // #2931
+import { phylloCurl } from './kernel/sample/stageLaw1.js';
 import { applySurge } from './surge.js'; // #1576 P3 — SURGE (its own module: the kill-criterion split line)
 import { applyParallaxDrift } from './parallaxDrift.js'; // #1576 P3 — parallax drift (surge's sibling, independently removable)
 import { assignColor, resolveStrategy, applyLean, ACCENT_OFFSET } from './kernel/color/index.js';
@@ -405,6 +407,7 @@ export function buildPlacements({
   // One force seam slice 1 (docs/design/one-force-seam.md) — the ferrofluid's lean on the marks: { density, magnets,
   // pull, aspectHW, W, H } from the live resolver while a fluid runs. Ephemeral per-frame input, NEVER in
   // geometrySignature; null — every other caller — never runs the pass.
+  phylloSec = null, // #2931 — the seconds PHYLLO's drift counts (null: it stands)
   fluidDrift = null,
   // #2008 — the Riso field Look's breath channel. Ephemeral per-frame
   // input — NEVER in geometrySignature (the cultureScale deal): the live
@@ -471,6 +474,7 @@ export function buildPlacements({
     canvasH,
     caGrid: layoutParams.mode === 'ca' ? caGrid : null,
     phylloDivergence: layoutParams.phylloDivergence,
+    phylloForm: layoutParams.phylloForm, // #2931
     lsysDepth: layoutParams.lsysDepth,
     lsysAngle: layoutParams.lsysAngle,
     // #720 — DLA / Eden growth. Rate/branch knobs come from layoutParams
@@ -743,6 +747,21 @@ export function buildPlacements({
   // field over the placed positions), and the time drivers compose on top.
   // Each applier undoes its own cached-x/y writes; undos run in reverse of
   // application below.
+  // #2931 — PHYLLO's slow drift runs before every other position pass: it is where the layout stands this frame. Under a
+  // cast it holds, because the marks were dealt around the heroes' room and winding would carry them through it.
+  const undoPhyllo =
+    layoutParams.mode === 'phyllotaxis' && layoutParams.phylloDrift > 0 && phylloSec !== null && !castRec
+      ? applyPhylloDrift(
+          soa,
+          {
+            turn: phylloTurn(phylloSec, soa.n, layoutParams.phylloDrift),
+            curl: phylloCurl(seed, seedOffsets),
+            w: canvasW,
+            h: canvasH,
+          },
+          stillMarks,
+        )
+      : null;
   const undoRhythm = kineme ? applyRhythm(soa, kineme, stillMarks) : null;
   const undoKineme = kineme ? applyKinemeDrivers(soa, kineme, stillMarks) : null;
   // #1183 tile-edge nudge — after the motion drivers, so the PRESENTED position feels the (possibly drifting)
@@ -1480,6 +1499,7 @@ export function buildPlacements({
   if (undoNudge) undoNudge(); // #1183 — reverse of application
   if (undoKineme) undoKineme();
   if (undoRhythm) undoRhythm(); // #1198 — reverse of application
+  if (undoPhyllo) undoPhyllo(); // #2931 — applied first, undone last
   return { preset, items: mapped, safeCount };
 }
 
