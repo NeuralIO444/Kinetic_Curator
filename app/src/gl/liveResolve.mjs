@@ -179,6 +179,7 @@ import {
   culturePatternDriftFactor,
 } from '../engine/dishLifeCouple.mjs'; // #1923 Phase 2: the coupling seam — sample the field stage's publication, fold the governor's hold
 import { CALM_RATE, fliesCalm } from '../engine/calmFlight.mjs'; // #2925
+import { roamsWide } from '../engine/wideRoam.mjs'; // #2926
 import { SWARM_STEP_SEC, createSwarmClock, isSwarmClockSnapshot, swarmOnFixedStep } from '../engine/swarmClock.mjs'; // Beat clock BC5 (#2817)
 import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs'; // Beat clock BC2a (#2814): what the beat-reading movers count
 import { LIVE_GARDEN_LAW, isGardenLawVersion, TRAILS_GARDEN_LAW } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
@@ -996,6 +997,7 @@ export function createLiveResolver({
         // stored). All organism layers deposit into and read one ground.
         scentField: sharedScent,
         ...(calm ? { calmFlight: true } : {}), // #2925 (spread-only, never stored)
+        ...(roamsWide(ctx.layoutParams) ? { calmFlight: true, wideRoam: true } : {}), // #2926: eased pushes at its own speed
         // #1407 — the shared dish session (spread-only, never stored).
         // Armed once per swarm step; the pass runs inside the first
         // enrolled system's update.
@@ -1013,6 +1015,7 @@ export function createLiveResolver({
       if (
         liveSwarmGl &&
         !calm && // #2925: the kernel knows no eased push; the JS step flies these
+        !(roamsWide(ctx.layoutParams) && !ctx.swarmGpu) && // #2926: nor the roam, so its shadow would compare two different flocks
         !swarmShadowDead &&
         (ctx.swarmGpu || gpuSwarmWanted(ctx.layoutParams, typeof window !== 'undefined' ? window : null))
       ) {

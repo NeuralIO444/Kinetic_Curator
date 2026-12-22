@@ -271,3 +271,11 @@ console.log('assetPool.selfcheck: ok');
   });
   assertK.equal(kitFromFilters('u', { cat: 'user' }), null, 'the USER tab is not a category');
 }
+
+// Matt's photo, 2026-12-22: the category row was cut to a sliver. The grid is a thousand tiles tall; with an auto flex
+// basis it took the whole squeeze out of the controls above it, so the grid's basis is 0 and it only gets what is left.
+{
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../styles/pool.css', import.meta.url), 'utf8');
+  assert.match(css, /@media \(min-width: 1024px\) \{\s*\.panel-pool \.pool-body \{\s*flex-basis: 0;/);
+}
