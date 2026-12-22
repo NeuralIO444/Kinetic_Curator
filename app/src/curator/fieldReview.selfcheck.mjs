@@ -442,11 +442,14 @@ ok('CENSUS A — ordinary rooms: seeded press/look/voice/curator deals, every ve
   // Same mechanism as the #2252 re-pin above: the look pass deals different looks per seed, so four (seed, pass)
   // combos that banked a landing now deal a look that banks none in that pass. The janky count (11), their gate
   // (all markCover) and every pinned margin below are unchanged — re-derived on this branch.
+  // HYPE-loot re-pin (PR #2978): the deck grew by six looks (LODESTONE to PIGMENT POOLS) — 148 -> 152 landings,
+  // 137 -> 141 clean, on the same deal-rotation mechanism. The janky count (11), their gate and every margin below are unchanged.
+  // Checked by swapping: the old deck with POLES on gives 148/137; the new deck with the POLES die at 0 gives 152/141.
   // #2930 re-pin: the marks of POIS no longer clump over the poem, and all 11 janky landings stood in POIS. 9 of them now land clean:
-  // {clean 137, janky 11} -> {clean 146, janky 2}. The mark-cover ceiling drops with them, 1 -> 0.5794. The old rooms are pinned in the
+  // {clean 141, janky 11} -> {clean 150, janky 2}. The mark-cover ceiling drops with them, 1 -> 0.5794. The old rooms are pinned in the
   // ladder and quiet suites.
-  assert.equal(c.total, 148, 'census A size, pinned exactly');
-  assert.equal(c.judged, 148, 'every ordinary landing judged, none exempt');
+  assert.equal(c.total, 152, 'census A size, pinned exactly');
+  assert.equal(c.judged, 152, 'every ordinary landing judged, none exempt');
   // #2006 slice 3 re-pin (proven in STAGING-REPORT-2006-S3): the ladder
   // now ACTS on the 11 janky landings — 3 repaired (their records keep
   // the 'janky' judgment) and 8 cut (verdict 'cut') — so the banked
@@ -461,8 +464,8 @@ ok('CENSUS A — ordinary rooms: seeded press/look/voice/curator deals, every ve
   // distribution again, by rescue rather than by inaction.
   assert.deepEqual(
     c.dist,
-    { clean: 146, janky: 2 },
-    'census A outcomes, pinned exactly (slice 4; #2107: +12 clean; #2252: −4 clean on the deal rotation; #2771: −4 clean, same mechanism)',
+    { clean: 150, janky: 2 },
+    'census A outcomes, pinned exactly (slice 4; #2107: +12 clean; #2252: −4 clean on the deal rotation; #2771: −4 clean, same mechanism; #2978: +4 clean, same mechanism)',
   );
   assert.equal(
     records.filter((r) => r.verdict === 'janky' || r.verdict === 'cut').length,
