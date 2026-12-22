@@ -253,6 +253,7 @@ export const Events = {
   VOICE_MIX: 'voice:mix', // { t } 0..1 the MIX road position
   MODE_LOAD: 'mode:load', // { id } a composition mode tile
   MODE_REROLL: 'mode:reroll', // { id } a double-click on one (#2927)
+  LAYOUT_VARY: 'layout:vary', // a press on the tile that is already lit (#2927)
   MOTION_LOAD: 'motion:load', // { id } a motion shelf tile
   SHAPES_LOAD: 'shapes:load', // { id } a shape set
   SHAPES_CYCLE: 'shapes:cycle', // { id } cycle a shape level

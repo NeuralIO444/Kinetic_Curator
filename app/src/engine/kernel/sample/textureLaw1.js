@@ -4,7 +4,7 @@ import { CH, hashU01, hashU32 } from '../rng.js';
 import { mkRng } from '../../prng.js';
 import { makeSmallCache } from '../cache.js';
 import { writeSampleColumns } from './columns.js';
-import { SHAPE_JITTER, spreadSeeds } from './shapesLaw1.js';
+import { SHAPE_JITTER, spreadSeeds, structureSeed } from './shapesLaw1.js';
 import {
   buildStreamlines,
   STREAMLINE_TRACES,
@@ -162,7 +162,7 @@ export function streamLong(ctx) {
   const traces = dial(ctx.streamlineTraces, STREAMLINE_TRACES, MORE_TRACES, STREAMLINE_MAX_TRACES);
   const steps = dial(ctx.streamlineSteps, STREAMLINE_STEPS, LONGER, STREAMLINE_MAX_STEPS);
   const step = Number.isFinite(ctx.streamlineStep) && ctx.streamlineStep > 0 ? ctx.streamlineStep : STREAMLINE_STEP;
-  const built = buildStreamlines({ seed, seedOffsets, w, h, traces, steps, step });
+  const built = buildStreamlines({ seed: structureSeed(seed, seedOffsets), w, h, traces, steps, step });
   const apart = Math.round(LINE_GAP * Math.sqrt((w * h) / count)); // more marks can show closer lines
   const known = _lines.get(built);
   const { lines, length } = known?.apart === apart ? known : layLines(built, apart);

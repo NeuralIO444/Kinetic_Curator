@@ -1523,6 +1523,22 @@ export const createLayoutSlice = (set) => ({
       };
     }),
 
+  /**
+   * #2927 — a press on the layout tile that is already lit: another arrangement of the same layout. Only where the marks stand is dealt
+   * again (the spatial and noise streams, #305). The master seed, every dial, the colours and the cast stay, and the marks glide over the
+   * MIX time. A scene made under an older layout law takes the current one, as loadStubMode does.
+   */
+  varyLayout: () =>
+    set((state) => {
+      const spatial = freshSeed(normalizeSeedOffsets(state.seedOffsets).spatial);
+      return {
+        ...pushToUndo(state, true),
+        seedOffsets: { ...normalizeSeedOffsets(state.seedOffsets), spatial, noise: spatial },
+        layoutParams: withLayoutLaw(state.layoutParams, state.lockedParams),
+        ...(state.layoutParams.mode === 'ca' ? { caGrid: createGrid(40, 28, spatial) } : null),
+      };
+    }),
+
   /** Motion axis (#555): a `behave` chip plus motion numbers, on the MIX road. Never touches layout, assets or palette. */
   loadMotion: (id) =>
     set((state) => {

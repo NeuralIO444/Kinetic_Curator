@@ -154,6 +154,7 @@ export const RENAME_USER_VOICE = 'RENAME_USER_VOICE';
 export const SET_VOICE_MIX_T = 'SET_VOICE_MIX_T';
 export const LOAD_STUB_MODE = 'LOAD_STUB_MODE';
 export const REROLL_STUB_MODE = 'REROLL_STUB_MODE'; // #2927
+export const VARY_LAYOUT = 'VARY_LAYOUT'; // #2927
 export const LOAD_MOTION = 'LOAD_MOTION';
 export const LOAD_SHAPE_SET = 'LOAD_SHAPE_SET';
 export const CYCLE_SHAPE_LEVEL = 'CYCLE_SHAPE_LEVEL';

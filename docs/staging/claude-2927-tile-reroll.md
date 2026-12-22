@@ -4,7 +4,18 @@ Stacked on the fill-the-stage change (#2926). Merge that one first.
 
 **What it does.** A double-click, or a double-tap on touch, on any layout tile gives that mode a new seed and new values for its own
 dials. The marks travel to the new picture over the MIX time, eased, and what they land on stays in the scene. One undo brings the old
-picture back. A single click still selects the mode. MORE is exempt: there each press opens or closes it.
+picture back. A single click still selects the mode.
+
+**Press the lit tile for a variation.** Matt asked for a quick way to vary a layout without leaving it. A press on the tile that is already lit
+deals another arrangement of the same layout. Only the places are dealt again: the dials, the colours, the marks and the master seed stay, and
+the marks glide over the MIX time. Every press is one undo step. A double-click on the lit tile varies it first and then re-rolls it, so that
+one takes two.
+
+GRID, PHI, RAD, ORBIT, FLOW, BRUSH and STREAM used to ignore a new arrangement. ORBIT, FLOW, BRUSH and STREAM drew from a named hash channel
+that skips the seed offset. GRID, PHI and RAD had nothing to deal: a seed now deals GRID's bond and brick length, how far PHI is turned, and
+RAD's ring count and twist.
+
+MORE is exempt: there each press opens or closes it.
 
 **What each mode rolls.** Every mode gets a new COUNT, from 120 to 420. On top of that:
 
@@ -31,7 +42,7 @@ locked MODE refuses other tiles.
   fire the browser's own double-click everywhere.
 - A double-click on another tile first starts the usual MIX toward it, then the roll takes over from what is on screen.
 
-**Checks.** `tileRoll.selfcheck.mjs` (new, 6 checks): the ranges, no empty or broken picture at either end of them, one undo, locks,
+**Checks.** `tileRoll.selfcheck.mjs` (new, 7 checks): the ranges, no empty or broken picture at either end of them, one undo, locks,
 and that the glide eases in and out through the real resolver. Tried in the running app in Chromium with a mouse and with emulated touch.
 Not tried on a real iPad.
 

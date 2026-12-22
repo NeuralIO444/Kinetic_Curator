@@ -91,12 +91,48 @@ assert.deepEqual(plain(S().layoutParams), held, 'a locked mode refuses another t
 useStore.setState({ lockedParams: {} });
 ok('a double-click on another tile lands on it, and locks hold');
 
+{
+  const was = plain({ seed: S().seed, p: S().layoutParams, pal: S().paletteId, off: S().seedOffsets });
+  const depth = S().historyUndoStack.length;
+  S().varyLayout();
+  const now = plain({ seed: S().seed, p: S().layoutParams, pal: S().paletteId, off: S().seedOffsets });
+  assert.deepEqual(
+    { ...now, off: was.off, p: { ...now.p, layoutLaw: was.p.layoutLaw } },
+    was,
+    'only the arrangement moves',
+  );
+  assert.notEqual(now.off.spatial, was.off.spatial);
+  assert.equal(now.off.color, was.off.color);
+  assert.equal(now.off.asset, was.off.asset);
+  assert.equal(S().historyUndoStack.length, depth + 1);
+  S().undo();
+  assert.deepEqual(plain(S().seedOffsets), was.off);
+}
+for (const { id } of LAYOUT_MODES) {
+  if (isLiveSwarmMode(id) || id === 'ca') continue; // a flock starts over from the new seed, and CA gets a new board
+  const at = (n) =>
+    computeGeometrySoA({
+      ...withLayoutLaw({ ...DEFAULT_LAYOUT_PARAMS, mode: id, density: 100, jitter: 0 }),
+      ...{ seed: 2927, canvasW: 1000, canvasH: 700 },
+      seedOffsets: { spatial: n, color: 0, asset: 0, noise: n },
+    });
+  const deals = [0, 11, 22, 33, 44].map(at);
+  const moved = deals.slice(1).map((d, k) => {
+    let far = 0;
+    for (let i = 0; i < d.n; i++) if (Math.hypot(d.x[i] - deals[k].x[i], d.y[i] - deals[k].y[i]) > 12) far++;
+    return far / d.n;
+  });
+  assert.ok(moved.filter((m) => m > 0.25).length >= 3, `${id}: a press hardly moves it (${moved})`);
+}
+ok('a press on the lit tile gives every layout another arrangement and leaves the dials, colours and seed alone');
+
 assert.ok(isDoublePress({ id: 'grid', at: 1000 }, { id: 'grid', at: 1000 + DOUBLE_PRESS_MS }));
 assert.ok(!isDoublePress({ id: 'grid', at: 1000 }, { id: 'grid', at: 1001 + DOUBLE_PRESS_MS }));
 assert.ok(
   !isDoublePress({ id: 'grid', at: 1000 }, { id: 'ca', at: 1010 }) && !isDoublePress(null, { id: 'grid', at: 5 }),
 );
 const tiles = readFileSync(new URL('../panels/layout/CompositionTiles.jsx', import.meta.url), 'utf8');
+assert.match(tiles, /id === mode && !pendingId \? emit\(Events\.LAYOUT_VARY\)/, 'a press on the lit tile varies it');
 assert.match(tiles, /onDouble=\{\(id\) => \(id === MORE_ID \? setMoreOpen/, 'MORE opens and closes on every press');
 ok('two quick presses on one tile are a double, and MORE is exempt');
 

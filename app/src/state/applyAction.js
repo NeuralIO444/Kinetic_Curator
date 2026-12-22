@@ -401,6 +401,8 @@ export function applyAction(action, store = useStore.getState()) {
       return store.loadStubMode(action.id);
     case A.REROLL_STUB_MODE:
       return store.rerollStubMode(action.id);
+    case A.VARY_LAYOUT:
+      return store.varyLayout();
     case A.LOAD_MOTION:
       return store.loadMotion(action.id);
     case A.LOAD_SHAPE_SET:

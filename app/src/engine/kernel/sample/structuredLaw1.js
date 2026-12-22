@@ -21,16 +21,31 @@ function dealt(ctx, name, build, extra = '') {
   return _dealt.get(key) ?? _dealt.set(key, build(mkRng(hashU32(seed >>> 0, CH.geo, ID[name], seedOffsets)), w, h));
 }
 /** Hash indices for the deals above, clear of the per-item ones. */
-const ID = { abacus: 0x7d0000, layers: 0x7d0001, rails: 0x7d0002 };
+const ID = { grid: 0x7d0003, abacus: 0x7d0000, layers: 0x7d0001, rails: 0x7d0002 };
 
-/** GRID: a brick pattern. Every other row sits half a cell over, and its last brick wraps to the front. */
+/** GRID: a brick pattern. A seed deals the bond (every other row sits a half, a third or a quarter brick over) and how long a brick is. */
+const BONDS = [1 / 2, 1 / 3, 1 / 4];
+/** The number of columns near `wanted` that leaves the last row fullest. */
+function fullRows(count, wanted) {
+  let best = 1;
+  let bare = Infinity;
+  for (let cols = Math.max(1, Math.round(wanted) - 2); cols <= Math.round(wanted) + 2; cols++) {
+    const left = Math.ceil(count / cols) * cols - count;
+    if (left < bare) [best, bare] = [cols, left];
+  }
+  return best;
+}
 export function gridBrick(ctx) {
   const { i, count, w, h } = ctx;
-  const cols = Math.ceil(Math.sqrt(count * (w / h)));
+  const { bond, long } = dealt(ctx, 'grid', (deal) => ({
+    bond: BONDS[Math.floor(deal() * BONDS.length)],
+    long: 0.75 + deal() * 0.5,
+  }));
+  const cols = fullRows(count, Math.sqrt(count * (w / h)) / long);
   const rows = Math.ceil(count / cols);
   const row = Math.floor(i / cols);
-  const x = (((i % cols) + (row % 2 ? 0 : 0.5)) / cols) * w;
-  return point(ctx, jittered(ctx, x + w / cols / 4), jittered(ctx, ((row + 0.5) / rows) * h));
+  const x = (((i % cols) + (row % 2 ? 0 : bond)) / cols) * w;
+  return point(ctx, jittered(ctx, x + ((1 - bond) / 2) * (w / cols)), jittered(ctx, ((row + 0.5) / rows) * h));
 }
 
 /** ABACUS: beads touch, and slide along their wire in groups. The slack of a wire is dealt into the gaps between groups. */

@@ -201,6 +201,7 @@
       "seasonMinutes",
       "seed",
       "seedOffsets",
+      "seedOffsets.spatial",
       "selectedFxLayerId",
       "selectedMathLayerId",
       "selectedPatternLayerId",
@@ -290,6 +291,7 @@
       "shelf.notice-dismiss",
       "build.layout-mode",
       "build.layout-more",
+      "build.layout-vary",
       "build.layout-reroll",
       "build.count",
       "build.scale",
@@ -536,7 +538,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 107
+        "controls": 108
       },
       {
         "id": "play",
@@ -1705,6 +1707,19 @@
         "channelKind": "bus",
         "reads": [
           "layoutParams.mode"
+        ],
+        "source": "panels/layout/CompositionTiles.jsx"
+      },
+      {
+        "id": "build.layout-vary",
+        "panel": "build",
+        "label": "Lit layout tile, pressed again",
+        "kind": "button",
+        "does": "Deals another arrangement of the layout on the stage. The dials, the colours and the marks stay the same, and the marks glide over.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "seedOffsets.spatial"
         ],
         "source": "panels/layout/CompositionTiles.jsx"
       },
@@ -5742,6 +5757,19 @@
       }
     },
     {
+      "id": "build.layout-vary",
+      "source": "panels/layout/CompositionTiles.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "seedOffsets.spatial": {
+            "description": "the live value at seedOffsets.spatial"
+          }
+        }
+      }
+    },
+    {
       "id": "build.layout-reroll",
       "source": "panels/layout/CompositionTiles.jsx",
       "output": {
@@ -8641,6 +8669,9 @@
           },
           "seedOffsets": {
             "description": "the live value at seedOffsets"
+          },
+          "seedOffsets.spatial": {
+            "description": "the live value at seedOffsets.spatial"
           },
           "selectedFxLayerId": {
             "description": "the live value at selectedFxLayerId"
@@ -13817,6 +13848,69 @@
               "streamline",
               "murmuration"
             ],
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.layout-vary",
+      "panel": "build",
+      "kind": "button",
+      "description": "Deals another arrangement of the layout on the stage. The dials, the colours and the marks stay the same, and the marks glide over.",
+      "source": "panels/layout/CompositionTiles.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_VARY",
+        "payload": {}
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
             "description": "the actuation value, in the units the control's channel emits"
           }
         },

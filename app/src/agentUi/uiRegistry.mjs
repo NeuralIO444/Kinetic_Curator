@@ -1175,6 +1175,18 @@ export const UI_CONTROLS_3 = Object.freeze([
     },
   ),
   ctl(
+    'build.layout-vary',
+    'build',
+    'Lit layout tile, pressed again',
+    'button',
+    'Deals another arrangement of the layout on the stage. The dials, the colours and the marks stay the same, and the marks glide over.',
+    {
+      channel: bus('LAYOUT_VARY', {}),
+      reads: R('seedOffsets.spatial'),
+      source: 'panels/layout/CompositionTiles.jsx',
+    },
+  ),
+  ctl(
     'build.layout-reroll',
     'build',
     'Layout tile, double-click',

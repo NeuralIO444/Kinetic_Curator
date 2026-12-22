@@ -1,6 +1,6 @@
 // shapesLaw1.js — #2931: the shape family under layout law 1 (Matt's rulings, Dec 20, 2026). RAD, PACK, CELL, ORBIT, FLOW.
 // Each is a pure function of (seed, index, plate, count), like the law 0 sampler of the same mode, which is untouched.
-import { hashU32, rngForIndex } from '../rng.js';
+import { CH, hashU32, rngForIndex } from '../rng.js';
 import { mkRng } from '../../prng.js';
 import { createNoise } from '../../noise.js';
 import { makeSmallCache } from '../cache.js';
@@ -17,6 +17,13 @@ const point = (ctx, x, y, t) => {
 /** JITTER moves a mark on a drawn shape at this share: at full, the default 24 px breaks a ring or a wave into scatter. */
 export const SHAPE_JITTER = 0.3;
 const jittered = ({ rng, jitter }, v) => v + (rng() - 0.5) * jitter * SHAPE_JITTER;
+
+/**
+ * The seed a structure is dealt from, with the spatial offset mixed in. A named hash channel that rng.js does not list (as 'orbit',
+ * 'flow', 'brush' and 'nodes' are not) ignores the offset, so a tap on the tile (#2927) would leave those layouts standing still.
+ */
+export const structureSeed = (seed, seedOffsets) =>
+  seedOffsets?.spatial ? hashU32(seed >>> 0, CH.geo, 0x7b0000, seedOffsets) : seed >>> 0;
 
 /** `n` well-spread points on the plate (Mitchell's best candidate), kept off the edge by `margin` of each side. */
 export function spreadSeeds(rng, n, w, h, margin = 0.1) {
@@ -41,17 +48,18 @@ export function spreadSeeds(rng, n, w, h, margin = 0.1) {
 
 /**
  * RAD: ring k holds k shares of the marks, so the outer rings are as dense as the inner ones. The marks stand twice as close along a
- * ring as the rings stand to each other, so it reads as rings.
+ * ring as the rings stand to each other, so it reads as rings. A seed deals one ring more or fewer, and how far each ring is turned.
  */
 export function radialEven(ctx) {
   const { i, count, w, h } = ctx;
-  const rings = Math.max(1, Math.round(Math.sqrt(count / TAU)));
+  const deal = dealt(ctx, 'radial', (rng) => ({ more: Math.floor(rng() * 3) - 1, twist: 0.3 + rng() * TAU }));
+  const rings = Math.max(1, Math.round(Math.sqrt(count / TAU)) + deal.more);
   const upTo = (k) => Math.round((count * k * (k + 1)) / (rings * (rings + 1)));
   let ring = Math.floor((Math.sqrt(1 + (4 * i * rings * (rings + 1)) / count) - 1) / 2);
   while (i >= upTo(ring + 1)) ring++;
   while (ring > 0 && i < upTo(ring)) ring--;
   const first = upTo(ring);
-  const angle = ((i - first) / (upTo(ring + 1) - first)) * TAU + ring * 0.3;
+  const angle = ((i - first) / (upTo(ring + 1) - first)) * TAU + (ring + 1) * deal.twist;
   const radius = ((ring + 1) / rings) * Math.min(w, h) * 0.46;
   return point(ctx, jittered(ctx, w / 2 + Math.cos(angle) * radius), jittered(ctx, h / 2 + Math.sin(angle) * radius));
 }
@@ -92,7 +100,8 @@ function dealt(ctx, name, build) {
   const { seed, seedOffsets, w, h } = ctx;
   const key = `${name}:${seed >>> 0}:${seedOffsets?.spatial || 0}:${w}:${h}`;
   return (
-    _dealt.get(key) ?? _dealt.set(key, build(mkRng(hashU32(seed >>> 0, name.split(':')[0], 1, seedOffsets)), w, h))
+    _dealt.get(key) ??
+    _dealt.set(key, build(mkRng(hashU32(structureSeed(seed, seedOffsets), name.split(':')[0], 1)), w, h))
   );
 }
 
@@ -237,13 +246,14 @@ const DRUNK_TURN = 0.42; // radians, the sharpest bend between two stamps
 const EDGE = 90; // px
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function traceDrunk(ctx, trails, per) {
-  const { w, h, seed, seedOffsets } = ctx;
+  const { w, h } = ctx;
+  const seed = structureSeed(ctx.seed, ctx.seedOffsets);
   const fieldScale = ctx.fieldScale ?? 0.004;
   const stepLen = Math.max(0.5, (ctx.brushSpacing ?? 0.5) * (ctx.brushSize ?? 24));
   const sway = DRUNK_SWAY + (ctx.wobbleAmp ?? 0) * DRUNK_GAIN;
   const pace = 0.05 + (ctx.wobbleFreq ?? 0.5) * 0.12;
-  const noise = createNoise(hashU32(seed, 'brush', 1, seedOffsets));
-  const starts = spreadSeeds(mkRng(hashU32(seed, 'brush', 2, seedOffsets)), trails, w, h);
+  const noise = createNoise(hashU32(seed, 'brush', 1));
+  const starts = spreadSeeds(mkRng(hashU32(seed, 'brush', 2)), trails, w, h);
   return starts.map((start, k) => {
     let { x, y } = start;
     const field = () => noise.noise3D(x * fieldScale, y * fieldScale, 7.3) * TAU;

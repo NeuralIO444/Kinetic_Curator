@@ -40,10 +40,14 @@ const near = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
 
 {
   const rows = groupBy(place('grid', 7), (p) => p.y.toFixed(3));
+  const bonds = [1 / 2, 1 / 3, 1 / 4];
   const lines = [...rows.values()].map((r) => r.map((p) => p.x).sort((a, b) => a - b));
   const pitch = lines[0][1] - lines[0][0];
   for (let k = 1; k < lines.length - 1; k++)
-    assert.ok(near(Math.abs(lines[k][0] - lines[k - 1][0]), pitch / 2), `row ${k} sits half a cell over`);
+    assert.ok(
+      bonds.some((b) => near(Math.abs(lines[k][0] - lines[k - 1][0]), pitch * b)),
+      `row ${k} sits a half, a third or a quarter brick over`,
+    );
   assert.ok(lines.flat().every((x) => x > 0 && x < W));
   ok('GRID: a brick pattern, and every brick is on the stage');
 }

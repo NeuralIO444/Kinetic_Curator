@@ -19,7 +19,8 @@ const SQUARE = 6; // how square the outer ring is: 2 is an ellipse, higher is bo
 const REACH = 0.49;
 export function phiFilled(ctx) {
   const { i, count, w, h } = ctx;
-  const angle = (TAU * i) / (PHI * PHI);
+  const turned = hashU01(ctx.seed, CH.geo, 0x7e0002, ctx.seedOffsets) * TAU; // a seed turns the whole spiral
+  const angle = (TAU * i) / (PHI * PHI) + turned;
   const r = Math.sqrt((i + 0.5) / count);
   const c = Math.cos(angle);
   const s = Math.sin(angle);
