@@ -33,7 +33,7 @@
       },
       {
         "id": "src/gl",
-        "suites": 218
+        "suites": 219
       },
       {
         "id": "src/hooks",
@@ -6442,13 +6442,13 @@
         "family": "src/panels"
       },
       {
-        "order": 1050,
+        "order": 1051,
         "command": "node src/gl/stillTransitions.selfcheck.mjs",
         "file": "src/gl/stillTransitions.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 1051,
+        "order": 1052,
         "command": "node src/engine/phylloDrift.selfcheck.mjs",
         "file": "src/engine/phylloDrift.selfcheck.mjs",
         "family": "src/engine"
