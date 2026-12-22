@@ -745,6 +745,7 @@ export function createLiveLoop(
       dialWeight.clear();
     }
 
+    const riding = s.markLaw === undefined && s.running !== false;
     // Spine E: Sliders: current → target exp damp on the loop clock.
     // Float count; fade spawn/death. Round only when the gesture ends.
     if (s.motionSmoothing !== false) {
@@ -752,8 +753,9 @@ export function createLiveLoop(
       const sliderDampFactor = 1 - Math.exp(-14 * lambdaScale * dtSec);
       for (const [k, val] of Object.entries(rawParams)) {
         if (typeof val === 'number' && s.markLaw !== 0 && WEIGHTED_DIALS.includes(k)) {
-          // a played take already holds the drawn value; live, the dial travels with weight (gl/dialWeight.mjs)
-          smoothedLayoutParams[k] = s.markLaw === undefined ? dialWeight.step(k, val, dtSec * lambdaScale) : val;
+          // the dial travels with weight (gl/dialWeight.mjs); a played take already holds the drawn value, and a paused
+          // still shows the value that was chosen
+          smoothedLayoutParams[k] = riding ? dialWeight.step(k, val, dtSec * lambdaScale) : val;
           layoutParams[k] = smoothedLayoutParams[k];
         } else if (typeof val === 'number') {
           const cur = smoothedLayoutParams[k];
@@ -790,11 +792,11 @@ export function createLiveLoop(
     // Size is weight: the big marks ride the same dial slower. Absent once both have settled.
     let crookedLate = s.crookedLate; // a played take's own
     const drawnCrooked = Number(layoutParams.crooked) || 0;
-    if (s.markLaw === undefined && s.motionSmoothing !== false) {
+    if (riding && s.motionSmoothing !== false) {
       const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
       const late = dialWeight.step('crooked:big', Number(rawParams.crooked) || 0, dtSec * pace, WEIGHT_SPEED_BIG);
       crookedLate = late === drawnCrooked ? undefined : late;
-    } else {
+    } else if (s.running !== false) {
       // a take, or smoothing off, moved the picture: when the hand is back, the dials ride on from what is on stage
       for (const k of WEIGHTED_DIALS) dialWeight.hold(k, Number(layoutParams[k]) || 0);
       dialWeight.hold('crooked:big', crookedLate ?? drawnCrooked);
@@ -1948,6 +1950,7 @@ export function createLiveLoop(
       // #1490 — the feedback warp amount for this frame (0 = off; see buildFrame's read).
       feedbackWarp,
       paused: !s.running,
+      weighted: layoutParams, // what the weighted dials were drawn at (WEIGHTED_DIALS), for a still made while paused
       // #278 — the pixel dissolve now backs only manual voice-MIX
       // scrubbing (dragging the MIX control by hand). Auto chip-triggered
       // transitions (mode/behave/palette/asset-set) morph at the item
@@ -2335,6 +2338,8 @@ export function createLiveLoop(
           return;
         }
         if (!pausedStillDue(sig, now)) return; // #2638: one still per change, once it settles
+        for (const k of WEIGHTED_DIALS) dialWeight.hold(k, Number(frame.weighted[k]) || 0); // shown whole: resume rides on from it
+        dialWeight.hold('crooked:big', Number(frame.weighted.crooked) || 0);
         // Paused AND frozen with ACCUM on, the frozen branch would
         // present the buffer's pre-change texture — the recall could
         // never show. Ask A2's reseed law for the one render + step

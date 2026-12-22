@@ -107,9 +107,7 @@ ok('B3 a new layer, or a first frame, takes its values as they are', () => {
 });
 ok('B4 the weighted dials are real BUILD dials, and a played take is drawn at its recorded value', () => {
   for (const k of WEIGHTED_DIALS) assert.ok(PARAM_SPEC[k] || k in DEFAULT_LAYOUT_PARAMS, k);
-  assert.ok(
-    src('./liveLoop.mjs').includes('s.markLaw === undefined ? dialWeight.step(k, val, dtSec * lambdaScale) : val;'),
-  );
+  assert.ok(src('./liveLoop.mjs').includes('riding ? dialWeight.step(k, val, dtSec * lambdaScale) : val;'));
 });
 ok(
   'B5 size is weight: the big marks ride slower, settle later on the same value, and a take records their ride',
@@ -139,6 +137,11 @@ ok('B6 a held frame takes its step back, and after a take or smoothing off the d
   assert.ok(next < 0.9 && next > 0.85, `${next}`);
   const loop = src('./liveLoop.mjs');
   assert.ok(loop.includes('dialWeight.restore(preWeight);'));
+  assert.ok(
+    loop.includes('const riding = s.markLaw === undefined && s.running !== false;'),
+    'a paused still shows the choice',
+  );
+  assert.ok(loop.includes('dialWeight.hold(k, Number(frame.weighted[k]) || 0);'), 'and resume stays on it');
   assert.ok(loop.includes('for (const k of WEIGHTED_DIALS) dialWeight.hold(k,'));
 });
 ok('A6 in a morph the hand lets go before the mark becomes another one, and takes hold again after', () => {
@@ -166,6 +169,14 @@ ok('A6 in a morph the hand lets go before the mark becomes another one, and take
     last = now;
   }
   assert.equal(swaps, 8);
+  const mid = blendItems(from, to, 0.45, plan, true);
+  const back = planMorph(mid, from);
+  let was = null;
+  for (let t = 0.002; t < 1; t += 0.002) {
+    const sum = blendItems(mid, from, t, back, true).reduce((a, it) => a + (it.loose || 0), 0);
+    if (was !== null) assert.ok(Math.abs(sum - was) < 0.4, `a morph cut short by another: ${was} to ${sum}`);
+    was = sum;
+  }
   assert.ok(
     blendItems(from, to, 0.5, plan).every((it) => !('loose' in it)),
     'an old take resolves to the items it had',

@@ -14,7 +14,7 @@ Branch `claude/steady-marks`, off main. No issue: Matt asked for it on 2026-12-2
 - CROOKED reaches big marks later than small ones ("size is weight").
 
 - When a layout change turns one mark into another halfway through its travel, its bend relaxes first and the new one grows in (`loose` on the item, only under mark law 1).
-- A paused stage holds the dial's ride until the next frame that is shown. When a take stops, the dials ride on from what the take left on stage.
+- A tap while the stage is paused shows the chosen value at once, and play goes on from it. When a take stops, the dials ride on from what the take left on stage.
 
 ## Old takes
 Every recorded frame now carries `markLaw: 1`, and `crookedLate` while big marks are still on their way. A take without the stamp plays under mark law 0: position seeds, the one-frame mirror, and the old damping.

@@ -666,7 +666,13 @@ export function blendItems(fromItems, toItems, t, plan = null, ownHand = false) 
       };
       // The key swaps with the costume, and a mark's bend belongs to its key: it lets go of the bend around the swap.
       // Only under mark law 1 (gl/markSeed.mjs): a take from before it resolves to the items it always did.
-      if (ownHand && f.key !== to.key && u > 0 && u < 1) o.loose = Math.sin(Math.PI * u) ** 2;
+      // A morph that interrupts another starts from marks still letting go: they take hold again along the way.
+      if (ownHand) {
+        const left = (f.loose || 0) * (1 - u);
+        const swap = f.key !== to.key && u > 0 && u < 1 ? Math.sin(Math.PI * u) ** 2 : 0;
+        delete o.loose;
+        if (left > 0 || swap > 0) o.loose = Math.max(left, swap);
+      }
       if (move === MOVE_SMEAR) {
         // Stretch along the travel direction, peaking mid-window — the
         // velocitySmear carrier (QUAD_VS stretches a_inst2.zw; toInstance
