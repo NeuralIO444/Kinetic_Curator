@@ -380,6 +380,16 @@ if (!skipped) {
           return pick;
         });
         console.log(`    load ${idx}: ground state at failure: ${JSON.stringify(why)}`);
+        // #2957: the loop's own state, the whole picture in 16 cells, the Look it booted into, and the same scene settled
+        const seen = await page.evaluate(async () => {
+          const cells = () => window.__kcPresentedGrid(4).grid.map(Math.round).join(',');
+          const at = { loop: window.__kcStillState(), cells: cells(), look: window.__kcStore.getState().layoutParams };
+          window.__kcSettle();
+          await window.__kcStill(6);
+          return { ...at, settledLoop: window.__kcStillState(), settledCells: cells() };
+        });
+        console.log(`    load ${idx}: loop state at failure: ${JSON.stringify(seen)}`);
+        console.log(`    load ${idx}: page errors: ${JSON.stringify(errs)}`);
       }
       assert.ok(
         settledGrid,

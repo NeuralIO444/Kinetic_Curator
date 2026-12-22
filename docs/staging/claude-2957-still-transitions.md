@@ -1,4 +1,4 @@
-# claude/2957-still-transitions: a test still no longer strands a palette change (#2957, #2950)
+# claude/2957-still-transitions: a test still no longer strands a palette change (#2950, part of #2957)
 
 Test tooling only. Nothing in live play changes: the new code runs only inside the test hooks.
 
@@ -15,6 +15,13 @@ lands, and the same still twice is the same picture (`castRestartStability` hold
 
 **Proof.** The slow order, forced in the built app: before, the field reads 8,8,8 (the boot palette) after two 180-frame stills. After, it
 reads BONE DUST's 199,196,187 after the first. `stillTransitions.selfcheck.mjs` holds them to it without a browser.
+
+**A second leftover.** SLIT-SCAN reads its rows from a ring of past frames, and a still did not empty it, though it empties ACCUM's trails.
+So after a palette change most rows still showed the old palette for up to 18 frames. The still now drops the ring too.
+
+**The other half of #2957 is not here.** `stillBakeWait` also failed with a field of 0,0,0. That one is a bug in the app, not in the hook: SLIT SCAN shows no
+background, and the suite's random boot roll sometimes deals it. It has its own PR, `claude/2957-slit-scan-ground`, which closes #2957. The suite now
+prints the loop's state, the picture, the Look and any page error when it fails, so the next cause names itself.
 
 **Audit of the suites that call `__kcStill` (#2950).**
 

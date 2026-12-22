@@ -2033,6 +2033,7 @@ export function createLiveLoop(
     return { target: outTarget, fxFinishChains: toTarget.fxFinishChains || [] };
   }
 
+  let lastPresentedBg = null; // read by the test hook __kcStillState
   let stillRun = null; // { left, done } — set only by the test hook below
 
   // #2486 — the identity of a scene, for the paused present-on-change
@@ -2660,6 +2661,7 @@ export function createLiveLoop(
         }
       }
       lastPresentedSig = sig; // #2486: the canvas now shows this scene
+      lastPresentedBg = bgCss;
       frameCount++;
       // #2703/#2781 — the frame whose own buildFrame STARTED a bake
       // presents with the pre-bake atlas (spine B: new combos do not draw
@@ -2835,6 +2837,7 @@ export function createLiveLoop(
         lastModRms = 0;
         restBreath();
         live.dropAccum(); // no feedback-trail history: the frame is a function of (scene, count)
+        live.dropScanography(); // the slit-scan's ring is the same kind of history: SLIT-SCAN kept showing rows of the scene before
         // #2950/#2957 — a transition under way (palette dissolve, WASH or INJECT tint, item morph) is stamped on the clock this
         // rewinds. Left behind, it sat before its own start and held the outgoing picture for as long as stills kept
         // rewinding. It begins again at 0, so a still stays a function of (scene, count); a settled one stays settled.
@@ -2843,6 +2846,23 @@ export function createLiveLoop(
         prevTime = 0;
         stillRun = { left: frames, done: resolve };
       });
+    // #2957 — what a still that went wrong was standing on: a black field on CI has not been seen here, so the suite prints this.
+    window.__kcStillState = () => {
+      const gl = live.getGL();
+      return {
+        loopTimeMs,
+        frameCount,
+        building,
+        baked: !!cells,
+        bakeConsecFails,
+        dissolving: paletteMix.isDissolving(),
+        accum: lastAccumOn,
+        bg: lastPresentedBg,
+        contextDown,
+        contextLost: gl.isContextLost(),
+        glError: gl.getError(),
+      };
+    };
     window.__kcPresentedGrid = (cells = 4) => {
       const f = grabPresentedFrame();
       if (!f || !f.pixels) return null;
