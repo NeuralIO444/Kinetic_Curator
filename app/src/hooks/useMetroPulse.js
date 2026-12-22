@@ -2,7 +2,7 @@
 // and audio is not the beat, fire `onBeat` (the SAME callback an audio onset fires: one attack, one ordered spike,
 // routed through the beat arbiter) once per beat at the tempo in force. Audio on, paused, or the switch off: no timer at all.
 //
-// BC4 (#2816): a hand's BPM stands at once, but the QUEEN's glides, and the store holds its target from the start. While
+// BC4 (#2816): a hand's BPM stands at once, but a nudge glides, and the store holds its target from the start. While
 // `gliding`, each beat is timed by the BPM the frame clock has reached (`readBpm`), so the metro stays with the stage.
 import { useEffect } from 'react';
 import { metroIntervalMs, metroRunning, nextBeatDelayMs } from '../gl/beatClock.mjs';

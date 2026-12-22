@@ -838,14 +838,14 @@ function AppInner() {
   // #1144 — the BEAT dial's honest pulse: the dialed BPM as a real beatPulse when audio is not the beat (artist's switch, off by default)
   const beatMetro = useStore((s) => s.beatMetro);
   const beatBpm = useStore((s) => s.beatBpm);
-  const beatBpmBy = useStore((s) => s.beatBpmBy); // BC4 (#2816): a hand's BPM stands at once, the QUEEN's glides
+  const beatBpmBy = useStore((s) => s.beatBpmBy); // BC4 (#2816): a hand's BPM stands at once, a nudge glides
   const running = useStore((s) => s.running);
   useMetroPulse({
     beatMetro,
     audioEnabled: state.audioEnabled,
     running,
     beatBpm,
-    gliding: beatBpmBy === 'queen',
+    gliding: beatBpmBy !== 'hand',
     readBpm: clockBpm,
     onBeat,
   });

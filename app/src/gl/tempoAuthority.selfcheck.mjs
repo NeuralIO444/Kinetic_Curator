@@ -214,7 +214,7 @@ ok('I wiring: every reader follows the tempo in force', () => {
   assert.ok(loop.includes('beatMs: 60000 / clockRec.bpm }'), 'the cast recast');
   assert.ok(loop.includes('beatMs: clockRec.bpm > 0 ? 60000 / clockRec.bpm : null'), 'the motion floors');
   assert.ok(src('../components/BeatButton.jsx').includes('tapAgeMs: Math.max(0, now - tapAnchorMs(next))'));
-  assert.ok(src('../App.jsx').includes("gliding: beatBpmBy === 'queen'"));
+  assert.ok(src('../App.jsx').includes("gliding: beatBpmBy !== 'hand'"));
   // the metro's timer: a late one is made up for, a very late one does not fire a burst
   assert.equal(nextBeatDelayMs(1000, 500, 1000), 500);
   assert.equal(nextBeatDelayMs(1000, 500, 1012), 488);
