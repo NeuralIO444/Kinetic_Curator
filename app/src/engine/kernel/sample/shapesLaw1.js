@@ -177,6 +177,13 @@ function tileCells(rng, w, h, count) {
   let step = Math.sqrt((w * h) / count);
   let marks = fill(step);
   for (let tries = 0; marks.length < count && tries < 40; tries++) marks = fill((step *= 0.97));
+  // One or two marks: the lattice can miss every territory. They stand on the seeds instead.
+  if (marks.length < Math.min(count, 3))
+    marks = Array.from({ length: count }, (_, k) => ({
+      x: seeds.x[k % seeds.n],
+      y: seeds.y[k % seeds.n],
+      k: k % seeds.n,
+    }));
   for (let k = 0; k < marks.length; k++) marks[k].d = Math.hypot(marks[k].x - w / 2, marks[k].y - h / 2);
   // The few marks too many come off the outside, so no territory is torn in the middle.
   return marks

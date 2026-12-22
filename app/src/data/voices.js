@@ -25,7 +25,7 @@
 // are declarative for now — captured, interpolated through MIX, and ready
 // for the global post-pass when it lands.
 
-import { DEFAULT_LAYOUT_PARAMS, PARAM_SPEC, MODE_IDS, validateLayoutParams } from './layout-modes.js';
+import { DEFAULT_LAYOUT_PARAMS, PARAM_SPEC, MODE_IDS, STAMP_KEYS, validateLayoutParams } from './layout-modes.js';
 import { normalizeHex, resolvePalette } from './palettes.js';
 
 /** Swatch slots per voice palette — matches the 8-slot catalog shape. */
@@ -766,6 +766,8 @@ export function mixVoiceState(from, to, t) {
   const params = {};
   const keys = new Set([...Object.keys(from.params || {}), ...Object.keys(to.params || {})]);
   for (const k of keys) {
+    // #2924 — a scene without the stamp is drawn without it, from the first mixed frame on
+    if (tc > 0 && STAMP_KEYS.includes(k) && to.params?.[k] === undefined) continue;
     let v = lerpParamValue(from.params?.[k], to.params?.[k], tc);
     if (INT_KEYS.has(k) && typeof v === 'number') v = Math.round(v);
     params[k] = v;
