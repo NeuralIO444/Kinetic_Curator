@@ -1596,7 +1596,8 @@ export const createGlobalSlice = (set, get) => ({
       const cur = state.breakSeq || { out: 0, in: 0 };
       return { breakSeq: { ...cur, [which]: (cur[which] || 0) + 1 } };
     }),
-  setStageClear: (v) => set({ stageClear: Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0 }),
+  // a little past either end is the lean and the swing of his move (curator/stageDoorway.mjs easeWithWeight)
+  setStageClear: (v) => set({ stageClear: Number.isFinite(v) ? Math.min(1.1, Math.max(-0.1, v)) : 0 }),
   setRegionKineme: (assetId, regionId, value) =>
     set((state) => {
       if (!assetId || typeof assetId !== 'string' || !regionId || typeof regionId !== 'string') return {};

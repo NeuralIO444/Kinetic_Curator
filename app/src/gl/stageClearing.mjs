@@ -11,7 +11,14 @@ const CLEAR_APART = 0.26;
 const CLEAR_SIZE = 0.34;
 const CLEAR_GROW = 1.6;
 
-const unit = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
+/** Size is weight: the smallest marks leave first and the biggest last, each over this share of the way. */
+const CLEAR_SHARE = 0.6;
+/** How closely the picture follows LOIS's steps (radians a second, gl/dialWeight.mjs). */
+export const CLEAR_FOLLOW = 26;
+
+/** A little below 0 is the lean before the move, a little above 1 the swing past it: only the marks that stay show those. */
+const near = (v) => (Number.isFinite(v) ? Math.min(1.15, Math.max(-0.15, v)) : 0);
+const unit = (v) => Math.min(1, Math.max(0, v));
 /** Creature parts are keyed `<tile key>#<part>`. */
 const bodyOf = (it) => `${it.layer}/${String(it.key).split('#')[0]}`;
 
@@ -52,8 +59,8 @@ export function chooseKept(bodies, w, h, held = []) {
 export function createStageClearing() {
   let held = [];
   return function apply(instances, { amount, layers, w, h }) {
-    const a = unit(Number(amount));
-    if (!(a > 0) || !instances?.length) {
+    const a = amount == null ? 0 : near(Number(amount));
+    if (a === 0 || !instances?.length) {
       held = [];
       return instances;
     }
@@ -61,6 +68,14 @@ export function createStageClearing() {
     const bodies = bodiesOf(instances, content);
     if (bodies.length <= CLEAR_KEEP) return instances;
     held = chooseKept(bodies, w, h, held);
+    const go = bodies.filter((b) => !held.includes(b.id)); // biggest first
+    const gone = new Map(
+      go.map((b, i) => {
+        const starts = go.length > 1 ? (1 - CLEAR_SHARE) * (1 - i / (go.length - 1)) : 0;
+        const u = unit((a - starts) / CLEAR_SHARE);
+        return [b.id, u * u * (3 - 2 * u)];
+      }),
+    );
     const grow = new Map(
       bodies
         .filter((b) => held.includes(b.id))
@@ -72,7 +87,7 @@ export function createStageClearing() {
     for (const it of instances) {
       const b = grow.get(bodyOf(it));
       if (!b) {
-        it.opacity *= 1 - a;
+        it.opacity *= 1 - (gone.get(bodyOf(it)) ?? unit(a));
         continue;
       }
       if (b.k === 1) continue;

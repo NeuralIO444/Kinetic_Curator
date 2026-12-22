@@ -10,7 +10,7 @@
 // THE ARTIST WINS. A hand on any stage control, a roll, or the undo brings the marks back at once, and he keeps off the
 // stage for 32 bars.
 import { on, Events } from '../composition/eventBus.js';
-import { GLIDE_BEATS, GLIDE_STEP_MS, createRoomGate, easeInOut } from './stageDoorway.mjs';
+import { GLIDE_BEATS, GLIDE_STEP_MS, createRoomGate, easeWithWeight } from './stageDoorway.mjs';
 import { lastMover, noteLastMove } from './lastMove.mjs';
 import { pickEntry } from './stageMoves.mjs';
 
@@ -87,7 +87,7 @@ export function startLoisCut({
     let k = 0;
     cancel = every(() => {
       k++;
-      setClear(k >= steps ? to : from + (to - from) * easeInOut(k / steps));
+      setClear(k >= steps ? to : from + (to - from) * easeWithWeight(k / steps));
       if (k >= steps) stopEase();
     }, GLIDE_STEP_MS);
   };

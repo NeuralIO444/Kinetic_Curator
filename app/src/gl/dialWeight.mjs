@@ -7,7 +7,7 @@
 // an undo. The document always holds the value that was chosen; only the picture travels. A take records what was drawn.
 
 /** The dials with weight. Each reads straight into the shader, so easing one never places the marks again. */
-export const WEIGHTED_DIALS = Object.freeze(['crooked', 'squash']);
+export const WEIGHTED_DIALS = Object.freeze(['crooked', 'squash', 'clearing']);
 
 /** How quickly a dial gets there (radians a second) and how much of the swing it keeps: about 9% past, then home. */
 export const WEIGHT_SPEED = 7;
@@ -22,7 +22,7 @@ const REST = 1e-3;
 export function createDialWeight() {
   const held = new Map(); // key -> { x, v }
   return {
-    step(key, target, dt, speed = WEIGHT_SPEED) {
+    step(key, target, dt, speed = WEIGHT_SPEED, floor = 0) {
       let d = held.get(key);
       if (!d) held.set(key, (d = { x: target, v: 0, to: target }));
       d.to = target;
@@ -37,16 +37,16 @@ export function createDialWeight() {
         d.x = target;
         d.v = 0;
       }
-      return Math.max(0, d.x); // 0 is the mark as it was made: there is nothing on the other side of it
+      return Math.max(floor, d.x); // 0 is the mark as it was made: there is nothing on the other side of it
     },
     /** The picture was moved by something else (a take playing, smoothing off): ride on from there, at rest. */
     hold(key, value) {
       held.set(key, { x: value, v: 0, to: value });
     },
     /** While the stage is paused: where the ride stands, or the chosen value as soon as the choice changes. */
-    still(key, target) {
+    still(key, target, floor = 0) {
       const d = held.get(key);
-      return d && d.to === target ? Math.max(0, d.x) : target;
+      return d && d.to === target ? Math.max(floor, d.x) : target;
     },
     /** A paused still was shown at this value: if it is not where the ride stood, the ride is over and stays here. */
     shown(key, value) {

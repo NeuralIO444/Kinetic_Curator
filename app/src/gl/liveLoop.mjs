@@ -111,7 +111,7 @@ import { bakeLiveAtlas, comboKey } from './liveAtlas.mjs';
 import { buildSceneContract } from './sceneContract.js';
 import { regionBudgetForDevice } from '../data/quality.js'; // #1433: the device-class region budget ceiling
 import { applyParallax } from './parallax.mjs';
-import { createStageClearing } from './stageClearing.mjs'; // persona plan step 6: LOIS's cut
+import { CLEAR_FOLLOW, createStageClearing } from './stageClearing.mjs'; // persona plan step 6: LOIS's cut
 import { resolvePalette } from '../data/palettes.js';
 import { resolveLiveRenderState } from '../data/voices.js';
 import { authoredCanvas } from '../data/canvasPresets.js';
@@ -811,6 +811,13 @@ export function createLiveLoop(
       dialWeight.hold('crooked:big', crookedLate ?? drawnCrooked);
     }
 
+    // Persona plan step 6: LOIS's move is written ten times a second; the picture follows it closely, frame by frame.
+    const clearNow = Number(s.stageClear) || 0;
+    let stageClear = clearNow;
+    if (riding) stageClear = dialWeight.step('stageClear', clearNow, dtSec, CLEAR_FOLLOW, -1);
+    else if (s.markLaw === undefined) stageClear = dialWeight.still('stageClear', clearNow, -1);
+    else if (s.running !== false) dialWeight.hold('stageClear', clearNow);
+
     // Spine C (#389): Advance life clock and audio ballistics on the GL loop clock
     loopLifeT += dtSec;
 
@@ -1256,7 +1263,7 @@ export function createLiveLoop(
       markLaw: s.markLaw ?? LIVE_MARK_LAW, // recorded, so the take is drawn under the law it was painted under
       ...culture, // Beat clock BC6 (#2818): the dish's frame stamp; gate off or an older law adds no key
       ...(worldNow ? { world: worldNow } : {}),
-      ...(s.stageClear > 0 ? { stageClear: s.stageClear } : {}), // LOIS's cut: recorded, so a take replays it; the resolver ignores it
+      ...(stageClear !== 0 ? { stageClear } : {}), // LOIS's cut, as it was drawn: recorded, so a take replays it; the resolver ignores it
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
       ...(dishFieldStamp
         ? {
@@ -1703,7 +1710,10 @@ export function createLiveLoop(
       loopTimeMs,
     });
     // the artist's CLEAR dial and LOIS's cut are one move: the further of the two
-    const clearing = Math.max(Number(layoutParams.clearing) || 0, s.stageClear || 0);
+    const clearing =
+      (Number(layoutParams.clearing) || 0) > stageClear && layoutParams.clearing > 0
+        ? layoutParams.clearing
+        : stageClear;
     clearStage(contract.instances, { amount: clearing, layers: contract.layers, w: canvasW, h: canvasH });
 
     // Apply viewport (zoom/pan) + breath transforms to instance coordinates
@@ -1965,8 +1975,7 @@ export function createLiveLoop(
       paused: !s.running,
       // what the weighted dials were drawn at, for a still made while paused
       weighted: {
-        crooked: drawnCrooked,
-        squash: Number(layoutParams.squash) || 0,
+        ...Object.fromEntries(WEIGHTED_DIALS.map((k) => [k, Number(layoutParams[k]) || 0])),
         'crooked:big': crookedLate ?? drawnCrooked,
       },
       // #278 — the pixel dissolve now backs only manual voice-MIX

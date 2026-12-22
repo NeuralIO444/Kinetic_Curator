@@ -31,7 +31,7 @@ const lit = (list) => list.filter((it) => it.opacity > 0).map((it) => it.key);
 
 ok('A1 amount 0, a missing amount and nonsense touch nothing', () => {
   const s = stage();
-  for (const a of [0, undefined, null, NaN, -1]) assert.deepEqual(clear(s, a), s);
+  for (const a of [0, undefined, null, NaN]) assert.deepEqual(clear(s, a), s);
 });
 ok('A2 at full, five bodies stay, they are big ones, and they stand apart', () => {
   const s = stage();
@@ -43,16 +43,35 @@ ok('A2 at full, five bodies stay, they are big ones, and they stand apart', () =
   for (const a of kept)
     for (const b of kept) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 0.26 * H - 1e-9);
 });
-ok('A3 half way, the small ones are half there and no mark moves', () => {
+ok('A3 size is weight: on the way the small ones go first, no mark that leaves moves, and nothing jumps', () => {
   const s = stage();
-  const out = clear(s, 0.5);
   const kept = new Set(lit(clear(s, 1)));
-  out.forEach((it, i) => {
-    assert.equal(it.x, s[i].x);
-    assert.equal(it.y, s[i].y);
-    assert.ok(Math.abs(it.opacity - (kept.has(it.key) ? 0.9 : 0.45)) < 1e-9);
-    assert.ok(it.scaleX >= s[i].scaleX);
+  const left = (a) =>
+    clear(s, a)
+      .filter((it) => !kept.has(it.key))
+      .sort((p, q) => p.scaleX - q.scaleX);
+  const half = left(0.5);
+  assert.ok(half[0].opacity < 0.2 && half.at(-1).opacity > 0.7, `${half[0].opacity} ${half.at(-1).opacity}`);
+  clear(s, 0.5).forEach((it, i) => {
+    if (kept.has(it.key)) return;
+    assert.ok(it.x === s[i].x && it.y === s[i].y && it.scaleX === s[i].scaleX);
   });
+  for (let a = 0.02; a <= 1.0001; a += 0.02) {
+    const was = new Map(clear(s, a - 0.02).map((it) => [it.key, it.opacity]));
+    for (const it of clear(s, a)) assert.ok(Math.abs(it.opacity - was.get(it.key)) < 0.06, `${it.key} at ${a}`);
+  }
+  assert.ok(left(1).every((it) => it.opacity === 0));
+});
+ok('A3b the lean and the swing: the marks that stay draw in a little before, and grow a little past', () => {
+  const s = stage();
+  const kept = lit(clear(s, 1));
+  const big = (a) => clear(s, a).find((it) => it.key === kept[0]).scaleX;
+  assert.ok(big(-0.07) < big(0) && big(1.09) > big(1));
+  assert.deepEqual(
+    clear(s, -0.07).map((it) => it.opacity),
+    s.map((it) => it.opacity),
+  );
+  assert.ok(clear(s, 1.09).every((it) => it.opacity >= 0));
 });
 ok('A4 who stays is held while things move, and a body that leaves is replaced', () => {
   const apply = createStageClearing();

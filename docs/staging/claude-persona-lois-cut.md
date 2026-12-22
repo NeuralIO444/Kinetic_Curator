@@ -1,0 +1,24 @@
+# Staging: LOIS clears the stage, and persona moves have weight
+
+Branch `claude/persona-lois-cut`, on top of #3006 (persona steps 1 to 5) and #3008 (marks and dials with weight). Persona plan, step 6, second half. No issue.
+
+Matt's asks, 2026-12-22: "Clear the stage to a few big marks"; "Yes" to having it as a BUILD dial too; "12 principles of animation. Weight, over shoots etc", with the wind-up "only for persona moves", overshoot "clearly, about 9%", and "yes, size is weight".
+
+## What it does
+- **LOIS's cut.** Once every 32 bars, at bar 24, the small marks leave for one phrase (4 bars) and come back. Five big marks stay, apart from each other, and grow a little. It never lands on a phrase DAVIS's stage moves use. How far it goes follows the room: 0.7, 0.85 or 1.
+- **The CLEAR dial** in BUILD (0 to 1) does the same by hand.
+- **Weight.** A persona's shape move leans back 7%, goes, swings 9% past and settles, over one bar. DAVIS's CROOKED and SQUASH moves use the same curve. His hue moves only ease.
+- **Size is weight.** The smallest marks leave first and the biggest last. On the way back the big ones return first.
+
+## The artist wins
+- While the CLEAR dial is up or locked, LOIS leaves the stage alone.
+- A hand on any stage control, a roll, or the undo brings the marks back, and he keeps off for 32 bars.
+- The cut is not in the document: a saved project, a kept hit or an undo entry never holds a half-empty stage.
+- The entry of his library behind the cut shows in DIRECTORS, and one tap undoes it.
+
+## Takes
+A take records the cut as it was drawn. A take from before has none. With CLEAR at 0 and no cut the frame is the same as before.
+
+## Verified
+- `gl/stageClearing.selfcheck.mjs`, `curator/loisCutLive.selfcheck.mjs`, `curator/stageDoorway.selfcheck.mjs`, `gl/markSeed.selfcheck.mjs`, and the take and layout suites that read the stage.
+- The running app, filmed on two stages.

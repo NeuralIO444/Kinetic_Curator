@@ -103,7 +103,8 @@ ok('A2 it eases, both ways', () => {
     r.tick();
     seen.push(r.st.clear);
   }
-  for (let i = 1; i < seen.length; i++) assert.ok(seen[i] >= seen[i - 1] && seen[i] - seen[i - 1] < 0.12);
+  for (let i = 1; i < seen.length; i++) assert.ok(Math.abs(seen[i] - seen[i - 1]) < 0.18);
+  assert.ok(Math.min(...seen) < 0 && Math.max(...seen) > CUT_AMOUNT.mid * 1.08, 'it leans back first and swings past');
   assert.equal(seen.at(-1), CUT_AMOUNT.mid);
   r.done();
 });
@@ -208,7 +209,7 @@ ok('C1 the cut is no part of the document: an undo entry and the layout paramete
 ok('C2 a take carries it per frame, and a take without it plays without it', () => {
   assert.equal(typeof startPlayback, 'function');
   const loop = readFileSync(new URL('../gl/liveLoop.mjs', import.meta.url), 'utf8');
-  assert.ok(loop.includes('...(s.stageClear > 0 ? { stageClear: s.stageClear } : {})'));
+  assert.ok(loop.includes('...(stageClear !== 0 ? { stageClear } : {})'));
   const play = readFileSync(new URL('../gl/playback.mjs', import.meta.url), 'utf8');
   assert.ok(play.includes('out.stageClear = rec.stageClear ?? 0;'));
   assert.equal(overlayScene({ stageClear: 0.5 }).stageClear, 0.5, 'live: untouched');
