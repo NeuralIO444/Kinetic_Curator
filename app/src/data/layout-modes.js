@@ -11,6 +11,7 @@ import { GLASS_BODY_ALPHA } from '../engine/glassBody.mjs'; // #1585 (Materials 
 import { PLATE_CENTER, PLATE_RADIUS } from '../engine/plateBody.mjs'; // #1585 — ditto, plate geometry
 import { STIPPLE_DOT_SCALE } from '../engine/stippleBody.mjs'; // #1585 — ditto, Matt's dot scale
 import { CAST_MAX } from '../engine/cast.js'; // Casting C1 (#2596) — the hero ceiling is the castCount ceiling
+import { PHYLLO_FORMS } from '../engine/phylloDrift.mjs'; // #2931
 import { MAX_POLE_PAIRS } from '../engine/kernel/field/poleField.js';
 
 export const LAYOUT_MODES = [
@@ -448,6 +449,8 @@ export function withLayoutLaw(params, locked = null) {
   const next = { ...params };
   if (LAW_1_MODES.includes(next.mode)) next.layoutLaw = LAYOUT_LAW;
   else delete next.layoutLaw;
+  // #2931 — a press on PHYLLO sets it drifting; once the player has chosen (0 is a choice), a press leaves it
+  if (next.mode === 'phyllotaxis' && next.phylloDrift === undefined && !locked?.phylloForm) next.phylloDrift = 1; // HEAD's lock holds both
   return next;
 }
 
@@ -455,7 +458,7 @@ export function withLayoutLaw(params, locked = null) {
  * #2924 — keys whose absence is a value: an old scene has no `layoutLaw`, and that says "drawn as it always was"; no `gaussianSigma` is the old spread of GAUS (#2930). A road that
  * lays a kept scene over the standing one (morphToFavorite, the voice MIX) must drop them when the kept scene has none.
  */
-export const STAMP_KEYS = Object.freeze(['layoutLaw', 'gaussianSigma']);
+export const STAMP_KEYS = Object.freeze(['layoutLaw', 'gaussianSigma', 'phylloForm', 'phylloDrift']);
 
 /** `standing` without the stamps that `target` does not carry. */
 export function dropAbsentStamps(standing, target) {
@@ -466,9 +469,9 @@ export function dropAbsentStamps(standing, target) {
 
 /**
  * POLES, same class again: no default (absent = off), and a Look that does not declare it clears it, so a Look built on
- * POLES never leaves its magnets standing under the next one.
+ * POLES never leaves its magnets standing under the next one. PHYLLO's preset goes the same way (#2931).
  */
-export const POLES_KEYS = Object.freeze(['poles']);
+export const POLES_KEYS = Object.freeze(['poles', 'phylloForm']);
 
 export const PARAM_SPEC = {
   count: { min: 10, max: 800, int: true },
@@ -597,6 +600,7 @@ export const PARAM_SPEC = {
   castCount: { min: 0, max: CAST_MAX, int: true }, // hero count, 0..12
   castRoom: { min: 0, max: 1 }, // the room a hero keeps clear
   gaussianSigma: { min: 0.03, max: 0.45 }, // #2930 — GAUS spread, a share of the stage's shorter side; absent = 0.14
+  phylloDrift: { min: 0, max: 1 }, // #2931 — PHYLLO's slow drift (engine/phylloDrift.mjs); absent = it stands, as it always did
   layoutLaw: { min: 0, max: LAYOUT_LAW, int: true }, // #2924 — not a dial; see LAYOUT_LAW
   // Scanography (#2252, Matt's rulings 2026-11-22) — the slit-scan's three knobs. In this table (so they
   // clamp / validate like any dial) but with NO DEFAULT_LAYOUT_PARAMS key (the Casting C1 pattern, for the
@@ -837,6 +841,7 @@ function pickEnum(value, allowed, fallback) {
 
 const ENUM_SPEC = {
   mode: MODE_IDS,
+  phylloForm: PHYLLO_FORMS, // #2931 — absent = the head the seed deals
   composition: COMPOSITION_IDS,
   blendMode: BLEND_MODES,
   overlapMode: OVERLAP_MODES, // #2770 OV1 — structural validation only; no default (see OVERLAP_MODES)
@@ -1038,6 +1043,9 @@ export function normalizeLayoutParams(partial) {
   // 'overprint': 'alpha' is the absence (the carried-only-while-on rule, so a
   // document that predates #2415 — or one that names 'alpha' outright —
   // normalizes to the very same params it always had, hash included).
+  // #2931 — the same door: SEED is the absent key
+  if (Object.hasOwn(next, 'phylloForm') && pickEnum(next.phylloForm, PHYLLO_FORMS, 'seed') === 'seed')
+    delete next.phylloForm;
   if (Object.hasOwn(next, 'overlapMode')) {
     if (pickEnum(next.overlapMode, OVERLAP_MODES, 'alpha') === 'overprint') next.overlapMode = 'overprint';
     else delete next.overlapMode;

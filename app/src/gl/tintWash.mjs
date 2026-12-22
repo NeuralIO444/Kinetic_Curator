@@ -295,7 +295,12 @@ export function createTintWash() {
     return out;
   }
 
-  return { update, colorMap };
+  /** #2950/#2957 — the test still rewinds the caller's clock: `at` maps the moment a wash under way began (liveLoop.mjs). */
+  function restamp(at) {
+    if (active) active.startMs = at(active.startMs);
+  }
+
+  return { update, colorMap, restamp };
 }
 
 /**

@@ -96,6 +96,22 @@ for (let i = 0; i <= 20; i++) {
   assert.deepStrictEqual(m.update(base({ id: 'v01d', now: 4000 })), { kind: 'none' });
 }
 
+// #2950/#2957 — the test still rewinds the clock a dissolve is stamped on, and it begins again at 0. Left on the old clock
+// it read as not begun, and held the outgoing palette however many stills ran.
+{
+  const m = createPaletteMix();
+  const rewind = (start) => Math.min(start, 0);
+  m.restamp(rewind); // nothing under way: nothing to stamp
+  m.update(base({ canDissolve: false, now: 0 }));
+  m.update(base({ id: 'v01d', now: 4000 }));
+  m.restamp(rewind); // armed only: it still starts when the bake lands, on the clock it finds then
+  assert.strictEqual(m.update(base({ id: 'v01d', now: 100 })).t, 0);
+  assert.ok(Math.abs(m.update(base({ id: 'v01d', now: 1100 })).t - mixEase(0.5)) < 1e-9);
+  m.restamp(rewind); // rewound mid-dissolve: it runs again from 0
+  assert.ok(Math.abs(m.update(base({ id: 'v01d', now: 1000 })).t - mixEase(0.5)) < 1e-9);
+  assert.strictEqual(m.update(base({ id: 'v01d', now: 2000 })).kind, 'done');
+}
+
 // Arming: the dissolve waits for the incoming palette's atlas bake.
 {
   const m = createPaletteMix();

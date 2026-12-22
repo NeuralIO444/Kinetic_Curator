@@ -447,6 +447,7 @@ node src/gl/effects/oklch.selfcheck.mjs
 node src/gl/composite.selfcheck.mjs
 node src/gl/accum.selfcheck.mjs
 node src/gl/scanography.selfcheck.mjs
+node src/gl/scanoGround.selfcheck.mjs
 node src/gl/canvasSizes.selfcheck.mjs
 node src/gl/accumGuard.selfcheck.mjs
 node src/gl/accumFreezeClear.selfcheck.mjs
@@ -1053,3 +1054,5 @@ node src/gl/stillBakeWait.selfcheck.mjs
 node src/panels/layout/layerRows.selfcheck.mjs
 node src/panels/layout/structureToggles.selfcheck.mjs
 node src/engine/calmFlight.selfcheck.mjs
+node src/gl/stillTransitions.selfcheck.mjs
+node src/engine/phylloDrift.selfcheck.mjs
