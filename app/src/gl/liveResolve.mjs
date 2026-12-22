@@ -181,6 +181,7 @@ import {
 import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs'; // Beat clock BC2a (#2814): what the beat-reading movers count
 import { LIVE_GARDEN_LAW, isGardenLawVersion } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
 import { applyGarden } from '../engine/gardenOscillate.mjs'; // GARDEN GD1 (#2837): oscillators on stage
+import { createGardenTapper, TAP_GARDEN_LAW } from '../engine/gardenTap.mjs'; // GARDEN GD4 (#2840): the QUEEN's taps
 import { assetStyle } from '../data/assetStyle.js'; // GARDEN GD1 (#2837): a mark's Canon style pool
 
 const HOP_MAX_PX = 4;
@@ -1089,6 +1090,7 @@ export function createLiveResolver({
   const dishCreatures = createDishCreatureBuilder(); // #1634 slice 2: the second family's body, after the moths
   const spawnState = createCreatureSpawnState(); // #1694 slice 1: formation + spawn, owned by this resolver
   registerSpawnState(spawnState);
+  const gardenTapper = createGardenTapper(); // GARDEN GD4 (#2840): the QUEEN's taps, owned by this resolver
 
   function resolveLayers(input) {
     // teamLab TL1.2 / TL1.3 (#2733, #2734, R9) — the frame's motion law, once per resolve: the frame's own (input.motionLaw:
@@ -1105,6 +1107,11 @@ export function createLiveResolver({
         ? 60 / (input.frameClock.bpm * input.frameClock.rateStep)
         : 0;
     let gardenStyleOf = null; // built once per resolve, when a layer first needs it
+    // GARDEN GD4 (#2840) — the QUEEN's taps this frame (garden law 4+): one per accent, one pool at a time in rotation
+    const gardenTaps =
+      gardenBeats !== null && frameGarden >= TAP_GARDEN_LAW
+        ? gardenTapper.frame(input.frameClock, input.beatDrive)
+        : null;
     registerSpawnState(spawnState); // #1694 slice 1 — whichever resolver ran last owns the live channel (the getLastFrameMotion law)
     W = input.canvasW || CANVAS_W;
     H = input.canvasH || CANVAS_H;
@@ -1952,6 +1959,8 @@ export function createLiveResolver({
           secPerBeat: gardenSecPerBeat,
           law: frameLaw,
           gardenLaw: frameGarden, // GARDEN GD2 (#2838): law 2 adds follow; a law-1 take replays oscillators only
+          taps: gardenTaps, // GARDEN GD4 (#2840)
+          layerKey: layer.id,
         });
       }
       if (input.season) {
@@ -2759,6 +2768,7 @@ export function createLiveResolver({
     const gaitBlendSnap = gaitBlend.snapshot(); // #2329 follow-up
     const figureBirthsSnap = figureBirths.snapshot(); // #2568 slice 5
     const patternDisturbanceSnap = patternDisturbance.snapshot(); // #1796 slice 2a
+    const gardenTapSnap = gardenTapper.snapshotState(); // GARDEN GD4 (#2840)
     return {
       v: 1,
       W,
@@ -2804,6 +2814,7 @@ export function createLiveResolver({
       ...(reviewMorphState.size || reviewMorphPlayed.size
         ? { reviewMorph: { state: reviewMorphSnap, played: [...reviewMorphPlayed] } }
         : {}),
+      ...(gardenTapSnap ? { gardenTaps: gardenTapSnap } : {}), // GARDEN GD4: an OPTIONAL key (absent until a tap clock runs)
       spawn: spawnState.snapshotState(), // #1694 slice 1 — the channel rides the snapshot (an OPTIONAL key: pre-repipe snapshots stay valid)
       // travel kinemes (#1574/#1575) — the roam is accumulative state: each mark's offset + velocity, each scene's
       // step bank, and the clock's last frame. OPTIONAL key: a pre-travel snapshot restores with every mark home.
@@ -2910,6 +2921,7 @@ export function createLiveResolver({
     lifecycleStage.restoreState(snap.lifecycle); // teamLab TL3.2 (#2740) — absent (every pre-LIFECYCLE snapshot) = no citizens in flight, as a fresh resolver's
     gaitBlend.restore(snap.gaitBlend); // #2329 follow-up — absent = nothing worn, nothing easing, as a fresh resolver's
     figureBirths.restore(snap.figureBirths); // #2568 slice 5 — absent (every pre-slice snapshot) = no births in flight, as a fresh resolver's
+    gardenTapper.restoreState(snap.gardenTaps); // GARDEN GD4 (#2840) — absent = a fresh tap clock
     patternDisturbance.restore(snap.patternDisturbance); // #1796 slice 2a — absent (every pre-slice snapshot, or clean ground) = clean ground, as a fresh resolver's
     // travel kinemes — a pre-travel snapshot carries no roam: every mark home, the clock unanchored (a fresh resolver's state)
     if (snap.travel !== undefined) {
