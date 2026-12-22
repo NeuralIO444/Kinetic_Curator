@@ -218,6 +218,10 @@ Pages is already on **GitHub Actions** → [live site](https://neuralio444.githu
 
 `Space` pause · `S` snap · `F` favorite · `E` Evolve · `N` new seed · `G` fullscreen · `Cmd+Z` undo · `?` overlay · `1–9` hits · `Enter` advance setlist
 
+## Credits
+
+Kinetic Curator is inspired by [HYPE](https://github.com/hype/HYPE_Processing), the creative coding framework by Joshua Davis, James Cruz, Benjamin Fox, Christopher Tino and contributors. No HYPE code is included, and this project is independent of HYPE and not endorsed by its authors. What came from where: [`docs/CREDITS.md`](docs/CREDITS.md).
+
 ## License
 
 MIT. See `LICENSE`.

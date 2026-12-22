@@ -187,12 +187,15 @@ export const STRING_CHANNEL_GROUPS = Object.freeze({
   // both ride the spatial stream: re-rolling spatial moves the pools and
   // the heroes; re-rolling colour must not.
   attractor: 'spatial',
+  poles: 'spatial',
   hero: 'spatial',
   // #1183 palette snap — which marks take the tile's colours is a COLOUR decision: re-rolling colour reshuffles
   // the snapped set, re-rolling spatial does not.
   snap: 'color',
   // #1365 — which of a persona's three palettes explore deals: a COLOUR decision.
   paletteFamily: 'color',
+  // The colour field's points (kernel/color/colorField.js): a COLOUR decision, so re-rolling spatial never moves them.
+  colorfield: 'color',
   // Audit fix 3c — buildHarmony's per-slot jitter is dealt from (baseHex, scheme) on this
   // channel when no rng is injected: a COLOUR decision (re-rolling colour may re-deal the
   // jitter, spatial never does). buildHarmony passes no offsets, so the group offset is

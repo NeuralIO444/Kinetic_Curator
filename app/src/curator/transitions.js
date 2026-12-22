@@ -44,7 +44,7 @@ const FAMILIES = {
   },
   paletteShift: {
     whole: ['auto', 'split'],
-    banded: ['band', 'zone'],
+    banded: ['band', 'zone', 'colorfield'], // colour laid out in areas
   },
 };
 
