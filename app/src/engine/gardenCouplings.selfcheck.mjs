@@ -372,6 +372,9 @@ ok(
     const [su, sv] = gardenWaterStamp(field, [{ id: 'z', x: 0, y: 0, style: 'japanese' }], 0.5, view).at.z;
     const onCanvas = [2 * (su * cos - sv * sin), 2 * (su * sin + sv * cos)];
     assert.ok(Math.hypot(onCanvas[0] - u, onCanvas[1] - v) < 0.005, `${onCanvas} is ${[u, v]}`);
+    // a layer turned by 90 degrees: its own frame's push, turned, is the water's
+    const turned = gardenWaterStamp(field, [{ ...marks[0], id: 'q', turn: 90 }], 0.5).at.q;
+    assert.ok(Math.hypot(-turned[1] - u, turned[0] - v) < 0.002, `${turned} turned is ${[u, v]}`);
     assert.ok(!('L|out' in stamp.at), 'a still place is not written down');
     assert.deepEqual(water.at(0, 0, 0, 'L|out'), [0, 0]);
     assert.deepEqual(water.at(0, 0, 0, 'L|never'), [0, 0]);

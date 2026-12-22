@@ -54,7 +54,7 @@ import { composedParticles, composedSeason } from '../engine/stillness.mjs'; // 
 import { resolveColorTargets, targetSlot, targetAccent } from '../engine/colorTargets.mjs'; // #2416
 import { createSliceState, stepSlice } from '../fx/slicer.mjs'; // #2466
 import { isMathLayer } from '../fx/mathFilters.js';
-import { stratumRotationOf, rotateItems, rotateFields } from '../state/stratumRotation.js'; // #2038 — per-stratum rotation detents
+import { stratumRotationOf, rotateItems, rotateFields, rotatePoint } from '../state/stratumRotation.js'; // #2038 — per-stratum rotation detents
 import { mergePool } from '../assets/overlay.js';
 import { ASSETS } from '../data/assets/index.js';
 import { CANVAS_W, CANVAS_H } from '../hooks/useCanvasViewport.js';
@@ -2169,11 +2169,16 @@ export function createLiveResolver({
         const gardenPlaced = items;
         const gardenPosed = applyGarden(gardenPlaced, gardenOpts);
         if (gardenPosed !== gardenPlaced) gardenMoved = true; // GARDEN GD8
-        if (frameGarden >= WATER_GARDEN_LAW && gardenCoupled && gardenPosed !== gardenPlaced)
+        if (frameGarden >= WATER_GARDEN_LAW && gardenCoupled && gardenPosed !== gardenPlaced) {
+          // where the layer's own ROTATE (below) will stand it, and how far it turned: the push is turned back by it
+          const turn = stratumRotationOf(layer);
           for (const it of gardenPosed) {
             const style = it.key === undefined || it.key === null ? null : gardenStyleOf(it);
-            if (style) gardenMarks.push({ id: `${layer.id}|${it.key}`, x: it.x, y: it.y, style });
+            if (!style) continue;
+            const at = turn ? rotatePoint(it.x, it.y, W / 2, H / 2, turn) : it;
+            gardenMarks.push({ id: `${layer.id}|${it.key}`, x: at.x, y: at.y, style, ...(turn ? { turn } : {}) });
           }
+        }
         // GARDEN GD6 (#2842): tag the moving marks (a trail, and bloom for the glow pass)
         items = tagGardenMotion(gardenPlaced, gardenPosed, {
           ...gardenOpts,

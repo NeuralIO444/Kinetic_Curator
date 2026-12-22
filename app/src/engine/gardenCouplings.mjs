@@ -78,7 +78,8 @@ export function gardenWakePools(marks) {
  * last resolve stood them ({ id, x, y, style }). Returns { gain, at: { id: [u, v] } } (thousandths; a still place is
  * left out), or null when there is no live water. This rides the resolver input, so a take replays its own water.
  * The field lives on the canvas and the marks on the stage: `view` ({ toCanvas(x, y) → [x, y], scale, cos, sin }) is the
- * zoom, pan and breath between them. The place goes out through it, the push comes back.
+ * zoom, pan and breath between them. The place goes out through it, the push comes back. A mark's `turn` (degrees) is its
+ * layer's ROTATE: `x`, `y` hold it already, the push is turned back by it.
  */
 export function gardenWaterStamp(field, marks, gain, view = null) {
   const water = gardenWaterFrom(field, { gain });
@@ -88,9 +89,13 @@ export function gardenWaterStamp(field, marks, gain, view = null) {
   for (const m of marks) {
     const [x, y] = view ? view.toCanvas(m.x, m.y) : [m.x, m.y];
     const [cu, cv] = water.at(x, y, gardenWakeTag(m.style));
-    const [u, v] = (
-      view ? [(cu * view.cos + cv * view.sin) / view.scale, (cv * view.cos - cu * view.sin) / view.scale] : [cu, cv]
-    ).map(r3);
+    const [su, sv] = view
+      ? [(cu * view.cos + cv * view.sin) / view.scale, (cv * view.cos - cu * view.sin) / view.scale]
+      : [cu, cv];
+    const back = ((m.turn || 0) * Math.PI) / -180; // a turned layer: its marks drift in the layer's own frame
+    const [u, v] = m.turn
+      ? [su * Math.cos(back) - sv * Math.sin(back), su * Math.sin(back) + sv * Math.cos(back)].map(r3)
+      : [su, sv].map(r3);
     if (u || v) at[m.id] = [u, v];
   }
   return { gain: r3(water.gain), at };
