@@ -178,7 +178,10 @@ import {
   fieldLevelGrid,
   culturePatternDriftFactor,
 } from '../engine/dishLifeCouple.mjs'; // #1923 Phase 2: the coupling seam — sample the field stage's publication, fold the governor's hold
-import { motionSecOf, gaitBeatOf } from '../engine/clockLaw.mjs'; // Beat clock BC2a (#2814): what the beat-reading movers count
+import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs'; // Beat clock BC2a (#2814): what the beat-reading movers count
+import { LIVE_GARDEN_LAW, isGardenLawVersion } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
+import { applyGarden } from '../engine/gardenOscillate.mjs'; // GARDEN GD1 (#2837): oscillators on stage
+import { assetStyle } from '../data/assetStyle.js'; // GARDEN GD1 (#2837): a mark's Canon style pool
 
 const HOP_MAX_PX = 4;
 
@@ -562,7 +565,13 @@ export function setLiveWetSampler(fn) {
   liveWetSampler = typeof fn === 'function' ? fn : null;
 }
 
-export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW, drawLaw = LIVE_DRAW_LAW } = {}) {
+export function createLiveResolver({
+  motionLaw = LIVE_MOTION_LAW,
+  drawLaw = LIVE_DRAW_LAW,
+  garden = LIVE_GARDEN_LAW,
+} = {}) {
+  // GARDEN GD1 (#2837) — the garden law, the draw law's pattern: live by default, a take's stamped law under verify.
+  if (!isGardenLawVersion(garden)) throw new Error(`garden ${String(garden)} is not a known GARDEN law`);
   // WEAVE DO1 (#2895) — the draw law, the motion law's pattern: live by default, a take's stamped law under verify.
   if (!isDrawLawVersion(drawLaw)) throw new Error(`drawLaw ${String(drawLaw)} is not a known draw law`);
   // teamLab TL1.2 (#2733, R9) — the motion law this resolver runs: the live law by default (the loop's resolver), the
@@ -1088,6 +1097,14 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW, drawLaw = LIVE
     // ceiling — takes this one table, so a v0 take replays under v0 throughout.
     const frameLaw = isMotionLawVersion(input.motionLaw) ? lawFor(input.motionLaw) : resolverLaw;
     const frameDrawLaw = isDrawLawVersion(input.drawLaw) ? input.drawLaw : drawLaw; // WEAVE DO1: a played take's own
+    const frameGarden = isGardenLawVersion(input.garden) ? input.garden : garden; // GARDEN GD1: a played take's own
+    // GARDEN GD1 (#2837) — the oscillators count the frame clock's motionBeats (clock law v1); no v1 record = no garden.
+    const gardenBeats = frameGarden >= 1 ? motionBeatsOf(input.frameClock) : null;
+    const gardenSecPerBeat =
+      gardenBeats !== null && input.frameClock.bpm > 0 && input.frameClock.rateStep > 0
+        ? 60 / (input.frameClock.bpm * input.frameClock.rateStep)
+        : 0;
+    let gardenStyleOf = null; // built once per resolve, when a layer first needs it
     registerSpawnState(spawnState); // #1694 slice 1 — whichever resolver ran last owns the live channel (the getLastFrameMotion law)
     W = input.canvasW || CANVAS_W;
     H = input.canvasH || CANVAS_H;
@@ -1918,6 +1935,24 @@ export function createLiveResolver({ motionLaw = LIVE_MOTION_LAW, drawLaw = LIVE
         }
       }
       items = (items || []).filter((it) => it && it.assetId);
+      // GARDEN GD1 (#2837) — the oscillators move the whole wearer, before constructs expand into pieces (G25: the gait
+      // animates the parts inside the move). Off, before the fade-in, in a swarm (physics, C7) or with no style pool
+      // moving: the very same array.
+      if (gardenBeats !== null && !isLiveSwarmMode(layoutParams.mode)) {
+        if (!gardenStyleOf) {
+          const byId = new Map(pool.map((a) => [String(a.id), a]));
+          gardenStyleOf = (it) => assetStyle(byId.get(String(it.assetId)));
+        }
+        items = applyGarden(items, {
+          t: gardenBeats,
+          seed,
+          W,
+          H,
+          styleOf: gardenStyleOf,
+          secPerBeat: gardenSecPerBeat,
+          law: frameLaw,
+        });
+      }
       if (input.season) {
         // TL7.2 (#2750): marks and swarm read the leaned swatch weights, mark by mark
         items = seasonItems(items, {

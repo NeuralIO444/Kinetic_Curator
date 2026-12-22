@@ -429,6 +429,7 @@ export function verifyPerformance(perf, { resolverFactory = createLiveResolver }
   const resolver = resolverFactory({
     motionLaw: checkMotionLawStamp(p.motionLaw),
     drawLaw: checkDrawLawStamp(p.drawLaw),
+    garden: checkGardenStamp(p.garden), // GARDEN GD1 (#2837): a take replays under its own garden law, absent = off
   });
   // #1367 — a mid-session take: the fresh resolver starts from the snapshot, and the chain from the seed,
   // so the take's checkpoints (relative to its own input log) compare exactly like a from-launch take's.
