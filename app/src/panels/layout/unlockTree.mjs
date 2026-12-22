@@ -46,6 +46,7 @@ const OP_LINES = Object.freeze({
   retarget: 'move a route to a new target',
   remove: 'close an audio route',
   spectrum: "steer a mark from the song's spectrum",
+  param: 'move a BUILD or color control one notch',
 });
 
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);

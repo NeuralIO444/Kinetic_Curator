@@ -11,6 +11,7 @@
 //
 // Nothing here touches the bus, the clock or the store. mindContract validates a reply's `route`; mindRules asks
 // davisRoute / flatShow; the live driver (a later PR) applies what passes the gate and records the delta.
+import { STAGE_CONTROLS, paramTarget, stageControl } from './stageMoves.mjs';
 import { ROUTE_INPUTS, ROUTE_TARGETS, MAX_ROUTES } from '../gl/audioRoutes.mjs';
 import { routeDepthRange } from '../data/audioRoutes.js';
 import { personaTuning, TUNING_DEFAULTS } from '../personas/tuning.mjs';
@@ -33,16 +34,17 @@ export const PHRASE_BARS = 4;
  */
 export const OWN_PHRASES = 8;
 export const OWN_BARS = OWN_PHRASES * PHRASE_BARS;
-export const ROUTE_OPS = Object.freeze(['add', 'remove', 'retarget', 'depth', 'spectrum']);
+export const ROUTE_OPS = Object.freeze(['add', 'remove', 'retarget', 'depth', 'spectrum', 'param']);
 /**
  * Which ops each engagement tier may make (Mind 3 tiers: t1 faces only · t2 depth nudges · t3 add/retarget · t4 all).
+ * Persona plan step 5's `param` op moves a BUILD or colour control (stageMoves.mjs): it shows on the stage, so tier 3 and up.
  * Stage 2's `spectrum` op re-tunes how the marks listen — a structural change like a retarget, so tier 3 and up.
  */
 export const TIER_OPS = Object.freeze({
   t1: Object.freeze([]),
   t2: Object.freeze(['depth']),
-  t3: Object.freeze(['depth', 'add', 'retarget', 'spectrum']),
-  t4: Object.freeze(['depth', 'add', 'retarget', 'remove', 'spectrum']),
+  t3: Object.freeze(['depth', 'add', 'retarget', 'spectrum', 'param']),
+  t4: Object.freeze(['depth', 'add', 'retarget', 'remove', 'spectrum', 'param']),
 });
 
 // ── stage 2: the spectrum marks (gl/spectrumMarks.mjs) ──────────────────────────────────────────────────────────────
@@ -73,11 +75,13 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const hasTarget = (t) => typeof t === 'string' && Object.prototype.hasOwnProperty.call(ROUTE_TARGETS, t);
 // a route target, or (stage 2) a spectrum-marks dial: both can be owned by the artist's hand
 const isOwnable = (t) =>
-  hasTarget(t) || (typeof t === 'string' && Object.keys(SPECTRUM_PARAMS).some((k) => t === `spectrum.${k}`));
+  hasTarget(t) ||
+  (typeof t === 'string' &&
+    (Object.keys(SPECTRUM_PARAMS).some((k) => t === `spectrum.${k}`) || STAGE_CONTROLS.some((c) => t === paramTarget(c.key))));
 /** #2092 — every target the artist's hand can own: the route targets plus the spectrum-marks dials (sorted). The DEV
  * view shows how many of these the artist holds. Data only. */
 export const ownableTargets = () =>
-  [...Object.keys(ROUTE_TARGETS), ...Object.keys(SPECTRUM_PARAMS).map(spectrumTarget)].sort();
+  [...Object.keys(ROUTE_TARGETS), ...Object.keys(SPECTRUM_PARAMS).map(spectrumTarget), ...STAGE_CONTROLS.map((c) => paramTarget(c.key))].sort();
 const hasInput = (i) => typeof i === 'string' && ROUTE_INPUTS.includes(i);
 // out of range is malformed, not clamped: an untrusted reply that says 90 has told us something is wrong
 const depthIn = (target, d) => {
@@ -90,7 +94,7 @@ const depthIn = (target, d) => {
  * A route edit as a clean object, or null when malformed. `undefined` in -> `undefined` out (nothing said).
  *   { op:'add', input, target, depth } · { op:'remove', input, target } · { op:'retarget', input, from, to } ·
  *   { op:'depth', input, target, depth } · stage 2: { op:'spectrum', key: map|scale|displace|colour, value }
- *   (map an integer 0..3, an amount 0..1)
+ *   (map an integer 0..3, an amount 0..1) · persona plan step 5: { op:'param', key, value } (stageMoves.mjs)
  */
 export function validateRouteOp(raw) {
   if (raw === undefined) return undefined;
@@ -100,6 +104,11 @@ export function validateRouteOp(raw) {
     // a number only: Number(null) / Number('') / Number(true) would pass as 0 / 0 / 1
     const value = key && typeof raw.value === 'number' ? spectrumValue(key, raw.value) : null;
     return value === null ? false : { op: 'spectrum', key, value };
+  }
+  if (isObj(raw) && raw.op === 'param') {
+    const c = stageControl(raw.key);
+    const v = raw.value;
+    return c && typeof v === 'number' && v >= 0 && v <= c.top ? { op: 'param', key: c.key, value: v } : false;
   }
   if (!isObj(raw) || !ROUTE_OPS.includes(raw.op) || !hasInput(raw.input)) return false;
   if (raw.op === 'retarget')
@@ -116,6 +125,7 @@ export function validateRouteOp(raw) {
 export function opTargets(op) {
   if (!op) return [];
   if (op.op === 'spectrum') return [spectrumTarget(op.key)];
+  if (op.op === 'param') return [paramTarget(op.key)];
   return op.op === 'retarget' ? [op.from, op.to] : [op.target];
 }
 
@@ -176,6 +186,7 @@ export function describeOp(op) {
   if (op.op === 'remove') return `- ${op.input} > ${op.target}`;
   if (op.op === 'retarget') return `${op.input}: ${op.from} > ${op.to}`;
   if (op.op === 'depth') return `${op.input} > ${op.target} depth ${d(op.depth)}`;
+  if (op.op === 'param') return `${stageControl(op.key)?.label ?? op.key} ${d(op.value)}`;
   if (op.op === 'spectrum')
     return op.key === 'map'
       ? `marks listen by ${SPECTRUM_MAP_NAMES[op.value] ?? '?'}`

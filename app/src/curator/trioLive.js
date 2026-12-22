@@ -28,6 +28,7 @@ import {
   capMark,
   capRetarget,
   capRouteOp,
+  capStage,
   createRoomGate,
   easeInOut,
   moveTags,
@@ -35,6 +36,16 @@ import {
   routesDuring,
   routesUndone,
 } from './stageDoorway.mjs'; // persona plan step 4: the rules every persona move shares
+import {
+  STAGE_CONTROLS,
+  alongWay,
+  asksAt,
+  nextStageMove,
+  paramTarget,
+  pickEntry,
+  stageControl,
+  wayTo,
+} from './stageMoves.mjs'; // persona plan step 5: the BUILD and colour controls he may move
 import { setUndoSettle } from '../state/history.js';
 import { personaTuning } from '../personas/tuning.mjs';
 import { notePersonaAction } from '../personas/personaActionRecord.mjs'; // #2362 slice 1 — the attributed action record
@@ -52,6 +63,8 @@ export const DIAL_FOR_TARGET = Object.freeze({
   'clock.kinemeRate': ['kinemeRate'],
   // stage 2 — the spectrum marks: moving a marks dial by hand owns it (STIMULI -> SPECTRUM)
   ...Object.fromEntries(Object.entries(SPECTRUM_PARAMS).map(([k, param]) => [spectrumTarget(k), [param]])),
+  // persona plan step 5 — each BUILD or colour control he may move is owned by its own dial
+  ...Object.fromEntries(STAGE_CONTROLS.map((c) => [paramTarget(c.key), [c.key]])),
 });
 /** The `spectrum` op key a layout key belongs to (spectrumScale -> 'scale'), or null. */
 const SPECTRUM_KEY_OF = Object.freeze(Object.fromEntries(Object.entries(SPECTRUM_PARAMS).map(([k, p]) => [p, k])));
@@ -119,6 +132,10 @@ const notify = () => {
  *                    NOT the slider's layout:param event, which is the artist's hand: learn mode, the honest feed)
  * @param getBpm      () => number   the loop's beat: how long a glide takes (persona plan step 4)
  * @param getWhy      (tags) => { cite, title } | null   the entry of his library behind a move on these systems
+ * @param getParams   () => { params, locked } | null   the active layer's layout parameters and the artist's locks (step 5)
+ * @param setParam    (key, value) => void   a programmatic layout write, like setMarkParam
+ * @param getEntries  (context) => [{ cite, title, tags }]   his library's entries for this room, best first
+ * @param getSeed     () => number   the document seed
  * @param every       (fn, ms) => cancel   the glide's timer; absent = a move lands whole, at once
  * @returns { showBlock(), conductor, undoLast(), stop() }
  */
@@ -136,11 +153,17 @@ export function startTrio({
   setMarkParam = null,
   getBpm = null,
   getWhy = null,
+  getParams = null,
+  setParam = null,
+  getEntries = null,
+  getSeed = null,
   every = null,
 }) {
   const conductor = createConductor();
   const gate = createRoomGate(); // the Director's word: how big a move may be, and when to rest
   let glide = null; // the move easing in now: { pairs, cancel }
+  const homes = new Map(); // key -> { home, mine }: where the artist left a stage control he has moved, and where he put it
+  let room = null; // the Director's last word, for what his library hears
   let last = null; // his last landed move, for the one-tap undo: { op, delta, why, bar }
   const flatness = createFlatness();
   const mineMarks = new Set(); // stage 2: the marks dials (spectrum keys) Davis set and the artist has not touched since
@@ -281,6 +304,15 @@ export function startTrio({
   const undoWrite = () => {
     if (!last || isReplaying()) return null;
     const { delta } = last;
+    if (delta.op === 'param') {
+      const s = readParams();
+      const { key, value } = delta.before;
+      if (!s || s.locked[key] || (!glide && s.params[key] !== delta.after.value)) return null;
+      return () => {
+        ownWrite(() => setParam(key, value));
+        homes.delete(key);
+      };
+    }
     if (delta.op === 'spectrum') {
       const m = readMarks();
       const { key, value } = delta.before;
@@ -453,11 +485,117 @@ export function startTrio({
     }
   };
 
+  /** The stage controls and the artist's locks now, or null (no reader, or it threw). */
+  const readParams = () => {
+    if (typeof getParams !== 'function' || typeof setParam !== 'function') return null;
+    try {
+      const s = getParams();
+      return s && s.params ? { params: s.params, locked: s.locked || {} } : null;
+    } catch {
+      return null;
+    }
+  };
+  /** Forget a home the stage has moved on from: a roll, a preset, an undo or a hand put the control somewhere else. */
+  const keepHomes = (params) => {
+    for (const [key, h] of homes) if (params[key] !== h.mine) homes.delete(key);
+  };
+  /**
+   * Persona plan step 5: once every 16 bars his library may move one BUILD or colour control. The entry comes first; the
+   * control is one of the systems it speaks to. Sound is not needed. It walks the same door as everything else he does.
+   */
+  const thinkOfStage = (now) => {
+    if (pending || !asksAt(now) || typeof getEntries !== 'function') return;
+    const s = readParams();
+    if (!s) return;
+    keepHomes(s.params);
+    let entries;
+    let seed;
+    let tier;
+    try {
+      tier = getTier();
+      seed = Number(getSeed && getSeed()) >>> 0;
+      entries = getEntries({
+        layers: { content: 1 },
+        palette: 'any',
+        intensity: gate.intensity(),
+        room: { davis: room?.davis ?? null },
+        show: showBlock(),
+      });
+    } catch {
+      return;
+    }
+    const why = pickEntry(entries, seed, now);
+    if (!why) return;
+    const op = nextStageMove({
+      tags: why.tags,
+      params: s.params,
+      homes: new Map([...homes].map(([k, h]) => [k, h.home])),
+      free: (key) => !s.locked[key] && !conductor.isOwned(paramTarget(key), now),
+      seed,
+      bar: now,
+    });
+    if (!op) return;
+    const v = conductor.consider(op, { bar: now, tier });
+    if (!v.ok) return; // not his to make yet: he says nothing about it
+    pending = { op, landBar: v.landBar, bar: now, why: { cite: why.cite, title: why.title } };
+    publish();
+  };
+  const landParam = (p, landBar) => {
+    const { key } = p.op;
+    const c = stageControl(key);
+    const s = readParams();
+    const drop = (reason) => announce({ status: 'dropped', reason, op: p.op, bar: p.bar, landBar });
+    if (conductor.isOwned(paramTarget(key), bar) || (s && s.locked[key])) {
+      drop('owned');
+      return;
+    }
+    const before = s ? s.params[key] : undefined;
+    if (!c || !Number.isFinite(before) || before === p.op.value) {
+      drop('stale');
+      return;
+    }
+    keepHomes(s.params);
+    const value = capStage(c, before, p.op.value, gate.intensity());
+    const op = value === p.op.value ? p.op : { ...p.op, value };
+    const delta = { op: 'param', before: { key, value: before }, after: { key, value } };
+    const home = homes.get(key)?.home ?? before;
+    if (value === home) homes.delete(key);
+    else homes.set(key, { home, mine: value });
+    last = { op, delta, why: p.why ?? whyFor(op), bar: landBar };
+    const way = wayTo(c, before, value);
+    startGlide({
+      targets: opTargets(op),
+      stands: () => readParams()?.params[key],
+      settled: (state) => ({ layoutParams: { ...state.layoutParams, [key]: value } }),
+      step(t) {
+        const now = readParams();
+        if (!now || now.locked[key]) return false; // locked while it moved: it stops where it is
+        ownWrite(() => setParam(key, t >= 1 ? value : alongWay(c, before, way, easeInOut(t))));
+        return true;
+      },
+    });
+    conductor.commit(landBar);
+    announce({ status: 'applied', op, delta, bar: p.bar, landBar });
+    notePersonaAction({ persona: 'davis', parameter: key, before, after: value });
+  };
+
+  /** Land what waits, when its phrase has come and the Director is not resting the room. */
+  const landDue = (now) => {
+    if (!pending || now < pending.landBar) return;
+    // the Director rests the room after a peak: the move waits for the next phrase boundary, it is not lost
+    if (gate.resting(now)) while (pending.landBar <= now) pending.landBar += PHRASE_BARS;
+    else land(now);
+  };
+
   const land = (landBar) => {
     const p = pending;
     pending = null;
     if (!p) return;
     finishGlide();
+    if (p.op.op === 'param') {
+      landParam(p, landBar);
+      return;
+    }
     if (p.op.op === 'spectrum') {
       landMarks(p, landBar);
       return;
@@ -498,8 +636,9 @@ export function startTrio({
   };
 
   stops.push(
-    on(Events.DIRECTOR_ROOM, (room) => {
-      gate.hear(room, bar);
+    on(Events.DIRECTOR_ROOM, (said) => {
+      room = said;
+      gate.hear(said, bar);
     }),
   );
   stops.push(
@@ -530,7 +669,11 @@ export function startTrio({
       }
       bar = p.bar;
       if (isReplaying()) return; // a take plays: its own record speaks for the trio
-      if (!audio.on) return;
+      if (!audio.on) {
+        landDue(p.bar);
+        thinkOfStage(p.bar);
+        return;
+      }
       audio.sinceBars++;
       audio.onsets = audio.onsetsThisBar;
       audio.onsetsThisBar = 0;
@@ -580,11 +723,8 @@ export function startTrio({
       bias = flatBias(act || {});
       flatness.setBias(bias);
       flatness.push(bands, spectrum); // stage 2: LOIS judges the spectrum when every bar of the phrase carried one
-      if (pending && p.bar >= pending.landBar) {
-        // the Director rests the room after a peak: the move waits for the next phrase boundary, it is not lost
-        if (gate.resting(p.bar)) while (pending.landBar <= p.bar) pending.landBar += PHRASE_BARS;
-        else land(p.bar);
-      }
+      landDue(p.bar);
+      thinkOfStage(p.bar);
       publish();
     }),
   );
@@ -660,6 +800,8 @@ export function startTrio({
         handsBack(p.key);
         publish();
       } else owns(p.key);
+      // the artist moving a stage control he had moved: it is theirs now, and it counts as a revert
+      if (homes.delete(p.key)) conductor.revert(bar);
       // stage 2: the artist moving a marks dial Davis set undoes his move — it is theirs now, and it counts as a revert
       const k = SPECTRUM_KEY_OF[p.key];
       if (k && mineMarks.has(k)) {
@@ -691,6 +833,7 @@ export function startTrio({
       last = null;
       conductor.reset();
       mineMarks.clear();
+      homes.clear();
       fromLoad = true;
       publish();
     }),
@@ -796,6 +939,7 @@ export function startTrio({
       last = null;
       pending = null;
       mineMarks.clear();
+      homes.clear();
       conductor.reset();
       fromLoad = false;
       view = null;

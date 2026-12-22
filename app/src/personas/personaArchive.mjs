@@ -292,6 +292,13 @@ export function entryForMove(chunks, persona, tags) {
   return best ? { cite: best.chunk.cite, title: best.chunk.section } : null;
 }
 
+/** The entries of the persona's own shelf that fit this room, best first, as { cite, title, tags }; `tags` narrows them. */
+export function entriesForRoom(chunks, persona, context, tags) {
+  return pickByTags(chunks, persona, context)
+    .filter((h) => h.chunk.tags.some((t) => tags.includes(t)))
+    .map((h) => ({ cite: h.chunk.cite, title: h.chunk.section, tags: h.chunk.tags }));
+}
+
 /** Retrieve without a model: the entries whose tags fit the room, inside the same budget and window. */
 export function retrieveByTags({ chunks, persona, context } = {}) {
   return fitArchiveSnippets(pickByTags(chunks, persona, context), context);

@@ -7,6 +7,7 @@
 //
 // Pure: no clock, no bus, no store. Rest is counted in bars, a glide is a function of its progress 0..1, and the caller
 // owns the timer.
+import { alongWay, stageControl, wayTo } from './stageMoves.mjs';
 import { routeDepthRange } from '../data/audioRoutes.js';
 import { MAX_ROUTES } from '../gl/audioRoutes.mjs';
 
@@ -67,6 +68,13 @@ export function capRetarget(res, intensity) {
   if (depth === after.depth) return res;
   const row = { ...after, depth: onStep(depth, step) };
   return { routes: res.routes.map((r) => (r === after ? row : r)), delta: { ...res.delta, after: row } };
+}
+
+/** Trim a stage move: a whole notch at the peak, less when the room is quieter. */
+export function capStage(c, from, to, intensity) {
+  const way = wayTo(c, from, to);
+  const cut = capMove(0, way, c.notch * 2, intensity);
+  return cut === way ? to : onStep(alongWay(c, from, cut, 1), c.step);
 }
 
 /** Trim a 0..1 marks dial the same way (the dial that picks which band the marks hear is a choice, not a size). */
@@ -157,6 +165,7 @@ const MOTION_TARGETS = Object.freeze(['render.breath', 'render.kineme']);
 /** The systems a move touches, as library tags (personaArchive.mjs ARCHIVE_SYSTEM_TAGS): how it finds its entry. */
 export function moveTags(op) {
   if (!op) return [];
+  if (op.op === 'param') return [...(stageControl(op.key)?.tags ?? [])];
   if (op.op === 'spectrum') return op.key === 'colour' ? ['audio', 'color'] : ['audio', 'marks'];
   const target = op.op === 'retarget' ? op.to : op.target;
   const own = MOTION_TARGETS.includes(target)
@@ -170,6 +179,7 @@ export function moveTags(op) {
 /** What a move did, in the words the DIRECTORS panel shows. */
 export function moveWords(op) {
   if (!op) return '';
+  if (op.op === 'param') return `${stageControl(op.key)?.label ?? op.key} to ${op.value}`;
   const name = (id) => String(id).split('.').pop();
   if (op.op === 'add') return `${name(op.target)} follows ${name(op.input)}`;
   if (op.op === 'remove') return `${name(op.target)} lets go of ${name(op.input)}`;
