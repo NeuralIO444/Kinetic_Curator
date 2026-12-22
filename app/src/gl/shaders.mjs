@@ -112,6 +112,7 @@ uniform highp sampler2D u_kinemeTab;
 uniform float u_kinemeTime;
 uniform vec3 u_break; // #2116 assemble: (tOut, tIn, armed) on the kineme clock; armed 0 (the default, and every scene with no trigger) = rest
 uniform vec2 u_hands;     // x crooked, y open. 0 is today's quad and today's ink.
+uniform float u_handsLate; // the crooked amount as the big marks feel it: the same dial, arriving later
 // #1482 P3 — the spectrum the marks listen to. u_spec is a 256x4 R8 texture (rows: smoothed, peak, waveform, flux);
 // u_specA = (map, scale, displace, colour); u_specN = instances in this draw. All amounts 0 never enters (today's quad).
 uniform sampler2D u_spec;
@@ -146,27 +147,33 @@ void main() {
   v_au = au;   // Phase 2 S4: body-space position for the engraving field (pre-deformation, like v_uv)
   v_engA = a_engA; v_engB = a_engB; v_engC = a_engC; v_engP = a_engP;
   vec2 c = (au - 50.0) * a_inst0.zw;      // center on the 100x100 box, scale
-  float seed = kc_hash12(a_inst0.xy);
+  // the mark's own number (gl/markSeed.mjs), so it keeps its look while it moves; 0 = mark law 0, the position
+  bool own = a_matP.w > 0.0;
+  float seed = own ? a_matP.w : kc_hash12(a_inst0.xy);
   v_seed = seed;
   // Crooked Hand. Amount 0 never enters, so the quad stays the pre-hand path.
-  if (u_hands.x > 0.0) {
-    float shear = (seed * 2.0 - 1.0) * u_hands.x * 0.45;
-    float pinch = (fract(seed * 7.13) * 2.0 - 1.0) * u_hands.x * 0.35;
+  // Size is weight: a big mark follows the dial's slower ride (gl/dialWeight.mjs). At rest the two are the same number.
+  float hand = mix(u_hands.x, u_handsLate, smoothstep(0.3, 1.6, max(abs(a_inst0.z), abs(a_inst0.w))));
+  if (hand > 0.0) {
+    float shear = (seed * 2.0 - 1.0) * hand * 0.45;
+    float pinch = (fract(seed * 7.13) * 2.0 - 1.0) * hand * 0.35;
     c.x += c.y * shear;
     c.x *= 1.0 - pinch * clamp(c.y / 50.0, -1.0, 1.0);
     float sstr = fract(seed * 3.7);
     float sm = fract(sstr * 2.0) * 2.0 - 1.0;
-    c.x *= 1.0 + u_hands.x * 0.30 * (sstr < 0.5 ? sm : sm * 0.25);
-    c.y *= 1.0 + u_hands.x * 0.30 * (sstr < 0.5 ? sm * 0.25 : sm);
+    c.x *= 1.0 + hand * 0.30 * (sstr < 0.5 ? sm : sm * 0.25);
+    c.y *= 1.0 + hand * 0.30 * (sstr < 0.5 ? sm * 0.25 : sm);
     float nstr = fract(seed * 9.31);
     float npick = floor(nstr * 4.0);
     vec2 ncorner = vec2(mod(npick, 2.0), floor(npick / 2.0));
     if (distance(a_corner, ncorner) < 0.5) {
-      c *= 1.0 - u_hands.x * 0.35;
+      c *= 1.0 - hand * 0.35;
     }
     float fstr = fract(seed * 5.77);
     if (fstr > 0.5) {
-      c.x = -c.x;
+      // law 1: the mirrored half turns over as the dial opens, each in its own time; law 0 mirrored at the first touch
+      float from = 0.02 + (fstr - 0.5) * 0.12;
+      c.x *= own ? cos(3.14159265 * smoothstep(from, from + 0.12, hand)) : -1.0;
     }
   }
   float kDeg = 0.0;   // #781 KINEME extra rotation (degrees)
@@ -950,7 +957,8 @@ out vec4 v_engP;
 flat out vec4 v_dist; // #2010 P3: the shared QUAD_FS reads it — a mesh draw carries no distortion record
 void main() {
   v_dist = vec4(0.0);
-  float seed = kc_hash12(a_item.xy);
+  float own = fract(a_item.w); // the item's own number rides the index's fraction (gl/markSeed.mjs); 0 = mark law 0
+  float seed = own > 0.0 ? own : kc_hash12(a_item.xy);
   v_seed = seed;
   vec2 world = a_pos;
   // #1482 P3 — the spectrum terms, as QUAD_VS applies them, around the item centre: SCALE is a scalar
@@ -958,7 +966,7 @@ void main() {
   float specColour = 0.0;
   if (u_specA.y + u_specA.z + u_specA.w > 0.0) {
     int sm = int(u_specA.x + 0.5);
-    float sk = sm == 0 ? a_item.w / max(u_specN - 1.0, 1.0)
+    float sk = sm == 0 ? floor(a_item.w) / max(u_specN - 1.0, 1.0)
              : sm == 1 ? fract(a_item.z / 360.0)
              : sm == 2 ? clamp(a_item.x / u_canvas.x, 0.0, 1.0)
              : seed;
