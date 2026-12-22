@@ -1,6 +1,6 @@
 # DAVIS's full library
 
-Step 3 of the persona plan Matt approved on 2026-12-22. No issue. **Matt reads the library before this merges.**
+Step 3 of the persona plan Matt approved on 2026-12-22. No issue. Matt approved the library on 2026-12-22.
 
 - **Read these:** `app/src/personas/archive/davis/works.md` (what he made), `methods.md` (how he works, each as a move KC-1
   can make) and `taste.md` (what he loves and avoids, tied to his CURATE numbers). 36 new entries, about 2,200 words with

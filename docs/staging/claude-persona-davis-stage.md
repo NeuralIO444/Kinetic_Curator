@@ -1,6 +1,6 @@
 # DAVIS may move the stage, not only the sound
 
-Step 5 of the persona plan Matt approved on 2026-12-22. No issue. Waits for Matt's look at the clip.
+Step 5 of the persona plan Matt approved on 2026-12-22. No issue. Matt approved the clip on 2026-12-22.
 
 - **Loop:** DAVIS could only touch audio routes, and only while sound was on. BUILD and colour were closed to him.
 - **Change:** once every 16 bars he may move one of three controls: CROOKED, SQUASH and hue. No sound is needed.
