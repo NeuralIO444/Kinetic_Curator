@@ -245,7 +245,7 @@ ok('Motion Core: every stack registers as kineme:<a>+<b>, evaluates as stackPose
     assert.strictEqual(src.timeBase, 'kineme');
     assert.strictEqual(src.costTier, 'motionCore/kineme-stack');
     const [a, b] = st.stack.map(getKineme);
-    const node = { phase01: 0.37 };
+    const node = { phase01: 0.37, law: 1 };
     assert.deepStrictEqual(
       { ...src.evaluate(node, 1.234) },
       { ...composePose(kinemePose(a, 1.234, 0.37), kinemePose(b, 1.234, 0.37)) },

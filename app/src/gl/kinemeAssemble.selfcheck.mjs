@@ -170,7 +170,10 @@ ok('the motion source: registered, kineme clock, rest with no trig, reads node.b
   const node = { key: 'p', seedOffset: 0, phase01: 0.37, brk: [100, 0] };
   assert.deepStrictEqual(src.evaluate(node, 3), { dx: 0, dy: 0 });
   const live = { ...node, trig: [BREAK_NEVER, 2] };
-  assert.deepStrictEqual(src.evaluate(live, 2.9), assemblePose(asm, 2.9, 0.37, [100, 0], [BREAK_NEVER, 2]));
+  assert.deepStrictEqual(
+    src.evaluate({ ...live, law: 1 }, 2.9),
+    assemblePose(asm, 2.9, 0.37, [100, 0], [BREAK_NEVER, 2]),
+  );
 });
 
 // ── the trigger fold ──────────────────────────────────────────────────
