@@ -18,9 +18,10 @@ export const ACCENT_OFFSET = 3;
 /**
  * Assign the fill and accent for one placement.
  *
- * @param {{seed:number, index:number, t:number, seedOffsets?:object}} ctx
+ * @param {{seed:number, index:number, t:number, seedOffsets?:object, field?:{slot:number, pull:number}}} ctx
+ *   field: 'colorfield' only, the strongest colour point where the mark stands (colorField.js colorFieldPull)
  * @param {{swatches:string[]}} palette  already resolved
- * @param {string} strategy  'band' | 'zone' | 'split' | other → random
+ * @param {string} strategy  'band' | 'zone' | 'split' | 'colorfield' | other → random
  * @returns {{color:string, accent:string, slot:number}}
  */
 export function assignColor(ctx, palette, strategy) {
@@ -35,6 +36,7 @@ export function assignColor(ctx, palette, strategy) {
     t: ctx.t,
     index: ctx.index,
     rng: colorRngForIndex(ctx.seed, ctx.index, ctx.seedOffsets),
+    field: ctx.field,
   });
 
   // Derive the accent from the SLOT, not from indexOf(color). A palette may
