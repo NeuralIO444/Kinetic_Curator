@@ -23,7 +23,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { ARCHIVE_EXTRA_FILES, ARCHIVE_FILES, ARCHIVE_SHELVES, archiveCite, archiveQueryText, buildArchiveCorpus, chunkEmbedText, estimateTokens, contextTags, fitArchiveSnippets, parseArchiveFile, pickByTags, retrieveByTags, parseFrontMatter, retrieveSnippets, truncateSnippet, withArchiveSnippets, ARCHIVE_ASK_MAX_TOKENS, ARCHIVE_MAX_SNIPPETS, ARCHIVE_SNIPPET_MAX_CHARS, ARCHIVE_TAGS, MIND_TOKEN_WINDOW } from './personaArchive.mjs';
 import { createArchiveRetriever } from './personaArchiveLive.js';
 import { PERSONAS, personaIds } from './registry.mjs';
-import { EMBED_BATCH, probeEmbedModel, semanticEnabled } from '../curator/megamindEmbed.mjs';
+import { EMBED_BATCH, EMBED_CACHE_KEY, probeEmbedModel, semanticEnabled } from '../curator/megamindEmbed.mjs';
 import { buildContext } from '../curator/mindContext.js';
 import { rulesReply } from '../curator/mindRules.js';
 import { neutralReply } from '../curator/mindContract.js';
@@ -210,9 +210,9 @@ const retriever = createArchiveRetriever({
   files: diskFiles(),
 });
 
-await ok('D1: indexing embeds every chunk, in batches of at most EMBED_BATCH, only when invoked', async () => {
+await ok('D1: indexing embeds every tagged entry, in batches of at most EMBED_BATCH, only when invoked', async () => {
   const before = ollama.embedCalls().length;
-  const { chunks } = buildArchiveCorpus(diskFiles(), personaIds());
+  const chunks = buildArchiveCorpus(diskFiles(), personaIds()).chunks.filter((c) => c.tags.length); // the name-checked ones
   const { indexed } = await retriever.indexAtIdle();
   assert.equal(indexed, chunks.length);
   const calls = ollama.embedCalls().slice(before);
@@ -234,6 +234,18 @@ await ok('D2: a persona ask returns cited snippets from its OWN shelf, inside th
   assert.ok(spent <= MIND_TOKEN_WINDOW, `the ask fits the window (${spent} <= ${MIND_TOKEN_WINDOW})`);
   const davis = await retriever.snippetsFor('davis', CTX);
   assert.ok(davis.length >= 1 && davis.every((s) => s.cite.startsWith('archive/davis/')), 'davis pulls from the davis shelf only');
+});
+
+await ok('D2b: with an embeddings model too, only tagged entries are read out, and a stored vector is short', async () => {
+  const tagged = new Set(buildArchiveCorpus(diskFiles(), personaIds()).chunks.filter((c) => c.tags.length).map((c) => c.cite));
+  for (const persona of ['lois', 'davis', 'queen'])
+    for (const s of await retriever.snippetsFor(persona, CTX)) assert.ok(tagged.has(s.cite), s.cite);
+  assert.ok((await retriever.snippetsFor('lois', { ...CTX, palette: 'ember' })).length > 0);
+  const storage = memStorage();
+  await createArchiveRetriever({ fetchImpl: ollama, getRecord: () => probe.record, storage, hashText: shaStub, files: diskFiles() }).indexAtIdle();
+  const kept = Object.values(JSON.parse(storage.getItem(EMBED_CACHE_KEY)));
+  assert.equal(kept.length, tagged.size);
+  for (const e of kept) for (const v of e.vector) assert.equal(v, Math.round(v * 1e4) / 1e4);
 });
 
 await ok('D3: a repeat ask is cache-served and identical (determinism)', async () => {
@@ -416,6 +428,7 @@ await ok('H4: every tag is used by the three who are asked, and no tagged entry 
   assert.deepEqual(ARCHIVE_TAGS.filter((t) => !used.has(t)), [], 'every tag has an entry');
   const names = PERSONAS.filter((p) => ['davis', 'lois', 'queen'].includes(p.id)).flatMap((p) => [p.identity.name, p.identity.name.split(' ')[0]]);
   names.push('Matt'); // the artist: the shared voice forbids addressing them by name
+  assert.deepEqual([...new Set(tagged.map((c) => c.persona))].sort(), ['davis', 'lois', 'queen'], 'a new shelf brings its own name to this list');
   for (const c of tagged) for (const name of names) assert.ok(!`${c.cite} ${c.text}`.includes(name), `${c.id} says ${name}`);
 });
 
