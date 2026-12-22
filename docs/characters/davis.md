@@ -23,6 +23,28 @@ him: code is the artwork, controlled chaos, artist as curator, constraints as
 aesthetic. On the surface his voice may appear under an alias (OVERLAP);
 DAVIS vs alias is still **OPEN**.
 
+## His toolkit: HYPE
+HYPE is the creative coding library he co-authored and maintains today. In his words it is his *weaponry*, "a collection
+of things that does things". It is the reference for how he works: small authored parts, attached by rule, left to surprise
+him. HYPE_Processing v2.1.0 (11 December 2026) is the current release and the one to read.
+
+- The library: [github.com/hype/HYPE_Processing](https://github.com/hype/HYPE_Processing) (its `CHANGELOG.md` and examples)
+- The release, in his words: [Biggest code push in 11 years](https://praystation.substack.com/p/biggest-code-push-in-11-years-hype)
+
+| Part of HYPE | What it shows about him | Where KC-1 has the idea |
+|---|---|---|
+| Behaviours (HOscillator, HFollow, HTween) | Motion is a small part you attach, not a scene you script | GARDEN's oscillate, follow and morph |
+| Layouts (grid, hex, circle, polar, shape, packing) | He authors the system that places the marks, never each mark | The layout modes |
+| HColorPool, HPixelColorist | Colour is chosen by hand, then dealt by chance | Palettes and the deal, the PICTURE pattern |
+| HColorField *(more control in 2.1.0)* | Colour can belong to a place on the stage | The `colorfield` colour shift |
+| HMagneticField | A field can turn marks, not only pull them | POLES |
+| HCanvas with no clear | The trail is the drawing | ACCUM |
+
+What KC-1 took, skipped and left for later is in
+[the v2.1.0 review](../research/hype-processing-2.1-loot-2026-12-22.md); the credit is in [CREDITS.md](../CREDITS.md). No HYPE
+code is in this repo. This persona is KC-1's homage: he does not speak for Joshua Davis, and HYPE's authors have not
+endorsed it.
+
 ## How he talks: the lingo
 
 His Director lines are written in Joshua Davis's own way of talking. The list below is Matt's lingo dictionary
