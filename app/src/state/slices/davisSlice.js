@@ -13,7 +13,7 @@ import { sanitizeQueueSeconds, sanitizeQueueBeats } from '../queueTransport.js';
 
 /** #589 — the three phrase clock sources. */
 export const PHRASE_CLOCKS = ['audio', 'metro', 'euclid'];
-import { normalizeLayoutParams, validateLayoutParams } from '../../data/layout-modes.js';
+import { dropAbsentStamps, normalizeLayoutParams, validateLayoutParams } from '../../data/layout-modes.js';
 import { captureKeepContext, sanitizeKeepContext, seedAgeMsNow } from '../../curator/keepContext.js'; // #1140: per-keep session context
 import { captureBands, sanitizeBands } from '../../curator/hitBands.js'; // #1124
 import { shownHeat, heatStep } from '../../panels/layout/kineticHeat.mjs';
@@ -1482,7 +1482,7 @@ export const createDavisSlice = (set) => {
               ...cast,
               seed: fav.seed,
               seedOffsets: favOffsets,
-              layoutParams: { ...state.layoutParams, ...target },
+              layoutParams: { ...dropAbsentStamps(state.layoutParams, target), ...target },
               ...(fav.config?.palette?.id ? { paletteId: fav.config.palette.id } : {}),
             };
           }
@@ -1490,7 +1490,7 @@ export const createDavisSlice = (set) => {
             // #107 §7: same one-entry-per-morph undo as triggerEvolve above.
             ...pushToUndo(state, true),
             ...cast,
-            layoutParams: { ...state.layoutParams, ...discrete },
+            layoutParams: { ...dropAbsentStamps(state.layoutParams, target), ...discrete },
             morphing: true,
             morphFrom: from,
             morphTo: to,

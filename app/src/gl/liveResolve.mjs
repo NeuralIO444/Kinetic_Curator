@@ -103,7 +103,7 @@ import {
 import { LIVE_DRAW_LAW, isDrawLawVersion, interleaveMirror } from '../engine/drawBands.mjs'; // WEAVE DO1 (#2895) / DO2 (#2896)
 import { readMeterBandLevels } from '../hooks/audioMeterTap.js'; // #720 — default audio drive for DLA/Eden growth
 import { ensureAggregate, GrowthHooks } from '../engine/kernel/sample/growth.js'; // #793 — biology regrow
-import { assessAggregate, decideLifecycle, recordLifecycleState } from '../biology/lifecycle.js';
+import { assessAggregate, decideLifecycle, forgetLifecycleState, recordLifecycleState } from '../biology/lifecycle.js';
 import { getBiologyPolicy } from '../biology/policy.js';
 import { createCreatureBuilder, mothItemBound } from '../engine/creature.js'; // #1355 step 4: the moth, on formed pins
 import { createDishCreatureBuilder, dishCreatureItemBound } from '../engine/dishCreature.js'; // #1634 slice 2: the dish creature, on the hosted pin
@@ -1698,38 +1698,43 @@ export function createLiveResolver({
           }
           if (!input.slowRender) {
             gt.tick++;
-            // #793 — biology: the policy may end this generation. The decision
-            // is pure over the aggregate's vital signs; the regrow goes
-            // through GrowthHooks (clear + tick reset → the zygote blooms
-            // again on the next sample, same seed, same organism reborn).
-            const policy = getBiologyPolicy();
-            const agg = ensureAggregate(seed, layoutParams.mode, gt.tick, {
-              growthRate: layoutParams.growthRate,
-              growthBranch: layoutParams.growthBranch,
-              audioEnergy,
-              seedOffsets,
-            });
-            const stats = assessAggregate(agg);
-            const decision = decideLifecycle(stats, policy.growth, gt.tick);
-            if (decision.action === 'regrow') {
-              GrowthHooks.clearGrowth(seed, layoutParams.mode, seedOffsets);
-              gt.tick = 0;
-              gt.gen++;
+            // #2924 — under layout law 1 the form grows once and stands. Its places come from growthSpread.js, so the old
+            // aggregate below has no say in it: its regrow would snap a grown coral back to its first cells.
+            if (layoutParams.layoutLaw) forgetLifecycleState(layer.id);
+            else {
+              // #793 — biology: the policy may end this generation. The decision
+              // is pure over the aggregate's vital signs; the regrow goes
+              // through GrowthHooks (clear + tick reset → the zygote blooms
+              // again on the next sample, same seed, same organism reborn).
+              const policy = getBiologyPolicy();
+              const agg = ensureAggregate(seed, layoutParams.mode, gt.tick, {
+                growthRate: layoutParams.growthRate,
+                growthBranch: layoutParams.growthBranch,
+                audioEnergy,
+                seedOffsets,
+              });
+              const stats = assessAggregate(agg);
+              const decision = decideLifecycle(stats, policy.growth, gt.tick);
+              if (decision.action === 'regrow') {
+                GrowthHooks.clearGrowth(seed, layoutParams.mode, seedOffsets);
+                gt.tick = 0;
+                gt.gen++;
+              }
+              recordLifecycleState(
+                layer.id,
+                {
+                  mode: layoutParams.mode,
+                  gen: gt.gen,
+                  tick: gt.tick,
+                  cellCount: stats.cellCount,
+                  oldestAge: stats.oldestAge,
+                  meanAge01: stats.meanAge01,
+                  decision: decision.action,
+                  reason: decision.reason,
+                },
+                input.loopTimeMs,
+              );
             }
-            recordLifecycleState(
-              layer.id,
-              {
-                mode: layoutParams.mode,
-                gen: gt.gen,
-                tick: gt.tick,
-                cellCount: stats.cellCount,
-                oldestAge: stats.oldestAge,
-                meanAge01: stats.meanAge01,
-                decision: decision.action,
-                reason: decision.reason,
-              },
-              input.loopTimeMs,
-            );
           }
           growthTick = gt.tick;
         }

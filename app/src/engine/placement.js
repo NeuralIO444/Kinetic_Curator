@@ -193,6 +193,8 @@ export function computeGeometrySoA(
     streamlineTraces = STREAMLINE_TRACES,
     streamlineSteps = STREAMLINE_STEPS,
     streamlineStep = STREAMLINE_STEP,
+    // #2924 — which layout maths the scene was made with (data/layout-modes.js LAYOUT_LAW).
+    layoutLaw = 0,
     // Casting C3 (#2598; docs/design/casting-spec.md §4) — the cast's keep-out circles ([{ x, y, r }], canvas px):
     // an ordinary point whose final centre falls inside any of them is rejected, index-stable. null (CAST off, the
     // default) never runs the test, so output is byte-identical.
@@ -209,7 +211,7 @@ export function computeGeometrySoA(
   const effectiveW = canvasW + bx * 2;
   const effectiveH = canvasH + by * 2;
   const tiers = Math.max(1, zTiers || 1);
-  const sample = getSampler(mode, layerId);
+  const sample = getSampler(mode, layerId, layoutLaw);
 
   const noise = displacement > 0 ? createNoise(hashU32(seed, CH.noise, 0, seedOffsets)) : null;
   const nt = noise ? (seed & 0xffff) * 0.02 * noiseSpeed : 0;
@@ -284,7 +286,11 @@ export function computeGeometrySoA(
     row: -1,
   };
 
-  const tDenom = count > 1 ? count - 1 : 0;
+  // #2924 — layout law 1: DENSITY sets how many marks the form is drawn with. Law 0 drops marks at random instead, which
+  // tears holes in a branch, a row or a ring, and the form stops reading as itself.
+  const drawn = layoutLaw >= 1 ? Math.round((cap * Math.min(100, density)) / 100) : cap;
+  if (layoutLaw >= 1) ctx.count = drawn;
+  const tDenom = ctx.count > 1 ? ctx.count - 1 : 0;
 
   // #1309 — the sampler's optional rot01 (trail tangent for brush) lands in
   // this per-call scratch lane; NaN means "not produced". One lane, not a
@@ -299,12 +305,13 @@ export function computeGeometrySoA(
   ctx.out = { x: soa.x, y: soa.y, t: soa.t, rot01: rot01lane };
 
   let n = 0;
-  for (let i = 0; i < cap; i++) {
-    if (density < 100 && hashU01(seed, CH.dens, i, seedOffsets) * 100 > density) continue;
+  for (let i = 0; i < drawn; i++) {
+    if (layoutLaw < 1 && density < 100 && hashU01(seed, CH.dens, i, seedOffsets) * 100 > density) continue;
 
     ctx.i = i;
     ctx.rng = rngForIndex(seed, CH.geo, i, seedOffsets);
     ctx.row = n;
+    ctx.size = NaN;
     // NaN sentinels for the optional lanes: a column-mode sampler that
     // produces t/rot01 overwrites them, anything else reads back as "not
     // produced" — the exact analogue of the legacy `pos.t !== undefined` /
@@ -380,6 +387,8 @@ export function computeGeometrySoA(
     // #1195 — circle packing: the sampler packed circles at specific sizes and returned each as its unit-scale draw
     // in `t`, so stage C's `(lo + (hi - lo) * u) * depth` lands exactly on the packed radius (the brush precedent).
     if (mode === 'circlepack' && !Number.isNaN(soa.t[n])) soa.uScale[n] = soa.t[n];
+    // #2924 — a law 1 form may size its marks (a trunk is thicker than a twig): 0..1 across the SCALE range.
+    else if (layoutLaw >= 1 && !Number.isNaN(ctx.size)) soa.uScale[n] = ctx.size;
     // Slice 2 — stamp jitter, the hand on top of the trail: ±10° rotation
     // and ±15% of the scale range around its midpoint, both from the
     // per-instance seed hash, so a reseed repeats the same crookedness.
@@ -520,6 +529,7 @@ export function geometrySignature(p) {
     p.streamlineTraces || 0,
     p.streamlineSteps || 0,
     p.streamlineStep || 0,
+    p.layoutLaw || 0,
     // Casting C3 — the keep-out zones are read in stage A (0 when CAST is off).
     castZonesKey(p.castZones),
     o.spatial || 0,

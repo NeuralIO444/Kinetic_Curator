@@ -427,6 +427,36 @@ export const SCANO_KEYS = Object.freeze(['scanoSmear', 'scanoLength', 'scanoDisp
 export const OVERLAP_KEYS = Object.freeze(['overlapMode']);
 
 /**
+ * #2924 — which layout maths a scene was made with. Absent (law 0) = as it always was; 1 = Matt's layout-mode rulings of
+ * Dec 20, 2026. No DEFAULT_LAYOUT_PARAMS key, so an old take, project or link keeps both its look and its hash. A press or a
+ * deal that lands on one of LAW_1_MODES stamps it (withLayoutLaw); nothing else writes it.
+ */
+export const LAYOUT_LAW = 1;
+export const LAW_1_MODES = Object.freeze(['dla', 'eden', 'colonize']);
+
+/** The params a press or a deal lands, under the current law. A locked mode keeps the law it stands under. */
+export function withLayoutLaw(params, locked = null) {
+  if (locked?.mode) return params;
+  const next = { ...params };
+  if (LAW_1_MODES.includes(next.mode)) next.layoutLaw = LAYOUT_LAW;
+  else delete next.layoutLaw;
+  return next;
+}
+
+/**
+ * #2924 — keys whose absence is a value: an old scene has no `layoutLaw`, and that says "drawn as it always was". A road that
+ * lays a kept scene over the standing one (morphToFavorite, the voice MIX) must drop them when the kept scene has none.
+ */
+export const STAMP_KEYS = Object.freeze(['layoutLaw']);
+
+/** `standing` without the stamps that `target` does not carry. */
+export function dropAbsentStamps(standing, target) {
+  const next = { ...standing };
+  for (const k of STAMP_KEYS) if (target?.[k] === undefined) delete next[k];
+  return next;
+}
+
+/**
  * POLES, same class again: no default (absent = off), and a Look that does not declare it clears it, so a Look built on
  * POLES never leaves its magnets standing under the next one.
  */
@@ -558,6 +588,7 @@ export const PARAM_SPEC = {
   // means "not set": every reader says `?? CAST_COUNT_DEFAULT` / `?? CAST_ROOM_DEFAULT` (engine/cast.js).
   castCount: { min: 0, max: CAST_MAX, int: true }, // hero count, 0..12
   castRoom: { min: 0, max: 1 }, // the room a hero keeps clear
+  layoutLaw: { min: 0, max: LAYOUT_LAW, int: true }, // #2924 — not a dial; see LAYOUT_LAW
   // Scanography (#2252, Matt's rulings 2026-11-22) — the slit-scan's three knobs. In this table (so they
   // clamp / validate like any dial) but with NO DEFAULT_LAYOUT_PARAMS key (the Casting C1 pattern, for the
   // #1804 reason: a new default key would move every recorded take's hash). Absent means "no Look armed
@@ -770,7 +801,7 @@ export const RANGE_HARD = {
  * teamLab TL6.2 (#2753) — what an absent OBSTACLE / RADIUS means. A value at rest is dropped on normalize, so a project or a
  * recorded input with the dials at rest has the same shape as one that never had them.
  */
-export const PARAM_REST = Object.freeze({ obstacle: 0, obstacleRadius: 120, poles: 0 });
+export const PARAM_REST = Object.freeze({ obstacle: 0, obstacleRadius: 120, layoutLaw: 0, poles: 0 });
 
 const RANGE_KEYS = Object.keys(RANGE_SPEC);
 const BOOL_KEYS = ['bleed', 'overlap', 'accumulation', 'glass', 'dish', 'ecology']; // #268: recolor removed; #1202: mirror is a 4-state enum now; #1409: dish is the per-Look cross-strata switch; #1416: ecology is the per-Look dish population mode

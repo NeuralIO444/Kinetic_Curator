@@ -510,6 +510,7 @@ export function buildPlacements({
     streamlineTraces: layoutParams.streamlineTraces,
     streamlineSteps: layoutParams.streamlineSteps,
     streamlineStep: layoutParams.streamlineStep,
+    layoutLaw: layoutParams.layoutLaw,
     displacement: layoutParams.displacement,
     noiseFreq: layoutParams.noiseFreq,
     noiseSpeed: layoutParams.noiseSpeed,
@@ -570,7 +571,8 @@ export function buildPlacements({
   // frame (growthTick is in the signature), so this recomputes honestly and
   // the render path is untouched. Young cells are always being born
   // (cellsPerTick floors at 1), so the form never goes fully dark.
-  if ((layoutParams.mode === 'dla' || layoutParams.mode === 'eden') && soa.t) {
+  // Under layout law 1 (#2924) a grown cell stays, so nothing fades.
+  if ((layoutParams.mode === 'dla' || layoutParams.mode === 'eden') && !layoutParams.layoutLaw && soa.t) {
     const fade = getBiologyPolicy().growth;
     for (let k = 0; k < soa.n; k++) {
       soa.alpha[k] *= fadeForAge(soa.t[k], fade);

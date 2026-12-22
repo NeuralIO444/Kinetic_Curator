@@ -23,6 +23,7 @@ import { createRegistry } from '../registry.js';
 import { makeCaField, sampleFieldPoint } from '../field/index.js';
 import { CH, hashU01, hashU32, rngForIndex } from '../rng.js';
 import { sampleGrowthPoint } from './growth.js'; // #720 — DLA / Eden growth
+import { LAW_1_SAMPLERS } from './law1.js'; // #2924 — layout law 1, by mode
 import { poisson } from './poisson.js'; // #1193 — Poisson-disc blue noise
 import { gaussian } from './gaussian.js'; // #1194 — Gaussian cluster mixture
 import { circlepack } from './circlepack.js'; // #1195 — circle packing
@@ -55,7 +56,8 @@ export function registerSampler(idOrDecl, fn) {
 // still report the same miss on every geometry rebuild of that layer.
 const _fallbackReported = new Set();
 
-export function getSampler(mode, layerId) {
+export function getSampler(mode, layerId, layoutLaw = 0) {
+  if (layoutLaw >= 1 && LAW_1_SAMPLERS.has(mode)) return LAW_1_SAMPLERS.get(mode);
   // Map-backed: `get('__proto__')` is simply undefined, so the poisoned-mode
   // vector the old Object.hasOwn guard defended against (#106) is gone
   // structurally. Unknown modes still fall back to `random` — the second
