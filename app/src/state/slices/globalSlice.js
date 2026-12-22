@@ -562,7 +562,7 @@ export const createGlobalSlice = (set, get) => ({
     }),
   cultureDish: false, // CULTURE Phase 0 — the dish gate: on, the shell runs the CULTURE world behind the gate (default off = the stage exactly as before; engine/cultureWorld.mjs)
   setCultureDish: (on) => set({ cultureDish: !!on }),
-  film: false, // #2794 FILM — linear light + filmic curve (default off = every golden, take and still exactly as before). Scene class, so it rides a recipe
+  film: true, // #2794 FILM — linear light + filmic curve. On for a fresh project (Matt, 2026-12-22); a project, recipe or take without the field was made without it and stays off. Scene class, so it rides a recipe
   // One undo step (a scene entry, like setCastOn); flipping to the value it already has is a no-op. No argument = toggle.
   setFilm: (on) =>
     set((state) => {
@@ -571,7 +571,7 @@ export const createGlobalSlice = (set, get) => ({
       if (next === (state.film === true)) return {};
       return { ...pushSceneUndo(state), film: next };
     }),
-  dither: 'bayer', // #2795 — the resolve's dither: 'bayer' (the 4x4 ordered matrix, default = every golden byte-identical) or 'stbn' (the spatiotemporal blue-noise TPDF). Scene class, so it rides a recipe. FILM on selects 'stbn' at the resolve regardless (resolveFs/renderer)
+  dither: 'stbn', // #2795 — the resolve's dither: 'bayer' (the 4x4 ordered matrix) or 'stbn' (the spatiotemporal blue-noise TPDF). 'stbn' for a fresh project (Matt, 2026-12-22); a saved document without the field stays 'bayer'. Scene class, so it rides a recipe. FILM on selects 'stbn' at the resolve regardless (resolveFs/renderer)
   // One undo step (a scene entry, like setFilm); setting the mode it already has is a no-op.
   // No argument (or null) = flip; any other value is a hostile payload and is ignored, like setFilm.
   setDither: (mode) =>

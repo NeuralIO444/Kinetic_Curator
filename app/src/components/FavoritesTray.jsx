@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { useApp } from '../state/AppContext.jsx';
 import { useStore } from '../state/store.js';
 import { emit, Events } from '../composition/eventBus.js';
-import { recipeFieldsFromKept, copyTextToClipboard } from '../state/recipes.js';
+import { copyTextToClipboard } from '../state/recipes.js';
+import { recipeFieldsFromKeep } from '../state/recipeLive.js';
 import { encodeRecipeUrl, buildShareHref } from '../state/recipeUrls.js';
 import { QUEUE_MAX_VISIBLE } from '../state/queueTransport.js';
 import { hitName, hitAge } from '../curator/hitName.js';
@@ -61,7 +62,7 @@ export function FavoritesTray() {
   // #534 — favorite-as-link: favorites carry the identical field set as
   // live state, so one shared function encodes them.
   const copyLink = useCallback(async (fav) => {
-    const payload = await encodeRecipeUrl(recipeFieldsFromKept(fav));
+    const payload = await encodeRecipeUrl(recipeFieldsFromKeep(fav, useStore.getState()));
     const href = buildShareHref(payload, typeof window !== 'undefined' ? window.location.href : '');
     const ok = await copyTextToClipboard(href);
     const key = fav.id ?? `${fav.seed}-${fav.timestamp || ''}`;

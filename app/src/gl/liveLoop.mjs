@@ -419,6 +419,7 @@ export function createLiveLoop(
   let running = false;
   let bgMode = 'palette'; // palette | transparent | white
   let frameCount = 0;
+  let ditherFrom = 0; // the frame free play's STBN slices count from; only the still hook below moves it
 
   // Layer-select focus swap: activeLayerId decides which layer's config
   // lives in the top-level seed/layoutParams/paletteId fields (layersSlice
@@ -2464,8 +2465,8 @@ export function createLiveLoop(
           // #2795: the take/performance frame — the STBN slice follows it
           // (a playing take's played index, read through the resolve tap;
           // recording: frames since the take's fresh-resolver start;
-          // free play: this loop's own frameCount).
-          frame: takeFrame() ?? (isRecordingPerformance() ? performanceFrames() - 1 : frameCount),
+          // free play: this loop's own frame count).
+          frame: takeFrame() ?? (isRecordingPerformance() ? performanceFrames() - 1 : frameCount - ditherFrom),
         });
         // #1813: arm the wet-look display pass with the field the
         // service just served (the same wetStep/wetMask/wetAmount the
@@ -2952,6 +2953,8 @@ export function createLiveLoop(
         restampTransitions((startMs) => Math.min(startMs, 0));
         loopTimeMs = 0;
         prevTime = 0;
+        // The STBN dither picks its slice by frame, so its count is history too: a still starts it from its first slice.
+        ditherFrom = frameCount;
         stillRun = { left: frames, done: resolve };
       });
     // #2957 — what a still that went wrong was standing on: a black field on CI has not been seen here, so the suite prints this.
