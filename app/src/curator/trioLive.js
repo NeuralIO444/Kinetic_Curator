@@ -17,6 +17,7 @@ import {
   describeOp,
   flatBias,
   DAVIS_TAG,
+  LEFT_BARS,
   PHRASE_BARS,
   SPECTRUM_PARAMS,
   spectrumTarget,
@@ -175,6 +176,8 @@ export function startTrio({
   const homes = new Map(); // key -> { home, mine }: where the artist left a stage control he has moved, and where he put it
   let lastStage = null; // the stage control he moved last
   let room = null; // the Director's last word, for what his library hears
+  const leftAt = new Map(); // target -> the bar he moved a row off it (mindConduct.js LEFT_BARS)
+  const justLeft = () => [...leftAt].filter(([, at]) => bar - at < LEFT_BARS).map(([t]) => t);
   let last = null; // his last landed move, for the one-tap undo: { op, delta, why, bar }
   const flatness = createFlatness();
   const mineMarks = new Set(); // stage 2: the marks dials (spectrum keys) Davis set and the artist has not touched since
@@ -655,6 +658,7 @@ export function startTrio({
     });
     conductor.commit(landBar);
     announce({ status: 'applied', op, delta: res.delta, bar: p.bar, landBar });
+    if (op.op === 'retarget') leftAt.set(op.from, landBar);
     noteRouteAction(res.delta); // #2362 slice 1 — the landed route op, into the take's action record
   };
 
@@ -687,6 +691,9 @@ export function startTrio({
             landBar: stranded.landBar,
           });
         }
+        const gone = justLeft(); // by the old count, so one that has run out stays out
+        leftAt.clear();
+        for (const t of gone) leftAt.set(t, p.bar);
         conductor.rebase();
         gate.rebase();
       }
@@ -766,6 +773,11 @@ export function startTrio({
       const v = conductor.consider(op, { bar: Number.isInteger(p.bar) ? p.bar : bar, tier });
       if (!v.ok) {
         announce({ status: 'dropped', reason: v.reason, op, bar: p.bar, landBar: null });
+        return;
+      }
+      if (op.op === 'retarget' && justLeft().includes(op.to)) {
+        // whoever speaks for him, the rules or a model: he does not go back to what he just left (LEFT_BARS)
+        announce({ status: 'dropped', reason: 'just-left', op, bar: p.bar, landBar: null });
         return;
       }
       if (op.op === 'spectrum') {
@@ -858,6 +870,7 @@ export function startTrio({
       conductor.reset();
       mineMarks.clear();
       homes.clear();
+      leftAt.clear();
       lastStage = null;
       fromLoad = true;
       publish();
@@ -928,6 +941,7 @@ export function startTrio({
         depth: r.depth,
         ...(r.by ? { by: r.by } : {}),
       })),
+      left: justLeft(),
       owned: [
         ...new Set([
           ...conductor.owned(bar),
