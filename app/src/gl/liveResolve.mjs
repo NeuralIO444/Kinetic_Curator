@@ -2509,7 +2509,9 @@ export function createLiveResolver({
     // SHUFFLE (seed rides the morph sig, #471) all dissolve instead of cutting. Under v0 lawMixSeconds is today's
     // Math.max(0, mixSeconds) exactly, so a v0 take replays byte-identical.
     const law = frameLaw;
-    const mixSeconds = lawMixSeconds(law, input.mixSeconds, input.beatMs);
+    // #2868 — a played take glides at the play timeline's one MIX (gl/playback.mjs sets it on the frames it plays, and only
+    // for takes recorded since). The live stage, a verify and every older take run at the MIX the frame was recorded with.
+    const mixSeconds = lawMixSeconds(law, input.playbackMorph?.mixSeconds ?? input.mixSeconds, input.beatMs);
     for (const e of content) {
       const prevShown = lastShown.get(e.id);
       if (prevShown && prevShown.sig !== e.morphSig && mixSeconds > 0) {

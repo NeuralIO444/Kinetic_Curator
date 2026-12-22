@@ -1303,6 +1303,7 @@ export function createLiveLoop(
       takeStarts: isRecordingPerformance() && performanceFrames() === 0, // #2959: a take casts its dish fresh
     });
     let resolved = resolver.resolveLayers({
+      sleight: 1, // #2868: the play timeline may re-time this take's glides (an older take lacks it and plays as recorded)
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
       ...(crookedLate !== undefined ? { crookedLate } : {}), // only while the big marks are still on their way
       markLaw: s.markLaw ?? LIVE_MARK_LAW, // recorded, so the take is drawn under the law it was painted under
