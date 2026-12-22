@@ -134,7 +134,10 @@ if (!skipped) {
     }
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const url = `http://127.0.0.1:${server.address().port}/Kinetic_Curator/`;
+  // #2869 — the scene is PINNED to the factory opener. The default boot is a random roll that can deal ACCUM on by
+  // itself; the press below is then a no-op, so nothing tells the roll guard (#1107) that a person touched the scene.
+  // If that roll reads dead, the guard undoes it and deals again, and the new roll can come back with ACCUM off.
+  const url = `http://127.0.0.1:${server.address().port}/Kinetic_Curator/?boot=factory`;
 
   const browser = await chromium.launch({
     args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -202,6 +205,8 @@ if (!skipped) {
   try {
     const on = await page.evaluate(() => window.__KC_UI__.act('directors.accum', true));
     assert.equal(on.ok, true, 'ACCUM act failed');
+    // #2869: the press must be a real edit. A no-op means the boot dealt ACCUM itself and the scene is not pinned.
+    assert.ok(!on.noop, 'ACCUM was already on before the press: the boot scene is not the pinned factory opener');
     await page.waitForFunction('window.__kcStore.getState().layoutParams.accumulation === true', null, {
       timeout: 15000,
     });
