@@ -228,7 +228,8 @@ export function applyGarden(items, o) {
       scale: scale * p.sx,
     };
     if (fin(it.scaleY)) next.scaleY = it.scaleY * p.sy;
-    if (p.dAlpha !== 0) next.alpha = Math.max(0, (fin(it.alpha) ? it.alpha : 1) + p.dAlpha);
+    // item alpha is 0..100 (the scene contract reads it / 100); the pose's dAlpha is a share of it (it only dims)
+    if (p.dAlpha !== 0) next.alpha = (fin(it.alpha) ? it.alpha : 100) * Math.max(0, 1 + p.dAlpha);
     return next;
   });
   return moved ? out : items;
