@@ -187,6 +187,7 @@ export function buildContext(input) {
 /** What a model is handed: the context without `show.left`, a rule the engine keeps for DAVIS itself (trioLive.js). */
 export const forModel = (context) => {
   if (!context?.show?.left) return context ?? {};
-  const { left: _left, ...show } = context.show;
+  const show = { ...context.show };
+  delete show.left;
   return { ...context, show };
 };
