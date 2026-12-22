@@ -10,12 +10,16 @@
 positions are identical with both on.
 
 **CURATE changes.** `colorfield` joins CURATE's colour-shift table next to BAND and ZONE, so the same CURATE press can now land on a different
-colour shift than before. POLES is set by hand only, the rule HEROES and PULL already follow.
+colour shift than before.
+
+**The dice and CURATE can turn POLES on** (Matt, 2026-12-22). KINETIC's roll, RANDOMIZE and CURATE each turn it on in about one press in five, and
+off in the rest (`state/polesRoll.mjs`). A locked ROTATE keeps it out, and CURATE leaves it alone while it is refining a kept piece. Tapping a
+Look clears it. BUILD's own ROLL tray deals only a layout and shapes, so it does not touch POLES.
 
 **Limits.** Flock modes (SWARM, HYPE, DEEP) steer and colour their own bodies, so neither piece touches them. POLES replaces the ROTATE range
 while it is on; spin and motion still turn marks on top. Round marks show nothing. Cast heroes stay upright.
 
-**Choices for Matt.** POLES: 1, 2 or 3 magnets, each 36% of the short side long, centres at least 20% in from the edges; hand only.
+**Choices for Matt.** POLES: 1, 2 or 3 magnets, each 36% of the short side long, centres at least 20% in from the edges; on in one roll of five.
 Colour field: three points, reach 45% of the stage diagonal, 55 to 95% of the way out.
 
 **Captures.** `docs/captures-hype-poles/sheet.png`: off on top, two magnets below. `docs/captures-hype-colorfield/sheet.png`: BAND on top, the

@@ -15,7 +15,7 @@
 // Hand-only law (#1204 spec §5): the dice, the curator, Davis, the dial
 // lean and the governor never write these params. Nothing in this module
 // is imported by a machine door; shiftLayer.selfcheck.mjs pins every
-// machine door shut.
+// machine door shut. (POLES, at the end of this file, is the exception.)
 import { MAX_HEROES, ATTRACTOR_RADIUS_DEFAULT } from '../../engine/kernel/field/attractors.js';
 import { MAX_POLE_PAIRS } from '../../engine/kernel/field/poleField.js';
 
@@ -120,8 +120,8 @@ export function attractorModeForParams(params = {}) {
 }
 
 // ── POLES ─────────────────────────────────────────────────────────────────
-// OFF · LOW · MID · HIGH → 0 · 1 · 2 · 3 magnets that turn the marks (kernel/field/poleField.js). It sits under PULL
-// and follows the same hand-only law.
+// OFF · LOW · MID · HIGH → 0 · 1 · 2 · 3 magnets that turn the marks (kernel/field/poleField.js). It sits under PULL.
+// Not hand-only: KINETIC's roll, RANDOMIZE and CURATE may deal it too (Matt, 2026-12-22; state/polesRoll.mjs).
 export const POLES_BY_MODE = Object.freeze({ off: 0, low: 1, mid: 2, high: MAX_POLE_PAIRS });
 
 /** The LAYOUT_PARAM write the POLES row emits for a mode tap. */

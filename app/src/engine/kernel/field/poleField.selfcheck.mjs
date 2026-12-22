@@ -1,6 +1,6 @@
 // node src/engine/kernel/field/poleField.selfcheck.mjs
 // POLES: marks turn to line up with seeded magnets. Off changes nothing, on changes rotation only, and heroes still
-// break from the field. (The row and its hand-only law: panels/layout/shiftLayer.selfcheck.mjs.)
+// break from the field. (The row: panels/layout/shiftLayer.selfcheck.mjs. The random doors: state/polesRoll.selfcheck.mjs.)
 import assert from 'node:assert';
 import { MAX_POLE_PAIRS, applyPoles, dealPoles, poleAngle } from './poleField.js';
 import { heroTransform, selectHeroIndices } from './attractors.js';

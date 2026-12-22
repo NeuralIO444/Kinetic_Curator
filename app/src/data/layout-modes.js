@@ -426,6 +426,12 @@ export const SCANO_KEYS = Object.freeze(['scanoSmear', 'scanoLength', 'scanoDisp
  */
 export const OVERLAP_KEYS = Object.freeze(['overlapMode']);
 
+/**
+ * POLES, same class again: no default (absent = off), and a Look that does not declare it clears it, so a Look built on
+ * POLES never leaves its magnets standing under the next one.
+ */
+export const POLES_KEYS = Object.freeze(['poles']);
+
 export const PARAM_SPEC = {
   count: { min: 10, max: 800, int: true },
   jitter: { min: 0, max: 200 },

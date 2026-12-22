@@ -303,7 +303,7 @@ const { MOTION_KEYS } = await import('../../state/rollScope.mjs');
 const { leanDialSteps } = await import('../../curator/director.js');
 const { useStore } = await import('../../state/store.js');
 
-// Static: no machine key table names a shift param.
+// Static: no machine key table names a shift param. (POLES has its own door, outside these tables.)
 for (const key of SHIFT_KEYS) {
   assert.ok(!RANDOMIZABLE_KEYS.includes(key), `dice/randomize table must not contain ${key}`);
   assert.ok(!MORPHABLE_KEYS.includes(key), `morph table must not contain ${key}`);
@@ -331,30 +331,29 @@ for (const key of SHIFT_KEYS) {
     'the Queen steps wetness + evolve only — she cannot crown heroes or pull',
   );
 }
-// Dynamic: the real store's doors run; the hand-set values does not move.
+// Dynamic: the real store's doors run; HEROES and PULL do not move. (POLES may be dealt: state/polesRoll.selfcheck.mjs.)
 {
   const s = () => useStore.getState();
   // The hand writes through the panel path: the rows' own write payloads,
   // landed through the store's validating setter.
-  for (const w of [heroesWrite('mid'), ...attractorWrites('mid'), polesWrite('mid')])
-    s().setLayoutParam(w.key, w.value);
+  for (const w of [heroesWrite('mid'), ...attractorWrites('mid')]) s().setLayoutParam(w.key, w.value);
   const handSet = () => {
     const p = s().layoutParams;
-    return [p.heroes, p.attractorCount, p.attractorRadius, p.poles];
+    return [p.heroes, p.attractorCount, p.attractorRadius];
   };
-  assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R, 2], 'hand writes land');
+  assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R], 'hand writes land');
 
   const undoBefore = (s().historyUndoStack || []).length;
   s().randomizeUnlocked();
-  assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R, 2], 'a dice roll leaves them untouched');
+  assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R], 'a dice roll leaves them untouched');
   assert.ok((s().historyUndoStack || []).length > undoBefore, 'the dice door really ran (an undo step landed)');
   for (let i = 0; i < 2; i++) {
     s().randomizeUnlocked();
-    assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R, 2], 'repeated dice rolls leave them untouched');
+    assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R], 'repeated dice rolls leave them untouched');
   }
   for (let i = 0; i < 3; i++) {
     s().curateUnlocked();
-    assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R, 2], 'a curator pass leaves them untouched');
+    assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R], 'a curator pass leaves them untouched');
   }
   // The governor never writes layoutParams at all — its last-resort cut
   // is a render-only overlay over count/mirror.
@@ -362,7 +361,7 @@ for (const key of SHIFT_KEYS) {
   s().setPerfClampOverride({ count: 12 });
   assert.strictEqual(JSON.stringify(s().layoutParams), docBefore, 'the governor overlay leaves the document untouched');
   s().setPerfClampOverride(null);
-  assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R, 2]);
+  assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R]);
 }
 
 console.log('shiftLayer.selfcheck: all assertions passed');
