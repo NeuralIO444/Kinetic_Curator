@@ -35,18 +35,24 @@ export function phiFilled(ctx) {
 /**
  * PHYLLO: the seed head. A plant that turns a little more or less than the golden angle shows its spiral arms, and their number is always
  * a Fibonacci number. A seed deals 5, 8 or 13 arms and which way they curl; the DIVERGENCE dial turns on from there. The marks grow
- * from the heart to the rim, as florets do.
+ * from the heart to the rim, as florets do. #2931: three presets fix the angle instead: SUNFLOWER is the golden angle itself, with no arm
+ * standing out; PINWHEEL keeps the dealt arms and sweeps them round; SPOKES lets them run straight out.
  */
 const ARMS = [5, 8, 13];
 const CURL = 75; // degrees an arm sweeps from the heart to the rim
+const SWEEP = Object.freeze({ pinwheel: 200, spokes: 0 });
+const dealtArms = (seed, seedOffsets) => ARMS[Math.floor(hashU01(seed, CH.geo, 0x7e0000, seedOffsets) * ARMS.length)];
+/** Which way the arms curl: -1 or 1. The drift (engine/phylloDrift.mjs) starts against it. */
+export const phylloCurl = (seed, seedOffsets) => (hashU01(seed, CH.geo, 0x7e0001, seedOffsets) < 0.5 ? -1 : 1);
 export function phylloArms(ctx) {
   const { i, count, w, h, seed, seedOffsets } = ctx;
-  const arms = ARMS[Math.floor(hashU01(seed, CH.geo, 0x7e0000, seedOffsets) * ARMS.length)];
-  const curl = hashU01(seed, CH.geo, 0x7e0001, seedOffsets) < 0.5 ? -CURL : CURL;
+  const arms = dealtArms(seed, seedOffsets);
+  const curl = phylloCurl(seed, seedOffsets) * (SWEEP[ctx.phylloForm] ?? CURL);
   const golden = 360 / (PHI * PHI);
   const straight = (Math.round((golden * arms) / 360) * 360) / arms; // the turn at which every `arms`-th mark lines up in a spoke
   const dial = Number.isFinite(ctx.phylloDivergence) ? ctx.phylloDivergence : 0;
-  const angle = (i * (straight + curl / count + dial) * Math.PI) / 180;
+  const step = ctx.phylloForm === 'sunflower' ? golden : straight + curl / count;
+  const angle = (i * (step + dial) * Math.PI) / 180;
   const r = Math.sqrt((i + 0.5) / count);
   const reach = Math.min(w, h) * REACH;
   ctx.size = 0.1 + 0.8 * r;

@@ -537,7 +537,7 @@ registerSampler({
 });
 registerSampler({
   id: 'phyllotaxis',
-  reads: ['i', 'count', 'w', 'h', 'rng', 'jitter', 'phylloDivergence'],
+  reads: ['i', 'count', 'w', 'h', 'rng', 'jitter', 'phylloDivergence', 'phylloForm'],
   writes: ['points'],
   costTier: 0,
   fn: phyllotaxis,

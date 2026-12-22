@@ -2033,6 +2033,7 @@ export function createLiveLoop(
     return { target: outTarget, fxFinishChains: toTarget.fxFinishChains || [] };
   }
 
+  let lastPresentedBg = null; // read by the test hook __kcStillState
   let stillRun = null; // { left, done } — set only by the test hook below
 
   // #2486 — the identity of a scene, for the paused present-on-change
@@ -2661,6 +2662,7 @@ export function createLiveLoop(
         }
       }
       lastPresentedSig = sig; // #2486: the canvas now shows this scene
+      lastPresentedBg = bgCss;
       frameCount++;
       // #2703/#2781 — the frame whose own buildFrame STARTED a bake
       // presents with the pre-bake atlas (spine B: new combos do not draw
@@ -2818,6 +2820,12 @@ export function createLiveLoop(
   // mean colours, read through the same readback the loop mirror uses (no screenshot, no rAF wait, so it works under
   // a held clock). The e2e compares two contexts' stages by this; `n` is the presented-frame count.
   if (typeof window !== 'undefined' && window.__KC_EXPOSE_STORE === true) {
+    const restampTransitions = (at) => {
+      for (const moving of [paletteMix, tintWash, tintInject, resolver]) moving.restamp(at);
+    };
+    // #2950 — end the transitions a frame has already seen begin: the next frame shows where they land. A palette or scene
+    // change needs one still first (the frame that notices it), then this, then the still that is read.
+    window.__kcSettle = () => restampTransitions(() => -3600000);
     window.__kcStill = (frames = 30) =>
       new Promise((resolve) => {
         // Headless software GL is slow enough that the FPS watchdog (tripWatchdog) pauses the run flag a few frames after
@@ -2830,10 +2838,36 @@ export function createLiveLoop(
         lastModRms = 0;
         restBreath();
         live.dropAccum(); // no feedback-trail history: the frame is a function of (scene, count)
+        // The slit-scan's ring is the same kind of history: its rows kept showing the scene before. The loop lets go of it too,
+        // or a frozen still would present the picture that was just deleted.
+        live.dropScanography();
+        scanoObj = null;
+        scanoActive = false;
+        // #2950/#2957 — a transition under way (palette dissolve, WASH or INJECT tint, item morph) is stamped on the clock this
+        // rewinds. Left behind, it sat before its own start and held the outgoing picture for as long as stills kept
+        // rewinding. It begins again at 0, so a still stays a function of (scene, count); a settled one stays settled.
+        restampTransitions((startMs) => Math.min(startMs, 0));
         loopTimeMs = 0;
         prevTime = 0;
         stillRun = { left: frames, done: resolve };
       });
+    // #2957 — what a still that went wrong was standing on: a black field on CI has not been seen here, so the suite prints this.
+    window.__kcStillState = () => {
+      const gl = live.getGL();
+      return {
+        loopTimeMs,
+        frameCount,
+        building,
+        baked: !!cells,
+        bakeConsecFails,
+        dissolving: paletteMix.isDissolving(),
+        accum: lastAccumOn,
+        bg: lastPresentedBg,
+        contextDown,
+        contextLost: gl.isContextLost(),
+        glError: gl.getError(),
+      };
+    };
     window.__kcPresentedGrid = (cells = 4) => {
       const f = grabPresentedFrame();
       if (!f || !f.pixels) return null;

@@ -329,6 +329,12 @@ if (!skipped) {
       }
     }
   };
+  // #2950: a chip or a shuffle starts a 2 s MIX, and a sample of a few frames read the outgoing palette's marks. Notice
+  // the change (two frames), end its transitions, then sample what landed.
+  const landChange = async () => {
+    await forceFrames(2, 60000);
+    await readWithin(() => window.__kcSettle(), undefined, 'settle');
+  };
   // Sample a white-mode state: converge until the marks-on-white
   // criterion holds (or the wait above spends its budget and throws).
   const sampleWhite = async (frames, budgetMs) =>
@@ -379,6 +385,7 @@ if (!skipped) {
     await act('topbar.swatch-lock', undefined, 0);
     const sh = await act('topbar.palette-shuffle', 'complementary');
     assert.equal(sh.ok, true, 'palette-shuffle act failed');
+    await landChange();
     const gShuffled = await sampleWhite(16, 90000);
     ok('WHITE + lock S1 + COMPLEMENTARY shuffle: marks still present on white', () => {
       assert.ok(marksOnWhite(gShuffled), `shuffled white grid ${JSON.stringify(gShuffled)} — marks missing on white`);
@@ -425,6 +432,7 @@ if (!skipped) {
     // The lightest catalog palette: smoke's greys on white.
     const chip2 = await act('topbar.palette-chip', undefined, 'smoke');
     assert.equal(chip2.ok, true, 'palette-chip smoke act failed');
+    await landChange();
     const gSmoke = await sampleWhite(16, 90000);
     const stSmoke = await state();
     ok('WHITE + smoke (lightest palette): marks still present on white', () => {

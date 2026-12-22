@@ -380,6 +380,24 @@ if (!skipped) {
           return pick;
         });
         console.log(`    load ${idx}: ground state at failure: ${JSON.stringify(why)}`);
+        // #2957: the loop's own state, the picture in 16 cells and the Look it booted into; then the same scene settled. A
+        // report only: it is given 30 s and its own errors are printed, so the verdict below is always the one that lands.
+        const report = async (label, fn) => {
+          const late = new Promise((r) => setTimeout(r, 30000, 'no answer in 30 s'));
+          const seen = await Promise.race([page.evaluate(fn), late]).catch((e) => String(e));
+          console.log(`    load ${idx}: ${label}: ${JSON.stringify(seen)}`);
+        };
+        await report('loop state at failure', () => ({
+          loop: window.__kcStillState(),
+          cells: window.__kcPresentedGrid(4)?.grid.map(Math.round).join(','),
+          look: window.__kcStore.getState().layoutParams,
+        }));
+        await report('the same scene settled', async () => {
+          window.__kcSettle();
+          await window.__kcStill(6);
+          return { loop: window.__kcStillState(), cells: window.__kcPresentedGrid(4)?.grid.map(Math.round).join(',') };
+        });
+        console.log(`    load ${idx}: page errors: ${JSON.stringify(errs)}`);
       }
       assert.ok(
         settledGrid,
