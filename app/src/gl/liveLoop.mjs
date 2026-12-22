@@ -60,7 +60,7 @@ import { takeFrame } from './resolveTap.mjs'; // #2795: the played take frame (t
 import { isRecordingPerformance, performanceFrames } from './performanceCapture.mjs'; // #2795: the recording seat's counters
 import { audioRoutes, effectiveRoutes, metroBreath } from './audioRoutes.mjs'; // #613: shared with the STIMULI matrix
 import { createBandFeed, BAND_KEYS } from './bandFeed.mjs'; // #790 PR3: the 7 meter bands as route inputs
-import { readSourceFeed, mixLevels } from './sourceFeed.mjs'; // #1475: a synthetic source adds to the same feed
+import { readSourceFeed, muteSourceFeed, mixLevels } from './sourceFeed.mjs'; // #1475: a synthetic source adds to the same feed
 import { getStressState } from '../curator/stressLive.js'; // Phase 2 S5: the band reader's latest filtered reading, stamped on the frame input below
 import { poolWithConstructs } from '../engine/constructPool.js'; // #2337: banked constructs' tiles ride the stage pool, drawn from their records
 import { poolWithBirths } from '../engine/kineticBirths.mjs'; // #2037: stage-born children's tiles ride the resolver pool beside the overlay
@@ -784,7 +784,7 @@ export function createLiveLoop(
     // #1475 — her set, when it is playing (null otherwise, and the frame is exactly what it was): it adds to the same
     // feed real audio uses, crossfaded by its own weight, so routes, kinemes and patterns react the same way.
     // #2976 — a test still reads neither her set nor the metro's pulse: both run on wall time, so they carry history into it.
-    const synth = stillRun ? null : readSourceFeed(loopTimeMs);
+    const synth = stillRun ? muteSourceFeed() : readSourceFeed(loopTimeMs);
     const audioOn = audioReal || !!synth;
     const realAudio = {
       rms: audioReal ? s.audioBands?.rms || 0 : 0,

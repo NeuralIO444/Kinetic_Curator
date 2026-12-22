@@ -18,4 +18,7 @@ With the GARDEN pin off, main reads up to 2.6 on the worst channel here (the bou
   instead of within a residue.
 - `gl/resolveTap.mjs`: the `__KC_TEST_GARDEN` hook had no other user and is removed, with its check.
 
+**Not covered.** A still taken while a palette mix, a wash or a wet field is under way still shows it, and the count of
+times CAST was switched on this session still picks the cast. No suite's still measures those as history.
+
 **Proof.** All 5 pairs, and all 5 immediate re-stills, are equal on all 432 channels with GARDEN on.

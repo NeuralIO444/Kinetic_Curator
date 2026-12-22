@@ -29,8 +29,8 @@
 //      defect moved the hero; the fix keeps the same record to the micron). The presented grids are
 //      asserted EQUAL. They were bounded (worst channel 0.40) until #2976: a still carried the breath, the
 //      audio envelopes, her idle set and the metro's pulse in from the session, which turned and swelled the
-//      marks. __kcStill now starts those from rest, so a still is a function of (scene, count) alone and any
-//      difference here is a leak, GARDEN's motion and trail lines included. There is no CAST-off
+//      marks. __kcStill now starts those from rest, so this scene's still is a function of its frame count alone
+//      and any difference here is a leak, GARDEN's motion and trail lines included. There is no CAST-off
 //      pixel control: three CI rounds proved the off-path stage re-deals between stills regardless of this
 //      fix, so pixel stability is not a property the off path has; its invariant is proven at the driver
 //      level in section B. Skipped when no Playwright chromium is available, like the other still suites.
