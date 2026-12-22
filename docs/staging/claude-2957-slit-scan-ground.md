@@ -10,11 +10,15 @@ fails, on any machine, however long it waits. The other failure on that issue, a
 **The fix.** One argument in `liveLoop.mjs`: the ring is fed the frame with its own background. BG TRANSPARENT stays transparent.
 
 **What you will see.** SLIT SCAN on a light palette is light: `docs/review/2957/slit-scan-before-after.png` (BONE DUST, same scene). On dark palettes
-the near-black background now has the palette's own tint. Rows smear as before, since the background is the same in every remembered frame.
+the black background now has the palette's own tint. Rows smear as before. A background that
+is itself changing (a palette MIX, a WASH) now travels down the rows with the marks.
+
+**With FILM on**, very dark backgrounds lose their tint: the ring holds 8 bits a channel, and FILM's light is linear, so `v01d` reads 19,19,19 where the plain
+stage reads 15,15,21. FILM is off by default. A deeper ring would fix it at twice the memory, so it is left as it is.
 
 **Old takes.** No take or link changes its data. A replay of a take made with SLIT SCAN shows the background too.
 
 **Check.** `scanoGround.selfcheck.mjs` runs the built app: with SLIT SCAN on, the background is what it is with it off, under the palette, on WHITE and on
-nothing. With the old argument put back it fails on the first ground.
+nothing. With the old argument put back it fails, at the source check and at the first ground.
 
 **Choice for Matt.** This changes how a Look appears, so it waits for a yes.
