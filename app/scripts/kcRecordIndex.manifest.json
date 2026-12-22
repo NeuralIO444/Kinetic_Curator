@@ -1282,7 +1282,8 @@
           "app/src/state/recipes.selfcheck.mjs",
           "app/src/state/recipeUrls.selfcheck.mjs",
           "app/src/state/recipeUrls.v3.selfcheck.mjs",
-          "app/src/state/recipeStack.selfcheck.mjs"
+          "app/src/state/recipeStack.selfcheck.mjs",
+          "app/src/state/filmToggle.selfcheck.mjs"
         ],
         "appearsIn": [
           "app/src/panels/pipeline/RecipeRow.jsx",
