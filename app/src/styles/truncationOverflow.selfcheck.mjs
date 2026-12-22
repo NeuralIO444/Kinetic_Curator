@@ -336,6 +336,9 @@ if (!skipped) {
   // read the slot's + row's tooltips.
   await page.evaluate(() => window.__KC_UI__.act('directors.favorite'));
   await page.waitForFunction(() => (window.__kcStore.getState().keeps || []).length > 0, null, { timeout: WAIT_MS });
+  // The button stands down until the shelf holds a keep, so it mounts a render after the store has one: on a busy box the
+  // click could land before it, on nothing, and the slot never came.
+  await page.waitForFunction(() => !!document.querySelector('.shelf-fill-btn'), null, { timeout: WAIT_MS });
   await page.evaluate(() => document.querySelector('.shelf-fill-btn')?.click());
   await page.waitForFunction(() => !!document.querySelector('.shelf-slot:not(.ghost)'), null, { timeout: WAIT_MS });
   // The collection rows render in the shelf's expanded size.
