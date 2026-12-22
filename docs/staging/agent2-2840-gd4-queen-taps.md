@@ -23,43 +23,56 @@
   - `speedScale` is now `min(1, speedHeadroom(…))`: same values.
 - The swell takes only the speed headroom left, counting the speed the envelope itself adds. "The phase ripples outward" is built as the **swell's** arrival time growing with distance from the leader; the oscillator's own phase is not moved.
 
-## Hook (needs Matt's grant)
+## Hook (granted by Matt, 2026-12-21: GD4–GD8 per slice; wired in this branch)
 
 `gl/liveResolve.mjs` (six insertions):
 
 1. After the `applyGarden` import:
+
 ```js
-import { createGardenTapper, TAP_GARDEN_LAW } from '../engine/gardenTap.mjs'; // GARDEN GD4 (#2840)
+import { createGardenTapper, TAP_GARDEN_LAW } from "../engine/gardenTap.mjs"; // GARDEN GD4 (#2840)
 ```
+
 2. After `registerSpawnState(spawnState);`, before `function resolveLayers`:
+
 ```js
-  const gardenTapper = createGardenTapper(); // GARDEN GD4: the QUEEN's taps, owned by this resolver
+const gardenTapper = createGardenTapper(); // GARDEN GD4: the QUEEN's taps, owned by this resolver
 ```
+
 3. In `resolveLayers`, after `let gardenStyleOf = null;`:
+
 ```js
-    const gardenTaps =
-      gardenBeats !== null && frameGarden >= TAP_GARDEN_LAW
-        ? gardenTapper.frame(input.frameClock, input.beatDrive)
-        : null; // GARDEN GD4
+const gardenTaps =
+  gardenBeats !== null && frameGarden >= TAP_GARDEN_LAW
+    ? gardenTapper.frame(input.frameClock, input.beatDrive)
+    : null; // GARDEN GD4
 ```
+
 4. In the `applyGarden(items, { … })` call, after `law: frameLaw,`:
+
 ```js
           taps: gardenTaps,
           layerKey: layer.id,
 ```
+
 5. In `snapshotState`, after `const patternDisturbanceSnap = …`, then in the returned object before `spawn:`:
+
 ```js
     const gardenTapSnap = gardenTapper.snapshotState(); // GARDEN GD4
       ...(gardenTapSnap ? { gardenTaps: gardenTapSnap } : {}), // OPTIONAL key: absent until a tap clock runs
 ```
+
 6. In `restoreState`, after `patternDisturbance.restore(snap.patternDisturbance);`:
+
 ```js
-    gardenTapper.restoreState(snap.gardenTaps); // GARDEN GD4 — absent = a fresh tap clock
+gardenTapper.restoreState(snap.gardenTaps); // GARDEN GD4 — absent = a fresh tap clock
 ```
 
-**Same commit, not one-writer:** in `engine/garden.js` set `GARDEN_LAW_VERSION = 2` and `LIVE_GARDEN_LAW = 2`, and update the live-law pin in `engine/garden.selfcheck.mjs` F. A take stamped `garden: 1` (GD1, no taps) then replays without them. The bump must not land without the hook.
+**Law.** Garden laws go in landing order (2026-12-21): GD2 = 2, GD3 = 3, so GD4 is `garden: 4`. `TAP_GARDEN_LAW` is 4, and `GARDEN_LAW_VERSION` and `LIVE_GARDEN_LAW` are 4. GD1–GD3 takes replay without taps. Wired onto GD3: the swell also reaches the law-2+ oscillator path (`gardenMarkPose`, through the shared `oscillatorAmp`). `gardenTap.selfcheck` adds a live check: through the resolver, garden 4 taps and garden 3 never does.
 
 ## Proof
+
+Wired on GD3 (2026-12-21): 203 / 203 related suites pass locally, plus the resolver check in `gardenTap.selfcheck` (8 checks).
 
 - `engine/gardenTap.selfcheck.mjs`, 7 checks: A accent clock (the WV3 API), B envelope, C rotation and leader, D ripple, E no-tap parity, F no jump and speed ceilings, G determinism, mid-ring restore and sticky tap.
 - Related suites: 44 / 44 (every manifest selfcheck mentioning garden, motionCore, motionLaw or the new modules, plus selfcheckManifest). ESLint and prettier clean.
