@@ -139,8 +139,8 @@ export const poissonBreathing = (ctx) => deal(ctx, setFor(ctx, 'pois', breathing
  * NOISE: the grid as a net. The marks stand close along a few threads that run both across and down, so the warp (placement.js) shows as
  * a net pulled out of shape. The threads start and end past the stage, so the warp leaves no bare edge.
  */
-const MESH = 46; // marks for each thread that runs across
-const OVERSCAN = 0.08;
+const MESH = 52; // marks for each thread that runs across
+const OVERSCAN = 0.05;
 export function noiseNet(ctx) {
   const { i, count, w, h, rng, jitter } = ctx;
   const across = Math.max(1, Math.round(Math.sqrt(count / MESH) * Math.sqrt(h / w) * 2.2));
@@ -155,7 +155,7 @@ export function noiseNet(ctx) {
   const at = (line + 0.5) / lines;
   const x = (flat ? along : at) * w + (rng() - 0.5) * jitter * SHAPE_JITTER;
   const y = (flat ? at : along) * h + (rng() - 0.5) * jitter * SHAPE_JITTER;
-  ctx.size = 0.3; // one size, so the net shows
+  ctx.size = 0.55; // one size, big enough for the threads to close
   if (writeSampleColumns(ctx, x, y, at)) return undefined;
   return { x, y, t: at };
 }

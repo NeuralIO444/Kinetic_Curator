@@ -58,10 +58,32 @@ for (const [canvasW, canvasH] of [
 ok('PHI: the spiral fills the stage, corners too, wide or tall, and nothing is cut off');
 
 const phi = place('fibonacci', 7);
-assert.deepEqual(place('phyllotaxis', 7, 1, { phylloDivergence: 0 }), phi, 'PHYLLO at 0 is PHI');
 assert.deepEqual(place('fibonacci', 7, 1, { phylloDivergence: 5 }), phi, 'PHI ignores the PHYLLO dial');
-assert.notDeepEqual(place('phyllotaxis', 7, 1, { phylloDivergence: 5 }), phi, 'the dial still turns PHYLLO');
-ok('PHYLLO shares the stage, and at divergence 0 it is PHI exactly');
+const dealt = new Set();
+for (let seed = 1; seed <= 40; seed++) {
+  const head = place('phyllotaxis', seed);
+  const arms = new Set(head.map((p) => p.t.toFixed(4))).size;
+  dealt.add(arms);
+  // One arm runs from the heart to the rim, and each of its marks is nearer to the next one than to any other arm.
+  const arm = head.slice(120).filter((p) => p.t === head[120].t);
+  const others = head.slice(120).filter((p) => p.t !== head[120].t);
+  for (let k = 1; k < arm.length; k++) {
+    const next = Math.hypot(arm[k].x - arm[k - 1].x, arm[k].y - arm[k - 1].y);
+    const other = Math.min(...others.map((q) => Math.hypot(arm[k].x - q.x, arm[k].y - q.y)));
+    assert.ok(next < other, `PHYLLO seed ${seed}: the arm is broken`);
+  }
+}
+assert.deepEqual(
+  [...dealt].sort((a, b) => a - b),
+  [5, 8, 13],
+  'a seed deals a Fibonacci number of arms',
+);
+assert.notDeepEqual(
+  place('phyllotaxis', 7, 1, { phylloDivergence: 5 }),
+  place('phyllotaxis', 7),
+  'the dial still turns PHYLLO',
+);
+ok('PHYLLO is a seed head with 5, 8 or 13 clear arms, and PHI is not');
 
 const garden = { lsysDepth: 4, lsysAngle: 25 };
 for (const seed of SEEDS) {

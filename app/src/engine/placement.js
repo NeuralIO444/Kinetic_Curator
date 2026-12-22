@@ -84,7 +84,7 @@ const Y_SCALE_INDEX_BASE = 0x4000000;
 
 // #2930 — NOISE under layout law 1: swirl length and reach against the dials. SWIRL_REACH is a share of the shorter side.
 const SWIRL_FREQ = 0.32;
-const SWIRL_REACH = 0.24;
+const SWIRL_REACH = 0.18;
 const SWIRL_GAIN = 1.5;
 
 /** Casting C3 — usable keep-out circles as a flat [x, y, r², …] array, or null when none stand. */
