@@ -36,28 +36,28 @@ const take = (opts) => {
   return r.finish();
 };
 
-ok('A live: the stage runs clock law v4', () => {
-  assert.equal(LIVE_CLOCK_LAW, 4);
+ok('A live: the stage runs clock law v5', () => {
+  assert.equal(LIVE_CLOCK_LAW, 5);
   const r = createFrameClock().tick({ loopTimeMs: 500, bpm: 120, kinemeRate: 1 });
-  assert.equal(r.law, 4);
+  assert.equal(r.law, 5);
   assert.equal(typeof r.motionBeats, 'number');
 });
 
 ok('B stamps: takes and projects name v2; v1 / v0 takes and unstamped projects still load; newer laws refused', () => {
   const now = take();
-  assert.equal(now.clockLaw, 4, 'a take recorded now names its clocks');
+  assert.equal(now.clockLaw, 5, 'a take recorded now names its clocks');
   assert.doesNotThrow(() => checkPerformance(take({ clockLaw: 1 })), 'a v1 take still loads');
   assert.doesNotThrow(() => checkPerformance(now));
   const old = take({ clockLaw: 0 });
   assert.ok(!('clockLaw' in old), 'a v0 take carries no key');
   assert.doesNotThrow(() => checkPerformance(old));
-  assert.throws(() => checkPerformance({ ...now, clockLaw: 5 }), /not a stampable clock law/);
+  assert.throws(() => checkPerformance({ ...now, clockLaw: 6 }), /not a stampable clock law/);
   const proj = JSON.parse(JSON.stringify(serializeProject({ seed: 1, layoutParams: {}, paletteId: 'bone' })));
-  assert.equal(proj.clockLaw, 4, 'a project notes the clocks it was written under');
+  assert.equal(proj.clockLaw, 5, 'a project notes the clocks it was written under');
   assert.equal(parseProject(proj).ok, true);
   const { clockLaw: _c, ...unstamped } = proj;
   assert.equal(parseProject(unstamped).ok, true, 'an unstamped project loads (live play runs the current law)');
-  const refused = parseProject({ ...proj, clockLaw: 5 });
+  const refused = parseProject({ ...proj, clockLaw: 6 });
   assert.equal(refused.ok, false);
   assert.match(refused.error, /not a stampable clock law/);
 });
@@ -73,7 +73,7 @@ ok('C playback: a take plays on its own clocks; stop hands back the live law', (
   assert.equal(overlayScene(base).clockLaw, 1, 'a v1 take: v1');
   stopPlayback();
   startPlayback(take());
-  assert.equal(overlayScene(base).clockLaw, 4, 'a take recorded now: the live law');
+  assert.equal(overlayScene(base).clockLaw, 5, 'a take recorded now: the live law');
   stopPlayback();
   assert.equal(overlayScene(base).clockLaw, undefined);
 });

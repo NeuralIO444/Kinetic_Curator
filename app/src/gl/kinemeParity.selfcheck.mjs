@@ -10,6 +10,9 @@
 // radians(rot + kDeg) and a pre-summed rotation), and a WRONG pose — the CPU pose a quarter period off — must differ
 // far more, so a near match means something. The kinds a case covers must be every kind in KINEME_KINDS: a new kind
 // without a CPU reference and a parity case fails here.
+//
+// Beat clock BC7 (#2819): the same cases again with `kinemeOrigins` (clock law 5, the phases worked out in double on the CPU),
+// at the same times and a week later. A week in, the picture must still be the CPU reference's; the raw float32 clock's is not.
 import assert from 'node:assert/strict';
 import { KINEME_KINDS } from '../data/kinemes.js';
 import {
@@ -156,6 +159,9 @@ if (!skipped) {
     return d;
   };
   const rows = [];
+  const WEEK_S = 7 * 86400;
+  const week = [];
+  const stacks = [];
   try {
     const rest = await px(base());
     for (const [name, k, phase, times, extra = {}] of CASES) {
@@ -176,8 +182,44 @@ if (!skipped) {
           fromRest: moved(g, rest),
           pose,
         });
+        // BC7: a whole number of cycles later, about a week in (a one-shot: its trigger is that much later too)
+        const later = Math.round(WEEK_S / per) * per;
+        const far = extra.trig ? { ...extra, trig: extra.trig.map((v) => (v > -1e29 ? v + later : v)) } : extra;
+        const soon = await px({ ...gpu(k, t, phase, extra), kinemeOrigins: true });
+        const origins = await px({ ...gpu(k, t + later, phase, far), kinemeOrigins: true });
+        const raw = await px(gpu(k, t + later, phase, far));
+        week.push({ name, t, soon: moved(soon, c), diff: moved(origins, c), raw: moved(raw, c) });
       }
     }
+    // BC7: a stack's second member has its own origin (row 2's second number)
+    for (const [kind, amp] of [
+      ['spin', -1],
+      ['pulse', 0.25],
+      ['scatter', 0.8],
+      ['orbit', 0.2],
+    ]) {
+      const c = gpu({ kind: 'osc', period: 2, amp: 25 }, 0.9, 0.2, kind === 'scatter' ? { brk: BRK } : {});
+      c.kinemes[0].b = { kind: KINEME_KINDS[kind], period: 1.7, amp };
+      const single = { ...c, kinemes: [{ ...c.kinemes[0], b: undefined }] };
+      const plain = await px(c);
+      stacks.push({
+        kind,
+        diff: moved(plain, await px({ ...c, kinemeOrigins: true })),
+        moves: moved(plain, await px(single)),
+      });
+    }
+    ok('BC7: phases from the CPU paint the reference picture, now and a week in; the raw clock drifts', () => {
+      for (const r of week) {
+        assert.ok(r.soon <= 16, `${r.name} @ ${r.t}: ${r.soon} texels off with CPU phases`);
+        assert.ok(r.diff <= 16, `${r.name} @ ${r.t} + a week: ${r.diff} texels off with CPU phases`);
+      }
+      console.log(`  a week in, raw clock: ${week.map((r) => `${r.name} ${r.raw}`).join(', ')} texels off`);
+      assert.ok(week.filter((r) => r.raw > 16).length >= 3, 'the raw float32 clock is off a week in');
+      for (const s of stacks) {
+        assert.ok(s.diff <= 16, `second member ${s.kind}: ${s.diff} texels`);
+        assert.ok(s.moves > 100, `second member ${s.kind} moves the mark (${s.moves})`);
+      }
+    });
     for (const r of rows)
       console.log(
         `  ${r.name} amp ${r.amp} t ${r.t}: gpu vs cpu ${r.diff} texels, vs a wrong pose ${r.wrong}, vs rest ${r.fromRest}`,

@@ -34,7 +34,7 @@ ok('the cap is 256 and the shader reads the table texture, never a uniform array
 ok('the renderer uploads one RGBA32F 256 x 2 texture on its own unit, only when the table changes', () => {
   const src = readFileSync(path.join(HERE, 'renderer.mjs'), 'utf8');
   assert.ok(
-    src.includes('gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, KINEME_TABLE_MAX, 2, 0, gl.RGBA, gl.FLOAT, kinemeTab);'),
+    src.includes('gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, KINEME_TABLE_MAX, 3, 0, gl.RGBA, gl.FLOAT, kinemeTab);'),
   );
   assert.ok(src.includes('const KINEME_UNIT = 6;'));
   assert.ok(src.includes("gl.uniform1i(U(quadProg, 'u_kinemeTab'), KINEME_UNIT);"));

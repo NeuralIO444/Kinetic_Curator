@@ -64,7 +64,7 @@ import {
   spinVariant,
   BEND_KINEME_ID,
 } from '../data/kinemes.js';
-import { LIVE_CLOCK_LAW, usesNotePeriods } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
+import { KINEME_PHASE_LAW, LIVE_CLOCK_LAW, usesNotePeriods } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
 import { stripFramesFor } from '../data/cellKinemes.js';
 import {
   regionsForAsset,
@@ -1166,7 +1166,13 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
       table.some((k) => k.kind === KINEME_KINDS.assemble)
         ? { kinemeBreak: [kb[0], kb[1]] }
         : {};
-    return { kinemes: table, kinemeTime: Number.isFinite(t) ? t : 0, ...breakKey, ...regionAnim };
+    return {
+      kinemes: table,
+      kinemeTime: Number.isFinite(t) ? t : 0,
+      ...(clockLaw >= KINEME_PHASE_LAW ? { kinemeOrigins: true } : {}), // Beat clock BC7 (#2819): the renderer sends phases, not seconds
+      ...breakKey,
+      ...regionAnim,
+    };
   })();
 
   const scene = {

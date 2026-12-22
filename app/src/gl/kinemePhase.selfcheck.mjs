@@ -10,8 +10,23 @@
 //   E short      for a short run (t < 1 h) the double phase equals the plain float phase to within 1e-12, so the
 //                primitive agrees with today's maths wherever today's maths is precise.
 //   F guards     non-finite time, non-positive period and a negative time return a phase in [0, 1) and never NaN.
+//   G gpu wiring  row 2 of the kineme table, the ROTATE marks' phases and the assemble stamps, through the real packer.
+//   H contract    `kinemeOrigins` rides under clock law 5 only.
 import assert from 'node:assert/strict';
-import { slotPhase, gpuSlotPhase, naiveGpuSlotPhase, phaseDistance } from './kinemePhase.mjs';
+import {
+  slotPhase,
+  gpuSlotPhase,
+  naiveGpuSlotPhase,
+  phaseDistance,
+  hasSpinSlot,
+  kinemeOriginRow,
+  packSpinDefs,
+  relativeBreak,
+  SPIN_OFFSETS,
+} from './kinemePhase.mjs';
+import { INSTANCE_STRIDE, packInstanceData } from './renderer.mjs';
+import { buildSceneContract } from './sceneContract.js';
+import { KINEME_KINDS } from '../data/kinemes.js';
 
 let n = 0;
 const ok = (name, fn) => {
@@ -111,6 +126,88 @@ ok('F: guards — non-finite time, non-positive period and negative time stay a 
   }
   assert.equal(slotPhase(NaN, 1), 0);
   assert.equal(slotPhase(5, 0), 0);
+});
+
+ok('G GPU numbers: row 2 per slot, the spin phase per ROTATE mark, the assemble stamps from now', () => {
+  const t = 7 * 86400 + 0.31;
+  const table = [
+    { kind: KINEME_KINDS.osc, period: 0.5, amp: 9, b: { kind: KINEME_KINDS.spin, period: 0.125, amp: 0 } },
+    { kind: KINEME_KINDS.rotateSpin, period: 1, amp: 0 },
+    { kind: KINEME_KINDS.bob, period: 0, amp: 3 },
+  ];
+  const row = kinemeOriginRow(table, t, new Float32Array(12));
+  assert.equal(row[0], gpuSlotPhase(t, 0.5));
+  assert.equal(row[1], gpuSlotPhase(t, 0.125));
+  assert.deepEqual([row[2], row[6], row[10]], [0, 1, 0], 'only the ROTATE slot reads a_def.w');
+  assert.equal(row[8], gpuSlotPhase(t, 1e-3), 'the shader floor');
+  assert.equal(hasSpinSlot(table), true);
+  assert.equal(hasSpinSlot(table.slice(0, 1)), false);
+  assert.equal(hasSpinSlot(null), false);
+  const [out, back] = relativeBreak([t - 0.05, t + 0.25], t);
+  assert.ok(Math.abs(out + 0.05) < 1e-9 && Math.abs(back - 0.25) < 1e-9);
+
+  // through the real packer, so the three offsets are the ones it writes
+  const inst = {
+    asset: 'a',
+    x: 1,
+    y: 2,
+    scaleX: 1,
+    scaleY: 1,
+    rotation: 0,
+    opacity: 1,
+    tint: '#000000',
+    accent: '#000000',
+  };
+  const cells = { a: { u0: 0, v0: 0, u1: 1, v1: 1 } };
+  const data = packInstanceData(
+    [
+      { ...inst, deform: [0.5, 0.25, 0.125], kineme: 2, kinemePhase: -1.75 },
+      { ...inst, kineme: 1, kinemePhase: 0.4 },
+      { ...inst },
+    ],
+    cells,
+  );
+  assert.equal(data.length, 3 * INSTANCE_STRIDE);
+  assert.equal(data[SPIN_OFFSETS.slot], 2);
+  const defs = new Float32Array(12);
+  assert.equal(packSpinDefs(data, INSTANCE_STRIDE, table, t, defs), 3);
+  assert.deepEqual([...defs.subarray(0, 4)], [0.5, 0.25, 0.125, gpuSlotPhase(t, 1.75)]);
+  assert.deepEqual([...defs.subarray(4)], [0, 0, 0, 0, 0, 0, 0, 0]);
+});
+
+ok('H the contract asks for them under law 5 only, and only when something moves', () => {
+  const build = (doc) =>
+    buildSceneContract({
+      doc: { seed: 1, kinemeTime: 1.5, ...doc },
+      resolvedLayers: [
+        {
+          id: 'A',
+          isFx: false,
+          items: [
+            {
+              assetId: 'dot',
+              x: 9,
+              y: 9,
+              scale: 1,
+              rotation: 0,
+              color: '#203040',
+              accent: '#203040',
+              alpha: 100,
+              key: 'a',
+              seedOffset: 0,
+            },
+          ],
+        },
+      ],
+    });
+  const moving = { assetKineme: { dot: 'spin' } };
+  const old = build({ ...moving, clockLaw: 4 });
+  assert.ok(old.kinemes?.length === 1 && !('kinemeOrigins' in old), 'older laws: the key is absent');
+  const now = build(moving);
+  assert.equal(now.kinemeOrigins, true);
+  const { kinemeOrigins: _, ...rest } = now;
+  assert.deepEqual(rest, old, 'and it is the only difference');
+  assert.ok(!('kinemeOrigins' in build({})), 'a still scene: absent');
 });
 
 console.log(`kinemePhase.selfcheck: ${n} checks passed`);

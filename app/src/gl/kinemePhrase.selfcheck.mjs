@@ -763,7 +763,7 @@ ok(
       'else if (kindB == 6) {',
       'else if (kindB == 7) {',
       // the lines every earlier kind was pinned on
-      'float ph = fract(u_kinemeTime / per + a_inst4.w);',
+      'float ph = fract(u_kinemeTime / per + a_inst4.w + ko.x);',
       'else if (kind == 5) kOff = vec2(0.0, km.z * wav);',
       'kOff = a_brk * (km.z * es);',
       'else if (kindB == 5) kOff += vec2(0.0, kb.z * wavB);',

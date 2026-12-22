@@ -105,7 +105,7 @@ ok('the curve: out and back over the window, a hold for the rest, the peak amp x
 ok('the shader carries the same constants (kind 6, window, ripple, a_brk at location 15)', () => {
   assert.ok(/layout\(location=15\) in vec2 a_brk;/.test(QUAD_VS));
   assert.ok(QUAD_VS.includes('else if (kind == 6) {'));
-  assert.ok(QUAD_VS.includes(`a_inst4.w * ${SCATTER_RIPPLE});`), 'ripple literal');
+  assert.ok(QUAD_VS.includes(`a_inst4.w * ${SCATTER_RIPPLE} + ko.x);`), 'ripple literal');
   assert.ok(QUAD_VS.includes(`us < ${SCATTER_WINDOW} ?`), 'window literal');
   assert.ok(QUAD_VS.includes(`cos(6.28318530718 * us / ${SCATTER_WINDOW})`), 'window in the cosine');
   assert.ok(QUAD_VS.includes('kOff = a_brk * (km.z * es);'));

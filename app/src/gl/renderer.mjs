@@ -99,6 +99,7 @@ import {
   snapshot as uploadMeterSnapshot,
   reset as uploadMeterReset,
 } from './uploadMeter.mjs';
+import { hasSpinSlot, kinemeOriginRow, packSpinDefs, relativeBreak } from './kinemePhase.mjs'; // Beat clock BC7 (#2819)
 import { createStreamSlot, invalidateSlot, planStreams, DYN_FLOATS, STATIC_FLOATS } from './instanceStreams.mjs'; // #2183 WS4
 
 // #533 PR1 — upload-byte meter (measure-only). renderer.mjs is the only file
@@ -1570,13 +1571,31 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   let cellShed = false; // #1431: contract.cellShed — strip assets park on cell 0
   let noteCells = false; // Beat clock BC3 (#2815): contract.noteCells — strips step on note-value periods
   let regionAnim = null; // #1433: contract.regionAnim — region playback state (null = pre-R2 path)
-  // #2821 — the kineme table: KINEME_TABLE_MAX slots x 2 rows of RGBA32F, on its own texture unit (shaders.mjs QUAD_VS).
+  // #2821 — the kineme table: KINEME_TABLE_MAX slots x 3 rows of RGBA32F, on its own texture unit (shaders.mjs QUAD_VS).
   // Row 0 = (kind, period, amp, f #2118), row 1 = #2117's stack member (kind, period, amp, 0); untouched slots stay 0.
   // One texture serves every quad variant (texture data is not per program), uploaded only when the frame's table
   // changes — a still scene, or one whose table holds, uploads nothing.
   const KINEME_UNIT = 6; // clear of the atlas (0), the composite's 0..2, the spectrum (3) and the field body (4, 5)
-  const kinemeTab = new Float32Array(KINEME_TABLE_MAX * 2 * 4);
-  const kinemeTabSent = new Float32Array(KINEME_TABLE_MAX * 2 * 4);
+  const kinemeTab = new Float32Array(KINEME_TABLE_MAX * 3 * 4);
+  const kinemeTabSent = new Float32Array(KINEME_TABLE_MAX * 3 * 4);
+  // Beat clock BC7 (#2819): row 2 = the slots' phase origins under clock law 5 (contract.kinemeOrigins), else zeros. It moves
+  // every frame, so it is sent on its own, only as wide as the table; ROTATE marks' phases go up in their own small buffer.
+  const originRow = new Float32Array(KINEME_TABLE_MAX * 4);
+  let originSlots = 0; // how many slots of row 2 may hold a phase on the GPU
+  let kinemeOrigins = false;
+  const spinVbo = gl.createBuffer();
+  let spinDefs = new Float32Array(0);
+  function uploadKinemeOrigins() {
+    const table = kinemeOrigins && kinemeTable ? kinemeTable.slice(0, KINEME_TABLE_MAX) : [];
+    const n = Math.max(table.length, originSlots);
+    if (!n) return;
+    originRow.fill(0);
+    kinemeOriginRow(table, kinemeTime, originRow);
+    gl.activeTexture(gl.TEXTURE0 + KINEME_UNIT);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 2, n, 1, gl.RGBA, gl.FLOAT, originRow.subarray(0, n * 4));
+    gl.activeTexture(gl.TEXTURE0);
+    originSlots = table.length;
+  }
   let kinemeTex = null;
   let kinemeTabFresh = false; // the texture holds kinemeTabSent
   function uploadKinemeTable(table) {
@@ -1610,7 +1629,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.activeTexture(gl.TEXTURE0 + KINEME_UNIT);
     gl.bindTexture(gl.TEXTURE_2D, kinemeTex);
     if (!same) {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, KINEME_TABLE_MAX, 2, 0, gl.RGBA, gl.FLOAT, kinemeTab);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, KINEME_TABLE_MAX, 3, 0, gl.RGBA, gl.FLOAT, kinemeTab);
       kinemeTabSent.set(kinemeTab);
       kinemeTabFresh = true;
     }
@@ -1998,13 +2017,15 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(quadProg, 'u_pool'), sun ? sun.pool || 0 : 0);
     // #781 KINEME / #2821: the table texture (kind, period, amp, fade; stack row) per slot; untouched slots stay 0.
     uploadKinemeTable(kinemeTable);
+    uploadKinemeOrigins();
     gl.uniform1i(U(quadProg, 'u_kinemeTab'), KINEME_UNIT);
     let lazy = quadLazyWritten.get(quadProg);
     if (!lazy) quadLazyWritten.set(quadProg, (lazy = { brk: false }));
-    gl.uniform1f(U(quadProg, 'u_kinemeTime'), kinemeTime);
+    gl.uniform1f(U(quadProg, 'u_kinemeTime'), kinemeOrigins ? 0 : kinemeTime);
     // #2116: the assemble trigger uploads only while one is live (and once more to disarm), so a scene with none writes nothing.
     if (kinemeBreak || lazy.brk) {
-      if (kinemeBreak) gl.uniform3f(U(quadProg, 'u_break'), kinemeBreak[0], kinemeBreak[1], 1);
+      const kb = kinemeBreak && kinemeOrigins ? relativeBreak(kinemeBreak, kinemeTime) : kinemeBreak;
+      if (kb) gl.uniform3f(U(quadProg, 'u_break'), kb[0], kb[1], 1);
       else gl.uniform3f(U(quadProg, 'u_break'), 0, 0, 0);
       lazy.brk = !!kinemeBreak;
     }
@@ -2087,6 +2108,15 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       gl.enableVertexAttribArray(15);
       gl.vertexAttribPointer(15, 2, gl.FLOAT, false, INSTANCE_STRIDE * 4, 196);
       gl.vertexAttribDivisor(15, 1);
+    }
+    if (kinemeOrigins && hasSpinSlot(kinemeTable)) {
+      // BC7: a_def with the mark's spin phase in its spare fourth float (all sixteen attributes are taken)
+      const n = data.length / INSTANCE_STRIDE;
+      if (spinDefs.length < n * 4) spinDefs = new Float32Array(n * 8);
+      packSpinDefs(data, INSTANCE_STRIDE, kinemeTable, kinemeTime, spinDefs);
+      gl.bindBuffer(gl.ARRAY_BUFFER, spinVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, spinDefs.subarray(0, n * 4), gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(7, 4, gl.FLOAT, false, 0, 0);
     }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -2492,6 +2522,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     kinemeTable = contract.kinemes || null; // #781
     kinemeTime = contract.kinemeTime || 0;
     kinemeBreak = contract.kinemeBreak || null;
+    kinemeOrigins = !!contract.kinemeOrigins; // Beat clock BC7 (#2819)
     // #2104 step 4 — the contract's world (door-clean by construction): its boil grid and
     // its finish grain ride the frame. No world on the contract → both 0 → every consumer
     // below runs its pre-world path.
@@ -2916,6 +2947,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.deleteBuffer(fullVbo);
     gl.deleteBuffer(cornerVbo);
     gl.deleteBuffer(instVbo);
+    gl.deleteBuffer(spinVbo);
     for (const sl of streamSlots)
       if (sl) {
         gl.deleteBuffer(sl.dynVbo);

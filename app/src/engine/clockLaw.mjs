@@ -11,11 +11,11 @@
  *  the kineme library periods snapped to note values (BC3 #2815); 3 = v2 with tempo authority (BC4 #2816): a tap
  *  bends the beat into phase over one beat and the QUEEN's tempo glides (gl/tempoAuthority.mjs); 4 = v3 with the CULTURE
  *  dish on the loop clock (BC6 #2818): its inputs ride the resolver input (engine/cultureClock.mjs); 5 = v4 with kineme
- *  phase origins in double on the CPU (BC7 #2819, gl/kinemePhase.mjs): KNOWN, not LIVE, until the GPU reads them. */
+ *  phase origins in double on the CPU (BC7 #2819, gl/kinemePhase.mjs), so a stage that runs for days does not stutter. */
 export const CLOCK_LAW_VERSION = 5;
 export const CLOCK_LAW_VERSIONS = Object.freeze(Array.from({ length: CLOCK_LAW_VERSION + 1 }, (_, v) => v));
-/** The law the stage runs: 4 since BC6 (#2818). v0 to v3 stay frozen reference paths for their takes (C6). */
-export const LIVE_CLOCK_LAW = 4;
+/** The law the stage runs: 5 since BC7 (#2819). v0 to v4 stay frozen reference paths for their takes (C6). */
+export const LIVE_CLOCK_LAW = 5;
 /** The first law that runs the CULTURE dish on the loop clock (BC6 #2818). */
 export const CULTURE_LOOP_LAW = 4;
 /** The first law whose GPU kinemes read a CPU phase origin instead of the raw float32 seconds (BC7 #2819). */

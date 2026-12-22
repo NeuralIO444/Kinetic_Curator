@@ -351,7 +351,7 @@ const assertSamePhysics = (a, b, label) => {
 // (f) — the render path: the attribute exists, gated, and the packer
 // writes the triple at floats 21–23 (0 for producers without deform).
 {
-  assert.ok(QUAD_VS.includes('layout(location=7) in vec3 a_def;'), 'QUAD_VS declares a_def at location 7');
+  assert.ok(QUAD_VS.includes('layout(location=7) in vec4 a_def;'), 'QUAD_VS declares a_def at location 7');
   assert.ok(QUAD_VS.includes('if (a_def.z > 0.0)'), 'the squash is gated on a non-zero amount');
   const cells = { 'a|#ffffff|#000000': { u0: 0, v0: 0, u1: 0.5, v1: 0.5 } };
   const inst = (over = {}) => ({

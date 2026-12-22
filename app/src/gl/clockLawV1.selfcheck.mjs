@@ -14,7 +14,6 @@
 //   F wiring     the resolver hands motionSec to every CPU driver floor and the gait break-up, and the gait beat to the
 //                gait stage; v0 / no record falls back to driverSec.
 import assert from 'node:assert/strict';
-import { KINEME_PHASE_LAW } from '../engine/clockLaw.mjs';
 import { readFileSync } from 'node:fs';
 import {
   createFrameClock,
@@ -161,17 +160,12 @@ ok('D readers: null under v0 (driverSec stands); one phase for drivers and gaits
 ok('E stamps: v1 on are stampable up to the live law; nothing newer', () => {
   assert.equal(CLOCK_LAW_VERSION, 5);
   assert.deepEqual([...CLOCK_LAW_VERSIONS], [0, 1, 2, 3, 4, 5]);
-  assert.equal(LIVE_CLOCK_LAW, 4, 'v1 live at BC2c (#2814), v2 at BC3 (#2815), v3 at BC4 (#2816), v4 at BC6 (#2818)');
+  assert.equal(LIVE_CLOCK_LAW, 5, 'v1 BC2c (#2814), v2 BC3 (#2815), v3 BC4 (#2816), v4 BC6 (#2818), v5 BC7 (#2819)');
   assert.ok(isClockLawVersion(3) && !isClockLawVersion(CLOCK_LAW_VERSION + 1));
   assert.ok(isStampableClockLaw(1) && !isStampableClockLaw(0));
   assert.deepEqual(clockLawStamp(0), {});
   assert.deepEqual(clockLawStamp(1), { clockLaw: 1 });
   assert.throws(() => clockLawStamp(CLOCK_LAW_VERSION + 1), /not a known clock law/);
-  assert.throws(
-    () => clockLawStamp(KINEME_PHASE_LAW),
-    /not live yet/,
-    'v5 is known, not stampable, until the GPU reads it',
-  );
   assert.equal(checkClockLawStamp(undefined), 0);
   assert.equal(checkClockLawStamp(1), 1);
   for (const bad of [0, CLOCK_LAW_VERSION + 1, '1', null])

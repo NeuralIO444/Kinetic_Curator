@@ -232,7 +232,7 @@ ok('shader: the second member is gated on its kind INSIDE the slot gate; the sin
   for (const frag of ['kDeg += ', 'c *= 1.0 + kb.z * wavB', 'kVis *= ', 'kOff += vec2(0.0, kb.z * wavB)'])
     assert.ok(QUAD_VS.includes(frag), `stack combine: ${frag}`);
   // the shader's phase for B is the mark's own phase (one per mark), with B's own period
-  assert.ok(QUAD_VS.includes('fract(u_kinemeTime / max(kb.y, 1e-3) + a_inst4.w)'));
+  assert.ok(QUAD_VS.includes('fract(u_kinemeTime / max(kb.y, 1e-3) + a_inst4.w + ko.y)'));
 });
 
 // ── Motion Core ───────────────────────────────────────────────────────
