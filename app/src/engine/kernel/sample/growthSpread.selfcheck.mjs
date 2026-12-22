@@ -1,13 +1,13 @@
 // growthSpread.selfcheck.mjs — #2924: under layout law 1, CORAL, BLOOM and BRANCH occupy the stage.
-//   1. the marks cover the stage (law 0 is measured beside it, so the check shows what changed), at every count band
+//   1. one organism spans the stage (law 0 is measured beside it, so the check shows what changed), at every count
 //   2. determinism: a replay from a cold cache, or out of tick order, gives the same places
 //   3. motion: a mark never leaves the stage or jumps; it moves smoothly to one place and stays there
-//   4. the edges and the forks: BLOOM is rough, BRANCH has several roots and forks more than law 0
+//   4. each keeps its own spec (#720, #1197): thin arms, a packed body, a trunk that forks and thins
 //   5. the law is stamped by a press or a deal only: old params keep law 0, and no default key appears
 import assert from 'node:assert/strict';
 import { computeGeometrySoA } from '../../placement.js';
 import { LAW_1_SAMPLERS } from './law1.js';
-import { countBand, growForm, spreadNetwork } from './growthSpread.js';
+import { branchTree, growBloom, growCoral } from './growthSpread.js';
 import {
   DEFAULT_LAYOUT_PARAMS,
   LAW_1_MODES,
@@ -40,20 +40,22 @@ const place = (mode, o = {}) => {
   });
   return Array.from({ length: s.n }, (_, k) => ({ x: s.x[k], y: s.y[k], t: s.t[k] }));
 };
-/** Share of a 8 x 5 board of the stage that holds at least one mark. */
-const coverage = (pts) =>
-  new Set(pts.map((p) => `${Math.floor((p.x / W) * 8)},${Math.floor((p.y / H) * 5)}`)).size / 40;
+/** How much of the stage's width and height the form spans, the smaller of the two. */
+const span = (pts) => {
+  const of = (key, size) => (Math.max(...pts.map((p) => p[key])) - Math.min(...pts.map((p) => p[key]))) / size;
+  return Math.min(of('x', W), of('y', H));
+};
 
 for (const mode of GROWN) {
   for (const seed of [7, 99, 4242]) {
-    const old = coverage(place(mode, { seed, layoutLaw: 0 }));
-    const now = coverage(place(mode, { seed }));
-    assert.ok(old < 0.4, `${mode} law 0 clumps (${old})`);
-    assert.ok(now >= 0.65, `${mode} seed ${seed} covers ${now} of the stage`);
+    const old = span(place(mode, { seed, layoutLaw: 0 }));
+    const now = span(place(mode, { seed, growthTick: 4000 }));
+    assert.ok(now >= 0.6 && now > old * 1.2, `${mode} seed ${seed} spans ${old} before, ${now} now`);
   }
-  for (const count of [100, 800]) assert.ok(coverage(place(mode, { count })) >= 0.6, `${mode} at count ${count}`);
+  for (const count of [40, 800])
+    assert.ok(span(place(mode, { count, growthTick: 9000 })) >= 0.5, `${mode} at ${count}`);
 }
-ok('each mode covers the stage at 100, 240 and 800 marks; law 0 covers less than 40% of it');
+ok('one organism reaches across the stage at 40, 240 and 800 marks, where law 0 sits in the middle');
 
 for (const mode of GROWN) {
   const a = place(mode, { growthTick: 90 });
@@ -86,25 +88,36 @@ for (const mode of ['dla', 'eden']) {
 }
 ok('marks ease to one place and stay there: no jump, no jitter, the colour holds');
 
-const exposed = (cells) => {
-  const at = new Set(cells.map((c) => `${c.gx},${c.gy}`));
-  let open = 0;
-  for (const c of cells) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!at.has(`${c.gx + x},${c.gy + y}`)) open++; // prettier-ignore
-  return open / cells.length;
-};
-const form = (mode) => growForm({ seed: 7, mode, w: W, h: H, band: countBand(800) }).cells;
-assert.ok(form('dla').filter((c) => c.parent < 0).length >= 6 && form('eden').filter((c) => c.parent < 0).length >= 6);
-assert.ok(exposed(form('eden')) > 0.8, `BLOOM edge ${exposed(form('eden')).toFixed(2)}`);
-const net = spreadNetwork({ seed: 7, w: W, h: H, band: 240, influence: 90, kill: 18, branch: 0.25, step: 7 });
-const kids = new Map();
-for (const n of net.nodes) if (n.parent >= 0) kids.set(n.parent, (kids.get(n.parent) || 0) + 1);
-assert.ok(net.nodes.filter((n) => n.parent < 0).length >= 6, 'several roots');
-assert.ok([...kids.values()].filter((k) => k > 1).length >= 12, 'the veins fork');
-assert.ok(net.nodes.length <= 240, 'every node gets a mark');
-ok('several seeds or roots; BLOOM is rough at the edge; BRANCH forks');
+for (const seed of [7, 101, 5150]) {
+  const spec = { seed, w: W, h: H, band: 250 };
+  const away = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  /** The mean number of neighbours within 2.2 cells: a thin arm has few, a packed body has many. */
+  const crowd = (cells) => {
+    const gaps = cells.map((c) => Math.min(...cells.filter((o) => o !== c).map((o) => away(o, c))));
+    const reach = (2.2 * gaps.reduce((a, b) => a + b, 0)) / gaps.length;
+    return cells.reduce((sum, c) => sum + cells.filter((o) => o !== c && away(o, c) < reach).length, 0) / cells.length;
+  };
+  const coral = growCoral(spec);
+  const bloom = growBloom(spec);
+  for (const cells of [coral, bloom]) assert.equal(cells.filter((c) => c.parent < 0).length, 1, 'one seed');
+  assert.ok(crowd(bloom) > crowd(coral) * 1.4, `seed ${seed}: BLOOM ${crowd(bloom)} against CORAL ${crowd(coral)}`);
+
+  const { nodes, done } = branchTree({ ...spec, influence: 90, kill: 18, branch: 0.25, step: 7 });
+  const kids = nodes.map(() => 0);
+  for (const n of nodes) if (n.parent >= 0) kids[n.parent]++;
+  assert.ok(done && nodes.length <= 250 && nodes.filter((n) => n.parent < 0).length === 1, 'one root, a whole tree');
+  assert.ok(kids.filter((k) => k > 1).length >= 10, `seed ${seed}: it forks again and again`);
+  assert.ok(
+    nodes.every((n) => n.parent < 0 || n.size <= nodes[n.parent].size),
+    'a branch never gets thicker outward',
+  );
+  const longest = Math.max(...nodes.filter((n) => n.parent >= 0).map((n) => away(n, nodes[n.parent])));
+  assert.ok(longest < Math.min(W, H) * 0.07, `the marks along a branch stand close: ${longest.toFixed(0)} px`);
+}
+ok('CORAL is thin arms, BLOOM a packed body, BRANCH one trunk that forks and thins');
 
 assert.deepEqual(
-  [...LAW_1_SAMPLERS.keys(), 'noise'].sort(), // NOISE is a warp in placement.js, not a sampler
+  [...LAW_1_SAMPLERS.keys()].sort(),
   [...LAW_1_MODES].sort(),
   'the stamped modes are the ones with a sampler',
 );
