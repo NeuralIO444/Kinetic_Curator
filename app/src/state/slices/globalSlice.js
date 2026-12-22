@@ -75,6 +75,7 @@ import { EMPTY_HAND, toggleMute, toggleSlots } from '../../engine/castHand.js'; 
 import { snapExposureStops } from '../../gl/exposureModel.mjs'; // #1830: the resolve exposure detents
 
 const WEIGHT_CYCLE = ['light', 'medium', 'heavy'];
+import { gardenShedLevelOf } from '../../engine/gardenShed.mjs'; // GARDEN GD8 (#2844)
 
 // #310: GRID/LIST is a remembered preference, not a live toggle. The last
 // choice survives sessions in its own localStorage key.
@@ -900,6 +901,15 @@ export const createGlobalSlice = (set, get) => ({
    * whole when pressure clears (governorCuts' restore table). */
   travelShed: false,
   setTravelShed: (on) => set({ travelShed: !!on }),
+  /** GARDEN GD8 (#2844) — the governor's GARDEN shed: a level 0..GARDEN_SHED_MAX, cumulative in the ruled order (bloom,
+   * weave slot, trails, wakes, water, relax — engine/gardenShed.mjs). A render-only overlay in the travelShed class —
+   * never serialized; liveLoop stamps it on the resolver input, so a take records the shed it ran with. */
+  gardenShedLevel: 0,
+  setGardenShedLevel: (n) => set({ gardenShedLevel: gardenShedLevelOf(n) }),
+  /** GARDEN GD8 — the garden moved a mark on the last resolve (the live loop publishes the transitions). The governor's
+   * sensor for the GARDEN rung: no garden moving, no rung spent. Runtime only, never serialized. */
+  gardenAwake: false,
+  setGardenAwake: (on) => set({ gardenAwake: !!on }),
   /** #1627 S1 — the governor's mark-weather shed: while true, the mote
    * store clears and nothing spawns (engine/markWeather.mjs reads the
    * shed through its frame input). A render-only overlay in the
