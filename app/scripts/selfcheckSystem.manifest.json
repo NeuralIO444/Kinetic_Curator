@@ -6436,7 +6436,7 @@
         "family": "src/panels"
       },
       {
-        "order": 1049,
+        "order": 1050,
         "command": "node src/gl/stillTransitions.selfcheck.mjs",
         "file": "src/gl/stillTransitions.selfcheck.mjs",
         "family": "src/gl"
