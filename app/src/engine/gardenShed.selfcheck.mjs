@@ -9,6 +9,7 @@
 //   G replay    deterministic, and the module reads no clock and no random.
 import assert from 'node:assert/strict';
 import { createLiveResolver } from '../gl/liveResolve.mjs';
+import { withResolveTap } from '../gl/resolveTap.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { nextGovernorCut, shedSummary, GOVERNOR_RESTORE_CUTS, MIN_RENDER_SCALE } from '../hooks/governorCuts.js';
 import { readFileSync } from 'node:fs';
@@ -248,7 +249,7 @@ ok('H governor: GARDEN sheds after travel, before the tier, stepping over the ru
       const c = nextGovernorCut(st);
       if (!c) break;
       kinds.push(c.kind === 'gardenShed' ? `garden:${c.gardenShedLevel}` : c.kind);
-      const { kind, label, ...rest } = c;  
+      const { kind, label, ...rest } = c;
       Object.assign(st, rest);
       if (kind === 'quality') break;
     }
@@ -316,6 +317,14 @@ ok('I resolver: the relax rung eases the swing down by motion beats and back; th
   assert.deepEqual(old.out, run(7, Infinity).out, 'a law-7 take ignores the relax rung');
   assert.ok(relaxed.snap.gardenRelax && relaxed.snap.gardenRelax.p > 0, 'the ramp rides an OPTIONAL snapshot key');
   assert.ok(!('gardenRelax' in full.snap), 'absent at full amplitude');
+  // the live loop reads the sensor through its tapped resolver: the wrapper must carry it, or the rung never wakes
+  const tapped = withResolveTap(() => createLiveResolver({ garden: 8 }));
+  let seen = false;
+  for (let f = 0; f < 60; f++) {
+    tapped.resolveLayers(liveInput(6 + f / 30));
+    seen = seen || tapped.gardenAwake() === true;
+  }
+  assert.ok(seen, 'the loop’s wrapped resolver reports a moving garden');
 });
 
 console.log(`gardenShed.selfcheck: ${n} checks ok`);

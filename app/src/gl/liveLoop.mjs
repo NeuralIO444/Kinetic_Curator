@@ -1410,8 +1410,9 @@ export function createLiveLoop(
     // own output (what the taps hash into the take's checkpoints) is likewise the
     // unmuted frame; only what this loop goes on to present is filtered.
     if (s.typeMuted) resolved = withoutStageType(resolved);
-    if (typeof resolver.gardenAwake === 'function' && resolver.gardenAwake() !== gardenWasAwake) {
-      gardenWasAwake = resolver.gardenAwake(); // GARDEN GD8 (#2844): no garden moving, no rung spent on it
+    const gardenNow = resolver.gardenAwake(); // GARDEN GD8 (#2844): the governor's sensor (no garden moving, no rung spent)
+    if (gardenNow !== gardenWasAwake) {
+      gardenWasAwake = gardenNow;
       s.setGardenAwake?.(gardenWasAwake);
     }
     // #2327 review — the governor's construct collapse rung arms only while constructs are actually dealt as pieces
