@@ -46,7 +46,7 @@ const {
   CAST_IDS,
 } = await import('./censusReport.mjs');
 const { RESVG_FONT } = await import('../assets/resvgFont.mjs'); // #1970 — the bake raster's pinned font (#1950)
-const { PARAM_SPEC, PARAM_REST, RANGE_SPEC, DEFAULT_LAYOUT_PARAMS, normalizeLayoutParams } =
+const { PARAM_SPEC, PARAM_REST, RANGE_SPEC, DEFAULT_LAYOUT_PARAMS, normalizeLayoutParams, withLayoutLaw } =
   await import('../data/layout-modes.js');
 const { ASSETS } = await import('../data/assets/index.js');
 const { PALETTES } = await import('../data/palettes.js');
@@ -734,7 +734,7 @@ const jello = jelloMetric();
           timestamp: new Date().toISOString(),
           context: captureKeepContext(s.paletteId),
           config: {
-            layout: { ...s.layoutParams, mode: f.layoutId },
+            layout: withLayoutLaw({ ...s.layoutParams, mode: f.layoutId }),
             palette: { id: s.paletteId },
             assets: [...f.assetIds],
           },
@@ -755,7 +755,7 @@ const jello = jelloMetric();
       mid.advanceVoiceMix(1);
       useStore.getState().commitVoiceMix();
       const post = useStore.getState();
-      const promised = normalizeLayoutParams({ ...preParams, mode: f.layoutId });
+      const promised = normalizeLayoutParams(withLayoutLaw({ ...preParams, mode: f.layoutId }));
       assert.deepStrictEqual(
         post.layoutParams,
         promised,

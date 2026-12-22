@@ -34,6 +34,7 @@ const EXCLUDED_KEYS = new Set([
   'collideMask',
   'castCount', // Casting C1 (#2596) — the CAST dials are written only by the Cast list (C11), never by a macro
   'castRoom',
+  'layoutLaw', // #2924 — a stamp, not a dial
   'contactRadius',
   'contactRestitution',
   'contactRepel',
@@ -49,6 +50,7 @@ const LABELS = {
   zTiers: 'Z TIERS',
   hueRotate: 'HUE ROTATE',
   phylloDivergence: 'DIVERGENCE',
+  gaussianSigma: 'SPREAD',
   lsysAngle: 'L-ANGLE',
   growthRate: 'GROWTH RATE',
   growthBranch: 'BRANCHING',

@@ -67,6 +67,12 @@ node src/engine/kernel/sample/sample.selfcheck.mjs
 node src/engine/kernel/sample/registry.selfcheck.mjs
 node src/engine/kernel/sample/registry.tiers.selfcheck.mjs
 node src/engine/kernel/sample/growth.selfcheck.mjs
+node src/engine/kernel/sample/growthSpread.selfcheck.mjs
+node src/engine/kernel/sample/shapesLaw1.selfcheck.mjs
+node src/engine/kernel/sample/structuredLaw1.selfcheck.mjs
+node src/engine/kernel/sample/scatterLaw1.selfcheck.mjs
+node src/engine/kernel/sample/textureLaw1.selfcheck.mjs
+node src/engine/kernel/sample/stageLaw1.selfcheck.mjs
 node src/engine/kernel/sample/voronoiCells.selfcheck.mjs
 node src/engine/kernel/sample/growth.nullaudio.selfcheck.mjs
 node src/engine/kernel/sample/poisson.selfcheck.mjs
@@ -114,6 +120,7 @@ node src/engine/kernel/worker/kernelWorker.selfcheck.mjs
 node src/engine/kernel/beatChoreo.selfcheck.mjs
 node src/state/projectDocument.selfcheck.mjs
 node src/state/projectDocument.fields.selfcheck.mjs
+node src/state/layoutLawRoads.selfcheck.mjs
 node src/state/sceneApply.selfcheck.mjs
 node src/state/projectNaming.selfcheck.mjs
 node src/state/poolCitizenship.selfcheck.mjs
@@ -390,6 +397,7 @@ node src/gl/filmLean.selfcheck.mjs
 node src/gl/presentOrientation.selfcheck.mjs
 node src/gl/liveAtlas.selfcheck.mjs
 node src/gl/rasterDeadline.selfcheck.mjs
+node src/gl/liveResolve.growthLaw.selfcheck.mjs
 node src/gl/liveResolve.selfcheck.mjs
 node src/gl/resolveTap.selfcheck.mjs
 node src/gl/dishGround.selfcheck.mjs
@@ -661,6 +669,7 @@ node src/data/feels.selfcheck.mjs
 node src/data/evolveProgress.selfcheck.mjs
 node src/gl/gateWeave.selfcheck.mjs
 node src/state/stubMix.selfcheck.mjs
+node src/state/tileRoll.selfcheck.mjs
 node src/state/layoutPress.selfcheck.mjs
 node src/state/pendingMark.selfcheck.mjs
 node src/state/shapeMix.selfcheck.mjs

@@ -193,6 +193,8 @@ export function wireEventBus(rawDispatch) {
   on(Events.VOICE_RENAME, (p = {}) => dispatch({ type: A.RENAME_USER_VOICE, id: p.id, name: p.name }));
   on(Events.VOICE_MIX, (p = {}) => dispatch({ type: A.SET_VOICE_MIX_T, t: p.t }));
   on(Events.MODE_LOAD, (p = {}) => dispatch({ type: A.LOAD_STUB_MODE, id: p.id }));
+  on(Events.MODE_REROLL, (p = {}) => dispatch({ type: A.REROLL_STUB_MODE, id: p.id }));
+  on(Events.LAYOUT_VARY, () => dispatch({ type: A.VARY_LAYOUT }));
   on(Events.MOTION_LOAD, (p = {}) => dispatch({ type: A.LOAD_MOTION, id: p.id }));
   on(Events.SHAPES_LOAD, (p = {}) => dispatch({ type: A.LOAD_SHAPE_SET, id: p.id }));
   on(Events.SHAPES_CYCLE, (p = {}) => dispatch({ type: A.CYCLE_SHAPE_LEVEL, id: p.id }));

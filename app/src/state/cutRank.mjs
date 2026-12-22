@@ -60,11 +60,14 @@ export function cutRedealCandidates({ state, dealtParams, pool, deck }) {
       sets: deck.sets,
       records: deck.records,
     });
-    const moves = paramDiff(dealtParams, r.layoutParams).map((k) => ({
-      parameter: k,
-      before: dealtParams?.[k] ?? null,
-      after: r.layoutParams?.[k] ?? null,
-    }));
+    // The layout law (#2924) is a stamp that follows the mode, not a taste move, so the ranker never sees it.
+    const moves = paramDiff(dealtParams, r.layoutParams)
+      .filter((k) => k !== 'layoutLaw')
+      .map((k) => ({
+        parameter: k,
+        before: dealtParams?.[k] ?? null,
+        after: r.layoutParams?.[k] ?? null,
+      }));
     return { look, lookId: look.id, layoutParams: r.layoutParams, moves };
   });
 }

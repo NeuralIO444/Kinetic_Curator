@@ -6,6 +6,9 @@
 // modes that have no tile (phyllotaxis, poisson, circle pack, …). It lights
 // when the stored mode is one of them, so a Look that sets one is never
 // invisible; its modes ride the same MIX road as a tile (MODE_LOAD).
+// #2927 — a double-click (or double-tap) on a mode tile re-rolls that mode: a new seed and new values for its own dials.
+// A press on the tile that is already lit deals another arrangement of that layout, with the same dials and colours.
+// MORE ▸ is exempt: there each press opens or closes it, as before.
 import { useState } from 'react';
 import { STUB_VOICES } from '../../data/voices.js';
 import { TeaMatrix } from '../build/te/TeaMatrix.jsx';
@@ -21,6 +24,7 @@ export function CompositionTiles({ mode, tray, onCrown, onReroll, onDismiss }) {
   // pressed tile keeps telling the truth until the commit lands.
   const pendingId = useStore((s) => pendingLayoutId(s));
   const [moreOpen, setMoreOpen] = useState(false);
+  const press = (id) => (id === mode && !pendingId ? emit(Events.LAYOUT_VARY) : emit(Events.MODE_LOAD, { id }));
   const open = moreOpen || isMoreMode(mode);
   return (
     <>
@@ -29,13 +33,14 @@ export function CompositionTiles({ mode, tray, onCrown, onReroll, onDismiss }) {
         columns={4}
         value={tileValueFor(mode)}
         pendingId={tileValueFor(pendingId)}
-        onChange={(id) => (id === MORE_ID ? setMoreOpen((o) => !o) : emit(Events.MODE_LOAD, { id }))}
+        onChange={(id) => (id === MORE_ID ? setMoreOpen((o) => !o) : press(id))}
+        onDouble={(id) => (id === MORE_ID ? setMoreOpen((o) => !o) : emit(Events.MODE_REROLL, { id }))}
         options={[
           ...STUB_VOICES.map((m) => ({
             id: m.id,
             label: m.name,
             glyph: m.glyph,
-            title: m.vibe,
+            title: `${m.vibe} · press again for a variation, double-click to re-roll`,
           })),
           {
             id: MORE_ID,
@@ -51,7 +56,8 @@ export function CompositionTiles({ mode, tray, onCrown, onReroll, onDismiss }) {
           columns={4}
           value={isMoreMode(mode) ? mode : null}
           pendingId={isMoreMode(pendingId) ? pendingId : null}
-          onChange={(id) => emit(Events.MODE_LOAD, { id })}
+          onChange={press}
+          onDouble={(id) => emit(Events.MODE_REROLL, { id })}
           options={MORE_MODES.map((m) => ({ id: m.id, label: m.name, glyph: m.glyph }))}
         />
       )}

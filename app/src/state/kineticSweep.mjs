@@ -27,6 +27,7 @@ import {
   validateLayoutParams,
   SCANO_KEYS,
   OVERLAP_KEYS,
+  withLayoutLaw,
   POLES_KEYS,
   DEFAULT_LAYOUT_PARAMS,
 } from '../data/layout-modes.js';
@@ -119,7 +120,7 @@ export function lookPass(
     // previous Look's trail. Locked keys survive.
     for (const k of ACCUM_KEYS) if (!(k in look.params) && !locked[k]) merged[k] = DEFAULT_LAYOUT_PARAMS[k];
   }
-  merged = pinRollScope(merged, state.armedMode, state.armedMotion);
+  merged = withLayoutLaw(pinRollScope(merged, state.armedMode, state.armedMotion), locked);
   // START: OFF deals the pre-#1767 pool — one curated 4-shape set — instead of a library pool (kineticScope.mjs)
   const pool =
     poolKind === 'sets' && sets.length
