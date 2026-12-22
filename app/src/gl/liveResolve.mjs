@@ -181,11 +181,14 @@ import {
 import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs'; // Beat clock BC2a (#2814): what the beat-reading movers count
 import { LIVE_GARDEN_LAW, isGardenLawVersion, TRAILS_GARDEN_LAW } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
 import { createGardenJudge, JUDGE_GARDEN_LAW } from '../engine/gardenJudge.mjs'; // GARDEN GD7 (#2843)
+import { gardenRelax, gardenRelaxStep } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844)
+import { SHED_GARDEN_LAW } from '../engine/garden.js';
 import { createGardenTrailStage, tagGardenMotion } from '../engine/gardenTrails.mjs'; // GARDEN GD6 (#2842): trails + bloom tags
 import { applyGarden } from '../engine/gardenOscillate.mjs'; // GARDEN GD1 (#2837): oscillators on stage
 import { createGardenTapper, TAP_GARDEN_LAW } from '../engine/gardenTap.mjs'; // GARDEN GD4 (#2840): the QUEEN's taps
 import {
   gardenCouplingFrame,
+  SEEK_BEATS as GARDEN_SEEK_BEATS,
   pushGardenWave,
   createGardenCouplingState,
   snapshotGardenCouplings,
@@ -617,6 +620,9 @@ export function createLiveResolver({
   const lifecycleStage = createLifecycleStage();
   let gardenCoupling = createGardenCouplingState(); // GARDEN GD5 (#2841)
   let gardenWaves = []; // GARDEN GD5: the centre waves the STATE choreography started
+  let gardenRelaxP = 0; // GARDEN GD8 (#2844): the relax rung's progress, 0..1, slewed by motion beats
+  let gardenRelaxAt = null; // the motion beat it last stepped at
+  let gardenMoved = false; // GARDEN GD8: did the garden move a mark this resolve (the governor's sensor)
   // teamLab TL4.2 (#2743) — the TRAILS stage: the kc-trail/1 record folded from the FINAL shown items (creatures and constructs
   // included), one line per moving citizen. Off (input.trails absent / 0) it is never called; its snapshot key is then absent.
   const trailStage = createTrailStage();
@@ -1125,6 +1131,21 @@ export function createLiveResolver({
       gardenBeats !== null && frameGarden >= JUDGE_GARDEN_LAW
         ? gardenJudge.frame({ t: gardenBeats, season: input.season, still: input.gardenStill })
         : null; // GARDEN GD7 (#2843)
+    // GARDEN GD8 (#2844) — the governor's relax rung (garden law 8+): the amplitude eases to the law's drift floor and
+    // back, by motion beats; a seek (a step back, or past SEEK_BEATS) counts as no time
+    gardenMoved = false;
+    let gardenRelaxMul = 1;
+    if (gardenBeats !== null && frameGarden >= SHED_GARDEN_LAW) {
+      const d = gardenRelaxAt === null ? 0 : gardenBeats - gardenRelaxAt;
+      gardenRelaxP = gardenRelaxStep(
+        gardenRelaxP,
+        input.gardenShed?.relax === true,
+        d >= 0 && d <= GARDEN_SEEK_BEATS ? d : 0,
+        frameLaw,
+      );
+      gardenRelaxAt = gardenBeats;
+      gardenRelaxMul = gardenRelax(1, { progress: gardenRelaxP }, frameLaw);
+    }
     // GARDEN GD5 (#2841) — the couplings (garden law 5+): centre waves re-phase pools, lifecycle scales amplitude
     const gardenCoupled = gardenBeats !== null && frameGarden >= COUPLE_GARDEN_LAW;
     // GARDEN GD4 (#2840) — the QUEEN's taps this frame (garden law 4+): one per accent, one pool at a time in rotation
@@ -1984,6 +2005,7 @@ export function createLiveResolver({
               waves: gardenWaves,
               water: null, // the vortex carry waits until the water field is recorded (replay law, 2026-12-21)
               lifecycle: lifecycleOn ? lifecycleStage.stateOf : null,
+              ...(gardenRelaxMul !== 1 ? { amp: { relax: gardenRelaxMul } } : {}), // GARDEN GD8 (#2844)
             })
           : null;
         const gardenOpts = {
@@ -2002,6 +2024,7 @@ export function createLiveResolver({
         };
         const gardenPlaced = items;
         const gardenPosed = applyGarden(gardenPlaced, gardenOpts);
+        if (gardenPosed !== gardenPlaced) gardenMoved = true; // GARDEN GD8
         // GARDEN GD6 (#2842): tag the moving marks (a trail, and bloom for the glow pass)
         items = tagGardenMotion(gardenPlaced, gardenPosed, {
           ...gardenOpts,
@@ -2791,6 +2814,8 @@ export function createLiveResolver({
     gardenWaves = [];
     trailStage.reset(); // teamLab TL4.2 (#2743)
     gardenTrails.reset(); // GARDEN GD6 (#2842)
+    gardenRelaxP = 0; // GARDEN GD8 (#2844)
+    gardenRelaxAt = null;
     gaitBlend.reset(); // #2329 follow-up
     figureBirths.reset(); // #2568 slice 5
     patternDisturbance.reset(); // #1796 slice 2a
@@ -2824,6 +2849,7 @@ export function createLiveResolver({
     const lifecycleSnap = lifecycleStage.snapshotState(); // teamLab TL3.2 (#2740)
     const trailSnap = trailStage.snapshotState(); // teamLab TL4.2 (#2743)
     const gardenTrailSnap = gardenTrails.snapshotState(); // GARDEN GD6 (#2842)
+    const gardenRelaxSnap = gardenRelaxP > 0 ? { p: gardenRelaxP, at: gardenRelaxAt } : null; // GARDEN GD8 (#2844)
     const gaitBlendSnap = gaitBlend.snapshot(); // #2329 follow-up
     const figureBirthsSnap = figureBirths.snapshot(); // #2568 slice 5
     const patternDisturbanceSnap = patternDisturbance.snapshot(); // #1796 slice 2a
@@ -2863,6 +2889,7 @@ export function createLiveResolver({
       ...(dishFieldSnap ? { dishField: dishFieldSnap } : {}), // #1923 Phase 2 — OPTIONAL key on the same terms: present only while a field culture runs
       ...(dishFluidSnap ? { dishFluid: dishFluidSnap } : {}), // #1997 — OPTIONAL key on the same terms: present only while the ferrofluid runs
       ...(gaitBreakSnap ? { gaitBreak: gaitBreakSnap } : {}), // #2330 — OPTIONAL key on the same terms: present only while a construct is broken up
+      ...(gardenRelaxSnap ? { gardenRelax: gardenRelaxSnap } : {}), // GARDEN GD8: OPTIONAL key, absent at full amplitude
       ...(gardenTrailSnap ? { gardenTrails: gardenTrailSnap } : {}), // GARDEN GD6: OPTIONAL key
       ...(trailSnap ? { trails: trailSnap } : {}), // teamLab TL4.2 (#2743) — OPTIONAL key, absent when TRAILS is off or nothing is held
       ...(lifecycleSnap ? { lifecycle: lifecycleSnap } : {}), // teamLab TL3.2 (#2740) — OPTIONAL key on the same terms: present only while LIFECYCLE holds a citizen
@@ -2983,6 +3010,8 @@ export function createLiveResolver({
     dishLife.restore(snap.dishLife); // #1923 — absent (every pre-DISH-LIFE snapshot) = no culture, as a fresh resolver's
     dishFieldStage.restore(snap.dishField); // #1923 Phase 2 — absent (every pre-Phase-2 snapshot) = no field culture, as a fresh resolver's
     gaitBreak.restore(snap.gaitBreak); // #2330 — absent (every pre-M4 snapshot) = nothing broken up, as a fresh resolver's
+    gardenRelaxP = Number.isFinite(snap.gardenRelax?.p) ? snap.gardenRelax.p : 0; // GARDEN GD8 (#2844) — absent = full
+    gardenRelaxAt = Number.isFinite(snap.gardenRelax?.at) ? snap.gardenRelax.at : null;
     gardenTrails.restoreState(snap.gardenTrails); // GARDEN GD6 (#2842) — absent = empty
     trailStage.restoreState(snap.trails); // teamLab TL4.2 (#2743) — absent (every pre-TRAILS snapshot) restores empty
     lifecycleStage.restoreState(snap.lifecycle); // teamLab TL3.2 (#2740) — absent (every pre-LIFECYCLE snapshot) = no citizens in flight, as a fresh resolver's
@@ -3011,7 +3040,9 @@ export function createLiveResolver({
     return true;
   }
 
-  return { resolveLayers, dispose, snapshotState, restoreState };
+  // GARDEN GD8 (#2844): the governor's sensor — the last resolve moved a GARDEN mark (no garden, no rung)
+  const gardenAwake = () => gardenMoved;
+  return { resolveLayers, dispose, snapshotState, restoreState, gardenAwake };
 }
 
 // Snapshot data copy. A plain JSON round-trip silently DROPS keys whose value

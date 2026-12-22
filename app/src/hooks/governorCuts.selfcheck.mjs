@@ -113,6 +113,8 @@ console.log('[selfcheck] governorCuts (#265 gpu binding gate): 7 cases passed');
   // culture — cut 1.395 sheds after it, so the reverse walk restores the fluid first; the full
   // walk is pinned in governorDishFluid.selfcheck).
   // #2327 — 'constructCollapse' joins last (cut 6.5): after the freeze, so pieces rest where their tiles draw.
+  // GARDEN GD8 (#2844) — 'gardenShed' joins between travel and quality (cut 1.65): GARDEN sheds before the picture's
+  // tier, so the reverse walk brings the tier back first (the walk is pinned in engine/gardenShed.selfcheck H).
   const order = GOVERNOR_RESTORE_CUTS.map((c) => c.kind);
   assert.deepStrictEqual(order, [
     'fxaa',
@@ -125,6 +127,7 @@ console.log('[selfcheck] governorCuts (#265 gpu binding gate): 7 cases passed');
     'trailSteer',
     'creatureCount',
     'travel',
+    'gardenShed', // GARDEN GD8 (#2844): cut 1.65
     'quality',
     'assetThin',
     'countClamp',

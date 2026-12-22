@@ -201,5 +201,9 @@ export function withResolveTap(createResolver) {
     dispose() {
       if (typeof inner.dispose === 'function') inner.dispose();
     },
+    // GARDEN GD8 (#2844): the governor's sensor, read from whoever is current (it follows swaps, like the snapshotter)
+    gardenAwake() {
+      return !!(inner && typeof inner.gardenAwake === 'function' && inner.gardenAwake());
+    },
   };
 }

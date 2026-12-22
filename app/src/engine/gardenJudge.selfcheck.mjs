@@ -287,7 +287,7 @@ const liveInput = (mb) => ({
 });
 ok('J wired at law 7: the resolver judges, "still" reaches the input; TASTE features staged behind a flag', () => {
   assert.equal(JUDGE_GARDEN_LAW, 7);
-  assert.equal(JUDGE_GARDEN_LAW, GARDEN_LAW_VERSION, 'the live law stamps the judge');
+  assert.ok(GARDEN_LAW_VERSION >= JUDGE_GARDEN_LAW, 'the live law stamps the judge');
   const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
   const lr = src('../gl/liveResolve.mjs');
   assert.ok(lr.includes('frameGarden >= JUDGE_GARDEN_LAW'));
