@@ -2,7 +2,8 @@
 // #2325 (R5, spec §3.5) — the fidelity proof: a v3 link's optional `f` is the hash of frame 0, the receiver compares
 // it after applying, and a difference only ever adds a notice.
 import assert from 'node:assert/strict';
-import { sceneFrame0Hash, checkFrame0, fidelityNotice, isFrame0Hash, FIDELITY_NOTICE } from './recipeFidelity.js';
+import { sceneFrame0Hash, checkFrame0, fidelityNotice, FIDELITY_NOTICE } from './recipeFidelity.js';
+import { isFrame0Hash } from './frame0Hash.js';
 import { encodeRecipeUrl, decodeRecipeUrl, buildShareHref, extractRecipePayload } from './recipeUrls.js';
 
 let n = 0;

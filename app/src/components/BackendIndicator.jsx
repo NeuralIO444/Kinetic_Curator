@@ -30,6 +30,7 @@ import { Events, on } from '../composition/eventBus.js';
 import { devPanelAvailable } from '../composition/PanelRegistry.js';
 import { devModeOn, onDevModeChange } from '../composition/devMode.mjs';
 import { getMindStatus } from '../curator/mindLive.js';
+import { requestDevPanel } from '../panels/devTabs.mjs';
 import { backendRoute, footerIndicatorsFor } from '../curator/backendIndicator.mjs';
 
 export function BackendIndicator({ onOpenSettings }) {
@@ -40,11 +41,8 @@ export function BackendIndicator({ onOpenSettings }) {
   useSyncExternalStore(onDevModeChange, devModeOn);
   const panelAvailable = devPanelAvailable();
   const buttons = footerIndicatorsFor(status, panelAvailable);
-  const onClick = async () => {
+  const onClick = () => {
     if (backendRoute(panelAvailable) === 'megamind') {
-      // The Shell's own idiom for reaching into dev-land: a dynamic import,
-      // so no dev chunk is pulled into the eager path.
-      const { requestDevPanel } = await import('../panels/devTabs.mjs');
       requestDevPanel('megamind');
     } else if (typeof onOpenSettings === 'function') {
       onOpenSettings();

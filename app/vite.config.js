@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { unitsDevPlugin } from './vite.units.mjs';
+import { startupSizePlugin } from './scripts/startupSize.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
@@ -26,7 +27,7 @@ function gitShortSha() {
 }
 
 export default defineConfig({
-  plugins: [react(), unitsDevPlugin(here)],
+  plugins: [react(), unitsDevPlugin(here), startupSizePlugin()],
   base,
   clearScreen: false,
   server: {

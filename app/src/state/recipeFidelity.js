@@ -10,15 +10,17 @@
 // the hash. The kernel replayer is NOT used: it replays seed + an event log, never the store scene, so its frame
 // hashes could not see a dropped scene field. studio/render.mjs is not used either: it is Node-only (node:fs).
 //
-// Heavy modules (the resolver, the contract builder) load on first use so the recipe codec stays light.
+// The recipe codec needs only the hash's shape, so that lives apart (frame0Hash.js) and the codec stays light. The
+// resolver and the contract builder are plain imports: the live loop already loads both at startup (#2941).
+
+import { createLiveResolver } from '../gl/liveResolve.mjs';
+import { buildSceneContract } from '../gl/sceneContract.js';
+import { frameHash } from '../gl/performanceFile.mjs';
+import { resolvePalette } from '../data/palettes.js';
+import { isFrame0Hash } from './frame0Hash.js';
 
 /** The notice a receiver sees when its frame 0 differs from the one the link was made from. */
 export const FIDELITY_NOTICE = "Scene differs from sender's build";
-
-const HASH_RE = /^[0-9a-f]{16}$/;
-
-/** True for a well-formed frame-0 hash (16 lowercase hex chars). */
-export const isFrame0Hash = (v) => typeof v === 'string' && HASH_RE.test(v);
 
 /**
  * The frame-0 hash of a project doc (serializeProject output), 16 hex chars; null when it cannot be computed
@@ -27,12 +29,6 @@ export const isFrame0Hash = (v) => typeof v === 'string' && HASH_RE.test(v);
 export async function sceneFrame0Hash(doc) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null;
   try {
-    const [{ createLiveResolver }, { buildSceneContract }, { resolvePalette }, { frameHash }] = await Promise.all([
-      import('../gl/liveResolve.mjs'),
-      import('../gl/sceneContract.js'),
-      import('../data/palettes.js'),
-      import('../gl/performanceFile.mjs'),
-    ]);
     const layers = createLiveResolver().resolveLayers({
       // the resting frame: no loop clock, no audio, no governor shedding, the default view scale
       loopTimeMs: 0,
