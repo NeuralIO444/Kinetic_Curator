@@ -93,9 +93,9 @@ ok(
     const st = () => useStore.getState();
     for (const mode of MODES) {
       const def = FLAGSHIP_VOICES.find((v) => v.params.mode === mode);
-      st().loadVoice('swarm');
+      st().loadVoice('dark-glass');
       st().commitVoiceMix();
-      assert.ok(!('layoutLaw' in st().layoutParams), 'the swarm voice carries no stamp');
+      assert.ok(!('layoutLaw' in st().layoutParams), 'a voice that is neither carries no stamp');
       st().loadVoice(def.id);
       assert.ok(fliesCalm(mixVoiceState(st().voiceMix.from, st().voiceMix.to, 0.01).params), `${mode}, mixing in`);
       st().commitVoiceMix();
