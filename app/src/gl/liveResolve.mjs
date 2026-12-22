@@ -1,5 +1,5 @@
 /** liveResolve — FEED delay-1 + FIELD same-frame */
-import { castForLayer, castEaseStep } from '../engine/castLive.js'; // Casting C4 (#2599) — the cast the layer deals around
+import { castForLayer, castEaseStep, castEaseShift } from '../engine/castLive.js'; // Casting C4 (#2599) — the cast the layer deals around
 import { REBUILD_SOURCE } from '../engine/rebuildSource.js'; // Rebuild B4 (#2633) — the committed rebuild records, as live pieces
 import { rebuildSignalAt, rebuildGaitFor } from '../engine/rebuildPieces.js'; // Rebuild B4 — the field signal at a mark; the default break-up gait
 import {
@@ -2796,11 +2796,12 @@ export function createLiveResolver({
   }
 
   /**
-   * #2950/#2957 — the loop's clock was moved by `ms` (the test still rewinds it): the item morphs and review morphs under
-   * way move with it, so they go on from where they stood. On the old clock their progress reads negative for good.
+   * #2950/#2957 — the loop's clock was moved by `ms` (the test still rewinds it): the item morphs, review morphs
+   * and cast eases under way move with it, so they go on from where they stood. On the old clock they never finish.
    */
   function shiftClock(ms) {
     for (const map of [morphState, reviewMorphState]) for (const entry of map.values()) entry.startMs += ms;
+    for (const cache of placementCaches.values()) castEaseShift(cache.castEase, ms);
   }
 
   function dispose() {

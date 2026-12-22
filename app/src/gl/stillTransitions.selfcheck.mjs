@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { createLiveResolver } from './liveResolve.mjs';
 import { createTintInject } from './tintInject.mjs';
 import { createTintWash, paletteIdentity } from './tintWash.mjs';
+import { castEaseShift, castEaseStep } from '../engine/castLive.js';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 
 let n = 0;
@@ -105,6 +106,23 @@ ok('B the item morph goes on from where it stood, and finishes', () => {
   stuck.resolveLayers(input(1, CLOCK + 1000));
   stuck.resolveLayers(input(1, 1100));
   assert.equal(moving(stuck), 1);
+});
+
+ok('B2 so does a cast the QUEEN is re-dealing', () => {
+  const cast = (x) => ({ heroes: [], zones: [{ x, y: 0, r: 1 }] });
+  const ez = {};
+  const step = (x, sig, epoch, nowMs) =>
+    castEaseStep(ez, cast(x), { sig, recast: { epoch, beatMs: 500 }, nowMs }).zones[0].x;
+  castEaseShift(undefined, -10); // a layer with no ease yet
+  step(0, 'one', 0, 0);
+  step(100, 'two', 1, CLOCK);
+  const before = step(100, 'two', 1, CLOCK + 250);
+  assert.ok(before > 0 && before < 100, `easing (${before})`);
+  castEaseShift(ez, -(CLOCK + 250));
+  assert.equal(step(100, 'two', 1, 0), before);
+  assert.equal(step(100, 'two', 1, 250), 100, 'one beat in all');
+  const src = readFileSync(new URL('./liveResolve.mjs', import.meta.url), 'utf8');
+  assert.ok(src.includes('castEaseShift(cache.castEase, ms);'), 'the resolver moves every layer\u2019s');
 });
 
 ok('C a shift past the end lands it on the next frame', () => {

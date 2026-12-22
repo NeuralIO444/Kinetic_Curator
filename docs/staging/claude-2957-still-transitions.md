@@ -2,8 +2,8 @@
 
 Test tooling only. Nothing in live play changes: the new code runs only inside the test hooks.
 
-**The cause, one for both issues.** `__kcStill` starts the loop clock at 0 again. A palette dissolve, a WASH or INJECT tint and an item
-morph are stamped on that clock. One that began at 4 s then read as four seconds before its own start, showed the outgoing picture, and
+**The cause, one for both issues.** `__kcStill` starts the loop clock at 0 again. A palette dissolve, a WASH or INJECT tint, an item
+morph and a cast's ease are stamped on that clock. One that began at 4 s then read as four seconds before its own start, showed the outgoing picture, and
 never finished however many stills ran.
 
 **Why it looked flaky.** `stillBakeWait` loads BONE DUST on a paused stage and starts a still at once. On a fast machine the still sees the
@@ -13,7 +13,7 @@ on the random palette the app booted with: black, for all four rounds.
 **The fix.** The transitions under way move with the clock when a still rewinds it. A new hook, `__kcSettle`, ends them at once.
 
 **Proof.** The slow order, forced in the built app: before, the field reads 8,8,8 (the boot palette) after two 180-frame stills. After, it
-reads BONE DUST's 199,196,187 after the first. `stillTransitions.selfcheck.mjs` holds the four transitions to it without a browser.
+reads BONE DUST's 199,196,187 after the first. `stillTransitions.selfcheck.mjs` holds them to it without a browser.
 
 **Audit of the suites that call `__kcStill` (#2950).**
 
@@ -21,6 +21,7 @@ reads BONE DUST's 199,196,187 after the first. `stillTransitions.selfcheck.mjs` 
 |---|---|---|
 | `bgWhiteScene` | the COMPLEMENTARY shuffle and smoke steps read 16 frames of a 2 s MIX, so mostly the outgoing palette | settled before the read |
 | `stillBakeWait` | its settle rounds, the failure above | fixed by the clock |
-| `accumFreezeClear`, `castRestartStability` | none: ACCUM and restarts only | unchanged |
+| `accumFreezeClear` | none: ACCUM only | unchanged |
+| `castRestartStability` | GRID and CAST are switched on before its stills; it waits for the cast to stand first | unchanged; any ease left now finishes |
 | e2e `recipe-fidelity` | the scene is loaded once and both sides take the same still | unchanged |
 | e2e `wetlab-*` | none: they name the hook in a comment and never call it | unchanged |
