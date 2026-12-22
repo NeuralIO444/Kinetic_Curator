@@ -113,7 +113,7 @@
 import { tier1ShedIds } from '../gl/costTiers.mjs';
 import { lawFor, LIVE_MOTION_LAW, isMotionLawVersion } from '../engine/motionLaw.mjs'; // TL1.4 (#2735): cut 6's copy and relax follow the law
 import { lawRelaxes } from '../engine/governorRelax.mjs';
-import { gardenShedFor, gardenShedNextLevel } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the GARDEN rungs
+import { gardenShedFedFor, gardenShedFor, gardenShedNextLevel } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the GARDEN rungs
 import { FLUID_SHED_RUNGS } from '../engine/dishFluid.mjs'; // #1997: the ferrofluid's rung ladder (steps, then resolution)
 
 /**
@@ -437,8 +437,11 @@ export function nextGovernorCut(s) {
   // trails, wakes, water, relax: engine/gardenShed.mjs). After travel, ahead of the quality tier, so GARDEN sheds before
   // the picture's tier. Opt-in per caller (`gardenShedActive === true` = the garden is moving marks) so older callers
   // and their pinned ladder walks keep the pre-GD8 ladder.
-  // It steps over the rungs that draw nothing yet (engine/gardenShed.mjs GARDEN_SHED_FED).
-  const gardenNext = s.gardenShedActive === true ? gardenShedNextLevel(s.gardenShedLevel) : null;
+  // It steps over the rungs that draw nothing yet (engine/gardenShed.mjs gardenShedFedFor: wakes and water only on a wet stage).
+  const gardenNext =
+    s.gardenShedActive === true
+      ? gardenShedNextLevel(s.gardenShedLevel, gardenShedFedFor({ wet: s.gardenWet === true }))
+      : null;
   if (gardenNext !== null) {
     const rung = gardenShedFor(gardenNext).report[gardenNext - 1];
     return { kind: 'gardenShed', gardenShedLevel: gardenNext, label: `GARDEN SHED → ${rung}` };
