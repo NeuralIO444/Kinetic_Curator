@@ -2795,6 +2795,14 @@ export function createLiveResolver({
     return out;
   }
 
+  /**
+   * #2950/#2957 — the loop's clock was moved by `ms` (the test still rewinds it): the item morphs and review morphs under
+   * way move with it, so they go on from where they stood. On the old clock their progress reads negative for good.
+   */
+  function shiftClock(ms) {
+    for (const map of [morphState, reviewMorphState]) for (const entry of map.values()) entry.startMs += ms;
+  }
+
   function dispose() {
     creatures.dispose();
     placementCaches.clear();
@@ -3047,7 +3055,7 @@ export function createLiveResolver({
 
   // GARDEN GD8 (#2844): the governor's sensor — the last resolve moved a GARDEN mark (no garden, no rung)
   const gardenAwake = () => gardenMoved;
-  return { resolveLayers, dispose, snapshotState, restoreState, gardenAwake };
+  return { resolveLayers, dispose, snapshotState, restoreState, gardenAwake, shiftClock };
 }
 
 // Snapshot data copy. A plain JSON round-trip silently DROPS keys whose value

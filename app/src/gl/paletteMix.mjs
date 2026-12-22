@@ -87,7 +87,7 @@ export { morphEase };
  */
 export function createPaletteMix() {
   let seen = null; // { id, overrides, user } — identity of the last update
-  let dissolve = null; // null | { start: -1 (arming) | ms timestamp, dur }
+  let dissolve = null; // null | { start: null (arming) | ms timestamp, dur }
 
   function update({ id, overrides, userPalettes, mode, assetsKey, mixSeconds, now, canDissolve, bakeReady, scrubT }) {
     const changed =
@@ -105,11 +105,11 @@ export function createPaletteMix() {
         dissolve = null;
         return { kind: 'cut', retarget: false };
       }
-      dissolve = { start: -1, dur };
+      dissolve = { start: null, dur };
       return { kind: 'start', dur, retarget };
     }
     if (dissolve) {
-      if (dissolve.start < 0) {
+      if (dissolve.start === null) {
         // The incoming palette/mode combos are still baking — the loop
         // holds frames meanwhile, so the dissolve must not start early.
         if (!bakeReady) return { kind: 'arming' };
@@ -139,6 +139,14 @@ export function createPaletteMix() {
   }
 
   /**
+   * #2950/#2957 — the caller's clock was moved by `ms`: a running dissolve moves with it, so it goes on from where it
+   * stood. Left on the old clock its progress reads negative and it holds the outgoing palette for good.
+   */
+  function shiftClock(ms) {
+    if (dissolve && dissolve.start !== null) dissolve.start += ms;
+  }
+
+  /**
    * Abandon any dissolve (context loss, dispose, snapshot failure). The
    * next update() treats the palette as freshly seen — a hard cut, never a
    * composite against a dead target.
@@ -163,5 +171,5 @@ export function createPaletteMix() {
     dissolve = null;
   }
 
-  return { update, isDissolving, cancel, resync };
+  return { update, isDissolving, shiftClock, cancel, resync };
 }

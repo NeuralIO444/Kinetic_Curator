@@ -33,7 +33,7 @@
       },
       {
         "id": "src/gl",
-        "suites": 215
+        "suites": 216
       },
       {
         "id": "src/hooks",
@@ -6362,6 +6362,12 @@
         "command": "node src/panels/layout/structureToggles.selfcheck.mjs",
         "file": "src/panels/layout/structureToggles.selfcheck.mjs",
         "family": "src/panels"
+      },
+      {
+        "order": 1038,
+        "command": "node src/gl/stillTransitions.selfcheck.mjs",
+        "file": "src/gl/stillTransitions.selfcheck.mjs",
+        "family": "src/gl"
       }
     ]
   },
@@ -7490,7 +7496,8 @@
               "src/gl/exportPool.selfcheck.mjs",
               "src/gl/stillBakeWait.selfcheck.mjs",
               "src/panels/layout/layerRows.selfcheck.mjs",
-              "src/panels/layout/structureToggles.selfcheck.mjs"
+              "src/panels/layout/structureToggles.selfcheck.mjs",
+              "src/gl/stillTransitions.selfcheck.mjs"
             ],
             "description": "the suite's file, exactly as the manifest lists it"
           },

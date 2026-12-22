@@ -295,7 +295,12 @@ export function createTintWash() {
     return out;
   }
 
-  return { update, colorMap };
+  /** #2950/#2957 — the caller's clock was moved by `ms`: a wash under way moves with it and goes on from where it stood. */
+  function shiftClock(ms) {
+    if (active) active.startMs += ms;
+  }
+
+  return { update, colorMap, shiftClock };
 }
 
 /**

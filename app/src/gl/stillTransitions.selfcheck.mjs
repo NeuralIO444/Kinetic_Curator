@@ -1,0 +1,124 @@
+// stillTransitions.selfcheck.mjs — a transition under way survives the test still's clock rewind (#2950, #2957).
+//
+// __kcStill starts the loop clock at 0 again. A palette dissolve, a WASH or INJECT tint and an item morph are stamped on
+// that clock; one that began at 4 s then read as four seconds before its own start, showed the outgoing picture, and never
+// finished however many stills ran. Which is why stillBakeWait failed only on slow runners: there the paused present saw
+// the new palette first, on the old clock, and the field stayed on the boot palette's black for all four rounds.
+//
+//   A tints     WASH and INJECT go on from where they stood, and finish.
+//   B morph     the item morph does too, on the real resolver.
+//   C settle    a shift past the end lands a transition on the next frame.
+//   D wiring    the still moves all four before it rewinds; the settle hook uses the same shift.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createLiveResolver } from './liveResolve.mjs';
+import { createTintInject } from './tintInject.mjs';
+import { createTintWash, paletteIdentity } from './tintWash.mjs';
+import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
+
+let n = 0;
+const ok = (name, fn) => {
+  fn();
+  n++;
+  console.log(`  [ok] ${name}`);
+};
+const CLOCK = 4000; // where the session's clock stands when the transition begins
+
+const tints = [
+  ['WASH', createTintWash, (e) => e.washing],
+  ['INJECT', createTintInject, (e) => e.injecting],
+];
+const lastResolved = [{ id: 'A', isFx: false, items: [{ x: 500, y: 350, color: '#111111', accent: '#222222' }] }];
+const tint = (mode, id, now) => ({
+  identity: paletteIdentity(id, null, null),
+  mode,
+  mixSeconds: 2,
+  now,
+  seed: 7,
+  bg: '#333333',
+  lastResolved,
+});
+
+ok('A a tint goes on from where it stood, and finishes', () => {
+  for (const [mode, create, running] of tints) {
+    const m = create();
+    m.shiftClock(-10); // nothing under way: nothing to move
+    m.update(tint(mode, 'p1', 0));
+    m.update(tint(mode, 'p2', CLOCK));
+    const before = m.update(tint(mode, 'p2', CLOCK + 600));
+    assert.ok(running(before) && before.t > 0, `${mode} is under way`);
+    m.shiftClock(-(CLOCK + 600));
+    assert.equal(m.update(tint(mode, 'p2', 0)).t, before.t, `${mode} stands where it stood`);
+    assert.ok(!running(m.update(tint(mode, 'p2', 60000))), `${mode} finishes`);
+  }
+});
+
+const POOLS = [{ geo_circle_01: true }, { geo_square_01: true }];
+const input = (pool, loopTimeMs) => ({
+  layers: [{ id: 'a', name: 'A', visible: true, layerBlendMode: 'normal', layerOpacity: 1 }],
+  activeLayerId: 'a',
+  layerSnapshots: {},
+  seed: 2957,
+  paletteId: 'neon-brood',
+  paletteOverrides: null,
+  userPalettes: [],
+  layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'grid', count: 24 },
+  caGrid: null,
+  enabledAssets: POOLS[pool],
+  assetWeightOverrides: {},
+  customAssets: [],
+  quality: 'balanced',
+  lockedParams: {},
+  loopTimeMs,
+  dtSec: 1 / 60,
+  scaleMul: 1,
+  alphaBoost: 0,
+  effectiveScale: [0.5, 1],
+  effectiveAlpha: [50, 100],
+  phraseWrapGen: 0,
+  attractor: null,
+  mixSeconds: 2,
+  beatMs: 500,
+});
+/** A resolver halfway through the morph from circles to squares, begun at CLOCK. */
+const midMorph = () => {
+  const r = createLiveResolver({ garden: 0 });
+  r.resolveLayers(input(0, CLOCK - 16));
+  r.resolveLayers(input(1, CLOCK));
+  return r;
+};
+const moving = (r) => Object.keys(r.snapshotState().morphState).length;
+
+ok('B the item morph goes on from where it stood, and finishes', () => {
+  const r = midMorph();
+  r.resolveLayers(input(1, CLOCK + 1000));
+  assert.equal(moving(r), 1, 'a morph is under way');
+  const start = r.snapshotState().morphState.a.startMs;
+  r.shiftClock(-(CLOCK + 1000));
+  assert.equal(r.snapshotState().morphState.a.startMs, start - CLOCK - 1000);
+  r.resolveLayers(input(1, 500));
+  assert.equal(moving(r), 1, 'not cut short');
+  r.resolveLayers(input(1, 1100));
+  assert.equal(moving(r), 0, 'two seconds in all, across the rewind');
+  // the defect: rewound without the shift, the same frames leave it standing
+  const stuck = midMorph();
+  stuck.resolveLayers(input(1, CLOCK + 1000));
+  stuck.resolveLayers(input(1, 1100));
+  assert.equal(moving(stuck), 1);
+});
+
+ok('C a shift past the end lands it on the next frame', () => {
+  const r = midMorph();
+  r.shiftClock(-3600000);
+  r.resolveLayers(input(1, CLOCK));
+  assert.equal(moving(r), 0);
+});
+
+ok('D the still moves every transition before it rewinds, and the settle hook shares the shift', () => {
+  const src = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');
+  assert.ok(src.includes('for (const moving of [paletteMix, tintWash, tintInject, resolver]) moving.shiftClock(ms);'));
+  assert.match(src, /shiftTransitions\(-loopTimeMs\);\s+loopTimeMs = 0;/);
+  assert.ok(src.includes('window.__kcSettle = () => shiftTransitions(-3600000);'));
+});
+
+console.log(`stillTransitions.selfcheck: ${n} checks passed`);
