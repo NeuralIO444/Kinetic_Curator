@@ -52,3 +52,8 @@ Not tried on a real iPad.
 
 **Capture.** `docs/captures-2927-tile-reroll/sheet.png`: PHYLLO, RAIL, STREAM and FROND. Left is before the double-click, then 0.5 s,
 1 s, 1.5 s and 2.1 s after it.
+
+## Landing
+
+At Matt's word (2026-12-22, "Whatever is fast and clean") this branch lands the six stacked layout changes as one merge: #2931 (shape family), #2929
+(structured), #2930 (scatter), #2928 (denser textures), #2926 (fill the stage) and #2927 (this one). Each keeps its own staging report.
