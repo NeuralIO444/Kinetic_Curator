@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { useStore } from './store.js';
 import { DEFAULT_LAYOUT_PARAMS, LAYOUT_LAW, PARAM_SPEC, STAMP_KEYS } from '../data/layout-modes.js';
+import { PHYLLO_FORMS } from '../engine/phylloDrift.mjs';
 import { mixVoiceState } from '../data/voices.js';
 import { buildPlacements } from '../engine/buildPlacements.js';
 import { ASSETS } from '../data/assets/index.js';
@@ -14,7 +15,8 @@ const ok = (m) => {
   checks++;
   console.log(`  ok ${m}`);
 };
-const stamps = Object.fromEntries(STAMP_KEYS.map((k) => [k, k === 'layoutLaw' ? LAYOUT_LAW : PARAM_SPEC[k].max]));
+const stampOf = (k) => (k === 'layoutLaw' ? LAYOUT_LAW : k === 'phylloForm' ? PHYLLO_FORMS.at(-1) : PARAM_SPEC[k].max);
+const stamps = Object.fromEntries(STAMP_KEYS.map((k) => [k, stampOf(k)]));
 const held = (p) => STAMP_KEYS.filter((k) => p[k] !== undefined);
 const stand = () => useStore.setState({ layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'eden', ...stamps } });
 const keep = (extra = {}) => ({
