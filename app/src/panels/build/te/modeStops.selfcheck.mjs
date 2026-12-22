@@ -74,6 +74,7 @@ const SHELF_CENSUS = [
   'accumulationFlow',
   // ④ appearance + materials
   'crooked',
+  'clearing',
   'squash',
   'trails', // teamLab TL4.2 (#2743): the TRAILS shelf row (no default — absence is off, the scanography precedent)
   'growthRate',

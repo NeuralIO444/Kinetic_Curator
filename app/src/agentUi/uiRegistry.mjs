@@ -1926,6 +1926,11 @@ export const UI_CONTROLS_3 = Object.freeze([
     range: rng(0, 1, 0.01),
     source: 'panels/layout/AppearanceSliders.jsx',
   }),
+  lpRow('clearing', 'CLEAR', 'clearing', 'Fades the small marks and keeps five big ones, so the empty stage shows.', {
+    stops: Object.freeze([0, 0.4, 0.7, 1]),
+    range: rng(0, 1, 0.01),
+    source: 'panels/layout/AppearanceSliders.jsx',
+  }),
   lpRow('squash', 'SQUASH', 'squash', 'How squashed the marks are.', {
     stops: Object.freeze([0, 0.3, 0.65, 1]),
     range: rng(0, 1, 0.05),

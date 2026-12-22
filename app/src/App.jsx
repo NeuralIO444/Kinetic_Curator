@@ -434,6 +434,10 @@ function AppInner() {
     const loisCut = startLoisCut({
       getTier: () => presence.contextFor('lois').tier,
       getClear: () => useStore.getState().stageClear,
+      isTaken: () => {
+        const st = useStore.getState();
+        return st.layoutParams.clearing > 0 || !!st.lockedParams.clearing;
+      },
       setClear: (v) => useStore.getState().setStageClear(v),
       getEntries: (context, turn) => ensureArchiveRetriever().entriesForRoom('lois', context, CUT_TAGS, turn),
       getSeed: () => useStore.getState().seed,

@@ -40,6 +40,7 @@ export function subscribeCut(fn) {
  * @param getTier     () => 't1'..'t4' | null   his engagement tier
  * @param getClear    () => number   the store's stageClear
  * @param setClear    (v) => void
+ * @param isTaken     () => boolean   the artist's own CLEAR dial is up or locked: he leaves the stage alone
  * @param getEntries  (context, { seed, bar }) => [{ cite, title, tags }]   his library's entries for this room, best first
  * @param getSeed     () => number
  * @param getBpm      () => number
@@ -51,6 +52,7 @@ export function startLoisCut({
   getTier,
   getClear,
   setClear,
+  isTaken = () => false,
   getEntries,
   getSeed,
   getBpm,
@@ -106,7 +108,7 @@ export function startLoisCut({
     if (((bar % CUT_EVERY_BARS) + CUT_EVERY_BARS) % CUT_EVERY_BARS !== CUT_LANDS_AT) return;
     let why;
     try {
-      if (!TIERS.includes(getTier())) return;
+      if (!TIERS.includes(getTier()) || isTaken()) return;
       const seed = Number(getSeed()) >>> 0;
       const context = {
         layers: { content: 1 },

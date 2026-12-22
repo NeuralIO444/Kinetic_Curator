@@ -847,6 +847,8 @@ node src/curator/mindConduct.selfcheck.mjs
 node src/curator/trioLive.selfcheck.mjs
 node src/curator/stageDoorway.selfcheck.mjs
 node src/curator/stageMoves.selfcheck.mjs
+node src/curator/loisCutLive.selfcheck.mjs
+node src/gl/stageClearing.selfcheck.mjs
 node src/curator/trioLoadReset.selfcheck.mjs
 node src/state/hitsClear.selfcheck.mjs
 node src/curator/mindConduct.apple.selfcheck.mjs

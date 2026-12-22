@@ -1668,7 +1668,9 @@ export function createLiveLoop(
       seed: s.seed,
       loopTimeMs,
     });
-    clearStage(contract.instances, { amount: s.stageClear, layers: contract.layers, w: canvasW, h: canvasH });
+    // the artist's CLEAR dial and LOIS's cut are one move: the further of the two
+    const clearing = Math.max(Number(layoutParams.clearing) || 0, s.stageClear || 0);
+    clearStage(contract.instances, { amount: clearing, layers: contract.layers, w: canvasW, h: canvasH });
 
     // Apply viewport (zoom/pan) + breath transforms to instance coordinates
     // so the GL frame matches what the live canvas shows — this is the

@@ -468,9 +468,10 @@ export function dropAbsentStamps(standing, target) {
 
 /**
  * POLES, same class again: no default (absent = off), and a Look that does not declare it clears it, so a Look built on
- * POLES never leaves its magnets standing under the next one. PHYLLO's preset goes the same way (#2931).
+ * POLES never leaves its magnets standing under the next one. PHYLLO's preset goes the same way (#2931),
+ * and so does CLEAR (gl/stageClearing.mjs): a new Look arrives with every mark.
  */
-export const POLES_KEYS = Object.freeze(['poles', 'phylloForm']);
+export const POLES_KEYS = Object.freeze(['poles', 'phylloForm', 'clearing']);
 
 export const PARAM_SPEC = {
   count: { min: 10, max: 800, int: true },
@@ -538,6 +539,7 @@ export const PARAM_SPEC = {
   // NO DEFAULT (the scanography precedent: absence = 0 = off, so the epoch-1 recipe defaults and every old link decode as before)
   trails: { min: 0, max: 1 },
   crooked: { min: 0, max: 1 },
+  clearing: { min: 0, max: 1 }, // CLEAR — how far the small marks fade; absent = every mark. LOIS's own cut is the store's stageClear
   spectrumMap: { min: 0, max: 3, int: true },
   spectrumScale: { min: 0, max: 1 },
   spectrumDisplace: { min: 0, max: 1 },
@@ -752,6 +754,7 @@ export const PARAM_STOPS = {
   accumulationFlow: { stops: [0, 0.25, 0.55, 1] },
   // ── ④ APPEARANCE ──
   crooked: { stops: [0, 0.25, 0.55, 1] },
+  clearing: { stops: [0, 0.4, 0.7, 1] },
   squash: { stops: [0, 0.3, 0.65, 1] },
   trails: { stops: [0, 0.25, 0.55, 1] },
   growthRate: { stops: [0, 3, 6, 12] },
