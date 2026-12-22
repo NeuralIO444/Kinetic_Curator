@@ -6,8 +6,10 @@
 // the renderer's halo rows, and holds the halo's shaders.
 //
 // One HALO per glowing instance, 7 floats:  x y (scene px)   r (scene px)   a (0..1)   r g b (0..1 ink)
-//   - the radius is the mark's half-box (marks are a 100 x 100 box times their scale) times GLOW_REACH;
-//   - the alpha is glow × the instance's opacity × GLOW_GAIN;
+//   - the radius is the mark's half-box (marks are a 100 x 100 box times their scale) times GLOW_REACH, but never more than
+//     GLOW_MAX_PX past the mark's edge (a big mark gets a glint, not a fog);
+//   - only fast movers glow: the weight counts from GLOW_MIN (0 there, 1 at a weight of 1);
+//   - the alpha is that × the instance's opacity × GLOW_GAIN;
 //   - the ink is the instance's own tint (the post-WASH/INJECT/FADE colour the contract already carries).
 // The halo is a soft radial falloff, added over the layer's marks (ONE, ONE: light, never a cover). GL only: the SVG / print
 // path draws no glow (parity/corpus.mjs KNOWN_DIVERGENCES 'glow-gl-only'). The governor sheds it on GARDEN's bloom rung,
@@ -17,8 +19,12 @@ import { injectCommon } from './effects/chunks.mjs';
 export const GLOW_FLOATS = 7;
 /** How far the halo reaches, in mark half-boxes (1 = the mark's own edge). Choice for Matt. */
 export const GLOW_REACH = 1.6;
-/** The halo's peak strength at glow 1 and full opacity. Choice for Matt. */
-export const GLOW_GAIN = 0.35;
+/** The farthest the halo reaches past the mark's edge, in scene px, whatever the mark's size (Matt, 2026-12-21). */
+export const GLOW_MAX_PX = 40;
+/** The bloom weight a mark must pass before it glows: only fast movers (Matt, 2026-12-21). */
+export const GLOW_MIN = 0.5;
+/** The halo's peak strength at glow 1 and full opacity (Matt, 2026-12-21: subtler, 0.35 → 0.18). */
+export const GLOW_GAIN = 0.18;
 
 const hexRgb = (hex) => {
   const m = /^#?([0-9a-f]{6})$/i.exec(typeof hex === 'string' ? hex.trim() : '');
@@ -38,10 +44,11 @@ export function glowRows(instances) {
   for (const it of instances) {
     if (!it || !(it.glow > 0)) continue;
     const half = 50 * Math.max(Math.abs(Number(it.scaleX) || 0), Math.abs(Number(it.scaleY) || 0));
-    const a = Math.min(1, it.glow) * (Number(it.opacity) || 0) * GLOW_GAIN;
+    const fast = (Math.min(1, it.glow) - GLOW_MIN) / (1 - GLOW_MIN);
+    const a = fast * (Number(it.opacity) || 0) * GLOW_GAIN;
     if (!(half > 0) || !(a > 0)) continue;
     const ink = hexRgb(it.tint) || [1, 1, 1];
-    rows.push(it.x, it.y, half * GLOW_REACH, a, ink[0], ink[1], ink[2]);
+    rows.push(it.x, it.y, half + Math.min(half * (GLOW_REACH - 1), GLOW_MAX_PX), a, ink[0], ink[1], ink[2]);
   }
   return rows.length ? { data: new Float32Array(rows), count: rows.length / GLOW_FLOATS } : null;
 }

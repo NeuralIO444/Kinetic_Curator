@@ -33,8 +33,16 @@ Matt ruled on 2026-12-21: "build a per-mark glow pass for moving-mark bloom, as 
 
 Capture: `docs/review/2842/glow-still-vs-moving.png` (still on the left, moving at bloom 1 on the right).
 
+## Matt's ruling (2026-12-21, from a live law-8 take)
+
+At stage scale the first values (reach 1.6 half-boxes, gain 0.35, every moving mark) read as haze. Matt chose both remedies:
+
+- **Subtler.** `GLOW_GAIN` goes from 0.35 to 0.18, and the halo reaches at most `GLOW_MAX_PX` (40 scene px) past the mark's edge.
+- **Fast movers only.** A mark glows from bloom weight `GLOW_MIN` (0.5) and reaches full strength at 1.
+
+Both live in the glow pass, so GD6's recorded tags and every take are unchanged.
+
 ## Choices for Matt
 
-1. **`GLOW_REACH` 1.6 and `GLOW_GAIN` 0.35.** A modest halo, about 0.6 of a mark's half-box past its edge.
-2. **Additive light.** The halo also brightens the mark itself a little (visible in the capture). The alternative is to draw it behind the marks, under them, like trails.
-3. **One pass, no blur target.** The halo is analytic, so it costs one instanced draw per layer that glows. A screen-space bloom would cost a pass.
+1. **Additive light, as ruled.** The halo also brightens the mark itself a little.
+2. **One pass, no blur target.** The halo is analytic, so it costs one instanced draw per layer that glows.

@@ -8,7 +8,7 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { buildSceneContract, assertSceneContract } from './sceneContract.js';
-import { glowRows, GLOW_FLOATS, GLOW_REACH, GLOW_GAIN } from './glowPass.mjs';
+import { glowRows, GLOW_FLOATS, GLOW_REACH, GLOW_GAIN, GLOW_MIN, GLOW_MAX_PX } from './glowPass.mjs';
 import { KNOWN_DIVERGENCES } from './parity/corpus.mjs';
 import { GARDEN_SHED_FED } from '../engine/gardenShed.mjs';
 
@@ -63,20 +63,29 @@ ok('B validator: a glow outside (0, 1] is refused', () => {
   }
 });
 
-ok('C rows: one halo per glowing instance; radius from the box, alpha from glow × opacity × gain, own ink', () => {
-  const inst = contractOf([mark, { ...mark, key: 'g', gardenBloom: 0.5, alpha: 80, color: '#ff0000' }]).instances;
-  const g = glowRows(inst);
-  assert.equal(g.count, 1);
-  assert.equal(g.data.length, GLOW_FLOATS);
-  const [x, y, r, a, cr, cg, cb] = g.data;
-  assert.equal(x, 500);
-  assert.equal(y, 350);
-  assert.ok(Math.abs(r - 50 * 0.6 * GLOW_REACH) < 1e-4, `radius ${r}`);
-  assert.ok(Math.abs(a - 0.5 * 0.8 * GLOW_GAIN) < 1e-6, `alpha ${a}`);
-  assert.deepEqual([cr, cg, cb], [1, 0, 0]);
-  assert.equal(glowRows(contractOf([mark]).instances), null, 'nothing glows: no rows');
-  assert.equal(glowRows(null), null);
-});
+ok(
+  'C rows: one halo per fast mover; radius from the box (capped past the edge), alpha from glow × opacity × gain, own ink',
+  () => {
+    const inst = contractOf([
+      mark,
+      { ...mark, key: 'slow', gardenBloom: GLOW_MIN, color: '#00ff00' },
+      { ...mark, key: 'g', gardenBloom: 0.75, alpha: 80, color: '#ff0000' },
+    ]).instances;
+    const g = glowRows(inst);
+    assert.equal(g.count, 1);
+    assert.equal(g.data.length, GLOW_FLOATS);
+    const [x, y, r, a, cr, cg, cb] = g.data;
+    assert.equal(x, 500);
+    assert.equal(y, 350);
+    assert.ok(Math.abs(r - (30 + Math.min(30 * (GLOW_REACH - 1), GLOW_MAX_PX))) < 1e-4, `radius ${r}`);
+    const big = glowRows(contractOf([{ ...mark, scale: 3, gardenBloom: 1 }]).instances);
+    assert.equal(big.data[2], 150 + GLOW_MAX_PX, 'a big mark: a glint past its edge, not a fog');
+    assert.ok(Math.abs(a - ((0.75 - GLOW_MIN) / (1 - GLOW_MIN)) * 0.8 * GLOW_GAIN) < 1e-6, `alpha ${a}`);
+    assert.deepEqual([cr, cg, cb], [1, 0, 0]);
+    assert.equal(glowRows(contractOf([mark]).instances), null, 'nothing glows: no rows');
+    assert.equal(glowRows(null), null);
+  },
+);
 
 ok('E wiring: drawn after the marks; the print divergence is signed; the bloom rung is fed', () => {
   const r = readFileSync(new URL('./renderer.mjs', import.meta.url), 'utf8');
