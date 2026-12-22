@@ -188,36 +188,40 @@ ok('E draw: the garden channel is registered, deterministic, its own stream', ()
   assert.notEqual(gardenDraw(12346, 0), xs[0]);
 });
 
-ok('F stamps: absent = off; the live law is 4 since GD4 (+ the QUEEN taps); laws 1–4 all replay; newer refused', () => {
-  assert.equal(GARDEN_LAW_VERSION, 4);
-  assert.equal(LIVE_GARDEN_LAW, 4, 'GD4 (#2840): oscillators, follow, morphs and the QUEEN taps are on stage');
-  assert.deepEqual(gardenStamp(0), {});
-  assert.deepEqual(gardenStamp(), { garden: 4 });
-  assert.deepEqual(gardenStamp(1), { garden: 1 });
-  assert.throws(() => gardenStamp(5), /not a known GARDEN law/);
-  assert.equal(checkGardenStamp(undefined), 0);
-  assert.equal(checkGardenStamp(1), 1, 'a GD1 take still replays');
-  assert.equal(checkGardenStamp(2), 2);
-  assert.equal(checkGardenStamp(3), 3);
-  assert.equal(checkGardenStamp(4), 4);
-  for (const bad of [0, 5, '1', null, true]) assert.throws(() => checkGardenStamp(bad), /not a stampable GARDEN law/);
-  const rec = createPerformanceRecorder();
-  rec.onInput({ seed: 1 });
-  rec.onOutput({});
-  const take = rec.finish();
-  assert.equal(take.garden, 4, 'a take recorded now names its garden');
-  checkPerformance(take);
-  const off = createPerformanceRecorder({ garden: 0 });
-  off.onInput({ seed: 1 });
-  off.onOutput({});
-  assert.ok(!('garden' in off.finish()), 'an off take carries no key');
-  assert.throws(() => checkPerformance({ ...take, garden: 5 }), /GARDEN/);
-  const proj = serializeProject({});
-  assert.ok(!('garden' in proj), 'projects carry nothing: GARDEN is on for every project (G9, G27)');
-  assert.equal(parseProject(proj).ok, true);
-  const refused = parseProject({ ...proj, garden: 5 });
-  assert.equal(refused.ok, false);
-  assert.match(refused.error, /GARDEN/);
-});
+ok(
+  'F stamps: absent = off; the live law is 5 since GD5 (+ centre waves, lifecycle); laws 1–5 all replay; newer refused',
+  () => {
+    assert.equal(GARDEN_LAW_VERSION, 5);
+    assert.equal(LIVE_GARDEN_LAW, 5, 'GD5 (#2841): + the centre waves and lifecycle');
+    assert.deepEqual(gardenStamp(0), {});
+    assert.deepEqual(gardenStamp(), { garden: 5 });
+    assert.deepEqual(gardenStamp(1), { garden: 1 });
+    assert.throws(() => gardenStamp(6), /not a known GARDEN law/);
+    assert.equal(checkGardenStamp(undefined), 0);
+    assert.equal(checkGardenStamp(1), 1, 'a GD1 take still replays');
+    assert.equal(checkGardenStamp(2), 2);
+    assert.equal(checkGardenStamp(3), 3);
+    assert.equal(checkGardenStamp(4), 4);
+    assert.equal(checkGardenStamp(5), 5);
+    for (const bad of [0, 6, '1', null, true]) assert.throws(() => checkGardenStamp(bad), /not a stampable GARDEN law/);
+    const rec = createPerformanceRecorder();
+    rec.onInput({ seed: 1 });
+    rec.onOutput({});
+    const take = rec.finish();
+    assert.equal(take.garden, 5, 'a take recorded now names its garden');
+    checkPerformance(take);
+    const off = createPerformanceRecorder({ garden: 0 });
+    off.onInput({ seed: 1 });
+    off.onOutput({});
+    assert.ok(!('garden' in off.finish()), 'an off take carries no key');
+    assert.throws(() => checkPerformance({ ...take, garden: 6 }), /GARDEN/);
+    const proj = serializeProject({});
+    assert.ok(!('garden' in proj), 'projects carry nothing: GARDEN is on for every project (G9, G27)');
+    assert.equal(parseProject(proj).ok, true);
+    const refused = parseProject({ ...proj, garden: 6 });
+    assert.equal(refused.ok, false);
+    assert.match(refused.error, /GARDEN/);
+  },
+);
 
 console.log(`garden.selfcheck: ok (${n} checks)`);
