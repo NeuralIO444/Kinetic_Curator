@@ -5,9 +5,16 @@
   min-height: 0;
 }
 .panel-pool .pool-body {
-  flex: 1 1 0; /* basis 0: a thousand tiles tall, an auto basis squeezed the filter row above it to a sliver */
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+/* Beside the stage the panel has a fixed height. Basis 0 there: the grid is a thousand tiles tall, and an auto basis squeezed
+   the filter rows above it to a sliver. Stacked under the stage the column grows, so the grid keeps its own height. */
+@media (min-width: 1024px) {
+  .panel-pool .pool-body {
+    flex-basis: 0;
+  }
 }
 .pool-controls {
   display: flex;

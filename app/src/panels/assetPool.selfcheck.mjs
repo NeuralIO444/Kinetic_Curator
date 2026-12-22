@@ -277,5 +277,5 @@ console.log('assetPool.selfcheck: ok');
 {
   const { readFileSync } = await import('node:fs');
   const css = readFileSync(new URL('../styles/pool.css', import.meta.url), 'utf8');
-  assert.match(css, /\.panel-pool \.pool-body \{\s*flex: 1 1 0;/);
+  assert.match(css, /@media \(min-width: 1024px\) \{\s*\.panel-pool \.pool-body \{\s*flex-basis: 0;/);
 }
