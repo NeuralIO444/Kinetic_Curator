@@ -693,8 +693,11 @@ ok('census A (slice 4): the quiet rescues every drowned room; no landing’s out
   // #2771 re-pin: the deck grew by one look (NEO BRUTALISM) — 152 -> 148 landings and 141 -> 137 cleans, on
   // the same deal-rotation mechanism. The janky count (11) and zero cuts are unchanged; the rung split moves
   // { 2: 7, 3: 4 } -> { 2: 5, 3: 6 } and the drowned set below is re-dealt whole — re-derived on this branch.
-  assert.equal(taggedA.length, 148);
-  assert.equal(o.clean, 137, 'the cleans are untouched');
+  // HYPE-loot re-pin (PR #2978): the deck grew by six looks (LODESTONE to PIGMENT POOLS) — 148 -> 152 landings,
+  // 137 -> 141 clean, on the same deal-rotation mechanism. The janky count (11), the rung split and zero cuts are unchanged.
+  // Checked by swapping: the old deck with POLES on gives 148/137; the new deck with the POLES die at 0 gives 152/141.
+  assert.equal(taggedA.length, 152);
+  assert.equal(o.clean, 141, 'the cleans are untouched');
   assert.equal(o.unactedJanky, 0);
   assert.equal(o.repaired, 11);
   assert.deepEqual(o.byRung, { 2: 5, 3: 6 });

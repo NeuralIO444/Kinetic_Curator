@@ -11,6 +11,7 @@ import { GLASS_BODY_ALPHA } from '../engine/glassBody.mjs'; // #1585 (Materials 
 import { PLATE_CENTER, PLATE_RADIUS } from '../engine/plateBody.mjs'; // #1585 — ditto, plate geometry
 import { STIPPLE_DOT_SCALE } from '../engine/stippleBody.mjs'; // #1585 — ditto, Matt's dot scale
 import { CAST_MAX } from '../engine/cast.js'; // Casting C1 (#2596) — the hero ceiling is the castCount ceiling
+import { MAX_POLE_PAIRS } from '../engine/kernel/field/poleField.js';
 
 export const LAYOUT_MODES = [
   { id: 'random', name: 'random', glyph: 'rand' },
@@ -96,7 +97,7 @@ export function symmetryParts(symmetry) {
 /** #167 — onContact response per overlapping pair. */
 export const CONTACT_MODES = ['none', 'bounce', 'swap', 'stick', 'die', 'breed'];
 
-export const PALETTE_SHIFTS = ['auto', 'band', 'zone', 'split'];
+export const PALETTE_SHIFTS = ['auto', 'band', 'zone', 'split', 'colorfield'];
 
 export const BLEND_MODES = ['normal', 'screen', 'multiply', 'overlay', 'difference', 'plus-lighter', 'soft-light'];
 
@@ -458,6 +459,12 @@ export function dropAbsentStamps(standing, target) {
   return next;
 }
 
+/**
+ * POLES, same class again: no default (absent = off), and a Look that does not declare it clears it, so a Look built on
+ * POLES never leaves its magnets standing under the next one.
+ */
+export const POLES_KEYS = Object.freeze(['poles']);
+
 export const PARAM_SPEC = {
   count: { min: 10, max: 800, int: true },
   jitter: { min: 0, max: 200 },
@@ -508,6 +515,8 @@ export const PARAM_SPEC = {
   // obstacleRadius is its reach. NO DEFAULT (the trails precedent), and dropped again at rest: see PARAM_REST.
   obstacle: { min: 0, max: 1 },
   obstacleRadius: { min: 40, max: 300 },
+  // POLES (kernel/field/poleField.js): how many magnets turn the marks. NO DEFAULT, dropped at rest: see PARAM_REST.
+  poles: { min: 0, max: MAX_POLE_PAIRS, int: true },
   damping: { min: 0.8, max: 0.99 },
   body: { min: 1, max: 7, int: true },
   flap: { min: 0, max: 1 },
@@ -795,7 +804,7 @@ export const RANGE_HARD = {
  * teamLab TL6.2 (#2753) — what an absent OBSTACLE / RADIUS means. A value at rest is dropped on normalize, so a project or a
  * recorded input with the dials at rest has the same shape as one that never had them.
  */
-export const PARAM_REST = Object.freeze({ obstacle: 0, obstacleRadius: 120, layoutLaw: 0 });
+export const PARAM_REST = Object.freeze({ obstacle: 0, obstacleRadius: 120, layoutLaw: 0, poles: 0 });
 
 const RANGE_KEYS = Object.keys(RANGE_SPEC);
 const BOOL_KEYS = ['bleed', 'overlap', 'accumulation', 'glass', 'dish', 'ecology']; // #268: recolor removed; #1202: mirror is a 4-state enum now; #1409: dish is the per-Look cross-strata switch; #1416: ecology is the per-Look dish population mode
