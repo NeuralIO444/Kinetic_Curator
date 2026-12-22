@@ -190,6 +190,10 @@ export function withResolveTap(createResolver) {
     dispose() {
       if (typeof inner.dispose === 'function') inner.dispose();
     },
+    // #2950/#2957: the test still rewinds the loop clock; the morphs under way are stamped again
+    restamp(at) {
+      if (inner && typeof inner.restamp === 'function') inner.restamp(at);
+    },
     // GARDEN GD8 (#2844): the governor's sensor, read from whoever is current (it follows swaps, like the snapshotter)
     gardenAwake() {
       return !!(inner && typeof inner.gardenAwake === 'function' && inner.gardenAwake());

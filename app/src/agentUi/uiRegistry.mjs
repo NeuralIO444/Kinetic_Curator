@@ -51,6 +51,7 @@
 // are enumerations that exist only inside the control's own source component (covered by
 // the source pin), or panel-offered subsets of a module list, noted on the entry.
 
+import { PHYLLO_FORMS } from '../engine/phylloDrift.mjs';
 import { LAYOUT_MODES, SYMMETRY_MODES, BEHAVE_MODES, MIRROR_STATES, BLEND_MODES } from '../data/layout-modes.js';
 import { MOTION_MODES } from '../data/voices.js';
 import { CANVAS_PRESETS, CANVAS_FPS, STAGE_MODES } from '../data/canvasPresets.js';
@@ -1340,6 +1341,32 @@ export const UI_CONTROLS_3 = Object.freeze([
       channel: lp('phylloDivergence'),
       range: rng(-20, 20, 0.1),
       reads: R('layoutParams.phylloDivergence'),
+      source: 'panels/layout/LayoutSliders.jsx',
+    },
+  ),
+  ctl(
+    'build.phyllo-head',
+    'build',
+    'HEAD',
+    'dialog',
+    'The phyllotaxis head: SEED (5, 8 or 13 arms, dealt), SUNFLOWER (the golden angle), PINWHEEL (swept arms) or SPOKES (straight arms).',
+    {
+      channel: lp('phylloForm'),
+      options: PHYLLO_FORMS,
+      reads: R('layoutParams.phylloForm'),
+      source: 'panels/layout/LayoutSliders.jsx',
+    },
+  ),
+  ctl(
+    'build.phyllo-drift',
+    'build',
+    'HEAD drift',
+    'dialog',
+    'The slow drift of the phyllotaxis arms, one full wind and release every two minutes (phyllotaxis mode only). 0 is off.',
+    {
+      channel: lp('phylloDrift'),
+      range: rng(0, 1, 1),
+      reads: R('layoutParams.phylloDrift'),
       source: 'panels/layout/LayoutSliders.jsx',
     },
   ),

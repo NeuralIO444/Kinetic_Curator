@@ -48,6 +48,11 @@ near(
   'KINETIC',
   share(() => S().kineticRoll(), 60),
 );
+// CURATE keeps the standing Look, and KINETIC's last roll may have left one that names its own POLES (4 of them do):
+// those keep it on every press, which is their right and not the door's rate. Stand on a Look that names none.
+const plain = COMPOSITION_PRESETS.find((p) => !('poles' in p.params));
+const standOn = (look) => (S().applyPreset(look), S().commitVoiceMix());
+standOn(plain);
 near(
   'CURATE',
   share(() => S().curateUnlocked(), 60),
@@ -70,10 +75,9 @@ assert.strictEqual(
 useStore.setState({ lockedParams: {} });
 
 // --- a Look clears it, unless the Look names it -------------------------------------
-const plain = COMPOSITION_PRESETS.find((p) => !('poles' in p.params) && p.id !== S().layoutParams.composition);
+const next = COMPOSITION_PRESETS.find((p) => !('poles' in p.params) && p.id !== S().layoutParams.composition);
 S().setLayoutParam('poles', 2);
-S().applyPreset(plain);
-S().commitVoiceMix();
+standOn(next);
 assert.ok(!('poles' in S().layoutParams), 'the next Look does not inherit the magnets');
 for (const p of COMPOSITION_PRESETS.filter((x) => 'poles' in x.params)) {
   const own = { ...p.params, composition: p.id };
