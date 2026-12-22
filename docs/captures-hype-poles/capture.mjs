@@ -1,27 +1,21 @@
 // node docs/captures-hype-poles/capture.mjs  (from app/): POLES off against POLES on MID.
 // The real resolver, drawn by the app's own GL renderer (software GL). sheet.png: off on top, two magnets below; left
 // to right GRID + hydra, POIS + transit, PHYLLO + neon-brood. Same marks in the same places, only their angle changes.
-import { writeFileSync } from "node:fs";
-import { createLiveResolver } from "../../app/src/gl/liveResolve.mjs";
-import { buildSceneContract } from "../../app/src/gl/sceneContract.js";
-import {
-  DEFAULT_LAYOUT_PARAMS,
-  normalizeLayoutParams,
-} from "../../app/src/data/layout-modes.js";
-import {
-  renderAccumViaGL,
-  closeGlDriver,
-} from "../../app/src/gl/parity/glDriver.mjs";
-import { encodePng } from "../../tools/gl-inspector/rig/lib/rig.mjs";
+import { writeFileSync } from 'node:fs';
+import { createLiveResolver } from '../../app/src/gl/liveResolve.mjs';
+import { buildSceneContract } from '../../app/src/gl/sceneContract.js';
+import { DEFAULT_LAYOUT_PARAMS, normalizeLayoutParams } from '../../app/src/data/layout-modes.js';
+import { renderAccumViaGL, closeGlDriver } from '../../app/src/gl/parity/glDriver.mjs';
+import { encodePng } from '../../tools/gl-inspector/rig/lib/rig.mjs';
 
 const SEED = 2100;
 const W = 640;
 const H = 448;
 const GAP = 6;
 const SCENES = [
-  ["grid", "hydra"],
-  ["poisson", "transit"],
-  ["phyllotaxis", "neon-brood"],
+  ['grid', 'hydra'],
+  ['poisson', 'transit'],
+  ['phyllotaxis', 'neon-brood'],
 ];
 const ROWS = [0, 2];
 
@@ -38,14 +32,14 @@ function frame(mode, paletteId, poles) {
   const layers = r.resolveLayers({
     layers: [
       {
-        id: "lyr-a",
-        name: "A",
+        id: 'lyr-a',
+        name: 'A',
         visible: true,
-        layerBlendMode: "normal",
+        layerBlendMode: 'normal',
         layerOpacity: 1,
       },
     ],
-    activeLayerId: "lyr-a",
+    activeLayerId: 'lyr-a',
     layerSnapshots: {},
     seed: SEED,
     paletteId,
@@ -56,7 +50,7 @@ function frame(mode, paletteId, poles) {
     enabledAssets: { org_petal_01: true, org_leaf_02: true },
     assetWeightOverrides: {},
     customAssets: [],
-    quality: "balanced",
+    quality: 'balanced',
     lockedParams: {},
     loopTimeMs: 0,
     dtSec: 1 / 60,
@@ -70,7 +64,7 @@ function frame(mode, paletteId, poles) {
     beatMs: 500,
   });
   const scene = buildSceneContract({
-    doc: { seed: SEED, layers: [{ id: "lyr-a", type: "content" }], paletteId },
+    doc: { seed: SEED, layers: [{ id: 'lyr-a', type: 'content' }], paletteId },
     resolvedLayers: JSON.parse(JSON.stringify(layers)),
     caps: null,
     accum: null,
@@ -87,7 +81,7 @@ for (const [row, poles] of ROWS.entries())
     const img = await renderAccumViaGL([frame(mode, pal, poles)], {
       width: W,
       height: H,
-      bg: "#101010",
+      bg: '#101010',
       fade: 0,
     });
     for (let y = 0; y < H; y++)
@@ -97,8 +91,5 @@ for (const [row, poles] of ROWS.entries())
       );
   }
 await closeGlDriver();
-writeFileSync(
-  new URL("./sheet.png", import.meta.url),
-  encodePng(sheetW, sheetH, sheet, 4),
-);
+writeFileSync(new URL('./sheet.png', import.meta.url), encodePng(sheetW, sheetH, sheet, 4));
 console.log(`sheet.png ${sheetW} x ${sheetH}`);

@@ -6,7 +6,12 @@
 - `colorfield`, a new colour shift: three seeded points each hold one palette colour, and the pools dissolve into each other.
 - The review of the whole HYPE release: `docs/research/hype-processing-2.1-loot-2026-12-22.md`.
 
-**What did not.** Both are off until used: with POLES off, a stage is exactly what it was. No Look, voice or Canon style uses either. Mark
+**Six new Looks** (Matt picked all six from pictures, 2026-12-22): LODESTONE, WINDROW and COMPASS BLOOM use POLES, PIGMENT POOLS and DYE MAP the
+colour field, SPRING TIDE both. PIGMENT POOLS is in Bauhaus, LODESTONE in Techno, the other four in Organic. The POLES ones deal from a kit of
+shapes with a direction. Checked: taking the six out reproduces the old Look and chapter fingerprints exactly, so no other Look or chapter moved.
+DYE MAP was first in Memphis; it pulled that style's measured feel off centre, so it moved. Creatures still never deal them.
+
+**What did not.** Both are off until used: with POLES off, a stage is exactly what it was. No existing Look, voice or Canon style uses either. Mark
 positions are identical with both on.
 
 **CURATE changes.** `colorfield` joins CURATE's colour-shift table next to BAND and ZONE, so the same CURATE press can now land on a different
@@ -22,5 +27,5 @@ while it is on; spin and motion still turn marks on top. Round marks show nothin
 **Choices for Matt.** POLES: 1, 2 or 3 magnets, each 36% of the short side long, centres at least 20% in from the edges; on in one roll of five.
 Colour field: three points, reach 45% of the stage diagonal, 55 to 95% of the way out.
 
-**Captures.** `docs/captures-hype-poles/sheet.png`: off on top, two magnets below. `docs/captures-hype-colorfield/sheet.png`: BAND on top, the
+**Captures.** `docs/captures-hype-looks/`: the six Looks, two deals each. `docs/captures-hype-poles/sheet.png`: off on top, two magnets below. `docs/captures-hype-colorfield/sheet.png`: BAND on top, the
 colour field below. Same marks in each pair.

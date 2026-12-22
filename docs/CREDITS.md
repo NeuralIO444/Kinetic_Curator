@@ -22,6 +22,7 @@ If you like what this instrument does, go and make something with HYPE.
 | The flock mode called HYPE | Its name, in homage |
 | The `colorfield` colour shift (`app/src/engine/kernel/color/colorField.js`) | HColorField, with HProximity's falloff |
 | POLES (`app/src/engine/kernel/field/poleField.js`) | HMagneticField |
+| Six Looks: LODESTONE, WINDROW, COMPASS BLOOM, PIGMENT POOLS, DYE MAP, SPRING TIDE | Built on the two above |
 
 ### License, and what this credit does not say
 
