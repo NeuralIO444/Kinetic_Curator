@@ -7,6 +7,7 @@ import { mkRng } from '../../prng.js';
 import { createNoise } from '../../noise.js';
 import { makeSmallCache } from '../cache.js';
 import { writeSampleColumns } from './columns.js';
+import { SHAPE_JITTER } from './shapesLaw1.js';
 
 const _sets = makeSmallCache(8);
 function setFor(ctx, name, build) {
@@ -20,6 +21,7 @@ function setFor(ctx, name, build) {
 }
 const deal = (ctx, set) => {
   const p = set[ctx.i % set.length];
+  if (p.size !== undefined) ctx.size = p.size;
   if (writeSampleColumns(ctx, p.x, p.y)) return undefined;
   return { x: p.x, y: p.y };
 };
@@ -82,7 +84,10 @@ function relaxedSet(seed, n, w, h) {
   }
   return pts;
 }
-export const stratRelaxed = (ctx) => deal(ctx, setFor(ctx, 'strat', relaxedSet));
+export const stratRelaxed = (ctx) => {
+  ctx.size = 0.35; // one size: STRAT is the calm, even field
+  return deal(ctx, setFor(ctx, 'strat', relaxedSet));
+};
 
 /** The local spacing, as a multiple of the mean: a slow noise over the plate, pushed toward its two ends. */
 const TIGHT = 0.42;
@@ -118,7 +123,8 @@ export function breathingSet(seed, n, w, h) {
           break;
         }
       if (!free) continue;
-      const p = { x, y, r };
+      // A mark is as big as its room, so the crowds are fine grain and the clearings hold big marks.
+      const p = { x, y, r, size: ((r - TIGHT) / (LOOSE - TIGHT)) ** 1.3 };
       grid.add(p);
       pts.push(p);
       placed = true;
@@ -128,3 +134,28 @@ export function breathingSet(seed, n, w, h) {
   return Object.assign(pts, { spacing });
 }
 export const poissonBreathing = (ctx) => deal(ctx, setFor(ctx, 'pois', breathingSet));
+
+/**
+ * NOISE: the grid as a net. The marks stand close along a few threads that run both across and down, so the warp (placement.js) shows as
+ * a net pulled out of shape. The threads start and end past the stage, so the warp leaves no bare edge.
+ */
+const MESH = 46; // marks for each thread that runs across
+const OVERSCAN = 0.08;
+export function noiseNet(ctx) {
+  const { i, count, w, h, rng, jitter } = ctx;
+  const across = Math.max(1, Math.round(Math.sqrt(count / MESH) * Math.sqrt(h / w) * 2.2));
+  const down = Math.max(1, Math.round((across * w) / h));
+  const share = (across * w) / (across * w + down * h);
+  const first = Math.round(count * share); // the marks of the threads that run across; the rest run down
+  const flat = i < first;
+  const [k, n, lines] = flat ? [i, first, across] : [i - first, count - first, down];
+  const line = k % lines;
+  const inLine = Math.floor((n - line - 1) / lines) + 1;
+  const along = -OVERSCAN + ((Math.floor(k / lines) + 0.5) / inLine) * (1 + 2 * OVERSCAN);
+  const at = (line + 0.5) / lines;
+  const x = (flat ? along : at) * w + (rng() - 0.5) * jitter * SHAPE_JITTER;
+  const y = (flat ? at : along) * h + (rng() - 0.5) * jitter * SHAPE_JITTER;
+  ctx.size = 0.3; // one size, so the net shows
+  if (writeSampleColumns(ctx, x, y, at)) return undefined;
+  return { x, y, t: at };
+}

@@ -3,7 +3,7 @@
 import { sampleSpreadGrowth, sampleSpreadBranch } from './growthSpread.js';
 import { radialEven, packSofter, cellsUneven, orbitDealt, flowStacked, brushDrunk } from './shapesLaw1.js';
 import { gridBrick, abacusSlid, layersUneven, railsAngled, caInverted } from './structuredLaw1.js';
-import { stratRelaxed, poissonBreathing } from './scatterLaw1.js';
+import { stratRelaxed, poissonBreathing, noiseNet } from './scatterLaw1.js';
 
 export const LAW_1_SAMPLERS = new Map([
   ['dla', (ctx) => sampleSpreadGrowth(ctx, 'dla')], // #2924
@@ -20,6 +20,7 @@ export const LAW_1_SAMPLERS = new Map([
   ['layers', layersUneven],
   ['rails', railsAngled],
   ['ca', caInverted],
-  ['stratified', stratRelaxed], // #2930, and POIS. NOISE is a warp, not a sampler: see placement.js
+  ['stratified', stratRelaxed], // #2930, and the two below. NOISE is laid as a net here and warped in placement.js
+  ['noise', noiseNet],
   ['poisson', poissonBreathing],
 ]);

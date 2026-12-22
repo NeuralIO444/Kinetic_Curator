@@ -117,7 +117,7 @@ for (const seed of [7, 101, 5150]) {
 ok('CORAL is thin arms, BLOOM a packed body, BRANCH one trunk that forks and thins');
 
 assert.deepEqual(
-  [...LAW_1_SAMPLERS.keys(), 'noise'].sort(), // NOISE is a warp in placement.js, not a sampler
+  [...LAW_1_SAMPLERS.keys()].sort(),
   [...LAW_1_MODES].sort(),
   'the stamped modes are the ones with a sampler',
 );
