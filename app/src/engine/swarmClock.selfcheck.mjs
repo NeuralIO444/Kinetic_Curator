@@ -235,7 +235,7 @@ ok('H the dish field and the PATTERN ground do not flicker or fade on a fast scr
     let out = null;
     for (let f = 1; f <= fps * 2; f++) {
       out = at(1 / fps, T0 + (f * 1000) / fps);
-      if (!(getDishDensity().max > 0)) empty++;
+      if (f > 2 && !(getDishDensity().max > 0)) empty++; // the first pass runs on the second step
     }
     r.dispose();
     const dents = out.find((e) => e.id === 'p').patternDisturbance;
