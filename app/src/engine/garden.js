@@ -213,9 +213,11 @@ export const gardenDraw = (seed, index = 0) => hashU01(seed >>> 0, GARDEN_CHANNE
 
 // ── the take stamp (§3: beside clockLaw and motionLaw; absent = off) ────────────────────────────────────────────
 /** The newest GARDEN law this build knows. 0 = off (absent); GD1 (#2837) adds law 1, the garden on stage. */
-export const GARDEN_LAW_VERSION = 7; // GD2 (#2838): 2 = + follow; GD3 (#2839): 3 = + layout morphs; GD4 (#2840): 4 = + the QUEEN's taps; GD5 (#2841): 5 = + centre waves and lifecycle; GD6 (#2842): 6 = + trails and bloom tags; GD7 (#2843): 7 = + TASTE judge, LOIS damp, seasons, still
+export const GARDEN_LAW_VERSION = 8; // GD2 (#2838): 2 = + follow; GD3 (#2839): 3 = + layout morphs; GD4 (#2840): 4 = + the QUEEN's taps; GD5 (#2841): 5 = + centre waves and lifecycle; GD6 (#2842): 6 = + trails and bloom tags; GD7 (#2843): 7 = + TASTE judge, LOIS damp, seasons, still; GD8 (#2844): 8 = + the governor's relax rung
 /** The law the stage runs: 0 until a slice puts the garden on stage, so no take claims motion it did not play. */
-export const LIVE_GARDEN_LAW = 7;
+export const LIVE_GARDEN_LAW = 8;
+/** The garden law GD8's relax rung runs under (landing order). Bloom and trails shed under GD6's law. */
+export const SHED_GARDEN_LAW = 8;
 /** The garden law GD6's trails and bloom tags run under (landing order). */
 export const TRAILS_GARDEN_LAW = 6;
 export function isGardenLawVersion(v) {
