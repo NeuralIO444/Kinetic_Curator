@@ -100,7 +100,7 @@ ok('a registered source evaluates to the same pose as the reference, reading the
     const s = getMotionSource(kinemeSourceId(k.id));
     for (const t of TS)
       for (const p of PH) {
-        const got = s.evaluate({ key: 'x', seedOffset: 0, phase01: p }, t, {});
+        const got = s.evaluate({ key: 'x', seedOffset: 0, phase01: p, law: 1 }, t, {});
         assert.deepEqual(got, kinemePose(k, t, p), `${k.id} t=${t} phase=${p}`);
       }
   }
