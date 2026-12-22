@@ -361,6 +361,17 @@ ok(
     const got = water.at(0, 0, 0, 'L|near');
     assert.ok(Math.hypot(u, v) > 0.001 && Math.hypot(got[0] - u, got[1] - v) < 0.001, `${got} is ${[u, v]}`);
     assert.equal(water.gain, 0.5);
+    // zoomed, panned and turned: the mark reads the water under it on the canvas, and the push comes back in stage units
+    const [cos, sin] = [Math.cos(0.3), Math.sin(0.3)];
+    const view = {
+      scale: 2,
+      cos,
+      sin,
+      toCanvas: (x, y) => [500 + 2 * (x * cos - y * sin), 380 + 2 * (x * sin + y * cos)],
+    };
+    const [su, sv] = gardenWaterStamp(field, [{ id: 'z', x: 0, y: 0, style: 'japanese' }], 0.5, view).at.z;
+    const onCanvas = [2 * (su * cos - sv * sin), 2 * (su * sin + sv * cos)];
+    assert.ok(Math.hypot(onCanvas[0] - u, onCanvas[1] - v) < 0.005, `${onCanvas} is ${[u, v]}`);
     assert.ok(!('L|out' in stamp.at), 'a still place is not written down');
     assert.deepEqual(water.at(0, 0, 0, 'L|out'), [0, 0]);
     assert.deepEqual(water.at(0, 0, 0, 'L|never'), [0, 0]);
@@ -451,11 +462,12 @@ ok('look back (#2986): asking where a mark was does not restart it; before law 1
 ok('loop (#2986): the water rides a field that is already served, and the governor can take it back', () => {
   const loop = readFileSync(new URL('../gl/liveLoop.mjs', import.meta.url), 'utf8');
   assert.ok(loop.includes('...(gardenWater ? { gardenWater } : {}),'), 'no water, no key');
-  assert.ok(loop.includes('!s.perfTier1 && !shedNow?.water;'), "GARDEN's water rung stops the carry");
+  assert.ok(/!s\.perfTier1 &&\s+!shedNow\?\.water;/.test(loop), "GARDEN's water rung stops the carry");
   assert.ok(
     loop.includes('if (wantsWater && !shedNow?.wakes) tagGardenWakes('),
     'its wakes rung stops the extra solves',
   );
+  assert.ok(/wet\.wetAmount, \{\s+toCanvas,/.test(loop), 'the water is read through the zoom, pan and breath');
   assert.ok(!/consumers: \{[^}]*garden/.test(loop), 'GARDEN never steps the field on its own');
 });
 

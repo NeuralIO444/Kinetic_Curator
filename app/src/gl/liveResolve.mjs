@@ -2169,7 +2169,7 @@ export function createLiveResolver({
         const gardenPlaced = items;
         const gardenPosed = applyGarden(gardenPlaced, gardenOpts);
         if (gardenPosed !== gardenPlaced) gardenMoved = true; // GARDEN GD8
-        if (gardenCoupled && gardenPosed !== gardenPlaced)
+        if (frameGarden >= WATER_GARDEN_LAW && gardenCoupled && gardenPosed !== gardenPlaced)
           for (const it of gardenPosed) {
             const style = it.key === undefined || it.key === null ? null : gardenStyleOf(it);
             if (style) gardenMarks.push({ id: `${layer.id}|${it.key}`, x: it.x, y: it.y, style });

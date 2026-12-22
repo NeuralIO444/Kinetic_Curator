@@ -1701,13 +1701,15 @@ export function createLiveLoop(
     const cos = Math.cos(br);
     const sin = Math.sin(br);
     const sizeMul = bs * z;
-    for (const it of contract.instances) {
-      const x = z * (it.x - CX) + CX + px;
-      const y = z * (it.y - CY) + CY + py;
+    const toCanvas = (sx, sy) => {
+      const x = z * (sx - CX) + CX + px;
+      const y = z * (sy - CY) + CY + py;
       const dx = bs * (x - CX);
       const dy = bs * (y - CY);
-      it.x = CX + dx * cos - dy * sin;
-      it.y = CY + dx * sin + dy * cos;
+      return [CX + dx * cos - dy * sin, CY + dx * sin + dy * cos];
+    };
+    for (const it of contract.instances) {
+      [it.x, it.y] = toCanvas(it.x, it.y);
 
       // Spine C (#389): per-agent phase offset from seedOffset so field does not inhale as one object
       if (it.seedOffset && lifeDrift > 0) {
@@ -1766,7 +1768,13 @@ export function createLiveLoop(
     // #2986 — GARDEN's water: marks ride the wet field that ACCUM (or a soak, or the dish) already pays for. Each of the
     // largest pools sheds a wake under its own tag, so the water never pushes a pool with its own wake (G16).
     const shedNow = gardenShedInput(s.gardenShedLevel);
-    const wantsWater = gardenNow && layoutParams.accumulationWetness > 0 && !s.perfTier1 && !shedNow?.water;
+    const wantsWater =
+      gardenNow &&
+      resolver.gardenMarks().length > 0 && // none under a played take's older law
+      !!layoutParams.accumulation &&
+      layoutParams.accumulationWetness > 0 &&
+      !s.perfTier1 &&
+      !shedNow?.water;
     if (wantsWater && !shedNow?.wakes) tagGardenWakes(contract.instances, getState().customAssets);
     const wet = wetFrame.frame({
       consumers: { accum: !!layoutParams.accumulation, soak: anyWetSoak, dish: dishWet.present },
@@ -1792,7 +1800,12 @@ export function createLiveLoop(
       gardenWaterAt = null;
     } else if (gardenWaterAt === null || Math.abs(loopTimeMs - gardenWaterAt) >= WATER_SAMPLE_MS) {
       gardenWaterAt = loopTimeMs;
-      gardenWater = gardenWaterStamp(wetFrame.field(), resolver.gardenMarks(), wet.wetAmount);
+      gardenWater = gardenWaterStamp(wetFrame.field(), resolver.gardenMarks(), wet.wetAmount, {
+        toCanvas,
+        scale: sizeMul,
+        cos,
+        sin,
+      });
     }
 
     // Static resource: the atlas, keyed by the combos the transformed instances use.

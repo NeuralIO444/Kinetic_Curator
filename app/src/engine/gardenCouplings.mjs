@@ -77,14 +77,20 @@ export function gardenWakePools(marks) {
  * #2986 — the water as a take carries it: what the carry would read at each mark, not the field. `marks` = where the
  * last resolve stood them ({ id, x, y, style }). Returns { gain, at: { id: [u, v] } } (thousandths; a still place is
  * left out), or null when there is no live water. This rides the resolver input, so a take replays its own water.
+ * The field lives on the canvas and the marks on the stage: `view` ({ toCanvas(x, y) → [x, y], scale, cos, sin }) is the
+ * zoom, pan and breath between them. The place goes out through it, the push comes back.
  */
-export function gardenWaterStamp(field, marks, gain) {
+export function gardenWaterStamp(field, marks, gain, view = null) {
   const water = gardenWaterFrom(field, { gain });
   if (!water || !marks?.length) return null;
   const r3 = (v) => Math.round(v * 1000) / 1000 || 0;
   const at = {};
   for (const m of marks) {
-    const [u, v] = water.at(m.x, m.y, gardenWakeTag(m.style)).map(r3);
+    const [x, y] = view ? view.toCanvas(m.x, m.y) : [m.x, m.y];
+    const [cu, cv] = water.at(x, y, gardenWakeTag(m.style));
+    const [u, v] = (
+      view ? [(cu * view.cos + cv * view.sin) / view.scale, (cv * view.cos - cu * view.sin) / view.scale] : [cu, cv]
+    ).map(r3);
     if (u || v) at[m.id] = [u, v];
   }
   return { gain: r3(water.gain), at };
