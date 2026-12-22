@@ -26,7 +26,9 @@ closes. The drift and the named angles come together in the next change on this 
 **Changed test.** `cutRank.selfcheck.mjs` pins one full deal, which lands on PACK. The pinned text gains `"layoutLaw":1` at its end.
 Nothing else in it moved.
 
-**Checks.** `shapesLaw1.selfcheck.mjs` (new, 7 checks) measures each ruling against the old layout at the same seeds. The suites
+**Fixed after review.** CELL crashed when COUNT and DENSITY were both at their lowest, with one or two marks to draw.
+
+**Checks.** `shapesLaw1.selfcheck.mjs` (new, 8 checks) measures each ruling against the old layout at the same seeds. The suites
 for state, data, curator, layout and placement were run locally.
 
 **Capture.** `docs/captures-2931-shape-family/sheet.png`: the left column is before, the other three are new seeds.
