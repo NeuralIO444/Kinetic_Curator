@@ -26,15 +26,11 @@
 //   C. Browser — the running app: a pinned CAST-on scene (a banked construct guarantees a hero in the pool),
 //      captured still → 400 still-frames of driver history (two phrases at 300 BPM) → the same still again,
 //      five pairs. The sharp proof is the standing cast record itself (deep-equal across the history — the
-//      defect moved the hero; the fix keeps the same record to the micron). The presented grids are asserted
-//      to a bounded residue, NOT byte-identity — calibrated 2026-12-13 after the first CI run failed pair 1
-//      at worst-channel 0.21: a probe of the fixed tree shows 421 of 432 channels byte-identical, with the
-//      residue confined to 4 centre-column cells (the standing cast's own marks) and present even between
-//      back-to-back stills with NO history at all (worst 0.03) — a render-phase shimmer in those marks that
-//      no clock restart is involved in, under the design law that the stage never fully freezes (#721). The
-//      defect's signature (~66k stage pixels, the cast record itself different) blows through every bound
-//      below by orders of magnitude, so the bounds fail loudly on the bug and pass on the fixed tree with
-//      margin on both renderers measured (SwiftShader worst 0.31, CI GPU worst 0.21). There is no CAST-off
+//      defect moved the hero; the fix keeps the same record to the micron). The presented grids are
+//      asserted EQUAL. They were bounded (worst channel 0.40) until #2976: a still carried the breath, the
+//      audio envelopes, her idle set and the metro's pulse in from the session, which turned and swelled the
+//      marks. __kcStill now starts those from rest, so a still is a function of (scene, count) alone and any
+//      difference here is a leak, GARDEN's motion and trail lines included. There is no CAST-off
 //      pixel control: three CI rounds proved the off-path stage re-deals between stills regardless of this
 //      fix, so pixel stability is not a property the off path has; its invariant is proven at the driver
 //      level in section B. Skipped when no Playwright chromium is available, like the other still suites.
@@ -227,11 +223,6 @@ const appRoot = path.join(here, '..', '..');
         }
         window.__KC_EXPOSE_STORE = true;
         window.__KC_GOVERNOR_OFF = true; // the settle law: governor-sensitive measurements freeze the shed
-        // GARDEN pinned off (garden law 0): this suite proves the CAST record survives a clock restart. GARDEN's own
-        // motion (oscillators, and since GD6 its trail lines) moved the cast cells past the residue bound on some
-        // runners (worst 0.437, deterministic) although its resolver state is identical across the restart; tracing
-        // that browser leak is its own issue. Pinned, the pixels measure CAST alone, as calibrated.
-        window.__KC_TEST_GARDEN = 0;
       });
       await page.goto(url, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('.app', { timeout: 120000 });
@@ -291,10 +282,6 @@ const appRoot = path.join(here, '..', '..');
           },
           [frames, cells],
         );
-      // Bounded residue, not byte-identity — see the header's section C note for the calibration. The
-      // defect's signature (the cast record moved; ~66k stage pixels) fails every bound by orders of
-      // magnitude; the fixed tree's measured shimmer (<=12 of 432 channels, worst 0.31) passes each with
-      // margin. A failure prints its stats so the next reader starts from numbers, not a bare mismatch.
       const residue = (a, b) => {
         let worst = 0;
         let diffs = 0;
@@ -309,16 +296,13 @@ const appRoot = path.join(here, '..', '..');
         }
         return { frac: diffs / a.length, mean: sum / a.length, worst };
       };
-      const withinBounds = (a, b) => {
-        const r = residue(a, b);
-        return r.frac <= 0.05 && r.mean <= 0.005 && r.worst <= 0.4;
-      };
       const assertSameStage = (a, b, label) => {
         assert.ok(Array.isArray(a) && Array.isArray(b) && a.length === b.length, `${label}: both grids read`);
         const r = residue(a, b);
-        assert.ok(
-          withinBounds(a, b),
-          `${label}: presented grids the same stage (differing channels ${(r.frac * 100).toFixed(1)}% <= 5%, mean diff ${r.mean.toFixed(4)} <= 0.005, worst channel ${r.worst.toFixed(3)} <= 0.40)`,
+        assert.equal(
+          r.worst,
+          0,
+          `${label}: the same stage, exactly (differing channels ${(r.frac * 100).toFixed(1)}%, mean diff ${r.mean.toFixed(4)}, worst channel ${r.worst.toFixed(3)})`,
         );
       };
 
@@ -352,7 +336,7 @@ const appRoot = path.join(here, '..', '..');
       // spans deal boundaries a re-still does not). The off path's invariant lives at the mechanism level
       // and section B proves it there: while CAST is off, the loop stamps neither driver, so a restart has
       // nothing to inherit. The pixel proof above covers the path the fix actually changes.
-      console.log('castRestartStability C (browser): ok — 5 CAST-on pairs within the bounded residue');
+      console.log('castRestartStability C (browser): ok — 5 CAST-on pairs, every channel equal');
     } finally {
       await browser.close();
       server.close();

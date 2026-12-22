@@ -264,6 +264,12 @@ export function createLiveLoop(
   let breathRotSmoothed = 0;
   // Spine E: loop-clock slider springs (exp damp)
   const smoothedLayoutParams = {};
+  /** The audio envelopes and the breath, back to rest: a new GPU session, or a test still (#2976). */
+  function restBreath() {
+    resetBallistics(ballisticsState);
+    breathScaleSmoothed = 1;
+    breathRotSmoothed = 0;
+  }
 
   // #263 — WebGL context loss. The browser fires webglcontextlost when the
   // GPU session dies (tab backgrounded too long, driver hiccup, GPU reset);
@@ -323,9 +329,7 @@ export function createLiveLoop(
     // compositing against a dead target.
     lastFrameTarget = null;
     paletteMix.cancel();
-    resetBallistics(ballisticsState);
-    breathScaleSmoothed = 1;
-    breathRotSmoothed = 0;
+    restBreath();
     for (const k of Object.keys(smoothedLayoutParams)) delete smoothedLayoutParams[k];
     // #266: a fresh GPU session — don't carry the dead session's bake
     // failure streak / retry backoff into the rebake.
@@ -779,7 +783,8 @@ export function createLiveLoop(
     const audioReal = !!s.audioEnabled;
     // #1475 — her set, when it is playing (null otherwise, and the frame is exactly what it was): it adds to the same
     // feed real audio uses, crossfaded by its own weight, so routes, kinemes and patterns react the same way.
-    const synth = readSourceFeed(loopTimeMs);
+    // #2976 — a test still reads neither her set nor the metro's pulse: both run on wall time, so they carry history into it.
+    const synth = stillRun ? null : readSourceFeed(loopTimeMs);
     const audioOn = audioReal || !!synth;
     const realAudio = {
       rms: audioReal ? s.audioBands?.rms || 0 : 0,
@@ -849,7 +854,7 @@ export function createLiveLoop(
     routes.breathAudio = Math.min(
       0.2,
       (routes.breathAudio || 0) +
-        metroBreath({ routes: s.audioRoutes, audioOn, metro: s.beatMetro, beatPulse: s.beatPulse }),
+        metroBreath({ routes: s.audioRoutes, audioOn, metro: s.beatMetro, beatPulse: stillRun ? 0 : s.beatPulse }),
     );
     const { scaleMul, alphaBoost } = routes;
 
@@ -2803,6 +2808,11 @@ export function createLiveLoop(
         // boot, which is why a free-running test canvas stops repainting. The still resumes it (setRunning clears the
         // stop) and the fixed-step frame count, not wall pacing, decides when it is done.
         getState().setRunning(true);
+        // #2976 — the breath and the envelopes run on the loop's own clocks, not on loopTimeMs: left alone, they turned and
+        // swelled the marks by wherever the session had got to. The slider springs stay: an edit still easing in is the scene.
+        loopLifeT = 0;
+        lastModRms = 0;
+        restBreath();
         live.dropAccum(); // no feedback-trail history: the frame is a function of (scene, count)
         loopTimeMs = 0;
         prevTime = 0;
