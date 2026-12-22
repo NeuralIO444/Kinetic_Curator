@@ -398,6 +398,7 @@ node src/engine/garden.selfcheck.mjs
 node src/engine/gardenOscillate.selfcheck.mjs
 node src/engine/gardenFollow.selfcheck.mjs
 node src/engine/gardenTrails.selfcheck.mjs
+node src/engine/gardenShed.selfcheck.mjs
 node src/gl/clockLawV1.selfcheck.mjs
 node src/gl/clockLawShared.selfcheck.mjs
 node src/gl/clockLawLive.selfcheck.mjs
