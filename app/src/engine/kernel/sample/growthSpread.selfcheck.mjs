@@ -6,6 +6,7 @@
 //   5. the law is stamped by a press or a deal only: old params keep law 0, and no default key appears
 import assert from 'node:assert/strict';
 import { computeGeometrySoA } from '../../placement.js';
+import { LAW_1_SAMPLERS } from './law1.js';
 import { countBand, growForm, spreadNetwork } from './growthSpread.js';
 import {
   DEFAULT_LAYOUT_PARAMS,
@@ -101,6 +102,11 @@ assert.ok([...kids.values()].filter((k) => k > 1).length >= 12, 'the veins fork'
 assert.ok(net.nodes.length <= 240, 'every node gets a mark');
 ok('several seeds or roots; BLOOM is rough at the edge; BRANCH forks');
 
+assert.deepEqual(
+  [...LAW_1_SAMPLERS.keys()].sort(),
+  [...LAW_1_MODES].sort(),
+  'the stamped modes are the ones with a sampler',
+);
 assert.ok(!('layoutLaw' in DEFAULT_LAYOUT_PARAMS) && !('layoutLaw' in normalizeLayoutParams({ mode: 'dla' })));
 assert.ok(!('layoutLaw' in normalizeLayoutParams({ mode: 'dla', layoutLaw: 0 })), 'law 0 is the absent key');
 assert.equal(normalizeLayoutParams({ mode: 'dla', layoutLaw: 1 }).layoutLaw, 1);

@@ -211,7 +211,7 @@ export function computeGeometrySoA(
   const effectiveW = canvasW + bx * 2;
   const effectiveH = canvasH + by * 2;
   const tiers = Math.max(1, zTiers || 1);
-  const sample = getSampler(mode, layerId);
+  const sample = getSampler(mode, layerId, layoutLaw);
 
   const noise = displacement > 0 ? createNoise(hashU32(seed, CH.noise, 0, seedOffsets)) : null;
   const nt = noise ? (seed & 0xffff) * 0.02 * noiseSpeed : 0;
@@ -281,7 +281,6 @@ export function computeGeometrySoA(
     streamlineTraces,
     streamlineSteps,
     streamlineStep,
-    layoutLaw,
     // #1309 — column-writing mode; assigned below once the lanes exist.
     out: null,
     row: -1,

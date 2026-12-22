@@ -1,0 +1,9 @@
+// law1.js — the samplers of layout law 1 (Matt's layout-mode rulings, Dec 20, 2026), by mode. getSampler takes one of these
+// when the scene carries the stamp, and the registry's own sampler otherwise. The keys are LAW_1_MODES (data/layout-modes.js).
+import { sampleSpreadGrowth, sampleSpreadBranch } from './growthSpread.js';
+
+export const LAW_1_SAMPLERS = new Map([
+  ['dla', (ctx) => sampleSpreadGrowth(ctx, 'dla')], // #2924
+  ['eden', (ctx) => sampleSpreadGrowth(ctx, 'eden')], // #2924
+  ['colonize', sampleSpreadBranch], // #2924
+]);

@@ -76,6 +76,7 @@ function castSignature({
     count,
     room,
     // C9 (#2604) — appended only when a QUEEN recast or a lock stands, so a stamp from before C9 still matches.
+    ...(lp.layoutLaw ? ['law', lp.layoutLaw] : []), // #2924 — only when a layout law stands
     ...(epoch > 0 || (lockSlots && lockSlots.length) ? [epoch, lockSlots || null] : []),
     ...(leanMap ? ['lean', Object.entries(leanMap).sort(([a], [b]) => (a < b ? -1 : 1))] : []), // #2691 — only when a style leans
     ...(muted ? ['mute', muted] : []), // C11 — only when the hand has muted something
@@ -200,6 +201,7 @@ export function castForLayer({
     phylloDivergence: lp.phylloDivergence,
     lsysDepth: lp.lsysDepth,
     lsysAngle: lp.lsysAngle,
+    layoutLaw: lp.layoutLaw,
     attractorCount: lp.attractorCount ?? 0,
     attractorRadius: lp.attractorRadius,
   });

@@ -23,7 +23,7 @@ import { createRegistry } from '../registry.js';
 import { makeCaField, sampleFieldPoint } from '../field/index.js';
 import { CH, hashU01, hashU32, rngForIndex } from '../rng.js';
 import { sampleGrowthPoint } from './growth.js'; // #720 — DLA / Eden growth
-import { sampleSpreadGrowth, sampleSpreadBranch } from './growthSpread.js'; // #2924 — the same three, spread
+import { LAW_1_SAMPLERS } from './law1.js'; // #2924 — layout law 1, by mode
 import { poisson } from './poisson.js'; // #1193 — Poisson-disc blue noise
 import { gaussian } from './gaussian.js'; // #1194 — Gaussian cluster mixture
 import { circlepack } from './circlepack.js'; // #1195 — circle packing
@@ -56,7 +56,8 @@ export function registerSampler(idOrDecl, fn) {
 // still report the same miss on every geometry rebuild of that layer.
 const _fallbackReported = new Set();
 
-export function getSampler(mode, layerId) {
+export function getSampler(mode, layerId, layoutLaw = 0) {
+  if (layoutLaw >= 1 && LAW_1_SAMPLERS.has(mode)) return LAW_1_SAMPLERS.get(mode);
   // Map-backed: `get('__proto__')` is simply undefined, so the poisoned-mode
   // vector the old Object.hasOwn guard defended against (#106) is gone
   // structurally. Unknown modes still fall back to `random` — the second
@@ -561,11 +562,11 @@ function lsystem(ctx) {
 // growthRate and growthBranch are exposed for the curator engine (#762),
 // which owns the audio→growth mapping; this module never hardcodes it.
 function dla(ctx) {
-  return ctx.layoutLaw >= 1 ? sampleSpreadGrowth(ctx, 'dla') : sampleGrowthPoint(ctx, 'dla');
+  return sampleGrowthPoint(ctx, 'dla');
 }
 
 function eden(ctx) {
-  return ctx.layoutLaw >= 1 ? sampleSpreadGrowth(ctx, 'eden') : sampleGrowthPoint(ctx, 'eden');
+  return sampleGrowthPoint(ctx, 'eden');
 }
 
 function orbit(ctx) {
@@ -750,8 +751,6 @@ registerSampler({
   id: 'dla', // #720
   reads: [
     'i',
-    'count',
-    'layoutLaw',
     'w',
     'h',
     'rng',
@@ -771,8 +770,6 @@ registerSampler({
   id: 'eden', // #720
   reads: [
     'i',
-    'count',
-    'layoutLaw',
     'w',
     'h',
     'rng',
@@ -985,11 +982,10 @@ registerSampler({
     'colonizeKill',
     'colonizeBranch',
     'colonizeStep',
-    'layoutLaw',
   ],
   writes: ['points', 'points.t'],
   costTier: 2,
-  fn: (ctx) => (ctx.layoutLaw >= 1 ? sampleSpreadBranch(ctx) : colonize(ctx)),
+  fn: colonize,
 });
 registerSampler({
   // #1794 — tier 2: the node-influence field is built and every trace is
