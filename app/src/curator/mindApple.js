@@ -5,6 +5,7 @@
 // model to pick, download or point at. The helper is on-device only (no cloud AI).
 //
 // Every reply is a proposal: the thinker validates it against the Mind 1 contract and drops anything malformed.
+import { forModel } from './mindContext.js';
 import { isTauriRuntime } from '../platform/desktop.mjs'; // one desktop check for the whole app
 
 export const ASK_TIMEOUT_MS = 300; // the hard cap the app asks for (the helper bridge clamps to it too)
@@ -61,7 +62,7 @@ export function createAppleModel({ invoke, jsTimeoutMs = ASK_JS_TIMEOUT_MS }) {
       let r;
       try {
         r = await Promise.race([
-          invoke('mind_ask', { persona, context, seed: seed >>> 0, bar, timeoutMs: ASK_TIMEOUT_MS }),
+          invoke('mind_ask', { persona, context: forModel(context), seed: seed >>> 0, bar, timeoutMs: ASK_TIMEOUT_MS }),
           new Promise((_, reject) => {
             timer = setTimeout(() => reject(new Error('timeout')), jsTimeoutMs);
           }),
