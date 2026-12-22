@@ -95,6 +95,8 @@ import { createBreakTrigger } from '../engine/motionCore/breakTrigger.js'; // #2
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
+import { createLayerEase } from './layerEase.mjs';
+import { createGlowWeight, comeOn } from './glowWeight.mjs';
 import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
 import { motionBeatsOf } from '../engine/clockLaw.mjs';
 import { createFrameClock, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
@@ -145,7 +147,7 @@ import { createWetFrameService, WET_REGIMES } from './wetFrame.mjs';
 import { wetGroundFromCss } from './wetLook.mjs';
 import { createGpuTimer } from './debug/gpuTimer.mjs';
 import { reportStage } from '../hooks/useFpsMeter.js';
-import { createBallisticsState, processBallistics, resetBallistics } from './audioBallistics.mjs';
+import { LIVE_BALLISTICS, createBallisticsState, processBallistics, resetBallistics } from './audioBallistics.mjs';
 import { createRenderFaultTracker, RENDER_FAULT_FAILS, frameFaultReason, bakeFaultReason } from './renderFault.mjs';
 import { constructPiecesDealtTotal } from '../engine/constructStage.js'; // #2327: arms the collapse rung only while pieces are on stage
 
@@ -272,9 +274,13 @@ export function createLiveLoop(
   // Spine E: loop-clock slider springs (exp damp)
   const smoothedLayoutParams = {};
   const dialWeight = createDialWeight();
+  const layerEase = createLayerEase();
+  const glowWeight = createGlowWeight();
   /** The audio envelopes and the breath, back to rest: a new GPU session, or a test still (#2976). */
   function restBreath() {
     resetBallistics(ballisticsState);
+    bandFeed.read({ routes: [] }); // no route reads a band: its follower rests too
+    glowWeight.clear();
     breathScaleSmoothed = 1;
     breathRotSmoothed = 0;
   }
@@ -732,6 +738,15 @@ export function createLiveLoop(
     const voiceState = resolveLiveRenderState(s);
     const rawParams = voiceState.layoutParams || {};
     const layoutParams = { ...rawParams };
+    // Layers and effects come on and leave smoothly (gl/layerEase.mjs). As they are: a played take (it holds the drawn
+    // ones), a test still, smoothing off, and a paused stage once its list has changed.
+    const drawnLayers = layerEase.view(
+      s.layers,
+      s.markLaw !== undefined ||
+        !!stillRun ||
+        s.motionSmoothing === false ||
+        (s.running === false && !layerEase.knows(s.layers)),
+    );
 
     // #417 — layer-focus swap: wipe the slider-spring cache BEFORE the
     // springs run so this frame seeds cold from the new layer's raw
@@ -841,13 +856,12 @@ export function createLiveLoop(
     // #503 — two-stage envelope, DELIBERATE (documented, pinned by
     // audioPipeline.selfcheck.mjs). Stage 1 (useAudioInput) shapes the mic
     // bands with the user's attack/decay/response knobs on the rAF clock;
-    // this stage re-shapes those store bands with processBallistics'
-    // defaults on the GL clock for dt-correct scale/alpha/glow smoothing.
+    // this stage re-shapes those store bands with LIVE_BALLISTICS on the
+    // GL clock: quick in, slow to settle (Matt, 2026-12-22), dt-correct.
     // Neither stage is redundant: removing one changes the response
     // character (feel) — that call is Matt's, not a cleanup. The old
-    // voice/state ballistics lookup is gone (neither field ever existed);
-    // this always ran on internal defaults, and now says so honestly.
-    const ballisticsParams = {};
+    // voice/state ballistics lookup is gone (neither field ever existed).
+    const ballisticsParams = LIVE_BALLISTICS;
     const shapedAudio = processBallistics(ballisticsState, rawAudio, dtSec * 1000, ballisticsParams);
     // #1010 — flux (transient punch) for MATH per-knob MOD: the positive
     // frame-to-frame delta of shaped rms. Render-only overlay, no store.
@@ -874,6 +888,7 @@ export function createLiveLoop(
         ? () => mixLevels(audioReal ? readMeterBandLevels() : null, synth.bands, synth.mix, BAND_KEYS)
         : readMeterBandLevels,
       dtMs: dtSec * 1000,
+      params: LIVE_BALLISTICS,
     });
     const routes = audioRoutes(
       shapedAudio,
@@ -1293,7 +1308,7 @@ export function createLiveLoop(
       ...(reviewMorphStamp ? { reviewMorph: reviewMorphStamp } : {}),
       canvasW,
       canvasH,
-      layers: s.layers,
+      layers: drawnLayers,
       activeLayerId: s.activeLayerId,
       layerSnapshots: s.layerSnapshots,
       soloStash: s.soloStash, // #1010 — MATH solo: renderer seeds mid-grey
@@ -1607,7 +1622,7 @@ export function createLiveLoop(
         seedOffsets: s.seedOffsets,
         quality: s.quality,
         perfTier1: !!s.perfTier1,
-        layers: s.layers,
+        layers: drawnLayers,
         light: s.light,
         film: s.film === true, // #2794 — the render law rides the contract doc
         dither: s.dither === 'stbn' ? 'stbn' : 'bayer', // #2795 — the dither rides the contract doc
@@ -1691,7 +1706,7 @@ export function createLiveLoop(
     // { kind, params } surface: no layout key, no contract key, nothing serialized when the item is
     // absent). 0 — no item, amount 0, or the governor's cut 1.45 — leaves the ACCUM step below running
     // exactly today's recipe, and no warp state is stepped.
-    const feedbackWarp = feedbackWarpAmount(s.layers, !!s.feedbackWarpShed);
+    const feedbackWarp = feedbackWarpAmount(drawnLayers, !!s.feedbackWarpShed);
     // #790 (color.hue): the assignable hue-rotation route's output, in
     // degrees. Rides on top of each layer's layout hueRotate (the #262
     // uniform path — never the palette). 0 on the default table (routes.hue
@@ -1910,6 +1925,8 @@ export function createLiveLoop(
       scanoKnobs,
       scanoOn: scanoKnobs.armed && !s.perfTier1,
       accumOn: !!layoutParams.accumulation && !s.perfTier1 && !scanoKnobs.armed,
+      accumShed: !!s.perfTier1 || scanoKnobs.armed,
+      glowRides: s.markLaw === undefined && !stillRun, // a played take and a test still are drawn as they are
       accumFrozen,
       // #1914: tick() reads the steering flag off the frame — the
       // buildFrame-local const of the same name is invisible in tick's
@@ -2318,6 +2335,8 @@ export function createLiveLoop(
         scanoOn,
         scanoKnobs,
         accumFrozen: frozen,
+        accumShed,
+        glowRides,
         accumParams,
         audioBands,
         audioOn,
@@ -2392,6 +2411,7 @@ export function createLiveLoop(
       // paused fall-through (the one-still present) must not walk the
       // clock backwards a second step. (The inner block keeps its #823
       // shape verbatim; clock.freeze pins it.)
+      if (!paused) layerEase.advance(dtSec);
       if (!paused) {
         if (frozenOf(getState())) {
           loopTimeMs -= advMs;
@@ -2458,6 +2478,17 @@ export function createLiveLoop(
       const cpuFallback = !timer.isHardware;
       const cpuT0 = cpuFallback ? performance.now() : 0;
       if (!cpuFallback) timer.begin('frame');
+      // The trails come on and leave smoothly (gl/glowWeight.mjs). A shed, a scan or a freeze takes them off at once. The
+      // buffer's slow sound is followed on every shown frame, so trails that come on later meet the sound of now.
+      const trails = !glowRides || paused ? (accumOn ? 1 : 0) : glowWeight.come(accumOn, dtSec);
+      const drawTrails = accumOn || (trails > 0 && accumActive && !accumShed && !frozen);
+      const bands = audioBands || { rms: 0, beatPulse: 0 };
+      const sound = {
+        rms: audioOn ? bands.rms || 0 : 0,
+        flux: 0,
+        beatPulse: audioOn ? bands.beatPulse || 0 : 0,
+      };
+      const heard = glowRides ? glowWeight.hear(sound, paused ? 0 : dtSec) : sound;
       try {
         if (scanoOn) {
           // #2252 — scanography owns the frame's memory (ruling 4):
@@ -2520,7 +2551,7 @@ export function createLiveLoop(
             const { target, fxFinishChains: fin } = renderMixedFrame(payload, transparent, mix);
             live.present(live.applyFinishChains(target, fin)); // #1069
           }
-        } else if (accumOn) {
+        } else if (drawTrails) {
           if (lastScanoOn) {
             // #2252: the scanography Look left — its chain ends here.
             live.dropScanography();
@@ -2569,14 +2600,13 @@ export function createLiveLoop(
                 if (frozen) accumReseedPending = true;
               }
               const { target, fxFinishChains } = renderMixedFrame(payload, true, mix);
-              const bands = audioBands || { rms: 0, beatPulse: 0 };
               // Silence is a true no-op: the envelope passes params through at 0.
               // #306: the bands are already shaped by the ballistics follower
               // (useAudioInput); swell scales the glow gesture only.
               // #287 fade-to-paper: the fade target follows the scene bg.
               let rp = applyAudioEnvelope(
                 accumRecipeParams({
-                  ...accumParams,
+                  ...comeOn(accumParams, trails, !accumOn),
                   background: bgCss,
                   // #1805: the age buffer's clock is the loop's own
                   // clamped show-time step; the buffer itself is
@@ -2594,12 +2624,8 @@ export function createLiveLoop(
                   // readout) wants them; unrequested, nothing allocates.
                   stats: statsWanted(),
                 }),
-                {
-                  rms: audioOn ? bands.rms || 0 : 0,
-                  flux: 0,
-                  beatPulse: audioOn ? bands.beatPulse || 0 : 0,
-                },
-                { swell: audioSwell ?? 1, accumAudio },
+                trails < 1 ? { rms: heard.rms * trails, flux: 0, beatPulse: heard.beatPulse * trails } : heard,
+                { swell: audioSwell ?? 1, accumAudio: (accumAudio || 0) * trails },
               );
               // #1490 — the spectral feedback warp rides the same recipe, after the band envelope:
               // the spectrum state the core analysed (during a take, the recorded rows — the same

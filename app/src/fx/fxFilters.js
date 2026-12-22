@@ -589,7 +589,8 @@ export function sanitizeFxEffects(raw, { onMove } = {}) {
       const v = Number(src[key]);
       params[key] = Number.isFinite(v) ? Math.min(p.max, Math.max(p.min, v)) : p.def;
     }
-    out.push({ kind: fx.kind, params });
+    // `wet` is there only while the effect fades in or out (gl/layerEase.mjs)
+    out.push({ kind: fx.kind, params, ...(fx.wet >= 0 && fx.wet < 1 ? { wet: fx.wet } : {}) });
   }
   // Enforce grain-family-last: any grain-family effect that has a non-grain-family
   // effect after it is out of position. Stable-sort: non-grain-family first,

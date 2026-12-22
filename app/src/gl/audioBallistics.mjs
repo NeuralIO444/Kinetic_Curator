@@ -30,7 +30,15 @@ export const BALLISTICS_DEFAULTS = Object.freeze({
   releaseMs: 320,
   curve: 'exponential',
   swell: 1,
+  bend: 2, // the power of the exponential curve
+  hold: false, // the live instrument holds; a still rendered with these flags stays the file it was
 });
+
+/**
+ * What the live loop shapes the sound with: a hit lands quickly and settles slowly (Matt, 2026-12-22: "Quick in, slow
+ * settle"). The bend keeps the levels the marks are tuned to, now that the follower holds its value.
+ */
+export const LIVE_BALLISTICS = Object.freeze({ attackMs: 40, releaseMs: 480, bend: 3, hold: true });
 
 // Below this a shaped value is exactly 0 — silence is a true no-op downstream.
 const EPSILON = 1e-4;
@@ -49,6 +57,8 @@ export function sanitizeBallistics(partial = {}) {
     releaseMs: clampNum(p.releaseMs, 0, 5000, BALLISTICS_DEFAULTS.releaseMs),
     curve: BALLISTICS_CURVES.includes(p.curve) ? p.curve : BALLISTICS_DEFAULTS.curve,
     swell: clampNum(p.swell, 0, 1, BALLISTICS_DEFAULTS.swell),
+    bend: clampNum(p.bend, 1, 6, BALLISTICS_DEFAULTS.bend),
+    hold: p.hold === true,
   };
 }
 
@@ -66,10 +76,10 @@ export function resetBallistics(state) {
 
 // Shape the *followed* value, 0..1 -> 0..1. Peak-hold's shape lives in the
 // follower itself (snap + linear falloff), so its curve is the identity.
-function applyCurve(x, curve) {
+function applyCurve(x, curve, bend) {
   switch (curve) {
     case 'exponential':
-      return x * x;
+      return bend === 2 ? x * x : x ** bend;
     case 'logarithmic':
       return Math.log1p(9 * x) / Math.log1p(9);
     case 'linear':
@@ -112,9 +122,12 @@ export function processBallistics(state, raw, dtMs, params = {}) {
   for (const [k, rv] of Object.entries(raw || {})) {
     const r = Number.isFinite(rv) ? Math.min(1, Math.max(0, rv)) : 0;
     const prev = Number.isFinite(state[k]) ? state[k] : 0;
-    let v = applyCurve(followChannel(prev, r, dtMs, p), p.curve);
+    // `hold`: the follower keeps the followed value. Without it the curved value is fed back in, so `exponential` squares it
+    // again on every frame: a 320 ms release is over in two or three, and the level moves with the frame rate.
+    const followed = followChannel(prev, r, dtMs, p);
+    let v = applyCurve(followed, p.curve, p.bend);
     if (v < EPSILON) v = 0;
-    state[k] = v;
+    state[k] = !p.hold ? v : followed < EPSILON ? 0 : followed;
     out[k] = v;
   }
   return out;

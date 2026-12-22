@@ -396,7 +396,12 @@ export function sanitizeMathEffects(raw) {
         params[key] = Number.isFinite(v) ? Math.min(p.max, Math.max(p.min, v)) : p.def;
       }
     }
-    out.push({ kind: fx.kind, params, mod: sanitizeMod(fx.kind, fx.mod) });
+    out.push({
+      kind: fx.kind,
+      params,
+      mod: sanitizeMod(fx.kind, fx.mod),
+      ...(fx.wet >= 0 && fx.wet < 1 ? { wet: fx.wet } : {}),
+    });
   }
   return out;
 }
@@ -419,10 +424,13 @@ export function mathTrackHitsHard(layer) {
 /** Does this track's chain include a wet-ceiling op (HUE ROTATE)? */
 export function mathTrackWetCeiling(layer) {
   if (!isMathLayer(layer)) return 1;
+  let cap = 1;
   for (const fx of layer.effects || []) {
-    if (fx && MATH_WET_CEILING_KINDS.includes(fx.kind)) return MATH_WET_CEILING;
+    if (!fx || !MATH_WET_CEILING_KINDS.includes(fx.kind)) continue;
+    const wet = fx.wet >= 0 && fx.wet < 1 ? fx.wet : 1; // while the op fades, so does its ceiling (gl/layerEase.mjs)
+    cap = Math.min(cap, 1 - (1 - MATH_WET_CEILING) * wet);
   }
-  return 1;
+  return cap;
 }
 
 /**

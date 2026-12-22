@@ -53,6 +53,9 @@ const GRAIN_SEED_SALT = 0x4752414e; // 'GRAN'
  *  chose thinning over jitter precisely so the marks never shake). */
 export const GRAIN_DRIFT_PER_SEC = 0.004;
 
+/** The weather of an effect that is fading in or out (gl/layerEase.mjs) is as strong as the effect is. */
+const faded = (fx) => (fx.wet === undefined ? fx.params : { ...fx.params, amount: fx.params.amount * fx.wet });
+
 /**
  * The nearest FX layer above `layerId` (bottom -> top order) whose sanitized effects include haze
  * with amount > 0: `{ layer, haze }` with the SANITIZED haze params, or null. Hidden FX layers are
@@ -67,7 +70,7 @@ export function nearestWeatherAbove(layers, layerId) {
     const l = layers[i];
     if (!l || typeof l !== 'object' || !isFxLayer(l) || l.visible === false) continue;
     const haze = sanitizeFxEffects(l.effects).find((e) => e.kind === 'haze');
-    if (haze && haze.params.amount > 0) return { layer: l, haze: haze.params };
+    if (haze && haze.params.amount > 0) return { layer: l, haze: faded(haze) };
   }
   return null;
 }
@@ -86,7 +89,7 @@ export function nearestGrainAbove(layers, layerId) {
     const l = layers[i];
     if (!l || typeof l !== 'object' || !isFxLayer(l) || l.visible === false) continue;
     const grain = sanitizeFxEffects(l.effects).find((e) => e.kind === 'grain');
-    if (grain && grain.params.amount > 0) return { layer: l, grain: grain.params };
+    if (grain && grain.params.amount > 0) return { layer: l, grain: faded(grain) };
   }
   return null;
 }
