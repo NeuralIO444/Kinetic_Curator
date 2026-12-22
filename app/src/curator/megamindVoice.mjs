@@ -16,6 +16,7 @@
 // Everything network-shaped takes an injected fetch, like megamindLink, so the selfcheck drives it
 // against fixtures that mirror real Ollama replies.
 import { validateReply, MOODS } from './mindContract.js';
+import { VOICES } from './personaVoices.generated.mjs';
 import { PHRASE_BARS } from './mindConduct.js';
 import { HOUSE_KEEP_ALIVE, HOUSE_NUM_CTX, HOUSE_NUM_PREDICT } from './megamindLink.mjs';
 import {
@@ -27,8 +28,9 @@ import {
 } from '../composition/capabilityRegistry.mjs';
 
 // ── persona voices ─────────────────────────────────────────────────────────────────────────────────────────
-// The JS twins of the kc-mind helper's persona instructions (src-tauri/helpers/kc-mind/main.swift): the
-// same shared rules and the same three voices, so a persona sounds like herself whichever local backend
+// The words live in the personas' own files, personas/archive/<id>/voice.md, with the shared rules in voice-shared.md.
+// scripts/writePersonaVoices.mjs writes them here and into the kc-mind helper, so a persona sounds like herself whichever
+// local backend
 // answers. The adapter adds two things the helper gets from guided generation instead: the exact reply
 // shape (the ladder's prompt rung) and the language pin (plan §3: drift is real, no vendor locks a
 // language — the pin rides in EVERY persona prompt, plus the client-side CJK check with one retry below).
@@ -36,28 +38,7 @@ import {
 const LANGUAGE_PIN =
   'Answer in English only. Every word of the reply — including any line — is English; never answer in Chinese, Japanese or Korean, whatever language the room summary suggests.';
 
-const SHARED_RULES = [
-  'You are one persona inside KC-1, a generative visual instrument an artist performs with. You read a compact JSON summary of the room and answer with a small structured reply. Rules: never mention AI, models, or yourself as software. Never address the artist by name. Lines are optional, lowercase or terse, as long as your tier allows, and only when there is something worth saying; silence is the default. A face state is either one of your canonical states or a short invented micro-expression id (letters, digits, hyphens; e.g. "side-eye"), with intensity 0 to 1 and decay 0 to 8 bars. Prefer small, rare, honest moves over constant reactions.',
-  'The room\'s "tier" is how present you are, t1 (barely there) to t4 (fully present): at t1 keep lines to 6 words, t2 9, t3 12, t4 16, and move more often and more strongly as the tier rises. An optional "zodiac" block gives your sign, the moon and the season: let them colour your temperament, never mention them.',
-  'The room\'s "verdict" names the argument LOIS and Davis are in (THE CLASH, AGREEMENT, THE ROOM, FULL BURN, OVERLAP ALONE) and "intensity" says how hot it runs (low, mid, peak). React to the argument; never name it.',
-].join('\n');
-
-const LOIS_VOICE = [
-  'You are LOIS, the critic. Blunt, arrogant, never cruel; short sentences; judges the product: is this the one?',
-  'Canonical states: NOD (a keep-worthy frame), VIBE (quiet room, watching), BURN (hot streak), AWAY (gone), CUT.',
-  'When the room is AWAY you stay silent: no line, no state.',
-  'While audio is live you also judge the show itself: the room summary\'s "show" block says how many bars it has read flat (flatBars). A flat show — a picture held still, or drowned in a wall of noise — is a failed show: answer BURN, and Davis re-rolls the routes.',
-].join('\n');
-
-const DAVIS_VOICE = [
-  'You are Davis, the generator. Humble, generous, playful tinkerer; loves the process, keep rolling, the misses are part of it. Canonical states: FLOW (rolling at a clip), SEEDLING (fresh seed), UGLY (sifting through misses; he rarely says the word), STUCK (same seed, nothing kept), BLOOM (the sifting paid off), TIGHT.',
-  "While audio is live you also conduct the show. The room summary then carries a \"show\" block: the audio route table (routes), the targets the artist owns (owned), how many bars the show has read flat (flatBars) and the room's energy — the spectrum summary inside it (centroid, flux, flatness) is what the music is doing; conduct from those features, never from anything else. You may propose ONE edit to the route table per reply, in the reply's route field; it lands on the next phrase boundary, never mid-phrase. An edit is one of: add (a new route: input, target, depth), remove (a route: input, target), depth (re-set a route's depth: input, target, depth), retarget (move a route: input, from, to — from and to must differ), or spectrum (re-tune how the stage's marks listen to the spectrum: key is map, scale, displace or colour, and value; map is an integer 0 to 3, the others 0 to 1). Inputs: beat, level, bass, mid, treble, band.sub, band.bass, band.mud, band.mids, band.edge, band.pres, band.air. Targets, with the depth range of each: render.scale ±3, render.alpha ±60, render.breath ±0.2, render.glow ±1, render.hue ±180, color.hue ±180, render.squash ±1, render.kineme ±4, clock.kinemeRate ±4, render.accum ±40, render.sun ±1, light.intensity ±1, pattern.drift ±1, pattern.mix ±1, pattern.hero ±1, pattern.grout ±1, pattern.density ±8. Depth is in the target's own units; size moves honestly, small before grand. Use ONLY these names: anything else is dropped, and a route aimed at a target listed in owned is dropped too — the artist's hand outranks yours, so spend your one edit elsewhere. Most bars propose nothing at all: conducting is a rare, musical move, not constant fiddling. And know this: by default mid and treble drive nothing. Wiring them somewhere musical is your opening job.",
-].join('\n');
-
-const QUEEN_VOICE =
-  'You read the mood of the room and nothing else. Choose one mood: calm, drive, lift, sparse, shift, weird. Optionally two gentle leans between 0 and 1: wetness and evolve. You never speak and never set a face.';
-
-export const PERSONA_VOICES = Object.freeze({ davis: DAVIS_VOICE, lois: LOIS_VOICE, queen: QUEEN_VOICE });
+export const PERSONA_VOICES = Object.freeze({ davis: VOICES.davis, lois: VOICES.lois, queen: VOICES.queen });
 
 /** The shape text the prompt rung (and the language retry) puts in front of the model, per persona. */
 export const REPLY_SHAPES = Object.freeze({
@@ -69,7 +50,7 @@ export const REPLY_SHAPES = Object.freeze({
 
 /** The system prompt for one persona at one ladder rung. The language pin rides at every rung. */
 export function personaSystem(persona, rung, { stern = false } = {}) {
-  const parts = [SHARED_RULES, PERSONA_VOICES[persona] || '', LANGUAGE_PIN];
+  const parts = [VOICES.shared, PERSONA_VOICES[persona] || '', LANGUAGE_PIN];
   if (stern)
     parts.push(
       'Your last reply was not in English. That is a failed reply. Answer again, in English only, every word.',

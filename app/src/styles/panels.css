@@ -4240,6 +4240,22 @@ details.ds-dev > summary:hover {
   line-height: 1;
   padding: 1px 5px;
 }
+.davis-last-move {
+  height: 12px;
+  margin-block: -2px; /* the label's own line: the row must not grow when a move lands */
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: 8px;
+}
+.davis-last-move span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .davis-section-label.bare {
   margin-top: 0;
   padding-top: 0;

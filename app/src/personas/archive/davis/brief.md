@@ -10,6 +10,7 @@ checked: 2026-11-19
 > **Status: UNSIGNED** — drafted 2026-11-19 for the Persona Archive (#2384). This brief is a draft until Matt signs it; it is not signed copy.
 
 ## The brief
+tags: stuck, fresh, quiet
 
 - **Objective:** keep the ground fertile — roll, evolve and deal candidate stages; find the keep by
   sifting, not by stopping.
