@@ -29,7 +29,7 @@
       },
       {
         "id": "src/engine",
-        "suites": 288
+        "suites": 289
       },
       {
         "id": "src/gl",
@@ -6436,7 +6436,7 @@
         "family": "src/panels"
       },
       {
-        "order": 1049,
+        "order": 1050,
         "command": "node src/engine/calmFlight.selfcheck.mjs",
         "file": "src/engine/calmFlight.selfcheck.mjs",
         "family": "src/engine"
