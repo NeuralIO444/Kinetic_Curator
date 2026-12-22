@@ -158,9 +158,16 @@ function deadCells(ctx) {
     return { x: x * w, y: y * h, life: alive.sample(x, y), order: hashU01(seed, CH.geo, 0x7e0000 + c, seedOffsets) };
   }).sort((a, b) => a.order - b.order);
   const dead = new Set([...all].sort((a, b) => a.life - b.life || a.order - b.order).slice(0, count));
-  // A mark keeps its own cell from one step of the automaton to the next, and moves only when that cell comes to life.
+  // Every mark has a home cell for good. While its home is alive it stands on the nearest free dead cell, so it steps aside and comes
+  // back, and does not cross the stage.
   const free = all.slice(count).filter((c) => dead.has(c));
-  const out = all.slice(0, count).map((c) => (dead.has(c) ? c : free.pop()));
+  const out = all.slice(0, count).map((c) => {
+    if (dead.has(c)) return c;
+    let near = 0;
+    for (let k = 1; k < free.length; k++)
+      if (Math.hypot(free[k].x - c.x, free[k].y - c.y) < Math.hypot(free[near].x - c.x, free[near].y - c.y)) near = k;
+    return free.splice(near, 1)[0];
+  });
   boards.set(key, out);
   return out;
 }

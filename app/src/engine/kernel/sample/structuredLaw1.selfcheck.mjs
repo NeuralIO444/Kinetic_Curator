@@ -99,7 +99,16 @@ ok('Z: five straight layers, the thick ones big marks set wide, the thin ones sm
   for (const seed of SEEDS)
     assert.ok(mean(place('ca', seed)) < mean(place('ca', seed, 0)) * 0.4, `CA seed ${seed} stands in the dead cells`);
   assert.equal(place('ca', 7, 1, { caGrid: null }).length, 240, 'no grid yet still places every mark');
-  ok('CA: the marks stand where the automaton is dead');
+  let grid = caGrid;
+  const steps = [];
+  for (let k = 0; k < 8; k++) {
+    const from = place('ca', 7, 1, { caGrid: grid });
+    grid = stepGrid(grid);
+    place('ca', 7, 1, { caGrid: grid }).forEach((p, i) => steps.push(Math.hypot(p.x - from[i].x, p.y - from[i].y)));
+  }
+  const moved = steps.filter((d) => d > 1).sort((a, b) => a - b);
+  assert.ok(moved[moved.length >> 1] < W * 0.2, `CA: half the moves are longer than ${moved[moved.length >> 1]}`);
+  ok('CA: the marks stand where the automaton is dead, and step aside to a cell nearby');
 }
 
 for (const mode of ['grid', 'abacus', 'layers', 'rails', 'ca'])
