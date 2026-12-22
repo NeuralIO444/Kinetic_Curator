@@ -189,31 +189,33 @@ ok('E draw: the garden channel is registered, deterministic, its own stream', ()
 });
 
 ok(
-  'F stamps: absent = off; since GD1 the live law is 1 (oscillators) and takes name it; newer laws are refused',
+  'F stamps: absent = off; the live law is 2 since GD2 (oscillators + follow); laws 1 and 2 both replay; newer refused',
   () => {
-    assert.equal(GARDEN_LAW_VERSION, 1);
-    assert.equal(LIVE_GARDEN_LAW, 1, 'GD1 (#2837): the oscillators are on stage');
+    assert.equal(GARDEN_LAW_VERSION, 2);
+    assert.equal(LIVE_GARDEN_LAW, 2, 'GD2 (#2838): oscillators and follow are on stage');
     assert.deepEqual(gardenStamp(0), {});
-    assert.deepEqual(gardenStamp(), { garden: 1 });
-    assert.throws(() => gardenStamp(2), /not a known GARDEN law/);
+    assert.deepEqual(gardenStamp(), { garden: 2 });
+    assert.deepEqual(gardenStamp(1), { garden: 1 });
+    assert.throws(() => gardenStamp(3), /not a known GARDEN law/);
     assert.equal(checkGardenStamp(undefined), 0);
-    assert.equal(checkGardenStamp(1), 1);
-    for (const bad of [0, 2, '1', null, true]) assert.throws(() => checkGardenStamp(bad), /not a stampable GARDEN law/);
+    assert.equal(checkGardenStamp(1), 1, 'a GD1 take still replays');
+    assert.equal(checkGardenStamp(2), 2);
+    for (const bad of [0, 3, '1', null, true]) assert.throws(() => checkGardenStamp(bad), /not a stampable GARDEN law/);
     const rec = createPerformanceRecorder();
     rec.onInput({ seed: 1 });
     rec.onOutput({});
     const take = rec.finish();
-    assert.equal(take.garden, 1, 'a take recorded now names its garden');
+    assert.equal(take.garden, 2, 'a take recorded now names its garden');
     checkPerformance(take);
     const off = createPerformanceRecorder({ garden: 0 });
     off.onInput({ seed: 1 });
     off.onOutput({});
     assert.ok(!('garden' in off.finish()), 'an off take carries no key');
-    assert.throws(() => checkPerformance({ ...take, garden: 2 }), /GARDEN/);
+    assert.throws(() => checkPerformance({ ...take, garden: 3 }), /GARDEN/);
     const proj = serializeProject({});
     assert.ok(!('garden' in proj), 'projects carry nothing: GARDEN is on for every project (G9, G27)');
     assert.equal(parseProject(proj).ok, true);
-    const refused = parseProject({ ...proj, garden: 2 });
+    const refused = parseProject({ ...proj, garden: 3 });
     assert.equal(refused.ok, false);
     assert.match(refused.error, /GARDEN/);
   },

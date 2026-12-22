@@ -19,6 +19,7 @@
 //   - DETERMINISM: every draw on the registered `garden` channel (engine/garden.js gardenDraw). No clock, no random.
 // Time is the frame clock's motionBeats (clock law v1, BC2): the beat is master (C1).
 import { gardenDraw, castRoleOf, PHRASE_BEATS, MIN_PERIOD_BEATS } from './garden.js';
+import { followDelta, wanderPhases } from './gardenFollow.mjs'; // GARDEN GD2 (#2838)
 import { canonBehavesFor } from '../data/canon/garden.js';
 import { CANON_STYLE_IDS } from '../data/canon/styles.js';
 import { POSE_IDENTITY, composePose, registerMotionSource } from './motionCore/index.js';
@@ -175,6 +176,58 @@ export function gardenOscillatePose(t, o) {
   return fade >= 1 ? pose : lerpPose(POSE_IDENTITY, pose, fade);
 }
 
+// ── GD2 (#2838): the family deal — garden law 2 adds follow ─────────────────────────────────────────────────────
+/** The families DAVIS deals from, per garden law (law 1: oscillators only; law 2: + follow; GD3 adds morph at law 3). */
+export const LAW_FAMILIES = Object.freeze({
+  1: Object.freeze(['oscillate']),
+  2: Object.freeze(['oscillate', 'follow']),
+});
+/** The family a style pool runs in one phrase: seeded, per pool and phrase; law 1 is always the oscillator. */
+export function familyFor(seed, poolId, phrase, gardenLaw = 1) {
+  const fams = LAW_FAMILIES[Math.min(2, Math.max(1, gardenLaw | 0))] || LAW_FAMILIES[1];
+  if (fams.length === 1) return fams[0];
+  const base = ((seed >>> 0) ^ hashStr(poolId) ^ 0x2838) >>> 0;
+  return fams[Math.min(fams.length - 1, Math.floor(gardenDraw(base, phrase) * fams.length))];
+}
+
+/**
+ * One mark's garden pose at motion beat t under a garden law ≥ 2: each phrase runs the family DAVIS dealt its pool
+ * (oscillate or follow), the new phrase crossfading in over its first beat (a family change never jumps), the whole
+ * fading in from 0 over the first bar. Under law 1 this is exactly gardenOscillatePose.
+ * @param o  gardenOscillatePose's options plus { gardenLaw, followRec, ph, lead, lead01 }
+ */
+export function gardenMarkPose(t, o) {
+  if (!o || !((o.gardenLaw | 0) >= 2) || !o.followRec) return gardenOscillatePose(t, o);
+  if (!(t > 0) || !o.rec || !o.rec.targets) return POSE_IDENTITY;
+  const { rec } = o;
+  const phaseBeats = (o.spread01 || 0) * (rec.spread ? rec.spread.beats : 0);
+  const poseOf = (ph) => {
+    const fam = familyFor(o.seed, o.poolId, ph, o.gardenLaw);
+    const deal = dealFor(o.seed, o.poolId, ph, rec);
+    if (fam === 'follow') {
+      const d = followDelta(t, {
+        rec: o.followRec,
+        ph: o.ph,
+        amp: o.amp * deal.amp,
+        lead: !!o.lead,
+        lead01: o.lead01,
+        unitPx: o.unitPx,
+        secPerBeat: o.secPerBeat,
+        law: o.law,
+      });
+      return { ...POSE_IDENTITY, dx: d.dx, dy: d.dy };
+    }
+    const cap = speedScale(rec, deal.periodBeats, o.unitPx, o.secPerBeat, o.law);
+    return dealPose(rec, deal, t, phaseBeats, o.amp * cap, o.unitPx);
+  };
+  const phrase = Math.floor(t / PHRASE_BEATS);
+  let pose = poseOf(phrase);
+  const into = t - phrase * PHRASE_BEATS;
+  if (phrase > 0 && into < DEAL_BLEND_BEATS) pose = lerpPose(poseOf(phrase - 1), pose, smooth(into / DEAL_BLEND_BEATS));
+  const fade = smooth(t / FADE_IN_BEATS);
+  return fade >= 1 ? pose : lerpPose(POSE_IDENTITY, pose, fade);
+}
+
 // ── the stage: pools → poses → items ────────────────────────────────────────────────────────────────────────────
 /** A mark is type when it is a poem mark (the field's keys) or carries the type band. */
 export const isTypeMark = (it) =>
@@ -184,7 +237,8 @@ export const isTypeMark = (it) =>
  * Apply the garden to a frame's items (the whole wearer: x, y, rotation, scale, alpha), or return the SAME array when
  * nothing moves (garden off, t ≤ 0, no item in a Canon style pool). Pure: copies only the items it moves.
  * @param items  the layer's placed items (before constructs expand into pieces: G25)
- * @param o      { t (motionBeats), seed, W, H, styleOf(item) → Canon style id | null, secPerBeat, law (motion-law table) }
+ * @param o      { t (motionBeats), seed, W, H, styleOf(item) → Canon style id | null, secPerBeat, law (motion-law table),
+ *                 gardenLaw (1 = oscillators, GD1; 2 = + follow, GD2; absent = 1) }
  */
 export function applyGarden(items, o) {
   if (!Array.isArray(items) || !items.length || !o || !(o.t > 0)) return items;
@@ -196,6 +250,23 @@ export function applyGarden(items, o) {
   const cy = H / 2;
   const maxD = Math.hypot(cx, cy) || 1;
   const recFor = new Map();
+  const gardenLaw = (o.gardenLaw | 0) >= 2 ? 2 : 1;
+  // GD2 (#2838): each style pool's leader (its cast lead, else its first mark by key) and the wander's phases
+  const leaders = new Map();
+  if (gardenLaw >= 2) {
+    items.forEach((it) => {
+      if (!it || !fin(it.x) || !fin(it.y)) return;
+      const style = typeof o.styleOf === 'function' ? o.styleOf(it) : null;
+      if (!CANON_STYLE_IDS.includes(style)) return;
+      const cur = leaders.get(style);
+      const better =
+        !cur ||
+        (it.castLead === true && cur.castLead !== true) ||
+        (it.castLead === cur.castLead && String(it.key ?? '') < String(cur.key ?? ''));
+      if (better) leaders.set(style, it);
+    });
+  }
+  const followFor = new Map();
   let moved = false;
   const out = items.map((it, i) => {
     if (!it || !fin(it.x) || !fin(it.y)) return it;
@@ -207,7 +278,27 @@ export function applyGarden(items, o) {
     const spread01 =
       rec.spread && rec.spread.by === 'index' ? (i % 16) / 16 : Math.min(1, Math.hypot(it.x - cx, it.y - cy) / maxD);
     const amp = (ROLE_AMP[castRoleOf(it)] ?? ROLE_AMP.ground) * (isTypeMark(it) ? TYPE_AMP : 1);
-    const p = gardenOscillatePose(o.t, {
+    let followOpts = null;
+    if (gardenLaw >= 2) {
+      if (!followFor.has(style)) {
+        const followRec = canonBehavesFor(style).find((r) => r.family === 'follow') || null;
+        followFor.set(
+          style,
+          followRec ? { followRec, ph: wanderPhases(o.seed >>> 0, hashStr(`pool:style:${style}`)) } : null,
+        );
+      }
+      const fo = followFor.get(style);
+      const leader = leaders.get(style);
+      if (fo && leader)
+        followOpts = {
+          gardenLaw,
+          followRec: fo.followRec,
+          ph: fo.ph,
+          lead: leader === it,
+          lead01: Math.min(1, Math.hypot(it.x - leader.x, it.y - leader.y) / maxD),
+        };
+    }
+    const base = {
       rec,
       poolId: `pool:style:${style}`,
       seed: o.seed,
@@ -216,7 +307,8 @@ export function applyGarden(items, o) {
       unitPx,
       secPerBeat: o.secPerBeat,
       law: o.law,
-    });
+    };
+    const p = followOpts ? gardenMarkPose(o.t, { ...base, ...followOpts }) : gardenOscillatePose(o.t, base);
     if (p === POSE_IDENTITY) return it;
     moved = true;
     const scale = fin(it.scale) ? it.scale : 1;
