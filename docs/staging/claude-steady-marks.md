@@ -13,6 +13,9 @@ Branch `claude/steady-marks`, off main. No issue: Matt asked for it on 2026-12-2
 - `gl/dialWeight.mjs`: CROOKED and SQUASH ease out, go about 9% past, and settle. There is no wind-up on the artist's own tap.
 - CROOKED reaches big marks later than small ones ("size is weight").
 
+- When a layout change turns one mark into another halfway through its travel, its bend relaxes first and the new one grows in (`loose` on the item).
+- A paused stage holds the dial's ride until the next frame that is shown. When a take stops, the dials ride on from what the take left on stage.
+
 ## Old takes
 Every recorded frame now carries `markLaw: 1`, and `crookedLate` while big marks are still on their way. A take without the stamp plays under mark law 0: position seeds, the one-frame mirror, and the old damping.
 
@@ -24,8 +27,11 @@ Every recorded frame now carries `markLaw: 1`, and `crookedLate` while big marks
 Overshoot about 9%; big marks slower; wind-up only for persona moves; looks that step on purpose (line boil, strips, BLINK, TEAR) stay as they are.
 
 ## Verified
-- `gl/markSeed.selfcheck.mjs`, 10 checks.
+- `gl/markSeed.selfcheck.mjs`, 12 checks.
 - The running app, built before and after, filmed at 30 frames a second with 24 marks in orbit: before, a mark's shape changes on every frame; after, it holds.
+
+## Still steps
+Glass noise and the spectrum's push direction change in one frame when a layout change turns one mark into another. Both changed on every frame before.
 
 ## Not in this change
 Persona moves with a wind-up, LOIS's cut, and beat hits ("quick in, slow settle") follow in their own pull requests.

@@ -664,6 +664,8 @@ export function blendItems(fromItems, toItems, t, plan = null) {
         rotation: lerpAngle(Number(f.rotation) || 0, Number(to.rotation) || 0, g),
         alpha: lerp(numOr(f.alpha, 100), numOr(to.alpha, 100), g) * moveAlpha(move, u),
       };
+      // The key swaps with the costume, and a mark's bend belongs to its key: it lets go of the bend around the swap.
+      if (f.key !== to.key && u > 0 && u < 1) o.loose = Math.sin(Math.PI * u) ** 2;
       if (move === MOVE_SMEAR) {
         // Stretch along the travel direction, peaking mid-window — the
         // velocitySmear carrier (QUAD_VS stretches a_inst2.zw; toInstance

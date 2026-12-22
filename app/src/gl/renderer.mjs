@@ -84,7 +84,7 @@ import {
   cellUvWindow,
   stripFramesFor,
 } from '../data/cellKinemes.js'; // #1431 KINEME C
-import { LIVE_MARK_LAW, markSeed } from './markSeed.mjs';
+import { LIVE_MARK_LAW, markSeed, markWord } from './markSeed.mjs';
 import { NOTE_PERIOD_LAW } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
 import { isStrokeOnlyInkAsset } from '../data/inkPaint.js'; // #2104 Q2: the paint-structure predicate — line work takes the ink
 import { kinemePhase, KINEME_KINDS, KINEME_TABLE_MAX } from '../data/kinemes.js'; // #1433 R2: per-region phase = the house seed hash of (asset id, region id); #2116: the scatter kind
@@ -1160,7 +1160,7 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
     }
     // The fourth material float is spare in every body: it carries the mark's own number (gl/markSeed.mjs), only when the
     // frame asks for it. 0 = the shader hashes the position, as it always did.
-    if (cellFrame && cellFrame.ownSeeds) buf[o + 28] = markSeed(it);
+    if (cellFrame && cellFrame.ownSeeds) buf[o + 28] = markWord(it);
     // Phase 2 S4: the engraving block (engine/engraveBody.mjs). Absent
     // (the common case) the sixteen floats stay zero — exactly the old
     // tail — because the buffer is zero-initialised and nothing writes.

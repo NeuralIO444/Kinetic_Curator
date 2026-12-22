@@ -753,7 +753,7 @@ export function createLiveLoop(
       for (const [k, val] of Object.entries(rawParams)) {
         if (typeof val === 'number' && s.markLaw !== 0 && WEIGHTED_DIALS.includes(k)) {
           // a played take already holds the drawn value; live, the dial travels with weight (gl/dialWeight.mjs)
-          smoothedLayoutParams[k] = s.markLaw === undefined ? dialWeight.step(k, val, dtSec) : val;
+          smoothedLayoutParams[k] = s.markLaw === undefined ? dialWeight.step(k, val, dtSec * lambdaScale) : val;
           layoutParams[k] = smoothedLayoutParams[k];
         } else if (typeof val === 'number') {
           const cur = smoothedLayoutParams[k];
@@ -789,9 +789,15 @@ export function createLiveLoop(
 
     // Size is weight: the big marks ride the same dial slower. Absent once both have settled.
     let crookedLate = s.crookedLate; // a played take's own
+    const drawnCrooked = Number(layoutParams.crooked) || 0;
     if (s.markLaw === undefined && s.motionSmoothing !== false) {
-      const late = dialWeight.step('crooked:big', Number(rawParams.crooked) || 0, dtSec, WEIGHT_SPEED_BIG);
-      crookedLate = late === (Number(layoutParams.crooked) || 0) ? undefined : late;
+      const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
+      const late = dialWeight.step('crooked:big', Number(rawParams.crooked) || 0, dtSec * pace, WEIGHT_SPEED_BIG);
+      crookedLate = late === drawnCrooked ? undefined : late;
+    } else {
+      // a take, or smoothing off, moved the picture: when the hand is back, the dials ride on from what is on stage
+      for (const k of WEIGHTED_DIALS) dialWeight.hold(k, Number(layoutParams[k]) || 0);
+      dialWeight.hold('crooked:big', crookedLate ?? drawnCrooked);
     }
 
     // Spine C (#389): Advance life clock and audio ballistics on the GL loop clock
@@ -2251,6 +2257,7 @@ export function createLiveLoop(
     const preBallistics = { ...ballisticsState };
     const preSmoothedKeys = new Set(Object.keys(smoothedLayoutParams));
     const preSmoothed = { ...smoothedLayoutParams };
+    const preWeight = dialWeight.save();
     const rollBackLifeClocks = () => {
       loopLifeT = preLoopLifeT;
       breathScaleSmoothed = preBreathScale;
@@ -2259,6 +2266,7 @@ export function createLiveLoop(
       Object.assign(ballisticsState, preBallistics);
       for (const k of Object.keys(smoothedLayoutParams)) if (!preSmoothedKeys.has(k)) delete smoothedLayoutParams[k];
       Object.assign(smoothedLayoutParams, preSmoothed);
+      dialWeight.restore(preWeight);
     };
 
     try {

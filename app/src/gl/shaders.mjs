@@ -149,11 +149,12 @@ void main() {
   vec2 c = (au - 50.0) * a_inst0.zw;      // center on the 100x100 box, scale
   // the mark's own number (gl/markSeed.mjs), so it keeps its look while it moves; 0 = mark law 0, the position
   bool own = a_matP.w > 0.0;
-  float seed = own ? a_matP.w : kc_hash12(a_inst0.xy);
+  float seed = own ? fract(a_matP.w) : kc_hash12(a_inst0.xy);
   v_seed = seed;
   // Crooked Hand. Amount 0 never enters, so the quad stays the pre-hand path.
   // Size is weight: a big mark follows the dial's slower ride (gl/dialWeight.mjs). At rest the two are the same number.
   float hand = mix(u_hands.x, u_handsLate, smoothstep(0.3, 1.6, max(abs(a_inst0.z), abs(a_inst0.w))));
+  if (own) hand *= 1.0 - floor(a_matP.w) / 64.0; // mid-morph the hand lets go, so the swap to the other mark shows no jump
   if (hand > 0.0) {
     float shear = (seed * 2.0 - 1.0) * hand * 0.45;
     float pinch = (fract(seed * 7.13) * 2.0 - 1.0) * hand * 0.35;

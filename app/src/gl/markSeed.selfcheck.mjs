@@ -1,9 +1,10 @@
 // markSeed.selfcheck.mjs — a mark keeps its hand-made look while it moves, and the bending dials travel with weight.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { markSeed, LIVE_MARK_LAW } from './markSeed.mjs';
+import { markSeed, LIVE_MARK_LAW, LOOSE_STEPS } from './markSeed.mjs';
 import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
 import { INSTANCE_STRIDE, packInstanceData } from './renderer.mjs';
+import { blendItems, planMorph } from '../engine/kernel/itemMorph.mjs';
 import { overlayScene } from './playback.mjs';
 import { DEFAULT_LAYOUT_PARAMS, PARAM_SPEC } from '../data/layout-modes.js';
 
@@ -60,7 +61,7 @@ ok('A3 without the frame asking (mark law 0), or without a key, the bytes are th
 });
 ok('A4 the shaders read it, fall back to the position under law 0, and turn the mirrored half over', () => {
   const s = src('./shaders.mjs');
-  assert.ok(s.includes('float seed = own ? a_matP.w : kc_hash12(a_inst0.xy);'));
+  assert.ok(s.includes('float seed = own ? fract(a_matP.w) : kc_hash12(a_inst0.xy);'));
   assert.ok(s.includes('float seed = own > 0.0 ? own : kc_hash12(a_item.xy);'));
   assert.ok(s.includes('smoothstep(from, from + 0.12, hand)) : -1.0;'));
   assert.ok(!/v_matP\.w|v_matP;[^\n]*\n[^\n]*\.w/.test(s.replace(/\/\/.*$/gm, '')), 'no body reads the fourth float');
@@ -106,7 +107,9 @@ ok('B3 a new layer, or a first frame, takes its values as they are', () => {
 });
 ok('B4 the weighted dials are real BUILD dials, and a played take is drawn at its recorded value', () => {
   for (const k of WEIGHTED_DIALS) assert.ok(PARAM_SPEC[k] || k in DEFAULT_LAYOUT_PARAMS, k);
-  assert.ok(src('./liveLoop.mjs').includes('s.markLaw === undefined ? dialWeight.step(k, val, dtSec) : val;'));
+  assert.ok(
+    src('./liveLoop.mjs').includes('s.markLaw === undefined ? dialWeight.step(k, val, dtSec * lambdaScale) : val;'),
+  );
 });
 ok(
   'B5 size is weight: the big marks ride slower, settle later on the same value, and a take records their ride',
@@ -124,4 +127,58 @@ ok(
     assert.ok(src('./playback.mjs').includes('out.crookedLate = rec.crookedLate;'));
   },
 );
+ok('B6 a held frame takes its step back, and after a take or smoothing off the dial rides on from the picture', () => {
+  const w = createDialWeight();
+  w.step('crooked', 0, 0);
+  const saved = w.save();
+  ride(w, 1, 10);
+  w.restore(saved);
+  assert.equal(w.step('crooked', 1, 0), 0, 'the ride waits for the next frame that is shown');
+  w.hold('crooked', 0.9);
+  const next = w.step('crooked', 0.1, 1 / 60);
+  assert.ok(next < 0.9 && next > 0.85, `${next}`);
+  const loop = src('./liveLoop.mjs');
+  assert.ok(loop.includes('dialWeight.restore(preWeight);'));
+  assert.ok(loop.includes('for (const k of WEIGHTED_DIALS) dialWeight.hold(k,'));
+});
+ok('A6 in a morph the hand lets go before the mark becomes another one, and takes hold again after', () => {
+  const items = (o) =>
+    Array.from({ length: 8 }, (_, i) => ({
+      key: `${o}${i}`,
+      assetId: 'a',
+      x: i * 40,
+      y: o === 'p' ? 0 : 90,
+      scale: 1,
+    }));
+  const from = items('p');
+  const to = items('q');
+  const plan = planMorph(from, to);
+  let swaps = 0;
+  let last = null;
+  for (let t = 0.002; t < 1; t += 0.002) {
+    const now = blendItems(from, to, t, plan);
+    if (last)
+      now.forEach((it, i) => {
+        if (it.key === last[i].key) return;
+        swaps++;
+        assert.ok(it.loose > 0.95 && last[i].loose > 0.95, `${last[i].loose} ${it.loose}`);
+      });
+    last = now;
+  }
+  assert.equal(swaps, 8);
+  const same = blendItems(
+    from,
+    from.map((f) => ({ ...f, x: f.x + 50 })),
+    0.5,
+  );
+  assert.ok(
+    same.every((it) => it.loose === undefined),
+    'a mark that stays itself keeps its bend',
+  );
+  const w = seedOf(mark({ loose: 0.5 }), { ownSeeds: true });
+  assert.equal(Math.floor(w), LOOSE_STEPS / 2);
+  assert.equal(w % 1, Math.fround(markSeed(mark())), 'the number is untouched');
+  assert.equal(seedOf(mark({ loose: 0.5 }), null), 0);
+  assert.ok(src('./shaders.mjs').includes(`if (own) hand *= 1.0 - floor(a_matP.w) / ${LOOSE_STEPS}.0;`));
+});
 console.log(`markSeed.selfcheck: ${n} checks passed`);

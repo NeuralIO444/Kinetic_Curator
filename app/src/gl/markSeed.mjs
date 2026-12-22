@@ -11,6 +11,16 @@ export const LIVE_MARK_LAW = 1;
 const CACHE_MAX = 20000;
 const cache = new Map();
 
+/** How finely a mark's hand can loosen (gl/shaders.mjs divides by the same number). */
+export const LOOSE_STEPS = 64;
+
+/** What the packer writes: the mark's number, plus how far its hand has let go (whole steps) while a morph swaps it for
+ *  another mark (engine/kernel/itemMorph.mjs). It straightens, swaps, and bends the new way: no re-bend in one frame. */
+export function markWord(it) {
+  const seed = markSeed(it);
+  return seed > 0 && it.loose > 0 ? seed + Math.round(Math.min(1, it.loose) * LOOSE_STEPS) : seed;
+}
+
 /** A mark's own number in (0, 1), or 0 for an item without a key (the shader then falls back to the position). */
 export function markSeed(it) {
   if (!it || !it.key) return 0;

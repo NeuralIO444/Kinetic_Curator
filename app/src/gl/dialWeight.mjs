@@ -38,6 +38,16 @@ export function createDialWeight() {
       }
       return Math.max(0, d.x); // 0 is the mark as it was made: there is nothing on the other side of it
     },
+    /** The picture was moved by something else (a take playing, smoothing off): ride on from there, at rest. */
+    hold(key, value) {
+      held.set(key, { x: value, v: 0 });
+    },
     clear: () => held.clear(),
+    /** A held frame steps the dials and then takes the step back, so the ride waits for the next frame that is shown. */
+    save: () => [...held].map(([k, d]) => [k, { ...d }]),
+    restore(saved) {
+      held.clear();
+      for (const [k, d] of saved) held.set(k, d);
+    },
   };
 }
