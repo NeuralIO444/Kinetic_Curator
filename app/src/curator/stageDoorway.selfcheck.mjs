@@ -9,6 +9,7 @@ import {
   MOVE_SHARE,
   REST_BARS,
   capMark,
+  capRetarget,
   capRouteOp,
   createRoomGate,
   easeInOut,
@@ -17,7 +18,8 @@ import {
   routesUndone,
 } from './stageDoorway.mjs';
 import { routeDepthRange, sanitizeAudioRoutes } from '../data/audioRoutes.js';
-import { DEFAULT_ROUTES } from '../gl/audioRoutes.mjs';
+import { captureUndoEntry } from '../state/history.js';
+import { DEFAULT_ROUTES, MAX_ROUTES, ROUTE_INPUTS, ROUTE_TARGETS } from '../gl/audioRoutes.mjs';
 import { buildArchiveCorpus, entryForMove } from '../personas/personaArchive.mjs';
 
 let n = 0;
@@ -51,6 +53,15 @@ ok("A2 every one of his own openers fits at its own energy, so today's moves kee
       const op = { op: 'add', input: p.input, target: p.target, depth: p.depth };
       assert.equal(capRouteOp(BASE, op, room), op, `${level} ${p.input}>${p.target}`);
     }
+});
+ok('A3 a route moved to a new target may not arrive bigger than the room allows', () => {
+  const table = [{ input: 'beat', target: 'color.hue', depth: 30 }];
+  const res = applyRouteOp(table, { op: 'retarget', input: 'beat', from: 'color.hue', to: 'render.squash' }, 'davis');
+  assert.equal(res.delta.after.depth, 1);
+  const cut = capRetarget(res, 'mid');
+  assert.equal(cut.delta.after.depth, 0.4);
+  assert.deepEqual(cut.routes, [{ input: 'beat', target: 'render.squash', depth: 0.4, by: 'davis' }]);
+  assert.equal(capRetarget(applyRouteOp(BASE, ADD, 'davis'), 'low').delta.after.depth, ADD.depth);
 });
 ok('B1 easy-ease: flat at both ends, half way in the middle, never backwards', () => {
   assert.equal(easeInOut(0), 0);
@@ -98,6 +109,16 @@ ok('C1 undo gives back the table from before, for every kind of edit, and refuse
     const moved = routes.map((r) => (r.by ? { ...r, depth: r.depth / 2 } : r));
     assert.equal(routesUndone(moved, delta), null, op.op);
   }
+});
+ok('C2 a removed route does not come back to a full table', () => {
+  const { delta } = applyRouteOp(BASE, OPS[1], 'davis');
+  const full = ROUTE_INPUTS.flatMap((input) =>
+    Object.keys(ROUTE_TARGETS).map((target) => ({ input, target, depth: 0.01 })),
+  )
+    .filter((r) => !(r.input === 'beat' && r.target === 'render.scale'))
+    .slice(0, MAX_ROUTES);
+  assert.equal(routesUndone(full, delta), null);
+  assert.ok(routesUndone(full.slice(1), delta));
 });
 ok('D1 a rest holds from the bar it is heard, ends when the Director says so, and never outlives REST_BARS', () => {
   const g = createRoomGate();
@@ -355,6 +376,57 @@ ok('H1 a take that starts playing, a project load and a stop all end a move in f
     assert.equal(r.writes.length, before);
     r.done();
   }
+});
+ok('H2 a value set by anything else mid-way (an undo, a preset, a recalled hit) stands: the move stops', () => {
+  const r = rig({ marks: { spectrumMap: 0, spectrumScale: 0.05 } });
+  r.to(1);
+  r.ask({ op: 'spectrum', key: 'scale', value: 0.4 });
+  r.to(4);
+  r.tick(6);
+  r.st.layoutParams = { ...r.st.layoutParams, spectrumScale: 0.1 }; // no slider event
+  r.tick(99);
+  assert.equal(r.st.layoutParams.spectrumScale, 0.1);
+  assert.equal(getTrioView().last.undoable, false);
+  r.done();
+});
+ok('H3 an undo entry taken mid-way holds where the move ends, never the half-way value', () => {
+  const r = rig({ marks: { spectrumMap: 0, spectrumScale: 0.05 } });
+  const entry = () => captureUndoEntry({ ...r.st, seed: 1, layers: [], activeLayerId: null });
+  const glow = (t) => t.find((x) => x.input === 'band.mids' && x.target === 'render.glow');
+  r.to(1);
+  r.ask(ADD);
+  r.to(4);
+  r.tick(6);
+  assert.ok(r.glow().depth < 0.2);
+  assert.deepEqual(glow(entry().audioRoutes), { input: 'band.mids', target: 'render.glow', depth: 0.4, by: 'davis' });
+  r.tick(99);
+  r.ask({ op: 'spectrum', key: 'scale', value: 0.4 });
+  r.to(8);
+  r.tick(6);
+  assert.ok(r.st.layoutParams.spectrumScale < 0.2);
+  assert.equal(entry().layoutParams.spectrumScale, 0.4);
+  r.tick(99);
+  r.st.layoutParams = { ...r.st.layoutParams, spectrumScale: 0.2 };
+  assert.equal(entry().layoutParams.spectrumScale, 0.2); // nothing moves: the entry is the stage as it stands
+  r.done();
+});
+ok('H4 a second move finishes the first one before it starts, even after the bar counter restarts', () => {
+  const r = rig();
+  r.to(1);
+  r.ask(ADD);
+  r.to(4);
+  r.tick(6);
+  emit(Events.CLOCK_BAR, { bar: 0 });
+  emit(Events.MIND_REQUEST, {
+    persona: 'davis',
+    bar: 0,
+    reply: { route: { op: 'add', input: 'band.air', target: 'render.breath', depth: 0.04 } },
+  });
+  for (let b = 1; b <= 4; b++) emit(Events.CLOCK_BAR, { bar: b });
+  assert.equal(r.glow().depth, 0.4);
+  r.tick(99);
+  assert.equal(r.st.audioRoutes.find((x) => x.input === 'band.air').depth, 0.04);
+  r.done();
 });
 ok('I1 the app hands the door a beat, a timer and his library; every reach is known', () => {
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');

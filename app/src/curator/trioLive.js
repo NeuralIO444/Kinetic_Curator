@@ -26,6 +26,7 @@ import {
   GLIDE_BEATS,
   GLIDE_STEP_MS,
   capMark,
+  capRetarget,
   capRouteOp,
   createRoomGate,
   easeInOut,
@@ -34,6 +35,7 @@ import {
   routesDuring,
   routesUndone,
 } from './stageDoorway.mjs'; // persona plan step 4: the rules every persona move shares
+import { setUndoSettle } from '../state/history.js';
 import { personaTuning } from '../personas/tuning.mjs';
 import { notePersonaAction } from '../personas/personaActionRecord.mjs'; // #2362 slice 1 — the attributed action record
 import { DEFAULT_ROUTES } from '../gl/audioRoutes.mjs';
@@ -226,10 +228,14 @@ export function startTrio({
     g.cancel();
   };
   /**
-   * Ease one landed move in over a bar of the beat. step(t) writes the stage t (0..1) of the way and answers false when
-   * there is nothing left to write. The timer is wall time; a take records what each step wrote, frame by frame.
+   * Ease one landed move in over a bar of the beat. move.step(t) writes the stage t (0..1) of the way and answers false
+   * when there is nothing left to write. move.stands() reads what the move wrote: when it is no longer what the last step
+   * left, someone else (the artist, an undo, a preset, a recalled hit) has set it, and the move stops there. The timer is
+   * wall time; a take records what each step wrote, frame by frame.
    */
-  const startGlide = (targets, step) => {
+  const startGlide = (move) => {
+    const { step } = move;
+    if (glide && !isReplaying() && glide.stands() === glide.left) glide.step(1); // the one before it finishes first
     stopGlide();
     if (typeof every !== 'function') {
       step(1);
@@ -244,16 +250,18 @@ export function startTrio({
     }
     const steps = Math.max(1, Math.round((GLIDE_BEATS * 60000) / (bpm > 0 ? bpm : 120) / GLIDE_STEP_MS));
     let k = 0;
-    const g = { targets, cancel: () => {} };
+    const g = { ...move, left: move.stands(), cancel: () => {} };
     glide = g;
     g.cancel = every(() => {
       if (glide !== g) return;
-      if (isReplaying()) {
-        stopGlide(); // a take took the stage: its own record speaks
-        return;
-      }
       k++;
-      if (step(k / steps) === false || k >= steps) stopGlide();
+      // a take took the stage: its own record speaks
+      const on = !isReplaying() && g.stands() === g.left && step(k / steps) !== false && k < steps;
+      if (glide !== g) return;
+      g.left = g.stands();
+      if (on) return;
+      stopGlide();
+      publish(); // what may be taken back has settled
     }, GLIDE_STEP_MS);
   };
   const whyFor = (op) => {
@@ -263,6 +271,8 @@ export function startTrio({
       return null;
     }
   };
+  // an undo entry the artist's action takes while his move eases holds where the move ends, not the half-way value
+  setUndoSettle((state) => (glide && !isReplaying() && glide.stands() === glide.left ? glide.settled(state) : null));
   /** The write that takes his last move back, or null when the stage has moved on from it. */
   const undoWrite = () => {
     if (!last || isReplaying()) return null;
@@ -392,11 +402,16 @@ export function startTrio({
     const delta = { op: 'spectrum', before: { key, value: before }, after: { key, value } };
     last = { op, delta, why: whyFor(op), bar: landBar };
     mineMarks.add(key);
-    startGlide(opTargets(op), (t) => {
-      const now = readMarks();
-      if (!now || marksLocked(now, key)) return false; // locked while it moved: it stops where it is
-      ownWrite(() => setMarkParam(param, key === 'map' || t >= 1 ? value : before + (value - before) * easeInOut(t)));
-      return key !== 'map';
+    startGlide({
+      targets: opTargets(op),
+      stands: () => readMarks()?.[key],
+      settled: (state) => ({ layoutParams: { ...state.layoutParams, [param]: value } }),
+      step(t) {
+        const now = readMarks();
+        if (!now || marksLocked(now, key)) return false; // locked while it moved: it stops where it is
+        ownWrite(() => setMarkParam(param, key === 'map' || t >= 1 ? value : before + (value - before) * easeInOut(t)));
+        return key !== 'map';
+      },
     });
     conductor.commit(landBar);
     announce({
@@ -449,17 +464,28 @@ export function startTrio({
     }
     const table = effective(getRoutes());
     const op = capRouteOp(table, p.op, gate.intensity());
-    const res = applyRouteOp(table, op, DAVIS_TAG);
+    const res = capRetarget(applyRouteOp(table, op, DAVIS_TAG), gate.intensity());
     if (!res) {
       announce({ status: 'dropped', reason: 'stale', op, bar: p.bar, landBar });
       return;
     }
     last = { op, delta: res.delta, why: whyFor(op), bar: landBar };
-    startGlide(opTargets(op), (t) => {
-      const routes = t >= 1 && !glide ? res.routes : routesDuring(effective(getRoutes()), res.delta, t, DAVIS_TAG);
-      if (!routes) return false;
-      writeRoutes(routes, 'persona:davis');
-      return true;
+    const pairs = [res.delta.before, res.delta.after].filter(Boolean).map(pairKey);
+    let begun = false;
+    startGlide({
+      targets: opTargets(op),
+      stands: () => JSON.stringify(effective(getRoutes()).filter((r) => pairs.includes(pairKey(r)))),
+      settled: (state) => {
+        const routes = routesDuring(effective(state.audioRoutes), res.delta, 1, DAVIS_TAG);
+        return routes && { audioRoutes: routes };
+      },
+      step(t) {
+        const routes = begun || t < 1 ? routesDuring(effective(getRoutes()), res.delta, t, DAVIS_TAG) : res.routes;
+        begun = true;
+        if (!routes) return false;
+        writeRoutes(routes, 'persona:davis');
+        return true;
+      },
     });
     conductor.commit(landBar);
     announce({ status: 'applied', op, delta: res.delta, bar: p.bar, landBar });
@@ -761,6 +787,7 @@ export function startTrio({
         }
       }
       stopGlide();
+      setUndoSettle(null);
       last = null;
       pending = null;
       mineMarks.clear();

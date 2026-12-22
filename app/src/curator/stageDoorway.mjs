@@ -8,6 +8,7 @@
 // Pure: no clock, no bus, no store. Rest is counted in bars, a glide is a function of its progress 0..1, and the caller
 // owns the timer.
 import { routeDepthRange } from '../data/audioRoutes.js';
+import { MAX_ROUTES } from '../gl/audioRoutes.mjs';
 
 /** The most of a control's reach (its largest value) one move may cover, by the room's intensity. */
 export const MOVE_SHARE = Object.freeze({ low: 0.3, mid: 0.4, peak: 0.5 });
@@ -52,6 +53,20 @@ export function capRouteOp(table, op, intensity) {
     return capped === op.depth ? op : { ...op, depth: onStep(capped, step) };
   }
   return op;
+}
+
+/**
+ * applyRouteOp's result with a retarget trimmed too: its size on the new target is the old row's depth, which only the
+ * applied edit knows. Letting go of a target is always whole (it only makes the stage quieter); it eases out like the rest.
+ */
+export function capRetarget(res, intensity) {
+  if (!res || res.delta.op !== 'retarget') return res;
+  const { after } = res.delta;
+  const { max, step } = routeDepthRange(after.target);
+  const depth = capMove(0, after.depth, max, intensity);
+  if (depth === after.depth) return res;
+  const row = { ...after, depth: onStep(depth, step) };
+  return { routes: res.routes.map((r) => (r === after ? row : r)), delta: { ...res.delta, after: row } };
 }
 
 /** Trim a 0..1 marks dial the same way (the dial that picks which band the marks hear is a choice, not a size). */
@@ -123,7 +138,7 @@ export function routesDuring(table, delta, t, by) {
 export function routesUndone(table, delta) {
   const { op, before, after } = delta;
   if (op === 'remove') {
-    return at(table, before.input, before.target) >= 0 ? null : [...table, { ...before }];
+    return table.length >= MAX_ROUTES || at(table, before.input, before.target) >= 0 ? null : [...table, { ...before }];
   }
   const i = at(table, after.input, after.target);
   if (i < 0 || Math.abs(table[i].depth - after.depth) > 1e-9 || table[i].by !== after.by) return null;

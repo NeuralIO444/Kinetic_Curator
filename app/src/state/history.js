@@ -44,13 +44,27 @@ function deep(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));
 }
 
+let settle = null;
+/**
+ * A persona's move eases in over a bar (curator/trioLive.js). An undo entry taken half way holds where the move is going,
+ * never a value nobody chose. fn(state) => the fields that are still moving, at their final values, or null.
+ */
+export function setUndoSettle(fn) {
+  settle = typeof fn === 'function' ? fn : null;
+}
+const settled = (state) => {
+  const moving = settle && settle(state);
+  return moving ? { ...state, ...moving } : state;
+};
+
 /**
  * Capture the undoable document state. 'edit' entries carry the active
  * layer's content; 'layers' entries carry that plus the whole layer
  * structure (layers, activeLayerId, per-layer snapshots). Field list
  * mirrors captureSnapshot in slices/layersSlice.js.
  */
-export function captureUndoEntry(state, kind = UNDO_KIND_EDIT, scene = null) {
+export function captureUndoEntry(now, kind = UNDO_KIND_EDIT, scene = null) {
+  const state = settled(now);
   const entry = {
     kind,
     layerId: state.activeLayerId,
