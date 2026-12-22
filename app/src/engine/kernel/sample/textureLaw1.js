@@ -56,29 +56,29 @@ export function voronoiFine(ctx) {
   return point(ctx, jittered(ctx, best.x), jittered(ctx, best.y));
 }
 
-/** TILE: ten marks a tile, so a river reads as a line. A seed deals one of two tile sets: arcs, or slashes in hard chevrons. */
+/** TILE: about ten marks a tile, so a river reads as a line. A seed deals one of two tile sets: arcs, or slashes in hard chevrons. */
 const PER_TILE = 10;
 const SLASH_ODDS = 0.4;
 export const tileFamily = (seed, seedOffsets) =>
   hashU01(seed, CH.geo, 0x7c8000, seedOffsets) < SLASH_ODDS ? 'slash' : 'arc';
 export function truchetDense(ctx) {
   const { i, count, w, h, seed, seedOffsets } = ctx;
-  const tiles = Math.max(1, Math.ceil(count / PER_TILE));
-  const cols = Math.max(1, Math.round(Math.sqrt(tiles * (w / h))));
-  const rows = Math.max(1, Math.ceil(tiles / cols));
-  const tile = Math.floor(i / PER_TILE);
+  const wanted = Math.max(1, count / PER_TILE);
+  const cols = Math.max(1, Math.round(Math.sqrt(wanted * (w / h))));
+  const rows = Math.max(1, Math.round(wanted / cols));
+  const along = ((i + 0.5) / count) * cols * rows; // the marks spread evenly over whole rows, so no tile is left bare
+  const tile = Math.floor(along);
+  const u = along - tile;
   const flip = hashU01(seed, CH.geo, 0x7c0000 + tile, seedOffsets) < 0.5;
-  const k = i % PER_TILE;
   let ux;
   let uy;
   if (tileFamily(seed, seedOffsets) === 'slash') {
-    ux = (k + 0.5) / PER_TILE;
-    uy = flip ? ux : 1 - ux;
+    ux = u;
+    uy = flip ? u : 1 - u;
   } else {
     // two quarter arcs round opposite corners, so every arc meets the next at the middle of an edge
-    const half = PER_TILE / 2;
-    const second = k >= half;
-    const a = (((k % half) + 0.5) / half) * Math.PI * 0.5;
+    const second = u >= 0.5;
+    const a = ((u * 2) % 1) * Math.PI * 0.5;
     const ax = second === flip ? 0 : 1;
     ux = ax ? 1 - 0.5 * Math.cos(a) : 0.5 * Math.cos(a);
     uy = second ? 1 - 0.5 * Math.sin(a) : 0.5 * Math.sin(a);

@@ -2,11 +2,11 @@
 
 Stacked on the scatter family change (#2930). Merge that one first.
 
-| Mode   | Before                                                    | Now                                                                        |
-| ------ | --------------------------------------------------------- | -------------------------------------------------------------------------- |
-| VEIN   | 14 cells                                                  | 26 cells, filled evenly, so the cracks are closer and can be read          |
-| TILE   | four marks a tile, arcs only                              | ten marks a tile. A seed deals arcs, or slashes in hard chevrons (4 in 10) |
-| STREAM | 42 lines, and only the first few steps of each were shown | up to 76 lines, about twice as long, each shown from end to end            |
+| Mode   | Before                                                    | Now                                                                              |
+| ------ | --------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| VEIN   | 14 cells                                                  | 26 cells, filled evenly, so the cracks are closer and can be read                |
+| TILE   | four marks a tile, arcs only                              | about ten marks a tile. A seed deals arcs, or slashes in hard chevrons (4 in 10) |
+| STREAM | 42 lines, and only the first few steps of each were shown | up to 76 lines, about twice as long, each shown from end to end                  |
 
 STREAM lines now stop where they meet another line, so no stretch is drawn twice. The TRACES and STEPS dials still work.
 
