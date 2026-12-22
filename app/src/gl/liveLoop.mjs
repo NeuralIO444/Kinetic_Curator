@@ -1280,6 +1280,7 @@ export function createLiveLoop(
       dtSec,
       held: !cells || frozenOf(s) || !s.running, // no atlas yet: this frame is rejected and its loop time rolled back
       nowMs: loopTimeMs,
+      takeStarts: isRecordingPerformance() && performanceFrames() === 0, // #2959: a take casts its dish fresh
     });
     let resolved = resolver.resolveLayers({
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
