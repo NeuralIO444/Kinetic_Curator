@@ -13,6 +13,9 @@ Matt's asks, 2026-12-22: "Clear the stage to a few big marks"; "Yes" to having i
 ## The artist wins
 - While the CLEAR dial is up or locked, LOIS leaves the stage alone.
 - A hand on any stage control, a roll, or the undo brings the marks back, and he keeps off for 32 bars.
+- Another layout, a variation or a favorite also brings them back, and so does an undo while the stage is paused.
+- A still, a snapshot or a loop capture shows the stage as it is, cut included. A batch edition and the headless export never show the cut; the headless still does follow the CLEAR dial.
+- A take keeps the same five marks when it is joined halfway.
 - The cut is not in the document: a saved project, a kept hit or an undo entry never holds a half-empty stage.
 - The entry of his library behind the cut shows in DIRECTORS, and one tap undoes it.
 

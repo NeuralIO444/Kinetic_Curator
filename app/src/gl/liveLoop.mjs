@@ -2010,6 +2010,7 @@ export function createLiveLoop(
       weighted: {
         ...Object.fromEntries(WEIGHTED_DIALS.map((k) => [k, Number(layoutParams[k]) || 0])),
         'crooked:big': crookedLate ?? drawnCrooked,
+        stageClear,
       },
       // #278 — the pixel dissolve now backs only manual voice-MIX
       // scrubbing (dragging the MIX control by hand). Auto chip-triggered

@@ -51,7 +51,7 @@ export function createDialWeight() {
     /** A paused still was shown at this value: if it is not where the ride stood, the ride is over and stays here. */
     shown(key, value) {
       const d = held.get(key);
-      if (!d || Math.max(0, d.x) !== value) this.hold(key, value);
+      if (!d || (d.x !== value && Math.max(0, d.x) !== value)) this.hold(key, value);
     },
     clear: () => held.clear(),
     /** A held frame steps the dials and then takes the step back, so the ride waits for the next frame that is shown. */

@@ -38,6 +38,7 @@
 // The pass's hierarchy lives in panels/shelfView.mjs (two-tier rows,
 // the fixed 16-cell grid, the aim sentence in the fill band, location
 // as a right-edge tag, stub reasons said in the row).
+import { emit, Events } from '../composition/eventBus.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../state/AppContext.jsx';
@@ -336,7 +337,7 @@ export function ShelfView() {
                   type="button"
                   className="micro-btn"
                   disabled={!row.keep}
-                  onClick={() => dispatch({ type: A.RECALL_FAVORITE, favorite: row.keep })}
+                  onClick={() => emit(Events.DAVIS_FAVORITE, { action: 'recall', favorite: row.keep })}
                 >
                   load
                 </button>
