@@ -443,6 +443,12 @@ await ok('H6: an entry on a grown shelf needs its tags and its source, and neith
   assert.deepEqual(good.problems, []);
   assert.equal(good.chunks[0].text, 'some words');
   assert.match(buildArchiveCorpus([file('tags: color')]).problems.join(), /needs tags and a source/);
+
+await ok('I1: the shelves reach the browser: the glob call is not behind a typeof guard', () => {
+  // Vite rewrites the call, not a `typeof` beside it, so the guard was always false and every shelf was empty in the app.
+  const live = readFileSync(new URL('./personaArchiveLive.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  assert.ok(live.includes("import.meta.glob(['./archive/*/*.md', '!./archive/*/voice.md']"));
+  assert.ok(!/typeof\s+import\.meta\.glob/.test(live));
 });
 
 console.log(`personaArchive.selfcheck: ${n} checks passed`);

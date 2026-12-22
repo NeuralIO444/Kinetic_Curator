@@ -19,4 +19,9 @@ Step 2 of the persona plan Matt approved on 2026-12-22. No issue.
   comment and the generated voice text. On the next Mac build, look for asks that fail on the context window.
 - **Known gap:** no entry speaks to `material` yet.
 
-Checks: `personaArchive.selfcheck` 22, `personaVoices.selfcheck` 6.
+- **Found while building step 4:** in the running app the library was empty, on every path, since #2418. The file list sat
+  behind `typeof import.meta.glob === 'function'`; Vite rewrites the call but not that test, so it was always false in the
+  browser (dev and production build). Node checks read the files from disk, so none of them saw it. The guard is gone and
+  check I1 keeps it out.
+
+Checks: `personaArchive.selfcheck` 23, `personaVoices.selfcheck` 6.
