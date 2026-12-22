@@ -91,10 +91,10 @@ request(ADD);
 tick(8);
 ok('setup: Davis landed a route edit (phrase 2 committed) and holds the marks dial', () => {
   assert.equal(row('band.mids', 'render.glow')?.by, 'davis');
-  request({ op: 'spectrum', key: 'scale', value: 0.42 });
+  request({ op: 'spectrum', key: 'scale', value: 0.38 });
   tick(12);
   assert.deepEqual(view().marksMine, ['scale']);
-  assert.equal(st().layoutParams.spectrumScale, 0.42);
+  assert.equal(st().layoutParams.spectrumScale, 0.38);
 });
 
 ok('setup: the artist owns a target by hand, and two reverts of Davis stand below the backoff line', () => {

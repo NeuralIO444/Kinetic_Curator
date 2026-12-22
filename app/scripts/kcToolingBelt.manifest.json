@@ -1827,6 +1827,28 @@
             }
           },
           {
+            "file": "app/scripts/personaVoices.mjs",
+            "kind": "cli",
+            "role": "personaVoices.mjs — the personas' model voices, read from their files.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/personaVoices.selfcheck.mjs"
+              ],
+              "registered": false
+            }
+          },
+          {
+            "file": "app/scripts/personaVoices.selfcheck.mjs",
+            "kind": "selfcheck",
+            "role": "personaVoices.selfcheck.mjs — each persona's model voice comes from its own file, in both backends.",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": true
+            }
+          },
+          {
             "file": "app/scripts/predictCostTier.mjs",
             "kind": "cli",
             "role": "predict_cost_tier — CI gate, MLX harness intelligence (backend hardening 6/6).",
@@ -2168,6 +2190,19 @@
             }
           },
           {
+            "file": "app/scripts/writePersonaVoices.mjs",
+            "kind": "regenerate-script",
+            "role": "writePersonaVoices.mjs — write both backends' prompts from the personas' voice files. Run from app/:",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [
+                "app/scripts/personaVoices.selfcheck.mjs"
+              ],
+              "registered": false,
+              "via": "the selfcheck of the generator it regenerates"
+            }
+          },
+          {
             "file": "app/scripts/writeSelfcheckManifest.mjs",
             "kind": "regenerate-script",
             "role": "scripts/writeSelfcheckManifest.mjs — #2444 migration step 2: regenerate the selfcheck-system",
@@ -2201,7 +2236,7 @@
             }
           }
         ],
-        "fileCount": 81,
+        "fileCount": 84,
         "verify": {
           "selfchecks": [
             "app/scripts/bakeRebuilds.selfcheck.mjs",
@@ -2217,6 +2252,7 @@
             "app/scripts/kcToolingBelt.selfcheck.mjs",
             "app/scripts/pageDeadline.selfcheck.mjs",
             "app/scripts/personaMcpServer.selfcheck.mjs",
+            "app/scripts/personaVoices.selfcheck.mjs",
             "app/scripts/refreshFixtureCheckpoints.selfcheck.mjs",
             "app/scripts/repoRoot.selfcheck.mjs",
             "app/scripts/runSelfcheck.selfcheck.mjs",

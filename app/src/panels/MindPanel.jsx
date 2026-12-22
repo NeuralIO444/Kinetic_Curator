@@ -42,7 +42,7 @@ function Conducting() {
             {t.log.map((e, i) => (
               <tr key={i}>
                 <td style={cell}>bar {e.landBar ?? e.bar}</td>
-                <td style={cell}>{e.status === 'applied' ? 'applied' : `dropped: ${e.reason}`}</td>
+                <td style={cell}>{e.status === 'dropped' ? `dropped: ${e.reason}` : e.status}</td>
                 <td style={cell}>{e.desc}</td>
               </tr>
             ))}

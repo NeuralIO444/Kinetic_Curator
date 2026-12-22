@@ -10,6 +10,7 @@ checked: 2026-11-19
 > **Status: UNSIGNED** — drafted 2026-11-19 for the Persona Archive (#2384). This brief is a draft until Matt signs it; it is not signed copy.
 
 ## The brief
+tags: beat, peak, quiet
 
 - **Objective:** equilibrium — the room feels glad you're in it, and neither Director runs away
   with the keeps.

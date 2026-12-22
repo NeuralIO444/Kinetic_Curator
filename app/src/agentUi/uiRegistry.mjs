@@ -2935,6 +2935,18 @@ export const UI_CONTROLS_5 = Object.freeze([
     channel: bus('ACCUM_GESTURE', { action: 'clear' }),
     source: 'panels/DavisPanel.jsx',
   }),
+  ctl(
+    'directors.persona-undo',
+    'directors',
+    'undo (last persona move)',
+    'button',
+    "Takes back a persona's last move.",
+    {
+      channel: bus('PERSONA_UNDO'),
+      source: 'panels/davis/LastMove.jsx',
+      note: 'On screen only after a persona has made a move of its own; a tap with nothing to take back does nothing.',
+    },
+  ),
   ctl('directors.accum-swell', 'directors', 'TRAILS — SWELL', 'button', 'Swells the accumulated trails once.', {
     channel: bus('ACCUM_GESTURE', { action: 'swell' }),
     source: 'panels/DavisPanel.jsx',

@@ -77,7 +77,8 @@ export function roomLineFrom(event, p) {
   if (event === Events.MIND_ROUTE) {
     if (!p) return null;
     const desc = describeOp(p.op);
-    if (p.status === 'applied') return desc ? { kind: 'room', text: `route landed · ${desc}` } : null;
+    if (p.status === 'applied')
+      return desc ? { kind: 'room', text: `${p.op.op === 'param' ? 'stage moved' : 'route landed'} · ${desc}` } : null;
     if (p.status === 'dropped')
       return { kind: 'room', text: `route dropped · ${p.reason || desc || 'no reason given'}` };
     return null;
