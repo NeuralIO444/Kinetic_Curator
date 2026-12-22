@@ -35,10 +35,10 @@ import { personaIds } from './registry.mjs';
 
 // The shelves, bundled: Vite resolves this glob at build time to the .md files' raw text. The
 // typeof guard keeps the module importable where import.meta.glob does not exist (Node tooling);
-// under Vite the call is transformed statically, exactly as written.
+// under Vite the call is transformed statically, exactly as written. voice.md is not a shelf: it is the whole prompt already.
 const RAW =
   typeof import.meta.glob === 'function'
-    ? import.meta.glob('./archive/*/*.md', { query: '?raw', eager: true, import: 'default' })
+    ? import.meta.glob(['./archive/*/*.md', '!./archive/*/voice.md'], { query: '?raw', eager: true, import: 'default' })
     : {};
 
 /** The bundled shelf files as [{ persona, file, text }], in registry order then dossier order. */

@@ -59,7 +59,9 @@ const diskFiles = () =>
 // ── A. the shelves ───────────────────────────────────────────────────────────────────────────────
 await ok('A1: every registry persona carries the five shelf files, all Markdown', () => {
   const onDisk = walk(ARCHIVE_DIR);
-  assert.equal(onDisk.length, personaIds().length * ARCHIVE_FILES.length);
+  const voices = onDisk.filter((f) => /^voice(-shared)?\.md$/.test(f.name)); // the prompts: read whole, never a shelf (scripts/personaVoices.mjs)
+  assert.equal(voices.length, 4, 'LOIS, Davis, the third and the shared rules');
+  assert.equal(onDisk.length - voices.length, personaIds().length * ARCHIVE_FILES.length);
   for (const f of onDisk) assert.ok(f.name.endsWith('.md'), `${f.name} is not Markdown`);
   for (const persona of personaIds())
     for (const file of ARCHIVE_FILES)

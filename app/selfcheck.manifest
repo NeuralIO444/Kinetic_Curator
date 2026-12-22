@@ -685,6 +685,7 @@ node scripts/kcKernelHosted.selfcheck.mjs
 node scripts/kcToolingBelt.selfcheck.mjs
 node scripts/kcPanelsHooks.selfcheck.mjs
 node scripts/kcDocsBorderline.selfcheck.mjs
+node scripts/personaVoices.selfcheck.mjs
 node scripts/buildDist.selfcheck.mjs
 node scripts/pageDeadline.selfcheck.mjs
 node scripts/repoRoot.selfcheck.mjs
