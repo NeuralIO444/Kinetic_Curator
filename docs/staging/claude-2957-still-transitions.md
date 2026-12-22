@@ -22,4 +22,5 @@ reads BONE DUST's 199,196,187 after the first. `stillTransitions.selfcheck.mjs` 
 | `bgWhiteScene` | the COMPLEMENTARY shuffle and smoke steps read 16 frames of a 2 s MIX, so mostly the outgoing palette | settled before the read |
 | `stillBakeWait` | its settle rounds, the failure above | fixed by the clock |
 | `accumFreezeClear`, `castRestartStability` | none: ACCUM and restarts only | unchanged |
-| e2e `recipe-fidelity`, `wetlab-*` | the scene is loaded at start and both sides take the same still | unchanged |
+| e2e `recipe-fidelity` | the scene is loaded once and both sides take the same still | unchanged |
+| e2e `wetlab-*` | none: they name the hook in a comment and never call it | unchanged |
