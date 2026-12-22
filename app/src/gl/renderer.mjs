@@ -3534,6 +3534,15 @@ export function createLiveRenderer(canvas) {
   function holdPresented() {
     if (!presented?.tex) return;
     if (heldT && (heldT.w !== canvas.width || heldT.h !== canvas.height)) dropHeld();
+    if (heldT && heldAmount > 0) {
+      // changed back before the last one was gone: what is on the glass is the two together, so that is what is kept
+      const now = b.makeTarget(gl, canvas.width, canvas.height, false);
+      resolveOnto(presented, now.fb);
+      b.mixInto(now.tex, heldT, 1 - Math.min(1, heldAmount));
+      gl.deleteTexture(now.tex);
+      gl.deleteFramebuffer(now.fb);
+      return;
+    }
     heldT ??= b.makeTarget(gl, canvas.width, canvas.height, false);
     resolveOnto(presented, heldT.fb);
   }

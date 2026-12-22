@@ -726,7 +726,7 @@ export function createLiveLoop(
    *
    * Spine A (#387): dtSec and loopTimeMs drive the particle physics clock.
    */
-  function buildFrame(dtSec = 1 / 60, loopTimeMs = 0) {
+  function buildFrame(dtSec = 1 / 60, loopTimeMs = 0, { chosen = false } = {}) {
     const s = getState();
     // #2037 — the births' pre-made hand tracks the standing parent population: noted here, where
     // the frame's state is read; the derivation itself is fingerprint-gated, so a steady stage
@@ -743,15 +743,16 @@ export function createLiveLoop(
     // Layers and effects come on and leave smoothly (gl/layerEase.mjs). As they are: a played take (it holds the drawn
     // ones), a test still, smoothing off, and a paused stage once its list has changed.
     const asIs = s.markLaw !== undefined || !!stillRun || s.motionSmoothing === false;
-    const drawnLayers = layerEase.view(
-      s.layers,
-      asIs || (s.running === false && !layerEase.knows(s.layers)),
-      s.soloStash?.id ?? null,
-    );
+    // An export is what was chosen, not a moment half way to it, and leaves the stage's own fades alone (`chosen`).
+    const drawnLayers = chosen
+      ? s.layers
+      : layerEase.view(s.layers, asIs || (s.running === false && !layerEase.knows(s.layers)), s.soloStash?.id ?? null);
     // The scene's own switches do the same (gl/switchEase.mjs). FILM has no half-way: the old picture melts into the new.
-    const drawnLight = switchEase.light(s.light, asIs || (s.running === false && !switchEase.knows(s.light)));
-    if (switchEase.filmTurned(s.film === true, asIs || s.running === false)) live.holdPresented();
-    live.setHeld(switchEase.held());
+    const drawnLight = chosen
+      ? s.light
+      : switchEase.light(s.light, asIs || (s.running === false && !switchEase.knows(s.light)));
+    if (!chosen && switchEase.filmTurned(s.film === true, asIs || s.running === false)) live.holdPresented();
+    if (!chosen) live.setHeld(switchEase.held());
 
     // #417 — layer-focus swap: wipe the slider-spring cache BEFORE the
     // springs run so this frame seeds cold from the new layer's raw
@@ -2842,7 +2843,7 @@ export function createLiveLoop(
     // exactly equals its own lastMs (dSec = max(0, nowMs - lastMs) * 0.001
     // -- proven in #442's own regression test). No snapshot/rollback
     // needed: nothing here has anything left to roll back.
-    const frame = buildFrame(0, loopTimeMs);
+    const frame = buildFrame(0, loopTimeMs, { chosen: true });
     if (!frame) throw new Error('[gl-live] textures baking — wait a moment and retry');
     const { payload, transparent, accumOn, accumParams, bgCss } = frame;
 

@@ -294,7 +294,8 @@ export function createContactShadow(gl, { buildProgram, drawFullscreen, bindTex 
     gl.uniform2f(s.u_scene, sceneW, sceneH);
     const on = sun && Number(sun.height) > 0;
     gl.uniform4f(s.u_sun, on ? Number(sun.x) : 0, on ? Number(sun.y) : 0, on ? Number(sun.height) : 1, on ? 1 : 0);
-    gl.uniform3f(s.u_throw, SHADOW_LIFT, SHADOW_MAX_OFFSET, 0);
+    const rise = sun?.rise ?? 1; // a light coming on (gl/switchEase.mjs) throws the shadow out from under the mark
+    gl.uniform3f(s.u_throw, SHADOW_LIFT * rise, SHADOW_MAX_OFFSET * rise, 0);
     gl.uniform1f(s.u_film, film ? 1 : 0);
     drawFullscreen(progs.silhouette);
     // 2–3. blur x, then y (one tap step = sigma/2, in half-size uv)

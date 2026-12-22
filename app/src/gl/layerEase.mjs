@@ -115,11 +115,12 @@ export function createLayerEase() {
       r.fx = effectRows(layer, r.fx, fresh);
       // the blend mode: from the one it was. Tapped back half way, the same melt runs the other way.
       const mode = layer.layerBlendMode || 'normal';
-      if (fresh || r.u === 0) r.blend = { from: mode, to: mode, u: 1 };
-      else if (r.blend.to !== mode) {
-        const { from, to, u } = r.blend;
-        r.blend = from === mode ? { from: to, to: mode, u: 1 - u } : { from: u < 0.5 ? from : to, to: mode, u: 0 };
-      }
+      // A third one waits for the melt under way, which hurries.
+      const b = r.blend;
+      if (fresh || r.u === 0) r.blend = { from: mode, to: mode, u: 1, next: null };
+      else if (b.u < 1 && mode !== b.from && mode !== b.to) b.next = mode;
+      else if (b.to !== mode) r.blend = { from: b.to, to: mode, u: b.u < 1 ? 1 - b.u : 0, next: null };
+      else b.next = null;
       const alone = layer.type === 'math' && layer.id === solo ? 1 : 0;
       if (fresh && first) r.solo = alone;
       r.solo ??= 0;
@@ -171,7 +172,10 @@ export function createLayerEase() {
         if (r.solo !== r.soloTo) l.soloMix = smooth(r.solo);
       } else {
         l.layerOpacity = r.op.x * u;
-        if (r.blend.u < 1) l.blendFrom = { mode: r.blend.from, mix: smooth(r.blend.u) };
+        if (r.blend.u < 1) {
+          l.layerBlendMode = r.blend.to;
+          l.blendFrom = { mode: r.blend.from, mix: smooth(r.blend.u) };
+        }
       }
       out.push(l);
     }
@@ -220,7 +224,8 @@ export function createLayerEase() {
       for (const r of rows) {
         toward(r, h);
         step(r.op, h);
-        r.blend.u = Math.min(1, r.blend.u + h / EASE_SEC);
+        r.blend.u = Math.min(1, r.blend.u + ((r.blend.next ? 2 : 1) * h) / EASE_SEC);
+        if (r.blend.u === 1 && r.blend.next) r.blend = { from: r.blend.to, to: r.blend.next, u: 0, next: null };
         r.solo = r.soloTo > r.solo ? Math.min(1, r.solo + h / EASE_SEC) : Math.max(r.soloTo, r.solo - h / EASE_SEC);
         for (const f of r.fx) {
           toward(f, h);

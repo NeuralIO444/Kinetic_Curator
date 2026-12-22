@@ -70,6 +70,27 @@ ok('S4 its place and its dials glide without overshoot; its colour runs through 
   assert.ok(g[0] === 1 && g.at(-1) === 0);
   calm(g, 0.04, 'colour');
 });
+ok('S4b a colour changed again on its way, and tapped back, never jumps', () => {
+  const e = createSwitchEase();
+  const pal = { swatches: ['#00ff00', '#ff0000', '#0000ff'] };
+  const as = (slot) => ({ ...sun, slot });
+  e.light(as('swatch0'));
+  const lights = [...run(e, as('swatch1'), 18), ...run(e, as('swatch2'), 12), ...run(e, as('swatch1'), 60)];
+  for (const i of [0, 1, 2])
+    calm(
+      lights.map((l) => contractLight(l, pal).color[i]),
+      0.05,
+      `colour ${i}`,
+    );
+});
+ok('S4c the shadow is thrown out from under the mark as the light comes on', () => {
+  const e = createSwitchEase();
+  e.light(null);
+  const rise = run(e, sun).map((l) => contractLight(l, null).rise ?? 1);
+  assert.equal(rise[0], 0);
+  calm(rise, 0.04, 'rise');
+  assert.ok(!('rise' in contractLight(sun, null)), 'a light at rest carries no such key');
+});
 ok('S5 a take, a still or a paused change shows the light as it is', () => {
   const e = createSwitchEase();
   e.light(null);
@@ -100,6 +121,7 @@ ok('S7 wired: held before the frame is drawn, time moves only for a frame that w
   const loop = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');
   assert.ok(loop.includes('live.holdPresented();') && loop.includes('live.setHeld(switchEase.held());'));
   assert.ok(loop.includes('light: drawnLight,'));
+  assert.ok(loop.includes('buildFrame(0, loopTimeMs, { chosen: true })'), 'an export is what was chosen');
   assert.ok(loop.includes('if (!paused) switchEase.advance(dtSec);'));
 });
 console.log(`switchEase.selfcheck: ${n} checks passed`);

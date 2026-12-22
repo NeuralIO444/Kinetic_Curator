@@ -11,7 +11,7 @@ Loop: a switch on the panel → what the frame draws → the next frames.
 - **FILM.** It has no half way, so the last picture stays on the glass and gives way to the new one in just under half a second.
 
 ## The hand wins
-Each starts on the next frame and turns round at once. A paused stage, a still, an export and a played take show the switch as it is.
+Each starts on the next frame and turns round at once. A third blend mode waits for the melt under way, which hurries. A paused stage, a still, an export and a played take show the switch as it is.
 
 ## Measured in the running app
 Largest change from one frame to the next, mean over the picture (0 to 255), before and after:

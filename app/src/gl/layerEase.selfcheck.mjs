@@ -207,6 +207,24 @@ ok('L14 a blend mode melts into the next, turns round when it is tapped back, an
     'a take, a still: whole',
   );
 });
+ok('L14b a third blend mode waits for the melt under way: the picture never jumps', () => {
+  const e = createLayerEase();
+  const as = (m) => [marks('a', { layerBlendMode: m })];
+  // how much of each mode a frame shows
+  const parts = (l) => {
+    const m = l.blendFrom?.mix ?? 1;
+    return { [l.blendFrom?.mode ?? '-']: 1 - m, [l.layerBlendMode]: m };
+  };
+  e.view(as('normal'));
+  const seen = [...run(e, as('multiply'), 18), ...run(e, as('screen'), 90)].map((v) => parts(v[0]));
+  for (const k of ['normal', 'multiply', 'screen'])
+    calm(
+      seen.map((p) => p[k] ?? 0),
+      0.08,
+      k,
+    );
+  assert.equal(seen.at(-1).screen, 1);
+});
 ok('L15 a MATH solo: its grey comes up and goes', () => {
   const e = createLayerEase();
   const math = { id: 'm', type: 'math', visible: true, layerOpacity: 1, effects: [] };
@@ -232,6 +250,6 @@ ok('L16 the renderer lays the old mode over the new one, and the grey over the p
   assert.ok(r.includes('mixInto(wWrite.tex, wRead, solo);'));
   const c = src('./sceneContract.js');
   assert.equal(c.match(/\.\.\.blendFromOf\(rl\.layer\),/g).length, 2);
-  assert.ok(src('./liveLoop.mjs').includes('s.soloStash?.id ?? null,'));
+  assert.ok(src('./liveLoop.mjs').includes('s.soloStash?.id ?? null'));
 });
 console.log(`layerEase.selfcheck: ${n} checks passed`);

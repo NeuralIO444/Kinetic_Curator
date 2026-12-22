@@ -82,6 +82,14 @@ export function lightColor(slot, palette) {
   return [1, 1, 1];
 }
 
+/** One colour melting into the next (gl/switchEase.mjs): `was` = { slot, mix, was? }, `was` itself a melt cut short. */
+function meltedColor(slot, was, palette, depth = 0) {
+  const to = lightColor(slot, palette);
+  if (!was || depth > 3 || !LIGHT_SLOTS.includes(was.slot) || !(was.mix >= 0 && was.mix < 1)) return to;
+  const from = meltedColor(was.slot, was.was, palette, depth + 1);
+  return to.map((c, i) => from[i] + (c - from[i]) * was.mix);
+}
+
 /**
  * The scene contract's form: numbers + a resolved colour, or null when off.
  * The contract omits its `light` key when this is null (hash stability).
@@ -89,12 +97,6 @@ export function lightColor(slot, palette) {
 export function contractLight(raw, palette) {
   const l = sanitizeLight(raw);
   if (!l) return null;
-  let color = lightColor(l.slot, palette);
-  const was = raw.slotFrom; // one colour melting into the next (gl/switchEase.mjs)
-  if (was && LIGHT_SLOTS.includes(was.slot) && was.mix >= 0 && was.mix < 1) {
-    const from = lightColor(was.slot, palette);
-    color = color.map((c, i) => from[i] + (c - from[i]) * was.mix);
-  }
   return {
     x: l.x,
     y: l.y,
@@ -104,6 +106,7 @@ export function contractLight(raw, palette) {
     bevel: l.bevel,
     spec: l.spec,
     pool: l.pool,
-    color,
+    color: meltedColor(l.slot, raw.slotFrom, palette),
+    ...(raw.rise < 1 ? { rise: clamp(raw.rise, [0, 1], 1) } : {}), // coming on or going out: the shadow's throw grows with it
   };
 }

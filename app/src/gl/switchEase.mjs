@@ -28,13 +28,15 @@ export function createSwitchEase() {
   let light = null; // the last light there was, kept while it goes out
   let u = 0; // 0 = out, 1 = on
   let dials = null; // name → { x, v, to }
-  let colour = null; // { from, u } while the slot changes
+  let colour = null; // { slot, was, u } while the slot changes: from which one, itself perhaps still on its way
   let film; // the last FILM asked for
   let melt = 0; // 1 → 0 while the old picture goes
 
   const dialMoves = (d) => d.x !== d.to || d.v !== 0;
   const lightMoves = () =>
     u !== (seen ? 1 : 0) || !!colour || (u > 0 && !!dials && Object.values(dials).some(dialMoves));
+
+  const melting = () => (colour ? { slot: colour.slot, was: colour.was, mix: smooth(colour.u) } : null);
 
   const look = (raw, whole) => {
     const next = sanitizeLight(raw);
@@ -50,7 +52,7 @@ export function createSwitchEase() {
       colour = null;
     } else {
       for (const k of DIALS) dials[k].to = next[k];
-      if (light && next.slot !== light.slot) colour = { from: light.slot, u: 0 };
+      if (light && next.slot !== light.slot) colour = { slot: light.slot, was: melting(), u: 0 };
     }
     light = next;
   };
@@ -60,14 +62,15 @@ export function createSwitchEase() {
     light(raw, whole = false) {
       if ((raw || null) !== (seen ?? null) || seen === undefined || (whole && lightMoves())) look(raw, whole);
       if (!lightMoves()) return raw;
-      if (!dials || u === 0) return raw && u === 0 ? { ...light, intensity: 0, ambient: 1, pool: 0 } : null;
+      if (!dials || u === 0) return raw && u === 0 ? { ...light, intensity: 0, ambient: 1, pool: 0, rise: 0 } : null;
       const k = smooth(u);
       const l = { ...light };
       for (const d of DIALS) l[d] = dials[d].x;
       l.intensity *= k;
       l.ambient = 1 + (l.ambient - 1) * k;
       l.pool *= k;
-      if (colour) l.slotFrom = { slot: colour.from, mix: smooth(colour.u) };
+      if (u < 1) l.rise = k;
+      if (colour) l.slotFrom = melting();
       return l;
     },
     /** FILM as asked for. True once, on the frame it changes: hold the picture on the glass before this one is drawn. */
