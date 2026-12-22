@@ -15,6 +15,9 @@ now show their own system. RAIL is never dealt flat, because flat rows are what 
 
 CA with no grid yet still falls back to random, as before. NOISE used the GRID maths and keeps the old grid here; #2930 changes it.
 
+**CA steps aside.** When a colony grows over a mark, the mark goes to the nearest free cell and later comes back. Before the review it could land
+anywhere on the stage: half the moves were longer than about 600 px on a 1600 px stage, now about 190 px.
+
 **Old work is safe.** Takes, projects and links made before this carry no law stamp and keep their look.
 
 **Checks.** `structuredLaw1.selfcheck.mjs` (new, 6 checks) measures each ruling. The suites for state, data, curator, layout,
