@@ -113,6 +113,7 @@
 import { tier1ShedIds } from '../gl/costTiers.mjs';
 import { lawFor, LIVE_MOTION_LAW, isMotionLawVersion } from '../engine/motionLaw.mjs'; // TL1.4 (#2735): cut 6's copy and relax follow the law
 import { lawRelaxes } from '../engine/governorRelax.mjs';
+import { gardenShedFor, gardenShedNextLevel } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the GARDEN rungs
 import { FLUID_SHED_RUNGS } from '../engine/dishFluid.mjs'; // #1997: the ferrofluid's rung ladder (steps, then resolution)
 
 /**
@@ -212,6 +213,13 @@ export const GOVERNOR_RESTORE_CUTS = [
     // restore brings the roam back whole (this table's convention).
     needsRestore: (s, ctx) => ctx.healthy && !!s.travelShed,
     restoredLabel: 'travel back — marks roam again',
+  },
+  {
+    kind: 'gardenShed',
+    // GARDEN GD8 (#2844) — cut 1.65: the GARDEN rungs shed after travel and before the tier, so in the reverse walk the
+    // tier comes back first and the garden whole after it (this table's convention: one pass, not rung by rung).
+    needsRestore: (s, ctx) => ctx.healthy && (s.gardenShedLevel | 0) > 0,
+    restoredLabel: 'garden back — bloom, trails and full swing',
   },
   {
     kind: 'quality',
@@ -423,6 +431,17 @@ export function nextGovernorCut(s) {
   // older callers and their pinned ladder walks keep the pre-#1574 ladder.
   if (s.travelActive === true && !s.travelShed) {
     return { kind: 'travel', travelShed: true, label: 'TRAVEL HELD — marks settle home' };
+  }
+
+  // Cut 1.65 (GARDEN GD8, #2844, spec G18): the GARDEN rungs, one per step in the ruled order (bloom, weave slot,
+  // trails, wakes, water, relax: engine/gardenShed.mjs). After travel, ahead of the quality tier, so GARDEN sheds before
+  // the picture's tier. Opt-in per caller (`gardenShedActive === true` = the garden is moving marks) so older callers
+  // and their pinned ladder walks keep the pre-GD8 ladder.
+  // It steps over the rungs that draw nothing yet (engine/gardenShed.mjs GARDEN_SHED_FED).
+  const gardenNext = s.gardenShedActive === true ? gardenShedNextLevel(s.gardenShedLevel) : null;
+  if (gardenNext !== null) {
+    const rung = gardenShedFor(gardenNext).report[gardenNext - 1];
+    return { kind: 'gardenShed', gardenShedLevel: gardenNext, label: `GARDEN SHED → ${rung}` };
   }
 
   // Cut 2: quality tier step (placement + particle budgets).
@@ -685,6 +704,8 @@ export function shedSummary(s) {
   }
   // #1574 — and about a travel shed: held marks read as settled home.
   if (s.travelShed) out.push('travel held');
+  // GARDEN GD8 (#2844) — every GARDEN rung shed is named, the inert weave slot included.
+  if ((s.gardenShedLevel | 0) > 0) out.push(...gardenShedFor(s.gardenShedLevel).report);
   // #2327 — and about a construct collapse: the constructs draw as flat tiles.
   if (s.constructCollapse) out.push('constructs as tiles');
   // #264 — governor-shed quality is a shed like any other: the badge shows
