@@ -1091,7 +1091,7 @@ export const UI_CONTROLS_2 = Object.freeze([
   }),
   ctl('shelf.load', 'shelf', 'Load (recall a keep)', 'button', 'Recalls a keep’s full stage state.', {
     family: true,
-    channel: apply('RECALL_FAVORITE', { favorite: '$param' }),
+    channel: bus('DAVIS_FAVORITE', { action: 'recall', favorite: '$param' }),
     stress: 'probe',
     note: 'act param = the keep (favourite) object, read from state.',
     source: 'panels/ShelfView.jsx',

@@ -1661,7 +1661,7 @@
         "kind": "button",
         "does": "Recalls a keep’s full stage state.",
         "stress": "probe",
-        "channelKind": "apply",
+        "channelKind": "bus",
         "family": true,
         "note": "act param = the keep (favourite) object, read from state.",
         "source": "panels/ShelfView.jsx"
@@ -13708,9 +13708,10 @@
       "description": "Recalls a keep’s full stage state.",
       "source": "panels/ShelfView.jsx",
       "channel": {
-        "kind": "apply",
-        "type": "RECALL_FAVORITE",
-        "fields": {
+        "kind": "bus",
+        "event": "DAVIS_FAVORITE",
+        "payload": {
+          "action": "recall",
           "favorite": "$param"
         }
       },
