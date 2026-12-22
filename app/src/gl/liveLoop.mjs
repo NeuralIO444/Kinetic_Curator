@@ -92,6 +92,9 @@ import { fieldStamp, clampCycleGens } from '../engine/dishLifeField.mjs'; // #19
 import { installDishLifeTouch } from './dishLifeTouchDom.mjs';
 import { createPhraseClock } from '../data/kinemePhrases.js'; // #2118: kineme phrases read the musical position
 import { createBreakTrigger } from '../engine/motionCore/breakTrigger.js'; // #2116: the assemble trigger fold
+import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
+import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
+import { motionBeatsOf } from '../engine/clockLaw.mjs';
 import { createFrameClock, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
 import { seasonInput } from '../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750)
 import { stillnessInput } from '../engine/stillnessInput.mjs'; // teamLab TL8.2 (#2756)
@@ -506,6 +509,7 @@ export function createLiveLoop(
   // touch listeners only note a pending touch — this loop consumes it per frame on the loop clock.
   const dishLifePhase = createDishLifePhase({ enabled: false });
   let dishLifeWasAwake = false;
+  let gardenWasAwake = false; // GARDEN GD8 (#2844): the governor's sensor, published on transitions
   let dishLifeBoost = 0; // the idle boost, eased on the loop's dt (the eased value is what gets stamped)
   let lastSeedPulse = null; // #1923 Phase 4 — the last consumed "seed from stage" pulse (null adopts the store's value on the first frame, so a press never fires late or on load)
   const disposeDishLifeTouch = typeof window !== 'undefined' ? installDishLifeTouch(window) : () => {};
@@ -1326,6 +1330,11 @@ export function createLiveLoop(
       ...(layoutParams.trails > 0 && trailsShed({ perfTier1: s.perfTier1, quality: s.quality })
         ? { trailsShed: true }
         : {}),
+      // GARDEN GD8 (#2844): the governor's GARDEN shed level as the rungs it sheds (null at level 0: no key), recorded
+      ...(() => {
+        const g = gardenShedInput(s.gardenShedLevel);
+        return g ? { gardenShed: g } : {};
+      })(),
       ...(s.lifecycle === true ? { lifecycle: true } : {}),
       // TL3.3 (#2741): the pointer's press (mouse / touch, viewRef.press from the canvas) is the same contact — a pen-down hand
       // wins when both are down. Recorded in the input like the hand, so replay reproduces the touch.
@@ -1383,6 +1392,7 @@ export function createLiveLoop(
       mixSeconds,
       ...(s.colorMode === 'WASH' ? { stateWave: true } : {}), // teamLab TL5.3 (#2751, Matt's 1-line grant): state changes ride the wave
       ...seasonInput(s, loopTimeMs), // teamLab TL7.2 (#2750): the season's phase and leans; SET off adds no key
+      ...gardenStillInput(motionBeatsOf(clockRec)), // GARDEN GD7 (#2843, G28): {} unless the room said "still"
       // teamLab TL8.2 (#2756): the stillness leans and the moving hand's line; LIFECYCLE off adds no key
       ...stillnessInput(s, loopTimeMs, {
         hand: handPresent ? { x: handX, y: handY } : (viewRef.current?.attractor?.current ?? null),
@@ -1400,6 +1410,11 @@ export function createLiveLoop(
     // own output (what the taps hash into the take's checkpoints) is likewise the
     // unmuted frame; only what this loop goes on to present is filtered.
     if (s.typeMuted) resolved = withoutStageType(resolved);
+    const gardenNow = resolver.gardenAwake(); // GARDEN GD8 (#2844): the governor's sensor (no garden moving, no rung spent)
+    if (gardenNow !== gardenWasAwake) {
+      gardenWasAwake = gardenNow;
+      s.setGardenAwake?.(gardenWasAwake);
+    }
     // #2327 review — the governor's construct collapse rung arms only while constructs are actually dealt as pieces
     // (today none moves, so it never does). The store is written only when the answer changes.
     {

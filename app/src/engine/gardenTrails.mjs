@@ -10,8 +10,8 @@
 //   - TRAILS sit in the FLOOR band (WEAVE W4): each line carries `band: 'floor'`, and the renderer's line pass already
 //     draws a layer's lines under its marks. The TRAILS dial is separate and untouched; where both hold a line for one
 //     mark, the dial's wins.
-//   - BLOOM is a per-item weight, `gardenBloom` in (0, 1]. Nothing draws it yet: the renderer's `bloom` kind (TL2.1) is a
-//     whole-layer FX (docs/staging/agent2-2842-gd6-trails.md).
+//   - BLOOM is a per-item weight, `gardenBloom` in (0, 1]. The contract carries it as the instance's `glow` key and the
+//     renderer's per-mark glow pass draws it (gl/glowPass.mjs).
 //   - SHED (G18, GD8): `bloom: false` and `trails: false` are the two rungs; `gardenShedReport` names what is off.
 //   - REPLAY: the trails only run under the garden law the wiring names (`law`, TRAILS_GARDEN_LAW). No law named, or a
 //     frame under an older one, is GD2 byte for byte. This file does not bump GARDEN_LAW_VERSION.

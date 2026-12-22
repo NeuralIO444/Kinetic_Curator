@@ -390,6 +390,7 @@ node src/gl/filmLean.selfcheck.mjs
 node src/gl/presentOrientation.selfcheck.mjs
 node src/gl/liveAtlas.selfcheck.mjs
 node src/gl/rasterDeadline.selfcheck.mjs
+node src/gl/liveResolve.growthLaw.selfcheck.mjs
 node src/gl/liveResolve.selfcheck.mjs
 node src/gl/resolveTap.selfcheck.mjs
 node src/gl/dishGround.selfcheck.mjs
@@ -405,6 +406,8 @@ node src/engine/gardenMorph.selfcheck.mjs
 node src/engine/gardenTap.selfcheck.mjs
 node src/engine/gardenCouplings.selfcheck.mjs
 node src/engine/gardenTrails.selfcheck.mjs
+node src/engine/gardenJudge.selfcheck.mjs
+node src/engine/gardenShed.selfcheck.mjs
 node src/gl/clockLawV1.selfcheck.mjs
 node src/gl/clockLawShared.selfcheck.mjs
 node src/gl/clockLawLive.selfcheck.mjs
@@ -947,6 +950,7 @@ node src/engine/vacancies.selfcheck.mjs
 node src/engine/trail.selfcheck.mjs
 node src/engine/trailStage.selfcheck.mjs
 node src/gl/trails.selfcheck.mjs
+node src/gl/glowPass.selfcheck.mjs
 node src/gl/motionTransitions.selfcheck.mjs
 node src/gl/stateWave.selfcheck.mjs
 node src/gl/drawLawLive.selfcheck.mjs
