@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { emit, on, Events } from '../composition/eventBus.js';
 import { startTrio, setConductTap, setHandbackTap, DIAL_FOR_TARGET, getTrioView, subscribeTrio } from './trioLive.js';
+import { forModel } from './mindContext.js';
 import { createMindRecorder, checkMindRecord, createMindReplay } from './mindRecord.js';
 import { sanitizeAudioRoutes, isDefaultRoutes } from '../data/audioRoutes.js';
 import { DEFAULT_ROUTES, ROUTE_TARGETS } from '../gl/audioRoutes.mjs';
@@ -983,6 +984,16 @@ ok('a hand-back announces on the bus and reaches the take; a reset of a dial nob
   }
   assert.match(src('../components/PerformanceButton.jsx'), /setHandbackTap\(\(e\) => rec\.handback\(e\)\)/);
   g.done();
+});
+
+ok('a model is not shown the engine rule: the context goes to both without `show.left`', () => {
+  const ctx = { show: { energy: 'low', left: ['render.glow'] }, stage: 1 };
+  assert.deepEqual(forModel(ctx), { show: { energy: 'low' }, stage: 1 });
+  assert.deepEqual(ctx.show.left, ['render.glow'], 'the rules still read it');
+  const plain = { show: { energy: 'low' } };
+  assert.equal(forModel(plain), plain);
+  assert.match(src('./mindApple.js'), /context: forModel\(context\)/);
+  assert.match(src('./megamindVoice.mjs'), /JSON\.stringify\(forModel\(context\)\)/);
 });
 
 console.log(`trioLive.selfcheck: ${n} checks passed`);

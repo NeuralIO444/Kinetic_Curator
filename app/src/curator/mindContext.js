@@ -183,3 +183,10 @@ export function buildContext(input) {
     ...((c) => (c ? { canon: c } : {}))(canonOf(snap.canon)), // #2049: the Canon/bus state, when anything Canon stands
   };
 }
+
+/** What a model is handed: the context without `show.left`, a rule the engine keeps for DAVIS itself (trioLive.js). */
+export const forModel = (context) => {
+  if (!context?.show?.left) return context ?? {};
+  const { left: _left, ...show } = context.show;
+  return { ...context, show };
+};

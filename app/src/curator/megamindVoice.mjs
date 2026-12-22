@@ -16,6 +16,7 @@
 // Everything network-shaped takes an injected fetch, like megamindLink, so the selfcheck drives it
 // against fixtures that mirror real Ollama replies.
 import { validateReply, MOODS } from './mindContract.js';
+import { forModel } from './mindContext.js';
 import { VOICES } from './personaVoices.generated.mjs';
 import { PHRASE_BARS } from './mindConduct.js';
 import { HOUSE_KEEP_ALIVE, HOUSE_NUM_CTX, HOUSE_NUM_PREDICT } from './megamindLink.mjs';
@@ -138,13 +139,6 @@ export function createFormatLadder() {
 
 const thinkOf = (record) => (record && record.thinking === 'controllable' ? { think: false } : {});
 
-/** What a model is handed: the context without `show.left`, a rule the engine keeps for DAVIS (trioLive.js). */
-const heardBy = (context) => {
-  if (!context?.show?.left) return context ?? {};
-  const { left: _left, ...show } = context.show;
-  return { ...context, show };
-};
-
 /**
  * One /api/chat body for a persona ask. House pins throughout (megamindLink): num_ctx pinned, keep_alive
  * pinned, num_predict capped; think:false only where the model's show data says thinking is controllable;
@@ -161,7 +155,7 @@ export function buildChatBody(record, persona, context, rung, { stern = false } 
     options: { temperature: 0, num_predict: HOUSE_NUM_PREDICT, num_ctx: HOUSE_NUM_CTX },
     messages: [
       { role: 'system', content: personaSystem(persona, rung, { stern }) },
-      { role: 'user', content: JSON.stringify(heardBy(context)) },
+      { role: 'user', content: JSON.stringify(forModel(context)) },
     ],
   };
 }
