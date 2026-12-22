@@ -107,7 +107,7 @@ ok('B3 a new layer, or a first frame, takes its values as they are', () => {
 });
 ok('B4 the weighted dials are real BUILD dials, and a played take is drawn at its recorded value', () => {
   for (const k of WEIGHTED_DIALS) assert.ok(PARAM_SPEC[k] || k in DEFAULT_LAYOUT_PARAMS, k);
-  assert.ok(src('./liveLoop.mjs').includes('riding ? dialWeight.step(k, val, dtSec * lambdaScale) : val;'));
+  assert.ok(src('./liveLoop.mjs').includes('dialWeight.step(k, val, dtSec * lambdaScale)'));
 });
 ok(
   'B5 size is weight: the big marks ride slower, settle later on the same value, and a take records their ride',
@@ -141,7 +141,16 @@ ok('B6 a held frame takes its step back, and after a take or smoothing off the d
     loop.includes('const riding = s.markLaw === undefined && s.running !== false;'),
     'a paused still shows the choice',
   );
-  assert.ok(loop.includes('dialWeight.hold(k, Number(frame.weighted[k]) || 0);'), 'and resume stays on it');
+  assert.ok(loop.includes('for (const [k, v] of Object.entries(frame.weighted)) dialWeight.shown(k, v);'));
+  const p = createDialWeight();
+  p.step('crooked', 0, 0);
+  const mid = ride(p, 1, 6).at(-1);
+  assert.equal(p.still('crooked', 1), mid, 'paused mid-ride: the picture stays where it is');
+  p.shown('crooked', mid);
+  assert.ok(p.step('crooked', 1, 1 / 60) > mid, 'and play rides on');
+  assert.equal(p.still('crooked', 0.3), 0.3, 'a tap while paused shows at once');
+  p.shown('crooked', 0.3);
+  assert.equal(p.step('crooked', 0.3, 1 / 60), 0.3, 'and play stays on it');
   assert.ok(loop.includes('for (const k of WEIGHTED_DIALS) dialWeight.hold(k,'));
 });
 ok('A6 in a morph the hand lets go before the mark becomes another one, and takes hold again after', () => {

@@ -24,7 +24,8 @@ export function createDialWeight() {
   return {
     step(key, target, dt, speed = WEIGHT_SPEED) {
       let d = held.get(key);
-      if (!d) held.set(key, (d = { x: target, v: 0 }));
+      if (!d) held.set(key, (d = { x: target, v: 0, to: target }));
+      d.to = target;
       let left = Math.min(MAX_DT, Math.max(0, Number(dt) || 0));
       while (left > 1e-9) {
         const h = Math.min(STEP, left);
@@ -40,7 +41,17 @@ export function createDialWeight() {
     },
     /** The picture was moved by something else (a take playing, smoothing off): ride on from there, at rest. */
     hold(key, value) {
-      held.set(key, { x: value, v: 0 });
+      held.set(key, { x: value, v: 0, to: value });
+    },
+    /** While the stage is paused: where the ride stands, or the chosen value as soon as the choice changes. */
+    still(key, target) {
+      const d = held.get(key);
+      return d && d.to === target ? Math.max(0, d.x) : target;
+    },
+    /** A paused still was shown at this value: if it is not where the ride stood, the ride is over and stays here. */
+    shown(key, value) {
+      const d = held.get(key);
+      if (!d || Math.max(0, d.x) !== value) this.hold(key, value);
     },
     clear: () => held.clear(),
     /** A held frame steps the dials and then takes the step back, so the ride waits for the next frame that is shown. */
