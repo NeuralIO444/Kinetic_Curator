@@ -105,6 +105,7 @@ export function snapshotParticleSystem(sys) {
       ? { step: sys._coalesce.step, pairs: [...sys._coalesce.pairs.entries()].map(([k, v]) => [k, { ...v }]) }
       : null,
     scent: sys._scent ? sys._scent.snapshotCells() : null,
+    ...(sys._push ? { push: { x: encodeTyped(sys._push.x), y: encodeTyped(sys._push.y) } } : {}), // #2925: calm flight only
   };
 }
 
@@ -131,7 +132,13 @@ export function restoreParticleSystem(sys, snap, { createNoise, createScentField
     const sc = decodeTyped(snap.scent);
     if (!sc || sc.length !== SCENT_COLS * SCENT_ROWS || sc.constructor !== Float64Array) return false;
   }
+  let push = null; // #2925
+  if (snap.push != null) {
+    push = { x: decodeTyped(snap.push.x), y: decodeTyped(snap.push.y) };
+    for (const col of [push.x, push.y]) if (!(col instanceof Float64Array) || col.length !== snap.cap) return false;
+  }
   // Apply.
+  sys._push = push;
   for (const name of ALL_COLS) sys[name] = decoded[name];
   sys._cap = snap.cap;
   // The *On switches (and _floatCount before the first init) use `undefined` as a real

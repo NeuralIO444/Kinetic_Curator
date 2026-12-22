@@ -10,6 +10,7 @@
 // blend (see resolveLiveRenderState) until the driver commits the target.
 
 import { createGrid } from '../../engine/ca-engine.js';
+import { landCalm } from '../../engine/calmFlight.mjs'; // #2925
 import { DEFAULT_LAYOUT_PARAMS, validateLayoutParams } from '../../data/layout-modes.js';
 import { normalizeHex } from '../../data/palettes.js';
 import {
@@ -233,6 +234,8 @@ export const createVoiceSlice = (set) => ({
       if (state.activeVoiceId === voiceId && !state.voiceMix) return {};
       const from = captureLiveVoiceState(state);
       const to = resolveVoiceState(def);
+      // #2925: a factory voice is a press on its mode; a voice the performer kept flies as it was kept
+      if (def.kind === 'flagship') to.params = landCalm(to.params);
       const durationMs = Math.max(200, (to.blendSeconds || 2) * 1000);
       return {
         voiceMix: {
