@@ -226,6 +226,7 @@ ok('catalogue-from-code: the pinned set of lock reasons across the gating source
   assert.deepEqual([...reasons].sort(), [
     'BEHAVE table drives cohesion in hype mode',
     'DLA / Eden growth modes only',
+    'Gaussian mode only', // #2930
     'Hype mode only',
     'Moth bodies only (hype mode)',
     'Moth bodies pin damping ≥ 0.97 for stability',
