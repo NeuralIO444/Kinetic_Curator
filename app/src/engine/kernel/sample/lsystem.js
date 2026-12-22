@@ -48,7 +48,7 @@ function lsystemString(rule, depth) {
 }
 
 /** Walk the string with a turtle; one point per segment, plus its branch depth. */
-function lsystemWalk(str, angleDeg) {
+function lsystemWalk(str, angleDeg, branchScale) {
   const turn = (angleDeg * Math.PI) / 180;
   let x = 0;
   let y = 0;
@@ -69,7 +69,7 @@ function lsystemWalk(str, angleDeg) {
         // distinct-point counts either way) — it is what makes the plant read
         // as a frond, with a trunk and finer twigs, instead of a lattice of
         // equal-length struts.
-        const step = Math.pow(LSYS_BRANCH_SCALE, depth);
+        const step = Math.pow(branchScale, depth);
         fromX.push(x);
         fromY.push(y);
         x += Math.cos(a) * step;
@@ -110,16 +110,16 @@ function lsystemWalk(str, angleDeg) {
 // A small cache rather than one slot, for the same reentrancy reason as the CA
 // field cache and the Voronoi centres. #1243: cap + evict-oldest (see kernel/cache.js).
 const _lsysCache = makeSmallCache(24);
-export function lsystemPlant(seed, seedOffsets, depth, angleDeg, rule = null) {
+export function lsystemPlant(seed, seedOffsets, depth, angleDeg, rule = null, branchScale = LSYS_BRANCH_SCALE) {
   const off = (seedOffsets && seedOffsets.spatial) || 0;
-  const key = `${seed >>> 0}:${off}:${depth}:${angleDeg}:${rule ?? ''}`;
+  const key = `${seed >>> 0}:${off}:${depth}:${angleDeg}:${rule ?? ''}:${branchScale}`;
   let plant = _lsysCache.get(key);
   if (!plant) {
     const pick =
       LSYS_RULES[
         rule ?? Math.floor(hashU01(seed, CH.geo, 0x15e5, seedOffsets) * LSYS_RULES.length) % LSYS_RULES.length
       ];
-    const walk = lsystemWalk(lsystemString(pick.rule, depth), angleDeg);
+    const walk = lsystemWalk(lsystemString(pick.rule, depth), angleDeg, branchScale);
     // Normalise the plant into the unit box, preserving aspect so a frond
     // stays a frond rather than being stretched to fill the plate.
     let minX = Infinity;

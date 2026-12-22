@@ -4,11 +4,12 @@ import { CH, hashU32 } from '../rng.js';
 import { mkRng } from '../../prng.js';
 import { makeSmallCache } from '../cache.js';
 import { writeSampleColumns } from './columns.js';
+import { SHAPE_JITTER } from './shapesLaw1.js';
 import { lsystemPlant, LSYS_MAX_DEPTH, LSYS_RULES } from './lsystem.js';
 
 const TAU = Math.PI * 2;
 const PHI = (1 + Math.sqrt(5)) / 2;
-const jittered = ({ rng, jitter }, v) => v + (rng() - 0.5) * jitter;
+const jittered = ({ rng, jitter }, v) => v + (rng() - 0.5) * jitter * SHAPE_JITTER;
 
 /**
  * PHI and PHYLLO: the golden-angle spiral stretched to the stage. The disc becomes a rounded rectangle: near the middle the rings are
@@ -39,19 +40,21 @@ export const phylloFilled = (ctx) => spiral(ctx, Number.isFinite(ctx.phylloDiver
  * closed line and the space between the stems stays clear. The DEPTH dial still caps the forks.
  */
 const _gardens = makeSmallCache(8);
-const MARKS_PER_SEGMENT = 0.8;
+const MARKS_PER_SEGMENT = 1.4;
 const FOREST = 3;
+const LONG_BRANCHES = 0.9; // against 0.62 in law 0, so a plant opens up and its forks can be told apart
+const WIDER = 13; // degrees on top of the ANGLE dial, for the same reason
 function plantGarden(seed, seedOffsets, w, h, count, maxDepth, angle) {
   const rng = mkRng(hashU32(seed, CH.geo, 0x7f0000, seedOffsets));
   const n = Math.max(1, Math.min(FOREST, Math.round((w / h) * (1.2 + rng() * 0.8))));
   const tallest = Math.floor(rng() * n);
   const plants = Array.from({ length: n }, (_, k) => {
     const rule = Math.floor(rng() * LSYS_RULES.length);
-    const tall = h * (k === tallest ? 1.05 : 0.62 + rng() * 0.25);
+    const tall = h * (k === tallest ? 1 : 0.7 + rng() * 0.2);
     const bend = (rng() - 0.5) * 8;
     let plant = null;
     for (let depth = maxDepth; depth >= 1; depth--) {
-      plant = lsystemPlant(seed, seedOffsets, depth, angle + bend, rule);
+      plant = lsystemPlant(seed, seedOffsets, depth, angle + WIDER + bend, rule, LONG_BRANCHES);
       if (plant.n * MARKS_PER_SEGMENT <= count / n) break;
     }
     const upTo = new Float64Array(plant.n);

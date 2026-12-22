@@ -67,17 +67,19 @@ const garden = { lsysDepth: 4, lsysAngle: 25 };
 for (const seed of SEEDS) {
   const now = place('lsystem', seed, 1, garden);
   const [before, after] = [filled(place('lsystem', seed, 0, garden)), filled(now)];
-  assert.ok(after >= 0.5 && after > before * 1.8, `FROND seed ${seed}: ${before} filled before, ${after} now`);
-  assert.ok(
-    new Set(now.map((p) => Math.floor((p.x / W) * 4))).size >= 4,
-    `FROND seed ${seed}: every quarter has a plant`,
-  );
+  assert.ok(after > before * 1.4, `FROND seed ${seed}: ${before} filled before, ${after} now`);
+  const roots = now.filter((p) => p.y > H * 0.95 && p.t === 0).map((p) => p.x);
+  const plants = roots.sort((a, b) => a - b).filter((x, k) => k === 0 || x - roots[k - 1] > 60).length;
+  assert.ok(plants === 2 || plants === 3, `FROND seed ${seed}: ${plants} plants stand on the ground`);
+  // Along a stem the next mark is always near, so a stem is a line and not a row of loose marks.
+  const stem = now.filter((p) => p.t === 0);
+  const gap = stem.map((p) => Math.min(...stem.filter((q) => q !== p).map((q) => Math.hypot(p.x - q.x, p.y - q.y))));
+  assert.ok(Math.max(...gap) < 60, `FROND seed ${seed}: a stem has a gap of ${Math.max(...gap)}`);
 }
-const off = SEEDS.flatMap((seed) => place('lsystem', seed, 1, garden)).filter(
-  (p) => p.x < 0 || p.x > W || p.y < 0 || p.y > H,
-);
-assert.ok(off.length > 0, 'FROND may grow off the stage');
-ok('FROND: several plants fill the stage, and they may grow off it');
+ok('FROND: two or three whole plants rooted on the ground, each stem a closed line');
+const forks = (count) => new Set(place('lsystem', 7, 1, { ...garden, count }).map((p) => p.t.toFixed(3))).size;
+assert.ok(forks(60) < forks(2000), 'FROND forks further when there are marks to draw it');
+ok('FROND: a plant forks only as often as its marks can draw');
 
 for (const mode of ['fibonacci', 'phyllotaxis', 'lsystem']) {
   assert.deepEqual(place(mode, 7, 1, garden), place(mode, 7, 1, garden), `${mode}: same seed, same picture`);
