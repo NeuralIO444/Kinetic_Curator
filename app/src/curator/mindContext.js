@@ -100,6 +100,10 @@ export function showOf(s) {
     ...(s.brake === true ? { brake: true } : {}), // LOIS's brake on Davis (#1483)
     routes,
     owned: (Array.isArray(s.owned) ? s.owned : []).filter((t) => typeof t === 'string' && t.length <= 40).slice(0, 32),
+    // the targets DAVIS moved a row off lately (mindConduct.js LEFT_BARS); no key when there are none
+    ...((l) => (l.length ? { left: l } : {}))(
+      (Array.isArray(s.left) ? s.left : []).filter((t) => typeof t === 'string' && t.length <= 40).slice(0, 16),
+    ),
     ...(spectrumOf(s.spectrum) ? { spectrum: spectrumOf(s.spectrum) } : {}),
     ...(trailOf(s.trail) ? { trail: trailOf(s.trail) } : {}), // #1807: the buffer statistics, when the trail holds a reading
     ...((m) => (m ? { marks: m } : {}))(marksOf(s.marks)),
@@ -179,3 +183,11 @@ export function buildContext(input) {
     ...((c) => (c ? { canon: c } : {}))(canonOf(snap.canon)), // #2049: the Canon/bus state, when anything Canon stands
   };
 }
+
+/** What a model is handed: the context without `show.left`, a rule the engine keeps for DAVIS itself (trioLive.js). */
+export const forModel = (context) => {
+  if (!context?.show?.left) return context ?? {};
+  const show = { ...context.show };
+  delete show.left;
+  return { ...context, show };
+};

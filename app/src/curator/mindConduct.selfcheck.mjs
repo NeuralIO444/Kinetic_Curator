@@ -37,6 +37,7 @@ import {
   SPECTRUM_MAP_COUNT,
   spectrumTarget,
   SKIP,
+  LEFT_BARS,
 } from './mindConduct.js';
 import { createMindRecorder, checkMindRecord } from './mindRecord.js';
 import { validateReply, wantsStage, neutralReply } from './mindContract.js';
@@ -237,6 +238,39 @@ ok('a flat show re-rolls: Davis moves to the next preset level once a phrase of 
   assert.ok(pool('high').includes(`${rolled2.input}>${rolled2.target}`));
 });
 
+ok('a flat show does not send him back and forth: a target he just moved a row off is left alone', () => {
+  // Matt's log, 2026-12-22: the mids went glow, breath, glow, breath, one flip a phrase, and the stage popped each time
+  const run = (remember) => {
+    const table = [{ input: 'band.mids', target: 'render.glow', depth: 0.3, by: 'davis' }];
+    const left = new Map();
+    const seen = [];
+    for (let bar = 0; bar < 160; bar += 8) {
+      const op = davisRoute(
+        {
+          energy: 'low',
+          bpm: 124,
+          silent: false,
+          owned: [],
+          flatBars: 8 + bar,
+          routes: table,
+          left: remember ? [...left].filter(([, at]) => bar - at < LEFT_BARS).map(([t]) => t) : [],
+        },
+        bar,
+      );
+      if (!op) continue;
+      assert.equal(op.op, 'retarget');
+      if (remember && left.has(op.to)) assert.ok(bar - left.get(op.to) >= LEFT_BARS, `back to ${op.to} at bar ${bar}`);
+      left.set(op.from, bar);
+      table[0] = { ...table[0], target: op.to };
+      seen.push(op.to);
+    }
+    return seen;
+  };
+  const flips = (seen) => seen.filter((t, i) => i > 1 && t === seen[i - 2]).length;
+  assert.ok(flips(run(false)) > 0, 'without the memory he flips');
+  assert.equal(flips(run(true)), 0);
+  assert.ok(run(true).length > 0, 'and he still answers a flat show');
+});
 ok('he conducts with a few routes of his own, and a flat show moves one of them rather than piling on', () => {
   const mine = (input, target, depth) => ({ input, target, depth, by: 'davis' });
   const show = {
@@ -915,6 +949,7 @@ ok('every reason is at most 16 characters (the record width) and the family is n
   assert.deepEqual(Object.keys(SKIP).sort(), [
     'brake',
     'holdsFew',
+    'justLeft',
     'owned',
     'paired',
     'rowOwned',
