@@ -9,6 +9,7 @@
 // effective state and opens a MIX — the live loop renders the interpolated
 // blend (see resolveLiveRenderState) until the driver commits the target.
 
+import { STAGE_CONTROLS } from '../../curator/stageMoves.mjs';
 import { createGrid } from '../../engine/ca-engine.js';
 import { DEFAULT_LAYOUT_PARAMS, validateLayoutParams } from '../../data/layout-modes.js';
 import { normalizeHex } from '../../data/palettes.js';
@@ -230,9 +231,13 @@ export const createVoiceSlice = (set) => ({
     set((state) => {
       const def = findVoiceDef(voiceId, state.userVoices);
       if (!def) return {};
-      if (state.activeVoiceId === voiceId && !state.voiceMix) return {};
-      const from = captureLiveVoiceState(state);
       const to = resolveVoiceState(def);
+      // the chip stays lit while DAVIS eases a stage control (persona plan step 5), so a tap on it may have something to do
+      const moved = STAGE_CONTROLS.some(
+        ({ key }) => to.params?.[key] !== undefined && to.params[key] !== state.layoutParams[key],
+      );
+      if (state.activeVoiceId === voiceId && !state.voiceMix && !moved) return {};
+      const from = captureLiveVoiceState(state);
       const durationMs = Math.max(200, (to.blendSeconds || 2) * 1000);
       return {
         voiceMix: {

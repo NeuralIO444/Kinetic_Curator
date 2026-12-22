@@ -5,6 +5,7 @@ import { emit, on, Events } from '../composition/eventBus.js';
 import { BehaveReadout } from './davis/BehaveReadout.jsx';
 import { VoiceTiles } from './davis/VoiceTiles.jsx';
 import { EvolveProgress } from './davis/EvolveProgress.jsx';
+import { LastMove } from './davis/LastMove.jsx';
 import { MidiSection } from './davis/MidiSection.jsx';
 import { helpText } from '../data/helpCopy.js'; // #158: hover titles read the single map
 import { captureFavorite } from '../state/slices/davisSlice.js';
@@ -227,7 +228,10 @@ export function DavisPanel() {
               label row, its finalists render here for crowning. */}
         <CandidateTray />
 
-        <div className="davis-section-label ttl">perform</div>
+        <div className="davis-label-row">
+          <div className="davis-section-label ttl bare">perform</div>
+          <LastMove />
+        </div>
         <div className="davis-perform-row">
           <div
             className="davis-phrase-status"

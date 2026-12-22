@@ -60,7 +60,7 @@ assert.equal(S().layoutParams.mode, 'phyllotaxis');
 const changed = Object.keys(S().layoutParams).filter(
   (k) => JSON.stringify(S().layoutParams[k]) !== JSON.stringify(before.params[k]),
 );
-const mayChange = new Set([...Object.keys(TILE_ROLL.phyllotaxis), 'mode', 'layoutLaw']);
+const mayChange = new Set([...Object.keys(TILE_ROLL.phyllotaxis), 'mode', 'layoutLaw', 'phylloDrift']); // #2931: a press sets PHYLLO drifting
 assert.ok(changed.includes('phylloDivergence') && changed.every((k) => mayChange.has(k)), `changed: ${changed}`);
 assert.equal(S().paletteId, before.pal);
 assert.equal(S().voiceMix, null);

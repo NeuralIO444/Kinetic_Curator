@@ -46,6 +46,7 @@ const OP_LINES = Object.freeze({
   retarget: 'move a route to a new target',
   remove: 'close an audio route',
   spectrum: "steer a mark from the song's spectrum",
+  param: 'move a BUILD or color control one notch',
 });
 
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -208,6 +209,7 @@ export function buildUnlockTree(input = {}) {
       'Lights when an FX layer with HAZE sits above the active layer.',
     ),
     gate('gate-divergence', 'DIVERGENCE', mode === 'phyllotaxis', 'Live in this mode.', 'Lights in phyllotaxis mode.'),
+    gate('gate-head', 'HEAD', mode === 'phyllotaxis', 'Live in this mode.', 'Lights in phyllotaxis mode.'),
     gate('gate-spread', 'SPREAD', mode === 'gaussian', 'Live in this mode.', 'Lights in gaussian mode.'),
   ];
 

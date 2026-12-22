@@ -301,6 +301,29 @@ export function pickByTags(chunks, persona, context, turn = null) {
   return hits.sort((a, b) => b.now - a.now || b.share - a.share || a.i - b.i);
 }
 
+/**
+ * The one entry of the persona's own shelf that stands behind a move: { cite, title }, or null. `tags` are the systems the
+ * move touches; most tags in common wins, then the entry that is about the fewest other things, then shelf order.
+ */
+export function entryForMove(chunks, persona, tags) {
+  let best = null;
+  for (const chunk of Array.isArray(chunks) ? chunks : []) {
+    if (!chunk || chunk.persona !== persona || !Array.isArray(chunk.tags)) continue;
+    const shared = chunk.tags.filter((t) => tags.includes(t)).length;
+    if (!shared) continue;
+    const share = shared / chunk.tags.length;
+    if (!best || shared > best.shared || (shared === best.shared && share > best.share)) best = { chunk, shared, share };
+  }
+  return best ? { cite: best.chunk.cite, title: best.chunk.section } : null;
+}
+
+/** The entries of the persona's own shelf that fit this room, best first, as { cite, title, tags }; `tags` narrows them, `turn` is pickByTags'. */
+export function entriesForRoom(chunks, persona, context, tags, turn = null) {
+  return pickByTags(chunks, persona, context, turn)
+    .filter((h) => h.chunk.tags.some((t) => tags.includes(t)))
+    .map((h) => ({ cite: h.chunk.cite, title: h.chunk.section, tags: h.chunk.tags }));
+}
+
 /** Retrieve without a model: the entries whose tags fit the room, inside the same budget and window. */
 export function retrieveByTags({ chunks, persona, context, turn = null } = {}) {
   return fitArchiveSnippets(pickByTags(chunks, persona, context, turn), context);

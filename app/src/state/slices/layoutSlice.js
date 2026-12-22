@@ -1349,7 +1349,9 @@ export const createLayoutSlice = (set) => ({
       const { params, rejected } = validateLayoutParams(
         key === 'mode'
           ? withLayoutLaw({ ...state.layoutParams, mode: value })
-          : { ...state.layoutParams, [key]: value },
+          : key === 'phylloForm' && state.layoutParams.mode === 'phyllotaxis' // #2931: the heads are drawn under law 1
+            ? withLayoutLaw({ ...state.layoutParams, [key]: value }, state.lockedParams)
+            : { ...state.layoutParams, [key]: value },
       );
       if (rejected.includes(key)) {
         // Keep previous state entirely: do not push an undo entry for a write
@@ -1373,7 +1375,9 @@ export const createLayoutSlice = (set) => ({
       if (unchanged) return {};
 
       const undoUpdate = opts && opts.skipUndo === true ? {} : pushToUndo(state, false);
-      const next = { ...undoUpdate, layoutParams: params, voiceMix: null, activeVoiceId: null };
+      // persona plan step 5: `opts.keepVoice` is DAVIS easing one control: the artist's chosen voice stays chosen
+      const voice = opts && opts.keepVoice === true ? {} : { voiceMix: null, activeVoiceId: null };
+      const next = { ...undoUpdate, layoutParams: params, ...voice };
       if (key === 'mode' && value === 'ca' && !state.caGrid) {
         next.caGrid = createGrid(40, 28, state.seed);
       }

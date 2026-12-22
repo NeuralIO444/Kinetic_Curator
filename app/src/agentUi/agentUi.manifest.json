@@ -131,6 +131,8 @@
       "layoutParams.overlap",
       "layoutParams.particleCount",
       "layoutParams.phylloDivergence",
+      "layoutParams.phylloDrift",
+      "layoutParams.phylloForm",
       "layoutParams.prismFade",
       "layoutParams.riftShear",
       "layoutParams.rotate",
@@ -310,6 +312,8 @@
       "build.rift",
       "build.math",
       "build.divergence",
+      "build.phyllo-head",
+      "build.phyllo-drift",
       "build.spread",
       "build.mirror",
       "build.symmetry",
@@ -465,6 +469,7 @@
       "directors.accum",
       "directors.accum-freeze",
       "directors.accum-clear",
+      "directors.persona-undo",
       "directors.accum-swell",
       "directors.motion",
       "directors.doctrine",
@@ -538,7 +543,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 108
+        "controls": 110
       },
       {
         "id": "play",
@@ -562,7 +567,7 @@
         "id": "directors",
         "label": "P07 DIRECTORS",
         "where": "voices, evolve, trails, travel, MIDI",
-        "controls": 36
+        "controls": 37
       },
       {
         "id": "dev",
@@ -1982,6 +1987,32 @@
         "channelKind": "bus",
         "reads": [
           "layoutParams.phylloDivergence"
+        ],
+        "source": "panels/layout/LayoutSliders.jsx"
+      },
+      {
+        "id": "build.phyllo-head",
+        "panel": "build",
+        "label": "HEAD",
+        "kind": "dialog",
+        "does": "The phyllotaxis head: SEED (5, 8 or 13 arms, dealt), SUNFLOWER (the golden angle), PINWHEEL (swept arms) or SPOKES (straight arms).",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.phylloForm"
+        ],
+        "source": "panels/layout/LayoutSliders.jsx"
+      },
+      {
+        "id": "build.phyllo-drift",
+        "panel": "build",
+        "label": "HEAD drift",
+        "kind": "dialog",
+        "does": "The slow drift of the phyllotaxis arms, one full wind and release every two minutes (phyllotaxis mode only). 0 is off.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.phylloDrift"
         ],
         "source": "panels/layout/LayoutSliders.jsx"
       },
@@ -4193,6 +4224,17 @@
         "source": "panels/DavisPanel.jsx"
       },
       {
+        "id": "directors.persona-undo",
+        "panel": "directors",
+        "label": "undo (last persona move)",
+        "kind": "button",
+        "does": "Takes back a persona's last move.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "note": "On screen only after a persona has made a move of its own; a tap with nothing to take back does nothing.",
+        "source": "panels/davis/LastMove.jsx"
+      },
+      {
         "id": "directors.accum-swell",
         "panel": "directors",
         "label": "TRAILS — SWELL",
@@ -6015,6 +6057,32 @@
         "properties": {
           "layoutParams.phylloDivergence": {
             "description": "the live value at layoutParams.phylloDivergence"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.phyllo-head",
+      "source": "panels/layout/LayoutSliders.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.phylloForm": {
+            "description": "the live value at layoutParams.phylloForm"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.phyllo-drift",
+      "source": "panels/layout/LayoutSliders.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.phylloDrift": {
+            "description": "the live value at layoutParams.phylloDrift"
           }
         }
       }
@@ -8459,6 +8527,12 @@
           },
           "layoutParams.phylloDivergence": {
             "description": "the live value at layoutParams.phylloDivergence"
+          },
+          "layoutParams.phylloDrift": {
+            "description": "the live value at layoutParams.phylloDrift"
+          },
+          "layoutParams.phylloForm": {
+            "description": "the live value at layoutParams.phylloForm"
           },
           "layoutParams.prismFade": {
             "description": "the live value at layoutParams.prismFade"
@@ -15316,6 +15390,147 @@
             "type": "number",
             "minimum": -20,
             "maximum": 20,
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.phyllo-head",
+      "panel": "build",
+      "kind": "dialog",
+      "description": "The phyllotaxis head: SEED (5, 8 or 13 arms, dealt), SUNFLOWER (the golden angle), PINWHEEL (swept arms) or SPOKES (straight arms).",
+      "source": "panels/layout/LayoutSliders.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "phylloForm",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "enum": [
+              "seed",
+              "sunflower",
+              "pinwheel",
+              "spokes"
+            ],
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.phyllo-drift",
+      "panel": "build",
+      "kind": "dialog",
+      "description": "The slow drift of the phyllotaxis arms, one full wind and release every two minutes (phyllotaxis mode only). 0 is off.",
+      "source": "panels/layout/LayoutSliders.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "phylloDrift",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
             "description": "the actuation value, in the units the control's channel emits"
           }
         },
@@ -26501,6 +26716,69 @@
         "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
       ],
       "stress": "walk"
+    },
+    {
+      "id": "directors.persona-undo",
+      "panel": "directors",
+      "kind": "button",
+      "description": "Takes back a persona's last move.",
+      "source": "panels/davis/LastMove.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "PERSONA_UNDO"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk",
+      "note": "On screen only after a persona has made a move of its own; a tap with nothing to take back does nothing."
     },
     {
       "id": "directors.accum-swell",
