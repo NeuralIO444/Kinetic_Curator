@@ -1,17 +1,22 @@
-# claude/project-thread-kt336s: a colour field, looted from HYPE v2.1.0
+# claude/project-thread-kt336s: two pieces of HYPE v2.1.0, and the credit for them
 
-**What changed.** A new colour shift, `colorfield`: three seeded points each hold one palette colour, marks near a point take it, and the
-pools dissolve into each other. The review of the whole HYPE release is `docs/research/hype-processing-2.1-loot-2026-12-22.md`.
+**What changed.**
+- `docs/CREDITS.md` and a README section credit HYPE and its authors, say what it inspired here, and say this project is independent of it.
+- **POLES**, a new row under PULL (long-press ROLL): one to three seeded magnets, and every mark turns to line up with them.
+- `colorfield`, a new colour shift: three seeded points each hold one palette colour, and the pools dissolve into each other.
+- The review of the whole HYPE release: `docs/research/hype-processing-2.1-loot-2026-12-22.md`.
 
-**What did not.** No Look, voice or Canon style uses it, so nothing changes until CURATE deals it or a Look names it. Mark positions, and
-every other colour shift, are identical.
+**What did not.** Both are off until used: with POLES off, a stage is exactly what it was. No Look, voice or Canon style uses either. Mark
+positions are identical with both on.
 
-**CURATE changes.** The shift joins CURATE's colour-shift table next to BAND and ZONE, so the same CURATE press can now land on a different
-colour shift than before.
+**CURATE changes.** `colorfield` joins CURATE's colour-shift table next to BAND and ZONE, so the same CURATE press can now land on a different
+colour shift than before. POLES is set by hand only, the rule HEROES and PULL already follow.
 
-**Limits.** Flock modes (SWARM, HYPE, DEEP) colour their own bodies and ignore every colour shift, this one included. Riso field marks and poem
-letters get the plain deal. There is no button for colour shifts; there was none before.
+**Limits.** Flock modes (SWARM, HYPE, DEEP) steer and colour their own bodies, so neither piece touches them. POLES replaces the ROTATE range
+while it is on; spin and motion still turn marks on top. Round marks show nothing. Cast heroes stay upright.
 
-**Choices for Matt.** Three points; reach 45% of the stage diagonal; points sit 55 to 95% of the way out from the centre.
+**Choices for Matt.** POLES: 1, 2 or 3 magnets, each 36% of the short side long, centres at least 20% in from the edges; hand only.
+Colour field: three points, reach 45% of the stage diagonal, 55 to 95% of the way out.
 
-**Capture.** `docs/captures-hype-colorfield/sheet.png`: BAND on top, the colour field below, same marks.
+**Captures.** `docs/captures-hype-poles/sheet.png`: off on top, two magnets below. `docs/captures-hype-colorfield/sheet.png`: BAND on top, the
+colour field below. Same marks in each pair.

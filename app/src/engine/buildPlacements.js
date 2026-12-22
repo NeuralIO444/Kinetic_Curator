@@ -17,7 +17,8 @@
 // exactly as before. Selfchecks and studio/render.mjs take that path.
 
 import { computeGeometrySoA, applyAttributes, geometrySignature } from './placement.js';
-import { makeHeroInfo } from './kernel/field/attractors.js';
+import { makeHeroInfo, applyHeroes } from './kernel/field/attractors.js';
+import { dealPoles, applyPoles } from './kernel/field/poleField.js';
 import { applyKinemeDrivers, applyRhythm, applyTransport, isFamilyAnchored } from './kineme.js';
 import { applySurge } from './surge.js'; // #1576 P3 — SURGE (its own module: the kill-criterion split line)
 import { applyParallaxDrift } from './parallaxDrift.js'; // #1576 P3 — parallax drift (surge's sibling, independently removable)
@@ -553,7 +554,12 @@ export function buildPlacements({
   // MOTION control; the panel work lands separately). makeHeroInfo is the
   // off-state no-op: 0 heroes -> null -> applyAttributes untouched.
   const heroInfo = makeHeroInfo(seed, countInt, layoutParams.heroes ?? 0, seedOffsets);
-  applyAttributes(soa, { scale, rotate: layoutParams.rotate, alpha, heroes: heroInfo });
+  // POLES turn every mark to line up with a few seeded magnets, in place of the ROTATE range. Heroes come after, so
+  // they still break from the field. No poles: one call, exactly as before.
+  const poles = dealPoles({ seed, count: layoutParams.poles ?? 0, w: canvasW, h: canvasH, seedOffsets });
+  const heroesLast = poles.length > 0;
+  applyAttributes(soa, { scale, rotate: layoutParams.rotate, alpha, heroes: heroesLast ? null : heroInfo });
+  if (heroesLast) applyHeroes(applyPoles(soa, poles), heroInfo);
   // Spine E: float count fades the spawning/dying point's alpha
   if (countFrac > 0.001 && soa.n > 0) {
     soa.alpha[soa.n - 1] *= countFrac;

@@ -14,9 +14,9 @@
 //      attractors pool placement deterministically; OFF restores identity.
 //   4. The hand-only law: dice doors, the curator, Davis's evolve targets,
 //      the Queen's lean steps and the governor's overlay cannot write
-//      heroes / attractorCount / attractorRadius — statically (no machine
+//      any SHIFT_KEYS param — statically (no machine
 //      key table contains them) and dynamically (the real store's doors
-//      run and the hand-set triple does not move).
+//      run and the hand-set values does not move).
 import assert from 'node:assert';
 import {
   SHIFT_MODE_IDS,
@@ -33,12 +33,15 @@ import {
   attractorParamsForMode,
   attractorWrites,
   attractorModeForParams,
+  POLES_BY_MODE,
+  polesWrite,
+  polesModeForCount,
 } from './shiftLayer.mjs';
 import { createAttractorField, withAttractorDensity, selectHeroIndices } from '../../engine/kernel/field/attractors.js';
 import { makeConstantField } from '../../engine/kernel/field/index.js';
 import { buildPlacements } from '../../engine/buildPlacements.js';
 
-const SHIFT_KEYS = ['heroes', 'attractorCount', 'attractorRadius'];
+const SHIFT_KEYS = ['heroes', 'attractorCount', 'attractorRadius', 'poles'];
 const R = ATTRACTOR_RADIUS_DEFAULT;
 
 // ── 1 — mode↔value maps: heroes ─────────────────────────────────────────
@@ -110,6 +113,15 @@ assert.strictEqual(
   'high',
   'an over-mode count from a file shows as the nearest mode, HIGH',
 );
+
+// ── 1 — mode↔value maps: poles ──────────────────────────────────────────
+assert.deepStrictEqual(
+  { ...POLES_BY_MODE },
+  { off: 0, low: 1, mid: 2, high: 3 },
+  'POLES modes are 0 · 1 · 2 · 3 magnets',
+);
+for (const id of SHIFT_MODE_IDS) assert.strictEqual(polesModeForCount(polesWrite(id).value), id, `poles mode: ${id}`);
+assert.strictEqual(polesModeForCount(undefined), 'off', 'absent is OFF');
 
 // ── 2 — the pinned constants, proven on the engine's field ──────────────
 {
@@ -319,29 +331,30 @@ for (const key of SHIFT_KEYS) {
     'the Queen steps wetness + evolve only — she cannot crown heroes or pull',
   );
 }
-// Dynamic: the real store's doors run; the hand-set triple does not move.
+// Dynamic: the real store's doors run; the hand-set values does not move.
 {
   const s = () => useStore.getState();
   // The hand writes through the panel path: the rows' own write payloads,
   // landed through the store's validating setter.
-  for (const w of [heroesWrite('mid'), ...attractorWrites('mid')]) s().setLayoutParam(w.key, w.value);
-  const triple = () => {
+  for (const w of [heroesWrite('mid'), ...attractorWrites('mid'), polesWrite('mid')])
+    s().setLayoutParam(w.key, w.value);
+  const handSet = () => {
     const p = s().layoutParams;
-    return [p.heroes, p.attractorCount, p.attractorRadius];
+    return [p.heroes, p.attractorCount, p.attractorRadius, p.poles];
   };
-  assert.deepStrictEqual(triple(), [3, 2, 1.5 * R], 'hand writes land');
+  assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R, 2], 'hand writes land');
 
   const undoBefore = (s().historyUndoStack || []).length;
   s().randomizeUnlocked();
-  assert.deepStrictEqual(triple(), [3, 2, 1.5 * R], 'a dice roll leaves the triple untouched');
+  assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R, 2], 'a dice roll leaves them untouched');
   assert.ok((s().historyUndoStack || []).length > undoBefore, 'the dice door really ran (an undo step landed)');
   for (let i = 0; i < 2; i++) {
     s().randomizeUnlocked();
-    assert.deepStrictEqual(triple(), [3, 2, 1.5 * R], 'repeated dice rolls leave the triple untouched');
+    assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R, 2], 'repeated dice rolls leave them untouched');
   }
   for (let i = 0; i < 3; i++) {
     s().curateUnlocked();
-    assert.deepStrictEqual(triple(), [3, 2, 1.5 * R], 'a curator pass leaves the triple untouched');
+    assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R, 2], 'a curator pass leaves them untouched');
   }
   // The governor never writes layoutParams at all — its last-resort cut
   // is a render-only overlay over count/mirror.
@@ -349,7 +362,7 @@ for (const key of SHIFT_KEYS) {
   s().setPerfClampOverride({ count: 12 });
   assert.strictEqual(JSON.stringify(s().layoutParams), docBefore, 'the governor overlay leaves the document untouched');
   s().setPerfClampOverride(null);
-  assert.deepStrictEqual(triple(), [3, 2, 1.5 * R]);
+  assert.deepStrictEqual(handSet(), [3, 2, 1.5 * R, 2]);
 }
 
 console.log('shiftLayer.selfcheck: all assertions passed');

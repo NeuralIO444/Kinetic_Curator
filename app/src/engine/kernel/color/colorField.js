@@ -6,10 +6,10 @@
 // or cuts it into index bands.
 //
 // The idea is HColorField from HYPE_Processing (Joshua Davis and contributors, hype/HYPE_Processing v2.1.0, BSD
-// 3-Clause); no code is copied. Two things differ on purpose. HYPE blends toward the point's colour, which makes
-// colours the palette does not hold; here the falloff is a seeded chance of taking the swatch, so every mark keeps a
-// real palette slot (the accent and the palette breath both read it). And the falloff is HProximity's
-// 1 - d²/r², not HColorField's straight line, so a pool has a solid middle.
+// 3-Clause; see docs/CREDITS.md); no code is copied. Two things differ on purpose. HYPE blends toward the point's
+// colour, which makes colours the palette does not hold; here the falloff is a seeded chance of taking the swatch, so
+// every mark keeps a real palette slot (the accent and the palette breath both read it). And the falloff is
+// HProximity's 1 - d²/r², not HColorField's straight line, so a pool has a solid middle.
 //
 // Pure. Every draw is on the colour stream: re-rolling colour moves the pools, re-rolling spatial never does.
 import { hashU01 } from '../rng.js';

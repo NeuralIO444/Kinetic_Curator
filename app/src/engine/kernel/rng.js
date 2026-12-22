@@ -187,6 +187,7 @@ export const STRING_CHANNEL_GROUPS = Object.freeze({
   // both ride the spatial stream: re-rolling spatial moves the pools and
   // the heroes; re-rolling colour must not.
   attractor: 'spatial',
+  poles: 'spatial',
   hero: 'spatial',
   // #1183 palette snap — which marks take the tile's colours is a COLOUR decision: re-rolling colour reshuffles
   // the snapped set, re-rolling spatial does not.

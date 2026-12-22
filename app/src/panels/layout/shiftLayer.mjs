@@ -17,6 +17,7 @@
 // is imported by a machine door; shiftLayer.selfcheck.mjs pins every
 // machine door shut.
 import { MAX_HEROES, ATTRACTOR_RADIUS_DEFAULT } from '../../engine/kernel/field/attractors.js';
+import { MAX_POLE_PAIRS } from '../../engine/kernel/field/poleField.js';
 
 export { MAX_HEROES, ATTRACTOR_RADIUS_DEFAULT };
 
@@ -116,4 +117,19 @@ export function attractorModeForParams(params = {}) {
     }
   }
   return best;
+}
+
+// ── POLES ─────────────────────────────────────────────────────────────────
+// OFF · LOW · MID · HIGH → 0 · 1 · 2 · 3 magnets that turn the marks (kernel/field/poleField.js). It sits under PULL
+// and follows the same hand-only law.
+export const POLES_BY_MODE = Object.freeze({ off: 0, low: 1, mid: 2, high: MAX_POLE_PAIRS });
+
+/** The LAYOUT_PARAM write the POLES row emits for a mode tap. */
+export function polesWrite(modeId) {
+  return { key: 'poles', value: POLES_BY_MODE[modeId] ?? 0 };
+}
+
+/** The mode a stored count displays as; absent is OFF. */
+export function polesModeForCount(count) {
+  return SHIFT_MODE_IDS.find((id) => POLES_BY_MODE[id] === count) ?? 'off';
 }
