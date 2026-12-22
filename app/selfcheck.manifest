@@ -399,6 +399,7 @@ node src/engine/gardenOscillate.selfcheck.mjs
 node src/gl/clockLawV1.selfcheck.mjs
 node src/gl/clockLawShared.selfcheck.mjs
 node src/gl/clockLawLive.selfcheck.mjs
+node src/gl/tempoAuthority.selfcheck.mjs
 node src/data/kinemeNotePeriods.selfcheck.mjs
 node src/gl/takeManifest.selfcheck.mjs
 node src/gl/replayGate.selfcheck.mjs

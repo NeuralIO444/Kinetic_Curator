@@ -63,19 +63,39 @@ export function beatIsHardCut(seconds) {
  * Pure: the component passes Date.now() in.
  */
 export function tapBpm(tapTimes) {
-  if (!Array.isArray(tapTimes) || tapTimes.length < 2) return null;
-  // Drop taps separated by a pause — only the latest unbroken run counts.
-  let start = 0;
-  for (let i = 1; i < tapTimes.length; i++) {
-    if (tapTimes[i] - tapTimes[i - 1] > BEAT_TAP_WINDOW_MS) start = i;
-  }
-  const run = tapTimes.slice(start).slice(-BEAT_TAP_COUNT);
+  const run = tapRun(tapTimes);
   if (run.length < 2) return null;
   let total = 0;
   for (let i = 1; i < run.length; i++) total += run[i] - run[i - 1];
   const avgIntervalMs = total / (run.length - 1);
   if (!(avgIntervalMs > 0)) return null;
   return sanitizeBeatBpm(60000 / avgIntervalMs);
+}
+
+/** The taps that count: the latest unbroken run, at most BEAT_TAP_COUNT. */
+function tapRun(tapTimes) {
+  if (!Array.isArray(tapTimes) || tapTimes.length < 2) return [];
+  // Drop taps separated by a pause — only the latest unbroken run counts.
+  let start = 0;
+  for (let i = 1; i < tapTimes.length; i++) {
+    if (tapTimes[i] - tapTimes[i - 1] > BEAT_TAP_WINDOW_MS) start = i;
+  }
+  return tapTimes.slice(start).slice(-BEAT_TAP_COUNT);
+}
+
+/**
+ * BC4 (#2816, C5): where the tapper's beat falls, as a time on the taps' own clock near the last tap. Each tap of the
+ * run is carried forward to the last one by whole beats and they are averaged, so one early finger does not set the
+ * phase. Null when tapBpm reads no tempo.
+ */
+export function tapAnchorMs(tapTimes) {
+  const bpm = tapBpm(tapTimes);
+  if (bpm == null) return null;
+  const run = tapRun(tapTimes);
+  const period = 60000 / bpm;
+  let sum = 0;
+  for (let i = 0; i < run.length; i++) sum += run[i] + (run.length - 1 - i) * period;
+  return sum / run.length;
 }
 
 // ── the metro pulse (#1144 part 2: beat honesty) ─────────────────────────

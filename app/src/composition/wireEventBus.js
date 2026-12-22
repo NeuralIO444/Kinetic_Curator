@@ -210,7 +210,10 @@ export function wireEventBus(rawDispatch) {
   on(Events.FEEL_APPLY, (p = {}) => dispatch({ type: A.APPLY_FEEL, id: p.id }));
   on(Events.LIGHT_SET, (patch) => dispatch({ type: A.SET_LIGHT, patch }));
   on(Events.ATTACH_CLEAR, (p = {}) => dispatch({ type: A.CLEAR_ASSET_ATTACH, assetId: p.assetId }));
-  on(Events.BEAT_BPM, (p = {}) => dispatch({ type: A.SET_BEAT_BPM, bpm: p.bpm }));
+  // BC4 (#2816): the cause rides the action, so applyAction can tell the artist and the QUEEN's nudge from a persona
+  on(Events.BEAT_BPM, (p = {}, meta) =>
+    dispatch({ type: A.SET_BEAT_BPM, bpm: p.bpm, cause: meta?.cause ?? null, tapAgeMs: p.tapAgeMs }),
+  );
   on(Events.BEAT_METRO, (p = {}) => dispatch({ type: A.SET_BEAT_METRO, on: p.on }));
   on(Events.AUDIO_ROUTES_SET, (p = {}) =>
     dispatch({ type: A.SET_AUDIO_ROUTES, routes: p.routes, continuous: !!p.continuous, skipUndo: !!p.skipUndo }),
