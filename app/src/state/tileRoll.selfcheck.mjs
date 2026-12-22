@@ -154,7 +154,7 @@ ok('two quick presses on one tile are a double, and MORE is exempt');
       ...{ effectiveScale: [0.2, 0.3], effectiveAlpha: [80, 100], phraseWrapGen: 0, attractor: null },
       ...{ loopTimeMs: f * (1000 / 60), dtSec: 1 / 60, mixSeconds: 2, beatMs: 500 },
     });
-    return new Map(e.items.map((it) => [it.key, { x: it.x, y: it.y }]));
+    return new Map(e.items.map((it, i) => [it.key ?? i, { x: it.x, y: it.y }]));
   };
   const from = {
     ...plain(DEFAULT_LAYOUT_PARAMS),
@@ -212,7 +212,7 @@ ok('the marks glide to the new picture, easing in and out');
         ...{ effectiveScale: [0.2, 0.3], effectiveAlpha: [80, 100], phraseWrapGen: 0, attractor: null },
         ...{ loopTimeMs: (f * 1000) / 60, dtSec: 1 / 60, mixSeconds: 2, beatMs: 500 },
       });
-      return new Map(e.items.map((it) => [it.key, { x: it.x, y: it.y }]));
+      return new Map(e.items.map((it, i) => [it.key ?? i, { x: it.x, y: it.y }]));
     };
     const zero = { spatial: 0, color: 0, asset: 0, noise: 0 };
     let was;
