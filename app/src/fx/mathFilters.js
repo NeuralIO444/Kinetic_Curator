@@ -396,7 +396,12 @@ export function sanitizeMathEffects(raw) {
         params[key] = Number.isFinite(v) ? Math.min(p.max, Math.max(p.min, v)) : p.def;
       }
     }
-    out.push({ kind: fx.kind, params, mod: sanitizeMod(fx.kind, fx.mod) });
+    out.push({
+      kind: fx.kind,
+      params,
+      mod: sanitizeMod(fx.kind, fx.mod),
+      ...(fx.wet >= 0 && fx.wet < 1 ? { wet: fx.wet } : {}),
+    });
   }
   return out;
 }

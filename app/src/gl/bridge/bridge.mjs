@@ -91,6 +91,15 @@ const sameValue = (a, b) => {
   return false;
 };
 
+const EASE_VS = `#version 300 es
+layout(location=0) in vec2 a_pos;
+void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
+const EASE_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_src;
+out vec4 o_color;
+void main() { o_color = texelFetch(u_src, ivec2(gl_FragCoord.xy), 0); }`;
+const EASE_DECLS = { uniforms: { u_src: { kind: 'sampler', unit: 0 } }, file: 'gl/bridge/bridge.mjs:ease' };
 const copyValue = (v) => (Array.isArray(v) ? v.slice() : v);
 
 export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}) {
@@ -341,6 +350,32 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
     }
   }
 
+  /** A fading effect (step.wet, gl/layerEase.mjs) is laid between its input and itself: the input is kept here first. */
+  function keepInput(L, read) {
+    if (!L.keep || L.keep.w !== read.w || L.keep.h !== read.h) {
+      if (L.keep) deleteTarget(gl, L.keep);
+      L.keep = allocTarget(read.w, read.h);
+    }
+    drawEase(L.keep, read.tex, 1);
+  }
+  function layInputOver(L, target, amount) {
+    drawEase(target, L.keep.tex, amount);
+  }
+  function drawEase(target, tex, amount) {
+    const rec = programs.get('ease') || registerProgram('ease', EASE_VS, EASE_FS, EASE_DECLS);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb);
+    gl.viewport(0, 0, target.w, target.h);
+    if (amount < 1) {
+      gl.enable(gl.BLEND);
+      gl.blendColor(0, 0, 0, amount);
+      gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+    } else gl.disable(gl.BLEND);
+    gl.useProgram(rec.program);
+    uploadUniforms(rec, programDefs.get('ease'), { u_src: tex }, uniformCache);
+    drawFullscreen();
+    gl.disable(gl.BLEND);
+  }
+
   /**
    * Run an effect chain top-down (per #185): first effect reads the
    * source, each later effect reads the previous pass's output.
@@ -359,6 +394,7 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
     let write = read === L.t0 ? L.t1 : L.t0;
     const cache = uniformCache;
     for (const step of steps) {
+      if (step.wet === 0) continue; // an effect that has not begun to fade in
       const def = effects.get(step.kind);
       if (!def) throw new Error(`[bridge] unknown effect kind "${step.kind}" — register it with defineEffect first`);
       // #2736 — an effect that declares `inert(params)` and reads true draws NOTHING: the chain's read target
@@ -371,6 +407,8 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
       // padded region and the composite crop are Phase 2/3 work;
       // Phase-1 builtins declare pad: 0.
       const padded = (def.pad || 0) > 0 && L.padT0;
+      const fades = step.wet < 1;
+      if (fades) keepInput(L, read);
       const firstWrite = padded ? (read === L.padT0 ? L.padT1 : L.padT0) : write;
       // #225: function-form passes are evaluated once per step against the
       // first write target's size (all ping-pong targets share the size).
@@ -430,6 +468,7 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
         read = wTarget;
         write = padded ? (wTarget === L.padT0 ? L.padT1 : L.padT0) : wTarget === L.t0 ? L.t1 : L.t0;
       }
+      if (fades) layInputOver(L, read, 1 - step.wet);
     }
     stats.framesRun++;
     return read;
@@ -486,6 +525,7 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
         deleteTarget(gl, L.padT1);
       }
       if (L.glow) for (const G of L.glow.values()) deleteTarget(gl, G);
+      if (L.keep) deleteTarget(gl, L.keep);
     }
     layers.clear();
     if (vbo) {

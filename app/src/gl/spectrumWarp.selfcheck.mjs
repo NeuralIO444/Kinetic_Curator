@@ -480,7 +480,7 @@ const blankState = () => ({ smooth: new Float32Array(LOG_BINS), rel: new Float32
   // The live seam: amount gated, driver stepped off the shared spectrum state, only on the accum path.
   const loop = src('./liveLoop.mjs');
   ok(
-    loop.includes('feedbackWarpAmount(s.layers, !!s.feedbackWarpShed)'),
+    loop.includes('feedbackWarpAmount(drawnLayers, !!s.feedbackWarpShed)'),
     'the loop reads the amount off the FX strata + shed overlay',
   );
   ok(loop.includes('if (feedbackWarp > 0)'), 'the warp application is gated on the amount');

@@ -95,6 +95,7 @@ import { createBreakTrigger } from '../engine/motionCore/breakTrigger.js'; // #2
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
+import { createLayerEase } from './layerEase.mjs';
 import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
 import { motionBeatsOf } from '../engine/clockLaw.mjs';
 import { createFrameClock, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
@@ -270,6 +271,7 @@ export function createLiveLoop(
   // Spine E: loop-clock slider springs (exp damp)
   const smoothedLayoutParams = {};
   const dialWeight = createDialWeight();
+  const layerEase = createLayerEase();
   /** The audio envelopes and the breath, back to rest: a new GPU session, or a test still (#2976). */
   function restBreath() {
     resetBallistics(ballisticsState);
@@ -730,6 +732,15 @@ export function createLiveLoop(
     const voiceState = resolveLiveRenderState(s);
     const rawParams = voiceState.layoutParams || {};
     const layoutParams = { ...rawParams };
+    // Layers and effects come on and leave smoothly (gl/layerEase.mjs). As they are: a played take (it holds the drawn
+    // ones), a test still, smoothing off, and a paused stage once its list has changed.
+    const drawnLayers = layerEase.view(
+      s.layers,
+      s.markLaw !== undefined ||
+        !!stillRun ||
+        s.motionSmoothing === false ||
+        (s.running === false && !layerEase.knows(s.layers)),
+    );
 
     // #417 — layer-focus swap: wipe the slider-spring cache BEFORE the
     // springs run so this frame seeds cold from the new layer's raw
@@ -1283,7 +1294,7 @@ export function createLiveLoop(
       ...(reviewMorphStamp ? { reviewMorph: reviewMorphStamp } : {}),
       canvasW,
       canvasH,
-      layers: s.layers,
+      layers: drawnLayers,
       activeLayerId: s.activeLayerId,
       layerSnapshots: s.layerSnapshots,
       soloStash: s.soloStash, // #1010 — MATH solo: renderer seeds mid-grey
@@ -1597,7 +1608,7 @@ export function createLiveLoop(
         seedOffsets: s.seedOffsets,
         quality: s.quality,
         perfTier1: !!s.perfTier1,
-        layers: s.layers,
+        layers: drawnLayers,
         light: s.light,
         film: s.film === true, // #2794 — the render law rides the contract doc
         dither: s.dither === 'stbn' ? 'stbn' : 'bayer', // #2795 — the dither rides the contract doc
@@ -1681,7 +1692,7 @@ export function createLiveLoop(
     // { kind, params } surface: no layout key, no contract key, nothing serialized when the item is
     // absent). 0 — no item, amount 0, or the governor's cut 1.45 — leaves the ACCUM step below running
     // exactly today's recipe, and no warp state is stepped.
-    const feedbackWarp = feedbackWarpAmount(s.layers, !!s.feedbackWarpShed);
+    const feedbackWarp = feedbackWarpAmount(drawnLayers, !!s.feedbackWarpShed);
     // #790 (color.hue): the assignable hue-rotation route's output, in
     // degrees. Rides on top of each layer's layout hueRotate (the #262
     // uniform path — never the palette). 0 on the default table (routes.hue
@@ -2378,6 +2389,7 @@ export function createLiveLoop(
       // clock backwards a second step. (The inner block keeps its #823
       // shape verbatim; clock.freeze pins it.)
       if (!paused) {
+        layerEase.advance(dtSec);
         if (frozenOf(getState())) {
           loopTimeMs -= advMs;
           presentedMs -= presentedDtMs;
