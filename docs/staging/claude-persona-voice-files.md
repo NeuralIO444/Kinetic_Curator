@@ -10,11 +10,12 @@ had no say in it, and the two copies had drifted apart.
 
 **What changes for the player.** With Ollama, nothing: the prompts are byte for byte what they were. With Apple's model, two old lines are corrected. It
 was told the solo room is called DAVIS ALONE, a name the app stopped sending (it sends OVERLAP ALONE), and DAVIS now also hears which sound
-features to conduct from, as he does with Ollama.
+features to conduct from, as he does with Ollama. Its paragraphs also keep their line breaks now; they used to run together.
 
 **Check.** `personaVoices.selfcheck.mjs`: both copies match the files, the verdicts named are the ones the app sends, she stays unnamed, and each
 voice takes under half of the model's window.
 
-**Not checked here.** There is no Swift compiler in this container, so the Mac helper was not built. Only its text block changed, to Swift raw strings.
+**Not checked here.** There is no Swift compiler in this container, so the Mac helper was not built. Only its text block changed, to Swift raw strings. On the next Mac build, check that
+the log says `kc-mind: built with Foundation Models`: the build script falls back quietly if the Swift does not compile.
 
 **Next (step 2).** Longer libraries, and more of them in each ask.
