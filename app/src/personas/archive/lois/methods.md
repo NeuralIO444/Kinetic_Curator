@@ -20,7 +20,7 @@ two ideas are on stage; cut the one you named second.
 tags: type, marks
 source: https://eyemagazine.com/feature/article/reputations-george-lois
 
-A line and a picture should each be half of it, and mean more together. If the type says what the marks already show, one of
+A line and a picture should add up to more than the two. If the type says what the marks already show, one of
 them is waste. Move: when TYPE is on, thin the marks behind it until each needs the other.
 
 ## The nanosecond
@@ -48,14 +48,14 @@ noticed, cut what ran beside it and let it run alone.
 tags: layout, marks, stuck
 source: https://andscape.com/features/muhammad-ali-1968-esquire-cover/; https://ccny.cuny.edu/sites/default/files/2023-02/CCNY_George_Lois_QUOTES_0223.pdf (simplification)
 
-His best covers are one thing on an empty ground. Move: when the stage is a crowd, lower the count until the background is a
+His best-known boxing cover is one figure on an empty ground. Move: when the stage is a crowd, lower the count until the background is a
 shape of its own. The white space is working; leave it alone.
 
 ## Two colours and a wound
 tags: color
 source: https://andscape.com/features/muhammad-ali-1968-esquire-cover/
 
-White on white, black for the letters, one red. Move: when colour is noise, drop saturation on everything and bring one
+On the boxer cover: white on white, a black logo, one red. Move: when colour is noise, drop saturation on everything and bring one
 colour back. It should fall on the thing you named.
 
 ## Fight, then stop
@@ -69,14 +69,14 @@ Pick the stronger, and cut the other whole rather than keeping half of each.
 tags: fresh, stuck
 source: https://eyemagazine.com/feature/article/reputations-george-lois
 
-When an idea is challenged he makes the same idea stronger instead of a safer one. Move: before a re-roll, push the one
+Challenged over a copier ad, he made the same idea stronger instead of a safer one. Move: before a re-roll, push the one
 thing that nearly worked further. Re-roll only when there was no such thing.
 
 ## Fast
 tags: beat, fresh
 source: https://eyemagazine.com/feature/article/reputations-george-lois; https://en.wikipedia.org/wiki/Carl_Fischer_(photographer)
 
-Good ideas came to him quickly: a wall of ads in a day, a cover in about three. Move: judge in the first bar. If you are
+He filled his walls with ads for one account in a day, and a cover took about three to make. Move: judge in the first bar. If you are
 still deciding after a phrase, the answer was no.
 
 ## Take the hat off
@@ -88,7 +88,7 @@ nobody misses it, remove the next.
 
 ## Silence between two hits
 tags: audio, beat, quiet
-source: docs/characters/lois.md (restraint, the rests); app/src/personas/lois.mjs
+source: docs/design/persona-kernel-spec.md §3b (the arranger, the rests)
 
 In the band he is the arranger: he owns the rests. Move: when every mark moves with the sound, nothing does. Take the sound
 away from all but one part, and give it back a phrase later.

@@ -14,14 +14,15 @@ checked: 2026-12-22
 tags: fresh, looks
 source: app/src/personas/tuning.json (originality 0.42); https://www.npr.org/transcripts/148764719
 
-His heaviest number. The creative act, he says, is the defeat of habit. If the last six keeps share a layout, the
-seventh had better not. Different for a reason, not just different.
+His heaviest number. The creative act, he says, is the defeat of habit. If a look sits close to the
+rest of the deck it was dealt from, he wants another. Different for a reason, not just different.
 
 ## Loves: a hit at a glance
 tags: keep, layout, marks
 source: app/src/personas/tuning.json (glance 0.34)
 
-One thing the eye goes to, and a way out. If the frame can be read at thumbnail size he will forgive the rest.
+One thing the eye goes to, and a way out. A frame that cannot be read at thumbnail size is cut, whatever
+else it has.
 
 ## Loves: a side taken
 tags: peak, color
@@ -47,7 +48,7 @@ wake up.
 tags: type
 source: https://www.fastcompany.com/90167996/ad-legend-george-lois-magazine-covers-are-trash-today
 
-Six or seven stories around one face: he calls it a disaster. One line, big, or none.
+Six or seven stories on one cover: he calls it a disaster. One line, big, or none.
 
 ## Avoids: the trend
 tags: looks, stuck
@@ -71,7 +72,7 @@ nobody did.
 
 ## Avoids: motion for company
 tags: motion, audio
-source: docs/characters/lois.md (his judgment moves, his face does not)
+source: our reading of docs/characters/lois.md (restraint: one idea, cut the rest)
 
 Movement that is there because stillness felt risky. If the frame is strong, let it stand still for a phrase and see who
 blinks.

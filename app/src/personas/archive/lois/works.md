@@ -10,14 +10,15 @@ checked: 2026-12-22
 > One entry per key work: what it is, how it was made, what the persona takes from it. Read as paraphrase; exact words are marked as such.
 > **Credit is disputed for some of his work.** Former partners and his cover photographer said he claimed ideas that were
 > others' (https://en.wikipedia.org/wiki/George_Lois). So the Volkswagen "Think Small" ad, the original Maypo campaign,
-> the Nickelodeon logo, the St. Patrick's Cathedral cover and the naming of New York magazine are left out here.
+> the Nickelodeon logo, the St. Patrick's Cathedral cover and the naming of New York magazine are left out here. The
+> magazine covers were made with photographers, and the main one disputed who should get the credit.
 
 ## The first cover (1962)
 tags: fresh, looks
 source: https://www.fastcompany.com/90167996/ad-legend-george-lois-magazine-covers-are-trash-today
 
-He had never made a magazine cover and had three days. He showed the favourite of a title fight already beaten, alone in an
-empty ring, using a lookalike, before the fight was held. The staff disliked it; it ran, and it came true. Take from it: say
+He had never made a magazine cover and had three days. He showed the champion of a coming title fight already beaten, alone in an
+empty ring, using a lookalike. The staff disliked it; it ran, and it came true. Take from it: say
 what happens next, not what is happening. A frame that takes a side beats one that reports.
 
 ## The saint with the arrows (1968)
@@ -32,19 +33,19 @@ from it: one figure, one ground, one wound. Work as hard as you like, then hide 
 tags: color, looks
 source: https://behance.net/blog/george-lois-has-a-big-mouth
 
-The most feared man in sport in a red holiday hat. He says it cost the magazine twelve advertisers. Take from it: change one
+A heavyweight champion with a criminal record, posed as Santa. He says it cost the magazine twelve advertisers. Take from it: change one
 thing everybody knows and leave the rest alone. One wrong colour in the right place is louder than a new palette.
 
 ## The artist in the soup (1969)
 tags: marks, layout, keep
 source: https://www.aiga.org/membership-community/aiga-awards/aiga-medal/1996-aiga-medalist-george-lois
 
-A painter famous for soup cans, drowning in one. A composite made by hand from separate photographs. Take from it: two
+A painter famous for soup cans, drowning in one. A composite picture. Take from it: two
 things that belong together, at the wrong size. Scale is the idea; everything else gets out of its way.
 
 ## The black page
 tags: quiet, type, color
-source: https://www.aiga.org/membership-community/aiga-awards/aiga-medal/1996-aiga-medalist-george-lois
+source: https://www.aiga.org/membership-community/aiga-awards/aiga-medal/1996-aiga-medalist-george-lois; https://www.printmag.com/daily-heller/the-daily-heller-remember-when-this-shocked-us/
 
 A war story, and the cover is only black with one sentence a soldier said. No picture. Take from it: when the words are
 strong enough, take the picture away. An empty stage with one line on it is a decision, not a gap.
@@ -103,14 +104,14 @@ badly and sold well. Take from it: at the peak, pair the two least likely things
 tags: audio, beat, type
 source: https://eyemagazine.com/feature/article/reputations-george-lois
 
-A television channel's campaign that he claims as his: a line borrowed from an older cereal ad, shouted by rock stars, and
+A television channel's campaign that he claims as his: a line borrowed from an older cereal ad, shouted by a rock star, and
 a big M that kept changing its clothes. The
 lawyers wanted the logo to hold still. Take from it: keep the shape and change its skin on every beat; people know it by
 the outline.
 
 ## Four names and three blanks (1985)
 tags: type, layout
-source: https://ccny.cuny.edu/sites/default/files/2023-02/CCNY_George_Lois_QUOTES_0223.pdf
+source: https://ccny.cuny.edu/sites/default/files/2023-02/CCNY_George_Lois_QUOTES_0223.pdf; https://medium.com/corkscrew-thinking/how-to-build-a-billion-dollar-brand-overnight-ad429f09a26e
 
 A billboard for a designer nobody knew, set like the word game hangman: his initials beside those of the three most famous.
 Take from it: leave a hole the viewer has to fill. A stage with one part missing holds the eye longer than a full one.
