@@ -1854,9 +1854,10 @@ export function createLiveLoop(
     // #2986 — GARDEN's water: marks ride the wet field that ACCUM (or a soak, or the dish) already pays for. Each of the
     // largest pools sheds a wake under its own tag, so the water never pushes a pool with its own wake (G16).
     const shedNow = gardenShedInput(s.gardenShedLevel);
+    const waterMarks = resolver.gardenMarks();
     const wantsWater =
       gardenNow &&
-      resolver.gardenMarks().length > 0 && // none under a played take's older law
+      waterMarks.length > 0 && // none under a played take's older law
       !!layoutParams.accumulation &&
       layoutParams.accumulationWetness > 0 &&
       !s.perfTier1 &&
@@ -1888,7 +1889,7 @@ export function createLiveLoop(
       gardenWaterAt = null;
     } else if (gardenWaterAt === null || Math.abs(loopTimeMs - gardenWaterAt) >= WATER_SAMPLE_MS) {
       gardenWaterAt = loopTimeMs;
-      gardenWater = gardenWaterStamp(wetFrame.field(), resolver.gardenMarks(), wet.wetAmount, {
+      gardenWater = gardenWaterStamp(wetFrame.field(), waterMarks, wet.wetAmount, {
         toCanvas,
         scale: sizeMul,
         cos,
