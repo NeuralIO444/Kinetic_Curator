@@ -29,11 +29,11 @@
       },
       {
         "id": "src/engine",
-        "suites": 288
+        "suites": 289
       },
       {
         "id": "src/gl",
-        "suites": 217
+        "suites": 218
       },
       {
         "id": "src/hooks",
@@ -6452,6 +6452,18 @@
         "command": "node src/panels/layout/structureToggles.selfcheck.mjs",
         "file": "src/panels/layout/structureToggles.selfcheck.mjs",
         "family": "src/panels"
+      },
+      {
+        "order": 1051,
+        "command": "node src/gl/stillTransitions.selfcheck.mjs",
+        "file": "src/gl/stillTransitions.selfcheck.mjs",
+        "family": "src/gl"
+      },
+      {
+        "order": 1052,
+        "command": "node src/engine/phylloDrift.selfcheck.mjs",
+        "file": "src/engine/phylloDrift.selfcheck.mjs",
+        "family": "src/engine"
       }
     ]
   },
@@ -7595,7 +7607,9 @@
               "src/gl/exportPool.selfcheck.mjs",
               "src/gl/stillBakeWait.selfcheck.mjs",
               "src/panels/layout/layerRows.selfcheck.mjs",
-              "src/panels/layout/structureToggles.selfcheck.mjs"
+              "src/panels/layout/structureToggles.selfcheck.mjs",
+              "src/gl/stillTransitions.selfcheck.mjs",
+              "src/engine/phylloDrift.selfcheck.mjs"
             ],
             "description": "the suite's file, exactly as the manifest lists it"
           },

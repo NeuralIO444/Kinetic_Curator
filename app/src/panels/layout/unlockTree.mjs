@@ -209,6 +209,7 @@ export function buildUnlockTree(input = {}) {
       'Lights when an FX layer with HAZE sits above the active layer.',
     ),
     gate('gate-divergence', 'DIVERGENCE', mode === 'phyllotaxis', 'Live in this mode.', 'Lights in phyllotaxis mode.'),
+    gate('gate-head', 'HEAD', mode === 'phyllotaxis', 'Live in this mode.', 'Lights in phyllotaxis mode.'),
     gate('gate-spread', 'SPREAD', mode === 'gaussian', 'Live in this mode.', 'Lights in gaussian mode.'),
   ];
 

@@ -78,6 +78,7 @@ function castSignature({
     // C9 (#2604) — appended only when a QUEEN recast or a lock stands, so a stamp from before C9 still matches.
     ...(lp.layoutLaw ? ['law', lp.layoutLaw] : []), // #2924 — only when a layout law stands
     ...(lp.gaussianSigma ? ['sigma', lp.gaussianSigma] : []), // #2930 — only when GAUS SPREAD is set
+    ...(lp.phylloForm ? ['phyllo', lp.phylloForm] : []), // #2931 — only when a PHYLLO preset is set
     ...(epoch > 0 || (lockSlots && lockSlots.length) ? [epoch, lockSlots || null] : []),
     ...(leanMap ? ['lean', Object.entries(leanMap).sort(([a], [b]) => (a < b ? -1 : 1))] : []), // #2691 — only when a style leans
     ...(muted ? ['mute', muted] : []), // C11 — only when the hand has muted something
@@ -204,6 +205,7 @@ export function castForLayer({
     lsysAngle: lp.lsysAngle,
     layoutLaw: lp.layoutLaw,
     gaussianSigma: lp.gaussianSigma,
+    phylloForm: lp.phylloForm,
     attractorCount: lp.attractorCount ?? 0,
     attractorRadius: lp.attractorRadius,
   });
@@ -287,4 +289,9 @@ export function castEaseStep(ez, base, { sig, recast = null, nowMs }) {
   const shown = ez.from && t < 1 ? easeCast(ez.from, base, t) : base;
   ez.shown = shown;
   return shown;
+}
+
+/** #2957 — the test still rewinds the caller's clock: `at` maps the moment an ease began (gl/liveResolve.mjs restamp). */
+export function castEaseRestamp(ez, at) {
+  if (ez && Number.isFinite(ez.startMs)) ez.startMs = at(ez.startMs);
 }
