@@ -167,10 +167,10 @@ for (const k of KINEMES) {
     anchorNodes: ANCHOR_NODES,
     // a scatter, orbit or assemble node carries its packed break-up vector as `node.brk` (the shader's a_brk); an assemble node also
     // carries the trigger stamps as `node.trig` (the shader's u_break); others ignore both
-    // BC3 (#2815): a node names the clock law it plays under (`node.law`); none = the record's own period
+    // BC3 (#2815): a node names the clock law it plays under (`node.law`); none = the live law
     evaluate: (node, t) =>
       kinemePose(
-        kinemeForLaw(k, (node && node.law) ?? 0),
+        kinemeForLaw(k, node?.law),
         t,
         node && Number.isFinite(node.phase01) ? node.phase01 : 0,
         node && node.brk,
@@ -200,7 +200,7 @@ for (const st of KINEME_STACKS) {
     costTier: 'motionCore/kineme-stack',
     anchorNodes: ANCHOR_NODES,
     evaluate: (node, t) => {
-      const law = (node && node.law) ?? 0;
+      const law = node?.law;
       const phase01 = node && Number.isFinite(node.phase01) ? node.phase01 : 0;
       return stackPose(kinemeForLaw(a, law), kinemeForLaw(b, law), t, phase01);
     },

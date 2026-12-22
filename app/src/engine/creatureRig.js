@@ -881,7 +881,7 @@ function expandBeast(
     tileKey,
     pullSampler,
     wear = null,
-    clockLaw = 0, // Beat clock BC3 (#2815): which period table the kineme bone sources play
+    clockLaw, // Beat clock BC3 (#2815): which period table the kineme bone sources play; none = the live law
     floor = false, // WEAVE DO3 (#2897): under drawLaw 1 the trace is tagged for the shared FLOOR
   },
 ) {
@@ -1105,7 +1105,7 @@ export function expandCreatureInstances(
     figureOrnamentShed = false,
     figureBirths = null,
     figureHeroScale = undefined,
-    clockLaw = 0, // Beat clock BC3 (#2815): the law the kineme bone sources play (the scene contract names it)
+    clockLaw, // Beat clock BC3 (#2815): the law the kineme bone sources play (the scene contract names it); none = live
   } = {},
 ) {
   if (!overlayById) return instances;

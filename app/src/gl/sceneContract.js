@@ -677,7 +677,8 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
 
   // Beat clock BC3 (#2815): the clock law this frame plays, for the kineme periods. The loop's phrase view names it
   // (gl/frameClock.mjs phraseViewOf: a played v0 / v1 take keeps its periods); a still or an export names none = live.
-  const clockLaw = doc.clockLaw ?? doc.musical?.law ?? LIVE_CLOCK_LAW;
+  // A project's own `clockLaw` note is not read: live play of that project runs the live law too (projectDocument.js).
+  const clockLaw = doc.musical?.law ?? LIVE_CLOCK_LAW;
 
   const layers = [];
   const instances = [];

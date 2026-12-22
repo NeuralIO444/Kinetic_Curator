@@ -109,6 +109,12 @@ ok('C table: the GPU kineme table plays the view\u2019s law; absent = the live l
   for (const law of [0, 1]) assert.deepEqual(periods(contractOf(ASSETS, MAP, view(law))).sort(), [2.4, 2.4, 3]);
   assert.deepEqual(periods(contractOf(ASSETS, MAP, view(2))).sort(), [2, 2, 4]);
   assert.deepEqual(contractOf(ASSETS, MAP), contractOf(ASSETS, MAP, view(LIVE_CLOCK_LAW)));
+  for (const clockLaw of [1, 2])
+    assert.deepEqual(
+      contractOf(ASSETS, MAP, { clockLaw }),
+      contractOf(ASSETS, MAP),
+      'a still of a saved project plays the live law',
+    );
   // regions join the same table
   const id = Object.keys(REGION_ASSETS).find((a) => REGION_ASSETS[a].regionKinemes);
   for (const [law, table] of [
@@ -153,6 +159,12 @@ ok('E CPU: the Motion Core reference at node.law matches the table entry\u2019s 
       const want = kinemePose({ kind: names[e.kind], period: e.period, amp: e.amp }, 3.3, 0.21);
       const got = getMotionSource(kinemeSourceId(k.id)).evaluate({ phase01: 0.21, law }, 3.3);
       assert.deepEqual(got, want, `${k.id} law ${law}`);
+      if (law === LIVE_CLOCK_LAW)
+        assert.deepEqual(
+          getMotionSource(kinemeSourceId(k.id)).evaluate({ phase01: 0.21 }, 3.3),
+          want,
+          `${k.id}: a preview that names no law plays the live one`,
+        );
     }
   }
 });
