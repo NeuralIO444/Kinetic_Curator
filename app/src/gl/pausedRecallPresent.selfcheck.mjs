@@ -92,6 +92,14 @@
 // #2911 (2026-12-20) — a scene also counts as shown once its mean luminance has SETTLED past a wide margin (see
 // waitScene): the fixed light > 170 read is deal-dependent, and a light scene parked at 166.2 on CI. Criteria otherwise
 // unchanged; the fast thresholds still return first.
+//
+// #2911 (2026-12-22) — the scene is PINNED. The default boot is a random wild roll (#946) and the scene waits only set
+// the palette, so a roll that covers the stage in bright marks never reads dark under hydra (sampled: one boot at
+// luminance 122.6, past the < 70 threshold and the < 100 plateau margin), and "waitScene dark" could not end (CI run
+// 50963149241, 1498 s). The suite boots ?boot=factory, then stands the factory world down (its `house` ground #ece7db
+// overrides every palette's bg: hydra read 173) and thins the 240-count layout to 60 (hydra ≈ 45, transit ≈ 193).
+// Each wait also has a wall deadline that fails by name, and the ACCUM variant's two fixed sleeps that had to cover
+// presents now count presented frames.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
@@ -221,7 +229,7 @@ if (!skipped) {
     }
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const url = `http://127.0.0.1:${server.address().port}/Kinetic_Curator/`;
+  const url = `http://127.0.0.1:${server.address().port}/Kinetic_Curator/?boot=factory`; // #2911: a pinned scene, never the random opening roll
 
   const browser = await chromium.launch({
     args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -278,6 +286,10 @@ if (!skipped) {
   // count that stops advancing entirely for HANG_MS fails as a hang.
   const FRAME_BUDGET = 2400;
   const HANG_MS = 120000;
+  // #2911 — a wait that is still unmet after this fails by name, far under the suite's 25-min watchdog.
+  const WAIT_MS = 240000;
+  const SCENE_COUNT = 60; // #2911 — the pinned layout's mark count (the factory opener deals 240)
+  const TRAIL_FRAMES = 12; // presented frames the ACCUM buffer builds A's trails over
   // #2911 — the SETTLED-PLATEAU rule. The fixed thresholds (light > 170, dark < 70) read the presented grid's mean
   // luminance, and that mean depends on how densely the deal inks the ground: on #2910's CI a light (transit) scene
   // settled at 166.2 for 2,412 presented frames — unmistakably light (the dark scene sits below 70) yet never past 170.
@@ -297,6 +309,7 @@ if (!skipped) {
   const waitScene = async (kind, { maintainSceneA = false, maintain = null } = {}) => {
     watch.at(`waitScene ${kind}`); // #2911: what the watchdog names
     if (maintainSceneA) maintain = { paletteId: 'hydra', paletteMixSeconds: 0 };
+    const began = Date.now();
     let startN = null;
     let reappliedHere = 0; // a late hydration is ONE overwrite; a store that keeps drifting off the set is a defect
     let lastN = -1;
@@ -364,6 +377,12 @@ if (!skipped) {
           );
         }
       }
+      if (now - began > WAIT_MS) {
+        const { seed, paletteId } = await store();
+        throw new Error(
+          `the ${kind} scene wait was not met in ${WAIT_MS / 1000} s (last n ${lastN}, last luminance ${lastLum === null ? 'none' : lastLum.toFixed(1)}, seed ${seed}, palette ${paletteId})`,
+        );
+      }
       if (now - lastAdvance > HANG_MS) {
         throw new Error(
           `presented count stopped advancing in the ${kind} scene wait — hang (last n ${lastN}, last luminance ${lastLum === null ? 'none' : lastLum.toFixed(1)})`,
@@ -384,7 +403,8 @@ if (!skipped) {
     }
     throw new Error('presented count never settled while paused');
   };
-  const waitCount = async (target, timeoutMs = 60000) => {
+  const waitCount = async (target, timeoutMs = WAIT_MS) => {
+    watch.at(`waitCount ${target}`); // #2911
     await page.waitForFunction((t) => (window.__kcPresentedGrid(8)?.n ?? -1) >= t, target, { timeout: timeoutMs });
     return grid();
   };
@@ -451,6 +471,7 @@ if (!skipped) {
   // sites) so a future failure is diagnosable from the log alone.
   const waitPresented = async (nPre, isExpected, what = 'the expected scene', describe = null) => {
     watch.at(`waitPresented ${what}`); // #2911
+    const began = Date.now();
     let lastN = -1;
     let lastAdvance = Date.now();
     let lastG = null;
@@ -469,6 +490,11 @@ if (!skipped) {
             `presented grid never showed ${what} after ${g.n - nPre} presented frames past the baseline (last n ${g.n}, nPre ${nPre}${describe ? `, ${describe(g)}` : ''})`,
           );
         }
+      }
+      if (now - began > WAIT_MS) {
+        throw new Error(
+          `presented grid did not show ${what} in ${WAIT_MS / 1000} s (last n ${lastN}, nPre ${nPre}${describe && lastG ? `, ${describe(lastG)}` : ''})`,
+        );
       }
       if (now - lastAdvance > HANG_MS) {
         throw new Error(
@@ -496,6 +522,12 @@ if (!skipped) {
     // overwrites the palette, is corrected on the very next read
     // instead of stranding the wait.
     await page.waitForFunction(() => window.__KC_UI__.stage().nodeCount > 0, null, { timeout: 180000 });
+    // #2911 — the pinned scene: no world (its ground would hide the palette's) and a light layout, so the palette's bg
+    // names the scene.
+    await page.evaluate((count) => {
+      const s = window.__kcStore.getState();
+      window.__kcStore.setState({ world: null, layoutParams: { ...s.layoutParams, count } });
+    }, SCENE_COUNT);
     const gA = await waitScene('dark', { maintainSceneA: true });
     const stA = await stage();
     const sA = await store();
@@ -649,7 +681,7 @@ if (!skipped) {
       timeout: 15000,
     });
     const gAacc = await waitScene('dark'); // scene A accumulates over the coming frames
-    await page.waitForTimeout(4000); // let the buffer build A's trails
+    await waitCount(gAacc.n + TRAIL_FRAMES); // let the buffer build A's trails — in presented frames (#2911)
     const fav2Act = await page.evaluate(() => window.__KC_UI__.act('directors.favorite'));
     assert.equal(fav2Act.ok, true, 'FAVORITE act (accum) failed');
     const fav2 = await page.evaluate(() => {
@@ -662,7 +694,9 @@ if (!skipped) {
     const sB2 = await store();
     const fr = await page.evaluate(() => window.__KC_UI__.act('directors.accum-freeze', true));
     assert.equal(fr.ok, true, 'FREEZE act failed');
-    await page.waitForTimeout(1200); // the frozen hold presents the buffer each tick
+    // #2911: the frozen hold presents the buffer each tick — count the ticks, so a slow runner cannot read the last
+    // running frame as the hold.
+    await waitCount((await grid()).n + 2);
     const gFrozenHold = await grid();
     await page.waitForTimeout(700); // soak: the frozen hold must stand
     const gFrozenHold2 = await grid();
