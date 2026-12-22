@@ -151,7 +151,7 @@ export function useAudioInput({
         follower,
         { bass, mid, treble, rms },
         dtMs,
-        sanitizeBallistics(ballisticsRef.current),
+        sanitizeBallistics({ ...ballisticsRef.current, hold: true }), // the DECAY dial means what it says
       );
       cb.onStimulus?.(shaped.rms);
       cb.onBands?.(shaped);

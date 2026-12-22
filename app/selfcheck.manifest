@@ -718,6 +718,7 @@ node src/gl/stimuliTargets.selfcheck.mjs
 node src/gl/hands.selfcheck.mjs
 node src/gl/markSeed.selfcheck.mjs
 node src/gl/layerEase.selfcheck.mjs
+node src/gl/glowWeight.selfcheck.mjs
 node src/fx/efRackTile.selfcheck.mjs
 node src/components/motionGlyph.selfcheck.mjs
 node src/panels/build/trackNumeral.selfcheck.mjs
