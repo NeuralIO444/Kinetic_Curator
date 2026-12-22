@@ -2447,7 +2447,8 @@ export function createLiveLoop(
                 scanoObj = fresh;
                 scanoObj.begin();
               }
-              const { target, fxFinishChains } = renderMixedFrame(payload, true, mix);
+              // #2957 — the ring keeps whole pictures, ground and all: nothing paints the paper behind it later, as ACCUM does.
+              const { target, fxFinishChains } = renderMixedFrame(payload, transparent, mix);
               const out = scanoObj.step(target.tex, scanoKnobs, { width: target.w, height: target.h });
               live.presentUpscaled(live.applyFinishChains(out, fxFinishChains));
             } catch (e) {
