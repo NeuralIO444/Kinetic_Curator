@@ -8,8 +8,8 @@
 // Standing laws, inherited from the embeddings slot and the spec:
 // - The slot is MEASURED, never assumed: retrieval runs only while the embed driver's own view
 //   carries a record that semanticEnabled grades clean. On a machine whose Ollama serves only the
-//   House model (no embeddings), no record exists, snippetsFor returns [] forever, and every ask
-//   is byte-identical to the pre-Archive instrument — silently, by construction.
+//   House model (no embeddings), no record exists and snippetsFor finds entries by their tags instead
+//   (retrieveByTags): no network, no vectors, the same answer for the same room.
 // - Embedded at build/idle, never per frame: the shelf is indexed by scheduleArchiveIndexing
 //   (requestIdleCallback after the mind boots) or lazily on the first ask that finds a measured
 //   slot — never inside a frame, a bar, or a render. The one per-ask embed is the QUERY (a single
@@ -30,7 +30,7 @@ import {
   semanticEnabled,
 } from '../curator/megamindEmbed.mjs';
 import { ensureEmbedDriver, getEmbedView, sha256Hex } from '../curator/megamindEmbedLive.js';
-import { ARCHIVE_FILES, archiveQueryText, buildArchiveCorpus, chunkEmbedText, retrieveSnippets } from './personaArchive.mjs';
+import { ARCHIVE_FILES, archiveQueryText, buildArchiveCorpus, chunkEmbedText, retrieveByTags, retrieveSnippets } from './personaArchive.mjs';
 import { personaIds } from './registry.mjs';
 
 // The shelves, bundled: Vite resolves this glob at build time to the .md files' raw text. The
@@ -158,11 +158,21 @@ export function createArchiveRetriever({
   };
 
   /**
-   * Top-k cited snippets of the persona's OWN shelf for one ask, fitted inside Mind's window —
-   * or []: no measured slot, an unindexed shelf, a failed query embed, or a window with no room.
-   * Never throws.
+   * Top-k cited snippets of the persona's OWN shelf for one ask, fitted inside Mind's window. With a measured
+   * slot they are ranked by meaning; with none, or when an embed fails, they are found by tag. [] when nothing
+   * fits the room or the window. Never throws.
    */
   const snippetsFor = async (persona, context) => {
+    try {
+      const near = await nearestFor(persona, context);
+      return near.length ? near : retrieveByTags({ chunks, persona, context });
+    } catch {
+      return [];
+    }
+  };
+
+  /** The snippets nearest in meaning, or [] on any gate: no slot, an unindexed shelf, a failed embed. */
+  const nearestFor = async (persona, context) => {
     try {
       const rec = record();
       if (!rec || !semanticEnabled(rec)) return [];

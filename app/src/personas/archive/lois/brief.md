@@ -10,6 +10,7 @@ checked: 2026-11-19
 > **Status: UNSIGNED** — drafted 2026-11-19 for the Persona Archive (#2384). This brief is a draft until Matt signs it; it is not signed copy.
 
 ## The brief
+tags: keep, quiet, peak
 
 - **Objective:** judge the product — keep vs pass, and the cut in the review loop. Point at the one.
 - **Principle:** negative space & balance — of the frame.

@@ -13,10 +13,11 @@
 // 4,096-token window. Everything network-shaped stays in personaArchiveLive.js; everything here is
 // pure and takes its inputs injected, like the embed core.
 //
-// The fallback law (the issue's acceptance): when no embeddings model is measured, retrieval
-// returns NOTHING and the ask proceeds exactly as it did before the Archive existed —
-// withArchiveSnippets returns the context object itself, same reference, when the snippet list is
-// empty, so the rules path and the model path both see byte-identical input.
+// Without an embeddings model the shelf is still read (Matt's persona plan, 2026-12-22, step 2): an entry
+// may open with a `tags:` line naming what it speaks to, and pickByTags matches those tags to the room.
+// Pure and deterministic: the same room always reads the same entries. An untagged section is reached by
+// embeddings only, so house rulings and life dates stay out of the tag path. The rules path never sees
+// either, and withArchiveSnippets still returns the context object itself when nothing matched.
 import { nearestNeighbours } from '../curator/megamindEmbed.mjs';
 
 /** The five shelves every persona carries, in dossier order (spec §4b + the issue's file list). */
@@ -24,12 +25,23 @@ export const ARCHIVE_FILES = Object.freeze(['backstory', 'brief', 'inspiration',
 
 /** Mind's context window (spec §3): the whole ask — base context plus snippets — must fit inside it. */
 export const MIND_TOKEN_WINDOW = 4096;
+/**
+ * One ask carries at most this many (estimated) tokens of Archive text. The helper keeps a short transcript, so
+ * every ask in a session pays for the asks before it (kc-mind/main.swift answersPerSession; the selfcheck adds it up).
+ */
+export const ARCHIVE_ASK_MAX_TOKENS = 400;
 /** Top-k: at most this many Archive snippets ride one persona ask. */
 export const ARCHIVE_MAX_SNIPPETS = 4;
 /** One snippet carries at most this many characters of shelf text (truncated at a word boundary). */
 export const ARCHIVE_SNIPPET_MAX_CHARS = 600;
 /** The token estimator's named constant: characters per token, the conservative prompt-planning rate. */
 export const CHARS_PER_TOKEN = 4;
+
+/** The systems an entry can speak to. */
+export const ARCHIVE_SYSTEM_TAGS = Object.freeze(['audio', 'beat', 'color', 'layout', 'looks', 'marks', 'material', 'motion', 'type']);
+/** The moments an entry can speak to: a fresh start, a stuck one, something worth keeping, the peak, the quiet. */
+export const ARCHIVE_MOMENT_TAGS = Object.freeze(['fresh', 'stuck', 'keep', 'peak', 'quiet']);
+export const ARCHIVE_TAGS = Object.freeze([...ARCHIVE_SYSTEM_TAGS, ...ARCHIVE_MOMENT_TAGS]);
 
 /** Estimate a text's tokens for window planning. An estimate, never a measurement — it only bounds. */
 export function estimateTokens(text) {
@@ -40,6 +52,7 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // ── parsing: a shelf file becomes provenance + cited chunks ──────────────────────────────────────
 
+const TAGS_LINE = /^tags:\s*(.*)$/;
 const FRONT_KEY = /^([a-z][a-z0-9-]*):\s*(.*)$/;
 
 /**
@@ -72,7 +85,9 @@ export function truncateSnippet(text, max = ARCHIVE_SNIPPET_MAX_CHARS) {
  * - provenance is the front matter's { source, checked } — null when either is missing (the
  *   selfcheck fails the shelf on that: a backstory without sources is not an Archive entry);
  * - unsigned is the brief's status: true when the file carries the UNSIGNED marker;
- * - chunks are the body's `## ` sections, each { section, text } with text snippet-truncated.
+ * - chunks are the body's `## ` sections, each { section, text, tags, cut } with text snippet-truncated
+ *   (cut says whether it was). A section's first line may be `tags: a, b`: it is the entry's address,
+ *   never its words, so it leaves the text.
  *   The `# ` title line and the UNSIGNED banner are not chunks — they are the file's frame, not
  *   its content. A body with no `## ` section yields one chunk under the title.
  */
@@ -89,8 +104,11 @@ export function parseArchiveFile(persona, file, text) {
   let buf = [];
   const flush = () => {
     if (section === null) return;
-    const t = truncateSnippet(buf.join('\n'));
-    if (t) chunks.push({ section, text: t });
+    const first = buf.findIndex((l) => l.trim());
+    const m = first >= 0 ? TAGS_LINE.exec(buf[first].trim()) : null;
+    const tags = m ? m[1].split(',').map((t) => t.trim()).filter(Boolean) : [];
+    const t = truncateSnippet((m ? buf.slice(first + 1) : buf).join('\n'));
+    if (t) chunks.push({ section, text: t, tags, cut: t.endsWith('…') });
   };
   for (const line of body.split('\n')) {
     if (line.startsWith('# ')) {
@@ -125,9 +143,10 @@ export function archiveCite(persona, file, section) {
 /**
  * The whole Archive as one corpus: files are [{ persona, file, text }] (the live driver reads them
  * off disk/bundle; the selfcheck reads them off disk). Returns { chunks, problems } — chunks are
- * flat [{ id, persona, file, section, text, cite }] in input order; problems names every shelf
+ * flat [{ id, persona, file, section, text, tags, cite }] in input order; problems names every shelf
  * defect (missing file, front matter that disagrees with its path, missing provenance, a brief
- * without its UNSIGNED marker, an empty shelf) as DATA, the registry idiom: the selfcheck asserts
+ * without its UNSIGNED marker, an empty shelf, a tag nobody asks for, a tagged entry too long to be read
+ * whole) as DATA, the registry idiom: the selfcheck asserts
  * the list is empty, so drift fails CI instead of breaking the instrument.
  */
 export function buildArchiveCorpus(files, personaIds) {
@@ -150,12 +169,15 @@ export function buildArchiveCorpus(files, personaIds) {
     if (f.file === 'brief' && !parsed.unsigned) problems.push(`${key}: brief carries no UNSIGNED marker`);
     if (!parsed.chunks.length) problems.push(`${key}: no chunks (empty shelf)`);
     parsed.chunks.forEach((c, i) => {
+      for (const t of c.tags) if (!ARCHIVE_TAGS.includes(t)) problems.push(`${key}: '${c.section}' has an unknown tag '${t}'`);
+      if (c.tags.length && c.cut) problems.push(`${key}: '${c.section}' is tagged but longer than one snippet; split it`);
       chunks.push({
         id: `${key}#${i}`,
         persona: f.persona,
         file: f.file,
         section: c.section,
         text: c.text,
+        tags: c.tags,
         cite: archiveCite(f.persona, f.file, c.section),
       });
     });
@@ -197,6 +219,63 @@ export function archiveQueryText(persona, context) {
   return parts.join('. ');
 }
 
+// ── tags: the same shelf, found without a model ──────────────────────────────────────────────────
+
+/** Bars a show has read flat before motion becomes the question. */
+const FLAT_BARS = 4;
+const DAVIS_MOMENTS = Object.freeze({ SEEDLING: 'fresh', SIFT: 'stuck', UGLY: 'stuck', STUCK: 'stuck', BLOOM: 'keep' });
+const LOIS_MOMENTS = Object.freeze({ NOD: 'keep', BURN: 'peak', VIBE: 'quiet', AWAY: 'quiet' });
+
+/**
+ * What the room is asking about, as { tag: weight }, from the same context summary the model gets. A moment counts
+ * double: it is rarer than a system and says more about this bar. A persona hears its own state, never the other's.
+ */
+export function contextTags(persona, context) {
+  const c = isObj(context) ? context : {};
+  const out = {};
+  const add = (tag, w) => {
+    if (tag) out[tag] = Math.max(out[tag] ?? 0, w);
+  };
+  const layers = isObj(c.layers) ? c.layers : {};
+  if (layers.content > 0) add('marks', 1);
+  if (layers.pattern > 0) add('layout', 1);
+  if (layers.fx > 0) add('material', 1);
+  if (typeof c.palette === 'string' && c.palette) add('color', 1);
+  if (isObj(c.canon)) add('looks', 1);
+  if (isObj(c.show)) {
+    add('audio', 1);
+    if (Number.isFinite(c.show.bpm)) add('beat', 1);
+    if (c.show.flatBars >= FLAT_BARS) add('motion', 2);
+    if (c.show.silent) add('quiet', 2);
+  }
+  const room = isObj(c.room) ? c.room : {};
+  if (persona === 'davis') add(DAVIS_MOMENTS[room.davis], 2);
+  if (persona === 'lois') add(LOIS_MOMENTS[room.lois], 2);
+  if (c.intensity === 'peak') add('peak', 2);
+  if (c.intensity === 'low') add('quiet', 2);
+  return out;
+}
+
+/**
+ * The persona's own tagged entries that speak to this room, best first: the summed weight of the tags they share with
+ * it, then the narrower entry, then shelf order. An entry that shares nothing is left out, never padded in.
+ */
+export function pickByTags(chunks, persona, context) {
+  const want = contextTags(persona, context);
+  const hits = [];
+  (Array.isArray(chunks) ? chunks : []).forEach((chunk, i) => {
+    if (!chunk || chunk.persona !== persona || !Array.isArray(chunk.tags)) return;
+    const score = chunk.tags.reduce((a, t) => a + (want[t] ?? 0), 0);
+    if (score > 0) hits.push({ chunk, score, i });
+  });
+  return hits.sort((a, b) => b.score - a.score || a.chunk.tags.length - b.chunk.tags.length || a.i - b.i);
+}
+
+/** Retrieve without a model: the entries whose tags fit the room, inside the same budget and window. */
+export function retrieveByTags({ chunks, persona, context } = {}) {
+  return fitArchiveSnippets(pickByTags(chunks, persona, context), context);
+}
+
 // ── ranking + the window: top-k of the persona's OWN shelf, fitted ───────────────────────────────
 
 /**
@@ -219,11 +298,12 @@ export function rankPersonaChunks(queryVector, chunks, persona, { limit = ARCHIV
 
 /**
  * Fit ranked snippets inside Mind's window: the base context's estimated tokens are spent first;
- * snippets then ride in rank order, whole, while the running estimate stays within the window —
+ * snippets then ride in rank order, whole, while they stay within their own budget and the window —
  * a snippet that does not fit is dropped, never cut mid-thought (chunks are pre-truncated at the
  * snippet cap). Returns [{ cite, text }] in rank order.
  */
-export function fitArchiveSnippets(ranked, baseContext, { window = MIND_TOKEN_WINDOW, limit = ARCHIVE_MAX_SNIPPETS } = {}) {
+export function fitArchiveSnippets(ranked, baseContext, { window = MIND_TOKEN_WINDOW, limit = ARCHIVE_MAX_SNIPPETS, budget = ARCHIVE_ASK_MAX_TOKENS } = {}) {
+  let archive = 0;
   let spent = estimateTokens(JSON.stringify(baseContext ?? {}));
   const out = [];
   for (const hit of Array.isArray(ranked) ? ranked : []) {
@@ -231,8 +311,9 @@ export function fitArchiveSnippets(ranked, baseContext, { window = MIND_TOKEN_WI
     const chunk = hit && hit.chunk ? hit.chunk : hit;
     if (!isObj(chunk) || typeof chunk.text !== 'string' || !chunk.text) continue;
     const cost = estimateTokens(chunk.text) + estimateTokens(chunk.cite ?? '');
-    if (spent + cost > window) continue;
+    if (spent + cost > window || archive + cost > budget) continue;
     spent += cost;
+    archive += cost;
     out.push({ cite: chunk.cite, text: chunk.text });
   }
   return out;

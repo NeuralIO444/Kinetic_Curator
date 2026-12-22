@@ -10,8 +10,9 @@
 //  D. retrieval with a stub embeddings model (the megamindEmbed fixture idiom): the shelf indexes
 //     in batches at idle, a persona ask returns cited snippets from its OWN shelf only, inside
 //     Mind's 4,096-token window, and a second ask is cache-served and identical.
-//  E. the no-model path: no measured slot → no fetch is ever made, no snippets, ever — the house
-//     Ollama (chat-only) case, which is the common case.
+//  E. the no-model path: no measured slot → no fetch is ever made, and the entries come by tag — the
+//     house Ollama (chat-only) and Apple case, which is the common case.
+//  H. tags: the vocabulary, what a room asks for, the order, the budget, and no real name on the tag path.
 //  F. the window: top-k cap, per-snippet cap, whole-snippet fitting against the base context.
 //  G. the fallback law: a golden battery over rulesReply (the rules engine this PR does not
 //     touch) and a startMind A/B — with the Archive wired but returning nothing, the model is
@@ -19,9 +20,9 @@
 //     model-bound copy carries them.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { ARCHIVE_FILES, archiveCite, archiveQueryText, buildArchiveCorpus, chunkEmbedText, estimateTokens, fitArchiveSnippets, parseArchiveFile, parseFrontMatter, retrieveSnippets, truncateSnippet, withArchiveSnippets, ARCHIVE_MAX_SNIPPETS, ARCHIVE_SNIPPET_MAX_CHARS, MIND_TOKEN_WINDOW } from './personaArchive.mjs';
+import { ARCHIVE_FILES, archiveCite, archiveQueryText, buildArchiveCorpus, chunkEmbedText, estimateTokens, contextTags, fitArchiveSnippets, parseArchiveFile, pickByTags, retrieveByTags, parseFrontMatter, retrieveSnippets, truncateSnippet, withArchiveSnippets, ARCHIVE_ASK_MAX_TOKENS, ARCHIVE_MAX_SNIPPETS, ARCHIVE_SNIPPET_MAX_CHARS, ARCHIVE_TAGS, MIND_TOKEN_WINDOW } from './personaArchive.mjs';
 import { createArchiveRetriever } from './personaArchiveLive.js';
-import { personaIds } from './registry.mjs';
+import { PERSONAS, personaIds } from './registry.mjs';
 import { EMBED_BATCH, probeEmbedModel, semanticEnabled } from '../curator/megamindEmbed.mjs';
 import { buildContext } from '../curator/mindContext.js';
 import { rulesReply } from '../curator/mindRules.js';
@@ -242,20 +243,26 @@ await ok('D3: a repeat ask is cache-served and identical (determinism)', async (
 });
 
 // ── E. the no-model path ─────────────────────────────────────────────────────────────────────────
-await ok('E1: no measured slot → no fetch, no snippets, no indexing (the house-model case)', async () => {
+await ok('E1: no measured slot → no fetch, no indexing, the entries come by tag (the house-model case)', async () => {
   const quiet = makeOllama();
   const r = createArchiveRetriever({ fetchImpl: quiet, getRecord: () => null, storage: memStorage(), hashText: shaStub, files: diskFiles() });
   assert.deepEqual(await r.indexAtIdle(), { indexed: 0 });
-  assert.deepEqual(await r.snippetsFor('lois', CTX), []);
+  const { chunks } = buildArchiveCorpus(diskFiles(), personaIds());
+  const got = await r.snippetsFor('lois', CTX);
+  assert.ok(got.length > 0);
+  assert.deepEqual(got, retrieveByTags({ chunks, persona: 'lois', context: CTX }));
   assert.equal(quiet.calls.length, 0, 'not one network call was made');
 });
 
-await ok('E2: a chat-only model (the probe refuses it) leaves retrieval off, silently', async () => {
+await ok('E2: a chat-only model (the probe refuses it) still reads the shelf by tag; a slot that dies mid-set does too', async () => {
   const chatOnly = makeOllama({ embedStatus: 400 });
   const refused = await probeEmbedModel(chatOnly, 'http://127.0.0.1:11434', 'qwen3-vl:8b-instruct', { now: () => 0, stamp: () => 1 });
   assert.equal(refused.ok, false);
   const r = createArchiveRetriever({ fetchImpl: chatOnly, getRecord: () => null, storage: memStorage(), hashText: shaStub, files: diskFiles() });
-  assert.deepEqual(await r.snippetsFor('lois', CTX), []);
+  const byTag = await r.snippetsFor('lois', CTX);
+  assert.ok(byTag.length > 0);
+  const dead = createArchiveRetriever({ fetchImpl: async () => { throw new Error('gone'); }, getRecord: () => probe.record, storage: memStorage(), hashText: shaStub, files: diskFiles() });
+  assert.deepEqual(await dead.snippetsFor('lois', CTX), byTag);
 });
 
 // ── F. the window ────────────────────────────────────────────────────────────────────────────────
@@ -354,6 +361,52 @@ await ok('G3: with snippets, only the model-bound copy carries them — cited, f
   assert.ok(captured.length > 0);
   for (const c of captured) assert.deepEqual(c.context.archive, [snippet]);
   assert.ok(decisions.length > 0, 'decisions still land');
+});
+
+// ── H. tags ──────────────────────────────────────────────────────────────────────────────────────
+const SHELF = buildArchiveCorpus(diskFiles(), personaIds()).chunks;
+const cites = (persona, context) => pickByTags(SHELF, persona, context).map((h) => h.chunk.section);
+
+await ok('H1: a tags line is an address, not words; an unknown tag or a cut entry is a shelf problem', () => {
+  const file = (tags, words) => ({ persona: 'x', file: 'inspiration', text: `---\npersona: x\nfile: inspiration\nsource: s\nchecked: 2026-12-22\n---\n\n## One\n${tags}\n\n${words}\n` });
+  const clean = buildArchiveCorpus([file('tags: color, stuck', 'some words')]);
+  assert.deepEqual(clean.problems, []);
+  assert.deepEqual(clean.chunks[0].tags, ['color', 'stuck']);
+  assert.equal(clean.chunks[0].text, 'some words');
+  assert.match(buildArchiveCorpus([file('tags: colour', 'some words')]).problems.join(), /unknown tag 'colour'/);
+  assert.match(buildArchiveCorpus([file('tags: color', 'word '.repeat(200))]).problems.join(), /longer than one snippet/);
+  assert.deepEqual(buildArchiveCorpus([file('', 'word '.repeat(200))]).problems, [], 'an untagged section may run long');
+});
+
+await ok('H2: the room decides the entry: stuck brings the sifting, a flat show brings motion, a keep brings the one idea', () => {
+  const room = (davis, lois) => buildContext({ ...SNAPS[0], layers: [], paletteId: null, room: { davis, lois } });
+  assert.equal(cites('davis', room('SIFT', null))[0], 'Sifting');
+  assert.ok(!cites('davis', room('FLOW', null)).includes('Sifting'));
+  const show = { energy: 'low', bpm: null, routes: [], owned: [], flatBars: 8 };
+  assert.equal(cites('davis', buildContext({ ...SNAPS[0], layers: [], paletteId: null, room: {}, show }))[0], 'HYPE v2.1.0 (11 December 2026)');
+  assert.equal(cites('lois', buildContext({ ...SNAPS[0], room: { lois: 'NOD' } }))[0], 'The Esquire covers (1962–73)');
+  assert.deepEqual(contextTags('lois', { room: { davis: 'STUCK' } }), {}, 'a persona hears its own state only');
+  assert.deepEqual(retrieveByTags({ chunks: SHELF, persona: 'davis', context: {} }), [], 'a room that asks nothing gets nothing');
+});
+
+await ok('H3: the same room reads the same entries, its own shelf only, inside the budget', () => {
+  for (const persona of ['davis', 'lois', 'queen'])
+    for (const snap of SNAPS) {
+      const context = buildContext(snap);
+      const got = retrieveByTags({ chunks: SHELF, persona, context });
+      assert.deepEqual(got, retrieveByTags({ chunks: SHELF, persona, context }));
+      assert.ok(got.every((s) => s.cite.startsWith(`archive/${persona}/`)));
+      assert.ok(got.reduce((a, s) => a + estimateTokens(s.text) + estimateTokens(s.cite), 0) <= ARCHIVE_ASK_MAX_TOKENS);
+    }
+});
+
+await ok('H4: every tag is used by the three who are asked, and no tagged entry carries a real name', () => {
+  const tagged = SHELF.filter((c) => c.tags.length);
+  for (const persona of ['davis', 'lois', 'queen']) assert.ok(tagged.some((c) => c.persona === persona), persona);
+  const used = new Set(tagged.flatMap((c) => c.tags));
+  assert.deepEqual(ARCHIVE_TAGS.filter((t) => !used.has(t)), ['material'], 'no entry speaks to material yet');
+  const names = PERSONAS.filter((p) => ['davis', 'lois', 'queen'].includes(p.id)).flatMap((p) => [p.identity.name, p.identity.name.split(' ')[0]]);
+  for (const c of tagged) for (const name of names) assert.ok(!c.text.includes(name), `${c.id} says ${name}`);
 });
 
 console.log(`personaArchive.selfcheck: ${n} checks passed`);

@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import { SWIFT_HELPER, VOICE_MODULE, readVoices, swiftWithVoices, voiceModule, voiceText } from './personaVoices.mjs';
 import { ROOM_VERDICTS } from '../src/curator/directorRoom.js';
 import { personaSystem } from '../src/curator/megamindVoice.mjs';
-import { estimateTokens, MIND_TOKEN_WINDOW } from '../src/personas/personaArchive.mjs';
+import { ARCHIVE_ASK_MAX_TOKENS, estimateTokens, MIND_TOKEN_WINDOW } from '../src/personas/personaArchive.mjs';
+import { WIRE_ASK_MAX_TOKENS } from '../src/personas/wireFeed.mjs';
 import { record as queen } from '../src/personas/queen.mjs';
 
 let n = 0;
@@ -59,5 +60,13 @@ ok('C the verdicts a voice names are the verdicts the app sends', () => {
 ok('D each voice fits, with room for the ask', () => {
   for (const id of ['lois', 'davis', 'queen'])
     assert.ok(estimateTokens(personaSystem(id, 'prompt')) < MIND_TOKEN_WINDOW / 2, id);
+});
+
+ok('D2 a whole session on the helper fits: the voice, and every ask with its library entries and the Wire', () => {
+  const answers = Number(swift.match(/answersPerSession = (\d+)/)[1]);
+  // #2068 measured five Davis exchanges with a live show block at 4,564 tokens; less his voice (about 900), 735 each
+  const exchange = 735 + ARCHIVE_ASK_MAX_TOKENS + WIRE_ASK_MAX_TOKENS;
+  for (const id of ['lois', 'davis', 'queen'])
+    assert.ok(estimateTokens(`${voices.shared}\n${voices[id]}`) + answers * exchange <= MIND_TOKEN_WINDOW, id);
 });
 console.log(`personaVoices.selfcheck: ${n} checks passed`);

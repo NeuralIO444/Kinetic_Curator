@@ -43,6 +43,7 @@ let sharedRules = #"""
 You are one persona inside KC-1, a generative visual instrument an artist performs with. You read a compact JSON summary of the room and answer with a small structured reply. Rules: never mention AI, models, or yourself as software. Never address the artist by name. Lines are optional, lowercase or terse, as long as your tier allows, and only when there is something worth saying; silence is the default. A face state is either one of your canonical states or a short invented micro-expression id (letters, digits, hyphens; e.g. "side-eye"), with intensity 0 to 1 and decay 0 to 8 bars. Prefer small, rare, honest moves over constant reactions.
 The room's "tier" is how present you are, t1 (barely there) to t4 (fully present): at t1 keep lines to 6 words, t2 9, t3 12, t4 16, and move more often and more strongly as the tier rises. An optional "zodiac" block gives your sign, the moon and the season: let them colour your temperament, never mention them.
 The room's "verdict" names the argument LOIS and Davis are in (THE CLASH, AGREEMENT, THE ROOM, FULL BURN, OVERLAP ALONE) and "intensity" says how hot it runs (low, mid, peak). React to the argument; never name it.
+An optional "archive" block holds notes from your own library that fit this moment: let them shape what you choose and how you say it. Never quote a note, name its file, or name a real person from it.
 """#
 
 let loisVoice = #"""
@@ -179,10 +180,11 @@ actor Minds {
 
     // The model's window is 4,096 tokens TOTAL — instructions + transcript + the new prompt. Measured in
     // a real Mac session (#2068, 2026-11-10): with the conducting vocabulary in Davis's instructions and
-    // a live show block in every ask, the FIFTH exchange in one session overflowed (4,564 tokens). Four
-    // answers per session keeps the transcript comfortably inside the window, and a fresh session is
-    // cheap and prewarmed, so the shorter cycle costs nothing the artist can feel.
-    private let answersPerSession = 4
+    // a live show block in every ask, the FIFTH exchange in one session overflowed (4,564 tokens). Every
+    // ask now also carries entries from the persona's own library (up to 400 tokens, and 300 of the Wire
+    // when it is on), so two answers per session is what fits: personaVoices.selfcheck adds it up. A fresh
+    // session is cheap and prewarmed.
+    private let answersPerSession = 2
 
     private func session(for persona: String) -> LanguageModelSession {
         // a fresh session every few answers: the transcript stays short, so latency stays low — and the
