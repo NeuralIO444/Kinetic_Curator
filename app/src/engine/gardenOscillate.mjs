@@ -162,7 +162,8 @@ export function gardenOscillatePose(t, o) {
   if (!(t > 0) || !o || !o.rec || !o.rec.targets) return POSE_IDENTITY;
   const { rec } = o;
   const phrase = Math.floor(t / PHRASE_BEATS);
-  const phaseBeats = (o.spread01 || 0) * (rec.spread ? rec.spread.beats : 0);
+  // GD5: a passed centre wave adds its arrival time to the pool's spread (engine/gardenCouplings.mjs)
+  const phaseBeats = (o.spread01 || 0) * (rec.spread ? rec.spread.beats : 0) + (o.shiftBeats || 0);
   const poseOf = (ph) => {
     const deal = dealFor(o.seed, o.poolId, ph, rec);
     const cap = speedScale(rec, deal.periodBeats, o.unitPx, o.secPerBeat, o.law);
@@ -184,7 +185,8 @@ export const isTypeMark = (it) =>
  * Apply the garden to a frame's items (the whole wearer: x, y, rotation, scale, alpha), or return the SAME array when
  * nothing moves (garden off, t ≤ 0, no item in a Canon style pool). Pure: copies only the items it moves.
  * @param items  the layer's placed items (before constructs expand into pieces: G25)
- * @param o      { t (motionBeats), seed, W, H, styleOf(item) → Canon style id | null, secPerBeat, law (motion-law table) }
+ * @param o      { t (motionBeats), seed, W, H, styleOf(item) → Canon style id | null, secPerBeat, law (motion-law table),
+ *                 couplings? (GD5: gardenCouplingFrame's result; absent / null = the GD1 pose) }
  */
 export function applyGarden(items, o) {
   if (!Array.isArray(items) || !items.length || !o || !(o.t > 0)) return items;
@@ -207,7 +209,7 @@ export function applyGarden(items, o) {
     const spread01 =
       rec.spread && rec.spread.by === 'index' ? (i % 16) / 16 : Math.min(1, Math.hypot(it.x - cx, it.y - cy) / maxD);
     const amp = (ROLE_AMP[castRoleOf(it)] ?? ROLE_AMP.ground) * (isTypeMark(it) ? TYPE_AMP : 1);
-    const p = gardenOscillatePose(o.t, {
+    const args = {
       rec,
       poolId: `pool:style:${style}`,
       seed: o.seed,
@@ -216,7 +218,8 @@ export function applyGarden(items, o) {
       unitPx,
       secPerBeat: o.secPerBeat,
       law: o.law,
-    });
+    };
+    const p = o.couplings ? o.couplings.pose(it, style, o.t, args) : gardenOscillatePose(o.t, args);
     if (p === POSE_IDENTITY) return it;
     moved = true;
     const scale = fin(it.scale) ? it.scale : 1;

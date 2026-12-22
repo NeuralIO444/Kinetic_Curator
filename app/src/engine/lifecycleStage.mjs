@@ -371,6 +371,9 @@ export function createLifecycleStage({ seed = 0, beats, law } = {}) {
       pos = 0;
     },
 
+    /** GARDEN GD5 (#2841): one citizen's record ({ phase, progress, … }) by `layerId|item.key`, or null. Read-only. */
+    stateOf: (id) => lc.get(id),
+
     get size() {
       return lc.ids().length;
     },
