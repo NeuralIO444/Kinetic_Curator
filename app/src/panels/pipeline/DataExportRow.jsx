@@ -94,33 +94,62 @@ export function DataExportRow({
   );
   const projectTitle = useStore((s) => s.projectTitle);
 
-  const projectFields = {
-    seed,
-    seedOffsets,
-    paletteId,
-    paletteOverrides,
-    paletteLocks,
-    layoutParams,
-    lockedParams,
-    caGrid,
-    enabledAssets,
-    quality,
-    qualityCeiling,
-    autoQuality,
-    assetWeightOverrides,
-    assetKineme,
-    regionKinemes,
-    audioRoutes,
-    midiMap,
-    midiBanks,
-    midiActiveBank,
-    customAssets,
-    creatureRecords,
-    layers,
-    activeLayerId,
-    layerSnapshots,
-    projectTitle,
-  };
+  const projectFields = useMemo(
+    () => ({
+      seed,
+      seedOffsets,
+      paletteId,
+      paletteOverrides,
+      paletteLocks,
+      layoutParams,
+      lockedParams,
+      caGrid,
+      enabledAssets,
+      quality,
+      qualityCeiling,
+      autoQuality,
+      assetWeightOverrides,
+      assetKineme,
+      regionKinemes,
+      audioRoutes,
+      midiMap,
+      midiBanks,
+      midiActiveBank,
+      customAssets,
+      creatureRecords,
+      layers,
+      activeLayerId,
+      layerSnapshots,
+      projectTitle,
+    }),
+    [
+      seed,
+      seedOffsets,
+      paletteId,
+      paletteOverrides,
+      paletteLocks,
+      layoutParams,
+      lockedParams,
+      caGrid,
+      enabledAssets,
+      quality,
+      qualityCeiling,
+      autoQuality,
+      assetWeightOverrides,
+      assetKineme,
+      regionKinemes,
+      audioRoutes,
+      midiMap,
+      midiBanks,
+      midiActiveBank,
+      customAssets,
+      creatureRecords,
+      layers,
+      activeLayerId,
+      layerSnapshots,
+      projectTitle,
+    ],
+  );
 
   // #1216 — EXPORT writes the one file: bundle parts plus the readable hits
   // feed section for studio/hits_bridge.py. No separate HITS export.
@@ -282,6 +311,7 @@ export function DataExportRow({
     setLoadedName(fileName);
     setRecent(rememberRecent(fileName));
     exportedPayload.current = JSON.stringify(buildProjectPayload(projectFields));
+    setBehind(false); // the effect above re-judges when the loaded fields land
   };
 
   const cancelImport = () => setPendingImport(null);

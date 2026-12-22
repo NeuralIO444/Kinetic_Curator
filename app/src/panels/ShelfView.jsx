@@ -83,8 +83,9 @@ export function ShelfView() {
     shelfDiskStubs: s.shelfDiskStubs,
   }));
   const setShelfNotice = useStore((s) => s.setShelfNotice);
-  const keeps = state.keeps || [];
-  const keepStage = state.keepStage || [];
+  // memoized so an unset list keeps one identity across renders
+  const keeps = useMemo(() => state.keeps || [], [state.keeps]);
+  const keepStage = useMemo(() => state.keepStage || [], [state.keepStage]);
   const [open, setOpen] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [pos, setPos] = useState(null);
@@ -100,7 +101,7 @@ export function ShelfView() {
   // read this session (marked on disk), and a stub row for every disk
   // keep whose record is not in hand (folder away, or the file gone).
   const diskRecords = useMemo(() => Object.values(state.shelfDiskRecords || {}), [state.shelfDiskRecords]);
-  const diskStubs = state.shelfDiskStubs || {};
+  const diskStubs = useMemo(() => state.shelfDiskStubs || {}, [state.shelfDiskStubs]);
   const diskCount = Object.keys(diskStubs).length;
   const rows = useMemo(
     () =>
