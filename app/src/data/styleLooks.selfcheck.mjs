@@ -19,13 +19,13 @@ import { createLiveResolver } from '../gl/liveResolve.mjs';
 import { ASSETS_RISO } from './assets/assets-riso.js'; // #2008 — the canon riso catalogue (the field Look's one lawful source)
 
 // 1. the count, from data
-assert.equal(COMPOSITION_PRESETS.length, 84, `the dealable Look count reads 84, got ${COMPOSITION_PRESETS.length}`); // #2771: + 1 (NEO BRUTALISM, bauhaus — the overprint Look) · #2252: + 1 (SLIT SCAN, techno) · #2107: + 12 (techno, pixel, organic) · #2008: 69 + 1 Riso field Look (picker-only — registered, never dealt)
-assert.equal(STYLE_LOOKS.length, 50, '36 + 12 style looks + SLIT SCAN + NEO BRUTALISM'); // #2771: + 1 bauhaus look (overprint, #2415 OV2) · #2252: + 1 techno look (scanography) · #2107: + techno, pixel, organic (4 each) · #1854: 31 + 5 Marks looks (#2008's Riso field Look is an authored preset, not a style look — the style groups are 4+ recipe families)
+assert.equal(COMPOSITION_PRESETS.length, 90, `the dealable Look count reads 90, got ${COMPOSITION_PRESETS.length}`); // + 6 HYPE Looks (POLES, colour field) · #2771: + 1 (NEO BRUTALISM, bauhaus — the overprint Look) · #2252: + 1 (SLIT SCAN, techno) · #2107: + 12 (techno, pixel, organic) · #2008: 69 + 1 Riso field Look (picker-only — registered, never dealt)
+assert.equal(STYLE_LOOKS.length, 56, '36 + 12 style looks + SLIT SCAN + NEO BRUTALISM + 6 HYPE Looks'); // #2771: + 1 bauhaus look (overprint, #2415 OV2) · #2252: + 1 techno look (scanography) · #2107: + techno, pixel, organic (4 each) · #1854: 31 + 5 Marks looks (#2008's Riso field Look is an authored preset, not a style look — the style groups are 4+ recipe families)
 assert.equal(PRESET_GROUPS.length, 19, '7 original groups + 11 style groups + the Riso group'); // #2107: + 3 style groups · #2008: + Riso group (authored, in presets.js)
 const ids = COMPOSITION_PRESETS.map((p) => p.id);
 assert.equal(new Set(ids).size, ids.length, 'look ids stay unique');
 const menuCount = getPresetsByGroup().reduce((n, g) => n + g.presets.length, 0);
-assert.equal(menuCount, 84, 'the LOOKS menu lists all 84 (no look orphaned from its group)'); // #2771: + NEO BRUTALISM · #2252: + SLIT SCAN · #2107: + 12 · #2008: 69 + the Riso field Look in its own group
+assert.equal(menuCount, 90, 'the LOOKS menu lists all 90 (no look orphaned from its group)'); // #2771: + NEO BRUTALISM · #2252: + SLIT SCAN · #2107: + 12 · #2008: 69 + the Riso field Look in its own group
 assert.ok(
   getPresetsByGroup().every((g) => g.presets.length > 0),
   'the LOOKS menu shows no empty group',

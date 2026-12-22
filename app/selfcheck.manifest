@@ -85,6 +85,7 @@ node src/engine/kernel/field/caBlur.selfcheck.mjs
 node src/engine/kernel/field/registry.selfcheck.mjs
 node src/engine/kernel/field/attractors.selfcheck.mjs
 node src/engine/kernel/field/nodeField.selfcheck.mjs
+node src/engine/kernel/field/poleField.selfcheck.mjs
 node src/engine/kernel/field/scent.selfcheck.mjs
 node src/engine/kernel/tracks/trackGraph.field.selfcheck.mjs
 node src/engine/kernel/tracks/trackGraph.noop.selfcheck.mjs
@@ -94,6 +95,7 @@ node src/engine/kernel/tracks/trackGraph.mod.selfcheck.mjs
 node src/engine/kernel/tracks/feedLive.selfcheck.mjs
 node src/engine/kernel/tracks/feedLive.doublebuf.selfcheck.mjs
 node src/engine/kernel/color/color.selfcheck.mjs
+node src/engine/kernel/color/colorField.selfcheck.mjs
 node src/engine/kernel/bake/bake.selfcheck.mjs
 node src/engine/kernel/bake/bake.accent.selfcheck.mjs
 node src/engine/kernel/bake/bake.parity.selfcheck.mjs
@@ -780,6 +782,7 @@ node src/curator/beatPlayer.selfcheck.mjs
 node src/curator/sourceArbiter.selfcheck.mjs
 node src/curator/setLive.selfcheck.mjs
 node src/curator/beatsLeans.selfcheck.mjs
+node src/state/polesRoll.selfcheck.mjs
 node src/state/trailRoll.selfcheck.mjs
 node src/gl/routesStartEmpty.selfcheck.mjs
 node src/hooks/motionMeterTap.selfcheck.mjs
