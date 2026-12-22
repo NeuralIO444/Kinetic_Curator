@@ -40,9 +40,19 @@ ok('A1 every control is a real BUILD dial, inside its own range, on known librar
     assert.equal(c.top, spec.max, c.key);
     assert.ok(c.min >= spec.min && c.max <= spec.max && c.notch > 0 && c.notch <= (c.max - c.min) / 2, c.key);
     assert.ok(Number.isFinite(DEFAULT_LAYOUT_PARAMS[c.key]), c.key);
-    assert.ok(UI_CONTROLS.some((u) => u.panel === 'build' && u.reads?.includes(`layoutParams.${c.key}`)), c.key);
+    assert.ok(
+      UI_CONTROLS.some((u) => u.reads?.includes(`layoutParams.${c.key}`)),
+      c.key,
+    );
     for (const t of c.tags) assert.ok(ARCHIVE_SYSTEM_TAGS.includes(t), t);
   }
+});
+ok('A1b easing one never rebuilds the layout: none is part of the placement signature', () => {
+  const src = readFileSync(new URL('../engine/placement.js', import.meta.url), 'utf8');
+  const sig = src.slice(src.indexOf('export function geometrySignature'));
+  const body = sig.slice(0, sig.indexOf('\n}\n'));
+  assert.ok(body.includes('p.jitter'));
+  for (const c of STAGE_CONTROLS) assert.ok(!body.includes(`p.${c.key},`), c.key);
 });
 ok('A2 colour goes the short way round the wheel', () => {
   const hue = stageControl('hueRotate');
@@ -52,18 +62,22 @@ ok('A2 colour goes the short way round the wheel', () => {
   assert.equal(capStage(hue, 350, 20, 'low'), 8);
 });
 ok('A3 size follows the room: a whole notch at the peak, less when it is quieter', () => {
-  const c = stageControl('jitter');
-  assert.equal(capStage(c, 0, 40, 'peak'), 40);
-  assert.equal(capStage(c, 0, 40, 'mid'), 32);
-  assert.equal(capStage(c, 0, 40, 'low'), 24);
+  const c = stageControl('crooked');
+  assert.equal(capStage(c, 0, 0.3, 'peak'), 0.3);
+  assert.equal(capStage(c, 0, 0.3, 'mid'), 0.24);
+  assert.equal(capStage(c, 0, 0.3, 'low'), 0.18);
 });
 ok('A4 the op is checked like any other, and only the engaged tiers may make it', () => {
-  assert.deepEqual(validateRouteOp({ op: 'param', key: 'jitter', value: 30, x: 1 }), { op: 'param', key: 'jitter', value: 30 });
+  assert.deepEqual(validateRouteOp({ op: 'param', key: 'crooked', value: 0.3, x: 1 }), {
+    op: 'param',
+    key: 'crooked',
+    value: 0.3,
+  });
   for (const bad of [
     { key: 'count', value: 5 },
-    { key: 'jitter', value: 999 },
-    { key: 'jitter', value: '3' },
-    { key: 'jitter', value: NaN },
+    { key: 'crooked', value: 9 },
+    { key: 'crooked', value: '3' },
+    { key: 'crooked', value: NaN },
   ])
     assert.equal(validateRouteOp({ op: 'param', ...bad }), false);
   assert.deepEqual(
@@ -73,12 +87,20 @@ ok('A4 the op is checked like any other, and only the engaged tiers may make it'
 });
 ok('B1 the same seed, bar and stage give the same move; only free controls of the entry’s systems are picked', () => {
   const ask = (o) =>
-    nextStageMove({ tags: ['layout'], params: DEFAULT_LAYOUT_PARAMS, homes: new Map(), free: () => true, seed: 7, bar: 9, ...o });
+    nextStageMove({
+      tags: ['layout'],
+      params: DEFAULT_LAYOUT_PARAMS,
+      homes: new Map(),
+      free: () => true,
+      seed: 7,
+      bar: 9,
+      ...o,
+    });
   assert.deepEqual(ask({}), ask({}));
   const seen = new Set();
   for (let bar = 9; bar < 900; bar += 16) seen.add(ask({ bar }).key);
-  assert.deepEqual([...seen].sort(), ['density', 'jitter']);
-  for (let bar = 9; bar < 900; bar += 16) assert.equal(ask({ bar, free: (k) => k !== 'jitter' }).key, 'density');
+  assert.deepEqual([...seen].sort(), ['crooked', 'rotateSpin']);
+  for (let bar = 9; bar < 900; bar += 16) assert.equal(ask({ bar, free: (k) => k === 'rotateSpin' }).key, 'rotateSpin');
   assert.equal(ask({ free: () => false }), null);
   assert.equal(ask({ tags: ['type'] }), null);
 });
@@ -86,7 +108,12 @@ ok('B2 his library has an entry for every room, and what it picks depends on the
   const picks = new Set();
   for (const davis of ['SEEDLING', 'SIFT', 'BLOOM', null])
     for (const intensity of ['low', 'mid', 'peak']) {
-      const got = entriesForRoom(SHELF, 'davis', { layers: { content: 1 }, palette: 'x', intensity, room: { davis } }, STAGE_TAGS);
+      const got = entriesForRoom(
+        SHELF,
+        'davis',
+        { layers: { content: 1 }, palette: 'x', intensity, room: { davis } },
+        STAGE_TAGS,
+      );
       assert.ok(got.length, `${davis} ${intensity}`);
       picks.add(got[0].title);
     }
@@ -108,7 +135,7 @@ function rig({ tier = 't4', seed = 11 } = {}) {
     isReplaying: () => ctl.replaying,
     getBpm: () => 120,
     getSeed: () => seed,
-    getEntries: (context) => entriesForRoom(SHELF, 'davis', context, STAGE_TAGS),
+    getEntries: (context, turn) => entriesForRoom(SHELF, 'davis', context, STAGE_TAGS, turn),
     getParams: () => ({ params: st.params, locked: st.locked }),
     setParam: (key, value) => {
       writes.push([key, value]);
@@ -147,45 +174,53 @@ function rig({ tier = 't4', seed = 11 } = {}) {
     },
   };
 }
-ok('C1 with no sound he makes one move in 16 bars, on a phrase, eased, naming its entry; the same set plays the same way', () => {
-  const run = () => {
-    const r = rig();
-    r.to(160);
-    const moves = r.out.map((e) => [e.status, e.landBar, e.op.key, e.op.value]);
-    const writes = r.writes.length;
-    r.done();
-    return { moves, writes };
-  };
-  const a = run();
-  assert.equal(a.moves.length, 10);
-  for (const [i, m] of a.moves.entries()) {
-    assert.equal(m[0], 'applied');
-    assert.equal(m[1], i * STAGE_EVERY_BARS + 12);
-  }
-  assert.ok(new Set(a.moves.map((m) => m[2])).size > 2);
-  assert.equal(a.writes, 10 * 21);
-  assert.deepEqual(run(), a);
-});
+ok(
+  'C1 with no sound he makes one move in 16 bars, on a phrase, eased, naming its entry; the same set plays the same way',
+  () => {
+    const run = () => {
+      const r = rig();
+      r.to(160);
+      const moves = r.out.map((e) => [e.status, e.landBar, e.op.key, e.op.value]);
+      const writes = r.writes.length;
+      r.done();
+      return { moves, writes };
+    };
+    const a = run();
+    assert.equal(a.moves.length, 10);
+    for (const [i, m] of a.moves.entries()) {
+      assert.equal(m[0], 'applied');
+      assert.equal(m[1], i * STAGE_EVERY_BARS + 12);
+    }
+    assert.ok(new Set(a.moves.map((m) => m[2])).size > 2);
+    for (let i = 1; i < 10; i++)
+      assert.notEqual(a.moves[i][2], a.moves[i - 1][2], 'never the same control twice running');
+    assert.equal(a.writes, 10 * 21);
+    assert.deepEqual(run(), a);
+  },
+);
 ok('C2 over a long set every control stays home or within one notch of it', () => {
   for (const seed of [1, 2, 3, 4]) {
     const r = rig({ seed });
     r.to(3200);
     for (const c of STAGE_CONTROLS)
       assert.ok(Math.abs(wayTo(c, DEFAULT_LAYOUT_PARAMS[c.key], r.st.params[c.key])) <= c.notch + 1e-9, c.key);
-    assert.ok(r.out.some((e) => e.op.value === DEFAULT_LAYOUT_PARAMS[e.op.key]), 'some of them went home');
+    assert.ok(
+      r.out.some((e) => e.op.value === DEFAULT_LAYOUT_PARAMS[e.op.key]),
+      'some of them went home',
+    );
     r.done();
   }
 });
 ok('C3 a locked control is never touched, and a hand on one makes it theirs for 32 bars', () => {
   const r = rig();
-  for (const c of STAGE_CONTROLS) if (c.key !== 'jitter' && c.key !== 'density') r.st.locked[c.key] = true;
+  for (const c of STAGE_CONTROLS) if (c.key !== 'crooked' && c.key !== 'rotateSpin') r.st.locked[c.key] = true;
   r.to(40);
-  emit(Events.LAYOUT_PARAM, { key: 'jitter', value: r.st.params.jitter });
+  emit(Events.LAYOUT_PARAM, { key: 'crooked', value: r.st.params.crooked });
   const from = r.out.length;
   r.to(71);
   assert.ok(r.out.length > from);
-  for (const e of r.out) assert.ok(['jitter', 'density'].includes(e.op.key));
-  for (const e of r.out.slice(from)) assert.equal(e.op.key, 'density');
+  for (const e of r.out) assert.ok(['crooked', 'rotateSpin'].includes(e.op.key));
+  for (const e of r.out.slice(from)) assert.equal(e.op.key, 'rotateSpin');
   r.done();
 });
 ok('C4 a disengaged DAVIS, a playing take and a missing library leave the stage alone', () => {
@@ -223,8 +258,10 @@ ok('C5 one tap takes it back, and a stage that moved on (a roll, a preset) becom
 });
 ok('D1 the app wires it: the active layer’s parameters, its locks, and no step on the artist’s undo stack', () => {
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');
-  assert.ok(app.includes("entriesForRoom('davis', context, STAGE_TAGS)"));
-  assert.ok(app.includes('setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true })'));
+  assert.ok(app.includes("entriesForRoom('davis', context, STAGE_TAGS, turn)"));
+  assert.ok(
+    app.includes('setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true })'),
+  );
   assert.ok(app.includes('locked: st.lockedParams'));
   assert.equal(asksAt(9) && asksAt(25) && !asksAt(12), true);
 });

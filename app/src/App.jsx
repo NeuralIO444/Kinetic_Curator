@@ -425,7 +425,7 @@ function AppInner() {
         return { params: st.layoutParams, locked: st.lockedParams };
       },
       setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true }),
-      getEntries: (context) => ensureArchiveRetriever().entriesForRoom('davis', context, STAGE_TAGS),
+      getEntries: (context, turn) => ensureArchiveRetriever().entriesForRoom('davis', context, STAGE_TAGS, turn),
       getSeed: () => useStore.getState().seed,
     });
     // #2049 — the Canon binder: wires each Canon record's own declared bus binding (what it listens to, what it

@@ -8,16 +8,54 @@
 //
 // Pure: no clock, no store, no random. The same seed, bar and stage give the same move.
 
-/** key: the layout parameter. notch: one move at the room's peak. min/max: how far he may take it. top: the control's own
+/**
+ * Chosen by what shows and what is smooth: each one changes the picture on any layout, and none of them is part of the
+ * placement signature, so easing one never rebuilds the layout (jitter, density and count do, which would stutter).
+ * key: the layout parameter. notch: one move at the room's peak. min/max: how far he may take it. top: the control's own
  * ceiling, which only going home may reach. tags: library systems. */
 export const STAGE_CONTROLS = Object.freeze(
   [
-    { key: 'jitter', top: 200, label: 'jitter', notch: 40, min: 0, max: 120, step: 1, tags: ['layout', 'marks'] },
-    { key: 'density', top: 100, label: 'density', notch: 20, min: 30, max: 100, step: 1, tags: ['layout'] },
-    { key: 'crooked', top: 1, label: 'crooked', notch: 0.3, min: 0, max: 0.6, step: 0.01, tags: ['marks', 'looks'] },
-    { key: 'squash', top: 1, label: 'squash', notch: 0.35, min: 0, max: 0.7, step: 0.01, tags: ['motion', 'marks'] },
-    { key: 'groundShadow', top: 1, label: 'shadow', notch: 0.3, min: 0, max: 0.6, step: 0.01, tags: ['material', 'looks'] },
-    { key: 'hueRotate', top: 360, label: 'hue', notch: 30, min: 0, max: 360, step: 1, wraps: true, tags: ['color'] },
+    {
+      key: 'crooked',
+      top: 1,
+      label: 'crooked',
+      notch: 0.3,
+      min: 0,
+      max: 0.6,
+      step: 0.01,
+      tags: ['marks', 'looks', 'layout'],
+    },
+    {
+      key: 'squash',
+      top: 1,
+      label: 'squash',
+      notch: 0.35,
+      min: 0,
+      max: 0.7,
+      step: 0.01,
+      tags: ['motion', 'marks', 'beat'],
+    },
+    {
+      key: 'rotateSpin',
+      top: 1,
+      label: 'spin',
+      notch: 0.05,
+      min: 0,
+      max: 0.15,
+      step: 0.01,
+      tags: ['motion', 'layout'],
+    },
+    {
+      key: 'hueRotate',
+      top: 360,
+      label: 'hue',
+      notch: 30,
+      min: 0,
+      max: 360,
+      step: 1,
+      wraps: true,
+      tags: ['color', 'looks'],
+    },
   ].map((c) => Object.freeze({ ...c, tags: Object.freeze(c.tags) })),
 );
 const BY_KEY = new Map(STAGE_CONTROLS.map((c) => [c.key, c]));
@@ -50,6 +88,12 @@ export const alongWay = (c, from, way, share) => {
 /** One of the few entries that fit the room best, by seed and bar: the best ones share the set, the rest never speak. */
 export const pickEntry = (entries, seed, bar) =>
   Array.isArray(entries) && entries.length ? entries[hash(seed, bar) % Math.min(3, entries.length)] : null;
+
+/** The entries that have something to move: at least one of their controls is free. */
+export const entriesWithMove = (entries, free) =>
+  (Array.isArray(entries) ? entries : []).filter((e) =>
+    STAGE_CONTROLS.some((c) => free(c.key) && c.tags.some((t) => e.tags.includes(t))),
+  );
 
 const within = (c, v) => Math.min(c.max, Math.max(c.min, v));
 

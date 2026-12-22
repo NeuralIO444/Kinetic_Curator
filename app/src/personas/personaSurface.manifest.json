@@ -391,7 +391,8 @@
                       "remove",
                       "retarget",
                       "depth",
-                      "spectrum"
+                      "spectrum",
+                      "param"
                     ]
                   },
                   "input": {
@@ -494,7 +495,8 @@
           "remove",
           "retarget",
           "depth",
-          "spectrum"
+          "spectrum",
+          "param"
         ],
         "tierOps": {
           "t1": [],
@@ -505,14 +507,16 @@
             "depth",
             "add",
             "retarget",
-            "spectrum"
+            "spectrum",
+            "param"
           ],
           "t4": [
             "depth",
             "add",
             "retarget",
             "remove",
-            "spectrum"
+            "spectrum",
+            "param"
           ]
         },
         "energyLevels": [

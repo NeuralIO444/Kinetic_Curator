@@ -11,6 +11,7 @@ import { sanitizeAudioRoutes, isDefaultRoutes } from '../data/audioRoutes.js';
 import { DEFAULT_ROUTES, ROUTE_TARGETS } from '../gl/audioRoutes.mjs';
 import { buildContext } from './mindContext.js';
 import { ownableTargets, SPECTRUM_PARAMS, OWN_PHRASES, OWN_BARS, PHRASE_BARS, createConductor } from './mindConduct.js';
+import { STAGE_CONTROLS } from './stageMoves.mjs';
 import { routeDepthRange } from '../data/audioRoutes.js';
 import { rulesReply } from './mindRules.js';
 
@@ -202,8 +203,10 @@ ok('the artist is sovereign: a route they edit owns its target; a dial they move
   assert.deepEqual(DIAL_FOR_TARGET['render.squash'], ['squash']);
   for (const t of Object.keys(DIAL_FOR_TARGET))
     assert.ok(
-      Object.prototype.hasOwnProperty.call(ROUTE_TARGETS, t) || /^spectrum\.(map|scale|displace|colour)$/.test(t),
-      `${t} is a real route target (or, #1483 stage 2, a spectrum-marks dial)`,
+      Object.prototype.hasOwnProperty.call(ROUTE_TARGETS, t) ||
+        /^spectrum\.(map|scale|displace|colour)$/.test(t) ||
+        STAGE_CONTROLS.some((c) => t === `param.${c.key}`),
+      `${t} is a real route target (or a spectrum-marks dial, or a stage control)`,
     );
   g.done();
 });
@@ -775,7 +778,9 @@ ok('ownership expires 8 phrases (32 bars) after the last touch, and a proposal o
     const spectrumKey = Object.keys(SPECTRUM_PARAMS).find((k) => `spectrum.${k}` === t);
     const op = spectrumKey
       ? { op: 'spectrum', key: spectrumKey, value: 1 }
-      : { op: 'add', input: 'band.mids', target: t, depth: routeDepthRange(t).max / 2 };
+      : t.startsWith('param.')
+        ? { op: 'param', key: t.slice('param.'.length), value: 1 }
+        : { op: 'add', input: 'band.mids', target: t, depth: routeDepthRange(t).max / 2 };
     assert.equal(g.trio.conductor.consider(op, { bar: OWN_BARS, tier: 't3' }).ok, true, `${t}: reachable after expiry`);
   }
   // and end to end: a held proposal on a lapsed target lands (it is no longer dropped as owned)
@@ -875,11 +880,11 @@ ok('a reset releases only that dial; a dial never touched is unaffected; one tha
   emit(Events.LAYOUT_PARAM, { key: 'breath', value: 0.4 });
   emit(Events.LAYOUT_PARAM, { key: 'squash', value: 0.4 });
   emit(Events.LAYOUT_PARAM, { key: 'breath', value: 0, reset: true });
-  assert.deepEqual(g.trio.conductor.owned(0), ['render.squash'], 'only breath was handed back');
+  assert.deepEqual(g.trio.conductor.owned(0), ['param.squash', 'render.squash'], 'only breath was handed back');
   emit(Events.LAYOUT_PARAM, { key: 'audioSwell', value: 1, reset: true }); // reset of a dial nobody owned
-  assert.deepEqual(g.trio.conductor.owned(0), ['render.squash']);
+  assert.deepEqual(g.trio.conductor.owned(0), ['param.squash', 'render.squash']);
   emit(Events.LAYOUT_PARAM, { key: 'count', value: 40, reset: true }); // not a conducting dial: no effect
-  assert.deepEqual(g.trio.conductor.owned(0), ['render.squash']);
+  assert.deepEqual(g.trio.conductor.owned(0), ['param.squash', 'render.squash']);
   g.done();
 });
 ok('a locked marks dial stays owned through a reset (the lock owns it, not the touch)', () => {

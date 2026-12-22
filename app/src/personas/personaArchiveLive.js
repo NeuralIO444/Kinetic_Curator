@@ -30,7 +30,16 @@ import {
   semanticEnabled,
 } from '../curator/megamindEmbed.mjs';
 import { ensureEmbedDriver, getEmbedView, sha256Hex } from '../curator/megamindEmbedLive.js';
-import { ARCHIVE_FILES, archiveQueryText, buildArchiveCorpus, chunkEmbedText, entriesForRoom, entryForMove, retrieveByTags, retrieveSnippets } from './personaArchive.mjs';
+import {
+  ARCHIVE_SHELVES,
+  archiveQueryText,
+  buildArchiveCorpus,
+  chunkEmbedText,
+  entriesForRoom,
+  entryForMove,
+  retrieveByTags,
+  retrieveSnippets,
+} from './personaArchive.mjs';
 import { personaIds } from './registry.mjs';
 
 // The shelves, bundled: Vite rewrites this call at build time into the .md files' raw text. It rewrites the call and
@@ -53,7 +62,7 @@ export function bundledArchiveFiles() {
     if (m) byKey.set(`${m[1]}/${m[2]}`, { persona: m[1], file: m[2], text: String(text ?? '') });
   }
   const out = [];
-  for (const id of personaIds()) for (const file of ARCHIVE_FILES) if (byKey.has(`${id}/${file}`)) out.push(byKey.get(`${id}/${file}`));
+  for (const id of personaIds()) for (const file of ARCHIVE_SHELVES) if (byKey.has(`${id}/${file}`)) out.push(byKey.get(`${id}/${file}`));
   return out;
 }
 
@@ -170,10 +179,10 @@ export function createArchiveRetriever({
    * slot they are ranked by meaning; with none, or when an embed fails, they are found by tag. [] when nothing
    * fits the room or the window. Never throws.
    */
-  const snippetsFor = async (persona, context) => {
+  const snippetsFor = async (persona, context, turn = null) => {
     try {
       const near = await nearestFor(persona, context);
-      return near.length ? near : retrieveByTags({ chunks, persona, context });
+      return near.length ? near : retrieveByTags({ chunks, persona, context, turn });
     } catch {
       return [];
     }
@@ -213,7 +222,7 @@ export function createArchiveRetriever({
     /** The entry behind one move, by the systems it touches ({ cite, title } or null). Never throws, never asks a model. */
     entryForMove: (persona, tags) => entryForMove(chunks, persona, Array.isArray(tags) ? tags : []),
     /** The entries that fit this room, best first, limited to the given systems. Never asks a model. */
-    entriesForRoom: (persona, context, tags) => entriesForRoom(chunks, persona, context, tags),
+    entriesForRoom: (persona, context, tags, turn) => entriesForRoom(chunks, persona, context, tags, turn),
     /** The corpus as built (chunks + shelf problems) — the dev surface and the staging probe read it. */
     state: () => ({ problems: corpus.problems, chunks: chunks.length, indexedModel }),
   };

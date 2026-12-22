@@ -77,11 +77,16 @@ const hasTarget = (t) => typeof t === 'string' && Object.prototype.hasOwnPropert
 const isOwnable = (t) =>
   hasTarget(t) ||
   (typeof t === 'string' &&
-    (Object.keys(SPECTRUM_PARAMS).some((k) => t === `spectrum.${k}`) || STAGE_CONTROLS.some((c) => t === paramTarget(c.key))));
+    (Object.keys(SPECTRUM_PARAMS).some((k) => t === `spectrum.${k}`) ||
+      STAGE_CONTROLS.some((c) => t === paramTarget(c.key))));
 /** #2092 — every target the artist's hand can own: the route targets plus the spectrum-marks dials (sorted). The DEV
  * view shows how many of these the artist holds. Data only. */
 export const ownableTargets = () =>
-  [...Object.keys(ROUTE_TARGETS), ...Object.keys(SPECTRUM_PARAMS).map(spectrumTarget), ...STAGE_CONTROLS.map((c) => paramTarget(c.key))].sort();
+  [
+    ...Object.keys(ROUTE_TARGETS),
+    ...Object.keys(SPECTRUM_PARAMS).map(spectrumTarget),
+    ...STAGE_CONTROLS.map((c) => paramTarget(c.key)),
+  ].sort();
 const hasInput = (i) => typeof i === 'string' && ROUTE_INPUTS.includes(i);
 // out of range is malformed, not clamped: an untrusted reply that says 90 has told us something is wrong
 const depthIn = (target, d) => {

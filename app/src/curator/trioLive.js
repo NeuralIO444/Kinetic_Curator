@@ -40,6 +40,7 @@ import {
   STAGE_CONTROLS,
   alongWay,
   asksAt,
+  entriesWithMove,
   nextStageMove,
   paramTarget,
   pickEntry,
@@ -134,7 +135,7 @@ const notify = () => {
  * @param getWhy      (tags) => { cite, title } | null   the entry of his library behind a move on these systems
  * @param getParams   () => { params, locked } | null   the active layer's layout parameters and the artist's locks (step 5)
  * @param setParam    (key, value) => void   a programmatic layout write, like setMarkParam
- * @param getEntries  (context) => [{ cite, title, tags }]   his library's entries for this room, best first
+ * @param getEntries  (context, { seed, bar }) => [{ cite, title, tags }]   his library's entries for this room, best first
  * @param getSeed     () => number   the document seed
  * @param every       (fn, ms) => cancel   the glide's timer; absent = a move lands whole, at once
  * @returns { showBlock(), conductor, undoLast(), stop() }
@@ -163,6 +164,7 @@ export function startTrio({
   const gate = createRoomGate(); // the Director's word: how big a move may be, and when to rest
   let glide = null; // the move easing in now: { pairs, cancel }
   const homes = new Map(); // key -> { home, mine }: where the artist left a stage control he has moved, and where he put it
+  let lastStage = null; // the stage control he moved last
   let room = null; // the Director's last word, for what his library hears
   let last = null; // his last landed move, for the one-tap undo: { op, delta, why, bar }
   const flatness = createFlatness();
@@ -514,23 +516,30 @@ export function startTrio({
     try {
       tier = getTier();
       seed = Number(getSeed && getSeed()) >>> 0;
-      entries = getEntries({
-        layers: { content: 1 },
-        palette: 'any',
-        intensity: gate.intensity(),
-        room: { davis: room?.davis ?? null },
-        show: showBlock(),
-      });
+      entries = getEntries(
+        {
+          layers: { content: 1 },
+          palette: 'any',
+          intensity: gate.intensity(),
+          room: { davis: room?.davis ?? null },
+          show: showBlock(),
+        },
+        { seed, bar: now },
+      );
     } catch {
       return;
     }
-    const why = pickEntry(entries, seed, now);
+    const open = (key) => !s.locked[key] && !conductor.isOwned(paramTarget(key), now);
+    // never the same control twice running, unless it is the only one he may touch
+    const fresh = (key) => key !== lastStage && open(key);
+    const free = entriesWithMove(entries, fresh).length ? fresh : open;
+    const why = pickEntry(entriesWithMove(entries, free), seed, now);
     if (!why) return;
     const op = nextStageMove({
       tags: why.tags,
       params: s.params,
       homes: new Map([...homes].map(([k, h]) => [k, h.home])),
-      free: (key) => !s.locked[key] && !conductor.isOwned(paramTarget(key), now),
+      free,
       seed,
       bar: now,
     });
@@ -562,6 +571,7 @@ export function startTrio({
     if (value === home) homes.delete(key);
     else homes.set(key, { home, mine: value });
     last = { op, delta, why: p.why ?? whyFor(op), bar: landBar };
+    lastStage = key;
     const way = wayTo(c, before, value);
     startGlide({
       targets: opTargets(op),
@@ -834,6 +844,7 @@ export function startTrio({
       conductor.reset();
       mineMarks.clear();
       homes.clear();
+      lastStage = null;
       fromLoad = true;
       publish();
     }),
@@ -940,6 +951,7 @@ export function startTrio({
       pending = null;
       mineMarks.clear();
       homes.clear();
+      lastStage = null;
       conductor.reset();
       fromLoad = false;
       view = null;
