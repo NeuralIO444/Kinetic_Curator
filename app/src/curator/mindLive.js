@@ -81,7 +81,7 @@ const requestOf = (d) => ({
  * @param isReplaying () => boolean: a take is playing back (the personas are muted)
  * @param presence    optional { beforeBar(bar), contextFor(persona) => { tier, zodiac? }, shape(decision, context) => decision }
  *                    (#1464 Mind 3). Absent = no personality layer.
- * @param archive     optional { snippetsFor(persona, context) => Promise<[{ cite, text }]> } (#2384 Persona Archive):
+ * @param archive     optional { snippetsFor(persona, context, { seed, bar }) => Promise<[{ cite, text }]> } (#2384 Persona Archive):
  *                    cited snippets from the persona's own shelf, attached to the MODEL-bound context only — the
  *                    thinker and the rules keep the untouched context, and an empty snippet list hands the model
  *                    the identical object, so the no-model instrument is byte-identical. Absent = no Archive.
@@ -140,7 +140,7 @@ export function startMind({
         let ctx = context;
         if (archive && typeof archive.snippetsFor === 'function') {
           try {
-            ctx = withArchiveSnippets(context, await archive.snippetsFor(persona, context));
+            ctx = withArchiveSnippets(context, await archive.snippetsFor(persona, context, { seed: meta.seed, bar: meta.bar }));
           } catch {
             ctx = context;
           }

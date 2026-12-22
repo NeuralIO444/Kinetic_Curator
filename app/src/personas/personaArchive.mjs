@@ -23,6 +23,11 @@ import { nearestNeighbours } from '../curator/megamindEmbed.mjs';
 /** The five shelves every persona carries, in dossier order (spec §4b + the issue's file list). */
 export const ARCHIVE_FILES = Object.freeze(['backstory', 'brief', 'inspiration', 'canon', 'rulings']);
 
+/** Shelves a persona may also carry once its library has grown (persona plan, step 3). Never required. */
+export const ARCHIVE_EXTRA_FILES = Object.freeze(['works', 'methods', 'taste']);
+/** Every shelf name, in reading order. */
+export const ARCHIVE_SHELVES = Object.freeze([...ARCHIVE_FILES, ...ARCHIVE_EXTRA_FILES]);
+
 /** Mind's context window (spec §3): the whole ask — base context plus snippets — must fit inside it. */
 export const MIND_TOKEN_WINDOW = 4096;
 /**
@@ -53,6 +58,7 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 // ── parsing: a shelf file becomes provenance + cited chunks ──────────────────────────────────────
 
 const TAGS_LINE = /^tags:\s*(.*)$/i;
+const SOURCE_LINE = /^source:\s*(.+)$/i;
 const FRONT_KEY = /^([a-z][a-z0-9-]*):\s*(.*)$/;
 
 /**
@@ -85,9 +91,11 @@ export function truncateSnippet(text, max = ARCHIVE_SNIPPET_MAX_CHARS) {
  * - provenance is the front matter's { source, checked } — null when either is missing (the
  *   selfcheck fails the shelf on that: a backstory without sources is not an Archive entry);
  * - unsigned is the brief's status: true when the file carries the UNSIGNED marker;
- * - chunks are the body's `## ` sections, each { section, text, tags, cut, stray } with text snippet-truncated
+ * - chunks are the body's `## ` sections, each { section, text, tags, source, cut, stray } with text snippet-truncated
  *   (cut says whether it was). A section's first line may be `tags: a, b`: it is the entry's address,
  *   never its words, so it leaves the text. A tags line anywhere else is stray, and a shelf problem.
+ *   A `source: …` line right under the tags says where the entry comes from; it leaves the text too, and
+ *   a grown shelf (ARCHIVE_EXTRA_FILES) needs one on every entry.
  *   The `# ` title line and the UNSIGNED banner are not chunks — they are the file's frame, not
  *   its content. A body with no `## ` section yields one chunk under the title.
  */
@@ -108,8 +116,11 @@ export function parseArchiveFile(persona, file, text) {
     const m = first >= 0 ? TAGS_LINE.exec(buf[first].trim()) : null;
     const tags = m ? [...new Set(m[1].split(',').map((t) => t.trim().toLowerCase()).filter(Boolean))] : [];
     const stray = buf.some((l, i) => i !== first && TAGS_LINE.test(l.trim()));
-    const t = truncateSnippet((m ? buf.slice(first + 1) : buf).join('\n'));
-    if (t) chunks.push({ section, text: t, tags, cut: t.endsWith('…'), stray });
+    let words = m ? buf.slice(first + 1) : buf;
+    const from = m && words.length ? SOURCE_LINE.exec(words[0].trim()) : null;
+    if (from) words = words.slice(1);
+    const t = truncateSnippet(words.join('\n'));
+    if (t) chunks.push({ section, text: t, tags, source: from ? from[1].trim() : null, cut: t.endsWith('…'), stray });
   };
   for (const line of body.split('\n')) {
     if (line.startsWith('# ')) {
@@ -172,6 +183,7 @@ export function buildArchiveCorpus(files, personaIds) {
     parsed.chunks.forEach((c, i) => {
       for (const t of c.tags) if (!ARCHIVE_TAGS.includes(t)) problems.push(`${key}: '${c.section}' has an unknown tag '${t}'`);
       if (c.stray) problems.push(`${key}: '${c.section}' has a tags line that is not its first line`);
+      if (ARCHIVE_EXTRA_FILES.includes(f.file) && !(c.tags.length && c.source)) problems.push(`${key}: '${c.section}' needs tags and a source`);
       if (c.tags.length && c.cut) problems.push(`${key}: '${c.section}' is tagged but longer than one snippet; split it`);
       chunks.push({
         id: `${key}#${i}`,
@@ -259,11 +271,24 @@ export function contextTags(persona, context) {
   return out;
 }
 
+/** Bars one shake lasts: a phrase, so the notes do not change under a line of thought. */
+const TURN_BARS = 8;
+/** 0..1 from the seed, the phrase and the entry (FNV-1a); 0 with no turn. */
+function shake(turn, id) {
+  if (!isObj(turn) || !Number.isFinite(turn.bar)) return 0;
+  let h = 0x811c9dc5;
+  for (const ch of `${turn.seed ?? 0}|${Math.floor(turn.bar / TURN_BARS)}|${id}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+}
+
 /**
  * The persona's own tagged entries that speak to this room, best first: how many of its tags this bar is about,
- * then how much of the entry fits the room at all (so many tags win nothing by themselves), then shelf order. An entry that shares nothing is left out, never padded in.
+ * then how much of the entry fits the room at all (so many tags win nothing by themselves), then shelf order. With a
+ * `turn` ({ seed, bar }) the second step is shaken once a phrase, so a long library is read around instead of the same
+ * few entries every bar; the same seed and bar always shake it the same way. An entry that shares nothing is left out, never padded in.
  */
-export function pickByTags(chunks, persona, context) {
+export function pickByTags(chunks, persona, context, turn = null) {
   const want = contextTags(persona, context);
   const hits = [];
   (Array.isArray(chunks) ? chunks : []).forEach((chunk, i) => {
@@ -271,14 +296,14 @@ export function pickByTags(chunks, persona, context) {
     const count = (w) => chunk.tags.filter((t) => want[t] === w).length;
     const now = count(2);
     const share = (now + count(1)) / chunk.tags.length;
-    if (share > 0) hits.push({ chunk, now, share, i });
+    if (share > 0) hits.push({ chunk, now, share: share + shake(turn, chunk.id ?? i), i });
   });
   return hits.sort((a, b) => b.now - a.now || b.share - a.share || a.i - b.i);
 }
 
 /** Retrieve without a model: the entries whose tags fit the room, inside the same budget and window. */
-export function retrieveByTags({ chunks, persona, context } = {}) {
-  return fitArchiveSnippets(pickByTags(chunks, persona, context), context);
+export function retrieveByTags({ chunks, persona, context, turn = null } = {}) {
+  return fitArchiveSnippets(pickByTags(chunks, persona, context, turn), context);
 }
 
 // ── ranking + the window: top-k of the persona's OWN shelf, fitted ───────────────────────────────

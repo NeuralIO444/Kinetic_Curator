@@ -30,7 +30,7 @@ import {
   semanticEnabled,
 } from '../curator/megamindEmbed.mjs';
 import { ensureEmbedDriver, getEmbedView, sha256Hex } from '../curator/megamindEmbedLive.js';
-import { ARCHIVE_FILES, archiveQueryText, buildArchiveCorpus, chunkEmbedText, retrieveByTags, retrieveSnippets } from './personaArchive.mjs';
+import { ARCHIVE_SHELVES, archiveQueryText, buildArchiveCorpus, chunkEmbedText, retrieveByTags, retrieveSnippets } from './personaArchive.mjs';
 import { personaIds } from './registry.mjs';
 
 // The shelves, bundled: Vite resolves this glob at build time to the .md files' raw text. The
@@ -49,7 +49,7 @@ export function bundledArchiveFiles() {
     if (m) byKey.set(`${m[1]}/${m[2]}`, { persona: m[1], file: m[2], text: String(text ?? '') });
   }
   const out = [];
-  for (const id of personaIds()) for (const file of ARCHIVE_FILES) if (byKey.has(`${id}/${file}`)) out.push(byKey.get(`${id}/${file}`));
+  for (const id of personaIds()) for (const file of ARCHIVE_SHELVES) if (byKey.has(`${id}/${file}`)) out.push(byKey.get(`${id}/${file}`));
   return out;
 }
 
@@ -162,10 +162,10 @@ export function createArchiveRetriever({
    * slot they are ranked by meaning; with none, or when an embed fails, they are found by tag. [] when nothing
    * fits the room or the window. Never throws.
    */
-  const snippetsFor = async (persona, context) => {
+  const snippetsFor = async (persona, context, turn = null) => {
     try {
       const near = await nearestFor(persona, context);
-      return near.length ? near : retrieveByTags({ chunks, persona, context });
+      return near.length ? near : retrieveByTags({ chunks, persona, context, turn });
     } catch {
       return [];
     }
