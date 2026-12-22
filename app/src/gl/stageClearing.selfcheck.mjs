@@ -85,6 +85,15 @@ ok('A4 who stays is held while things move, and a body that leaves is replaced',
   clear(moved, 0, apply); // a new cut chooses again
   assert.deepEqual(lit(clear(stage(), 1, apply)), first);
 });
+ok('A4b a take joined halfway keeps the marks it was recorded with', () => {
+  const live = createStageClearing();
+  clear(stage(), 1, live);
+  const moved = stage().map((it, i) => ({ ...it, x: 1 + ((it.x + i * 31) % 990), scaleX: 0.2 + ((i * 7) % 10) * 0.1 }));
+  const kept = live.held();
+  const drawn = clear(moved, 1, live);
+  assert.notDeepEqual(lit(clear(moved, 1)), lit(drawn), 'chosen afresh it would be another five');
+  assert.deepEqual(createStageClearing()(structuredClone(moved), { ...at, amount: 1, kept }), drawn);
+});
 ok('A5 a figure of many parts stays or goes whole, and grows about itself', () => {
   const parts = [0, 1, 2].map((p) =>
     mark(500, { key: `big#${p}`, x: 500 + p * 20, y: 350, scaleX: p ? 0.5 : 1.3, scaleY: p ? 0.5 : 1.3 }),

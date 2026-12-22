@@ -98,8 +98,8 @@ export function startLoisCut({
     if (view) publish({ ...view, undoable: false });
   };
   /** The artist took the stage: the marks come back now, and he stays off it for a while. */
-  const handsOff = () => {
-    if (!cut || isReplaying()) return;
+  const handsOff = (_, meta) => {
+    if (!cut || isReplaying() || meta?.cause === 'lean') return; // the lean is the room's own hand, not the artist's
     quietUntil = bar + CUT_HANDS_OFF_BARS;
     comeBack();
   };
@@ -157,6 +157,12 @@ export function startLoisCut({
     on(Events.LAYOUT_PRESET, handsOff),
     on(Events.LAYOUT_CURATE, handsOff),
     on(Events.DICE_CAST, handsOff),
+    on(Events.MODE_LOAD, handsOff),
+    on(Events.MODE_REROLL, handsOff),
+    on(Events.LAYOUT_VARY, handsOff),
+    on(Events.DAVIS_FAVORITE, (p, meta) => {
+      if (p?.action === 'recall' || p?.action === 'morph') handsOff(p, meta);
+    }),
     on(Events.PERSONA_UNDO, () => {
       if (lastMover() === 'lois') handsOff();
     }),

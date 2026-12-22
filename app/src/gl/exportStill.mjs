@@ -55,6 +55,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSceneContract, warnUnsupportedMaterials } from './sceneContract.js';
+import { createStageClearing } from './stageClearing.mjs';
 import { resolveLayers, whenSwarmWasmReady, exportOverlay } from '../../../studio/render.mjs';
 import { getRenderCaps } from '../data/quality.js';
 import { renderExportViaGL, closeGlDriver } from './parity/glDriver.mjs';
@@ -200,6 +201,13 @@ export async function renderExport({
   // #2616 — the contract gets the export's overlay (stage births, banked constructs too), as the live loop's
   // stagePool: a stage-born creature expands into its figure in a still, not its flat body tile.
   const contract = buildSceneContract({ doc: { ...d, customAssets: exportOverlay(d) }, resolvedLayers, caps });
+  // the CLEAR dial is part of the document; LOIS's cut is not, so an export never shows it
+  createStageClearing()(contract.instances, {
+    amount: d.layoutParams?.clearing,
+    layers: contract.layers,
+    w: contract.canvas.w,
+    h: contract.canvas.h,
+  });
   warnUnsupportedMaterials(resolvedLayers);
   // Background: explicit flag wins, else the project's palette bg (same rule
   // as the parity candidate and accumStill).

@@ -169,10 +169,34 @@ ok('B3 a take, a loaded project, a restarted clock and stopping never leave the 
   during((r) => r.reset(1));
   during((r) => r.done());
 });
+ok('B3b another layout, a favorite or a variation brings the marks back; the lean and filing a favorite do not', () => {
+  const after = (event, payload, opts) => {
+    const r = rig();
+    r.to(25);
+    const was = r.st.clear;
+    assert.ok(was > 0);
+    emit(event, payload, opts);
+    r.finish();
+    const now = r.st.clear;
+    r.done();
+    return now === 0 ? 'back' : now === was ? 'stays' : now;
+  };
+  for (const e of [Events.MODE_LOAD, Events.MODE_REROLL, Events.LAYOUT_VARY, Events.LAYOUT_PARAM])
+    assert.equal(after(e, {}), 'back', e);
+  for (const action of ['recall', 'morph']) assert.equal(after(Events.DAVIS_FAVORITE, { action }), 'back', action);
+  assert.equal(after(Events.DAVIS_FAVORITE, { action: 'add' }), 'stays');
+  assert.equal(after(Events.LAYOUT_PARAM, { key: 'accumulationWetness' }, { cause: 'lean' }), 'stays');
+});
 ok('B4 the undo takes back the newer of the two personas’ moves', () => {
-  noteLastMove('davis', 40);
   noteLastMove('lois', 24);
+  noteLastMove('davis', 40);
   assert.equal(lastMover(), 'davis');
+  noteLastMove('lois', 24); // said again: no newer for it
+  assert.equal(lastMover(), 'davis');
+  noteLastMove('davis', 200);
+  noteLastMove('lois', null);
+  noteLastMove('lois', 8); // REC started the bars over: a low bar can be the newer move
+  assert.equal(lastMover(), 'lois');
   noteLastMove('lois', 56);
   assert.equal(lastMover(), 'lois');
   noteLastMove('lois', null);
@@ -212,6 +236,9 @@ ok('C2 a take carries it per frame, and a take without it plays without it', () 
   assert.ok(loop.includes('...(stageClear !== 0 ? { stageClear } : {})'));
   const play = readFileSync(new URL('../gl/playback.mjs', import.meta.url), 'utf8');
   assert.ok(play.includes('out.stageClear = rec.stageClear ?? 0;'));
+  assert.ok(play.includes('out.stageKept = rec.stageKept ?? [];'));
+  assert.ok(loop.includes('if (s.batchPaused) stageClear = 0;'), 'a batch edition is never cut');
+  assert.match(loop, /function sceneSignature[\s\S]*?s\.stageClear,/, 'a paused stage shows the undo');
   assert.equal(overlayScene({ stageClear: 0.5 }).stageClear, 0.5, 'live: untouched');
 });
 console.log(`loisCutLive.selfcheck: ${n} checks passed`);

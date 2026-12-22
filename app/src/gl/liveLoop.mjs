@@ -810,6 +810,13 @@ export function createLiveLoop(
       }
     }
 
+    // CLEAR has no default: a document without it is at 0, and gets there with the same weight.
+    if (riding && s.motionSmoothing !== false && typeof rawParams.clearing !== 'number') {
+      const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
+      const left = dialWeight.step('clearing', 0, dtSec * pace);
+      if (left > 0) layoutParams.clearing = left;
+    }
+
     // Size is weight: the big marks ride the same dial slower. Absent once both have settled.
     let crookedLate = s.crookedLate; // a played take's own
     const drawnCrooked = Number(layoutParams.crooked) || 0;
@@ -832,6 +839,8 @@ export function createLiveLoop(
     if (riding) stageClear = dialWeight.step('stageClear', clearNow, dtSec, CLEAR_FOLLOW, -1);
     else if (s.markLaw === undefined) stageClear = dialWeight.still('stageClear', clearNow, -1);
     else if (s.running !== false) dialWeight.hold('stageClear', clearNow);
+    if (s.batchPaused) stageClear = 0; // a batch edition is the scene as it was rolled, never LOIS's phrase
+    const stageKept = s.stageKept ?? clearStage.held(); // a played take's own
 
     // Spine C (#389): Advance life clock and audio ballistics on the GL loop clock
     loopLifeT += dtSec;
@@ -1279,6 +1288,7 @@ export function createLiveLoop(
       ...culture, // Beat clock BC6 (#2818): the dish's frame stamp; gate off or an older law adds no key
       ...(worldNow ? { world: worldNow } : {}),
       ...(stageClear !== 0 ? { stageClear } : {}), // LOIS's cut, as it was drawn: recorded, so a take replays it; the resolver ignores it
+      ...(stageKept.length ? { stageKept } : {}), // and the marks that stay, so a take joined halfway keeps the same ones
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
       ...(dishFieldStamp
         ? {
@@ -1729,7 +1739,13 @@ export function createLiveLoop(
       (Number(layoutParams.clearing) || 0) > stageClear && layoutParams.clearing > 0
         ? layoutParams.clearing
         : stageClear;
-    clearStage(contract.instances, { amount: clearing, layers: contract.layers, w: canvasW, h: canvasH });
+    clearStage(contract.instances, {
+      amount: clearing,
+      layers: contract.layers,
+      w: canvasW,
+      h: canvasH,
+      kept: s.stageKept,
+    });
 
     // Apply viewport (zoom/pan) + breath transforms to instance coordinates
     // so the GL frame matches what the live canvas shows — this is the
@@ -2144,6 +2160,7 @@ export function createLiveLoop(
       s.assetKineme,
       s.colorMode,
       s.film, // #2794 — toggling FILM while paused re-presents on the new render law
+      s.stageClear, // LOIS's cut: an undo while paused brings the marks back on screen
       s.dither, // #2795 — toggling DITHER while paused re-presents on the new dither
       s.quality,
       s.perfTier1,

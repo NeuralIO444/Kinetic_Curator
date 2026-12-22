@@ -58,7 +58,9 @@ export function chooseKept(bodies, w, h, held = []) {
  */
 export function createStageClearing() {
   let held = [];
-  return function apply(instances, { amount, layers, w, h }) {
+  /** `kept`: the ids a played take held at this frame, so a take joined halfway keeps the marks it was recorded with. */
+  function apply(instances, { amount, layers, w, h, kept }) {
+    if (Array.isArray(kept)) held = kept;
     const a = amount == null ? 0 : near(Number(amount));
     if (a === 0 || !instances?.length) {
       held = [];
@@ -98,5 +100,8 @@ export function createStageClearing() {
       it.scaleY *= b.k;
     }
     return instances;
-  };
+  }
+  /** Who stays as this frame begins, for the take. */
+  apply.held = () => held;
+  return apply;
 }

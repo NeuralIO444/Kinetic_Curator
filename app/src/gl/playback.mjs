@@ -245,6 +245,7 @@ export function overlayScene(state) {
   // stamp, else none — a take never plays under the live stage's leftover world.
   out.world = rec.world !== undefined ? rec.world : active.world;
   out.stageClear = rec.stageClear ?? 0; // persona plan step 6: the take's own cut, never the live stage's
+  out.stageKept = rec.stageKept ?? []; // and who stayed
   out.film = active.film; // #2794 — a take plays under its own render law, absent stamp = off
   out.dither = active.dither; // #2795 — a take plays under its own dither, absent stamp = 'bayer'
   if (active.routes) out.audioRoutes = routesAt(active.routes, active.index); // the take's routes, not today's
