@@ -82,7 +82,7 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   assert.equal(canonStyle('nope'), null);
   // a style with no Look group or voice family is still a whole record (its members are honestly empty or paired)
   const techno = canonStyle('techno');
-  assert.deepEqual(techno.looks, ['rail-yard', 'readout', 'circuit', 'scan-sweep', 'slit-scan']); // #2107: techno has its four looks; #2252: + SLIT SCAN
+  assert.deepEqual(techno.looks, ['rail-yard', 'readout', 'circuit', 'scan-sweep', 'slit-scan', 'lodestone']); // + LODESTONE · #2107: techno has its four looks; #2252: + SLIT SCAN
   assert.equal(techno.chapter, null);
   assert.ok(techno.voices.includes('dark-glass'), 'techno finds the flagship that pairs with it');
 }
@@ -130,7 +130,7 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
 
 // ── 3. the dealt catalogues are byte-identical to before the Canon (hashes taken on main @ 6d37f9b) ────────────
 {
-  assert.equal(COMPOSITION_PRESETS.length, 84); // #2107: + 12 looks, inserted before the Riso field Look · #2771: + NEO BRUTALISM (the overprint Look), appended at the rack tail before the Riso field Look
+  assert.equal(COMPOSITION_PRESETS.length, 90); // + 6 HYPE Looks, in the tail before the Riso field Look · #2107: + 12 looks, inserted before the Riso field Look · #2771: + NEO BRUTALISM (the overprint Look), appended at the rack tail before the Riso field Look
   // #2252: + SLIT SCAN, inserted in the techno run (inside the post-#2107 block) —
   // the 70-look reconstruction below (first 69 + the Riso field Look) is untouched.
   // #1838 re-pin: the hash moved exactly one field — dusk-flock gained `trailFresh: 0.6`
@@ -152,7 +152,7 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   // record changed, order preserved, and the 70-look reconstruction above is untouched.
   assert.equal(
     sha(COMPOSITION_PRESETS),
-    'df302fca5bd2cd26',
+    'dc045094aedfdbae', // + 6 HYPE Looks at the tail: removing them reproduces 'df302fca5bd2cd26' exactly
     '#2107: + 12 looks (techno, pixel, organic); #2252: + SLIT SCAN; #2771: + NEO BRUTALISM',
   );
   const groupsBefore2107 = PRESET_GROUPS.filter((g) => !['techno', 'pixel', 'organic'].includes(g.id));
@@ -166,7 +166,7 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   assert.equal(sha(VOICE_DECK), '598906ab25e64b27', '#2107: + 19 family voices appended');
   assert.equal(
     sha(CHAPTERS.map((c) => [c.id, chapterDeck(c)])),
-    '5cd0c0f7f220535f', // #2107 re-pin: the Now deck gains the 12 looks and 19 voices; no other chapter moves · #2150 re-pin: chapter decks differ by exactly the glyph membership (swiss −36, grunge −3, now −47) · #2252 re-pin: the Now deck gains SLIT SCAN only — verified per-chapter in chapters.selfcheck (only `now` moves, 82→83 looks; voices/assets unchanged everywhere) · #2771 re-pin: NEO BRUTALISM joins its own chapter and Now — verified per-chapter in chapters.selfcheck (only `bauhaus` 4→5 and `now` 83→84 looks move; voices/assets unchanged everywhere)
+    '412e55bec8ce6cb3', // + 6 HYPE Looks (bauhaus gains one, now all six): removing them reproduces '5cd0c0f7f220535f' exactly · #2107 re-pin: the Now deck gains the 12 looks and 19 voices; no other chapter moves · #2150 re-pin: chapter decks differ by exactly the glyph membership (swiss −36, grunge −3, now −47) · #2252 re-pin: the Now deck gains SLIT SCAN only — verified per-chapter in chapters.selfcheck (only `now` moves, 82→83 looks; voices/assets unchanged everywhere) · #2771 re-pin: NEO BRUTALISM joins its own chapter and Now — verified per-chapter in chapters.selfcheck (only `bauhaus` 4→5 and `now` 83→84 looks move; voices/assets unchanged everywhere)
     'every chapter deck is byte-identical',
   );
   assert.equal(sha(STYLES), '4f28f882a61c232f');

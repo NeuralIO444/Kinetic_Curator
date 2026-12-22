@@ -11,7 +11,7 @@ import { PanelHeader } from '../components/PanelHeader.jsx';
 import { MixBar } from './layout/MixBar.jsx';
 import { CompositionTiles } from './layout/CompositionTiles.jsx';
 import { MotionShelf } from './layout/MotionShelf.jsx';
-import { AttractorRow } from './layout/ShiftRows.jsx'; // #1204 — PULL, the dice's shift function
+import { AttractorRow, PolesRow } from './layout/ShiftRows.jsx'; // #1204 — PULL and POLES, the dice's shift function
 import { useLongPress } from '../hooks/useLongPress.js';
 import { ShapesShelf } from './layout/ShapesShelf.jsx';
 import { VoicesShelf } from './layout/VoicesShelf.jsx';
@@ -93,6 +93,7 @@ export function BuildPanel() {
             {/* #1204 — PULL: the dice's shift function, opened by long-pressing
             ROLL. Rides at the top of the body, under its host. */}
             {pullOpen && <AttractorRow layoutParams={layoutParams} />}
+            {pullOpen && <PolesRow layoutParams={layoutParams} />}
             {/* ① LAYOUT — structure first: tiles, size/shape sliders, symmetry, bleed/mirror/overlap */}
             <BuildSection num="1" title="Layout">
               <CompositionTiles

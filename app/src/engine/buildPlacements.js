@@ -17,11 +17,13 @@
 // exactly as before. Selfchecks and studio/render.mjs take that path.
 
 import { computeGeometrySoA, applyAttributes, geometrySignature } from './placement.js';
-import { makeHeroInfo } from './kernel/field/attractors.js';
+import { makeHeroInfo, applyHeroes } from './kernel/field/attractors.js';
+import { dealPoles, applyPoles } from './kernel/field/poleField.js';
 import { applyKinemeDrivers, applyRhythm, applyTransport, isFamilyAnchored } from './kineme.js';
 import { applySurge } from './surge.js'; // #1576 P3 — SURGE (its own module: the kill-criterion split line)
 import { applyParallaxDrift } from './parallaxDrift.js'; // #1576 P3 — parallax drift (surge's sibling, independently removable)
 import { assignColor, resolveStrategy, applyLean, ACCENT_OFFSET } from './kernel/color/index.js';
+import { dealColorField, colorFieldPull } from './kernel/color/colorField.js';
 import { hexToRgb255, rgb255ToHex } from './colorHex.mjs'; // #2018 — the plate ink rule measures distance in the palette's own RGB
 import { fillDishPoints } from './kernel/dish.js';
 import { applyCultureScale, applyCultureLife } from './dishLifeCouple.mjs'; // #1923 Phase 2 — the culture coupling's scale fold
@@ -533,6 +535,12 @@ export function buildPlacements({
   };
 
   const strategy = resolveStrategy(layoutParams, preset);
+  // The colour field: null for every other strategy, so their deals are untouched. `fieldAt` reads it under one mark.
+  const colorField =
+    strategy === 'colorfield'
+      ? dealColorField({ seed, swatches: palette?.swatches, w: canvasW, h: canvasH, seedOffsets })
+      : null;
+  const fieldAt = colorField ? (x, y) => colorFieldPull(colorField, x, y, canvasW, canvasH) : () => undefined;
   // #2416 — the Look's slot↔tag bindings against this pool; null (every Look but those that declare them) = untouched.
   const colorTargets = resolveColorTargets(preset, activeAssets, palette?.swatches?.length || 0);
 
@@ -548,7 +556,12 @@ export function buildPlacements({
   // MOTION control; the panel work lands separately). makeHeroInfo is the
   // off-state no-op: 0 heroes -> null -> applyAttributes untouched.
   const heroInfo = makeHeroInfo(seed, countInt, layoutParams.heroes ?? 0, seedOffsets);
-  applyAttributes(soa, { scale, rotate: layoutParams.rotate, alpha, heroes: heroInfo });
+  // POLES turn every mark to line up with a few seeded magnets, in place of the ROTATE range. Heroes come after, so
+  // they still break from the field. No poles: one call, exactly as before.
+  const poles = dealPoles({ seed, count: layoutParams.poles ?? 0, w: canvasW, h: canvasH, seedOffsets });
+  const heroesLast = poles.length > 0;
+  applyAttributes(soa, { scale, rotate: layoutParams.rotate, alpha, heroes: heroesLast ? null : heroInfo });
+  if (heroesLast) applyHeroes(applyPoles(soa, poles), heroInfo);
   // Spine E: float count fades the spawning/dying point's alpha
   if (countFrac > 0.001 && soa.n > 0) {
     soa.alpha[soa.n - 1] *= countFrac;
@@ -610,7 +623,8 @@ export function buildPlacements({
       const index = soa.index[k];
       const asset = pickWeightedIndexStable(markAssets, weights, totalWeight, seed, index, seedOffsets);
       // K5 (#64): colour comes from the kernel's colour channel only.
-      let dealt = assignColor({ seed, index, t: soa.t[k], seedOffsets }, palette, strategy);
+      const field = fieldAt(soa.x[k], soa.y[k]);
+      let dealt = assignColor({ seed, index, t: soa.t[k], seedOffsets, field }, palette, strategy);
       if (colorTargets) dealt = targetColor(colorTargets, asset.id, palette.swatches, dealt);
       const { color, accent, slot } = dealt;
       assetIds[k] = asset.id;
@@ -1221,7 +1235,7 @@ export function buildPlacements({
   // pool may keep: the hero items are never pooled, so the pool stays indexed by SoA slot.
   const pooled = mapped;
   const heroItems = castRec
-    ? castHeroItems(castRec, activeAssets, { seed, seedOffsets, palette, strategy, colorTargets, alpha })
+    ? castHeroItems(castRec, activeAssets, { seed, seedOffsets, palette, strategy, colorTargets, alpha, fieldAt })
     : null;
   if (heroItems && heroItems.length) mapped = [...mapped, ...heroItems];
 
@@ -1491,7 +1505,7 @@ function markPoolOf(activeAssets, cache) {
  * keeps the marks out. `castSlot` marks a hero for the mirror (heroes never copy) and C4's no-double-scale rule;
  * `castLead` rides the lead only.
  */
-function castHeroItems(castRec, activeAssets, { seed, seedOffsets, palette, strategy, alpha, colorTargets }) {
+function castHeroItems(castRec, activeAssets, { seed, seedOffsets, palette, strategy, alpha, colorTargets, fieldAt }) {
   const inPool = new Set(activeAssets.map((a) => a.id));
   const heroAlpha = Array.isArray(alpha) ? alpha[1] : alpha;
   const items = [];
@@ -1499,7 +1513,7 @@ function castHeroItems(castRec, activeAssets, { seed, seedOffsets, palette, stra
     if (h.kind === 'type' || !inPool.has(h.assetId)) continue;
     const slotN = Number(h.slot.slice(1));
     const index = CAST_HERO_INDEX_BASE + slotN;
-    const dealt = assignColor({ seed, index, t: 0.5, seedOffsets }, palette, strategy);
+    const dealt = assignColor({ seed, index, t: 0.5, seedOffsets, field: fieldAt(h.x, h.y) }, palette, strategy);
     const { color, accent } = colorTargets ? targetColor(colorTargets, h.assetId, palette.swatches, dealt) : dealt;
     items.push({
       x: h.x,
