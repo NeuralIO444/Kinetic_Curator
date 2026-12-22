@@ -2,6 +2,7 @@
 // Persona plan step 5 — DAVIS moves BUILD and colour controls: his library picks, the doorway limits, he never wanders.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { useStore } from '../state/store.js';
 import { emit, on, Events } from '../composition/eventBus.js';
 import { startTrio, getTrioView } from './trioLive.js';
 import { TIER_OPS, validateRouteOp } from './mindConduct.js';
@@ -15,6 +16,7 @@ import {
   nextStageMove,
   stageControl,
   wayTo,
+  leash,
 } from './stageMoves.mjs';
 import { DEFAULT_LAYOUT_PARAMS, PARAM_SPEC } from '../data/layout-modes.js';
 import { UI_CONTROLS } from '../agentUi/uiRegistry.mjs';
@@ -88,7 +90,7 @@ ok('A4 the op is checked like any other, and only the engaged tiers may make it'
 ok('B1 the same seed, bar and stage give the same move; only free controls of the entry’s systems are picked', () => {
   const ask = (o) =>
     nextStageMove({
-      tags: ['layout'],
+      tags: ['marks'],
       params: DEFAULT_LAYOUT_PARAMS,
       homes: new Map(),
       free: () => true,
@@ -99,8 +101,8 @@ ok('B1 the same seed, bar and stage give the same move; only free controls of th
   assert.deepEqual(ask({}), ask({}));
   const seen = new Set();
   for (let bar = 9; bar < 900; bar += 16) seen.add(ask({ bar }).key);
-  assert.deepEqual([...seen].sort(), ['crooked', 'rotateSpin']);
-  for (let bar = 9; bar < 900; bar += 16) assert.equal(ask({ bar, free: (k) => k === 'rotateSpin' }).key, 'rotateSpin');
+  assert.deepEqual([...seen].sort(), ['crooked', 'squash']);
+  for (let bar = 9; bar < 900; bar += 16) assert.equal(ask({ bar, free: (k) => k === 'squash' }).key, 'squash');
   assert.equal(ask({ free: () => false }), null);
   assert.equal(ask({ tags: ['type'] }), null);
 });
@@ -213,14 +215,14 @@ ok('C2 over a long set every control stays home or within one notch of it', () =
 });
 ok('C3 a locked control is never touched, and a hand on one makes it theirs for 32 bars', () => {
   const r = rig();
-  for (const c of STAGE_CONTROLS) if (c.key !== 'crooked' && c.key !== 'rotateSpin') r.st.locked[c.key] = true;
+  for (const c of STAGE_CONTROLS) if (c.key !== 'crooked' && c.key !== 'squash') r.st.locked[c.key] = true;
   r.to(40);
   emit(Events.LAYOUT_PARAM, { key: 'crooked', value: r.st.params.crooked });
   const from = r.out.length;
   r.to(71);
   assert.ok(r.out.length > from);
-  for (const e of r.out) assert.ok(['crooked', 'rotateSpin'].includes(e.op.key));
-  for (const e of r.out.slice(from)) assert.equal(e.op.key, 'rotateSpin');
+  for (const e of r.out) assert.ok(['crooked', 'squash'].includes(e.op.key));
+  for (const e of r.out.slice(from)) assert.equal(e.op.key, 'squash');
   r.done();
 });
 ok('C4 a disengaged DAVIS, a playing take and a missing library leave the stage alone', () => {
@@ -256,13 +258,48 @@ ok('C5 one tap takes it back, and a stage that moved on (a roll, a preset) becom
   assert.ok(Math.abs(wayTo(c, rolled, q.st.params[k])) <= c.notch + 1e-9);
   q.done();
 });
+ok('C6 a model that keeps asking for more stops at his range, one notch from home', () => {
+  const c = stageControl('crooked');
+  assert.equal(leash(c, 0, 1), c.notch);
+  assert.equal(leash(c, 0.5, 1), c.max);
+  assert.equal(leash(c, 0.9, 0.5), null, 'an artist value past his range is left alone');
+  assert.equal(leash(c, 0.9, 0.9), 0.9);
+  assert.equal(leash(stageControl('hueRotate'), 0, 200), 330, 'the short way round, one notch');
+});
+ok('C7 an undo that brings his value back does not make it the artist’s home', () => {
+  const r = rig();
+  for (const c of STAGE_CONTROLS) if (c.key !== 'crooked') r.st.locked[c.key] = true;
+  r.to(12);
+  const his = r.st.params.crooked;
+  assert.ok(his > 0);
+  let b = 12;
+  while (r.st.params.crooked !== 0 && b < 200) r.to(++b);
+  assert.equal(r.st.params.crooked, 0, 'home again');
+  r.st.params = { ...r.st.params, crooked: his }; // Cmd-Z on an older edit
+  while (++b < 600) {
+    r.to(b);
+    assert.ok(r.st.params.crooked <= stageControl('crooked').notch + 1e-9);
+  }
+  r.done();
+});
+ok('C8 his write keeps the artist’s chosen voice, and an artist’s write still lets go of it', () => {
+  const { setLayoutParam } = useStore.getState();
+  useStore.setState({ activeVoiceId: 'v1' });
+  setLayoutParam('crooked', 0.2, { skipUndo: true, keepVoice: true });
+  assert.equal(useStore.getState().layoutParams.crooked, 0.2);
+  assert.equal(useStore.getState().activeVoiceId, 'v1');
+  setLayoutParam('crooked', 0.1);
+  assert.equal(useStore.getState().activeVoiceId, null);
+});
 ok('D1 the app wires it: the active layer’s parameters, its locks, and no step on the artist’s undo stack', () => {
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');
   assert.ok(app.includes("entriesForRoom('davis', context, STAGE_TAGS, turn)"));
   assert.ok(
-    app.includes('setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true })'),
+    app.includes(
+      'setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true, keepVoice: true })',
+    ),
   );
-  assert.ok(app.includes('locked: st.lockedParams'));
+  assert.ok(app.includes('return st.voiceMix ? null : { params: st.layoutParams, locked: st.lockedParams }'));
   assert.equal(asksAt(9) && asksAt(25) && !asksAt(12), true);
 });
 

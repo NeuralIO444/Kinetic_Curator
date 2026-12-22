@@ -11,6 +11,7 @@
 /**
  * Chosen by what shows and what is smooth: each one changes the picture on any layout, and none of them is part of the
  * placement signature, so easing one never rebuilds the layout (jitter, density and count do, which would stutter).
+ * Spin is left out on purpose: the angle is the clock times the rate, so changing the rate late in a set whirls every mark.
  * key: the layout parameter. notch: one move at the room's peak. min/max: how far he may take it. top: the control's own
  * ceiling, which only going home may reach. tags: library systems. */
 export const STAGE_CONTROLS = Object.freeze(
@@ -34,16 +35,6 @@ export const STAGE_CONTROLS = Object.freeze(
       max: 0.7,
       step: 0.01,
       tags: ['motion', 'marks', 'beat'],
-    },
-    {
-      key: 'rotateSpin',
-      top: 1,
-      label: 'spin',
-      notch: 0.05,
-      min: 0,
-      max: 0.15,
-      step: 0.01,
-      tags: ['motion', 'layout'],
     },
     {
       key: 'hueRotate',
@@ -94,6 +85,18 @@ export const entriesWithMove = (entries, free) =>
   (Array.isArray(entries) ? entries : []).filter((e) =>
     STAGE_CONTROLS.some((c) => free(c.key) && c.tags.some((t) => e.tags.includes(t))),
   );
+
+/**
+ * How far a move may really go, whoever named it: home itself, or inside his range and within one notch of home.
+ * Null when the artist's own value is outside his range, which leaves the control alone.
+ */
+export function leash(c, home, value) {
+  if (value === home) return value;
+  if (home < c.min || home > c.max) return null;
+  const way = Math.min(c.notch, Math.max(-c.notch, wayTo(c, home, value)));
+  const v = alongWay(c, home, way, 1);
+  return c.wraps ? v : within(c, v);
+}
 
 const within = (c, v) => Math.min(c.max, Math.max(c.min, v));
 

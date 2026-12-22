@@ -27,6 +27,7 @@
 // here because the capture's log does not hold them.
 import { replayInputs } from '../engine/kernel/replay/inputLog.js';
 import { barAtFrame, checkClockRecord, loopTimesOf, takeBars } from './clockRecord.js';
+import { describeOp } from './mindConduct.js';
 import { checkMindRecord } from './mindRecord.js';
 import { hasCjk, parseJsonText, stripThink } from './megamindVoice.mjs';
 
@@ -207,7 +208,9 @@ export function takeFacts(perf, { from = 0, to = Infinity } = {}) {
         applied += 1;
         const move =
           isObj(op) && typeof op.op === 'string'
-            ? `${op.op}${typeof op.target === 'string' ? ` → ${op.target}` : ''}`
+            ? op.op === 'param'
+              ? describeOp(op)
+              : `${op.op}${typeof op.target === 'string' ? ` → ${op.target}` : ''}`
             : 'a route';
         push(frame, 'conduct', 'davis', `${stamp(frame)} — OVERLAP moved the room: ${move}`, [
           move,

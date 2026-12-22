@@ -422,9 +422,10 @@ function AppInner() {
       // persona plan step 5: the BUILD and colour controls he may move, and the entries of his library that choose them
       getParams: () => {
         const st = useStore.getState();
-        return { params: st.layoutParams, locked: st.lockedParams };
+        // a voice crossfade writes these controls itself: he waits until it is over
+        return st.voiceMix ? null : { params: st.layoutParams, locked: st.lockedParams };
       },
-      setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true }),
+      setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true, keepVoice: true }),
       getEntries: (context, turn) => ensureArchiveRetriever().entriesForRoom('davis', context, STAGE_TAGS, turn),
       getSeed: () => useStore.getState().seed,
     });
