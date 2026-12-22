@@ -287,7 +287,7 @@ export function castEaseStep(ez, base, { sig, recast = null, nowMs }) {
   return shown;
 }
 
-/** #2957 — the caller's clock was moved by `ms`: an ease under way moves with it (gl/liveResolve.mjs shiftClock). */
-export function castEaseShift(ez, ms) {
-  if (ez && Number.isFinite(ez.startMs)) ez.startMs += ms;
+/** #2957 — the test still rewinds the caller's clock: `at` maps the moment an ease began (gl/liveResolve.mjs restamp). */
+export function castEaseRestamp(ez, at) {
+  if (ez && Number.isFinite(ez.startMs)) ez.startMs = at(ez.startMs);
 }

@@ -2802,12 +2802,12 @@ export function createLiveLoop(
   // mean colours, read through the same readback the loop mirror uses (no screenshot, no rAF wait, so it works under
   // a held clock). The e2e compares two contexts' stages by this; `n` is the presented-frame count.
   if (typeof window !== 'undefined' && window.__KC_EXPOSE_STORE === true) {
-    const shiftTransitions = (ms) => {
-      for (const moving of [paletteMix, tintWash, tintInject, resolver]) moving.shiftClock(ms);
+    const restampTransitions = (at) => {
+      for (const moving of [paletteMix, tintWash, tintInject, resolver]) moving.restamp(at);
     };
     // #2950 — end the transitions a frame has already seen begin: the next frame shows where they land. A palette or scene
     // change needs one still first (the frame that notices it), then this, then the still that is read.
-    window.__kcSettle = () => shiftTransitions(-3600000);
+    window.__kcSettle = () => restampTransitions(() => -3600000);
     window.__kcStill = (frames = 30) =>
       new Promise((resolve) => {
         // Headless software GL is slow enough that the FPS watchdog (tripWatchdog) pauses the run flag a few frames after
@@ -2821,9 +2821,9 @@ export function createLiveLoop(
         restBreath();
         live.dropAccum(); // no feedback-trail history: the frame is a function of (scene, count)
         // #2950/#2957 — a transition under way (palette dissolve, WASH or INJECT tint, item morph) is stamped on the clock this
-        // rewinds. It moves with the clock and goes on from where it stood; left behind, it sat before its own start and
-        // held the outgoing picture for as long as stills kept rewinding.
-        shiftTransitions(-loopTimeMs);
+        // rewinds. Left behind, it sat before its own start and held the outgoing picture for as long as stills kept
+        // rewinding. It begins again at 0, so a still stays a function of (scene, count); a settled one stays settled.
+        restampTransitions((startMs) => Math.min(startMs, 0));
         loopTimeMs = 0;
         prevTime = 0;
         stillRun = { left: frames, done: resolve };

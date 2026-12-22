@@ -10,7 +10,8 @@ never finished however many stills ran.
 new palette first, at clock 0, and all is well. On a slow one the paused stage presents in between, on the old clock, and the field stays
 on the random palette the app booted with: black, for all four rounds.
 
-**The fix.** The transitions under way move with the clock when a still rewinds it. A new hook, `__kcSettle`, ends them at once.
+**The fix.** When a still rewinds the clock, the transitions under way begin again at 0, so a still long enough for the MIX shows where it
+lands, and the same still twice is the same picture (`castRestartStability` holds that). A new hook, `__kcSettle`, ends them at once.
 
 **Proof.** The slow order, forced in the built app: before, the field reads 8,8,8 (the boot palette) after two 180-frame stills. After, it
 reads BONE DUST's 199,196,187 after the first. `stillTransitions.selfcheck.mjs` holds them to it without a browser.
@@ -22,6 +23,6 @@ reads BONE DUST's 199,196,187 after the first. `stillTransitions.selfcheck.mjs` 
 | `bgWhiteScene` | the COMPLEMENTARY shuffle and smoke steps read 16 frames of a 2 s MIX, so mostly the outgoing palette | settled before the read |
 | `stillBakeWait` | its settle rounds, the failure above | fixed by the clock |
 | `accumFreezeClear` | none: ACCUM only | unchanged |
-| `castRestartStability` | GRID and CAST are switched on before its stills; it waits for the cast to stand first | unchanged; any ease left now finishes |
+| `castRestartStability` | GRID and CAST are switched on before its stills; it waits for the cast to stand first | unchanged: a morph that began at 0 is left alone |
 | e2e `recipe-fidelity` | the scene is loaded once and both sides take the same still | unchanged |
 | e2e `wetlab-*` | none: they name the hook in a comment and never call it | unchanged |

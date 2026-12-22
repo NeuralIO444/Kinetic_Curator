@@ -223,12 +223,12 @@ export function createTintInject() {
     return out;
   }
 
-  /** #2950/#2957 — the caller's clock was moved by `ms`: a wash under way moves with it and goes on from where it stood. */
-  function shiftClock(ms) {
-    if (active) active.startMs += ms;
+  /** #2950/#2957 — the test still rewinds the caller's clock: `at` maps the moment a wash under way began (liveLoop.mjs). */
+  function restamp(at) {
+    if (active) active.startMs = at(active.startMs);
   }
 
-  return { update, colorMap, shiftClock };
+  return { update, colorMap, restamp };
 }
 
 /**

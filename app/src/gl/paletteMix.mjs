@@ -139,11 +139,11 @@ export function createPaletteMix() {
   }
 
   /**
-   * #2950/#2957 — the caller's clock was moved by `ms`: a running dissolve moves with it, so it goes on from where it
-   * stood. Left on the old clock its progress reads negative and it holds the outgoing palette for good.
+   * #2950/#2957 — the test still rewinds the caller's clock: `at` maps the moment a running dissolve began. Left on the
+   * old clock its progress reads negative and it holds the outgoing palette for good.
    */
-  function shiftClock(ms) {
-    if (dissolve && dissolve.start !== null) dissolve.start += ms;
+  function restamp(at) {
+    if (dissolve && dissolve.start !== null) dissolve.start = at(dissolve.start);
   }
 
   /**
@@ -171,5 +171,5 @@ export function createPaletteMix() {
     dissolve = null;
   }
 
-  return { update, isDissolving, shiftClock, cancel, resync };
+  return { update, isDissolving, restamp, cancel, resync };
 }
