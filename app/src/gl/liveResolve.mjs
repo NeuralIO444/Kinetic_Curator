@@ -1914,6 +1914,7 @@ export function createLiveResolver({
           : null;
         items = buildPlacements({
           drawLaw: frameDrawLaw, // WEAVE DO1 (#2895)
+          phylloSec: input.reducedMotion ? null : (input.loopTimeMs ?? 0) / 1000, // #2931: PHYLLO's slow drift, in minutes and not in beats
           cast: stageCast,
           layoutParams,
           seed,
@@ -2269,6 +2270,9 @@ export function createLiveResolver({
         // #2927 — a tap on the lit tile (varyLayout) deals new places, and the marks glide there. It writes one value to both streams,
         // and that tells it apart from a re-roll of a single stream (#305), which snaps in old takes and replays that way.
         ...(layoutParams.layoutLaw || (offSpatial && offSpatial === offNoise) ? [`${offSpatial}:${offNoise}`] : []),
+        // #2931 — another PHYLLO head, or its drift switched on or off, is another set of places: the marks glide there
+        ...(layoutParams.phylloForm ? [layoutParams.phylloForm] : []),
+        ...(layoutParams.phylloDrift > 0 ? ['drift'] : []),
       ].join('|');
       // #1411 — coalescence: the swarm system's composed merge fields
       // ride the resolved layer (key present only while pairs actually

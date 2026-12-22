@@ -122,6 +122,7 @@ for (const name of Object.keys(RECIPES)) check(usedRecipes.has(name), `bridge re
 // live outside every table — accumScan's exile is documented at layout-modes.js:124);
 // each exempt key is pinned against the component that reads it that way.
 const READ_DEFAULTED_KEYS = {
+  phylloForm: 'panels/layout/LayoutSliders.jsx', // #2931: absent = SEED
   riftShear: 'panels/layout/LayerRows.jsx', // #2607 — moved beside the layer stack
   dishMath: 'panels/layout/LayerRows.jsx', // #2474 — the MATH dial, read with the same ?? fallback
   accumScan: 'panels/layout/AccumFamily.jsx',
