@@ -693,8 +693,9 @@ ok('voice: an unacted proposal may name the quiet among the rungs; a clean propo
 ok('census A in old POIS rooms (#2930): the quiet still rescues every drowned room', () => {
   const o = outcomes(taggedOldPois);
   // The 11 landings census A held before #2930, plus seed 256's, which used to land in another layout.
-  assert.equal(taggedOldPois.length, 148);
-  assert.equal(o.clean, 136);
+  // PR #2978's six looks add 4 landings, all clean.
+  assert.equal(taggedOldPois.length, 152);
+  assert.equal(o.clean, 140);
   assert.equal(o.unactedJanky, 0);
   assert.equal(o.repaired, 12);
   assert.deepEqual(o.byRung, { 2: 5, 3: 7 });

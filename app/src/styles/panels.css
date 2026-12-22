@@ -402,6 +402,10 @@
   flex-direction: column;
   gap: 3px;
 }
+/* two shelves in a row (PULL over POLES): the second label keeps clear of the first row's keys */
+.voice-shelf + .voice-shelf {
+  margin-top: var(--sp-2);
+}
 /* #2495: the refused fifth shape chip, named under the matrix — one dim line */
 .shapes-refusal {
   color: var(--dim);
