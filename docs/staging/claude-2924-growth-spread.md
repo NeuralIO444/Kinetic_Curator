@@ -29,6 +29,9 @@ their hash. Pressing the standing mode again on an old scene moves it to the new
 would snap back to its first cells every 8 to 25 seconds. The fix is to skip that restart under law 1. The file belongs to the Garden
 lane until #2846 closes, so that edit waits.
 
+**Old favorites.** The independent review found that morphing to an old favorite, or mixing into an old scene, kept the new law and redrew the
+old picture. Both now drop the stamp. `layoutLawRoads.selfcheck.mjs` (new, 3 checks) covers recall, morph, MIX and the way to the kernel.
+
 **Checks.** `growthSpread.selfcheck.mjs` (new, 5 checks): one organism spanning the stage at 40, 240 and 800 marks against law 0, replay from a cold cache,
 smooth motion, thin arms against a packed body, forks that thin, the stamp. All 999 suites that need no browser were run locally. `creatureCost` failed once under load
 and passed alone; `census` failed until the change above.
