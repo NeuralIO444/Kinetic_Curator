@@ -29,3 +29,8 @@ Nothing at rest. A melting layer is composited twice, and FILM keeps one extra p
 
 ## Not in this slice
 OVERPRINT on and off still switches at once.
+
+An export taken while something fades is resolved aside (`gl/resolveTap.mjs` `resolveNextAside`): a twin of the resolver, seeded
+from a snapshot, answers for the chosen picture and is thrown away. The stage keeps its own state, and neither a take nor the
+retro ring records that frame. The sun's colour melts from whatever was showing, as shares of the palette's slots, so a run
+of quick colour taps never jumps.

@@ -28,7 +28,7 @@ export function createSwitchEase() {
   let light = null; // the last light there was, kept while it goes out
   let u = 0; // 0 = out, 1 = on
   let dials = null; // name → { x, v, to }
-  let colour = null; // { slot, was, u } while the slot changes: from which one, itself perhaps still on its way
+  let colour = null; // { from: [[slot, share], ...], u } while the slot changes: from what was showing, however many colours that was
   let film; // the last FILM asked for
   let melt = 0; // 1 → 0 while the old picture goes
 
@@ -36,7 +36,15 @@ export function createSwitchEase() {
   const lightMoves = () =>
     u !== (seen ? 1 : 0) || !!colour || (u > 0 && !!dials && Object.values(dials).some(dialMoves));
 
-  const melting = () => (colour ? { slot: colour.slot, was: colour.was, mix: smooth(colour.u) } : null);
+  const melting = () => (colour ? { from: colour.from, mix: smooth(colour.u) } : null);
+  /** What shows now as shares of the palette's slots, so a change of mind starts from there and nothing is ever dropped. */
+  const showing = () => {
+    if (!colour) return [[light.slot, 1]];
+    const mix = smooth(colour.u);
+    const shares = new Map(colour.from.map(([s, w]) => [s, w * (1 - mix)]));
+    shares.set(light.slot, (shares.get(light.slot) || 0) + mix);
+    return [...shares];
+  };
 
   const look = (raw, whole) => {
     const next = sanitizeLight(raw);
@@ -52,7 +60,7 @@ export function createSwitchEase() {
       colour = null;
     } else {
       for (const k of DIALS) dials[k].to = next[k];
-      if (light && next.slot !== light.slot) colour = { slot: light.slot, was: melting(), u: 0 };
+      if (light && next.slot !== light.slot) colour = { from: showing(), u: 0 };
     }
     light = next;
   };

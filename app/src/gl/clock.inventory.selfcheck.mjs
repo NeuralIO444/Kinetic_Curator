@@ -45,7 +45,7 @@ test('#807 loop owners do not pass Date.now() into sim', () => {
 test('#807 liveLoop documents Spine A clamp', () => {
   const src = read('src/gl/liveLoop.mjs');
   assert.match(src, /clampedDtMs/);
-  assert.match(src, /buildFrame\(0, loopTimeMs\)/);
+  assert.match(src, /buildFrame\(0, loopTimeMs, \{ chosen: true \}\)/);
 });
 
 test('#807 bake clock is not Date.now', () => {

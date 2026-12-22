@@ -82,11 +82,12 @@ export function lightColor(slot, palette) {
   return [1, 1, 1];
 }
 
-/** One colour melting into the next (gl/switchEase.mjs): `was` = { slot, mix, was? }, `was` itself a melt cut short. */
-function meltedColor(slot, was, palette, depth = 0) {
+/** One colour melting into the next (gl/switchEase.mjs): `was` = { from: [[slot, share], ...], mix }, the shares adding to 1. */
+function meltedColor(slot, was, palette) {
   const to = lightColor(slot, palette);
-  if (!was || depth > 3 || !LIGHT_SLOTS.includes(was.slot) || !(was.mix >= 0 && was.mix < 1)) return to;
-  const from = meltedColor(was.slot, was.was, palette, depth + 1);
+  if (!Array.isArray(was?.from) || !(was.mix >= 0 && was.mix < 1)) return to;
+  const from = [0, 0, 0];
+  for (const [s, share] of was.from) lightColor(s, palette).forEach((c, i) => (from[i] += c * share));
   return to.map((c, i) => from[i] + (c - from[i]) * was.mix);
 }
 

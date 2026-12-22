@@ -218,6 +218,8 @@ export function createLayerEase() {
     },
     /** Is this the list last drawn? A paused stage keeps a half-done fade until the list changes. */
     knows: (layers) => layers === seen,
+    /** Is what the stage draws exactly this list? */
+    atRest: (layers) => layers === seen && !moving,
     advance(dt) {
       if (!moving || !(dt > 0)) return;
       const h = Math.min(0.1, dt);

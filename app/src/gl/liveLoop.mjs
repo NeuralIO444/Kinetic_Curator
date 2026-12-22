@@ -55,6 +55,7 @@ import {
 import { cultureBackgroundShift, cultureBackgroundHex } from '../engine/dishLifeCouple.mjs'; // #1923 Phase 2 slice D: the background fold's law (the seam)
 import { sanitizeWorld } from '../data/world.js'; // #2104: the standing Canon world, read through its door
 import { withResolveTap } from './resolveTap.mjs'; // #1353: the frame inputs are the performance
+import { resolveNextAside } from './resolveTap.mjs'; // an export mid-fade is not a frame of the stage
 import { lastResolvedInput } from './resolveTap.mjs'; // #1949: the frame's effective input (a take's own, while one plays)
 import { takeFrame } from './resolveTap.mjs'; // #2795: the played take frame (the bag's frame, while a take plays)
 import { isRecordingPerformance, performanceFrames } from './performanceCapture.mjs'; // #2795: the recording seat's counters
@@ -744,6 +745,8 @@ export function createLiveLoop(
     // ones), a test still, smoothing off, and a paused stage once its list has changed.
     const asIs = s.markLaw !== undefined || !!stillRun || s.motionSmoothing === false;
     // An export is what was chosen, not a moment half way to it, and leaves the stage's own fades alone (`chosen`).
+    // While a fade is under way that frame is not the stage's, so it is resolved aside (resolveTap.mjs).
+    const aside = chosen && takeFrame() === null && !layerEase.atRest(s.layers);
     const drawnLayers = chosen
       ? s.layers
       : layerEase.view(s.layers, asIs || (s.running === false && !layerEase.knows(s.layers)), s.soloStash?.id ?? null);
@@ -1287,6 +1290,7 @@ export function createLiveLoop(
       held: !cells || frozenOf(s) || !s.running, // no atlas yet: this frame is rejected and its loop time rolled back
       nowMs: loopTimeMs,
     });
+    if (aside) resolveNextAside();
     let resolved = resolver.resolveLayers({
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
       ...(crookedLate !== undefined ? { crookedLate } : {}), // only while the big marks are still on their way

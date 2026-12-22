@@ -91,6 +91,26 @@ ok('S4c the shadow is thrown out from under the mark as the light comes on', () 
   calm(rise, 0.04, 'rise');
   assert.ok(!('rise' in contractLight(sun, null)), 'a light at rest carries no such key');
 });
+ok('S4d a run of quick colour taps never jumps, however long it is', () => {
+  const palette = { ink: '#101418', swatches: ['#e04020', '#2050e0', '#f0c020', '#20a060', '#c030a0', '#80d0f0'] };
+  const e = createSwitchEase();
+  e.light(sun, true);
+  const seen = [];
+  for (let tap = 0; tap < 14; tap++) {
+    const slot = tap % 7 === 0 ? 'ink' : `swatch${(tap % 7) - 1}`;
+    const raw = { ...sun, slot };
+    for (let i = 0; i < 12; i++) {
+      seen.push(contractLight(e.light(raw), palette).color);
+      e.advance(DT);
+    }
+  }
+  for (const c of [0, 1, 2])
+    calm(
+      seen.map((x) => x[c]),
+      0.06,
+      `channel ${c}`,
+    );
+});
 ok('S5 a take, a still or a paused change shows the light as it is', () => {
   const e = createSwitchEase();
   e.light(null);

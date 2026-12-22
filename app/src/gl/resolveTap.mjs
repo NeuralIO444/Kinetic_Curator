@@ -138,6 +138,16 @@ export function requestResolverReset() {
   resetRequested = true;
 }
 
+let nextAside = false;
+
+/**
+ * The next resolve is not a frame of the stage: an export taken while a layer fades shows what was chosen, which is not
+ * what the stage is drawing. The stage keeps its own state, and no take or ring records the frame.
+ */
+export function resolveNextAside() {
+  nextAside = true;
+}
+
 /**
  * The live loop's resolver, with its inputs and outputs observable and a restart on request. Takes the FACTORY (so
  * it can build a fresh one), and exposes exactly what the loop uses: resolveLayers and dispose. resolveLayers hands
@@ -149,8 +159,24 @@ export function withResolveTap(createResolver) {
   let inner = createResolver();
   // #1367 — snapshot whoever is current: the delegate reads `inner` at call time, so it follows swaps.
   snapshotter = () => (inner && typeof inner.snapshotState === 'function' ? inner.snapshotState() : null);
+  // resolveNextAside: a twin of the resolver answers and is thrown away.
+  const resolveAside = (input) => {
+    const twin = createResolver();
+    try {
+      const snap = typeof inner.snapshotState === 'function' ? inner.snapshotState() : null;
+      if (snap && typeof twin.restoreState === 'function') twin.restoreState(snap);
+      lastInput = input;
+      return twin.resolveLayers(input);
+    } finally {
+      if (typeof twin.dispose === 'function') twin.dispose();
+    }
+  };
   return {
     resolveLayers(liveInput) {
+      if (nextAside) {
+        nextAside = false;
+        return resolveAside(liveInput);
+      }
       // #1461 step 2 — playing a take: the recorded input replaces the live one, one per resolved frame. After a seek
       // the resolver starts fresh and the frames before the target are resolved here without presenting.
       const cursor = getPlayback(); // #2795: read before the step — the step moves it

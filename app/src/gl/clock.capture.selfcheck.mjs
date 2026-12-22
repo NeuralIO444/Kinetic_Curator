@@ -30,7 +30,7 @@ test('#810 in-thread captureFrame samples the live loop clock (#452)', () => {
   // dtSec so the capture is a true peek at the presented frame rather
   // than an extra, uncounted physics step outside the tick cadence.
   const src = readFileSync(join(APP, 'src/gl/liveLoop.mjs'), 'utf8');
-  assert.match(src, /const frame = buildFrame\(0, loopTimeMs\);/);
+  assert.match(src, /const frame = buildFrame\(0, loopTimeMs, \{ chosen: true \}\);/);
   // Scope the no-arg check to captureFrame's own body: a bare buildFrame()
   // there would default loopTimeMs back to 0.
   const start = src.indexOf('function captureFrame(opts');
