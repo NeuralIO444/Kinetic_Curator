@@ -10,6 +10,7 @@ import {
   LAYOUT_MODES,
   SCANO_KEYS,
   OVERLAP_KEYS,
+  withLayoutLaw,
 } from '../../data/layout-modes.js';
 import { createGrid, stepGrid } from '../../engine/ca-engine.js';
 import {
@@ -1335,7 +1336,11 @@ export const createLayoutSlice = (set) => ({
   setLayoutParam: (key, value, opts = null) =>
     set((state) => {
       if (state.layoutParams[key] === value) return {};
-      const { params, rejected } = validateLayoutParams({ ...state.layoutParams, [key]: value });
+      const { params, rejected } = validateLayoutParams(
+        key === 'mode'
+          ? withLayoutLaw({ ...state.layoutParams, mode: value })
+          : { ...state.layoutParams, [key]: value },
+      );
       if (rejected.includes(key)) {
         // Keep previous state entirely: do not push an undo entry for a write
         // that did not happen, or Ctrl-Z stops lining up with what the operator
@@ -1472,7 +1477,7 @@ export const createLayoutSlice = (set) => ({
       // Presets are layout-only: their palette / asset pairings (#284) are ignored
       // so color and shapes stay on their own chip axes.
       if (!changed && state.layoutParams.composition === preset.id) return {};
-      return openParamsMix(state, merged, { name: preset.name || preset.id });
+      return openParamsMix(state, withLayoutLaw(merged, state.lockedParams), { name: preset.name || preset.id });
     }),
 
   /** #517 — a stub chip (a layout mode) rides the same MIX road as a preset. Layout axis only (#555): never touches motion, assets or palette.
@@ -1482,15 +1487,10 @@ export const createLayoutSlice = (set) => ({
     set((state) => {
       const stub = STUB_VOICES.find((v) => v.id === id) || LAYOUT_MODES.find((m) => m.id === id);
       if (!stub) return {};
-      const merged = { ...state.layoutParams };
-      let changed = false;
-      for (const [k, v] of Object.entries({ mode: stub.id })) {
-        if (!state.lockedParams[k] && merged[k] !== v) {
-          merged[k] = v;
-          changed = true;
-        }
-      }
-      if (!changed) return {};
+      if (state.lockedParams.mode) return {};
+      const merged = withLayoutLaw({ ...state.layoutParams, mode: stub.id });
+      // Pressing the standing mode does nothing, unless the scene was made under an older layout law (#2924).
+      if (merged.mode === state.layoutParams.mode && merged.layoutLaw === state.layoutParams.layoutLaw) return {};
       return openParamsMix(state, merged, { name: stub.name });
     }),
 
@@ -2286,7 +2286,7 @@ export const createLayoutSlice = (set) => ({
       // and an armed mode keeps the standing params untouched.
       if (!state.armedMode && !state.lockedParams.scale) merged.scale = rollScale(merged.scale);
       // #964: pin the armed roll scope over whatever the roll dealt.
-      merged = pinRollScope(merged, state.armedMode, state.armedMotion);
+      merged = withLayoutLaw(pinRollScope(merged, state.armedMode, state.armedMotion), state.lockedParams);
 
       // 4. assets — #1767: a mixed-family pool dealt from the WHOLE library (+ the artist's imports), not one of the
       // 19 shape sets (49 of 295 assets). Same size as a set, so density/count behave as before (state/rollPool.mjs).

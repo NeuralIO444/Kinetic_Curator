@@ -23,6 +23,7 @@ import { createRegistry } from '../registry.js';
 import { makeCaField, sampleFieldPoint } from '../field/index.js';
 import { CH, hashU01, hashU32, rngForIndex } from '../rng.js';
 import { sampleGrowthPoint } from './growth.js'; // #720 — DLA / Eden growth
+import { sampleSpreadGrowth, sampleSpreadBranch } from './growthSpread.js'; // #2924 — the same three, spread
 import { poisson } from './poisson.js'; // #1193 — Poisson-disc blue noise
 import { gaussian } from './gaussian.js'; // #1194 — Gaussian cluster mixture
 import { circlepack } from './circlepack.js'; // #1195 — circle packing
@@ -560,11 +561,11 @@ function lsystem(ctx) {
 // growthRate and growthBranch are exposed for the curator engine (#762),
 // which owns the audio→growth mapping; this module never hardcodes it.
 function dla(ctx) {
-  return sampleGrowthPoint(ctx, 'dla');
+  return ctx.layoutLaw >= 1 ? sampleSpreadGrowth(ctx, 'dla') : sampleGrowthPoint(ctx, 'dla');
 }
 
 function eden(ctx) {
-  return sampleGrowthPoint(ctx, 'eden');
+  return ctx.layoutLaw >= 1 ? sampleSpreadGrowth(ctx, 'eden') : sampleGrowthPoint(ctx, 'eden');
 }
 
 function orbit(ctx) {
@@ -749,6 +750,8 @@ registerSampler({
   id: 'dla', // #720
   reads: [
     'i',
+    'count',
+    'layoutLaw',
     'w',
     'h',
     'rng',
@@ -768,6 +771,8 @@ registerSampler({
   id: 'eden', // #720
   reads: [
     'i',
+    'count',
+    'layoutLaw',
     'w',
     'h',
     'rng',
@@ -980,10 +985,11 @@ registerSampler({
     'colonizeKill',
     'colonizeBranch',
     'colonizeStep',
+    'layoutLaw',
   ],
   writes: ['points', 'points.t'],
   costTier: 2,
-  fn: colonize,
+  fn: (ctx) => (ctx.layoutLaw >= 1 ? sampleSpreadBranch(ctx) : colonize(ctx)),
 });
 registerSampler({
   // #1794 — tier 2: the node-influence field is built and every trace is

@@ -23,7 +23,13 @@ import { liveScene } from '../curator/contentFeatures.mjs';
 import { VOICE_DECK } from '../data/voiceDeck.js';
 import { resolveVoiceState } from '../data/voices.js';
 import { getCatalogPalette } from '../data/palettes.js';
-import { validateLayoutParams, SCANO_KEYS, OVERLAP_KEYS, DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
+import {
+  validateLayoutParams,
+  SCANO_KEYS,
+  OVERLAP_KEYS,
+  withLayoutLaw,
+  DEFAULT_LAYOUT_PARAMS,
+} from '../data/layout-modes.js';
 import { RANDOMIZABLE_KEYS } from './paramUtils.js';
 import { REFINE_RANGES, mutateKey } from '../curator/refineMutate.js';
 import { MOTION_KEYS, pinRollScope } from './rollScope.mjs';
@@ -113,7 +119,7 @@ export function lookPass(
     // previous Look's trail. Locked keys survive.
     for (const k of ACCUM_KEYS) if (!(k in look.params) && !locked[k]) merged[k] = DEFAULT_LAYOUT_PARAMS[k];
   }
-  merged = pinRollScope(merged, state.armedMode, state.armedMotion);
+  merged = withLayoutLaw(pinRollScope(merged, state.armedMode, state.armedMotion), locked);
   // START: OFF deals the pre-#1767 pool — one curated 4-shape set — instead of a library pool (kineticScope.mjs)
   const pool =
     poolKind === 'sets' && sets.length

@@ -193,6 +193,8 @@ export function computeGeometrySoA(
     streamlineTraces = STREAMLINE_TRACES,
     streamlineSteps = STREAMLINE_STEPS,
     streamlineStep = STREAMLINE_STEP,
+    // #2924 — which layout maths the scene was made with (data/layout-modes.js LAYOUT_LAW).
+    layoutLaw = 0,
     // Casting C3 (#2598; docs/design/casting-spec.md §4) — the cast's keep-out circles ([{ x, y, r }], canvas px):
     // an ordinary point whose final centre falls inside any of them is rejected, index-stable. null (CAST off, the
     // default) never runs the test, so output is byte-identical.
@@ -279,6 +281,7 @@ export function computeGeometrySoA(
     streamlineTraces,
     streamlineSteps,
     streamlineStep,
+    layoutLaw,
     // #1309 — column-writing mode; assigned below once the lanes exist.
     out: null,
     row: -1,
@@ -520,6 +523,7 @@ export function geometrySignature(p) {
     p.streamlineTraces || 0,
     p.streamlineSteps || 0,
     p.streamlineStep || 0,
+    p.layoutLaw || 0,
     // Casting C3 — the keep-out zones are read in stage A (0 when CAST is off).
     castZonesKey(p.castZones),
     o.spatial || 0,

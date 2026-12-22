@@ -7,6 +7,7 @@
 // the dice's own crown log (learned compatibility).
 import { useState } from 'react';
 import { useStore } from '../../state/store.js';
+import { withLayoutLaw } from '../../data/layout-modes.js';
 import { ASSETS } from '../../data/assets/index.js';
 import { rollDice } from '../../curator/dice.js';
 import { createPersonaScorer } from '../../curator/diceScorer.js';
@@ -64,7 +65,7 @@ export function useDiceRoll() {
         timestamp: new Date().toISOString(),
         context: captureKeepContext(s.paletteId),
         config: {
-          layout: { ...s.layoutParams, mode: finalist.layoutId },
+          layout: withLayoutLaw({ ...s.layoutParams, mode: finalist.layoutId }),
           palette: { id: s.paletteId },
           assets: [...finalist.assetIds],
         },
