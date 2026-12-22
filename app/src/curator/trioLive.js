@@ -16,6 +16,7 @@ import {
   describeOp,
   flatBias,
   DAVIS_TAG,
+  LEFT_BARS,
   PHRASE_BARS,
   SPECTRUM_PARAMS,
   spectrumTarget,
@@ -167,6 +168,7 @@ export function startTrio({
   const homes = new Map(); // key -> { home, mine }: where the artist left a stage control he has moved, and where he put it
   let lastStage = null; // the stage control he moved last
   let room = null; // the Director's last word, for what his library hears
+  const leftAt = new Map(); // target -> the bar he moved a row off it (mindConduct.js LEFT_BARS)
   let last = null; // his last landed move, for the one-tap undo: { op, delta, why, bar }
   const flatness = createFlatness();
   const mineMarks = new Set(); // stage 2: the marks dials (spectrum keys) Davis set and the artist has not touched since
@@ -646,6 +648,7 @@ export function startTrio({
     });
     conductor.commit(landBar);
     announce({ status: 'applied', op, delta: res.delta, bar: p.bar, landBar });
+    if (op.op === 'retarget') leftAt.set(op.from, landBar);
     noteRouteAction(res.delta); // #2362 slice 1 — the landed route op, into the take's action record
   };
 
@@ -678,6 +681,7 @@ export function startTrio({
             landBar: stranded.landBar,
           });
         }
+        for (const t of leftAt.keys()) leftAt.set(t, p.bar); // the bars are counted afresh
         conductor.rebase();
         gate.rebase();
       }
@@ -919,6 +923,7 @@ export function startTrio({
         depth: r.depth,
         ...(r.by ? { by: r.by } : {}),
       })),
+      left: [...leftAt].filter(([, at]) => bar - at < LEFT_BARS).map(([t]) => t),
       owned: [
         ...new Set([
           ...conductor.owned(bar),

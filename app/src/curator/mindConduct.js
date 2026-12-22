@@ -289,8 +289,16 @@ export const SKIP = Object.freeze({
   owned: 'owned', // the target is the artist's
   rowOwned: 'row-owned', // a retarget: the row he would move sits on an owned target
   sameTarget: 'same-target', // a retarget onto the target the row already drives
+  justLeft: 'just-left', // a retarget back to a target he moved a row off in the last LEFT_BARS bars
   paired: 'paired', // that input -> target pair is already on the table
 });
+
+/**
+ * How long a target he moved a row off is left alone. On a flat show he moves one row every phrase, and with two good
+ * candidates he sent the mids to the glow, back to the breath, and to the glow again (Matt's log, 2026-12-22): on stage
+ * that is a pop every phrase. He goes somewhere new, or he lets it play.
+ */
+export const LEFT_BARS = 32;
 
 export function davisRoute(show, seed = 0, heat = 0, trace = null) {
   const skip = Array.isArray(trace)
@@ -308,6 +316,7 @@ export function davisRoute(show, seed = 0, heat = 0, trace = null) {
     return null;
   }
   const owned = new Set(Array.isArray(show.owned) ? show.owned : []);
+  const left = new Set(Array.isArray(show.left) ? show.left : []);
   const bpm = Number.isFinite(show.bpm) ? show.bpm : null;
   const fits = (c) => !c.bpm || bpm === null || (bpm >= c.bpm[0] && bpm <= c.bpm[1]);
   // a flat show re-rolls as soon as LOIS has read it flat (the flatness window is itself a phrase), and again for every
@@ -362,6 +371,7 @@ export function davisRoute(show, seed = 0, heat = 0, trace = null) {
       if (c.target === m.target) skip(SKIP.sameTarget, c);
       else if (owned.has(c.target)) skip(SKIP.owned, c);
       else if (owned.has(m.target)) skip(SKIP.rowOwned, c);
+      else if (left.has(c.target)) skip(SKIP.justLeft, c);
       else if (pairIndex(table, m.input, c.target) >= 0) skip(SKIP.paired, c);
       else return { op: 'retarget', input: m.input, from: m.target, to: c.target };
     }
