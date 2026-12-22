@@ -3,14 +3,15 @@
 import { CH, hashU01, hashU32 } from '../rng.js';
 import { mkRng } from '../../prng.js';
 import { makeSmallCache } from '../cache.js';
-import { makeCaField, sampleFieldPoint } from '../field/index.js';
+import { makeCaField } from '../field/index.js';
 import { writeSampleColumns } from './columns.js';
+import { SHAPE_JITTER } from './shapesLaw1.js';
 
 const point = (ctx, x, y, t) => {
   if (writeSampleColumns(ctx, x, y, t)) return undefined;
   return t === undefined ? { x, y } : { x, y, t };
 };
-const jittered = ({ rng, jitter }, v) => v + (rng() - 0.5) * jitter;
+const jittered = ({ rng, jitter }, v) => v + (rng() - 0.5) * jitter * SHAPE_JITTER;
 
 /** Per-seed structures. Each mode has its own stream, so a deal never shifts a per-item draw. */
 const _dealt = makeSmallCache(12);
@@ -63,40 +64,41 @@ export function abacusSlid(ctx) {
   return point(ctx, x, ((row + 0.5) / WIRES) * h + (rng() - 0.5) * 4);
 }
 
-/** Z: five bands, some thick and some thin. A thick band takes more marks, though not as many more as it is thicker. */
+/**
+ * Z: five layers stacked down the stage, some thick and some thin. Each is one straight row. A thick layer is a row of big marks set
+ * wide, a thin one a row of small marks set close, so the weights read against each other.
+ */
 const BANDS = 5;
-const SEAM = 0.045; // the empty space between two bands, as a share of the plate
 export function layersUneven(ctx) {
-  const { i, w, rng, seed, seedOffsets } = ctx;
-  const bands = dealt(ctx, 'layers', (deal, _w, h) => {
-    const thin = 0.25;
-    const size = Array.from({ length: BANDS }, (_, k) => (k % 2 ? thin * deal() : 1 + deal() * 1.4));
+  const { i, count } = ctx;
+  const bands = dealt(ctx, 'layers', (deal, w, h) => {
+    const thick = Array.from({ length: BANDS }, (_, k) => (k % 2 ? 0.12 + deal() * 0.1 : 0.6 + deal() * 0.4));
     for (let k = BANDS - 1; k > 0; k--) {
       const j = Math.floor(deal() * (k + 1));
-      [size[k], size[j]] = [size[j], size[k]];
+      [thick[k], thick[j]] = [thick[j], thick[k]];
     }
-    const all = size.reduce((a, b) => a + b, 0);
-    const marks = size.map((s) => Math.sqrt(s));
+    const all = thick.reduce((a, b) => a + b + 0.25, 0);
+    const marks = thick.map((t) => 1 / (0.35 + t));
     const allMarks = marks.reduce((a, b) => a + b, 0);
     let top = 0;
     let upTo = 0;
-    return size.map((s, k) => {
-      const tall = (s / all) * (1 - SEAM * BANDS) * h;
-      const band = { top: top + (SEAM * h) / 2, tall };
-      top += tall + SEAM * h;
+    return thick.map((t, k) => {
+      const y = ((top + (t + 0.25) / 2) / all) * h;
+      top += t + 0.25;
+      const from = upTo;
       upTo += marks[k] / allMarks;
-      return { ...band, upTo };
+      return { y, from, upTo, size: t ** 1.5, w };
     });
   });
-  const u = hashU01(seed, CH.geo, 0x7e0000 + i, seedOffsets);
+  const u = (i + 0.5) / count;
   const k = Math.max(
     0,
     bands.findIndex((b) => u < b.upTo),
   );
   const band = bands[k];
-  const x = rng() * w;
-  const y = band.top + band.tall * rng();
-  return point(ctx, x, jittered(ctx, y), k / (BANDS - 1)); // one colour a band
+  ctx.size = band.size;
+  const x = ((u - band.from) / (band.upTo - band.from)) * band.w;
+  return point(ctx, jittered(ctx, x), jittered(ctx, band.y), k / (BANDS - 1)); // one colour a band
 }
 
 /** RAIL: six rails at one angle per seed, each running edge to edge. */
@@ -133,20 +135,39 @@ export function railsAngled(ctx) {
   return point(ctx, jittered(ctx, r.x + r.dx * r.long * t), jittered(ctx, r.y + r.dy * r.long * t), t);
 }
 
-/** CA: the marks stand where the automaton is dead, so the living cells read as the empty figure. No grid yet: random, as in law 0. */
-const _dead = new WeakMap(); // keyed by the grid itself, which is a new array on every step
-function deadField(grid) {
-  let field = _dead.get(grid);
-  if (!field) {
-    const alive = makeCaField(grid, { softness: 1 });
-    field = { kind: 'ca-dead', sample: (x, y) => (1 - alive.sample(x, y)) ** 3 }; // cubed, so the figure keeps its edge
-    _dead.set(grid, field);
-  }
-  return field;
+/**
+ * CA: the board of the automaton, one mark to a dead cell, so the living colonies are the empty figure. The board has a few more cells
+ * than there are marks, and the cells nearest to life stay empty. No grid yet: random, as in law 0.
+ */
+const DEAD_SHARE = 0.7;
+const _boards = new WeakMap(); // keyed by the grid itself, which is a new array on every step
+function deadCells(ctx) {
+  const { caGrid, count, w, h, seed, seedOffsets } = ctx;
+  let boards = _boards.get(caGrid);
+  if (!boards) _boards.set(caGrid, (boards = new Map()));
+  const key = `${count}:${w}:${h}:${seed >>> 0}:${seedOffsets?.spatial || 0}`;
+  const hit = boards.get(key);
+  if (hit) return hit;
+  const alive = makeCaField(caGrid, { softness: 1 });
+  const cells = count / DEAD_SHARE;
+  const cols = Math.max(1, Math.round(Math.sqrt(cells * (w / h))));
+  const rows = Math.max(1, Math.ceil(cells / cols));
+  const all = Array.from({ length: cols * rows }, (_, c) => {
+    const x = ((c % cols) + 0.5) / cols;
+    const y = (Math.floor(c / cols) + 0.5) / rows;
+    return { x: x * w, y: y * h, life: alive.sample(x, y), order: hashU01(seed, CH.geo, 0x7e0000 + c, seedOffsets) };
+  }).sort((a, b) => a.order - b.order);
+  const dead = new Set([...all].sort((a, b) => a.life - b.life || a.order - b.order).slice(0, count));
+  // A mark keeps its own cell from one step of the automaton to the next, and moves only when that cell comes to life.
+  const free = all.slice(count).filter((c) => dead.has(c));
+  const out = all.slice(0, count).map((c) => (dead.has(c) ? c : free.pop()));
+  boards.set(key, out);
+  return out;
 }
 export function caInverted(ctx) {
-  const { i, w, h, rng, caGrid, seed, seedOffsets, scratch } = ctx;
+  const { i, w, h, rng, caGrid } = ctx;
   if (!caGrid) return point(ctx, rng() * w, rng() * h);
-  const p = sampleFieldPoint(deadField(caGrid), seed, i, { channel: 'ca', seedOffsets, scratch });
-  return point(ctx, jittered(ctx, p.x * w), jittered(ctx, p.y * h));
+  const c = deadCells(ctx)[i];
+  ctx.size = 0.5; // one size, so the board shows
+  return point(ctx, jittered(ctx, c.x), jittered(ctx, c.y));
 }
