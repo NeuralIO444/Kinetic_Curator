@@ -23,5 +23,5 @@ checked: 2026-12-22
 
 The current release of HYPE_Processing, and the reference for his method. Motion is a small behaviour
 attached to a mark. A layout is a system that hands out places. Colour is picked by hand and dealt by
-chance, or belongs to a place on the stage. A magnetic field turns marks instead of pulling them.
+chance, or belongs to a place on the stage. A magnetic field can turn marks, not only pull them.
 Small authored parts, composed by rules, left to surprise him.

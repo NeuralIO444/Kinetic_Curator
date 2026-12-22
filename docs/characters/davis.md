@@ -24,8 +24,8 @@ aesthetic. On the surface his voice may appear under an alias (OVERLAP);
 DAVIS vs alias is still **OPEN**.
 
 ## His toolkit: HYPE
-HYPE is the creative coding library he co-authored and maintains today. In his words it is his *weaponry*, "a collection
-of things that does things". It is the reference for how he works: small authored parts, attached by rule, left to surprise
+HYPE is the creative coding library he co-authored and maintains today. The lingo list below has him calling it his
+*weaponry*, "a collection of things that does things". It is the reference for how he works: small authored parts, attached by rule, left to surprise
 him. HYPE_Processing v2.1.0 (11 December 2026) is the current release and the one to read.
 
 - The library: [github.com/hype/HYPE_Processing](https://github.com/hype/HYPE_Processing) (its `CHANGELOG.md` and examples)
@@ -35,7 +35,8 @@ him. HYPE_Processing v2.1.0 (11 December 2026) is the current release and the on
 |---|---|---|
 | Behaviours (HOscillator, HFollow, HTween) | Motion is a small part you attach, not a scene you script | GARDEN's oscillate, follow and morph |
 | Layouts (grid, hex, circle, polar, shape, packing) | He authors the system that places the marks, never each mark | The layout modes |
-| HColorPool, HPixelColorist | Colour is chosen by hand, then dealt by chance | Palettes and the deal, the PICTURE pattern |
+| HColorPool | Colour is chosen by hand, then dealt by chance | Palettes and the deal |
+| HPixelColorist | A picture can hand each mark its colour | The PICTURE pattern |
 | HColorField *(more control in 2.1.0)* | Colour can belong to a place on the stage | The `colorfield` colour shift |
 | HMagneticField | A field can turn marks, not only pull them | POLES |
 | HCanvas with no clear | The trail is the drawing | ACCUM |
