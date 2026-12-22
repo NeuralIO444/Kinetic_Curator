@@ -180,6 +180,7 @@ import {
 } from '../engine/dishLifeCouple.mjs'; // #1923 Phase 2: the coupling seam — sample the field stage's publication, fold the governor's hold
 import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs'; // Beat clock BC2a (#2814): what the beat-reading movers count
 import { LIVE_GARDEN_LAW, isGardenLawVersion, TRAILS_GARDEN_LAW } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
+import { createGardenJudge, JUDGE_GARDEN_LAW } from '../engine/gardenJudge.mjs'; // GARDEN GD7 (#2843)
 import { createGardenTrailStage, tagGardenMotion } from '../engine/gardenTrails.mjs'; // GARDEN GD6 (#2842): trails + bloom tags
 import { applyGarden } from '../engine/gardenOscillate.mjs'; // GARDEN GD1 (#2837): oscillators on stage
 import { createGardenTapper, TAP_GARDEN_LAW } from '../engine/gardenTap.mjs'; // GARDEN GD4 (#2840): the QUEEN's taps
@@ -1104,6 +1105,7 @@ export function createLiveResolver({
   registerSpawnState(spawnState);
   const gardenTapper = createGardenTapper(); // GARDEN GD4 (#2840): the QUEEN's taps, owned by this resolver
 
+  const gardenJudge = createGardenJudge(); // GARDEN GD7 (#2843): TASTE / LOIS / season / still, owned by this resolver
   function resolveLayers(input) {
     // teamLab TL1.2 / TL1.3 (#2733, #2734, R9) — the frame's motion law, once per resolve: the frame's own (input.motionLaw:
     // playback of a take on the live resolver) or the resolver's (the live law; a take's stamped law under verify). Every
@@ -1119,6 +1121,10 @@ export function createLiveResolver({
         ? 60 / (input.frameClock.bpm * input.frameClock.rateStep)
         : 0;
     let gardenStyleOf = null; // built once per resolve, when a layer first needs it
+    const gardenJudged =
+      gardenBeats !== null && frameGarden >= JUDGE_GARDEN_LAW
+        ? gardenJudge.frame({ t: gardenBeats, season: input.season, still: input.gardenStill })
+        : null; // GARDEN GD7 (#2843)
     // GARDEN GD5 (#2841) — the couplings (garden law 5+): centre waves re-phase pools, lifecycle scales amplitude
     const gardenCoupled = gardenBeats !== null && frameGarden >= COUPLE_GARDEN_LAW;
     // GARDEN GD4 (#2840) — the QUEEN's taps this frame (garden law 4+): one per accent, one pool at a time in rotation
@@ -1988,6 +1994,7 @@ export function createLiveResolver({
           styleOf: gardenStyleOf,
           secPerBeat: gardenSecPerBeat,
           law: frameLaw,
+          judge: gardenJudged ? gardenJudged.layer(layer.id) : null, // GARDEN GD7 (#2843)
           gardenLaw: frameGarden, // GARDEN GD2 (#2838): law 2 adds follow; a law-1 take replays oscillators only
           taps: gardenTaps, // GARDEN GD4 (#2840)
           couplings: gardenCouplings, // GARDEN GD5 (#2841)
@@ -2820,6 +2827,7 @@ export function createLiveResolver({
     const gaitBlendSnap = gaitBlend.snapshot(); // #2329 follow-up
     const figureBirthsSnap = figureBirths.snapshot(); // #2568 slice 5
     const patternDisturbanceSnap = patternDisturbance.snapshot(); // #1796 slice 2a
+    const gardenJudgeSnap = gardenJudge.snapshotState(); // GARDEN GD7 (#2843)
     const gardenTapSnap = gardenTapper.snapshotState(); // GARDEN GD4 (#2840)
     const gardenCoupleSnap = snapshotGardenCouplings(gardenCoupling); // GARDEN GD5 (#2841)
     return {
@@ -2872,6 +2880,7 @@ export function createLiveResolver({
         ? { gardenCouple: { state: gardenCoupleSnap, waves: gardenWaves } }
         : {}), // GD5: OPTIONAL
       ...(gardenTapSnap ? { gardenTaps: gardenTapSnap } : {}), // GARDEN GD4: an OPTIONAL key (absent until a tap clock runs)
+      ...(gardenJudgeSnap ? { gardenJudge: gardenJudgeSnap } : {}), // GARDEN GD7 — OPTIONAL key: absent until the judge runs
       spawn: spawnState.snapshotState(), // #1694 slice 1 — the channel rides the snapshot (an OPTIONAL key: pre-repipe snapshots stay valid)
       // travel kinemes (#1574/#1575) — the roam is accumulative state: each mark's offset + velocity, each scene's
       // step bank, and the clock's last frame. OPTIONAL key: a pre-travel snapshot restores with every mark home.
@@ -2982,6 +2991,7 @@ export function createLiveResolver({
     gardenTapper.restoreState(snap.gardenTaps); // GARDEN GD4 (#2840) — absent = a fresh tap clock
     gardenCoupling = restoreGardenCouplings(snap.gardenCouple?.state); // GARDEN GD5 (#2841) — absent = fresh
     gardenWaves = Array.isArray(snap.gardenCouple?.waves) ? snap.gardenCouple.waves.slice() : [];
+    gardenJudge.restoreState(snap.gardenJudge); // GARDEN GD7 (#2843) — absent = nothing judged yet
     patternDisturbance.restore(snap.patternDisturbance); // #1796 slice 2a — absent (every pre-slice snapshot, or clean ground) = clean ground, as a fresh resolver's
     // travel kinemes — a pre-travel snapshot carries no roam: every mark home, the clock unanchored (a fresh resolver's state)
     if (snap.travel !== undefined) {

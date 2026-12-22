@@ -92,6 +92,8 @@ import { fieldStamp, clampCycleGens } from '../engine/dishLifeField.mjs'; // #19
 import { installDishLifeTouch } from './dishLifeTouchDom.mjs';
 import { createPhraseClock } from '../data/kinemePhrases.js'; // #2118: kineme phrases read the musical position
 import { createBreakTrigger } from '../engine/motionCore/breakTrigger.js'; // #2116: the assemble trigger fold
+import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
+import { motionBeatsOf } from '../engine/clockLaw.mjs';
 import { createFrameClock, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
 import { seasonInput } from '../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750)
 import { stillnessInput } from '../engine/stillnessInput.mjs'; // teamLab TL8.2 (#2756)
@@ -1383,6 +1385,7 @@ export function createLiveLoop(
       mixSeconds,
       ...(s.colorMode === 'WASH' ? { stateWave: true } : {}), // teamLab TL5.3 (#2751, Matt's 1-line grant): state changes ride the wave
       ...seasonInput(s, loopTimeMs), // teamLab TL7.2 (#2750): the season's phase and leans; SET off adds no key
+      ...gardenStillInput(motionBeatsOf(clockRec)), // GARDEN GD7 (#2843, G28): {} unless the room said "still"
       // teamLab TL8.2 (#2756): the stillness leans and the moving hand's line; LIFECYCLE off adds no key
       ...stillnessInput(s, loopTimeMs, {
         hand: handPresent ? { x: handX, y: handY } : (viewRef.current?.attractor?.current ?? null),
