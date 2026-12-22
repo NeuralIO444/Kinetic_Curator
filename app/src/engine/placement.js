@@ -386,8 +386,9 @@ export function computeGeometrySoA(
     soa.uAlpha[n] = hashU01(seed, CH.attr, i * 3 + 2, seedOffsets);
     // #1195 — circle packing: the sampler packed circles at specific sizes and returned each as its unit-scale draw
     // in `t`, so stage C's `(lo + (hi - lo) * u) * depth` lands exactly on the packed radius (the brush precedent).
-    if (mode === 'circlepack' && !Number.isNaN(soa.t[n])) soa.uScale[n] = soa.t[n];
-    // #2924 — a law 1 form may size its marks (a trunk is thicker than a twig): 0..1 across the SCALE range.
+    if (mode === 'circlepack' && layoutLaw < 1 && !Number.isNaN(soa.t[n])) soa.uScale[n] = soa.t[n];
+    // #2924 — a law 1 form may size its marks (a trunk is thicker than a twig): 0..1 across the SCALE
+    // range. PACK goes past 1 when its circles must grow to fill the stage.
     else if (layoutLaw >= 1 && !Number.isNaN(ctx.size)) soa.uScale[n] = ctx.size;
     // Slice 2 — stamp jitter, the hand on top of the trail: ±10° rotation
     // and ±15% of the scale range around its midpoint, both from the
