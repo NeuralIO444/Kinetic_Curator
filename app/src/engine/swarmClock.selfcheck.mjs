@@ -8,6 +8,7 @@
 //   E drawn     at 120 fps a mark moves on every frame, evenly, though the swarm steps on every other one.
 //   F hold      a held frame draws the same picture and owes nothing on release.
 //   G snapshot  a restore between two steps continues hash for hash; a bad clock value is refused.
+//   H ground    at 120 fps the published contact field never blinks empty, and the PATTERN ground dents as at 60.
 import assert from 'node:assert/strict';
 import {
   EARLY,
@@ -20,6 +21,7 @@ import {
 import { LIVE_CLOCK_LAW, SWARM_STEP_LAW, clockLawStamp } from './clockLaw.mjs';
 import { createLiveResolver } from '../gl/liveResolve.mjs';
 import { ASSETS } from '../data/assets/index.js';
+import { getDishDensity } from './dishDensity.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 
 let n = 0;
@@ -218,6 +220,33 @@ ok('G a restore between two steps continues hash for hash', () => {
     assert.equal(b.restoreState({ ...snap, swarmClock: bad }), false, `refused: ${bad}`);
   a.dispose();
   b.dispose();
+});
+
+ok('H the dish field and the PATTERN ground do not flicker or fade on a fast screen', () => {
+  const ground = (fps) => {
+    const r = createLiveResolver();
+    const pattern = { id: 'p', type: 'pattern', visible: true, pattern: { mode: 'QUILT' } };
+    const at = (dtSec, loopTimeMs) => {
+      const i = frameInput(L, dtSec, loopTimeMs, { patternGround: 1 });
+      return r.resolveLayers({ ...i, layers: [pattern, ...i.layers] });
+    };
+    at(1 / 60, T0);
+    let empty = 0;
+    let out = null;
+    for (let f = 1; f <= fps * 2; f++) {
+      out = at(1 / fps, T0 + (f * 1000) / fps);
+      if (!(getDishDensity().max > 0)) empty++;
+    }
+    r.dispose();
+    const dents = out.find((e) => e.id === 'p').patternDisturbance;
+    return { empty, dents: JSON.stringify(dents ?? null, (k, v) => (ArrayBuffer.isView(v) ? [...v] : v)) };
+  };
+  const sixty = ground(60);
+  assert.equal(sixty.empty, 0, 'the two swarms press on every frame');
+  assert.ok(sixty.dents !== 'null' && sixty.dents.length > 20, 'and dent the ground');
+  const fast = ground(120);
+  assert.equal(fast.empty, 0, 'no empty field between steps');
+  assert.equal(fast.dents, sixty.dents, 'the same dents');
 });
 
 console.log(`swarmClock.selfcheck: ok (${n} groups)`);

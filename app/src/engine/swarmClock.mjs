@@ -5,8 +5,9 @@
 // deltas: 60 fps takes one per frame, 30 fps two, 120 fps one every other frame. The time left over (part of a step) is the
 // `lead`: marks are drawn that far along their own velocity, so motion stays even when a frame takes no step, or two.
 //
-// A step is taken a quarter step early (EARLY). Screens at 30, 60 and 120 fps land on whole and half steps, so their frames sit a
-// quarter step (4 ms) clear of the decision, and timer noise cannot flip a steady one step per frame into none and two.
+// A step is taken a quarter step early (EARLY). Steady screens at 30, 60 and 120 fps land on whole and half steps, a quarter step
+// (4 ms) clear of the decision, so timer noise there cannot flip one step per frame into none and two. A stall can still leave a
+// screen near the decision; then such frames happen, and the lead keeps the motion even through them.
 //
 // The steps sit on a grid of loop time, so the noise a step reads does not depend on the frame rate either.
 import { LIVE_CLOCK_LAW, SWARM_STEP_LAW } from './clockLaw.mjs';

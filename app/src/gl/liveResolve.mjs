@@ -982,7 +982,7 @@ export function createLiveResolver({
         // stored). All organism layers deposit into and read one ground.
         scentField: sharedScent,
         // #1407 — the shared dish session (spread-only, never stored).
-        // Armed once per resolve; the pass runs inside the first
+        // Armed once per swarm step; the pass runs inside the first
         // enrolled system's update.
         dishSession,
         // #1410 — the stillness flag (spread-only, never stored): the
@@ -2703,8 +2703,11 @@ export function createLiveResolver({
     // A frame whose pass never ran (dish off, a single stratum, slow
     // render) publishes the empty field — never a stale one. The
     // shell bridges the holder to the bus (curator/dishDensityLive.js).
+    // Beat clock BC5 (#2817): a frame between two swarm steps ran no pass because none was due, so the last field still stands,
+    // and the ground below waits for the step too.
+    const betweenSteps = !!swarmFrame && swarmFrame.steps === 0 && !input.slowRender;
     const frameDensity = dishSession.densityTick > densityTickSeen ? dishSession.density : EMPTY_DISH_DENSITY;
-    publishDishDensity(frameDensity);
+    if (!betweenSteps) publishDishDensity(frameDensity);
     densityTickSeen = dishSession.densityTick;
     // #1796 slice 2a — step the pattern's disturbance ledger on the same field: every presser on the shared grid
     // dents the ground under it; each track heals at its mode's rate; a phrase wrap resets it. No PATTERN track on
@@ -2717,7 +2720,7 @@ export function createLiveResolver({
       // before it carries no stamp and replays on clean ground, exactly as it was recorded.
       if (!input.patternGround) {
         if (patternDisturbance.size) patternDisturbance.reset();
-      } else if (patterns.length || patternDisturbance.size) {
+      } else if (!betweenSteps && (patterns.length || patternDisturbance.size)) {
         // a held frame (slowRender) is a frozen picture: no contact pass, no time — the ledger neither dents nor heals
         // (a wrap still resets). Playback replays a held frame with its recorded dtSec, so this keeps takes exact.
         patternDisturbance.step(
@@ -2725,7 +2728,7 @@ export function createLiveResolver({
           frameDensity,
           W,
           H,
-          input.slowRender ? 0 : (input.dtSec ?? 1 / 60),
+          input.slowRender ? 0 : swarmFrame ? swarmFrame.steps * SWARM_STEP_SEC : (input.dtSec ?? 1 / 60),
           input.phraseWrapGen || 0,
           // #1796 slice 4 — the performer's hand (pointer / touch attractor) presses through the same door; a held
           // frame accounts no time, so its press is moot there
