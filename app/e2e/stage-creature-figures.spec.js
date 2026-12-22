@@ -26,20 +26,20 @@ test('a CHAOS roll lands creatures that draw as figures (body + parts)', async (
 
   // Roll until a placed creature tile reaches the contract (a dealt creature can miss a sparse layout's few slots).
   let counts = null;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 8; i++) {
     const births = await page.evaluate(() => {
       window.__kcStore.getState().kineticRoll();
       return (window.__kcStore.getState().stageBirths || []).length;
     });
     expect(births, 'the CHAOS roll deals creatures onto the stage').toBeGreaterThan(0);
-    // The figure stands once its art has loaded and a frame has been drawn, however long that takes here; a roll that shows none in five
-    // seconds dealt no creature a place, and the next roll takes over.
+    // The figure stands once its art has loaded and a frame has been drawn, however long that takes here; a roll that places no
+    // creature in five seconds gives way to the next roll.
     for (let wait = 0; wait < 20; wait++) {
       await page.waitForTimeout(250);
       counts = (await page.evaluate(() => window.__kcContractCreatures)) || counts;
       if (counts?.creatureParts > 0) break;
     }
-    if (counts?.creatureParts > 0) break;
+    if (counts?.creatureTiles > 0) break; // a creature stands: it must have its parts by now
   }
   expect(counts, 'the live loop published its contract').not.toBeNull();
   expect(counts.creatureTiles, 'a dealt creature tile is placed in the contract').toBeGreaterThan(0);
