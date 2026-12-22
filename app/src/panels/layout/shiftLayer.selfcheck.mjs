@@ -220,7 +220,7 @@ assert.strictEqual(
 );
 
 // Heroes MID: exactly the seed's three indices transform — scale ×[3,6),
-// rotation + (π ± 0.35) — and nothing else about the frame moves.
+// rotation + (180 ± 20 degrees) — and nothing else about the frame moves.
 {
   const midParams = applyWrites(baseParams, [heroesWrite('mid')]);
   assert.strictEqual(midParams.heroes, 3);
@@ -239,10 +239,7 @@ assert.strictEqual(
       const ratio = b.scale / a.scale;
       assert.ok(ratio >= 3 && ratio < 6, `hero scale ratio ${ratio} in [3, 6)`);
       const dRot = b.rotation - a.rotation;
-      assert.ok(
-        dRot >= Math.PI - 0.35 && dRot <= Math.PI + 0.35,
-        `hero rotation delta ${dRot} is the half-turn ± 0.35`,
-      );
+      assert.ok(dRot >= 160 && dRot <= 200, `hero rotation delta ${dRot} is the half-turn ± 20 degrees`);
     } else {
       assert.strictEqual(b.scale, a.scale, 'non-hero scale untouched');
       assert.strictEqual(b.rotation, a.rotation, 'non-hero rotation untouched');
