@@ -841,6 +841,7 @@ export function createLiveLoop(
       bpm: s.beatBpm,
       kinemeRate: applyKinemeRateAudio(layoutParams.kinemeRate ?? 1, routes.kinemeRate),
       law: s.clockLaw, // Beat clock BC2c (#2814): a replayed take's law, laid over the view; live: undefined = the live law
+      tempo: { by: s.beatBpmBy, tap: s.beatTap }, // Beat clock BC4 (#2816): who set the tempo, and the last tap
     });
     // #1477 — the metro's own breath: an empty table is not inert. With no audio and no set, the BEAT's pulse (the
     // dialed BPM) breathes the stage a little, exactly while the artist has no routes. Routing the beat anywhere, or
@@ -1347,8 +1348,9 @@ export function createLiveLoop(
       ...(s.castOn === true && castStamp ? { casts: castStamp } : {}),
       // Casting C9 (#2604) — the QUEEN's recast epoch and the beat that eases it, and the hero slots the hand pinned. Stamped
       // only when they stand, so a frame without them carries the older input shape; a take replays them.
-      ...(s.castOn === true && getCastEpoch() > 0 && s.beatBpm > 0
-        ? { castRecast: { epoch: getCastEpoch(), beatMs: 60000 / s.beatBpm } }
+      // BC4 (#2816): the clock's BPM, not the store's: while the QUEEN's glide runs, the store already holds its target
+      ...(s.castOn === true && getCastEpoch() > 0 && clockRec.bpm > 0
+        ? { castRecast: { epoch: getCastEpoch(), beatMs: 60000 / clockRec.bpm } }
         : {}),
       // Casting C10 (#2605) — TASTE's steps ({ count, room, contrast }), only once something has stepped; a take records them.
       ...(s.castOn === true && getCastSteps() ? { castSteps: getCastSteps() } : {}),
@@ -1398,7 +1400,7 @@ export function createLiveLoop(
         hand: handPresent ? { x: handX, y: handY } : (viewRef.current?.attractor?.current ?? null),
         pressed: handPen || !!pressPoint,
       }),
-      beatMs: s.beatBpm > 0 ? 60000 / s.beatBpm : null, // teamLab TL1.2 (#2733, Matt's 1-line unfence): the BEAT clock's beat, so the motion law's floors bind in beats
+      beatMs: clockRec.bpm > 0 ? 60000 / clockRec.bpm : null, // teamLab TL1.2 (#2733, Matt's 1-line unfence): the BEAT clock's beat, so the motion law's floors bind in beats
     });
     castStamp = s.castOn === true ? getLastCasts() : null; // Casting C6 — the stamp for the next frame's input
     setCastBase(castStamp, getLastCastMarks()); // Casting C10 — TASTE judges the base cast the stamp carries

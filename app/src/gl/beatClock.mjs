@@ -109,6 +109,15 @@ export function metroIntervalMs(bpm) {
   return 60000 / sanitizeBeatBpm(bpm);
 }
 
+/**
+ * How long to wait for the beat after the one that was due at `dueMs`: a late timer is made up for, so the beat does not drift; a
+ * timer more than a beat late (a hidden tab) starts a fresh beat instead of firing the missed ones in a burst.
+ */
+export function nextBeatDelayMs(dueMs, intervalMs, nowMs) {
+  const wait = dueMs + intervalMs - nowMs;
+  return wait > 0 && wait <= intervalMs ? wait : intervalMs;
+}
+
 /** Does the metro fire right now? Only when the artist turned it on, the instrument is running, and audio is NOT the beat. */
 export function metroRunning({ beatMetro = false, audioEnabled = false, running = true } = {}) {
   return !!beatMetro && !audioEnabled && !!running;

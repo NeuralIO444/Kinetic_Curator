@@ -7,6 +7,7 @@
 //
 // THE LOG WINS (roadmap decision 1) like the other sections: these changes are the authority; replay is the check.
 import { createMusicalClock, BEATS_PER_BAR } from '../gl/musicalClock.mjs';
+import { TEMPO_LAW } from '../engine/clockLaw.mjs';
 import { replayInputs } from '../engine/kernel/replay/inputLog.js';
 
 export const CLOCK_RECORD_VERSION = 1;
@@ -80,6 +81,27 @@ export function rebuildBars(record, loopTimes) {
     const r = clock.advance(loopTimes[f], bpm);
     if (r.restarted) continue;
     for (const t of r.ticks) if (t.type === 'bar') downbeats.push({ bar: t.bar, frame: f });
+  }
+  return { downbeats, bpmAt };
+}
+
+/**
+ * The bars of a take (BC4 #2816). Under clock law 3 a tap bends the beat and the QUEEN glides it, so loop times and BPM changes no
+ * longer give the bars: they are read from the frame clock the take recorded, counted from the take's first frame. An older take
+ * is rebuilt as before.
+ */
+export function takeBars(perf, loopTimes = loopTimesOf(perf)) {
+  if (!(perf.clockLaw >= TEMPO_LAW)) return rebuildBars(perf.clock, loopTimes);
+  const downbeats = [{ bar: 0, frame: 0 }];
+  const bpmAt = [];
+  let f = 0;
+  for (const input of replayInputs(perf.inputs)) {
+    const rec = input && input.frameClock;
+    if (!rec || !Array.isArray(rec.ticks) || !Number.isFinite(rec.bpm)) return rebuildBars(perf.clock, loopTimes);
+    bpmAt.push(rec.bpm);
+    if (f > 0 && !rec.restarted)
+      for (const t of rec.ticks) if (t.type === 'bar') downbeats.push({ bar: downbeats.length, frame: f });
+    f++;
   }
   return { downbeats, bpmAt };
 }

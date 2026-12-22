@@ -4,13 +4,16 @@
 //   C glide    the QUEEN's tempo never moves more than ±3% within any bar, at any frame rate, and arrives.
 //   D door     applyAction refuses a persona; the QUEEN's nudge is capped; the artist is never capped.
 //   E laws     laws 0–2 are byte for byte what they were, taps and glides or not; law 3 with no tempo input is law 2.
-//   F stamps   law 3 is known, not live, not stampable.
+//   F stamps   law 3 is the live law, and a take carries it.
 //   G taps     the anchor averages the run; the store turns a tap's age into a loop time.
 //   H replay   the same inputs give the same records; an old tap does not replay after a restart.
+//   I wiring   the loop feeds the clock; its BPM (not the store's target) reaches the cast, the floors and the metro.
+//   J takes    a law-3 take's bars come from its own clock; its playback ticks at its own tempo.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createFrameClock } from './frameClock.mjs';
 import { createTempoClock, queenNudge, beatBpmOrder, phaseError, NUDGE_CAP_PER_BAR } from './tempoAuthority.mjs';
-import { tapAnchorMs, tapBpm } from './beatClock.mjs';
+import { tapAnchorMs, tapBpm, nextBeatDelayMs } from './beatClock.mjs';
 import {
   CLOCK_LAW_VERSION,
   LIVE_CLOCK_LAW,
@@ -18,6 +21,9 @@ import {
   clockLawStamp,
   checkClockLawStamp,
 } from '../engine/clockLaw.mjs';
+import { createPerformanceRecorder } from './performanceFile.mjs';
+import { startPlayback, stopPlayback, overlayScene } from './playback.mjs';
+import { takeBars, rebuildBars, loopTimesOf } from '../curator/clockRecord.js';
 import { applyAction } from '../state/applyAction.js';
 import { useStore } from '../state/store.js';
 import { loopClock } from './loopClock.js';
@@ -150,12 +156,12 @@ ok('E laws: 0–2 are untouched by taps and glides; 3 with no tempo input is 2',
   }
 });
 
-ok('F stamps: law 3 is known, not live, not stampable', () => {
+ok('F stamps: law 3 is live, and a take carries it', () => {
   assert.equal(CLOCK_LAW_VERSION, 3);
   assert.equal(TEMPO_LAW, 3);
-  assert.equal(LIVE_CLOCK_LAW, 2, 'live when the loop feeds it');
-  assert.throws(() => clockLawStamp(3), /not a stampable clock law/);
-  assert.throws(() => checkClockLawStamp(3), /not a stampable clock law/);
+  assert.equal(LIVE_CLOCK_LAW, 3);
+  assert.deepEqual(clockLawStamp(), { clockLaw: 3 });
+  assert.equal(checkClockLawStamp(3), 3);
 });
 
 ok('G taps: the anchor averages the run, and the store puts it on the loop clock', () => {
@@ -198,6 +204,60 @@ ok('H replay: the same inputs give the same records; a restart replays no old ta
   assert.ok(a[400].restarted);
   assert.equal(a[400].bpm, 150, 'a fresh take starts at its tempo');
   assert.ok(Math.abs(a[401].beatPos - (a[401].loopMs * 150) / 60000) < 1e-9, 'no correction carried over');
+});
+
+ok('I wiring: every reader follows the tempo in force', () => {
+  const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const loop = src('./liveLoop.mjs');
+  assert.ok(loop.includes('tempo: { by: s.beatBpmBy, tap: s.beatTap },'));
+  assert.ok(loop.includes('beatMs: 60000 / clockRec.bpm }'), 'the cast recast');
+  assert.ok(loop.includes('beatMs: clockRec.bpm > 0 ? 60000 / clockRec.bpm : null'), 'the motion floors');
+  assert.ok(src('../components/BeatButton.jsx').includes('tapAgeMs: Math.max(0, now - tapAnchorMs(next))'));
+  assert.ok(src('../App.jsx').includes("gliding: beatBpmBy === 'queen'"));
+  // the metro's timer: a late one is made up for, a very late one does not fire a burst
+  assert.equal(nextBeatDelayMs(1000, 500, 1000), 500);
+  assert.equal(nextBeatDelayMs(1000, 500, 1012), 488);
+  assert.equal(nextBeatDelayMs(1000, 500, 9000), 500);
+});
+
+ok('J takes: bars from the recorded clock, playback at the recorded tempo', () => {
+  const fc = createFrameClock();
+  const rec = createPerformanceRecorder();
+  const bars = [];
+  let t = 700; // the take starts inside a bar of the session
+  for (let i = 0; i < 700; i++) {
+    t += jitter(i);
+    const q = i >= 300;
+    const tempo = { by: q ? 'queen' : 'hand', tap: i >= 150 ? { n: 1, atMs: 2140 } : null };
+    const frameClock = fc.tick({ loopTimeMs: t, bpm: q ? 126 : 120, kinemeRate: 1, tempo });
+    if (i > 0) for (const k of frameClock.ticks) if (k.type === 'bar') bars.push(i);
+    rec.onInput({ seed: 1, loopTimeMs: t, frameClock });
+    rec.onOutput({ i });
+  }
+  const perf = { ...rec.finish(), clock: { version: 1, beatsPerBar: 4, initial: 120, changes: [[300, 126]] } };
+  const kept = bars.filter((f) => f < perf.frames);
+  assert.ok(kept.length >= 3);
+  const { downbeats, bpmAt } = takeBars(perf);
+  assert.deepEqual(
+    downbeats,
+    [0, ...kept].map((frame, bar) => ({ bar, frame })),
+  );
+  assert.equal(bpmAt.length, perf.frames);
+  assert.ok(bpmAt[310] > 120 && bpmAt[310] < 126, 'mid-glide');
+  assert.notDeepEqual(
+    rebuildBars(perf.clock, loopTimesOf(perf)).downbeats,
+    downbeats,
+    'the store\u2019s BPM alone gets them wrong',
+  );
+  const old = { ...perf, clockLaw: 2 };
+  assert.deepEqual(takeBars(old), rebuildBars(perf.clock, loopTimesOf(perf)), 'an older take is rebuilt as before');
+
+  startPlayback(perf);
+  const laid = overlayScene({ layers: [], seed: 1, beatBpm: 90, beatBpmBy: 'queen', beatTap: { n: 9, atMs: 5 } });
+  stopPlayback();
+  assert.equal(laid.beatBpm, 120);
+  assert.equal(laid.beatBpmBy, 'hand');
+  assert.equal(laid.beatTap, null);
 });
 
 console.log(`tempoAuthority.selfcheck: ok (${n} checks)`);
