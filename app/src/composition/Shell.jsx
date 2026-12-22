@@ -120,11 +120,23 @@ export function Shell({ dispatchPipe, containerRef, gridTemplate, dividerProps }
       requestDevTab('units');
       setActiveTab('dev');
     };
+    // GARDEN GD7 (#2843, G28): "." is the room's "still" — the garden stands down for the next phrase. DEV only, no UI
+    // (G26); the ask rides the resolver input, so a take records it.
+    const onStill = async (e) => {
+      if (e.key !== '.' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
+      e.preventDefault();
+      const { requestGardenStill } = await import('../engine/gardenStill.mjs');
+      requestGardenStill();
+    };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keydown', onUnits);
+    window.addEventListener('keydown', onStill);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keydown', onUnits);
+      window.removeEventListener('keydown', onStill);
     };
   }, [secondary]);
 
