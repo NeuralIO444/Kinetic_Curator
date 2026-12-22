@@ -1,7 +1,7 @@
 # WEAVE: the stage's draw order, and the depth weave (spec)
 
-Status: **spec**, 2026-12-18. Epic: #2903. Matt's rulings are in §1 (a grill session through the teamLab × Joshua Davis lens).
-Nothing here is built. Issues are filed `queue:todo` with a model label; Matt moves them to `queue:now`.
+Status: **built** (WV0 to WV4, garden law 9; `app/src/engine/weave.mjs`), spec of 2026-12-18. Epic: #2903. Matt's rulings are in §1 (a grill session through the teamLab × Joshua Davis lens).
+The tuning forks left open are listed in `docs/staging/claude-2903-weave.md` as choices for Matt.
 
 Two parts, one law:
 

@@ -2,13 +2,12 @@
 //
 // The governor sheds GARDEN in the ruled order (G18): water first, moves last.
 //
-//   bloom → weave (slot, inert: WV4 #2902 builds it later) → trails → wakes → water carry → amplitudes relax
+//   bloom → weave (WV4 #2902) → trails → wakes → water carry → amplitudes relax
 //
 // A level is cumulative: level n sheds the first n rungs, so level 0 is GARDEN exactly as GD6 has it. Every rung that is
-// shed is named in the report, never silent. The weave slot keeps its place in the count so that the level → rung map
-// does not move when WV4 lands; it changes nothing today and is reported as "garden-weave-slot" while it is shed.
+// shed is named in the report, never silent. A shed weave slides home over two beats, it never snaps (engine/weave.mjs).
 //
-//   - gardenShedFor(level)     → { level, bloom, trails, wakes, water, relax, report }; a boolean is TRUE when that feature is off.
+//   - gardenShedFor(level)     → { level, bloom, weave, trails, wakes, water, relax, report }; a boolean is TRUE when that feature is off.
 //   - gardenShedInput(level)   → the `input.gardenShed` the resolver reads (null at level 0, so an unshed frame carries nothing).
 //   - gardenRelaxStep(…)       → the relax rung's progress, 0..1, slewed by motion beats (never a jump).
 //   - gardenRelax(amp, …)      → the amplitude eased from full toward the motion law's drift floor over relaxBeats.
@@ -19,12 +18,12 @@ import { easeTransition } from './motionLaw.mjs';
 import { lawRelaxes } from './governorRelax.mjs';
 
 /**
- * The rungs in the ruled order. `flag` is the input.gardenShed key a feature reads (null for the inert slot); `report`
+ * The rungs in the ruled order. `flag` is the input.gardenShed key a feature reads; `report`
  * is the name the DEV readout shows. The GD6 names ('garden-bloom', 'garden-trails') match gardenTrails' gardenShedReport.
  */
 export const GARDEN_SHED_RUNGS = Object.freeze([
   Object.freeze({ id: 'bloom', flag: 'bloom', report: 'garden-bloom', inert: false }),
-  Object.freeze({ id: 'weave', flag: null, report: 'garden-weave-slot', inert: true }),
+  Object.freeze({ id: 'weave', flag: 'weave', report: 'garden-weave', inert: false }),
   Object.freeze({ id: 'trails', flag: 'trails', report: 'garden-trails', inert: false }),
   Object.freeze({ id: 'wakes', flag: 'wakes', report: 'garden-wakes', inert: false }),
   Object.freeze({ id: 'water', flag: 'water', report: 'garden-water', inert: false }),
@@ -38,10 +37,10 @@ export const GARDEN_SHED_MAX = GARDEN_SHED_RUNGS.length;
  * The rungs whose feature draws today (wired 2026-12-21). The governor steps over the rest, so it never spends a
  * sustain-and-cooldown cycle on a rung that buys nothing back. The level → rung map does not move: a step over lands on
  * the next fed rung's level, so the rungs before it are shed (and reported) with it. Each one joins this list when its
- * feature draws: bloom joined with the per-mark glow pass (gl/glowPass.mjs); weave joins with WV4 (#2902), wakes and water
+ * feature draws: bloom joined with the per-mark glow pass (gl/glowPass.mjs), weave with WV4 (#2902); wakes and water join
  * with GD5's recorded water.
  */
-export const GARDEN_SHED_FED = Object.freeze(['bloom', 'trails', 'relax']);
+export const GARDEN_SHED_FED = Object.freeze(['bloom', 'weave', 'trails', 'relax']);
 
 /** The governor's next GARDEN level after `level`: the level of the next fed rung, or null when none is left. */
 export function gardenShedNextLevel(level, fed = GARDEN_SHED_FED) {
@@ -62,12 +61,12 @@ export function gardenShedLevelOf(level) {
 
 /**
  * What is off at a governor level. Cumulative: the first `level` rungs of GARDEN_SHED_RUNGS are shed.
- * @returns {{ level: number, bloom: boolean, trails: boolean, wakes: boolean, water: boolean, relax: boolean, report: string[] }}
+ * @returns {{ level: number, bloom: boolean, weave: boolean, trails: boolean, wakes: boolean, water: boolean, relax: boolean, report: string[] }}
  *   a boolean is true when that feature is OFF; `report` names every rung shed, in order.
  */
 export function gardenShedFor(level) {
   const n = gardenShedLevelOf(level);
-  const off = { bloom: false, trails: false, wakes: false, water: false, relax: false };
+  const off = { bloom: false, weave: false, trails: false, wakes: false, water: false, relax: false };
   const report = [];
   for (const r of GARDEN_SHED_RUNGS.slice(0, n)) {
     if (r.flag) off[r.flag] = true;
@@ -77,13 +76,13 @@ export function gardenShedFor(level) {
 }
 
 /**
- * The `input.gardenShed` the resolver reads: the five switches, true = off. Null at level 0, so an unshed frame carries
+ * The `input.gardenShed` the resolver reads: the six switches, true = off. Null at level 0, so an unshed frame carries
  * exactly the input it carried before GD8 (the way trailsShed is stamped only when set).
  */
 export function gardenShedInput(level) {
   const s = gardenShedFor(level);
   if (s.level === 0) return null;
-  return { bloom: s.bloom, trails: s.trails, wakes: s.wakes, water: s.water, relax: s.relax };
+  return { bloom: s.bloom, weave: s.weave, trails: s.trails, wakes: s.wakes, water: s.water, relax: s.relax };
 }
 
 /**
