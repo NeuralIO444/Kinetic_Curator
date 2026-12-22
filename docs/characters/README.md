@@ -22,4 +22,5 @@ an opinion. Every reaction comes from a measured signal.
 Real-person details were checked against public sources (2026-10-11): dates,
 the Esquire covers, PKL, Braniff and MTV credits for Lois; birth, Pratt,
 praystation and its Golden Nica, HYPE and the Watson visualization for Davis.
+HYPE's v2.1.0 release was read at its source on 2026-12-22 (commit `94341f3`).
 Unconfirmed claims from the research handoff were left out on purpose.
