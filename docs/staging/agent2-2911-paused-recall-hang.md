@@ -4,6 +4,7 @@
 (1498 s, read #207), in the boot gate. Frames were still being presented, or the 120 s stall detector would have fired.
 
 **Cause.**
+
 - The suite booted the default URL, a random wild roll (#946). The scene waits set only the palette.
 - Some rolls cover the stage with bright marks, so the mean luminance never reads dark under `hydra`. One boot in 17
   sampled locally read 122.6, past the `< 70` threshold and the `< 100` plateau margin.
@@ -12,6 +13,7 @@
   every palette's background (`hydra` read 173).
 
 **Change.** Test only; no app code.
+
 - Boot `?boot=factory`, then set `world: null` and layout `count: 60` before the first wait. Sampled: `hydra` ≈ 45,
   `transit` ≈ 193.
 - Each scene and present wait has a 240 s deadline that fails by name.
@@ -19,6 +21,7 @@
 - Criteria and assertions are unchanged.
 
 **Proof.** Local Chromium/SwiftShader, 2 cores.
+
 - `pausedRecallPresent`: 3 of 3, 18 groups, 64 s / 65 s / 71 s.
 - Unchanged suite, one local run: not finished after about 10 min, stopped.
 - The new deadline fired by name on an intermediate build (factory boot with the world standing): 263 s, seed
