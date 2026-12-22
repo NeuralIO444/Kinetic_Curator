@@ -11,9 +11,9 @@ import { useStore } from './store.js';
 import { serializeProject, parseProject, sceneOf, DOC_FIELD_CLASS } from './projectDocument.js';
 import { PROJECT_STATE_KEYS as WATCHED_KEYS } from './projectWatch.mjs';
 import { SCENE_BLOCK_KEYS } from './recipeSceneKeys.js';
-import { recipeFieldsFromState } from './recipeLive.js';
+import { recipeFieldsFromKeep, recipeFieldsFromState } from './recipeLive.js';
 import { encodeRecipeUrl, decodeRecipeUrl } from './recipeUrls.js';
-import { recipeToProjectDoc, recipeApplyOptions } from './recipes.js';
+import { encodeRecipe, parseRecipe, recipeToProjectDoc, recipeApplyOptions } from './recipes.js';
 import { buildSceneContract } from '../gl/sceneContract.js';
 import { createPerformanceRecorder, checkPerformance } from '../gl/performanceFile.mjs';
 import { startPlayback, stopPlayback, overlayScene } from '../gl/playback.mjs';
@@ -97,6 +97,23 @@ await (async () => {
   await apply(bare);
   ok('a recipe without it turns FILM off', () => {
     assert.equal(S().film, false);
+  });
+
+  ok('a recipe from before FILM opens on a fresh project as it was made', () => {
+    useStore.setState(useStore.getInitialState(), true);
+    const old = parseRecipe('kc-recipe/1\nseed: 0x00000007\npalette: praystation\n').recipe;
+    S().applyScene(recipeToProjectDoc(old), recipeApplyOptions(old));
+    assert.equal(S().film, false);
+    assert.equal(S().dither, 'bayer');
+  });
+  ok("a favorite's recipe carries the stage's FILM and DITHER, and opens as it looked", () => {
+    useStore.setState(useStore.getInitialState(), true);
+    const keep = { seed: 7, config: { layout: S().layoutParams, palette: { id: 'praystation' } } };
+    const { recipe } = parseRecipe(encodeRecipe(recipeFieldsFromKeep(keep, S())));
+    fresh();
+    S().applyScene(recipeToProjectDoc(recipe), recipeApplyOptions(recipe));
+    assert.equal(S().film, true);
+    assert.equal(S().dither, 'stbn');
   });
 
   ok('the contract: film key present only while on', () => {
