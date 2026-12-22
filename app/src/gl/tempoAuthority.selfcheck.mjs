@@ -8,6 +8,7 @@
 //   G taps     the anchor averages the run; the store turns a tap's age into a loop time.
 //   H replay   the same inputs give the same records; an old tap does not replay after a restart.
 //   I wiring   the loop feeds the clock; its BPM (not the store's target) reaches the cast, the floors and the metro.
+//   K resume   after a take stops, and after a pause.
 //   J takes    a law-3 take's bars come from its own clock; its playback ticks at its own tempo.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -256,8 +257,35 @@ ok('J takes: bars from the recorded clock, playback at the recorded tempo', () =
   const laid = overlayScene({ layers: [], seed: 1, beatBpm: 90, beatBpmBy: 'queen', beatTap: { n: 9, atMs: 5 } });
   stopPlayback();
   assert.equal(laid.beatBpm, 120);
-  assert.equal(laid.beatBpmBy, 'hand');
+  assert.equal(laid.beatBpmBy, 'take');
   assert.equal(laid.beatTap, null);
+});
+
+ok('K stop and resume: the live tempo is back at once after a take; a pause loses neither a tap nor a glide', () => {
+  const fc = createFrameClock();
+  let t = 0;
+  const step = (bpm, tempo, d = 16) => fc.tick({ loopTimeMs: (t += d), bpm, kinemeRate: 1, tempo });
+  const queen = { by: 'queen', tap: null };
+  for (let i = 0; i < 60; i++) step(124, queen);
+  for (let i = 0; i < 60; i++) step(70, { by: 'take', tap: null });
+  assert.equal(fc.last().bpm, 70, 'the take\u2019s tempo stands while it plays');
+  assert.equal(step(124, queen).bpm, 124, 'and the dial\u2019s stands on the first live frame');
+
+  for (let i = 0; i < 30; i++) step(150, queen);
+  const mid = fc.last().bpm;
+  assert.ok(mid > 124 && mid < 130, 'gliding');
+  const back = step(150, queen, -4); // a resume: the rolled-back tick
+  assert.ok(back.restarted);
+  assert.equal(back.bpm, mid, 'the glide goes on from where it was');
+
+  const tap = { n: 1, atMs: t - 200 };
+  step(120, { by: 'hand', tap }, -4);
+  let r;
+  for (let i = 0; i < 40; i++) r = step(120, { by: 'hand', tap });
+  assert.ok(
+    Math.abs(phaseError(r.beatPos, r.loopMs, tap.atMs, 120)) < 1e-6,
+    'a tap first seen on the resume still aligns',
+  );
 });
 
 console.log(`tempoAuthority.selfcheck: ok (${n} checks)`);

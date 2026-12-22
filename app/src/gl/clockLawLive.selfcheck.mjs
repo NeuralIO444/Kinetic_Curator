@@ -36,7 +36,7 @@ const take = (opts) => {
   return r.finish();
 };
 
-ok('A live: the stage runs clock law v2', () => {
+ok('A live: the stage runs clock law v3', () => {
   assert.equal(LIVE_CLOCK_LAW, 3);
   const r = createFrameClock().tick({ loopTimeMs: 500, bpm: 120, kinemeRate: 1 });
   assert.equal(r.law, 3);

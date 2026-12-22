@@ -87,8 +87,8 @@ export function rebuildBars(record, loopTimes) {
 
 /**
  * The bars of a take (BC4 #2816). Under clock law 3 a tap bends the beat and the QUEEN glides it, so loop times and BPM changes no
- * longer give the bars: they are read from the frame clock the take recorded, counted from the take's first frame. An older take
- * is rebuilt as before.
+ * longer give the bars: they are read from the frame clock the take recorded, counted from the take's first frame (a take that starts
+ * inside a bar has a short first one, because the bar lines are the session's own). An older take is rebuilt as before.
  */
 export function takeBars(perf, loopTimes = loopTimesOf(perf)) {
   if (!(perf.clockLaw >= TEMPO_LAW)) return rebuildBars(perf.clock, loopTimes);

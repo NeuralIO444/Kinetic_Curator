@@ -4,7 +4,8 @@
 // persona sets tempo. Pure: loop time only, no clock of its own.
 //
 // The recorded input (clock law 3): `tempo = { by: 'hand' | 'queen', tap: { n, atMs } | null }`
-//   by    who set the BPM in force: a hand (tap, preset, typed, MIDI) jumps, the QUEEN glides
+//   by    who set the BPM in force: a hand (tap, preset, typed, MIDI) jumps, the QUEEN glides. While a take plays the loop
+//         feeds its own tick 'take' (never recorded): the BPM stands at once, and so does the live one when the take stops
 //   tap   n counts taps (a new n is a new tap, seen once); atMs is a loop time at which the tapper's beat fell
 import { sanitizeBeatBpm } from './beatClock.mjs';
 import { createMusicalClock, BEATS_PER_BAR } from './musicalClock.mjs';
@@ -13,6 +14,8 @@ import { createMusicalClock, BEATS_PER_BAR } from './musicalClock.mjs';
 export const NUDGE_CAP_PER_BAR = 0.03;
 /** C5: the beats a tap's phase correction is spread over. */
 export const PHASE_ALIGN_BEATS = 1;
+/** A loop time that steps back by no more than this (a frame is at most 50 ms) is a resume, not a fresh take. */
+const RESUME_MS = 100;
 /** The cause the QUEEN's nudge path carries on the bus (curator/paceLive.js). */
 export const QUEEN_NUDGE_CAUSE = 'lean';
 /** The causes that are the artist's own hand. An emit with no cause is the artist too. */
@@ -70,6 +73,8 @@ function glide(from, target, dtMs) {
 export function createTempoClock() {
   const music = createMusicalClock();
   let eff = null; // the tempo in force
+  let fromTake = false; // eff is a playing take's tempo, not the stage's
+  let lastMs = null;
   let tapSeen = null;
   let err = 0; // the correction a tap asked for, in beats
   let left = 0; // nominal beats still to spread it over
@@ -82,7 +87,7 @@ export function createTempoClock() {
         shaped = true;
         const tapped = tapN !== null && tapN !== tapSeen;
         if (tapped) tapSeen = tapN;
-        if (tapped || !tempo || tempo.by !== 'queen') eff = target;
+        if (tapped || fromTake || !tempo || tempo.by !== 'queen') eff = target;
         else eff = glide(eff, target, dtMs);
         const nominal = (dtMs * eff) / 60000;
         if (tapped) {
@@ -94,12 +99,21 @@ export function createTempoClock() {
         // |err| <= half a beat over one beat: the clock runs between 0.5× and 1.5×, never backwards, never a jump
         return { bpm: eff, beats: nominal + (err * use) / PHASE_ALIGN_BEATS };
       });
-      if (r.restarted || eff === null) {
+      const back = lastMs !== null && lastMs - loopMs <= RESUME_MS;
+      if (r.restarted && back && eff !== null) {
+        // a resume: a paused tick rolls the loop time back by a frame, which the musical clock reads as a restart. A glide goes on from
+        // where it was, and a tap made in the pause is still to come (the next frame aligns to it).
+        if (tempo && tempo.by === 'queen' && !fromTake) r.bpm = eff;
+        else eff = r.bpm;
+        left = 0;
+      } else if (r.restarted || eff === null) {
         // the first frame, or the loop started over: the tempo stands where it is asked, and no old tap replays
         eff = r.bpm;
         left = 0;
         tapSeen = tapN;
       } else if (!shaped) r.bpm = eff; // an unreadable frame holds
+      if (Number.isFinite(loopMs)) lastMs = loopMs;
+      fromTake = !!tempo && tempo.by === 'take';
       return r;
     },
   };

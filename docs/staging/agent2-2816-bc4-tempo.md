@@ -49,3 +49,11 @@ DAVIS still count from the BPM on the dial.
 
 A tap aligns the beat, not the downbeat. The phase is the average of up to 4 taps. Presets, typed BPM and MIDI do not move the phase. The 3% cap
 also holds for each nudge at the door.
+
+## Fixed after review
+
+- After a take stopped, the live clock crept from the take's tempo back to the dial when the QUEEN had set it. It now stands at the dial at once.
+- A tap made while paused was lost, and a glide jumped, on the frame that resumes. Neither happens now.
+- `e2e/beat-metro.spec.js` watched `setInterval`, which the metro no longer uses. It now watches the timer the metro asks for, at tempos nothing
+  else in the app shares.
+- A take that starts inside a bar shows a short first bar, because its bar lines are the session's real ones.

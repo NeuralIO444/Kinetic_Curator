@@ -257,7 +257,7 @@ export function overlayScene(state) {
   // BC4 (#2816): the loop's own tick runs at the tempo the take's clock had on this frame: no live tempo, glide or tap bends it
   if (Number.isFinite(rec.frameClock?.bpm)) {
     out.beatBpm = rec.frameClock.bpm;
-    out.beatBpmBy = 'hand';
+    out.beatBpmBy = 'take'; // the live clock takes the store's BPM back at once when the take stops
     out.beatTap = null;
   }
   // Beat clock BC3 (#2815): the assemble trigger fold reads only the counters, so the take's law rides them
