@@ -255,7 +255,13 @@ ok('H governor: GARDEN sheds after travel, before the tier, stepping over the ru
     }
     return kinds;
   };
-  assert.deepEqual(walk({ gardenShedActive: true, gardenShedLevel: 0 }), ['travel', 'garden:3', 'garden:6', 'quality']);
+  assert.deepEqual(walk({ gardenShedActive: true, gardenShedLevel: 0 }), [
+    'travel',
+    'garden:1',
+    'garden:3',
+    'garden:6',
+    'quality',
+  ]);
   assert.deepEqual(walk({}), ['travel', 'quality'], 'no garden moving (or an older caller): the pre-GD8 ladder');
   assert.deepEqual(
     gardenShedNextLevel(
