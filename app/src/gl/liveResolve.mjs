@@ -182,6 +182,14 @@ import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs';
 import { LIVE_GARDEN_LAW, isGardenLawVersion } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
 import { applyGarden } from '../engine/gardenOscillate.mjs'; // GARDEN GD1 (#2837): oscillators on stage
 import { createGardenTapper, TAP_GARDEN_LAW } from '../engine/gardenTap.mjs'; // GARDEN GD4 (#2840): the QUEEN's taps
+import {
+  gardenCouplingFrame,
+  pushGardenWave,
+  createGardenCouplingState,
+  snapshotGardenCouplings,
+  restoreGardenCouplings,
+  COUPLE_GARDEN_LAW,
+} from '../engine/gardenCouplings.mjs'; // GARDEN GD5 (#2841): centre waves + lifecycle (water waits for its record)
 import { assetStyle } from '../data/assetStyle.js'; // GARDEN GD1 (#2837): a mark's Canon style pool
 
 const HOP_MAX_PX = 4;
@@ -605,6 +613,8 @@ export function createLiveResolver({
   // break-up's own key). One OPTIONAL snapshot key, present only while a citizen is in flight; gated by input.lifecycle
   // (absent = off = this stage is never called and nothing here changes).
   const lifecycleStage = createLifecycleStage();
+  let gardenCoupling = createGardenCouplingState(); // GARDEN GD5 (#2841)
+  let gardenWaves = []; // GARDEN GD5: the centre waves the STATE choreography started
   // teamLab TL4.2 (#2743) — the TRAILS stage: the kc-trail/1 record folded from the FINAL shown items (creatures and constructs
   // included), one line per moving citizen. Off (input.trails absent / 0) it is never called; its snapshot key is then absent.
   const trailStage = createTrailStage();
@@ -1107,6 +1117,8 @@ export function createLiveResolver({
         ? 60 / (input.frameClock.bpm * input.frameClock.rateStep)
         : 0;
     let gardenStyleOf = null; // built once per resolve, when a layer first needs it
+    // GARDEN GD5 (#2841) — the couplings (garden law 5+): centre waves re-phase pools, lifecycle scales amplitude
+    const gardenCoupled = gardenBeats !== null && frameGarden >= COUPLE_GARDEN_LAW;
     // GARDEN GD4 (#2840) — the QUEEN's taps this frame (garden law 4+): one per accent, one pool at a time in rotation
     const gardenTaps =
       gardenBeats !== null && frameGarden >= TAP_GARDEN_LAW
@@ -1950,6 +1962,20 @@ export function createLiveResolver({
           const byId = new Map(pool.map((a) => [String(a.id), a]));
           gardenStyleOf = (it) => assetStyle(byId.get(String(it.assetId)));
         }
+        const gardenCouplings = gardenCoupled
+          ? gardenCouplingFrame(gardenCoupling, {
+              t: gardenBeats,
+              layerId: layer.id,
+              items,
+              W,
+              H,
+              law: frameLaw,
+              secPerBeat: gardenSecPerBeat,
+              waves: gardenWaves,
+              water: null, // the vortex carry waits until the water field is recorded (replay law, 2026-12-21)
+              lifecycle: lifecycleOn ? lifecycleStage.stateOf : null,
+            })
+          : null;
         items = applyGarden(items, {
           t: gardenBeats,
           seed,
@@ -1960,6 +1986,7 @@ export function createLiveResolver({
           law: frameLaw,
           gardenLaw: frameGarden, // GARDEN GD2 (#2838): law 2 adds follow; a law-1 take replays oscillators only
           taps: gardenTaps, // GARDEN GD4 (#2840)
+          couplings: gardenCouplings, // GARDEN GD5 (#2841)
           layerKey: layer.id,
         });
       }
@@ -2301,6 +2328,13 @@ export function createLiveResolver({
             input.stateWave === true ? { law, from: prevShown.sig, to: e.morphSig } : null,
           ),
         });
+        // GARDEN GD5 (#2841) — a STATE wave from the stage centre re-phases the pools as it passes (one front: wave.mjs)
+        if (gardenCoupled && input.stateWave === true && gardenSecPerBeat > 0)
+          gardenWaves = pushGardenWave(
+            gardenWaves,
+            gardenBeats,
+            (morphState.get(e.id).dur * law.wash.wave) / gardenSecPerBeat,
+          );
       }
       const tr = morphState.get(e.id);
       let shown = e.items;
@@ -2732,6 +2766,8 @@ export function createLiveResolver({
     dishFluid.reset(); // #1997
     gaitBreak.reset(); // #2330
     lifecycleStage.reset(); // teamLab TL3.2 (#2740)
+    gardenCoupling = createGardenCouplingState(); // GARDEN GD5 (#2841)
+    gardenWaves = [];
     trailStage.reset(); // teamLab TL4.2 (#2743)
     gaitBlend.reset(); // #2329 follow-up
     figureBirths.reset(); // #2568 slice 5
@@ -2769,6 +2805,7 @@ export function createLiveResolver({
     const figureBirthsSnap = figureBirths.snapshot(); // #2568 slice 5
     const patternDisturbanceSnap = patternDisturbance.snapshot(); // #1796 slice 2a
     const gardenTapSnap = gardenTapper.snapshotState(); // GARDEN GD4 (#2840)
+    const gardenCoupleSnap = snapshotGardenCouplings(gardenCoupling); // GARDEN GD5 (#2841)
     return {
       v: 1,
       W,
@@ -2814,6 +2851,9 @@ export function createLiveResolver({
       ...(reviewMorphState.size || reviewMorphPlayed.size
         ? { reviewMorph: { state: reviewMorphSnap, played: [...reviewMorphPlayed] } }
         : {}),
+      ...(gardenCoupleSnap || gardenWaves.length
+        ? { gardenCouple: { state: gardenCoupleSnap, waves: gardenWaves } }
+        : {}), // GD5: OPTIONAL
       ...(gardenTapSnap ? { gardenTaps: gardenTapSnap } : {}), // GARDEN GD4: an OPTIONAL key (absent until a tap clock runs)
       spawn: spawnState.snapshotState(), // #1694 slice 1 — the channel rides the snapshot (an OPTIONAL key: pre-repipe snapshots stay valid)
       // travel kinemes (#1574/#1575) — the roam is accumulative state: each mark's offset + velocity, each scene's
@@ -2922,6 +2962,8 @@ export function createLiveResolver({
     gaitBlend.restore(snap.gaitBlend); // #2329 follow-up — absent = nothing worn, nothing easing, as a fresh resolver's
     figureBirths.restore(snap.figureBirths); // #2568 slice 5 — absent (every pre-slice snapshot) = no births in flight, as a fresh resolver's
     gardenTapper.restoreState(snap.gardenTaps); // GARDEN GD4 (#2840) — absent = a fresh tap clock
+    gardenCoupling = restoreGardenCouplings(snap.gardenCouple?.state); // GARDEN GD5 (#2841) — absent = fresh
+    gardenWaves = Array.isArray(snap.gardenCouple?.waves) ? snap.gardenCouple.waves.slice() : [];
     patternDisturbance.restore(snap.patternDisturbance); // #1796 slice 2a — absent (every pre-slice snapshot, or clean ground) = clean ground, as a fresh resolver's
     // travel kinemes — a pre-travel snapshot carries no roam: every mark home, the clock unanchored (a fresh resolver's state)
     if (snap.travel !== undefined) {

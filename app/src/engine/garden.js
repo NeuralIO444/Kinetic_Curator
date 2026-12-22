@@ -213,9 +213,9 @@ export const gardenDraw = (seed, index = 0) => hashU01(seed >>> 0, GARDEN_CHANNE
 
 // ── the take stamp (§3: beside clockLaw and motionLaw; absent = off) ────────────────────────────────────────────
 /** The newest GARDEN law this build knows. 0 = off (absent); GD1 (#2837) adds law 1, the garden on stage. */
-export const GARDEN_LAW_VERSION = 4; // GD2 (#2838): 2 = + follow; GD3 (#2839): 3 = + layout morphs; GD4 (#2840): 4 = + the QUEEN's taps
+export const GARDEN_LAW_VERSION = 5; // GD2 (#2838): 2 = + follow; GD3 (#2839): 3 = + layout morphs; GD4 (#2840): 4 = + the QUEEN's taps; GD5 (#2841): 5 = + centre waves and lifecycle
 /** The law the stage runs: 0 until a slice puts the garden on stage, so no take claims motion it did not play. */
-export const LIVE_GARDEN_LAW = 4;
+export const LIVE_GARDEN_LAW = 5;
 export function isGardenLawVersion(v) {
   return Number.isInteger(v) && v >= 0 && v <= GARDEN_LAW_VERSION;
 }
