@@ -22,6 +22,7 @@ import { KINETIC_CHAOS_HEAT } from '../panels/layout/kineticHeat.mjs';
 import { MOTION_KEYS } from './rollScope.mjs';
 import { RANDOMIZABLE_KEYS } from './paramUtils.js';
 import { COMPOSITION_PRESETS } from '../data/presets.js';
+import { STAMP_KEYS } from '../data/layout-modes.js';
 import { VOICE_DECK } from '../data/voiceDeck.js';
 import { assetRecords } from '../data/assetStyle.js';
 import { ASSETS } from '../data/assets/index.js';
@@ -97,7 +98,8 @@ const snap = () => {
     assert.equal(round.deal.lookId, c.lp.composition, 'the standing look is the redealt hand');
     assert.notEqual(c.lp.composition, b.lp.composition, 'the killed look does not stand');
     const newLook = COMPOSITION_PRESETS.find((p) => p.id === c.lp.composition);
-    const killKeys = new Set([...Object.keys(newLook.params), 'composition']);
+    // #2924: the redealt look's mode brings its law stamp, or drops the killed look's.
+    const killKeys = new Set([...Object.keys(newLook.params), 'composition', ...STAMP_KEYS]);
     assert.ok(
       dVoice.every((k) => VOICE_OK(k) || killKeys.has(k)),
       `VOICE+KILL moved an unnamed key: ${dVoice.filter((k) => !VOICE_OK(k) && !killKeys.has(k))}`,
