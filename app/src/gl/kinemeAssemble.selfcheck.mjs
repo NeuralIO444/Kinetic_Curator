@@ -21,6 +21,7 @@ import {
   BREAK_ONSET_STRENGTH,
   getKineme,
   sanitizeAssetKineme,
+  kinemeForLaw,
 } from '../data/kinemes.js';
 import { sanitizeRegionKinemes } from '../data/regionKinemes.js';
 import { bakeAtlas } from './atlas.mjs';
@@ -46,6 +47,7 @@ const PETALS = flora.regions.filter((r) => r.color === '000000').map((r) => r.id
 const asm = getKineme('assemble');
 const AS_KIND = KINEME_KINDS.assemble;
 const PER = asm.period;
+const LIVE_PER = kinemeForLaw(asm).period; // BC3 (#2815): the fold and the contract run the live period
 
 let n = 0;
 const ok = (name, fn) => {
@@ -125,7 +127,7 @@ ok('the ripple: a higher phase holds displaced longer; everything is exactly hom
     assert.ok(p.dx === 0 && p.dy === 0, `phase ${i / 1000}: ${p.dx}`);
     assert.ok(!Object.is(p.dx, -0) && !Object.is(p.dy, -0));
   }
-  assert.strictEqual(BREAK_SETTLED_AFTER, (1 + ASSEMBLE_RIPPLE) * PER);
+  assert.strictEqual(BREAK_SETTLED_AFTER, (1 + ASSEMBLE_RIPPLE) * LIVE_PER);
 });
 
 ok('an audio scatter flies out in the kick and holds until the settle; direction is the packed vector', () => {
@@ -213,7 +215,7 @@ ok('fold: a hit scatters only pieces at home; a downbeat settles it; a stranded 
   g.at({ out: 1, in: 0 }, 1);
   assert.deepStrictEqual(g.at({ out: 1, in: 0 }, 1 + BREAK_HOLD_MAX - 0.01), [1, BREAK_NEVER]);
   assert.deepStrictEqual(g.at({ out: 1, in: 0 }, 1 + BREAK_HOLD_MAX), [1, 1 + BREAK_HOLD_MAX]);
-  assert.strictEqual(BREAK_HOLD_MAX, 2 * PER);
+  assert.strictEqual(BREAK_HOLD_MAX, 2 * LIVE_PER);
 });
 
 ok('fold: time running backwards (a loop restart) rests everything; a snapshot replays identically', () => {
@@ -307,7 +309,7 @@ ok(
     assert.deepStrictEqual(live.kinemeBreak, [BREAK_NEVER, 2.5]);
     const slot = live.kinemes.findIndex((k) => k.kind === AS_KIND) + 1;
     assert.ok(slot > 0);
-    assert.deepStrictEqual(live.kinemes[slot - 1], { kind: 8, period: 1.6, amp: 0.3 });
+    assert.deepStrictEqual(live.kinemes[slot - 1], { kind: 8, period: LIVE_PER, amp: 0.3 });
     for (const p of PETALS) assert.strictEqual(live.regionAnim.assets[FLORA][p], slot);
     const idle = contract({ ...only, kinemeTime: 3 }, [item(FLORA, 'a')]);
     assert.ok(!('kinemeBreak' in idle), 'no trigger: no key');

@@ -163,7 +163,7 @@ ok('contract: scatter joins the shared table as kind 6; instances are unmoved', 
   const c = contract({ ...only, kinemeTime: 0 }, [item(FLORA, 'a')]);
   const slot = c.kinemes.findIndex((k) => k.kind === SC_KIND) + 1;
   assert.ok(slot > 0, 'the table has a scatter slot');
-  assert.deepStrictEqual(c.kinemes[slot - 1], { kind: 6, period: 3.2, amp: 0.18 });
+  assert.deepStrictEqual(c.kinemes[slot - 1], { kind: 6, period: 4, amp: 0.18 });
   for (const p of PETALS) assert.strictEqual(c.regionAnim.assets[FLORA][p], slot);
   const bare = contract({ regionKinemes: { [FLORA]: Object.fromEntries(flora.regions.map((r) => [r.id, null])) } }, [
     item(FLORA, 'a'),
@@ -289,7 +289,7 @@ async function runBrowserTests() {
     const out = await shot({ ...only, kinemeTime: 1.0 });
     const moved = diffPx(rest, out);
     assert.ok(moved > 200, `pieces left home: ${moved} px changed`);
-    const back = await shot({ ...only, kinemeTime: 3.2 * 3 });
+    const back = await shot({ ...only, kinemeTime: 4 * 3 }); // BC3 (#2815): scatter is 8 beats = 4 s
     assert.ok(diffPx(rest, back) < moved, 'later in the cycle fewer pieces are out than at the peak');
     console.log(`kinemeScatter GPU: OK — ${moved} px moved at t = 1.0 s; rest == frozen`);
   } finally {

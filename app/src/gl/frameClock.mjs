@@ -134,11 +134,13 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
  * step bends it like every mover, and a tap never re-anchors its cycles (its bpm never changes).
  */
 export function phraseViewOf(rec) {
+  // BC3 (#2815): the view names its law, so the phrases and the contract's kineme table play that law's periods
   if (!(rec && rec.law >= 1 && typeof rec.motionBeats === 'number' && Number.isFinite(rec.motionBeats)))
-    return musicalOf(rec);
+    return { ...musicalOf(rec), law: rec.law };
   const pos = Math.max(0, rec.motionBeats);
   const w = Math.floor(pos);
-  return { pos, bar: Math.floor(w / BEATS_PER_BAR), beat: w % BEATS_PER_BAR, phase: pos - w, bpm: MOTION_BPM };
+  const bar = Math.floor(w / BEATS_PER_BAR);
+  return { pos, bar, beat: w % BEATS_PER_BAR, phase: pos - w, bpm: MOTION_BPM, law: rec.law };
 }
 
 /** The musical view of a record, in the shape the phrase clock and the bus read ({ pos, bar, beat, phase, bpm }). */

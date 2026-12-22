@@ -57,12 +57,15 @@ import {
   getKinemePhrase,
   getAssetKineme,
   kinemePhase,
+  kinemeForLaw, // Beat clock BC3 (#2815)
   sanitizeAssetKineme,
   rotateSpinKineme,
   spinSignedPeriod,
   spinVariant,
   BEND_KINEME_ID,
 } from '../data/kinemes.js';
+import { LIVE_CLOCK_LAW, usesNotePeriods } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
+import { stripFramesFor } from '../data/cellKinemes.js';
 import {
   regionsForAsset,
   regionAssignmentFor,
@@ -669,6 +672,10 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
   if (!(Number.isInteger(kinemeCap) && kinemeCap >= 1 && kinemeCap <= KINEME_TABLE_MAX))
     throw new RangeError(`buildSceneContract: kinemeCap must be an integer 1..${KINEME_TABLE_MAX}`);
 
+  // Beat clock BC3 (#2815): the clock law this frame plays, for the kineme periods. The loop's phrase view names it
+  // (gl/frameClock.mjs phraseViewOf: a played v0 / v1 take keeps its periods); a still or an export names none = live.
+  const clockLaw = doc.clockLaw ?? doc.musical?.law ?? LIVE_CLOCK_LAW;
+
   const layers = [];
   const instances = [];
   const spinning = new Map(); // #1127: instance -> ROTATE spin (rev/s) of its layer
@@ -903,6 +910,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         // fold's publication (engine/figureBirths.mjs); consumed by the expansion only, never landed
         // on the contract. Absent (stills, exports, old takes) → no beat, byte-identical.
         figureBirths: doc.figureBirths || null,
+        clockLaw, // Beat clock BC3 (#2815): the bone kineme sources' periods
         // #2568 slice 6 — hero scale, the beastRoam A/B pattern: `creatureHeroScale: false` (or
         // window.__KC_CREATURE_HERO_OFF = true) turns the hero factor off; a positive number
         // overrides it; unstamped → the expansion's HERO_CREATURE_SCALE for figure-gated tiles.
@@ -970,7 +978,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
     // kineme (shared by every phrase mark on it, key `phrase:<id>`), one per fading pair. Over budget a phrase mark drops
     // to its phrase's FIRST step (allocated ahead of the active steps and the pairs, so the fallback exists), never a blank.
     let phraseViewMemo = null;
-    const phraseView = () => (phraseViewMemo ||= musicalView(doc.musical));
+    const phraseView = () => (phraseViewMemo ||= { ...musicalView(doc.musical), law: clockLaw });
     const phraseT = Number.isFinite(Number(doc.kinemeTime)) ? Number(doc.kinemeTime) : 0;
     const phraseSlot = (key, make) => {
       if (slot.has(key)) return slot.get(key);
@@ -1020,10 +1028,10 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         slot.set(k.id, table.length + 1);
         // #2117: a stack takes ONE slot; its second member rides the entry as `b` (the renderer's parallel table). A
         // single kineme's entry has no `b`, so a scene without a stack builds exactly the pre-stacking table.
-        const a = k.kind === 'stack' ? k.stack[0] : k;
+        const a = kinemeForLaw(k.kind === 'stack' ? k.stack[0] : k, clockLaw);
         const entry = { kind: KINEME_KINDS[a.kind], period: a.period, amp: a.amp };
         if (k.kind === 'stack') {
-          const b = k.stack[1];
+          const b = kinemeForLaw(k.stack[1], clockLaw);
           entry.b = { kind: KINEME_KINDS[b.kind], period: b.period, amp: b.amp };
         }
         table.push(entry);
@@ -1104,7 +1112,8 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
               continue;
             } // 16-slot cap, shared with instance kinemes
             slot.set(k.id, table.length + 1);
-            table.push({ kind: KINEME_KINDS[k.kind], period: k.period, amp: k.amp });
+            const { period, amp } = kinemeForLaw(k, clockLaw);
+            table.push({ kind: KINEME_KINDS[k.kind], period, amp });
           }
           entry[regionId] = slot.get(k.id);
           // #1435 (R4) — a SELECTED region riding the bend kineme whose
@@ -1240,6 +1249,8 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
     // #1431 — cell-kineme shed state. Key present only while shed, so an
     // unshed contract (and its hash) is exactly what it was.
     ...(cellKinemesShed(doc) ? { cellShed: true } : {}),
+    // Beat clock BC3 (#2815): the strips step on note-value periods; present only under law 2 with a strip on stage
+    ...(usesNotePeriods(clockLaw) && [...assetIds].some((id) => stripFramesFor(id)) ? { noteCells: true } : {}),
     // #2010 P3 — the distortion channel's heat, present only while shed (see distortHeatOf), same hash rule.
     ...(distortHeatOf(doc) < 1 ? { distortHeat: distortHeatOf(doc) } : {}),
     textRuns: [], // #550: CUT — no producer (glyph-atlas baker removed; text is baked into stamp assets). Kept as [] for shape/hash stability; the renderer never reads it.

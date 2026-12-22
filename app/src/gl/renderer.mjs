@@ -75,7 +75,15 @@ import { createScanography } from './scanography.mjs';
 
 import { soakFieldState, WET_SOAK } from './wetSoak.mjs'; // #1814: strata soak recipe + payload normaliser
 import { registerCostTier } from './costTiers.mjs';
-import { ASSET_CELL_KINEME, getCellKineme, cellIndexAt, cellUvWindow, stripFramesFor } from '../data/cellKinemes.js'; // #1431 KINEME C
+import {
+  ASSET_CELL_KINEME,
+  getCellKineme,
+  cellIndexAt,
+  cellPeriodForLaw,
+  cellUvWindow,
+  stripFramesFor,
+} from '../data/cellKinemes.js'; // #1431 KINEME C
+import { NOTE_PERIOD_LAW } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
 import { isStrokeOnlyInkAsset } from '../data/inkPaint.js'; // #2104 Q2: the paint-structure predicate — line work takes the ink
 import { kinemePhase, KINEME_KINDS, KINEME_TABLE_MAX } from '../data/kinemes.js'; // #1433 R2: per-region phase = the house seed hash of (asset id, region id); #2116: the scatter kind
 import { createContactShadow, CONTACT_SHADOW_COST } from './contactShadow.mjs'; // #1183 contact shadow
@@ -1057,7 +1065,8 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
             ? 0
             : boilStep(cellFrame.motionTime, cellFrame.boilFps) % stripK.cells
           : cellIndexAt(cellFrame.motionTime, {
-              period: stripK.period,
+              // BC3 (#2815): the contract says which table; a frame without the mark keeps the old periods
+              period: cellPeriodForLaw(stripK, cellFrame.noteCells ? NOTE_PERIOD_LAW : 0),
               cells: stripK.cells,
               shed: !!cellFrame.shed,
             });
@@ -1538,6 +1547,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   // same resolution) and the pattern texture (stroke-only glyph tiles draw in it).
   let worldInk = null;
   let cellShed = false; // #1431: contract.cellShed — strip assets park on cell 0
+  let noteCells = false; // Beat clock BC3 (#2815): contract.noteCells — strips step on note-value periods
   let regionAnim = null; // #1433: contract.regionAnim — region playback state (null = pre-R2 path)
   // #2821 — the kineme table: KINEME_TABLE_MAX slots x 2 rows of RGBA32F, on its own texture unit (shaders.mjs QUAD_VS).
   // Row 0 = (kind, period, amp, f #2118), row 1 = #2117's stack member (kind, period, amp, 0); untouched slots stay 0.
@@ -2197,6 +2207,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     const cellFrame = {
       motionTime: kinemeTime,
       shed: cellShed,
+      ...(noteCells ? { noteCells } : {}),
       regions: regionAnim,
       kinemes: kinemeTable,
       // #2104 step 4 — the standing world's boil rides the frame clock only while a world
@@ -2429,6 +2440,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     worldFinishGrain = contract.world ? Math.max(0, contract.world.finish?.grain ?? 0) : 0;
     worldInk = contract.world ? contract.world.ink : null;
     cellShed = !!contract.cellShed; // #1431
+    noteCells = !!contract.noteCells;
     regionAnim = contract.regionAnim || null; // #1433
     // #2178 — the ferrofluid's field-body channel: the descriptor rides the contract, the
     // density rides the payload out of band (the accumInput precedent). Either absent →

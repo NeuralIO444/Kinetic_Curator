@@ -16,6 +16,7 @@ import {
   kinemePhase,
   createKinemeClock,
   DEFAULT_ASSET_KINEME,
+  kinemeForLaw,
 } from '../data/kinemes.js';
 import { PARAM_SPEC, DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { serializeProject, parseProject } from '../state/projectDocument.js';
@@ -148,8 +149,8 @@ const contract = (doc, items) => buildSceneContract({ doc: { seed: 1, ...doc }, 
   assert.deepStrictEqual(
     c.kinemes,
     [
-      { kind: KINEME_KINDS.spin, period: getKineme('spin').period, amp: 0 },
-      { kind: KINEME_KINDS.pulse, period: getKineme('pulse').period, amp: getKineme('pulse').amp },
+      { kind: KINEME_KINDS.spin, period: kinemeForLaw(getKineme('spin')).period, amp: 0 },
+      { kind: KINEME_KINDS.pulse, period: kinemeForLaw(getKineme('pulse')).period, amp: getKineme('pulse').amp },
     ],
     'table holds only the kinemes in use, in first-use order',
   );
@@ -195,7 +196,7 @@ async function runBrowserTests() {
   const same = (a, b) => Buffer.compare(a, b) === 0;
   try {
     const rest = await shot(null, 0);
-    const P = (id) => getKineme(id).period;
+    const P = (id) => kinemeForLaw(getKineme(id)).period; // BC3 (#2815): the live periods
     // spin: quarter turn moves pixels; a full period is the same pose, exactly
     assert.ok(!same(rest, await shot('spin', P('spin') / 4)), 'spin turns the mark');
     assert.ok(same(await shot('spin', 0), await shot('spin', P('spin'))), 'spin: one period later is the same frame');
@@ -245,7 +246,7 @@ async function runBrowserTests() {
       return (await renderViaGL(c, { width: 400, height: 280, bg: '#000000' })).pixels;
     };
     for (const a of Object.keys(DEFAULT_ASSET_KINEME)) {
-      const period = getKineme(DEFAULT_ASSET_KINEME[a]).period;
+      const period = kinemeForLaw(getKineme(DEFAULT_ASSET_KINEME[a])).period;
       assert.ok(!same(await hudShot(a, period * 0.1), await hudShot(a, period * 0.6)), `#705 ${a} moves on the loop`);
     }
     assert.ok(

@@ -25,7 +25,7 @@ import { sanitizeOverlay } from '../assets/overlay.js';
 import { ASSETS } from '../data/assets/index.js';
 import { COMPOSITION_PRESETS } from '../data/presets.js';
 import { VOICE_DECK } from '../data/voiceDeck.js';
-import { KINEME_KINDS, getKineme, kinemePhase } from '../data/kinemes.js';
+import { KINEME_KINDS, getKineme, kinemePhase, kinemeForLaw } from '../data/kinemes.js';
 import { regionsForAsset, regionAssignmentFor, bendSlicesFor, REGION_TAG_CAP } from '../data/regionKinemes.js';
 
 let n = 0;
@@ -37,7 +37,7 @@ const ok = (name, fn) => {
 
 const body = (id) => ASSETS.find((a) => a.id === id);
 const tableEntry = (kid) => {
-  const k = getKineme(kid);
+  const k = kinemeForLaw(getKineme(kid)); // BC3 (#2815): the live periods
   return { kind: KINEME_KINDS[k.kind], period: k.period, amp: k.amp };
 };
 // a founder creature: one head point, two limb points (head bone + two 2-bone chains = 5 parts)

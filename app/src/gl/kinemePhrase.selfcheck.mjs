@@ -189,12 +189,13 @@ ok('tempo: a period snaps to the nearest whole beat, minimum one (pinned at 90 /
   assert.deepStrictEqual(row(120), [8, 5, 3, 2, 6, 7, 6, 8]);
   assert.deepStrictEqual(row(140), [9, 6, 4, 2, 7, 8, 7, 9]);
   assert.strictEqual(beatsPerCycle(0.05, 60), 1, 'never inside a beat');
+  // (law 1 views from here: the old periods, which v1 takes replay — BC3 #2815)
   // the cycle is counted in beats on the musical clock: 5 beats of rock at 120 BPM is one cycle
   const rock = getKineme('rock');
-  assert.strictEqual(phraseCycleAt(rock, musicalView({ pos: 5, bpm: 120 })), 0);
-  assert.ok(Math.abs(phraseCycleAt(rock, musicalView({ pos: 6.5, bpm: 120 })) - 0.3) < 1e-12);
+  assert.strictEqual(phraseCycleAt(rock, musicalView({ pos: 5, bpm: 120, law: 1 })), 0);
+  assert.ok(Math.abs(phraseCycleAt(rock, musicalView({ pos: 6.5, bpm: 120, law: 1 })) - 0.3) < 1e-12);
   // lookout's spin step (2 bars) is exactly one snapped turn at 120 BPM, starting on the turn's zero
-  assert.strictEqual(phraseCycleAt(getKineme('spin'), musicalView({ pos: 8, bpm: 120 })), 0);
+  assert.strictEqual(phraseCycleAt(getKineme('spin'), musicalView({ pos: 8, bpm: 120, law: 1 })), 0);
 });
 
 // ── the envelope ──────────────────────────────────────────────────────
@@ -256,9 +257,9 @@ ok('no pop: across the boundary the pose is continuous for EVERY ordered pair of
       const P = mk([A.id, 1], [B.id, 1]);
       for (const bpm of [90, 120]) {
         for (const ph of [0, 0.37]) {
-          const pose = (pos) => phrasePose(P, { pos, bpm }, ph, brk);
+          const pose = (pos) => phrasePose(P, { pos, bpm, law: 1 }, ph, brk);
           const alone = (k, pos) =>
-            kinemePose({ ...k, period: 1 }, phraseCycleAt(k, musicalView({ pos, bpm })), ph, brk);
+            kinemePose({ ...k, period: 1 }, phraseCycleAt(k, musicalView({ pos, bpm, law: 1 })), ph, brk);
           const full = (p) => ({ ...POSE_IDENTITY, ...p });
           // the mark's own bar offset decides which beat is its fade beat: find the A -> B boundary it sees
           const off = phraseOffsetBars(P, ph);
@@ -303,8 +304,8 @@ ok('no pop: across the boundary the pose is continuous for EVERY ordered pair of
   let m = 0;
   for (let i = 0; i < 1300; i++) {
     const p0 = 2.9 + i * D;
-    const a = phrasePose(RB, { pos: p0, bpm: 120 }, 0);
-    const b = phrasePose(RB, { pos: p0 + D, bpm: 120 }, 0);
+    const a = phrasePose(RB, { pos: p0, bpm: 120, law: 1 }, 0);
+    const b = phrasePose(RB, { pos: p0 + D, bpm: 120, law: 1 }, 0);
     m = Math.max(m, Math.abs(a.dRot - b.dRot), Math.abs(a.dy - b.dy));
   }
   assert.ok(m < 0.03, `rock > bob largest step ${m}`);
@@ -323,7 +324,7 @@ ok('a BPM change mid-step never jumps the cycle: the phrase clock re-anchors; th
   const rock = getKineme('rock');
   assert.deepStrictEqual([beatsPerCycle(rock.period, 120), beatsPerCycle(rock.period, 100)], [5, 4]);
   // the bare formula at beat 6.3: 120 -> 100 BPM moves the cycle 0.260 -> 0.575 (the spec's measurement)
-  const bare = (bpm) => phraseCycleAt(rock, musicalView({ pos: 6.3, bpm }));
+  const bare = (bpm) => phraseCycleAt(rock, musicalView({ pos: 6.3, bpm, law: 1 }));
   assert.ok(Math.abs(bare(120) - 0.26) < 1e-9 && Math.abs(bare(100) - 0.575) < 1e-9);
   // the fold: step the tempo down at beat 6.3, sample finely either side
   const run = () => {
@@ -331,7 +332,7 @@ ok('a BPM change mid-step never jumps the cycle: the phrase clock re-anchors; th
     const out = [];
     for (let i = 0; i <= 2000; i++) {
       const pos = i * 0.005;
-      out.push(pc.at({ pos, bpm: pos < 6.3 ? 120 : 100 }).cyc.rock);
+      out.push(pc.at({ pos, bpm: pos < 6.3 ? 120 : 100, law: 1 }).cyc.rock);
     }
     return { out, state: pc.snapshotState() };
   };
@@ -345,17 +346,17 @@ ok('a BPM change mid-step never jumps the cycle: the phrase clock re-anchors; th
   assert.ok(maxJump <= 0.005 / 4 + 1e-9, `largest cycle step ${maxJump} is one sample at the faster rate`);
   // after the change it runs at the new rate from where it was
   const pc = createPhraseClock();
-  pc.at({ pos: 6.2, bpm: 120 });
-  const c0 = pc.at({ pos: 6.3, bpm: 100 }).cyc.rock;
-  const c1 = pc.at({ pos: 7.3, bpm: 100 }).cyc.rock;
+  pc.at({ pos: 6.2, bpm: 120, law: 1 });
+  const c0 = pc.at({ pos: 6.3, bpm: 100, law: 1 }).cyc.rock;
+  const c1 = pc.at({ pos: 7.3, bpm: 100, law: 1 }).cyc.rock;
   assert.ok(
     Math.abs(c0 - 0.26) < 1e-9 && Math.abs(fract(c1 - c0) - 0.25) < 1e-9,
     'one beat later = a quarter of the 4-beat cycle',
   );
   // a kineme whose beat count did not change is the bare count, exactly
   assert.strictEqual(
-    pc.at({ pos: 9, bpm: 100 }).cyc.blink,
-    phraseCycleAt(getKineme('blink'), musicalView({ pos: 9, bpm: 100 })),
+    pc.at({ pos: 9, bpm: 100, law: 1 }).cyc.blink,
+    phraseCycleAt(getKineme('blink'), musicalView({ pos: 9, bpm: 100, law: 1 })),
   );
   // a replay of the same (pos, bpm) sequence reproduces the cycles and the anchors
   const b = run();
@@ -366,11 +367,11 @@ ok('a BPM change mid-step never jumps the cycle: the phrase clock re-anchors; th
   assert.ok(pc2.restoreState(JSON.parse(JSON.stringify(a.state))));
   assert.deepStrictEqual(pc2.snapshotState(), a.state);
   assert.strictEqual(
-    pc2.at({ pos: 10.5, bpm: 100 }).cyc.rock,
+    pc2.at({ pos: 10.5, bpm: 100, law: 1 }).cyc.rock,
     (() => {
       const p3 = createPhraseClock();
       p3.restoreState(a.state);
-      return p3.at({ pos: 10.5, bpm: 100 }).cyc.rock;
+      return p3.at({ pos: 10.5, bpm: 100, law: 1 }).cyc.rock;
     })(),
   );
   for (const bad of [
@@ -383,12 +384,12 @@ ok('a BPM change mid-step never jumps the cycle: the phrase clock re-anchors; th
     assert.strictEqual(createPhraseClock().restoreState(bad), false);
   // the loop restarted (the position ran back): every anchor starts over, so the take walks from zero again
   const pr = createPhraseClock();
-  pr.at({ pos: 6.2, bpm: 120 });
-  pr.at({ pos: 6.3, bpm: 100 });
-  assert.strictEqual(pr.at({ pos: 0, bpm: 100 }).cyc.rock, 0);
-  assert.ok(Math.abs(pr.at({ pos: 1, bpm: 100 }).cyc.rock - 0.25) < 1e-12);
+  pr.at({ pos: 6.2, bpm: 120, law: 1 });
+  pr.at({ pos: 6.3, bpm: 100, law: 1 });
+  assert.strictEqual(pr.at({ pos: 0, bpm: 100, law: 1 }).cyc.rock, 0);
+  assert.ok(Math.abs(pr.at({ pos: 1, bpm: 100, law: 1 }).cyc.rock - 0.25) < 1e-12);
   // what it returns is the doc's musical field, and the resolver reads the folded cycle from it
-  const v = musicalView(pc.at({ pos: 9, bpm: 100 }));
+  const v = musicalView(pc.at({ pos: 9, bpm: 100, law: 1 }));
   assert.ok(v.bar === 2 && v.beat === 1 && v.bpm === 100 && Object.keys(v.cyc).length === KINEMES.length);
   assert.strictEqual(phraseCycleAt(rock, v), v.cyc.rock);
 });
@@ -593,11 +594,7 @@ ok(
       [item(GEO, 'a'), item('geo_tri_02', 'b')],
     );
     const plainBob = mixed.kinemes[mixed.instances[1].kineme - 1];
-    assert.deepStrictEqual(
-      plainBob,
-      { kind: KINEME_KINDS.bob, period: 3.0, amp: 6 },
-      'outside a phrase nothing changes',
-    );
+    assert.deepStrictEqual(plainBob, { kind: KINEME_KINDS.bob, period: 4, amp: 6 }, 'outside a phrase nothing changes');
     // the fade beat: the pair rides ONE slot — the outgoing kineme, the incoming as b, the weight as f
     const ph0 = kinemePhase(0, 'a');
     const off = phraseOffsetBars(tide, ph0);

@@ -18,6 +18,7 @@ import {
   getAssetKineme,
   kinemePhase,
   sanitizeAssetKineme,
+  kinemeForLaw,
 } from '../data/kinemes.js';
 import { INSTANCE_STRIDE } from './renderer.mjs';
 import { buildSceneContract } from './sceneContract.js';
@@ -113,7 +114,7 @@ const contract = (assetKineme, items) =>
 const ARROW = 'mic_arrow';
 const PLUS = 'mic_plus';
 const entry = (id) => {
-  const k = getKineme(id);
+  const k = kinemeForLaw(getKineme(id)); // BC3 (#2815): the live periods
   return { kind: KINEME_KINDS[k.kind], period: k.period, amp: k.amp };
 };
 

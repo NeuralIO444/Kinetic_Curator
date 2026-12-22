@@ -7,11 +7,18 @@
 // clock and the resolver can run it, and the selfchecks drive it) but not LIVE and not STAMPABLE: no take may claim a
 // law whose meaning is still growing, so the door refuses a present stamp until LIVE_CLOCK_LAW reaches it.
 
-/** The newest clock law this build knows. 0 = today's clocks (BC1); 1 = the beat-reading movers (BC2). */
-export const CLOCK_LAW_VERSION = 1;
-export const CLOCK_LAW_VERSIONS = Object.freeze([0, 1]);
-/** The law the stage runs: 1 since BC2c (#2814) — every mover counts the beat. v0 stays the frozen reference path. */
-export const LIVE_CLOCK_LAW = 1;
+/** The newest clock law this build knows. 0 = today's clocks (BC1); 1 = the beat-reading movers (BC2); 2 = v1 with
+ *  the kineme library periods snapped to note values (BC3 #2815). */
+export const CLOCK_LAW_VERSION = 2;
+export const CLOCK_LAW_VERSIONS = Object.freeze([0, 1, 2]);
+/** The law the stage runs: 2 since BC3 (#2815). v0 and v1 stay frozen reference paths for their takes (C6). */
+export const LIVE_CLOCK_LAW = 2;
+/** The first law whose kineme periods are note values. */
+export const NOTE_PERIOD_LAW = 2;
+/** Does this law play the note-value periods? Absent (a still, an export, a live frame naming none) = the live law. */
+export function usesNotePeriods(law) {
+  return (law === undefined || law === null ? LIVE_CLOCK_LAW : law) >= NOTE_PERIOD_LAW;
+}
 
 /** A beat → seconds scale for movers whose drivers count seconds: v1 runs them at motionBeats × this (120 BPM). */
 export const MOTION_SEC_PER_BEAT = 0.5;
@@ -33,11 +40,11 @@ export function clockLawStamp(version = LIVE_CLOCK_LAW) {
     throw new Error(`clockLaw ${String(version)} is not a stampable clock law (not live yet)`);
   return { clockLaw: version };
 }
-/** The door (fail-closed): absent reads as v0; a present stamp must be a stampable law — none until BC2c. */
+/** The door (fail-closed): absent reads as v0; a present stamp must be a stampable law. */
 export function checkClockLawStamp(clockLaw) {
   if (clockLaw === undefined) return 0;
   if (!isStampableClockLaw(clockLaw))
-    throw new Error(`clockLaw ${JSON.stringify(clockLaw)} is not a stampable clock law (this build stamps v0 only)`);
+    throw new Error(`clockLaw ${JSON.stringify(clockLaw)} is not a stampable clock law (this build knows no such law)`);
   return clockLaw;
 }
 

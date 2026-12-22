@@ -10,14 +10,22 @@
 //   null is what keeps an untouched scene's contract — and every still, export and golden — exactly what it was.
 //
 // Pure, browser-safe, no clock of its own.
-import { KINEMES, ASSEMBLE_RIPPLE, ASSEMBLE_HOLD_PERIODS } from '../../data/kinemes.js';
+import { KINEMES, ASSEMBLE_RIPPLE, ASSEMBLE_HOLD_PERIODS, kinemeForLaw } from '../../data/kinemes.js';
+import { LIVE_CLOCK_LAW } from '../clockLaw.mjs';
 
 export const BREAK_NEVER = -1e30;
-const PER = KINEMES.find((k) => k.id === 'assemble').period;
-/** Seconds after a settle starts at which every piece is exactly home (the last piece's ripple delay + one settle). */
-export const BREAK_SETTLED_AFTER = (1 + ASSEMBLE_RIPPLE) * PER;
-/** A scatter nobody settles (no downbeat: the clock is not running) settles itself this many seconds after it flew out. */
-export const BREAK_HOLD_MAX = ASSEMBLE_HOLD_PERIODS * PER;
+const ASSEMBLE = KINEMES.find((k) => k.id === 'assemble');
+/**
+ * The fold's two times under a clock law (BC3 #2815: the assemble period is a note value from law 2).
+ * settledAfter: seconds after a settle starts at which every piece is exactly home (last ripple delay + one settle).
+ * holdMax: a scatter nobody settles (no downbeat: the clock is not running) settles itself this long after it flew out.
+ */
+export function breakTimes(law) {
+  const per = kinemeForLaw(ASSEMBLE, law).period;
+  return { settledAfter: (1 + ASSEMBLE_RIPPLE) * per, holdMax: ASSEMBLE_HOLD_PERIODS * per };
+}
+export const BREAK_SETTLED_AFTER = breakTimes(LIVE_CLOCK_LAW).settledAfter;
+export const BREAK_HOLD_MAX = breakTimes(LIVE_CLOCK_LAW).holdMax;
 
 const count = (x) => (Number.isFinite(x) && x > 0 ? Math.floor(x) : 0);
 
@@ -55,6 +63,7 @@ export function createBreakTrigger() {
       return null;
     }
     last = t;
+    const { settledAfter, holdMax } = breakTimes(seq && seq.law); // a played take's law rides the counters
     if (out > seenOut) {
       // A hit scatters only pieces that are home: one already out (or mid-settle) would snap back to start the new flight.
       if (tOut === BREAK_NEVER && tIn === BREAK_NEVER) tOut = t;
@@ -65,9 +74,9 @@ export function createBreakTrigger() {
       seenIn = inn;
     }
     // A scatter that was never settled settles itself, so a piece is never stranded.
-    if (tOut > tIn && t - tOut >= BREAK_HOLD_MAX) tIn = tOut + BREAK_HOLD_MAX;
+    if (tOut > tIn && t - tOut >= holdMax) tIn = tOut + holdMax;
     // Fully home: forget it, so the contract goes back to carrying nothing.
-    if (tIn >= tOut && tIn > BREAK_NEVER && t - tIn >= BREAK_SETTLED_AFTER) rest();
+    if (tIn >= tOut && tIn > BREAK_NEVER && t - tIn >= settledAfter) rest();
     if (tOut === BREAK_NEVER && tIn === BREAK_NEVER) return null;
     return [tOut, tIn];
   }
