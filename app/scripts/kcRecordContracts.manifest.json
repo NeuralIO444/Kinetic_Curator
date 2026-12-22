@@ -826,7 +826,8 @@
         },
         "appearsIn": [
           "app/src/data/canon/garden.js",
-          "app/src/engine/garden.js"
+          "app/src/engine/garden.js",
+          "app/src/engine/gardenFollow.mjs"
         ],
         "dataFiles": []
       },

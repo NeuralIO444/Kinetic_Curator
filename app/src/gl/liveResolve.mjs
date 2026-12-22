@@ -1951,6 +1951,7 @@ export function createLiveResolver({
           styleOf: gardenStyleOf,
           secPerBeat: gardenSecPerBeat,
           law: frameLaw,
+          gardenLaw: frameGarden, // GARDEN GD2 (#2838): law 2 adds follow; a law-1 take replays oscillators only
         });
       }
       if (input.season) {
