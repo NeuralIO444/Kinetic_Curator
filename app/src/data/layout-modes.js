@@ -434,6 +434,7 @@ export const LAYOUT_LAW = 1;
 export const LAW_1_MODES = Object.freeze([
   ...['dla', 'eden', 'colonize'], // #2924
   ...['radial', 'circlepack', 'voronoi-cells', 'orbit', 'flow', 'brush'], // #2931
+  ...['grid', 'abacus', 'layers', 'rails', 'ca'], // #2929
 ]);
 
 /** The params a press or a deal lands, under the current law. A locked mode keeps the law it stands under. */

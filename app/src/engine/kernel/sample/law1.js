@@ -2,6 +2,7 @@
 // when the scene carries the stamp, and the registry's own sampler otherwise. The keys are LAW_1_MODES (data/layout-modes.js).
 import { sampleSpreadGrowth, sampleSpreadBranch } from './growthSpread.js';
 import { radialEven, packSofter, cellsUneven, orbitDealt, flowStacked, brushDrunk } from './shapesLaw1.js';
+import { gridBrick, abacusSlid, layersUneven, railsAngled, caInverted } from './structuredLaw1.js';
 
 export const LAW_1_SAMPLERS = new Map([
   ['dla', (ctx) => sampleSpreadGrowth(ctx, 'dla')], // #2924
@@ -13,4 +14,9 @@ export const LAW_1_SAMPLERS = new Map([
   ['orbit', orbitDealt],
   ['flow', flowStacked],
   ['brush', brushDrunk],
+  ['grid', gridBrick], // #2929, and the four below
+  ['abacus', abacusSlid],
+  ['layers', layersUneven],
+  ['rails', railsAngled],
+  ['ca', caInverted],
 ]);
