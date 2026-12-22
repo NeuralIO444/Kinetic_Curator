@@ -374,17 +374,20 @@ await ok('H1: a tags line is an address, not words; an unknown tag or a cut entr
   assert.deepEqual(clean.chunks[0].tags, ['color', 'stuck']);
   assert.equal(clean.chunks[0].text, 'some words');
   assert.match(buildArchiveCorpus([file('tags: colour', 'some words')]).problems.join(), /unknown tag 'colour'/);
+  assert.deepEqual(buildArchiveCorpus([file('Tags: Color, color', 'some words')]).chunks[0].tags, ['color'], 'case and repeats do not matter');
+  assert.match(buildArchiveCorpus([file('some words', 'tags: color')]).problems.join(), /not its first line/);
   assert.match(buildArchiveCorpus([file('tags: color', 'word '.repeat(200))]).problems.join(), /longer than one snippet/);
   assert.deepEqual(buildArchiveCorpus([file('', 'word '.repeat(200))]).problems, [], 'an untagged section may run long');
 });
 
 await ok('H2: the room decides the entry: stuck brings the sifting, a flat show brings motion, a keep brings the one idea', () => {
-  const room = (davis, lois) => buildContext({ ...SNAPS[0], layers: [], paletteId: null, room: { davis, lois } });
-  assert.equal(cites('davis', room('SIFT', null))[0], 'Sifting');
+  // a full stage: layers, a palette, live audio. What the bar is about must still come before what is merely there.
+  const show = { energy: 'low', bpm: 120, routes: [], owned: [], flatBars: 0 };
+  const room = (davis, lois, over = {}) => buildContext({ ...SNAPS[0], room: { davis, lois }, show: { ...show, ...over } });
+  for (const code of ['UGLY', 'STUCK']) assert.equal(cites('davis', room(code, null))[0], 'Sifting', code);
   assert.ok(!cites('davis', room('FLOW', null)).includes('Sifting'));
-  const show = { energy: 'low', bpm: null, routes: [], owned: [], flatBars: 8 };
-  assert.equal(cites('davis', buildContext({ ...SNAPS[0], layers: [], paletteId: null, room: {}, show }))[0], 'HYPE v2.1.0 (11 December 2026)');
-  assert.equal(cites('lois', buildContext({ ...SNAPS[0], room: { lois: 'NOD' } }))[0], 'The Esquire covers (1962–73)');
+  assert.equal(cites('davis', room('FLOW', null, { flatBars: 8 }))[0], 'HYPE v2.1.0 (11 December 2026)');
+  assert.equal(cites('lois', room(null, 'NOD'))[0], 'The Esquire covers (1962–73)');
   assert.deepEqual(contextTags('lois', { room: { davis: 'STUCK' } }), {}, 'a persona hears its own state only');
   assert.deepEqual(retrieveByTags({ chunks: SHELF, persona: 'davis', context: {} }), [], 'a room that asks nothing gets nothing');
 });
@@ -406,7 +409,8 @@ await ok('H4: every tag is used by the three who are asked, and no tagged entry 
   const used = new Set(tagged.flatMap((c) => c.tags));
   assert.deepEqual(ARCHIVE_TAGS.filter((t) => !used.has(t)), ['material'], 'no entry speaks to material yet');
   const names = PERSONAS.filter((p) => ['davis', 'lois', 'queen'].includes(p.id)).flatMap((p) => [p.identity.name, p.identity.name.split(' ')[0]]);
-  for (const c of tagged) for (const name of names) assert.ok(!c.text.includes(name), `${c.id} says ${name}`);
+  names.push('Matt'); // the artist: the shared voice forbids addressing them by name
+  for (const c of tagged) for (const name of names) assert.ok(!`${c.cite} ${c.text}`.includes(name), `${c.id} says ${name}`);
 });
 
 console.log(`personaArchive.selfcheck: ${n} checks passed`);

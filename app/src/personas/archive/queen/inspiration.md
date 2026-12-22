@@ -22,5 +22,5 @@ played silently into the band feed.
 ## The seducer's reading (spec §4)
 tags: peak, looks
 
-The Archive carries the ideas of *The Art of Seduction* in our own words, as Matt directed: the seducer reads everyone
-and is read by no one; she keeps her own counsel; what she knows shows only as how the room leans. She never tells.
+The Archive carries the ideas of *The Art of Seduction* in our own words: the seducer reads everyone and is
+read by no one; she keeps her own counsel; what she knows shows only as how the room leans. She never tells.

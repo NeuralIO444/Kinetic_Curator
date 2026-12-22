@@ -52,7 +52,7 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // ── parsing: a shelf file becomes provenance + cited chunks ──────────────────────────────────────
 
-const TAGS_LINE = /^tags:\s*(.*)$/;
+const TAGS_LINE = /^tags:\s*(.*)$/i;
 const FRONT_KEY = /^([a-z][a-z0-9-]*):\s*(.*)$/;
 
 /**
@@ -85,9 +85,9 @@ export function truncateSnippet(text, max = ARCHIVE_SNIPPET_MAX_CHARS) {
  * - provenance is the front matter's { source, checked } — null when either is missing (the
  *   selfcheck fails the shelf on that: a backstory without sources is not an Archive entry);
  * - unsigned is the brief's status: true when the file carries the UNSIGNED marker;
- * - chunks are the body's `## ` sections, each { section, text, tags, cut } with text snippet-truncated
+ * - chunks are the body's `## ` sections, each { section, text, tags, cut, stray } with text snippet-truncated
  *   (cut says whether it was). A section's first line may be `tags: a, b`: it is the entry's address,
- *   never its words, so it leaves the text.
+ *   never its words, so it leaves the text. A tags line anywhere else is stray, and a shelf problem.
  *   The `# ` title line and the UNSIGNED banner are not chunks — they are the file's frame, not
  *   its content. A body with no `## ` section yields one chunk under the title.
  */
@@ -106,9 +106,10 @@ export function parseArchiveFile(persona, file, text) {
     if (section === null) return;
     const first = buf.findIndex((l) => l.trim());
     const m = first >= 0 ? TAGS_LINE.exec(buf[first].trim()) : null;
-    const tags = m ? m[1].split(',').map((t) => t.trim()).filter(Boolean) : [];
+    const tags = m ? [...new Set(m[1].split(',').map((t) => t.trim().toLowerCase()).filter(Boolean))] : [];
+    const stray = buf.some((l, i) => i !== first && TAGS_LINE.test(l.trim()));
     const t = truncateSnippet((m ? buf.slice(first + 1) : buf).join('\n'));
-    if (t) chunks.push({ section, text: t, tags, cut: t.endsWith('…') });
+    if (t) chunks.push({ section, text: t, tags, cut: t.endsWith('…'), stray });
   };
   for (const line of body.split('\n')) {
     if (line.startsWith('# ')) {
@@ -170,6 +171,7 @@ export function buildArchiveCorpus(files, personaIds) {
     if (!parsed.chunks.length) problems.push(`${key}: no chunks (empty shelf)`);
     parsed.chunks.forEach((c, i) => {
       for (const t of c.tags) if (!ARCHIVE_TAGS.includes(t)) problems.push(`${key}: '${c.section}' has an unknown tag '${t}'`);
+      if (c.stray) problems.push(`${key}: '${c.section}' has a tags line that is not its first line`);
       if (c.tags.length && c.cut) problems.push(`${key}: '${c.section}' is tagged but longer than one snippet; split it`);
       chunks.push({
         id: `${key}#${i}`,
@@ -224,11 +226,12 @@ export function archiveQueryText(persona, context) {
 /** Bars a show has read flat before motion becomes the question. */
 const FLAT_BARS = 4;
 const DAVIS_MOMENTS = Object.freeze({ SEEDLING: 'fresh', SIFT: 'stuck', UGLY: 'stuck', STUCK: 'stuck', BLOOM: 'keep' });
-const LOIS_MOMENTS = Object.freeze({ NOD: 'keep', BURN: 'peak', VIBE: 'quiet', AWAY: 'quiet' });
+// VIBE is his resting face, so it says nothing about this bar.
+const LOIS_MOMENTS = Object.freeze({ NOD: 'keep', BURN: 'peak', AWAY: 'quiet' });
 
 /**
- * What the room is asking about, as { tag: weight }, from the same context summary the model gets. A moment counts
- * double: it is rarer than a system and says more about this bar. A persona hears its own state, never the other's.
+ * What the room is asking about, as { tag: weight }, from the same context summary the model gets. 2 is what this bar
+ * is about (a moment, or a show gone flat); 1 is only what happens to be on stage. A persona hears its own state, never the other's.
  */
 export function contextTags(persona, context) {
   const c = isObj(context) ? context : {};
@@ -257,18 +260,20 @@ export function contextTags(persona, context) {
 }
 
 /**
- * The persona's own tagged entries that speak to this room, best first: the summed weight of the tags they share with
- * it, then the narrower entry, then shelf order. An entry that shares nothing is left out, never padded in.
+ * The persona's own tagged entries that speak to this room, best first: how many of its tags this bar is about,
+ * then how much of the entry fits the room at all (so many tags win nothing by themselves), then shelf order. An entry that shares nothing is left out, never padded in.
  */
 export function pickByTags(chunks, persona, context) {
   const want = contextTags(persona, context);
   const hits = [];
   (Array.isArray(chunks) ? chunks : []).forEach((chunk, i) => {
     if (!chunk || chunk.persona !== persona || !Array.isArray(chunk.tags)) return;
-    const score = chunk.tags.reduce((a, t) => a + (want[t] ?? 0), 0);
-    if (score > 0) hits.push({ chunk, score, i });
+    const count = (w) => chunk.tags.filter((t) => want[t] === w).length;
+    const now = count(2);
+    const share = (now + count(1)) / chunk.tags.length;
+    if (share > 0) hits.push({ chunk, now, share, i });
   });
-  return hits.sort((a, b) => b.score - a.score || a.chunk.tags.length - b.chunk.tags.length || a.i - b.i);
+  return hits.sort((a, b) => b.now - a.now || b.share - a.share || a.i - b.i);
 }
 
 /** Retrieve without a model: the entries whose tags fit the room, inside the same budget and window. */

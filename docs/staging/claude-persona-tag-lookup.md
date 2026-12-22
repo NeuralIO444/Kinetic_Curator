@@ -5,11 +5,11 @@ Step 2 of the persona plan Matt approved on 2026-12-22. No issue.
 - **Loop:** a persona's library only reached its model when an Ollama embeddings model was connected. On Apple
   Intelligence, and on the house Ollama model, LOIS, DAVIS and the third never read their own files.
 - **Change:** a `## ` section may open with a `tags:` line. `pickByTags` matches those tags to the room (the persona's
-  own state, a flat show, the peak, the quiet, what is on stage) and the best entries ride the ask. Same room, same
+  own state, a flat show, the peak, the quiet, what is on stage) and the best entries ride the ask. What this bar is about outranks what is merely on stage. Same room, same
   entries; no network. With an embeddings model, ranking by meaning still comes first and tags are the fallback.
 - **Library:** the three inspiration files are cut into one entry per idea, so nothing is cut off at 600 characters.
   Words are the existing ones, joined or trimmed; no new claims. DAVIS's full library is step 3 and waits for Matt's read.
-- **Names:** only tagged entries travel this way. A check refuses the three real names in them, and the shared voice
+- **Names:** only tagged entries travel this way. A check refuses the three real names, and the artist's, in them, and the shared voice
   tells the model never to quote a note or name a person from it.
 - **Window:** library text is capped at 400 estimated tokens an ask (embeddings path too, which could reach about 680).
   The Apple helper now starts a fresh session every two answers, not four, so a whole session fits 4,096 tokens.
