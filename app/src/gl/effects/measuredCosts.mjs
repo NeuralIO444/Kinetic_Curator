@@ -156,4 +156,8 @@ export const MEASURED_COSTS = {
   // cannot draw it. Hand-committed at its declared 0.15 ms: one instanced draw of <= 3,008 four-vertex quads, no texture, no
   // pass, no readback, only while TRAILS is up and a layer has a line. NOT measured on the reference rig — provisional, like bloom.
   'renderer/trailLine': { ms: 0.15, method: 'estimate', draws: 90 },
+  // GARDEN (#2842): the per-mark glow halo. Hand-committed at its declared 0.1 ms, the trailLine precedent: one instanced
+  // draw of four-vertex quads (one per moving GARDEN mark), no texture, no pass, no readback, only while a mark glows. NOT
+  // measured on the reference rig — provisional.
+  'renderer/glowHalo': { ms: 0.1, method: 'estimate', draws: 90 },
 };
