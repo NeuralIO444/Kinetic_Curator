@@ -2,6 +2,7 @@
 // ends a generation and grows it again. Run through the real resolver, frame by frame.
 import assert from 'node:assert/strict';
 import { createLiveResolver } from './liveResolve.mjs';
+import { getLifecycleState } from '../biology/lifecycle.js';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 
 const layer = { id: 'a', name: 'A', visible: true, layerBlendMode: 'normal', layerOpacity: 1 };
@@ -58,7 +59,9 @@ const play = (mode, law) => {
 
 for (const mode of ['dla', 'eden']) {
   assert.ok(play(mode, {}).restarts >= 1, `${mode}: law 0 still regrows`);
+  assert.ok(getLifecycleState().has('a'), `${mode}: law 0 reports its lifecycle`);
   const now = play(mode, { layoutLaw: 1 });
+  assert.equal(getLifecycleState().has('a'), false, `${mode}: the DEV panel keeps no row for a form with no lifecycle`);
   assert.equal(now.restarts, 0, `${mode}: law 1 never starts over`);
   assert.ok(now.far < 12, `${mode}: a grown form jumps ${now.far} px in one frame`);
   console.log(`  ok ${mode}: grows once and stands; law 0 keeps its lifecycle`);

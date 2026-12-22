@@ -107,6 +107,11 @@ export function recordLifecycleState(layerId, entry, atMs) {
   }
 }
 
+/** Drops a layer's row: its form now stands under layout law 1 and has no lifecycle (#2924). */
+export function forgetLifecycleState(layerId) {
+  _stateByLayer.delete(layerId);
+}
+
 /** Prune entries for layers that no longer exist; returns the live map. */
 export function getLifecycleState(liveIds) {
   if (liveIds) {
