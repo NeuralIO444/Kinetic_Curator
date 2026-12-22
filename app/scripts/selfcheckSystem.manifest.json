@@ -29,7 +29,7 @@
       },
       {
         "id": "src/engine",
-        "suites": 287
+        "suites": 288
       },
       {
         "id": "src/gl",
@@ -6428,6 +6428,12 @@
         "command": "node src/panels/layout/structureToggles.selfcheck.mjs",
         "file": "src/panels/layout/structureToggles.selfcheck.mjs",
         "family": "src/panels"
+      },
+      {
+        "order": 1049,
+        "command": "node src/engine/calmFlight.selfcheck.mjs",
+        "file": "src/engine/calmFlight.selfcheck.mjs",
+        "family": "src/engine"
       }
     ]
   },
@@ -7567,7 +7573,8 @@
               "src/gl/exportPool.selfcheck.mjs",
               "src/gl/stillBakeWait.selfcheck.mjs",
               "src/panels/layout/layerRows.selfcheck.mjs",
-              "src/panels/layout/structureToggles.selfcheck.mjs"
+              "src/panels/layout/structureToggles.selfcheck.mjs",
+              "src/engine/calmFlight.selfcheck.mjs"
             ],
             "description": "the suite's file, exactly as the manifest lists it"
           },

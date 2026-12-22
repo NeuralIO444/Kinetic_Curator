@@ -178,6 +178,7 @@ import {
   fieldLevelGrid,
   culturePatternDriftFactor,
 } from '../engine/dishLifeCouple.mjs'; // #1923 Phase 2: the coupling seam — sample the field stage's publication, fold the governor's hold
+import { CALM_RATE, fliesCalm } from '../engine/calmFlight.mjs'; // #2925
 import { SWARM_STEP_SEC, createSwarmClock, isSwarmClockSnapshot, swarmOnFixedStep } from '../engine/swarmClock.mjs'; // Beat clock BC5 (#2817)
 import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs'; // Beat clock BC2a (#2814): what the beat-reading movers count
 import { LIVE_GARDEN_LAW, isGardenLawVersion, TRAILS_GARDEN_LAW } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
@@ -962,7 +963,12 @@ export function createLiveResolver({
   }
 
   /** One step of a layer's swarm (none on a held frame). */
-  function stepSwarm(layerId, st, ctx) {
+  function stepSwarm(layerId, st, frameCtx) {
+    // #2925 — HYPE and DEEP run on their own half-rate clock and ease every push
+    const calm = fliesCalm(frameCtx.layoutParams);
+    const ctx = calm
+      ? { ...frameCtx, dtSec: frameCtx.dtSec * CALM_RATE, loopTimeMs: frameCtx.loopTimeMs * CALM_RATE }
+      : frameCtx;
     if (!ctx.slowRender) {
       // Spine A (#387): dtSec + loop-accumulated ms replace Date.now().
       // Spine C (#389): forward motionSmoothing for critically damped heading.
@@ -981,6 +987,7 @@ export function createLiveResolver({
         // #509 phase 2 — the shared scent field (spread-only, never
         // stored). All organism layers deposit into and read one ground.
         scentField: sharedScent,
+        ...(calm ? { calmFlight: true } : {}), // #2925 (spread-only, never stored)
         // #1407 — the shared dish session (spread-only, never stored).
         // Armed once per swarm step; the pass runs inside the first
         // enrolled system's update.
@@ -997,6 +1004,7 @@ export function createLiveResolver({
       let shadowTok = null;
       if (
         liveSwarmGl &&
+        !calm && // #2925: the kernel knows no eased push; the JS step flies these
         !swarmShadowDead &&
         (ctx.swarmGpu || gpuSwarmWanted(ctx.layoutParams, typeof window !== 'undefined' ? window : null))
       ) {
@@ -1048,7 +1056,7 @@ export function createLiveResolver({
       // the system's own state, so a take replays the push exactly. Inside
       // the !slowRender block: a held frame is a frozen picture and pushes
       // nothing.
-      if (ctx.handPress) applyHandPress(st.system, ctx.handPress, ctx.dtSec);
+      if (ctx.handPress) applyHandPress(st.system, ctx.handPress, frameCtx.dtSec);
     }
   }
 
@@ -1062,6 +1070,7 @@ export function createLiveResolver({
       ctx.activeAssets,
       ctx.palette.swatches?.length || 0,
     );
+    const pace = fliesCalm(ctx.layoutParams) ? CALM_RATE : 1; // #2925: a velocity is per frame of the show, not of the half-rate clock
     let items = st.system.getItems(ctx.activeAssets).map((item) => {
       const swatches = ctx.palette.swatches || [];
       // #287 — grazers are stamped in the palette bg: the ACCUM
@@ -1083,7 +1092,7 @@ export function createLiveResolver({
       return {
         ...item,
         // Beat clock BC5 (#2817): drawn at the frame's own moment, `lead` of a step past the last one, along its velocity
-        ...(lead !== 0 ? { x: item.x + (item.vx || 0) * lead, y: item.y + (item.vy || 0) * lead } : null),
+        ...(lead !== 0 ? { x: item.x + (item.vx || 0) * pace * lead, y: item.y + (item.vy || 0) * pace * lead } : null),
         assetId: item.asset?.id,
         accent,
         color: item.graze ? bg : dealtColor,
