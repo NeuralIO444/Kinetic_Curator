@@ -245,8 +245,8 @@ const STILL = { regionKinemes: { [FLORA]: Object.fromEntries(flora.regions.map((
   assert.strictEqual(c.regionAnim.budget, 12, 'no caller budget -> the tag cap');
   const slotOf = (kind, period, amp) =>
     c.kinemes.findIndex((k) => k.kind === kind && k.period === period && k.amp === amp) + 1;
-  const rockSlot = slotOf(2, 2.4, 18);
-  const pulseSlot = slotOf(3, 1.6, 0.12);
+  const rockSlot = slotOf(2, 2, 18);
+  const pulseSlot = slotOf(3, 2, 0.12);
   assert.ok(rockSlot > 0 && pulseSlot > 0 && rockSlot !== pulseSlot, 'region kinemes joined the shared table');
   for (const p of PETALS)
     assert.strictEqual(c.regionAnim.assets[FLORA][p], rockSlot, `${p}: petal rides the rock slot`);
@@ -477,13 +477,13 @@ async function runBrowserTests() {
     assert.ok(centreDiff > 0, `the centre pulses on its own region (${centreDiff}px)`);
     // One full period wraps to the identical frame (petals-only scene:
     // every animated region rides the rock, period 2.4 — the mixed
-    // fixture's centre pulse, period 1.6, does not wrap at 2.4).
+    // fixture's centre pulse shares that period since BC3, so petals only.)
     // #1434: petals-only now needs the centre TOMBSTONED — left alone it
     // would keep its baked pulse default.
     const PETALS_ONLY = { [FLORA]: { ...Object.fromEntries(PETALS.map((p) => [p, 'rock'])), [CENTRE]: null } };
     const restPetals = await shot({ regionKinemes: PETALS_ONLY, kinemeTime: 0 });
     assert.ok(
-      same(restPetals, await shot({ regionKinemes: PETALS_ONLY, kinemeTime: 2.4 })),
+      same(restPetals, await shot({ regionKinemes: PETALS_ONLY, kinemeTime: 2 }) /* BC3 (#2815): 4 beats */),
       'one full period wraps exactly',
     );
     // Governor selection: budget 1 animates only the largest petal —

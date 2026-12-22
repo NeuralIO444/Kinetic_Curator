@@ -82,6 +82,11 @@ function allocSoA(capacity) {
 // (20k items top out near 60k; the base clears 67M).
 const Y_SCALE_INDEX_BASE = 0x4000000;
 
+// #2930 — NOISE under layout law 1: swirl length and reach against the dials. SWIRL_REACH is a share of the shorter side.
+const SWIRL_FREQ = 0.32;
+const SWIRL_REACH = 0.18;
+const SWIRL_GAIN = 1.5;
+
 /** Casting C3 — usable keep-out circles as a flat [x, y, r², …] array, or null when none stand. */
 function flattenZones(zones) {
   if (!Array.isArray(zones) || zones.length === 0) return null;
@@ -195,6 +200,8 @@ export function computeGeometrySoA(
     streamlineStep = STREAMLINE_STEP,
     // #2924 — which layout maths the scene was made with (data/layout-modes.js LAYOUT_LAW).
     layoutLaw = 0,
+    // #2930 — GAUS spread; null means the sampler's own default.
+    gaussianSigma = null,
     // Casting C3 (#2598; docs/design/casting-spec.md §4) — the cast's keep-out circles ([{ x, y, r }], canvas px):
     // an ordinary point whose final centre falls inside any of them is rejected, index-stable. null (CAST off, the
     // default) never runs the test, so output is byte-identical.
@@ -213,8 +220,13 @@ export function computeGeometrySoA(
   const tiers = Math.max(1, zTiers || 1);
   const sample = getSampler(mode, layerId, layoutLaw);
 
-  const noise = displacement > 0 ? createNoise(hashU32(seed, CH.noise, 0, seedOffsets)) : null;
+  // #2930 — NOISE under layout law 1: the warp is longer and further, so the grid turns in a few big swirls. The mode has a swirl
+  // of its own, and DISPLACE adds to it.
+  const swirl = mode === 'noise' && layoutLaw >= 1;
+  const push = swirl ? Math.min(canvasW, canvasH) * SWIRL_REACH + displacement * SWIRL_GAIN : displacement;
+  const noise = push > 0 ? createNoise(hashU32(seed, CH.noise, 0, seedOffsets)) : null;
   const nt = noise ? (seed & 0xffff) * 0.02 * noiseSpeed : 0;
+  const freq = swirl ? noiseFreq * SWIRL_FREQ : noiseFreq;
 
   // One reused context object instead of a fresh literal per point. Samplers
   // only ever read from it (registry.js ABI), so mutation is safe; the real
@@ -281,6 +293,7 @@ export function computeGeometrySoA(
     streamlineTraces,
     streamlineSteps,
     streamlineStep,
+    gaussianSigma,
     // #1309 — column-writing mode; assigned below once the lanes exist.
     out: null,
     row: -1,
@@ -304,6 +317,7 @@ export function computeGeometrySoA(
   // column-mode samplers.
   ctx.out = { x: soa.x, y: soa.y, t: soa.t, rot01: rot01lane };
 
+  const octaves = swirl ? 1 : 3; // one octave: a smooth turn with no small shake on it
   let n = 0;
   for (let i = 0; i < drawn; i++) {
     if (layoutLaw < 1 && density < 100 && hashU01(seed, CH.dens, i, seedOffsets) * 100 > density) continue;
@@ -350,8 +364,8 @@ export function computeGeometrySoA(
     if (noise) {
       // Both octaves sample the UNWARPED position (ux/uy), matching the
       // AoS kernel — dy must not see dx's displacement.
-      px += noise.fBm3D(ux * noiseFreq, uy * noiseFreq, nt, 3) * displacement;
-      py += noise.fBm3D(ux * noiseFreq + 200, uy * noiseFreq + 200, nt + 100, 3) * displacement;
+      px += noise.fBm3D(ux * freq, uy * freq, nt, octaves) * push;
+      py += noise.fBm3D(ux * freq + 200, uy * freq + 200, nt + 100, octaves) * push;
     }
 
     if (bleed) {
@@ -386,8 +400,9 @@ export function computeGeometrySoA(
     soa.uAlpha[n] = hashU01(seed, CH.attr, i * 3 + 2, seedOffsets);
     // #1195 — circle packing: the sampler packed circles at specific sizes and returned each as its unit-scale draw
     // in `t`, so stage C's `(lo + (hi - lo) * u) * depth` lands exactly on the packed radius (the brush precedent).
-    if (mode === 'circlepack' && !Number.isNaN(soa.t[n])) soa.uScale[n] = soa.t[n];
-    // #2924 — a law 1 form may size its marks (a trunk is thicker than a twig): 0..1 across the SCALE range.
+    if (mode === 'circlepack' && layoutLaw < 1 && !Number.isNaN(soa.t[n])) soa.uScale[n] = soa.t[n];
+    // #2924 — a law 1 form may size its marks (a trunk is thicker than a twig): 0..1 across the SCALE
+    // range. PACK goes past 1 when its circles must grow to fill the stage.
     else if (layoutLaw >= 1 && !Number.isNaN(ctx.size)) soa.uScale[n] = ctx.size;
     // Slice 2 — stamp jitter, the hand on top of the trail: ±10° rotation
     // and ±15% of the scale range around its midpoint, both from the
@@ -530,6 +545,7 @@ export function geometrySignature(p) {
     p.streamlineSteps || 0,
     p.streamlineStep || 0,
     p.layoutLaw || 0,
+    p.gaussianSigma || 0,
     // Casting C3 — the keep-out zones are read in stage A (0 when CAST is off).
     castZonesKey(p.castZones),
     o.spatial || 0,

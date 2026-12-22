@@ -99,6 +99,7 @@
     "build.weather": "pass",
     "build.rift": "pass",
     "build.divergence": "pass",
+    "build.spread": "pass",
     "build.mirror": "pass",
     "build.symmetry": "pass",
     "build.bleed": "pass",

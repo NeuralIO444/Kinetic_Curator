@@ -112,6 +112,7 @@
       "layoutParams.fieldMapChannel",
       "layoutParams.fieldMapField",
       "layoutParams.flowFade",
+      "layoutParams.gaussianSigma",
       "layoutParams.gravityWells",
       "layoutParams.groundLean",
       "layoutParams.groundNudge",
@@ -200,6 +201,7 @@
       "seasonMinutes",
       "seed",
       "seedOffsets",
+      "seedOffsets.spatial",
       "selectedFxLayerId",
       "selectedMathLayerId",
       "selectedPatternLayerId",
@@ -289,6 +291,8 @@
       "shelf.notice-dismiss",
       "build.layout-mode",
       "build.layout-more",
+      "build.layout-vary",
+      "build.layout-reroll",
       "build.count",
       "build.scale",
       "build.rotate",
@@ -306,6 +310,7 @@
       "build.rift",
       "build.math",
       "build.divergence",
+      "build.spread",
       "build.mirror",
       "build.symmetry",
       "build.bleed",
@@ -533,7 +538,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 105
+        "controls": 108
       },
       {
         "id": "play",
@@ -1706,6 +1711,33 @@
         "source": "panels/layout/CompositionTiles.jsx"
       },
       {
+        "id": "build.layout-vary",
+        "panel": "build",
+        "label": "Lit layout tile, pressed again",
+        "kind": "button",
+        "does": "Deals another arrangement of the layout on the stage. The dials, the colours and the marks stay the same, and the marks glide over.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "seedOffsets.spatial"
+        ],
+        "source": "panels/layout/CompositionTiles.jsx"
+      },
+      {
+        "id": "build.layout-reroll",
+        "panel": "build",
+        "label": "Layout tile, double-click",
+        "kind": "dialog",
+        "does": "Re-rolls a layout mode: a new seed and new values for that mode’s own dials. The marks glide to the new picture.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "seed"
+        ],
+        "note": "Value is any layout mode id. Works on the tiles and on the MORE ▸ modes; the MORE ▸ tile itself is exempt.",
+        "source": "panels/layout/CompositionTiles.jsx"
+      },
+      {
         "id": "build.count",
         "panel": "build",
         "label": "COUNT",
@@ -1950,6 +1982,19 @@
         "channelKind": "bus",
         "reads": [
           "layoutParams.phylloDivergence"
+        ],
+        "source": "panels/layout/LayoutSliders.jsx"
+      },
+      {
+        "id": "build.spread",
+        "panel": "build",
+        "label": "SPREAD",
+        "kind": "dialog",
+        "does": "How far the groups spread, from tight knots to a wide nebula (gaussian mode only).",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.gaussianSigma"
         ],
         "source": "panels/layout/LayoutSliders.jsx"
       },
@@ -5712,6 +5757,32 @@
       }
     },
     {
+      "id": "build.layout-vary",
+      "source": "panels/layout/CompositionTiles.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "seedOffsets.spatial": {
+            "description": "the live value at seedOffsets.spatial"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.layout-reroll",
+      "source": "panels/layout/CompositionTiles.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "seed": {
+            "description": "the live value at seed"
+          }
+        }
+      }
+    },
+    {
       "id": "build.count",
       "source": "panels/layout/LayoutSliders.jsx",
       "output": {
@@ -5944,6 +6015,19 @@
         "properties": {
           "layoutParams.phylloDivergence": {
             "description": "the live value at layoutParams.phylloDivergence"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.spread",
+      "source": "panels/layout/LayoutSliders.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.gaussianSigma": {
+            "description": "the live value at layoutParams.gaussianSigma"
           }
         }
       }
@@ -8319,6 +8403,9 @@
           "layoutParams.flowFade": {
             "description": "the live value at layoutParams.flowFade"
           },
+          "layoutParams.gaussianSigma": {
+            "description": "the live value at layoutParams.gaussianSigma"
+          },
           "layoutParams.gravityWells": {
             "description": "the live value at layoutParams.gravityWells"
           },
@@ -8582,6 +8669,9 @@
           },
           "seedOffsets": {
             "description": "the live value at seedOffsets"
+          },
+          "seedOffsets.spatial": {
+            "description": "the live value at seedOffsets.spatial"
           },
           "selectedFxLayerId": {
             "description": "the live value at selectedFxLayerId"
@@ -13807,6 +13897,139 @@
       "stress": "walk"
     },
     {
+      "id": "build.layout-vary",
+      "panel": "build",
+      "kind": "button",
+      "description": "Deals another arrangement of the layout on the stage. The dials, the colours and the marks stay the same, and the marks glide over.",
+      "source": "panels/layout/CompositionTiles.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_VARY",
+        "payload": {}
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.layout-reroll",
+      "panel": "build",
+      "kind": "dialog",
+      "description": "Re-rolls a layout mode: a new seed and new values for that mode’s own dials. The marks glide to the new picture.",
+      "source": "panels/layout/CompositionTiles.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "MODE_REROLL",
+        "payload": {
+          "id": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk",
+      "walk": [
+        "grid",
+        "phyllotaxis"
+      ],
+      "note": "Value is any layout mode id. Works on the tiles and on the MORE ▸ modes; the MORE ▸ tile itself is exempt."
+    },
+    {
       "id": "build.count",
       "panel": "build",
       "kind": "segmented",
@@ -15093,6 +15316,75 @@
             "type": "number",
             "minimum": -20,
             "maximum": 20,
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.spread",
+      "panel": "build",
+      "kind": "dialog",
+      "description": "How far the groups spread, from tight knots to a wide nebula (gaussian mode only).",
+      "source": "panels/layout/LayoutSliders.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "gaussianSigma",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0.03,
+            "maximum": 0.45,
             "description": "the actuation value, in the units the control's channel emits"
           }
         },

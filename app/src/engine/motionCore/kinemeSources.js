@@ -31,7 +31,7 @@
 // declare `kineme` so a later phase converts the right clock.
 //
 // Browser-safe, pure: no clock, no chance (the phase comes from the node).
-import { KINEMES, KINEME_STACKS, KINEME_KINDS, SCATTER_WINDOW, SCATTER_RIPPLE, ASSEMBLE_RIPPLE, ASSEMBLE_KICK, getKinemePhrase, KINEME_PHRASES } from '../../data/kinemes.js';
+import { KINEMES, KINEME_STACKS, KINEME_KINDS, kinemeForLaw, SCATTER_WINDOW, SCATTER_RIPPLE, ASSEMBLE_RIPPLE, ASSEMBLE_KICK, getKinemePhrase, KINEME_PHRASES } from '../../data/kinemes.js';
 import { musicalView, resolvePhrase, phraseCycleAt, phrasePairFades, PHRASE_BEATS_PER_BAR } from '../../data/kinemePhrases.js';
 import { registerCostTier } from '../kernel/costRegistry.mjs';
 import { registerMotionSource, composePose, POSE_IDENTITY } from './index.js';
@@ -167,8 +167,15 @@ for (const k of KINEMES) {
     anchorNodes: ANCHOR_NODES,
     // a scatter, orbit or assemble node carries its packed break-up vector as `node.brk` (the shader's a_brk); an assemble node also
     // carries the trigger stamps as `node.trig` (the shader's u_break); others ignore both
+    // BC3 (#2815): a node names the clock law it plays under (`node.law`); none = the live law
     evaluate: (node, t) =>
-      kinemePose(k, t, node && Number.isFinite(node.phase01) ? node.phase01 : 0, node && node.brk, node && node.trig),
+      kinemePose(
+        kinemeForLaw(k, node?.law),
+        t,
+        node && Number.isFinite(node.phase01) ? node.phase01 : 0,
+        node && node.brk,
+        node && node.trig,
+      ),
   });
 }
 
@@ -192,7 +199,11 @@ for (const st of KINEME_STACKS) {
     timeBase: 'kineme',
     costTier: 'motionCore/kineme-stack',
     anchorNodes: ANCHOR_NODES,
-    evaluate: (node, t) => stackPose(a, b, t, node && Number.isFinite(node.phase01) ? node.phase01 : 0),
+    evaluate: (node, t) => {
+      const law = node?.law;
+      const phase01 = node && Number.isFinite(node.phase01) ? node.phase01 : 0;
+      return stackPose(kinemeForLaw(a, law), kinemeForLaw(b, law), t, phase01);
+    },
   });
 }
 

@@ -432,7 +432,14 @@ export const OVERLAP_KEYS = Object.freeze(['overlapMode']);
  * deal that lands on one of LAW_1_MODES stamps it (withLayoutLaw); nothing else writes it.
  */
 export const LAYOUT_LAW = 1;
-export const LAW_1_MODES = Object.freeze(['dla', 'eden', 'colonize']);
+export const LAW_1_MODES = Object.freeze([
+  ...['dla', 'eden', 'colonize'], // #2924
+  ...['radial', 'circlepack', 'voronoi-cells', 'orbit', 'flow', 'brush'], // #2931
+  ...['grid', 'abacus', 'layers', 'rails', 'ca'], // #2929
+  ...['stratified', 'poisson', 'noise'], // #2930
+  ...['voronoi', 'truchet', 'streamline'], // #2928
+  ...['fibonacci', 'phyllotaxis', 'lsystem'], // #2926
+]);
 
 /** The params a press or a deal lands, under the current law. A locked mode keeps the law it stands under. */
 export function withLayoutLaw(params, locked = null) {
@@ -444,10 +451,10 @@ export function withLayoutLaw(params, locked = null) {
 }
 
 /**
- * #2924 — keys whose absence is a value: an old scene has no `layoutLaw`, and that says "drawn as it always was". A road that
+ * #2924 — keys whose absence is a value: an old scene has no `layoutLaw`, and that says "drawn as it always was"; no `gaussianSigma` is the old spread of GAUS (#2930). A road that
  * lays a kept scene over the standing one (morphToFavorite, the voice MIX) must drop them when the kept scene has none.
  */
-export const STAMP_KEYS = Object.freeze(['layoutLaw']);
+export const STAMP_KEYS = Object.freeze(['layoutLaw', 'gaussianSigma']);
 
 /** `standing` without the stamps that `target` does not carry. */
 export function dropAbsentStamps(standing, target) {
@@ -588,6 +595,7 @@ export const PARAM_SPEC = {
   // means "not set": every reader says `?? CAST_COUNT_DEFAULT` / `?? CAST_ROOM_DEFAULT` (engine/cast.js).
   castCount: { min: 0, max: CAST_MAX, int: true }, // hero count, 0..12
   castRoom: { min: 0, max: 1 }, // the room a hero keeps clear
+  gaussianSigma: { min: 0.03, max: 0.45 }, // #2930 — GAUS spread, a share of the stage's shorter side; absent = 0.14
   layoutLaw: { min: 0, max: LAYOUT_LAW, int: true }, // #2924 — not a dial; see LAYOUT_LAW
   // Scanography (#2252, Matt's rulings 2026-11-22) — the slit-scan's three knobs. In this table (so they
   // clamp / validate like any dial) but with NO DEFAULT_LAYOUT_PARAMS key (the Casting C1 pattern, for the

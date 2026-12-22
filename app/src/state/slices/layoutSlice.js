@@ -87,6 +87,7 @@ import {
 } from '../rollPool.mjs'; // #1767: the full-library deal; #1944: kits
 import { kitsById } from '../../data/kits.js';
 import { seasonDealLean } from '../../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750): the content lean
+import { rollTile } from '../tileRoll.mjs'; // #2927: a double-click on a layout tile
 import { lookPass, voicePass, curatorPass, ACCUM_KEYS } from '../kineticSweep.mjs'; // #1772: look → voice → curator
 import { shownHeat } from '../../panels/layout/kineticHeat.mjs'; // #2452: the run's standing heat, published by the KINETIC button (the davisSlice keep-bands read the same holder)
 import { scopeDecks, sanitizeScope, CURATED_SETS, SCOPE_CYCLE } from '../kineticScope.mjs'; // #1772: the START pill is the ceiling
@@ -135,6 +136,9 @@ const editableOverrides = (ov) => {
   const { weights, ...rest } = ov; // eslint-disable-line no-unused-vars
   return rest;
 };
+
+/** A new master seed from a press. The press is the only random part: the seed it lands is stored, so a replay is exact. */
+const freshSeed = (seed) => (seed ^ ((Math.random() * 0xffffffff) | 0)) >>> 0;
 
 /** One honest die for #942's naive roll — every result lands in serialized state. */
 const die = (n) => (Math.random() * n) | 0;
@@ -1114,6 +1118,10 @@ export const createLayoutSlice = (set) => ({
    * engine already honors as "cut".
    */
   beatBpm: BEAT_DEFAULT_BPM,
+  /** BC4 (#2816) — who set the BPM in force ('hand' jumps, 'queen' glides) and the last tap ({ n, atMs on the loop
+   *  clock }). Session only: the loop hands both to the frame clock as its recorded tempo input. */
+  beatBpmBy: 'hand',
+  beatTap: null,
   /** #1144 — the metro pulse: the dialed BPM as a real beatPulse when audio is off. On by default (Matt, 2026-10-11):
    *  a quiet room still breathes at the dialed tempo. The artist's own switch turns it off; audio on always wins. */
   beatMetro: true,
@@ -1148,7 +1156,7 @@ export const createLayoutSlice = (set) => ({
   bumpSeed: () =>
     set((state) => ({
       ...pushToUndo(state, true),
-      seed: (state.seed ^ ((Math.random() * 0xffffffff) | 0)) >>> 0,
+      seed: freshSeed(state.seed),
     })),
   /**
    * Re-roll one sub-seed stream (#305): the named stream gets a fresh random
@@ -1420,14 +1428,16 @@ export const createLayoutSlice = (set) => ({
    * TL1.2 (#2733, R1) retires that zone under v1: a fast BEAT gives the law's
    * shortest dissolve, max(1 beat, 0.75 s), never a cut.
    */
-  setBeatBpm: (bpm) => {
+  setBeatBpm: (bpm, { by = 'hand', tapAgeMs } = {}) => {
     const clean = sanitizeBeatBpm(bpm);
     const secs = beatSeconds(clean);
     const law = lawFor(LIVE_MOTION_LAW);
-    set({
+    set((st) => ({
       beatBpm: clean,
+      beatBpmBy: by === 'queen' ? 'queen' : 'hand',
+      ...(Number.isFinite(tapAgeMs) ? { beatTap: { n: (st.beatTap?.n ?? 0) + 1, atMs: loopClock.ms - tapAgeMs } } : {}),
       paletteMixSeconds: lawBeatHardCut(law, secs) ? 0 : lawStoredMixSeconds(secs, clean, law),
-    });
+    }));
   },
   /** Sleight-of-hand v2 (#624, #625): FADE | WASH | INJECT. Unknown values fall back to FADE. */
   setColorMode: (mode) =>
@@ -1494,6 +1504,47 @@ export const createLayoutSlice = (set) => ({
       // Pressing the standing mode does nothing, unless the scene was made under an older layout law (#2924).
       if (merged.mode === state.layoutParams.mode && merged.layoutLaw === state.layoutParams.layoutLaw) return {};
       return openParamsMix(state, merged, { name: stub.name });
+    }),
+
+  /**
+   * #2927 — a double-click on a layout tile: a new seed and new values for that mode's own dials (tileRoll.mjs), in one undo step.
+   * It lands at once, and the picture glides there: the seed is part of the resolver's morph signature (#471), so every mark
+   * travels to its new place over the MIX time (2 s unless the player set it). The first click of the pair may have opened a MIX
+   * toward this mode; the roll takes its place, and the glide starts from what is on screen.
+   */
+  rerollStubMode: (id) =>
+    set((state) => {
+      const known = STUB_VOICES.some((v) => v.id === id) || LAYOUT_MODES.some((m) => m.id === id);
+      if (!known || (state.lockedParams.mode && id !== state.layoutParams.mode)) return {};
+      const seed = freshSeed(state.seed);
+      const rolled = withLayoutLaw(
+        rollTile(id, state.layoutParams, state.lockedParams, mkRng(seed)),
+        state.lockedParams,
+      );
+      return {
+        ...pushToUndo(state, true),
+        seed,
+        layoutParams: validateLayoutParams(rolled).params,
+        ...(id === 'ca' ? { caGrid: createGrid(40, 28, seed) } : null),
+        voiceMix: null,
+        activeVoiceId: null,
+      };
+    }),
+
+  /**
+   * #2927 — a press on the layout tile that is already lit: another arrangement of the same layout. The spatial and noise streams are dealt
+   * again (#305): where the marks stand, and each mark's own size and turn inside the dials. The master seed, every dial, the palette and
+   * the cast stay. A scene made under an older layout law takes the current one, as loadStubMode does.
+   */
+  varyLayout: () =>
+    set((state) => {
+      const spatial = freshSeed(normalizeSeedOffsets(state.seedOffsets).spatial);
+      return {
+        ...pushToUndo(state, true),
+        seedOffsets: { ...normalizeSeedOffsets(state.seedOffsets), spatial, noise: spatial },
+        layoutParams: withLayoutLaw(state.layoutParams, state.lockedParams),
+        ...(state.layoutParams.mode === 'ca' ? { caGrid: createGrid(40, 28, spatial) } : null),
+      };
     }),
 
   /** Motion axis (#555): a `behave` chip plus motion numbers, on the MIX road. Never touches layout, assets or palette. */

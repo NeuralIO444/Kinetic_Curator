@@ -626,7 +626,7 @@ if (process.env.CREATURE_REPIPE_EMIT) {
     const running = contractWith(creatureTileRec, { assetKineme: { geo_hex_01: 'rock' } });
     const still = contractWith(creatureTileRec);
     assert.ok(
-      running.kinemes?.some((e) => e.kind === 2 && e.period === 2.4),
+      running.kinemes?.some((e) => e.kind === 2 && e.period === 2),
       'the stage really is running rock (the osc table entry)',
     );
     assert.notDeepEqual(cParts(running), cParts(still), 'the dealt creature poses differently from the undealt one');

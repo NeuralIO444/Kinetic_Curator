@@ -119,7 +119,7 @@ ok('the shader carries the same formula (kind 7, the mark box, the half-angle re
   assert.ok(QUAD_VS.includes('else if (kind == 7) {'));
   for (const line of [
     'float ob = a_brk.x > 0.0 ? a_brk.x : 100.0 * max(abs(a_inst0.z), abs(a_inst0.w));',
-    'float ot = 6.28318530718 * fract(u_kinemeTime / per);',
+    'float ot = 6.28318530718 * fract(u_kinemeTime / per + ko.x);',
     'float oh = sin(0.5 * ot);',
     'vec2 oc = vec2(-2.0 * oh * oh, (km.z < 0.0 ? -1.0 : 1.0) * sin(ot));',
     'float ol = 6.28318530718 * a_inst4.w;',

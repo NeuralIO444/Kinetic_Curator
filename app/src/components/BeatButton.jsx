@@ -19,7 +19,7 @@ import { helpText } from '../data/helpCopy.js';
 import { ExpandLabel } from './ExpandLabel.jsx';
 import { useTapOpen } from '../hooks/useTapOpen.js';
 import { emit, Events } from '../composition/eventBus.js';
-import { BEAT_DEFAULT_BPM, BEAT_PRESETS, sanitizeBeatBpm, tapBpm, beatDotLive } from '../gl/beatClock.mjs';
+import { BEAT_DEFAULT_BPM, BEAT_PRESETS, sanitizeBeatBpm, tapBpm, tapAnchorMs, beatDotLive } from '../gl/beatClock.mjs';
 
 export function BeatButton() {
   const beatBpm = useStore((s) => s.beatBpm) ?? BEAT_DEFAULT_BPM;
@@ -81,7 +81,8 @@ export function BeatButton() {
     const next = [...taps, now].slice(-8);
     setTaps(next);
     const bpm = tapBpm(next);
-    if (bpm != null) emit(Events.BEAT_BPM, { bpm });
+    // BC4 (#2816): how long ago the tapped beat fell, so the clock can come into phase with it
+    if (bpm != null) emit(Events.BEAT_BPM, { bpm, tapAgeMs: Math.max(0, now - tapAnchorMs(next)) });
   };
 
   const onExact = (e) => {

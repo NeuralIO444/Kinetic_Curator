@@ -16,10 +16,11 @@ import { OBSTACLE_RADIUS, clampObstacle } from '../engine/obstacle.mjs';
 import { peekPointer } from '../engine/pointerBus.mjs';
 import { peekHandSample } from '../engine/handBus.mjs';
 import { startCultureRoom } from '../curator/cultureRoomLive.js';
+import { cultureOnLoopClock, noteCultureRoom } from '../engine/cultureClock.mjs'; // Beat clock BC6 (#2818)
 
 // CULTURE Phase 0 — the app shell's seam for the dish gate (state.cultureDish, carried by
 // the project document only while on). While the gate is ON, the shell owns one CULTURE
-// world and feeds it accumulated frame time from rAF; the world's own scheduler turns
+// world, which the stage loop feeds (Beat clock BC6 #2818); the world's own scheduler turns
 // that into fixed 120 Hz steps (engine/cultureWorld.mjs). While the gate is OFF — the
 // default, and every project that predates the gate — this hook creates nothing, starts
 // no rAF, and costs nothing: the stage is exactly the stage it was. A seed change rebuilds
@@ -80,7 +81,8 @@ export function createDishRock(read) {
  * requestAnimationFrame / cancelAnimationFrame (the window's, in the app) and an optional
  * `onWorld(world | null)` the hook uses to keep its ref, and an optional `listen` (the bus's `on`, the
  * room bridge's subscription door — a suite hands in its own), and an optional `rock(now)` (TL6.3: the performer's place in the
- * dish, or null; absent = none). Returns the cleanup (or undefined).
+ * dish, or null; absent = none), and an optional `law` (the clock law; absent = the live law). Returns the cleanup (or
+ * undefined).
  */
 export function runCultureShell(on, seed, host) {
   const onWorld = host.onWorld || (() => {});
@@ -94,8 +96,15 @@ export function runCultureShell(on, seed, host) {
   castCultureTake(world, CULTURE_TAKE_SHEET);
   onWorld(world);
   setStandingCultureWorld(world);
+  // Beat clock BC6 (#2818): under the loop law the stage's loop feeds this world (engine/cultureClock.mjs), so the shell
+  // runs no rAF; the room bridge only notes what it hears, and the loop reads the rock through `readRock`.
+  const onLoop = cultureOnLoopClock(host.law);
+  if (onLoop && host.rock) world.readRock = host.rock;
   // the live room (slice C): subscribed only here, after the gate's refusal above — gate off, nothing listens
-  const stopRoom = startCultureRoom(world, host.listen ? { listen: host.listen } : undefined);
+  const stopRoom = startCultureRoom(world, {
+    ...(host.listen ? { listen: host.listen } : {}),
+    ...(onLoop ? { setRoom: noteCultureRoom } : {}),
+  });
   let raf = 0;
   let last = null;
   const tick = (now) => {
@@ -104,9 +113,9 @@ export function runCultureShell(on, seed, host) {
     last = now;
     raf = host.requestAnimationFrame(tick);
   };
-  raf = host.requestAnimationFrame(tick);
+  if (!onLoop) raf = host.requestAnimationFrame(tick);
   return () => {
-    host.cancelAnimationFrame(raf);
+    if (!onLoop) host.cancelAnimationFrame(raf);
     stopRoom();
     // Clear only what is still this world's: a newer world, once registered, stays standing.
     if (standingCultureWorld() === world) {

@@ -3417,6 +3417,7 @@ details.ds-dev > summary:hover {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
+  touch-action: manipulation; /* #2927: a double-tap presses twice, it does not zoom the page */
 }
 .te-cell:hover {
   color: var(--ink);

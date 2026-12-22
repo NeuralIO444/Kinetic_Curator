@@ -66,25 +66,26 @@ test('the pulse follows the dialed tempo: the timer it asks for is 60000 / BPM (
   page,
 }) => {
   test.setTimeout(180_000);
-  // record every interval the page asks for, before the app boots
+  // record every timer the page asks for, before the app boots. The metro asks with setTimeout, one beat at a time (BC4 #2816); the
+  // tempos below give delays nothing else in the app asks for
   await page.addInitScript(() => {
-    window.__kcIntervals = [];
-    const real = window.setInterval.bind(window);
-    window.setInterval = (fn, ms, ...rest) => {
-      window.__kcIntervals.push(ms);
+    window.__kcDelays = [];
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = (fn, ms, ...rest) => {
+      window.__kcDelays.push(ms);
       return real(fn, ms, ...rest);
     };
   });
   await boot(page);
-  const asked = () => page.evaluate(() => window.__kcIntervals.slice());
+  const asked = () => page.evaluate(() => window.__kcDelays.slice());
   await page.evaluate(() => {
     const s = window.__kcStore.getState();
     s.setBeatMetro(true);
-    s.setBeatBpm(240);
+    s.setBeatBpm(231);
   });
-  await expect.poll(asked, { timeout: 30_000 }).toContain(250);
-  await page.evaluate(() => window.__kcStore.getState().setBeatBpm(60));
-  await expect.poll(asked, { timeout: 30_000 }).toContain(1000);
-  await page.evaluate(() => window.__kcStore.getState().setBeatBpm(120));
-  await expect.poll(asked, { timeout: 30_000 }).toContain(500);
+  await expect.poll(asked, { timeout: 30_000 }).toContain(60000 / 231);
+  await page.evaluate(() => window.__kcStore.getState().setBeatBpm(77));
+  await expect.poll(asked, { timeout: 30_000 }).toContain(60000 / 77);
+  await page.evaluate(() => window.__kcStore.getState().setBeatBpm(97));
+  await expect.poll(asked, { timeout: 30_000 }).toContain(60000 / 97);
 });

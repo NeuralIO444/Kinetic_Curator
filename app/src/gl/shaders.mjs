@@ -77,7 +77,7 @@ layout(location=3) in vec4 a_inst2;
 layout(location=4) in vec4 a_inst3;
 layout(location=5) in vec4 a_inst4;
 layout(location=6) in float a_glass;   // #1129 PR2: 1 = glass voice instance, 0 = enamel path
-layout(location=7) in vec3 a_def;      // #1410 petri B1: impact deform — (axisX, axisY, amount), world space; amount 0 = round
+layout(location=7) in vec4 a_def;      // #1410 petri B1: impact deform — (axisX, axisY, amount), world space; amount 0 = round. w (Beat clock BC7 #2819): a ROTATE mark's spin phase, read only where the slot's row 2 says so
 layout(location=8) in float a_plate;   // #1548/#1549: material body code — 0 = flat, 1 = plate, 2 = wash, 3 = stipple
 layout(location=9) in vec4 a_matP;      // #1585 (Materials M4): the body's live params, in the body's own reading (see packInstanceData)
 layout(location=10) in vec4 a_engA;    // Phase 2 S4: engraving spine joints 0-1 (asset units, quad frame)
@@ -101,7 +101,10 @@ uniform float u_ambient;  // light that reaches a mark facing away from the sun
 // 6 scatter (region out-and-back, x mark box), 7 orbit (circle through home, radius x mark box; amp < 0: reversed).
 // Per instance a_inst4.z = slot + 1 (0 = still), a_inst4.w = phase [0,1) — except kind 9 (#2821, a layer's ROTATE
 // spin, one slot per rate), where a_inst4.w is the mark's own signed period in seconds (negative = the other way).
-// #2821 — the table is a 256 x 2 RGBA32F texture (KINEME_TABLE_MAX slots; it was a 16-slot uniform array), read with
+// Beat clock BC7 (#2819): under clock law 5 the CPU works out each slot's phase in double (gl/kinemePhase.mjs) and sends it in
+// row 2 = (first member's phase, second member's phase, 1 = spin phases ride a_def.w, 0), with u_kinemeTime 0 and u_break
+// relative to now; under older laws row 2 is all zeros and every line below reads exactly what it read before.
+// #2821 — the table is a 256 x 3 RGBA32F texture (KINEME_TABLE_MAX slots; it was a 16-slot uniform array), read with
 // texelFetch, never filtered. Row 0 = (kind, period, amp, f): f is #2118's cross-fade weight w (0 = no fade, never
 // enters; the member plays at 1 - w, the second at w). Row 1 = #2117's stack: the slot's SECOND member (kind, period,
 // amp; kind 0 = a single kineme, never enters).
@@ -175,15 +178,16 @@ void main() {
     int kSlot = int(a_inst4.z + 0.5) - 1; // #2821: the table row's column
     vec4 kt = texelFetch(u_kinemeTab, ivec2(kSlot, 0), 0);
     vec3 km = kt.xyz;
+    vec3 ko = texelFetch(u_kinemeTab, ivec2(kSlot, 2), 0).xyz; // BC7: the phase origins
     float per = max(km.y, 1e-3);
-    float ph = fract(u_kinemeTime / per + a_inst4.w);
+    float ph = fract(u_kinemeTime / per + a_inst4.w + ko.x);
     float wav = sin(ph * 6.28318530718);
     int kind = int(km.x + 0.5);
     if (kind == 1) kDeg = (km.z < 0.0 ? -ph : ph) * 360.0; // #1127: a negative amp turns the other way
     else if (kind == 9) {
       // #2821 ROTATE spin at the mark's own period: the kind-1 turn with its period (and direction) from a_inst4.w.
       float sp = max(abs(a_inst4.w), 1e-3);
-      float sph = fract(u_kinemeTime / sp);
+      float sph = fract(u_kinemeTime / sp + a_def.w * ko.z);
       kDeg = (a_inst4.w < 0.0 ? -sph : sph) * 360.0;
     }
     else if (kind == 2) kDeg = km.z * wav;
@@ -193,7 +197,7 @@ void main() {
     else if (kind == 6) {
       // #2116 scatter: out and back along a_brk, delayed by phase so pieces leave in a ripple (SCATTER_WINDOW 0.6 / RIPPLE 0.4).
       // The delay form (not +phase) keeps every phase at rest at t = 0.
-      float us = fract(u_kinemeTime / per - a_inst4.w * 0.4);
+      float us = fract(u_kinemeTime / per - a_inst4.w * 0.4 + ko.x);
       float es = us < 0.6 ? 0.5 * (1.0 - cos(6.28318530718 * us / 0.6)) : 0.0;
       kOff = a_brk * (km.z * es);
     }
@@ -202,7 +206,7 @@ void main() {
       // circles the other way. The box side is the MARK's: packed in a_brk.x for a region, the quad's own for a whole mark.
       // cos(t) - 1 is written -2 sin^2(t / 2), so t = 0 is exactly (0, 0) — rest for every phase.
       float ob = a_brk.x > 0.0 ? a_brk.x : 100.0 * max(abs(a_inst0.z), abs(a_inst0.w));
-      float ot = 6.28318530718 * fract(u_kinemeTime / per);
+      float ot = 6.28318530718 * fract(u_kinemeTime / per + ko.x);
       float oh = sin(0.5 * ot);
       vec2 oc = vec2(-2.0 * oh * oh, (km.z < 0.0 ? -1.0 : 1.0) * sin(ot));
       float ol = 6.28318530718 * a_inst4.w;
@@ -238,7 +242,7 @@ void main() {
     // scale and visibility multiply). Gated on its kind, so a still or single-kineme instance never enters.
     vec3 kb = texelFetch(u_kinemeTab, ivec2(kSlot, 1), 0).xyz;
     if (kb.x > 0.5) {
-      float phB = fract(u_kinemeTime / max(kb.y, 1e-3) + a_inst4.w);
+      float phB = fract(u_kinemeTime / max(kb.y, 1e-3) + a_inst4.w + ko.y);
       float wavB = sin(phB * 6.28318530718);
       int kindB = int(kb.x + 0.5);
       float kDeg0 = kDeg; float kVis0 = kVis; vec2 kOff0 = kOff; // #2118: what the first member left, for the fade below
@@ -249,14 +253,14 @@ void main() {
       else if (kindB == 5) kOff += vec2(0.0, kb.z * wavB);
       else if (kindB == 6) {
         // #2118: scatter as a second member (a region phrase fading into it) — the kind-6 lines, added to the offset
-        float usB = fract(u_kinemeTime / max(kb.y, 1e-3) - a_inst4.w * 0.4);
+        float usB = fract(u_kinemeTime / max(kb.y, 1e-3) - a_inst4.w * 0.4 + ko.y);
         float esB = usB < 0.6 ? 0.5 * (1.0 - cos(6.28318530718 * usB / 0.6)) : 0.0;
         kOff += a_brk * (kb.z * esB);
       }
       else if (kindB == 7) {
         // #2118: orbit as a second member — the kind-7 lines, added to the offset
         float obB = a_brk.x > 0.0 ? a_brk.x : 100.0 * max(abs(a_inst0.z), abs(a_inst0.w));
-        float otB = 6.28318530718 * fract(u_kinemeTime / max(kb.y, 1e-3));
+        float otB = 6.28318530718 * fract(u_kinemeTime / max(kb.y, 1e-3) + ko.y);
         float ohB = sin(0.5 * otB);
         vec2 ocB = vec2(-2.0 * ohB * ohB, (kb.z < 0.0 ? -1.0 : 1.0) * sin(otB));
         float olB = 6.28318530718 * a_inst4.w;

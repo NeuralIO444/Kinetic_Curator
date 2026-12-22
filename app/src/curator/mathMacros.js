@@ -50,6 +50,7 @@ const LABELS = {
   zTiers: 'Z TIERS',
   hueRotate: 'HUE ROTATE',
   phylloDivergence: 'DIVERGENCE',
+  gaussianSigma: 'SPREAD',
   lsysAngle: 'L-ANGLE',
   growthRate: 'GROWTH RATE',
   growthBranch: 'BRANCHING',

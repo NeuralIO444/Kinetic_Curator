@@ -98,7 +98,7 @@ ok('the shader turns kind 9 by the instance’s signed period, the kind-1 arithm
   for (const line of [
     'else if (kind == 9) {',
     'float sp = max(abs(a_inst4.w), 1e-3);',
-    'float sph = fract(u_kinemeTime / sp);',
+    'float sph = fract(u_kinemeTime / sp + a_def.w * ko.z);',
     'kDeg = (a_inst4.w < 0.0 ? -sph : sph) * 360.0;',
   ])
     assert.ok(QUAD_VS.includes(line), line);

@@ -17,9 +17,11 @@ import { emit, Events } from '../../composition/eventBus.js';
 import { ValueButton } from '../build/te/ValueButton.jsx';
 import { ModeRow } from '../build/te/ModeRow.jsx';
 import { stopsFor } from '../build/te/modeStops.mjs';
+import { GAUSS_SIGMA_FRAC } from '../../engine/kernel/sample/gaussian.js';
 import { SliderEditor, DualEditor } from '../build/te/editors.jsx';
 import { TeaMatrix } from '../build/te/TeaMatrix.jsx';
 
+const pct = (v) => `${Math.round(v * 100)}%`;
 const fmt1 = (v) => (Math.round(v * 10) / 10).toString();
 
 // The canonical scale is { x:[lo,hi], y:[lo,hi] } (#1202); a legacy array
@@ -251,6 +253,28 @@ export function LayoutSliders({ layoutParams, lockedParams }) {
             unit="°"
             format={fmt1}
             onChange={(v) => set('phylloDivergence', v)}
+          />
+        )}
+      />
+
+      {/* #2930: GAUS spread, from tight knots to a wide nebula. Gated like DIVERGENCE. */}
+      <ValueButton
+        label="SPREAD"
+        display={pct(layoutParams.gaussianSigma ?? GAUSS_SIGMA_FRAC)}
+        locked={lockedParams.gaussianSigma}
+        onToggleLock={() => lock('gaussianSigma')}
+        disabled={mode !== 'gaussian'}
+        disabledReason="Gaussian mode only"
+        onOpen={() => (
+          <SliderEditor
+            ariaLabel="Gaussian spread"
+            value={layoutParams.gaussianSigma ?? GAUSS_SIGMA_FRAC}
+            min={PARAM_SPEC.gaussianSigma.min}
+            max={PARAM_SPEC.gaussianSigma.max}
+            step={0.01}
+            format={pct}
+            defaultValue={GAUSS_SIGMA_FRAC}
+            onChange={(v) => set('gaussianSigma', v)}
           />
         )}
       />

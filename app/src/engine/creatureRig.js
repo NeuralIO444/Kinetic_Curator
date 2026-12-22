@@ -881,6 +881,7 @@ function expandBeast(
     tileKey,
     pullSampler,
     wear = null,
+    clockLaw, // Beat clock BC3 (#2815): which period table the kineme bone sources play; none = the live law
     floor = false, // WEAVE DO3 (#2897): under drawLaw 1 the trace is tagged for the shared FLOOR
   },
 ) {
@@ -897,7 +898,7 @@ function expandBeast(
   // #2119 step 3.3 — through poseFigure when the seam hands it in (the motion map is the effective one:
   // recorded entries plus Davis's deal, or none under frozen); the native solver call otherwise
   let pose = poseFigureFn
-    ? poseFigureFn(linkage, frozen ? 0 : t, { drive: 1, crank, motion, seedOffset, tileKey, pullSampler })
+    ? poseFigureFn(linkage, frozen ? 0 : t, { drive: 1, crank, motion, seedOffset, tileKey, pullSampler, clockLaw })
     : poseLinkage(linkage, frozen ? 0 : t, 1, crank);
   if (!pose) return [];
   if (roam && (roam.x || roam.y || roam.heading)) {
@@ -1104,6 +1105,7 @@ export function expandCreatureInstances(
     figureOrnamentShed = false,
     figureBirths = null,
     figureHeroScale = undefined,
+    clockLaw, // Beat clock BC3 (#2815): the law the kineme bone sources play (the scene contract names it); none = live
   } = {},
 ) {
   if (!overlayById) return instances;
@@ -1232,6 +1234,7 @@ export function expandCreatureInstances(
           tileKey: it.key,
           pullSampler,
           wear,
+          clockLaw,
         }),
       );
       continue;
@@ -1247,6 +1250,7 @@ export function expandCreatureInstances(
           seedOffset: it.seedOffset,
           tileKey: it.key,
           pullSampler,
+          clockLaw,
         })
       : poseRig(rig, frozen ? 0 : t, gait, phase);
     const th = rad(it.rotation);

@@ -15,7 +15,7 @@
 //                   (it re-anchors, the way createKinemeClock re-anchors a rate change). Its output rides the view as `cyc`.
 //
 // Browser-safe, pure: no clock of its own, no chance.
-import { KINEMES, KINEME_KINDS } from './kinemes.js';
+import { KINEMES, KINEME_KINDS, kinemesForLaw, kinemeForLaw } from './kinemes.js';
 
 /** Beats in a bar — the musical clock's own constant (gl/musicalClock.mjs BEATS_PER_BAR; a selfcheck holds them equal). */
 export const PHRASE_BEATS_PER_BAR = 4;
@@ -53,6 +53,7 @@ export function musicalView(raw) {
     for (const k of KINEMES) if (fin(raw.cyc[k.id])) cyc[k.id] = fract(raw.cyc[k.id]);
     if (Object.keys(cyc).length) view.cyc = cyc;
   }
+  if (Number.isInteger(raw.law)) view.law = raw.law; // Beat clock BC3 (#2815): which period table (absent = live)
   return view;
 }
 
@@ -103,7 +104,7 @@ export function resolvePhrase(phrase, view, phase01 = 0) {
 /** A kineme's cycle position [0, 1) inside a phrase: the phrase clock's folded value when the view carries one, else the bare count. */
 export function phraseCycleAt(kineme, view) {
   const folded = view.cyc && view.cyc[kineme.id];
-  return fin(folded) ? folded : fract(view.pos / beatsPerCycle(kineme.period, view.bpm));
+  return fin(folded) ? folded : fract(view.pos / beatsPerCycle(kinemeForLaw(kineme, view.law).period, view.bpm));
 }
 
 // ── the kineme table entry ────────────────────────────────────────────
@@ -152,13 +153,17 @@ export function phrasePairEntry(out, into, w, view, t) {
 export function createPhraseClock() {
   let lastPos = 0;
   let anchors = {}; // kinemeId -> [anchorBeat, anchorCycle, beatsPerCycle]
+  let lastLaw; // the clock law of the last view (undefined until a view names one)
   return {
     at(rawView) {
       const v = musicalView(rawView);
-      if (v.pos < lastPos) anchors = {};
+      // a restart, or (BC3) a change of clock law: a take's periods count from zero as recorded, never re-anchored
+      // off the other law's cycles
+      if (v.pos < lastPos || (lastLaw !== undefined && v.law !== lastLaw)) anchors = {};
       lastPos = v.pos;
+      lastLaw = v.law;
       const cyc = {};
-      for (const k of KINEMES) {
+      for (const k of kinemesForLaw(v.law)) {
         const bpc = beatsPerCycle(k.period, v.bpm);
         let a = anchors[k.id];
         if (!a) a = anchors[k.id] = [0, 0, bpc];
@@ -166,7 +171,9 @@ export function createPhraseClock() {
         if (a[2] !== bpc) anchors[k.id] = [v.pos, c, bpc];
         cyc[k.id] = c;
       }
-      return { pos: v.pos, bar: v.bar, beat: v.beat, phase: v.phase, bpm: v.bpm, cyc };
+      const out = { pos: v.pos, bar: v.bar, beat: v.beat, phase: v.phase, bpm: v.bpm, cyc };
+      if (v.law !== undefined) out.law = v.law;
+      return out;
     },
     snapshotState() {
       return { lastPos, anchors: Object.fromEntries(Object.entries(anchors).map(([id, a]) => [id, [...a]])) };
@@ -180,6 +187,7 @@ export function createPhraseClock() {
       }
       lastPos = s.lastPos;
       anchors = next;
+      lastLaw = undefined; // the restored anchors stand for whatever law the next view names
       return true;
     },
   };

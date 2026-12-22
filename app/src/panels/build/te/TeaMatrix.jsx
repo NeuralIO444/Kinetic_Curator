@@ -3,7 +3,26 @@
 // Everything discrete renders ink/red (KC-1 DS #1121 r5): quiet ink outline
 // at rest, hard inverted (ink fill) when selected, or the one red when
 // tone="red". Amber never marks a discrete state (r6).
-export function TeaMatrix({ options, value, pendingId = null, onChange, tone = 'ink', ariaLabel, columns }) {
+import { useRef } from 'react';
+import { isDoublePress } from './doublePress.mjs';
+
+// `onDouble` (#2927) is optional: with it, a second quick press on the same cell calls it instead of `onChange`.
+export function TeaMatrix({
+  options,
+  value,
+  pendingId = null,
+  onChange,
+  onDouble = null,
+  tone = 'ink',
+  ariaLabel,
+  columns,
+}) {
+  const last = useRef(null);
+  const press = (id, at) => {
+    const double = !!onDouble && isDoublePress(last.current, { id, at });
+    last.current = double ? null : { id, at };
+    (double ? onDouble : onChange)(id);
+  };
   return (
     <div
       className="te-matrix"
@@ -28,7 +47,9 @@ export function TeaMatrix({ options, value, pendingId = null, onChange, tone = '
             aria-pressed={selected}
             data-pending={pending ? 'true' : undefined}
             title={typeof opt === 'string' ? undefined : opt.title}
-            onClick={() => onChange(id)}
+            onClick={(e) => press(id, e.timeStamp)}
+            // a held Enter repeats the click many times a second; one press is one deal
+            onKeyDown={onDouble ? (e) => e.repeat && e.key === 'Enter' && e.preventDefault() : undefined}
           >
             {typeof opt !== 'string' && opt.glyph && (
               <span className="te-glyph" aria-hidden="true">

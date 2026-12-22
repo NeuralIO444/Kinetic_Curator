@@ -838,8 +838,17 @@ function AppInner() {
   // #1144 — the BEAT dial's honest pulse: the dialed BPM as a real beatPulse when audio is not the beat (artist's switch, off by default)
   const beatMetro = useStore((s) => s.beatMetro);
   const beatBpm = useStore((s) => s.beatBpm);
+  const beatBpmBy = useStore((s) => s.beatBpmBy); // BC4 (#2816): a hand's BPM stands at once, a nudge glides
   const running = useStore((s) => s.running);
-  useMetroPulse({ beatMetro, audioEnabled: state.audioEnabled, running, beatBpm, onBeat });
+  useMetroPulse({
+    beatMetro,
+    audioEnabled: state.audioEnabled,
+    running,
+    beatBpm,
+    gliding: beatBpmBy !== 'hand',
+    readBpm: clockBpm,
+    onBeat,
+  });
   useMidi(); // #617: Web MIDI engine, while MIDI is enabled in DAVIS
   useAudioInput({
     enabled: state.audioEnabled,
@@ -943,6 +952,8 @@ function AppInner() {
     </div>
   );
 }
+
+const clockBpm = () => getMusicalTime().bpm; // the tempo the frame clock has reached
 
 export default function App() {
   if (STAGE_ONLY) return <StageView />;
