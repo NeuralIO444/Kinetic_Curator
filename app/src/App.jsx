@@ -92,7 +92,8 @@ import { ASSETS_CONSTRUCTS } from './data/assets/index.js'; // #2329: the house 
 import { ASSETS } from './data/assets/index.js'; // #2475: a creature's body style is read from the catalogue
 import { creatureGaitTargets, creatureGaitStyleOf } from './engine/creatureGait.mjs'; // #2475: creatures and beasts wear gaits too
 import { poolWithBirths } from './engine/kineticBirths.mjs'; // #2475: the stage-born creatures are wearers like the banked ones
-import { startTrio, getTrioView } from './curator/trioLive.js'; // #1483: Davis conducts the audio show
+import { STAGE_TAGS } from './curator/stageMoves.mjs';
+import { startTrio, getTrioView, glideTimer } from './curator/trioLive.js'; // #1483: Davis conducts the audio show
 import { startBand, bandOn } from './personas/bandLive.js'; // #2387: the band plays on the phrase clock (opt-in, off by default)
 import { getTaste } from './curator/tasteStore.js'; // #2394: the loaded taste carries the personas heads
 import { loadPersonaHeadsAtBoot } from './curator/personaHeadsLive.js'; // #2439: the boot bridge to the trained heads
@@ -414,6 +415,19 @@ function AppInner() {
       },
       // #2095: his marks write is not the artist's action: it never lands on the artist's undo stack
       setMarkParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true }),
+      // persona plan step 4: a landed move eases in over a bar of the beat, and names the entry of his library behind it
+      getBpm: () => useStore.getState().beatBpm,
+      getWhy: (tags) => ensureArchiveRetriever().entryForMove('davis', tags),
+      every: glideTimer,
+      // persona plan step 5: the BUILD and colour controls he may move, and the entries of his library that choose them
+      getParams: () => {
+        const st = useStore.getState();
+        // a voice crossfade writes these controls itself: he waits until it is over
+        return st.voiceMix ? null : { params: st.layoutParams, locked: st.lockedParams };
+      },
+      setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true, keepVoice: true }),
+      getEntries: (context, turn) => ensureArchiveRetriever().entriesForRoom('davis', context, STAGE_TAGS, turn),
+      getSeed: () => useStore.getState().seed,
     });
     // #2049 — the Canon binder: wires each Canon record's own declared bus binding (what it listens to, what it
     // announces) and keeps the Canon state the minds are handed each bar. It only watches and announces — it
