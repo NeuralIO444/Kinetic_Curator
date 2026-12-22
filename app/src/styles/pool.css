@@ -5,7 +5,7 @@
   min-height: 0;
 }
 .panel-pool .pool-body {
-  flex: 1 1 auto;
+  flex: 1 1 0; /* basis 0: a thousand tiles tall, an auto basis squeezed the filter row above it to a sliver */
   min-height: 0;
   overflow-y: auto;
 }
