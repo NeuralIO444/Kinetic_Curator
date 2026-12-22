@@ -122,7 +122,7 @@ ok('wiring: the loop uses these, and the slice default is []', () => {
   assert.match(loop, /effectiveRoutes\(s\.audioRoutes, !!synth\)/);
   assert.match(
     loop,
-    /metroBreath\(\{ routes: s\.audioRoutes, audioOn, metro: s\.beatMetro, beatPulse: s\.beatPulse \}\)/,
+    /metroBreath\(\{ routes: s\.audioRoutes, audioOn, metro: s\.beatMetro, beatPulse: stillRun \? 0 : s\.beatPulse \}\)/,
   );
   assert.match(src('../state/slices/audioSlice.js'), /audioRoutes: \[\],/);
 });
