@@ -54,11 +54,11 @@ function plantGarden(seed, seedOffsets, w, h) {
     all += share;
     return {
       x: ((bed + 0.5 + (rng() - 0.5) * 0.6) / n) * w,
-      y: h * (0.72 + near * 0.36),
+      y: h * (0.82 + near * 0.26),
       tall,
       lean: (rng() - 0.5) * 0.5,
       rule: Math.floor(rng() * LSYS_RULES.length),
-      bend: (rng() - 0.5) * 10,
+      bend: 4 + rng() * 26, // wider than one plant alone, so the leaves reach into the gaps
       upTo: all,
     };
   });
