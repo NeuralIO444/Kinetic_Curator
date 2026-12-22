@@ -2,21 +2,18 @@ import { LIVE_MOTION_LAW } from '../engine/motionLaw.mjs';
 import { useEffect, useRef } from 'react';
 import { useStore } from '../state/store.js';
 import {
-  createCultureWorld,
   advanceCultureWorld,
   setStandingCultureWorld,
   standingCultureWorld,
-  castCultureTake,
   setCultureTrails,
   setCultureRock,
 } from '../engine/cultureWorld.mjs';
-import { CULTURE_TAKE_SHEET } from '../engine/cultureLab.mjs';
 import { CULTURE_SWARM_WORLD_W, CULTURE_SWARM_WORLD_H } from '../engine/cultureSwarm.mjs';
 import { OBSTACLE_RADIUS, clampObstacle } from '../engine/obstacle.mjs';
 import { peekPointer } from '../engine/pointerBus.mjs';
 import { peekHandSample } from '../engine/handBus.mjs';
 import { startCultureRoom } from '../curator/cultureRoomLive.js';
-import { cultureOnLoopClock, noteCultureRoom } from '../engine/cultureClock.mjs'; // Beat clock BC6 (#2818)
+import { bornCultureWorld, cultureOnLoopClock, noteCultureRoom } from '../engine/cultureClock.mjs'; // Beat clock BC6 (#2818)
 
 // CULTURE Phase 0 — the app shell's seam for the dish gate (state.cultureDish, carried by
 // the project document only while on). While the gate is ON, the shell owns one CULTURE
@@ -92,8 +89,7 @@ export function runCultureShell(on, seed, host) {
     return undefined;
   }
   // teamLab TL4.3 (#2744): the dish's beasts write the shared trail record while the TRAILS dial is up (host.trails, 0..1; absent = 0 = off)
-  const world = createCultureWorld({ seed, motionLaw: LIVE_MOTION_LAW, trails: host.trails || 0 }); // teamLab TL1.3 (#2734): the live dish steps under the live law
-  castCultureTake(world, CULTURE_TAKE_SHEET);
+  const world = bornCultureWorld({ seed, motionLaw: LIVE_MOTION_LAW, trails: host.trails || 0 }); // teamLab TL1.3 (#2734): the live dish steps under the live law
   onWorld(world);
   setStandingCultureWorld(world);
   // Beat clock BC6 (#2818): under the loop law the stage's loop feeds this world (engine/cultureClock.mjs), so the shell

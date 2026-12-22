@@ -15,3 +15,14 @@ export function recipeFieldsFromState(state) {
     scene: pickSceneBlock(sceneOf(state)),
   };
 }
+
+/**
+ * Recipe fields for a favorite or a snapshot. A keep holds no render law: it is always shown under the stage's, so its
+ * link carries the stage's FILM and DITHER, and opens as it looks here.
+ */
+export function recipeFieldsFromKeep(kept, state) {
+  return {
+    ...recipeFieldsFromKept(kept),
+    scene: { ...(state.film === true ? { film: true } : {}), ...(state.dither === 'stbn' ? { dither: 'stbn' } : {}) },
+  };
+}

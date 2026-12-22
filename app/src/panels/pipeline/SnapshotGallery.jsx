@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { emit, Events } from '../../composition/eventBus.js';
 import { confirmClearSnapshotsMessage } from './snapshotCopy.mjs';
-import { encodeRecipe, copyTextToClipboard, recipeFieldsFromKept } from '../../state/recipes.js';
+import { encodeRecipe, copyTextToClipboard } from '../../state/recipes.js';
+import { recipeFieldsFromKeep } from '../../state/recipeLive.js';
+import { useStore } from '../../state/store.js';
 
 export function SnapshotGallery({ snapshots }) {
   // #307 — per-snapshot copy feedback: '✓ COPIED' for 1.5s, or the failure
@@ -9,7 +11,7 @@ export function SnapshotGallery({ snapshots }) {
   const [copiedId, setCopiedId] = useState(null);
 
   const copyRecipe = async (s) => {
-    const text = encodeRecipe(recipeFieldsFromKept(s));
+    const text = encodeRecipe(recipeFieldsFromKeep(s, useStore.getState()));
     const ok = await copyTextToClipboard(text);
     const tag = ok ? s.id : `fail:${s.id}`;
     setCopiedId(tag);

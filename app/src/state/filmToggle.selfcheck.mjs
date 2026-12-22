@@ -1,6 +1,6 @@
 // filmToggle.selfcheck.mjs — #2794 FILM: the saved scene toggle's plumbing.
 //
-//   1. the store: default off; setFilm flips it, one undo step, undo/redo restore it
+//   1. the store: on for a fresh project; setFilm flips it, one undo step, undo/redo restore it
 //   2. the project: serialized only while on, round-trips, old/malformed loads off, scene class, watched
 //   3. a recipe link carries it; a link that omits it turns it off
 //   4. the contract: key present only while on (off contract is exactly the pre-FILM shape)
@@ -11,15 +11,16 @@ import { useStore } from './store.js';
 import { serializeProject, parseProject, sceneOf, DOC_FIELD_CLASS } from './projectDocument.js';
 import { PROJECT_STATE_KEYS as WATCHED_KEYS } from './projectWatch.mjs';
 import { SCENE_BLOCK_KEYS } from './recipeSceneKeys.js';
-import { recipeFieldsFromState } from './recipeLive.js';
+import { recipeFieldsFromKeep, recipeFieldsFromState } from './recipeLive.js';
 import { encodeRecipeUrl, decodeRecipeUrl } from './recipeUrls.js';
-import { recipeToProjectDoc, recipeApplyOptions } from './recipes.js';
+import { encodeRecipe, parseRecipe, recipeToProjectDoc, recipeApplyOptions } from './recipes.js';
 import { buildSceneContract } from '../gl/sceneContract.js';
 import { createPerformanceRecorder, checkPerformance } from '../gl/performanceFile.mjs';
 import { startPlayback, stopPlayback, overlayScene } from '../gl/playback.mjs';
 
 const S = () => useStore.getState();
-const fresh = () => useStore.setState(useStore.getInitialState(), true);
+// a fresh stage with the toggle off, so each check starts from the plain scene
+const fresh = () => useStore.setState({ ...useStore.getInitialState(), film: false }, true);
 let n = 0;
 const ok = (name, fn) => {
   fn();
@@ -28,8 +29,14 @@ const ok = (name, fn) => {
 };
 
 await (async () => {
+  ok('a fresh project starts with it on (Matt, 2026-12-22), and saves that it is', () => {
+    assert.equal(useStore.getInitialState().film, true);
+    const doc = serializeProject(useStore.getInitialState());
+    assert.equal(doc.film, true);
+    assert.equal(parseProject(JSON.parse(JSON.stringify(doc))).doc.film, true);
+  });
   fresh();
-  ok('the store defaults off; setFilm flips it, one undo step, undo/redo restore it', () => {
+  ok('setFilm flips it, one undo step, undo/redo restore it', () => {
     assert.equal(S().film, false);
     assert.equal(S().historyUndoStack.length, 0);
     S().setFilm();
@@ -90,6 +97,23 @@ await (async () => {
   await apply(bare);
   ok('a recipe without it turns FILM off', () => {
     assert.equal(S().film, false);
+  });
+
+  ok('a recipe from before FILM opens on a fresh project as it was made', () => {
+    useStore.setState(useStore.getInitialState(), true);
+    const old = parseRecipe('kc-recipe/1\nseed: 0x00000007\npalette: praystation\n').recipe;
+    S().applyScene(recipeToProjectDoc(old), recipeApplyOptions(old));
+    assert.equal(S().film, false);
+    assert.equal(S().dither, 'bayer');
+  });
+  ok("a favorite's recipe carries the stage's FILM and DITHER, and opens as it looked", () => {
+    useStore.setState(useStore.getInitialState(), true);
+    const keep = { seed: 7, config: { layout: S().layoutParams, palette: { id: 'praystation' } } };
+    const { recipe } = parseRecipe(encodeRecipe(recipeFieldsFromKeep(keep, S())));
+    fresh();
+    S().applyScene(recipeToProjectDoc(recipe), recipeApplyOptions(recipe));
+    assert.equal(S().film, true);
+    assert.equal(S().dither, 'stbn');
   });
 
   ok('the contract: film key present only while on', () => {

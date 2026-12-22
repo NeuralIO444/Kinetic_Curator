@@ -441,6 +441,7 @@ export const LAW_1_MODES = Object.freeze([
   ...['voronoi', 'truchet', 'streamline'], // #2928
   ...['fibonacci', 'phyllotaxis', 'lsystem'], // #2926
   ...['hype', 'murmuration'], // #2925: engine/calmFlight.mjs
+  'swarm', // #2926: engine/wideRoam.mjs
 ]);
 
 /** The params a press or a deal lands, under the current law. A locked mode keeps the law it stands under. */
