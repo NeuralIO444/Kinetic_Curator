@@ -2,7 +2,7 @@
 //
 //   A exact      slotPhase(t, p) matches an exact integer-millisecond reference (BigInt: (t_ms mod p_ms) / p_ms) to
 //                within 1e-9 at 1 min, 24 h and 30 days, for periods from 125 ms to 8 s.
-//   B float32    the float32 path the renderer takes today (naiveGpuSlotPhase) is measurably wrong at 24 h and 30 days
+//   B float32    the float32 path the renderer took before law 5 (naiveGpuSlotPhase) is measurably wrong at 24 h and 30 days
 //                for a short kineme — the stutter the issue describes — so the fix has a real target.
 //   C gpu        gpuSlotPhase (the double phase rounded once) stays within 2^-23 of the exact phase at 24 h and 30 days.
 //   D wrap       the issue's acceptance: the pose at t = 7 days equals the pose at the wrapped equivalent (7 days minus
@@ -201,7 +201,7 @@ ok('H the contract asks for them under law 5 only, and only when something moves
       ],
     });
   const moving = { assetKineme: { dot: 'spin' } };
-  const old = build({ ...moving, clockLaw: 4 });
+  const old = build({ ...moving, musical: { law: 4 } });
   assert.ok(old.kinemes?.length === 1 && !('kinemeOrigins' in old), 'older laws: the key is absent');
   const now = build(moving);
   assert.equal(now.kinemeOrigins, true);

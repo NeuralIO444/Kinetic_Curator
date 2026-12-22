@@ -1574,7 +1574,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   // #2821 — the kineme table: KINEME_TABLE_MAX slots x 3 rows of RGBA32F, on its own texture unit (shaders.mjs QUAD_VS).
   // Row 0 = (kind, period, amp, f #2118), row 1 = #2117's stack member (kind, period, amp, 0); untouched slots stay 0.
   // One texture serves every quad variant (texture data is not per program), uploaded only when the frame's table
-  // changes — a still scene, or one whose table holds, uploads nothing.
+  // changes — a still scene uploads nothing (under clock law 5 a moving one sends row 2, the phases, once a frame).
   const KINEME_UNIT = 6; // clear of the atlas (0), the composite's 0..2, the spectrum (3) and the field body (4, 5)
   const kinemeTab = new Float32Array(KINEME_TABLE_MAX * 3 * 4);
   const kinemeTabSent = new Float32Array(KINEME_TABLE_MAX * 3 * 4);
@@ -1583,9 +1583,12 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   const originRow = new Float32Array(KINEME_TABLE_MAX * 4);
   let originSlots = 0; // how many slots of row 2 may hold a phase on the GPU
   let kinemeOrigins = false;
+  let originsSent = false; // this frame's row 2 is on the GPU (a frame draws many times)
   const spinVbo = gl.createBuffer();
   let spinDefs = new Float32Array(0);
   function uploadKinemeOrigins() {
+    if (originsSent) return;
+    originsSent = true;
     const table = kinemeOrigins && kinemeTable ? kinemeTable.slice(0, KINEME_TABLE_MAX) : [];
     const n = Math.max(table.length, originSlots);
     if (!n) return;
@@ -1630,6 +1633,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.bindTexture(gl.TEXTURE_2D, kinemeTex);
     if (!same) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, KINEME_TABLE_MAX, 3, 0, gl.RGBA, gl.FLOAT, kinemeTab);
+      originsSent = false; // the whole texture went up, row 2 with it as zeros
       kinemeTabSent.set(kinemeTab);
       kinemeTabFresh = true;
     }
@@ -2523,6 +2527,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     kinemeTime = contract.kinemeTime || 0;
     kinemeBreak = contract.kinemeBreak || null;
     kinemeOrigins = !!contract.kinemeOrigins; // Beat clock BC7 (#2819)
+    originsSent = false;
     // #2104 step 4 — the contract's world (door-clean by construction): its boil grid and
     // its finish grain ride the frame. No world on the contract → both 0 → every consumer
     // below runs its pre-world path.

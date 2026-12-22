@@ -37,7 +37,7 @@ export function gpuSlotPhase(tSec, periodSec) {
 }
 
 /**
- * The naive path the renderer takes today, for comparison only: float32 time, float32 quotient, float32 fract. This is
+ * The path of clock laws 0 to 4, for comparison only: float32 time, float32 quotient, float32 fract. This is
  * what a shader sees on `fract(u_kinemeTime / period)` when u_kinemeTime is a float32 uniform.
  */
 export function naiveGpuSlotPhase(tSec, periodSec) {
@@ -81,7 +81,7 @@ export function relativeBreak(kinemeBreak, tSec) {
   return [kinemeBreak[0] - tSec, kinemeBreak[1] - tSec];
 }
 
-/** Where packInstanceData puts what a spin needs (floats into an instance; pinned by kinemeOrigins.selfcheck). */
+/** Where packInstanceData puts what a spin needs (floats into an instance; pinned by kinemePhase.selfcheck). */
 export const SPIN_OFFSETS = Object.freeze({ slot: 18, period: 19, def: 21 });
 
 /** The four floats of a_def for every packed instance: its impact deform, and its spin phase if it stands in a spin slot. */
