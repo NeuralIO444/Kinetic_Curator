@@ -355,12 +355,22 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
   }
 
   /** A fading effect (step.wet, gl/layerEase.mjs) is laid between its input and itself: the input is kept here first. */
-  let keep = null; // one for the whole bridge: a fade reads it back before the next one writes it
+  // One kept input per size, for the whole bridge: a fade reads its input back before the next one writes it. Two sizes
+  // are in use at most (the backing size, and the logical size a finish reads after ACCUM); a resize starts over.
+  const kept = new Map();
+  let keep = null;
+  function dropKept() {
+    for (const t of kept.values()) deleteTarget(gl, t);
+    kept.clear();
+    keep = null;
+  }
   function keepInput(read) {
-    if (!keep || keep.w !== read.w || keep.h !== read.h) {
-      if (keep) deleteTarget(gl, keep);
-      keep = allocTarget(read.w, read.h);
+    const size = `${read.w}x${read.h}`;
+    if (!kept.has(size)) {
+      if (kept.size >= 2) dropKept();
+      kept.set(size, allocTarget(read.w, read.h));
     }
+    keep = kept.get(size);
     drawEase(keep, read.tex, 1);
   }
   function layInputOver(target, amount) {
@@ -532,8 +542,7 @@ export function createBridge(gl, canvas, { width = 2, height = 2, dpr = 1 } = {}
       if (L.glow) for (const G of L.glow.values()) deleteTarget(gl, G);
     }
     layers.clear();
-    if (keep) deleteTarget(gl, keep);
-    keep = null;
+    dropKept();
     if (vbo) {
       gl.deleteBuffer(vbo);
       vbo = null;
