@@ -699,6 +699,7 @@ node src/panels/kernelTiles.selfcheck.mjs
 node src/panels/shelfView.selfcheck.mjs
 node qa/units.selfcheck.mjs
 node qa/trio.selfcheck.mjs
+node src/dev/startupTimer.selfcheck.mjs
 node src/dev/unitMaker.selfcheck.mjs
 node src/dev/unitMadeLine.selfcheck.mjs
 node src/gl/nodePhase.selfcheck.mjs

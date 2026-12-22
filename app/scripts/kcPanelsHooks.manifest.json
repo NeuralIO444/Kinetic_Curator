@@ -421,6 +421,7 @@
               "app/src/composition/PanelRegistry.js",
               "app/src/composition/eventRegistry.js",
               "app/src/curator/dishPins.selfcheck.mjs",
+              "app/src/dev/startupTimer.selfcheck.mjs",
               "app/src/gl/gestureRecord.selfcheck.mjs",
               "app/src/gl/liveResolve.lifecycleTouch.selfcheck.mjs",
               "app/src/gl/playback.selfcheck.mjs",
@@ -491,6 +492,7 @@
             "registeredAs": "xray",
             "importers": [
               "app/src/agentUi/uiRegistry.mjs",
+              "app/src/dev/startupTimer.selfcheck.mjs",
               "app/src/gl/governorXray.selfcheck.mjs",
               "app/src/panels/devTabs.mjs"
             ]

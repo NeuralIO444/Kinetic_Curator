@@ -16,6 +16,7 @@ import { PanelHeader } from '../components/PanelHeader.jsx';
 import { useStore } from '../state/store.js';
 import { allCostTiers } from '../gl/costTiers.mjs';
 import { MEASURED_COSTS, MEASURED_AT } from '../gl/effects/measuredCosts.mjs';
+import { startupTimer } from '../dev/startupTimer.mjs';
 import { buildXray } from '../gl/governorXray.mjs';
 import { WeaveReadout } from './WeaveReadout.jsx';
 import {
@@ -45,6 +46,27 @@ function downloadLog() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/** #2941 — this launch, part by part. Shader time is a share of the rows above it, not a row of its own. */
+function StartupTimes() {
+  const r = startupTimer.report();
+  if (!r) return null;
+  const sec = (ms) => `${(ms / 1000).toFixed(2)} s`;
+  return (
+    <section aria-label="Startup time">
+      <h4 style={{ margin: '10px 0 4px' }}>Startup: first picture after {sec(r.total)}</h4>
+      {r.rows.map((row) => (
+        <div key={row.label} style={{ display: 'flex', gap: 8, fontSize: 11, padding: '2px 0' }}>
+          <span style={{ flex: 1 }}>{row.label}</span>
+          <span style={{ color: '#8a93a6' }}>{sec(row.ms)}</span>
+        </div>
+      ))}
+      <div style={{ fontSize: 11, padding: '2px 0', color: '#8a93a6' }}>
+        Of that, {sec(r.shaders.ms)} went to building {r.shaders.count} shaders.
+      </div>
+    </section>
+  );
 }
 
 function EventRow({ e }) {
@@ -159,6 +181,8 @@ export function GovernorXrayPanel() {
         {measuredAgeDays != null && measuredAgeDays >= 1 ? ` (${measuredAgeDays} days ago)` : ''}. Numbers marked{' '}
         <span style={{ color: '#e8e8e8' }}>est.</span> were committed by hand, never measured.
       </div>
+
+      <StartupTimes />
 
       <h4 style={{ margin: '10px 0 4px' }}>Governor cuts (the shed ladder)</h4>
       {cuts.map((c) => (
