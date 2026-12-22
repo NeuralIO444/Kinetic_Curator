@@ -38,7 +38,6 @@ import { gaitInputStamp } from '../engine/gaitAssign.js'; // #2329: the gaits th
 import { halfLifeToKeep } from '../components/taper.js'; // #274: fade stored as half-life frames
 import {
   createLiveResolver,
-  groundInput,
   withoutStageType,
   getLastSpawnDecisions,
   getLastDishWet,
@@ -102,6 +101,7 @@ import { stillnessInput } from '../engine/stillnessInput.mjs'; // teamLab TL8.2 
 import { gateWeaveOffset } from './gateWeave.mjs';
 import { createPaletteMix } from './paletteMix.mjs'; // #278: VJ MIX crossfade state machine
 import { createTintWash, applyWash, paletteIdentity } from './tintWash.mjs'; // #624: WASH tint adoption state machine
+import { stampGrazers } from './grazerGround.mjs'; // #2951
 import { createTintInject, applyInject } from './tintInject.mjs'; // #625: INJECT field-first propagation
 import { bakeLiveAtlas, comboKey } from './liveAtlas.mjs';
 import { buildSceneContract } from './sceneContract.js';
@@ -1212,9 +1212,6 @@ export function createLiveLoop(
     let resolved = resolver.resolveLayers({
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
       ...(worldNow ? { world: worldNow } : {}),
-      // #2951 — the background this frame shows when it is not the palette's own, so grazers erase to it. Recorded with
-      // the input: a take from before this names none and keeps the palette stamp.
-      ...groundInput(bgMode, worldNow),
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
       ...(dishFieldStamp
         ? {
@@ -1495,6 +1492,38 @@ export function createLiveLoop(
     const injectEv = tintInject.update(tintArgs);
     if (washEv.washing) applyWash(resolved, washEv);
     if (injectEv.injecting) applyInject(resolved, injectEv);
+
+    // #624/#625 — in WASH the field soaks with the wave, in INJECT the
+    // field dyes first on the fast envelope. The event's bg is the lerped
+    // field color while a soak/propagation runs, the plain palette bg
+    // otherwise.
+    let bgCss =
+      bgMode === 'white'
+        ? '#ffffff'
+        : bgMode === 'transparent'
+          ? null
+          : s.colorMode === 'INJECT'
+            ? injectEv.bg
+            : washEv.bg;
+    // #1923 Phase 2 slice D — the coupling's background fold: the resolver just published this
+    // frame's coupling read (the dish-mean level of the publication the frame's other consumers
+    // read, shed-folded, one frame behind); the loop owns the background, so it folds the hex it
+    // dealt — a bounded mix toward white (alive dish) or black (dead), centred exact. PALETTE
+    // PATH ONLY: white and transparent are the performer's explicit backdrop overrides, not the
+    // scene's background, and are never tinted by the culture. At dial 0 the resolver publishes
+    // no read and bgCss is the dealt value, byte for byte; a centred field folds to the dealt
+    // hex untouched (cultureBackgroundHex returns its input at shift 0). Everything downstream
+    // of bgCss — the renderer's clear, ACCUM's begin and fade target, the wet ground, the
+    // recorded take — follows the one folded value.
+    if (bgMode === 'palette' && bgCss) {
+      const couplingBg = getLastCouplingBackground();
+      if (couplingBg) {
+        bgCss = cultureBackgroundHex(bgCss, cultureBackgroundShift(couplingBg.meanLevel, couplingBg.coupling));
+      }
+    }
+    // #2951 — the grazers erase to the background this frame shows. Here, on the picture's side of the resolver: a take
+    // records and hashes what it always did, and played over another background it erases to that one.
+    stampGrazers(resolved, bgCss);
     lastResolved = resolved;
     // TL4.2 (#2743) — the TRAILS lines, read AFTER WASH/INJECT/FADE so a line carries its mark's current ink. Out of band, like the
     // field body's density: they ride the payload, never the contract or the take hash. Null (no key) when TRAILS is off.
@@ -1760,35 +1789,6 @@ export function createLiveLoop(
     // New combos simply do not draw until baked (renderer.mjs skips them).
     // Only return null on initial boot before ANY atlas has finished baking.
     if (!cells) return null;
-
-    // #624/#625 — in WASH the field soaks with the wave, in INJECT the
-    // field dyes first on the fast envelope. The event's bg is the lerped
-    // field color while a soak/propagation runs, the plain palette bg
-    // otherwise.
-    let bgCss =
-      bgMode === 'white'
-        ? '#ffffff'
-        : bgMode === 'transparent'
-          ? null
-          : s.colorMode === 'INJECT'
-            ? injectEv.bg
-            : washEv.bg;
-    // #1923 Phase 2 slice D — the coupling's background fold: the resolver just published this
-    // frame's coupling read (the dish-mean level of the publication the frame's other consumers
-    // read, shed-folded, one frame behind); the loop owns the background, so it folds the hex it
-    // dealt — a bounded mix toward white (alive dish) or black (dead), centred exact. PALETTE
-    // PATH ONLY: white and transparent are the performer's explicit backdrop overrides, not the
-    // scene's background, and are never tinted by the culture. At dial 0 the resolver publishes
-    // no read and bgCss is the dealt value, byte for byte; a centred field folds to the dealt
-    // hex untouched (cultureBackgroundHex returns its input at shift 0). Everything downstream
-    // of bgCss — the renderer's clear, ACCUM's begin and fade target, the wet ground, the
-    // recorded take — follows the one folded value.
-    if (bgMode === 'palette' && bgCss) {
-      const couplingBg = getLastCouplingBackground();
-      if (couplingBg) {
-        bgCss = cultureBackgroundHex(bgCss, cultureBackgroundShift(couplingBg.meanLevel, couplingBg.coupling));
-      }
-    }
 
     // #2252 — the slit-scan's knobs, read at the recipe boundary from
     // the frame's own layout params: armed only when the standing

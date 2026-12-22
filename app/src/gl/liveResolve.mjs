@@ -579,13 +579,6 @@ export function setLiveWetSampler(fn) {
   liveWetSampler = typeof fn === 'function' ? fn : null;
 }
 
-/**
- * #2951 — the frame's `ground` input: the background shown when it is not the palette's own (white BG, a standing
- * world's ground), so the grazers erase to what is seen. Transparent shows nothing to match: no key, the palette stamp.
- */
-export const groundInput = (bgMode, world) =>
-  bgMode === 'white' ? { ground: '#ffffff' } : bgMode === 'palette' && world ? { ground: world.ground } : {};
-
 export function createLiveResolver({
   motionLaw = LIVE_MOTION_LAW,
   drawLaw = LIVE_DRAW_LAW,
@@ -1057,12 +1050,10 @@ export function createLiveResolver({
     );
     let items = st.system.getItems(ctx.activeAssets).map((item) => {
       const swatches = ctx.palette.swatches || [];
-      // #287 — grazers are stamped in the background: the ACCUM
+      // #287 — grazers are stamped in the palette bg: the ACCUM
       // over-composite then erases beneath them (the deposit/erode loop).
       // The tint is stable per asset, so the atlas bakes the bg combo once.
-      // #2951 — the background the frame SHOWS (white BG, a standing world's
-      // ground), when the loop names one; else the palette's, as before.
-      const bg = ctx.ground || ctx.palette.bg;
+      const bg = ctx.palette.bg;
       // Only a colour still on its dealt slot is re-aimed; mixed pigment is earned, not dealt.
       const dealtColor =
         colorTargets && item.color === swatches[item.colorSlot]
@@ -1689,7 +1680,6 @@ export function createLiveResolver({
           // input (the scent deposit reads input directly at its own seam;
           // the press acts inside the swarm update, which sees only ctx).
           handPress: input.handPress ?? null,
-          ground: input.ground ?? null, // #2951: the shown background when it is not the palette's
           // Spine F (#392): shared world noise + domain offset from seedOffsets.noise
           noise: worldNoise,
           noiseDomainOffset: (seedOffsets?.noise || 0) * 100,

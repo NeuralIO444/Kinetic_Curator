@@ -18,7 +18,8 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { ParticleSystem } from './particles.js';
-import { createLiveResolver, groundInput } from '../gl/liveResolve.mjs';
+import { createLiveResolver } from '../gl/liveResolve.mjs';
+import { stampGrazers } from '../gl/grazerGround.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { resolvePalette } from '../data/palettes.js';
 
@@ -302,60 +303,63 @@ ok('scent field exists only for organism casts', () => {
 
 // #2951 — a grazer erases to the background the stage SHOWS. It stamped the palette's bg whatever was up, so on white BG a
 // dark palette's grazers mowed near-black discs across the page.
-ok('grazers stamp the shown background: white BG, a world\u2019s ground, else the palette\u2019s', () => {
-  const world = { ground: '#191008' };
-  assert.deepEqual(groundInput('white', null), { ground: '#ffffff' });
-  assert.deepEqual(groundInput('white', world), { ground: '#ffffff' }, 'white is the override, world or not');
-  assert.deepEqual(groundInput('palette', world), { ground: '#191008' });
-  assert.deepEqual(groundInput('palette', null), {}, 'the palette\u2019s own bg needs no key');
-  assert.deepEqual(groundInput('transparent', world), {}, 'nothing shown to match');
-  const stamped = (extra) => {
-    const r = createLiveResolver();
-    const input = {
-      layers: [{ id: 'a', name: 'A', visible: true, layerBlendMode: 'normal', layerOpacity: 1 }],
-      activeLayerId: 'a',
-      layerSnapshots: {},
-      seed: 2951,
-      paletteId: 'neon-brood',
-      paletteOverrides: null,
-      userPalettes: [],
-      layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'hype', behave: 'cruise', particleCount: 60, graze: 0.5 },
-      caGrid: null,
-      enabledAssets: null,
-      assetWeightOverrides: {},
-      customAssets: [],
-      quality: 'balanced',
-      lockedParams: {},
-      dtSec: 1 / 60,
-      scaleMul: 1,
-      alphaBoost: 0,
-      effectiveScale: [0.5, 1],
-      effectiveAlpha: [50, 100],
-      phraseWrapGen: 0,
-      attractor: null,
-      mixSeconds: 0,
-      beatMs: 500,
-      ...extra,
-    };
-    let items = [];
-    for (let f = 0; f < 4; f++) items = r.resolveLayers({ ...input, loopTimeMs: f * 16.7 })[0].items;
-    r.dispose();
-    const g = items.filter((it) => it.graze);
-    assert.ok(g.length > 5 && g.length < items.length, `some agents graze (${g.length} of ${items.length})`);
-    return { ground: new Set(g.flatMap((it) => [it.color, it.accent])), rest: items.filter((it) => !it.graze) };
+ok('grazers stamp the background shown; transparent keeps the palette stamp; nobody else changes', () => {
+  const r = createLiveResolver();
+  const input = {
+    layers: [{ id: 'a', name: 'A', visible: true, layerBlendMode: 'normal', layerOpacity: 1 }],
+    activeLayerId: 'a',
+    layerSnapshots: {},
+    seed: 2951,
+    paletteId: 'neon-brood',
+    paletteOverrides: null,
+    userPalettes: [],
+    layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'hype', behave: 'cruise', particleCount: 60, graze: 0.5 },
+    caGrid: null,
+    enabledAssets: null,
+    assetWeightOverrides: {},
+    customAssets: [],
+    quality: 'balanced',
+    lockedParams: {},
+    dtSec: 1 / 60,
+    scaleMul: 1,
+    alphaBoost: 0,
+    effectiveScale: [0.5, 1],
+    effectiveAlpha: [50, 100],
+    phraseWrapGen: 0,
+    attractor: null,
+    mixSeconds: 0,
+    beatMs: 500,
   };
+  let layers = [];
+  for (let f = 0; f < 4; f++) layers = r.resolveLayers({ ...input, loopTimeMs: f * 16.7 });
+  r.dispose();
+  const items = layers[0].items;
+  const grazing = items.filter((it) => it.graze);
+  assert.ok(grazing.length > 5 && grazing.length < items.length, `some graze (${grazing.length} of ${items.length})`);
+  const inks = () => [...new Set(grazing.flatMap((it) => [it.color, it.accent]))];
+  const others = () => items.filter((it) => !it.graze).map((it) => [it.color, it.accent]);
+  const dealt = others();
   const bg = resolvePalette('neon-brood').bg;
-  const dealt = stamped({});
-  const white = stamped(groundInput('white', null));
-  assert.deepEqual([...dealt.ground], [bg], 'no key (an older take): the palette stamp, as before');
-  assert.deepEqual([...white.ground], ['#ffffff']);
-  assert.deepEqual(
-    white.rest.map((it) => it.color),
-    dealt.rest.map((it) => it.color),
-    'nobody else changes colour',
-  );
+  assert.deepEqual(inks(), [bg], 'the resolver, and so the take, deals what it always did');
+  stampGrazers(layers, null);
+  assert.deepEqual(inks(), [bg], 'transparent: nothing to match');
+  stampGrazers(layers, '#ffffff');
+  assert.deepEqual(inks(), ['#ffffff']);
+  assert.deepEqual(others(), dealt);
+  stampGrazers([{ isFx: true }, null], '#ffffff'); // layers without items are passed over
+  // the frame stamps the very colour it clears to: after the tints and the culture's fold, before the contract
   const loop = readFileSync(new URL('../gl/liveLoop.mjs', import.meta.url), 'utf8');
-  assert.ok(loop.includes('...groundInput(bgMode, worldNow),'), 'the loop names the ground it shows');
+  const at = [
+    'let bgCss =',
+    'bgCss = cultureBackgroundHex(',
+    'stampGrazers(resolved, bgCss);',
+    'const contract = buildSceneContract(',
+  ].map((x) => loop.indexOf(x));
+  assert.ok(
+    at.every((v, i) => v > (at[i - 1] ?? -1)),
+    `order ${at}`,
+  );
+  assert.ok(!/bgCss = /.test(loop.slice(at[2], loop.indexOf('bg: bgCss ||'))), 'and nothing moves it after');
 });
 
 console.log(`[selfcheck] bio-drives: ${passed} passed, ${failed} failed`);
