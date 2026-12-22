@@ -1,6 +1,6 @@
 // filmToggle.selfcheck.mjs — #2794 FILM: the saved scene toggle's plumbing.
 //
-//   1. the store: default off; setFilm flips it, one undo step, undo/redo restore it
+//   1. the store: on for a fresh project; setFilm flips it, one undo step, undo/redo restore it
 //   2. the project: serialized only while on, round-trips, old/malformed loads off, scene class, watched
 //   3. a recipe link carries it; a link that omits it turns it off
 //   4. the contract: key present only while on (off contract is exactly the pre-FILM shape)
@@ -19,7 +19,8 @@ import { createPerformanceRecorder, checkPerformance } from '../gl/performanceFi
 import { startPlayback, stopPlayback, overlayScene } from '../gl/playback.mjs';
 
 const S = () => useStore.getState();
-const fresh = () => useStore.setState(useStore.getInitialState(), true);
+// a fresh stage with the toggle off, so each check starts from the plain scene
+const fresh = () => useStore.setState({ ...useStore.getInitialState(), film: false }, true);
 let n = 0;
 const ok = (name, fn) => {
   fn();
@@ -28,8 +29,14 @@ const ok = (name, fn) => {
 };
 
 await (async () => {
+  ok('a fresh project starts with it on (Matt, 2026-12-22), and saves that it is', () => {
+    assert.equal(useStore.getInitialState().film, true);
+    const doc = serializeProject(useStore.getInitialState());
+    assert.equal(doc.film, true);
+    assert.equal(parseProject(JSON.parse(JSON.stringify(doc))).doc.film, true);
+  });
   fresh();
-  ok('the store defaults off; setFilm flips it, one undo step, undo/redo restore it', () => {
+  ok('setFilm flips it, one undo step, undo/redo restore it', () => {
     assert.equal(S().film, false);
     assert.equal(S().historyUndoStack.length, 0);
     S().setFilm();
