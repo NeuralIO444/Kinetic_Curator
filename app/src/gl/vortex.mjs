@@ -79,7 +79,7 @@ registerCostTier('gl/vortex', {
   memoryBytes: 128 * 128 * 4 * 9 + 128 * 128 * 16 * 3 + 4096 * 16 * 2 + 128 * 128,
   timeMs: 6.6,
   notes:
-    '#970 vortex-particle core at #1810 resolution: 128×128 Poisson (20 Jacobi) + ≤4096 vortons, CPU, fixed dt; #1811 adds the two pigment compartments (Kubelka-Munk, gl/pigmentKM.mjs) stepped in Curtis order; #1812 accrues edge darkening on the deposit inside the same step (A/B on the #1811 session: +~0.3 ms/step vs the #1811 build, inside this figure — docs/review/1812/); #1876 stamps over the instance footprint and diffuses suspended pigment in the worked film (same-session A/B on the #1811 bench: +0.3–0.5 ms/frame vs the pre-#1876 build, scaled marks the dearer variant — inside this figure, docs/review/1876/). timeMs = measured sandbox step with pigment live across ~58% of the field (two runs, medians 6.93 / 6.28 ms, median of batch medians, docs/review/1811/); the pigment-absent step is unchanged at ~2.1–2.7 ms (docs/review/1810/). Device-harness verification pending (#1695). The velocity texture rides the existing feed as an offset (never a replacement). Stills consume the same field via the #1815 warm-up (gl/wetWarmup.mjs).',
+    '#970 vortex-particle core at #1810 resolution: 128×128 Poisson (20 Jacobi) + ≤4096 vortons, CPU, fixed dt; #1811 adds the two pigment compartments (Kubelka-Munk, gl/pigmentKM.mjs) stepped in Curtis order; #1812 accrues edge darkening on the deposit inside the same step (A/B on the #1811 session: +~0.3 ms/step vs the #1811 build, inside this figure — docs/review/1812/); #1876 stamps over the instance footprint and diffuses suspended pigment in the worked film (same-session A/B on the #1811 bench: +0.3–0.5 ms/frame vs the pre-#1876 build, scaled marks the dearer variant — inside this figure, docs/review/1876/). timeMs = measured sandbox step with pigment live across ~58% of the field (two runs, medians 6.93 / 6.28 ms, median of batch medians, docs/review/1811/); the pigment-absent step is unchanged at ~2.1–2.7 ms (docs/review/1810/). Device-harness verification pending (#1695). GARDEN GD5 (#2841) adds one solve per tagged pool, only when marks carry a wakeTag (sandbox: ~1.6 ms per pool per step). The velocity texture rides the existing feed as an offset (never a replacement). Stills consume the same field via the #1815 warm-up (gl/wetWarmup.mjs).',
 });
 
 // #1810 (Matt's ruling from the wet-engine eval): one field, one resolution —
@@ -225,6 +225,10 @@ export function createVortex(opts = {}) {
     // compartments are empty. A conservative superset, always: cells
     // outside it hold exactly zero in both compartments.
     pigBox: null,
+    // GARDEN GD5 (#2841, G16): which pool shed each vorton (0 = none) and each pool's own velocity. Both stay
+    // null until a tagged mark is stamped, so an untagged session is the pre-GD5 sim.
+    vortonTag: null,
+    wake: null,
     // ring, insertion order: x, y, gamma, age. head is the next write.
     vortons: new Float32Array(VORTEX_MAX * 4),
     head: 0,
@@ -237,7 +241,7 @@ export function createVortex(opts = {}) {
   };
 }
 
-function pushVorton(state, x, y, gamma) {
+function pushVorton(state, x, y, gamma, tag = 0) {
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(gamma)) return;
   const i = state.head;
   const o = i * 4;
@@ -245,6 +249,8 @@ function pushVorton(state, x, y, gamma) {
   state.vortons[o + 1] = y;
   state.vortons[o + 2] = gamma;
   state.vortons[o + 3] = 0;
+  if (tag && !state.vortonTag) state.vortonTag = new Uint8Array(VORTEX_MAX);
+  if (state.vortonTag) state.vortonTag[i] = tag;
   state.head = (state.head + 1) % VORTEX_MAX;
   if (state.count < VORTEX_MAX) state.count += 1;
 }
@@ -558,8 +564,9 @@ export function emitFromInstances(state, instances) {
     const half = state.pairSep * 0.5;
     const gamma = state.gammaPerSpeed * speed;
     // + then −, perpendicular to motion: a pair, not a monopole.
-    pushVorton(state, it.x + px * half, it.y + py * half, gamma);
-    pushVorton(state, it.x - px * half, it.y - py * half, -gamma);
+    const tag = it.wakeTag & 255; // GD5: the mark's GARDEN pool, when the loop names one
+    pushVorton(state, it.x + px * half, it.y + py * half, gamma, tag);
+    pushVorton(state, it.x - px * half, it.y - py * half, -gamma, tag);
     emitted += 2;
   }
   return emitted;
@@ -726,6 +733,60 @@ function velocityFromPsi(state) {
   }
 }
 
+/**
+ * GARDEN GD5 (#2841, G16): each tagged pool's own share of the velocity field, so a consumer can subtract a pool's
+ * wake from the water it reads. The solve (splat, Jacobi, curl) is linear in the vortons, so field = the sum of the
+ * pools' shares and the untagged rest. One extra solve per pool present, on scratch planes; the field is not touched.
+ */
+function solveWakes(state) {
+  const { vortons, vortonTag } = state;
+  const cells = state.n * state.n;
+  const start = (state.head - state.count + VORTEX_MAX) % VORTEX_MAX;
+  const byTag = new Map();
+  for (let k = 0; k < state.count; k++) {
+    const i = (start + k) % VORTEX_MAX;
+    const tag = vortonTag[i];
+    if (!tag) continue;
+    if (!byTag.has(tag)) byTag.set(tag, []);
+    byTag.get(tag).push(i);
+  }
+  const wake = new Map();
+  for (const [tag, ids] of byTag) {
+    const own = new Float32Array(ids.length * 4);
+    ids.forEach((i, k) => own.set(vortons.subarray(i * 4, i * 4 + 4), k * 4));
+    const solo = {
+      ...state,
+      vortons: own,
+      // splat walks `count` ring entries ending at `head`, so head = count starts the walk at index 0
+      head: ids.length % VORTEX_MAX,
+      count: ids.length,
+      omega: new Float32Array(cells),
+      psi: new Float32Array(cells),
+      psiNext: new Float32Array(cells),
+      vx: new Float32Array(cells),
+      vy: new Float32Array(cells),
+    };
+    splat(solo);
+    poisson(solo);
+    velocityFromPsi(solo);
+    wake.set(tag, { n: state.n, width: state.width, height: state.height, vx: solo.vx, vy: solo.vy });
+  }
+  state.wake = wake;
+}
+
+/**
+ * GARDEN GD5: the field's velocity at a scene point as [u, v] (scene units per unit step), with pool `tag`'s own wake
+ * masked out (G16). Outside the stage reads [0, 0].
+ */
+export function sampleCarry(state, x, y, tag = 0) {
+  if (!state || !(x >= 0 && y >= 0 && x <= state.width && y <= state.height)) return [0, 0];
+  const all = sampleV(state, x, y);
+  const own = tag && state.wake ? state.wake.get(tag) : null;
+  if (!own) return all;
+  const [u, v] = sampleV(own, x, y);
+  return [all[0] - u, all[1] - v];
+}
+
 function sampleV(state, x, y) {
   const { n, width, height, vx, vy } = state;
   const gx = (x / width) * (n - 1);
@@ -811,6 +872,8 @@ function advect(state, disp) {
   // Compact survivors back into insertion order, starting at index 0.
   const scratch = state._scratch;
   let kept = 0;
+  const tags = state.vortonTag;
+  const tagScratch = tags ? new Uint8Array(VORTEX_MAX) : null;
   for (let k = 0; k < state.count; k++) {
     const i = (start + k) % VORTEX_MAX;
     const o = i * 4;
@@ -825,9 +888,11 @@ function advect(state, disp) {
     scratch[d + 1] = y;
     scratch[d + 2] = gamma;
     scratch[d + 3] = vortons[o + 3] + 1;
+    if (tags) tagScratch[kept] = tags[i];
     kept += 1;
   }
   vortons.set(scratch.subarray(0, kept * 4));
+  if (tags) tags.set(tagScratch);
   state.head = kept % VORTEX_MAX;
   state.count = kept;
   advectWet(state, disp);
@@ -1197,6 +1262,7 @@ export function stepVortex(state, opts = {}) {
   splat(state);
   poisson(state);
   velocityFromPsi(state);
+  if (state.vortonTag) solveWakes(state); // GD5: before advect, so each wake matches the velocity just published
   const disp = Number.isFinite(opts.wetAdvect) ? opts.wetAdvect : 1;
   advect(state, disp);
   // #1811: Curtis's order — MoveWater (above) → MovePigment →

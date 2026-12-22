@@ -1975,6 +1975,16 @@
             }
           },
           {
+            "file": "app/scripts/startupSize.mjs",
+            "kind": "cli",
+            "role": "startupSize.mjs — #2941: one build line for what every launch downloads and parses before the first frame, which is",
+            "npmScripts": [],
+            "verify": {
+              "selfchecks": [],
+              "registered": false
+            }
+          },
+          {
             "file": "app/scripts/stressEvidence.mjs",
             "kind": "cli",
             "role": "node scripts/stressEvidence.mjs <take.kcperf> [more.kcperf …] [--json]",
@@ -2191,7 +2201,7 @@
             }
           }
         ],
-        "fileCount": 80,
+        "fileCount": 81,
         "verify": {
           "selfchecks": [
             "app/scripts/bakeRebuilds.selfcheck.mjs",

@@ -26,7 +26,7 @@ import { RECIPE_OFFSET_CHANNELS, readSeedOffsets } from './recipes.js';
 import { expandStack, stackOf } from './recipeStack.js';
 import { LAYOUT_DEFAULTS_EPOCH, defaultsForEpoch } from '../data/recipeDefaults/index.js';
 import { sceneBlockFrom } from './recipeSceneKeys.js';
-import { isFrame0Hash } from './recipeFidelity.js';
+import { isFrame0Hash } from './frame0Hash.js';
 
 /** Version tag — cleartext prefix of every recipe URL. Bump on format change. */
 export const RECIPE_URL_VERSION = 'kc-r/1';

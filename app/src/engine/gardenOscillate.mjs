@@ -190,7 +190,8 @@ export function gardenOscillatePose(t, o) {
   if (!(t > 0) || !o || !o.rec || !o.rec.targets) return POSE_IDENTITY;
   const { rec } = o;
   const phrase = Math.floor(t / PHRASE_BEATS);
-  const phaseBeats = (o.spread01 || 0) * (rec.spread ? rec.spread.beats : 0);
+  // GD5: a passed centre wave adds its arrival time to the pool's spread (engine/gardenCouplings.mjs)
+  const phaseBeats = (o.spread01 || 0) * (rec.spread ? rec.spread.beats : 0) + (o.shiftBeats || 0);
   const poseOf = (ph) => {
     const deal = dealFor(o.seed, o.poolId, ph, rec);
     return dealPose(rec, deal, t, phaseBeats, oscillatorAmp(rec, deal, o), o.unitPx);
@@ -226,7 +227,8 @@ export function gardenMarkPose(t, o) {
   if (!o || !((o.gardenLaw | 0) >= 2) || !o.followRec) return gardenOscillatePose(t, o);
   if (!(t > 0) || !o.rec || !o.rec.targets) return POSE_IDENTITY;
   const { rec } = o;
-  const phaseBeats = (o.spread01 || 0) * (rec.spread ? rec.spread.beats : 0);
+  // GD5: a passed centre wave adds its arrival time to the pool's spread, as in gardenOscillatePose
+  const phaseBeats = (o.spread01 || 0) * (rec.spread ? rec.spread.beats : 0) + (o.shiftBeats || 0);
   const poseOf = (ph) => {
     const fam = familyFor(o.seed, o.poolId, ph, o.gardenLaw);
     const deal = dealFor(o.seed, o.poolId, ph, rec);
@@ -264,7 +266,8 @@ export const isTypeMark = (it) =>
  * @param items  the layer's placed items (before constructs expand into pieces: G25)
  * @param o      { t (motionBeats), seed, W, H, styleOf(item) → Canon style id | null, secPerBeat, law (motion-law table),
  *                 gardenLaw (1 = oscillators, GD1; 2 = + follow, GD2; 3 = + layout morphs, GD3; absent = 1),
- *                 taps? (createGardenTapper().frame(): the QUEEN's taps; absent = none), layerKey? }
+ *                 taps? (createGardenTapper().frame(): the QUEEN's taps; absent = none), layerKey?,
+ *                 couplings? (GD5: gardenCouplingFrame's result: centre waves, lifecycle; absent / null = no couplings) }
  */
 export function applyGarden(items, o) {
   if (!Array.isArray(items) || !items.length || !o || !(o.t > 0)) return items;
@@ -342,7 +345,9 @@ export function applyGarden(items, o) {
       swell: swellAt ? swellAt(it, style) : 0, // GD4 (#2840): the QUEEN's tap envelope at this mark
       swellSecPerBeat: o.taps ? o.taps.secPerBeat : 0,
     };
-    const p = followOpts ? gardenMarkPose(o.t, { ...base, ...followOpts }) : gardenOscillatePose(o.t, base);
+    // GD5 (#2841): the couplings wrap whichever pose the mark runs (oscillate, or the law-2+ family pose)
+    const poseFn = followOpts ? (tt, a) => gardenMarkPose(tt, { ...a, ...followOpts }) : gardenOscillatePose;
+    const p = o.couplings ? o.couplings.pose(it, style, o.t, base, poseFn) : poseFn(o.t, base);
     if (p === POSE_IDENTITY) return it;
     moved = true;
     const scale = fin(it.scale) ? it.scale : 1;
