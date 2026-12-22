@@ -34,6 +34,7 @@ import { cultureContactPairs } from './cultureSwarm.mjs';
 import { OBSTACLE_RADIUS, obstacleFor, pointerForce } from './obstacle.mjs';
 import { peekPointer, publishPointer } from './pointerBus.mjs';
 import { clearHandSample, publishHandSample } from './handBus.mjs';
+import { feedCultureFrame } from './cultureClock.mjs';
 import { HAND_STALE_MS, createDishRock, runCultureShell } from '../hooks/useCultureWorld.js';
 
 let passed = 0;
@@ -329,11 +330,11 @@ ok('D2 a fresh hand outranks the pointer; a hand switched off, lost or gone stal
 });
 ok('D3 the shell stands a rock only behind the gate, moves it with the pointer, and drops it with the dial', () => {
   const host = (rock) => {
-    const h = { pending: null, rock };
-    h.requestAnimationFrame = (f) => ((h.pending = f), 1);
+    const h = { rock };
+    h.requestAnimationFrame = () => assert.fail('the stage loop feeds the dish (Beat clock BC6 #2818)');
     h.cancelAnimationFrame = () => {};
     h.listen = () => () => {};
-    h.frame = (t) => h.pending(t);
+    h.frame = (nowMs) => feedCultureFrame(standingCultureWorld(), { dtSec: 0.05, nowMs });
     return h;
   };
   let reads = 0;

@@ -29,7 +29,9 @@ Under laws 0 to 3 there is no `culture` key and the rAF path is unchanged. `adva
 
 - The dish follows the **live** law, not a played take's law, so it keeps living while an old take plays.
 - A take now **carries** the dish's inputs, but no replay drives a dish from them yet, and the take does not carry the dish's birth state (choice 1).
-- `buildFrame()` with no arguments (the `waitForReady` warm-up) would feed one 1/60 s step.
+- `buildFrame()` with no arguments (the `waitForReady` warm-up) would feed one 1/60 s frame (two dish steps).
+- The dish now keeps the loop's time, which counts a frame as 8 to 50 ms like every other sim: a display faster than 125 Hz runs it a little fast, as
+  it does the rest of the stage. The old rAF path stays only for the selfchecks that name an older law; the app never takes it.
 
 ## Choices for Matt
 

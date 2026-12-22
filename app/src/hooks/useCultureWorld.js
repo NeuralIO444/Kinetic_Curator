@@ -20,7 +20,7 @@ import { cultureOnLoopClock, noteCultureRoom } from '../engine/cultureClock.mjs'
 
 // CULTURE Phase 0 — the app shell's seam for the dish gate (state.cultureDish, carried by
 // the project document only while on). While the gate is ON, the shell owns one CULTURE
-// world and feeds it accumulated frame time from rAF; the world's own scheduler turns
+// world, which the stage loop feeds (Beat clock BC6 #2818); the world's own scheduler turns
 // that into fixed 120 Hz steps (engine/cultureWorld.mjs). While the gate is OFF — the
 // default, and every project that predates the gate — this hook creates nothing, starts
 // no rAF, and costs nothing: the stage is exactly the stage it was. A seed change rebuilds

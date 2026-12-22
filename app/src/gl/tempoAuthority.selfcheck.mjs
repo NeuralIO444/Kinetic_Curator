@@ -4,7 +4,7 @@
 //   C glide    the QUEEN's tempo never moves more than ±3% within any bar, at any frame rate, and arrives.
 //   D door     applyAction refuses a persona; the QUEEN's nudge is capped; the artist is never capped.
 //   E laws     laws 0–2 are byte for byte what they were, taps and glides or not; law 3 with no tempo input is law 2.
-//   F stamps   law 3 is the live law, and a take carries it.
+//   F stamps   law 3 is stampable, and a take of today carries the live law.
 //   G taps     the anchor averages the run; the store turns a tap's age into a loop time.
 //   H replay   the same inputs give the same records; an old tap does not replay after a restart.
 //   I wiring   the loop feeds the clock; its BPM (not the store's target) reaches the cast, the floors and the metro.

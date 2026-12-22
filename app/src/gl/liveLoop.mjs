@@ -1209,7 +1209,7 @@ export function createLiveLoop(
     // Beat clock BC6 (#2818): the dish eats the loop's delta (0 while held); its stamp rides the input below.
     const culture = feedCultureFrame(standingCultureWorld(), {
       dtSec,
-      held: frozenOf(s) || !s.running,
+      held: !cells || frozenOf(s) || !s.running, // no atlas yet: this frame is rejected and its loop time rolled back
       nowMs: loopTimeMs,
     });
     let resolved = resolver.resolveLayers({

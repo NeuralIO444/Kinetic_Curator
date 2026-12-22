@@ -40,7 +40,7 @@ const frame = (o = {}) => ({ dtSec: 1 / 60, law: L, ...o });
   assert.equal(feedCultureFrame(w, { dtSec: 1 / 60 }).culture.dtS, 1 / 60, 'no law named = the live law');
   assert.equal(feedCultureFrame(null, frame()), null, 'gate off: no world, no key');
   const loop = readFileSync(new URL('../gl/liveLoop.mjs', import.meta.url), 'utf8');
-  assert.ok(loop.includes('held: frozenOf(s) || !s.running,\n      nowMs: loopTimeMs,'), 'the loop feeds the dish');
+  assert.ok(loop.includes('held: !cells || frozenOf(s) || !s.running,'), 'the loop feeds the dish');
   assert.ok(
     loop.indexOf('feedCultureFrame(standingCultureWorld()') < loop.indexOf('...culture,'),
     'and stamps the input',
