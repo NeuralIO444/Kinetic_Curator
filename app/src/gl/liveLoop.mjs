@@ -1469,6 +1469,8 @@ export function createLiveLoop(
       ...(handMode === 'marks'
         ? { handPress: { x: handX, y: handY, vx: handSample.vx * canvasW, vy: handSample.vy * canvasH } }
         : {}),
+      // #2759 — the moving hand stirs the wet field. A take recorded before it lacks the mark and paints as it did.
+      ...(layoutParams.accumulationWetness > 0 ? { handStirs: 1 } : {}),
       ...(handMode === 'wet' ? { handWet: [{ x: handX, y: handY, amount: HAND_WET_AMOUNT }] } : {}),
       // Spine A (#387): dt clock — loop-owned time, not Date.now().
       dtSec,
@@ -1841,6 +1843,8 @@ export function createLiveLoop(
       // the #1949 seam): live, that is the input just stamped above; while a
       // take plays, it is the take's own — one path, so the painting replays.
       stamps: [...dishWet.stamps, ...(lastResolvedInput()?.handWet ?? [])],
+      hand: lastResolvedInput()?.handStirs === 1 ? (lastResolvedInput().attractor ?? null) : null,
+      loopMs: lastResolvedInput()?.loopTimeMs ?? loopTimeMs, // the take's own time, so a stroke is as fast as it was drawn
     });
     publishWetMode(wet.wetMode, wet.wetShed);
 

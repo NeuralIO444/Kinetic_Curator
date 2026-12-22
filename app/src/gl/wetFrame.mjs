@@ -92,6 +92,7 @@ import {
   VORTEX_WET_DRY,
   wetnessStep,
 } from './vortex.mjs';
+import { createHandVortex } from './handVortex.mjs';
 
 /**
  * Named wetness bands over the mask value (0..1). Threshold provenance:
@@ -128,9 +129,17 @@ const absent = () => ({ wetStep: 0, wetGain: 0, wetAmount: 0, wetVel: null, wetM
  *   dispose: () => void,
  * }}
  */
+/** True when a request reaches the full-service path: wanted, unshed, wet. frame()'s own gates, in its order. */
+function served(req) {
+  return Object.values(req.consumers || {}).some(Boolean) && !req.shed && wetnessStep(req.wetness) !== 0;
+}
+
 export function createWetFrameService() {
   // The sim's slot protocol shape; the service is its only owner now.
   const slot = { vortex: null };
+  // teamLab TL10.2 (#2759): the moving hand stirs the water. One emitter, fed only on a full, running step; every other frame
+  // (dry, unserved, shed, degraded, frozen) resets it, so no stroke is banked across a pause.
+  const hand = createHandVortex();
   let frames = 0;
   let fullSteps = 0;
   let degradedSteps = 0;
@@ -152,9 +161,14 @@ export function createWetFrameService() {
    *                field that wasn't there.
    *   wetness, freeze, seed, width, height, instances, behave, motion —
    *                the sim inputs, unchanged from noteWetFrame's.
+   *   hand, loopMs — TL10.2 (#2759): the recorded attractor and loop time;
+   *                a moving hand stirs the water on a full running step only.
    */
   function frame(req = {}) {
     frames += 1;
+    const full = served(req);
+    if (!full || req.freeze) hand.reset();
+    const vortons = full && !req.freeze ? hand.input({ hand: req.hand, loopMs: req.loopMs }) : undefined;
     const consumers = req.consumers || {};
     const wants = Object.values(consumers).some(Boolean);
     const shed = req.shed || null;
@@ -230,6 +244,7 @@ export function createWetFrameService() {
       behave: req.behave,
       motion: req.motion,
       stamps: req.stamps,
+      vortons,
     });
     if (slot.vortex && slot.vortex !== before) births += 1;
     if (out.wetStep === 1) {
@@ -277,6 +292,7 @@ export function createWetFrameService() {
     /** Session end — the only sanctioned destroy. Toggles and faults never call this. */
     dispose: () => {
       slot.vortex = null;
+      hand.reset();
     },
   };
 }
