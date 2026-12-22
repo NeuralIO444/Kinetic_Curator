@@ -1118,6 +1118,7 @@
               "app/src/gl/pausedRecallPresent.selfcheck.mjs",
               "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
               "app/src/gl/quadLean.selfcheck.mjs",
+              "app/src/gl/scanoGround.selfcheck.mjs",
               "app/src/gl/stillBakeWait.selfcheck.mjs",
               "app/src/hooks/useMetroPulse.js",
               "app/src/state/recipeFidelity.js",
@@ -1141,6 +1142,7 @@
               "app/src/gl/pausedRecallPresent.selfcheck.mjs",
               "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
               "app/src/gl/quadLean.selfcheck.mjs",
+              "app/src/gl/scanoGround.selfcheck.mjs",
               "app/src/gl/stillBakeWait.selfcheck.mjs",
               "app/src/styles/truncationOverflow.selfcheck.mjs"
             ],
@@ -1216,6 +1218,7 @@
               "app/src/gl/pausedRecallPresent.selfcheck.mjs",
               "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
               "app/src/gl/quadLean.selfcheck.mjs",
+              "app/src/gl/scanoGround.selfcheck.mjs",
               "app/src/gl/stillBakeWait.selfcheck.mjs",
               "app/src/hooks/usePerformanceGovernor.js",
               "app/src/state/store.js",
@@ -1234,6 +1237,7 @@
               "app/src/gl/pausedRecallPresent.selfcheck.mjs",
               "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
               "app/src/gl/quadLean.selfcheck.mjs",
+              "app/src/gl/scanoGround.selfcheck.mjs",
               "app/src/gl/stillBakeWait.selfcheck.mjs",
               "app/src/styles/truncationOverflow.selfcheck.mjs"
             ],
@@ -1524,6 +1528,7 @@
               "app/src/gl/castRestartStability.selfcheck.mjs",
               "app/src/gl/pausedRecallPresent.selfcheck.mjs",
               "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
+              "app/src/gl/scanoGround.selfcheck.mjs",
               "app/src/gl/stillBakeWait.selfcheck.mjs",
               "app/src/styles/truncationOverflow.selfcheck.mjs"
             ],
@@ -1542,6 +1547,7 @@
               "app/src/gl/castRestartStability.selfcheck.mjs",
               "app/src/gl/pausedRecallPresent.selfcheck.mjs",
               "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
+              "app/src/gl/scanoGround.selfcheck.mjs",
               "app/src/gl/stillBakeWait.selfcheck.mjs",
               "app/src/styles/truncationOverflow.selfcheck.mjs"
             ],
@@ -1660,6 +1666,7 @@
             "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
             "app/src/gl/perfLive.selfcheck.mjs",
             "app/src/gl/quadLean.selfcheck.mjs",
+            "app/src/gl/scanoGround.selfcheck.mjs",
             "app/src/gl/stillBakeWait.selfcheck.mjs",
             "app/src/personas/band.selfcheck.mjs",
             "app/src/personas/devSwitches.selfcheck.mjs",
