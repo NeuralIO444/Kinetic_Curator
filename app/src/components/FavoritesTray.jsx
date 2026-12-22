@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../state/AppContext.jsx';
 import { useStore } from '../state/store.js';
@@ -27,7 +27,7 @@ export function FavoritesTray() {
     morphing: s.morphing,
     userPalettes: s.userPalettes,
   }));
-  const favorites = state.favorites || [];
+  const favorites = useMemo(() => state.favorites || [], [state.favorites]); // one identity while the list is unset
   const userPalettes = state.userPalettes;
   const trayRef = useRef(null);
   const [cursor, setCursor] = useState(0);

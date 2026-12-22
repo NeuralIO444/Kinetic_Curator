@@ -638,7 +638,7 @@ function AppInner() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [glLoopRef]);
 
   useEffect(() => {
     // #107 §4: an automatic trigger, not a manual one — pauses under
@@ -663,7 +663,15 @@ function AppInner() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [state.evolveMode, state.evolveSource, state.evolveInterval, state.slowRender, state.batchPaused, piped]);
+  }, [
+    state.evolveMode,
+    state.evolveSource,
+    state.evolveInterval,
+    state.slowRender,
+    state.batchPaused,
+    piped,
+    glLoopRef,
+  ]);
 
   // #1527: the stage-description frame seam. The MEGAMIND tab's describer asks through this
   // provider; it wraps the existing capture path with downloadFile:false, so the frame described
@@ -826,7 +834,7 @@ function AppInner() {
     const { tickPhrase, fireEvolve } = routeBeat(s);
     if (tickPhrase) s.tickPhraseBeat();
     if (fireEvolve) s.triggerEvolve({ loopTimeMs: glLoopRef?.current?.getLoopTimeMs?.() });
-  }, [piped]);
+  }, [piped, glLoopRef]);
   // #1144 — the BEAT dial's honest pulse: the dialed BPM as a real beatPulse when audio is not the beat (artist's switch, off by default)
   const beatMetro = useStore((s) => s.beatMetro);
   const beatBpm = useStore((s) => s.beatBpm);
