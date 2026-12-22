@@ -57,6 +57,12 @@ const SPECTRUM_KEY_OF = Object.freeze(Object.fromEntries(Object.entries(SPECTRUM
 const pairKey = (r) => `${r.input}>${r.target}`;
 const effective = (routes) => (Array.isArray(routes) ? routes : DEFAULT_ROUTES);
 
+/** The app's glide timer: it runs only while a landed move eases in, and starts nothing on its own. */
+export const glideTimer = (fn, ms) => {
+  const timer = setInterval(fn, ms);
+  return () => clearInterval(timer);
+};
+
 let tap = null;
 /** #2096: how many times the take recorder's tap threw. Data for the DEV view; the tap itself is never dropped. */
 let tapErrors = 0;

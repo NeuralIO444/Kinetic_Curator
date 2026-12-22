@@ -358,7 +358,7 @@ ok('H1 a take that starts playing, a project load and a stop all end a move in f
 });
 ok('I1 the app hands the door a beat, a timer and his library; every reach is known', () => {
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');
-  for (const s of ["entryForMove('davis', tags)", 'every: (fn, ms) =>', 'getBpm: () => useStore'])
+  for (const s of ["entryForMove('davis', tags)", 'every: glideTimer', 'getBpm: () => useStore'])
     assert.ok(app.includes(s), s);
   for (const t of ['render.glow', 'color.hue', 'clock.kinemeRate']) assert.ok(routeDepthRange(t).max > 0);
 });
