@@ -1057,5 +1057,6 @@ node src/gl/stillBakeWait.selfcheck.mjs
 node src/panels/layout/layerRows.selfcheck.mjs
 node src/panels/layout/structureToggles.selfcheck.mjs
 node src/engine/calmFlight.selfcheck.mjs
+node src/engine/wideRoam.selfcheck.mjs
 node src/gl/stillTransitions.selfcheck.mjs
 node src/engine/phylloDrift.selfcheck.mjs

@@ -117,9 +117,9 @@ for (const seed of [7, 101, 5150]) {
 ok('CORAL is thin arms, BLOOM a packed body, BRANCH one trunk that forks and thins');
 
 assert.deepEqual(
-  [...LAW_1_SAMPLERS.keys(), 'hype', 'murmuration'].sort(),
+  [...LAW_1_SAMPLERS.keys(), 'hype', 'murmuration', 'swarm'].sort(),
   [...LAW_1_MODES].sort(),
-  'the stamped modes are the ones with a sampler, and the two that fly calm (#2925: engine/calmFlight.mjs)',
+  'the stamped modes are the ones with a sampler, the two that fly calm (#2925: engine/calmFlight.mjs) and the one that roams (#2926: engine/wideRoam.mjs)',
 );
 assert.ok(!('layoutLaw' in DEFAULT_LAYOUT_PARAMS) && !('layoutLaw' in normalizeLayoutParams({ mode: 'dla' })));
 assert.ok(!('layoutLaw' in normalizeLayoutParams({ mode: 'dla', layoutLaw: 0 })), 'law 0 is the absent key');
