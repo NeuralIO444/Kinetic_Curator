@@ -29,7 +29,7 @@
       },
       {
         "id": "src/engine",
-        "suites": 290
+        "suites": 291
       },
       {
         "id": "src/gl",
@@ -6479,12 +6479,18 @@
       },
       {
         "order": 1057,
+        "command": "node src/engine/wideRoam.selfcheck.mjs",
+        "file": "src/engine/wideRoam.selfcheck.mjs",
+        "family": "src/engine"
+      },
+      {
+        "order": 1058,
         "command": "node src/gl/stillTransitions.selfcheck.mjs",
         "file": "src/gl/stillTransitions.selfcheck.mjs",
         "family": "src/gl"
       },
       {
-        "order": 1058,
+        "order": 1059,
         "command": "node src/engine/phylloDrift.selfcheck.mjs",
         "file": "src/engine/phylloDrift.selfcheck.mjs",
         "family": "src/engine"
@@ -7636,6 +7642,7 @@
               "src/panels/layout/layerRows.selfcheck.mjs",
               "src/panels/layout/structureToggles.selfcheck.mjs",
               "src/engine/calmFlight.selfcheck.mjs",
+              "src/engine/wideRoam.selfcheck.mjs",
               "src/gl/stillTransitions.selfcheck.mjs",
               "src/engine/phylloDrift.selfcheck.mjs"
             ],

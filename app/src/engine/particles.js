@@ -90,6 +90,7 @@ import { createScentField } from './kernel/field/scent.js';
 import { snapshotParticleSystem, restoreParticleSystem } from './particlesSnapshot.mjs'; // #1367 — state snapshot (the surface lives in its own module)
 import { registerCostTier } from '../gl/costTiers.mjs';
 import { calmPushes, calmShare, edgeRoll } from './calmFlight.mjs'; // #2925: HYPE and DEEP ease in and out
+import { roamPull } from './wideRoam.mjs'; // #2926: SWARM uses the whole stage
 import { lawFor } from './motionLaw.mjs'; // teamLab TL1.3 (#2734): the speed and turn ceilings come from the motion law
 
 /**
@@ -1932,6 +1933,7 @@ export class ParticleSystem {
     // #2925 — calm flight (spread-only, like dishSession): each bird follows its push through a short lag. Off = absent.
     const calm = layoutParams.calmFlight === true ? calmShare(dtSec) : 0;
     this._push = calm > 0 ? calmPushes(this._push, this._cap) : null;
+    const roam = calm > 0 && layoutParams.wideRoam === true ? { x: 0, y: 0 } : null; // #2926 (spread-only)
 
     for (let i = 0; i < numParticles; i++) {
       // #167 — dead particles (die) hold no state and integrate nothing.
@@ -1947,8 +1949,13 @@ export class ParticleSystem {
         : dampDt;
       if (calm > 0) {
         const push = this._push;
-        const rollX = organism ? edgeRoll(X[i], this.canvasW) : 0;
-        const rollY = organism ? edgeRoll(Y[i], this.canvasH) : 0;
+        let rollX = organism ? edgeRoll(X[i], this.canvasW) : 0;
+        let rollY = organism ? edgeRoll(Y[i], this.canvasH) : 0;
+        if (roam) {
+          roamPull(i, X[i], Y[i], time * 0.001, this.canvasW, this.canvasH, roam);
+          rollX += roam.x;
+          rollY += roam.y;
+        }
         AX[i] = push.x[i] += (AX[i] + rollX - push.x[i]) * calm;
         AY[i] = push.y[i] += (AY[i] + rollY - push.y[i]) * calm;
       }

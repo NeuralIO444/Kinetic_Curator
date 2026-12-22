@@ -31,6 +31,7 @@
 
 import { targetSlot, targetAccent } from '../../colorTargets.mjs'; // #2416
 import { ParticleSystem } from '../../particles.js';
+import { roamsWide } from '../../wideRoam.mjs'; // #2926
 import {
   ensureSwarmWasm,
   getSwarmWasm,
@@ -133,6 +134,7 @@ export function bakeParticles({
     ...layoutParams,
     particleCount: count,
     maxParticles: maxParticles ?? count,
+    ...(roamsWide(layoutParams) ? { calmFlight: true, wideRoam: true } : {}), // #2926: a still flies as the stage does
   };
 
   // #175 — Rust/wasm fast path. Opt-in at the call site via ensureSwarmWasm()
@@ -147,13 +149,12 @@ export function bakeParticles({
   // contacts policy: forcing engine:'wasm' with trig:'det' throws rather
   // than silently rendering on a different trig source.
   const detForced = trig === TRIG_DET;
-  if (engine === 'wasm' && (policy.engine === 'js' || detForced)) {
-    throw new Error(
-      `bakeParticles: engine "wasm" cannot bake this config (${detForced && policy.engine !== 'js' ? 'det-trig' : policy.reason})`,
-    );
+  if (engine === 'wasm' && (policy.engine === 'js' || detForced || params.wideRoam)) {
+    const why = policy.engine === 'js' ? policy.reason : detForced ? 'det-trig' : 'the wide roam';
+    throw new Error(`bakeParticles: engine "wasm" cannot bake this config (${why})`);
   }
   let ranWasm = false;
-  if (!wasmForcedOff() && engine !== 'js' && policy.engine !== 'js' && !detForced) {
+  if (!wasmForcedOff() && engine !== 'js' && policy.engine !== 'js' && !detForced && !params.wideRoam) {
     const gate = wasmBakeEligible({ layoutParams: params, attractor, count: sys.n });
     if (engine === 'wasm' && !gate.ok) {
       throw new Error(`bakeParticles: engine "wasm" cannot bake this config (${gate.reason})`);

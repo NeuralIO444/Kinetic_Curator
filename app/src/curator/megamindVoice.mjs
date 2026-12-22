@@ -16,6 +16,7 @@
 // Everything network-shaped takes an injected fetch, like megamindLink, so the selfcheck drives it
 // against fixtures that mirror real Ollama replies.
 import { validateReply, MOODS } from './mindContract.js';
+import { forModel } from './mindContext.js';
 import { VOICES } from './personaVoices.generated.mjs';
 import { PHRASE_BARS } from './mindConduct.js';
 import { HOUSE_KEEP_ALIVE, HOUSE_NUM_CTX, HOUSE_NUM_PREDICT } from './megamindLink.mjs';
@@ -154,7 +155,7 @@ export function buildChatBody(record, persona, context, rung, { stern = false } 
     options: { temperature: 0, num_predict: HOUSE_NUM_PREDICT, num_ctx: HOUSE_NUM_CTX },
     messages: [
       { role: 'system', content: personaSystem(persona, rung, { stern }) },
-      { role: 'user', content: JSON.stringify(context ?? {}) },
+      { role: 'user', content: JSON.stringify(forModel(context)) },
     ],
   };
 }

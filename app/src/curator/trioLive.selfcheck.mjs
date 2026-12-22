@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { emit, on, Events } from '../composition/eventBus.js';
 import { startTrio, setConductTap, setHandbackTap, DIAL_FOR_TARGET, getTrioView, subscribeTrio } from './trioLive.js';
+import { forModel } from './mindContext.js';
 import { createMindRecorder, checkMindRecord, createMindReplay } from './mindRecord.js';
 import { sanitizeAudioRoutes, isDefaultRoutes } from '../data/audioRoutes.js';
 import { DEFAULT_ROUTES, ROUTE_TARGETS } from '../gl/audioRoutes.mjs';
@@ -136,6 +137,42 @@ ok('one edit per phrase: one is held for the boundary, a second waits for the ne
   assert.equal(g.out.applied[1].landBar, 12);
   g.done();
 });
+
+ok(
+  'he does not go back to a target he just moved a row off, whoever speaks for him; the bars run out, and a load forgets',
+  () => {
+    const g = rig();
+    audioOn();
+    const move = (from, to) => ({ op: 'retarget', input: 'band.mids', from, to });
+    const left = () => g.trio.showBlock().left;
+    const to = () => g.st.audioRoutes.find((r) => r.by === 'davis').target;
+    g.bar(5);
+    g.request(5);
+    g.bar(8);
+    assert.deepEqual(left(), []);
+    g.request(9, move('render.glow', 'render.breath'));
+    g.bar(12);
+    assert.equal(to(), 'render.breath');
+    assert.deepEqual(left(), ['render.glow']);
+    g.request(13, move('render.breath', 'render.glow'));
+    assert.equal(g.out.dropped.at(-1).reason, 'just-left');
+    g.bar(16);
+    assert.equal(to(), 'render.breath', 'it stays where he put it');
+    g.bar(43);
+    assert.deepEqual(left(), ['render.glow'], '31 bars on');
+    g.bar(44);
+    assert.deepEqual(left(), [], '32 bars on he may');
+    g.bar(1); // REC: the bars start again
+    assert.deepEqual(left(), [], 'what had run out stays out');
+    g.request(1, move('render.breath', 'render.squash'));
+    g.bar(4);
+    g.bar(0);
+    assert.deepEqual(left(), ['render.breath'], 'and what had not is counted afresh');
+    emit(Events.PROJECT_LOADED, {});
+    assert.deepEqual(left(), []);
+    g.done();
+  },
+);
 
 ok('tier 2 does not ask for an add: no drop rows for what it may not make', () => {
   const g = rig({ tier: 't2' });
@@ -947,6 +984,16 @@ ok('a hand-back announces on the bus and reaches the take; a reset of a dial nob
   }
   assert.match(src('../components/PerformanceButton.jsx'), /setHandbackTap\(\(e\) => rec\.handback\(e\)\)/);
   g.done();
+});
+
+ok('a model is not shown the engine rule: the context goes to both without `show.left`', () => {
+  const ctx = { show: { energy: 'low', left: ['render.glow'] }, stage: 1 };
+  assert.deepEqual(forModel(ctx), { show: { energy: 'low' }, stage: 1 });
+  assert.deepEqual(ctx.show.left, ['render.glow'], 'the rules still read it');
+  const plain = { show: { energy: 'low' } };
+  assert.equal(forModel(plain), plain);
+  assert.match(src('./mindApple.js'), /context: forModel\(context\)/);
+  assert.match(src('./megamindVoice.mjs'), /JSON\.stringify\(forModel\(context\)\)/);
 });
 
 console.log(`trioLive.selfcheck: ${n} checks passed`);
