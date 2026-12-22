@@ -33,7 +33,7 @@
       },
       {
         "id": "src/gl",
-        "suites": 217
+        "suites": 218
       },
       {
         "id": "src/hooks",
@@ -6437,6 +6437,12 @@
       },
       {
         "order": 1050,
+        "command": "node src/gl/stillTransitions.selfcheck.mjs",
+        "file": "src/gl/stillTransitions.selfcheck.mjs",
+        "family": "src/gl"
+      },
+      {
+        "order": 1051,
         "command": "node src/engine/phylloDrift.selfcheck.mjs",
         "file": "src/engine/phylloDrift.selfcheck.mjs",
         "family": "src/engine"
@@ -7581,6 +7587,7 @@
               "src/gl/stillBakeWait.selfcheck.mjs",
               "src/panels/layout/layerRows.selfcheck.mjs",
               "src/panels/layout/structureToggles.selfcheck.mjs",
+              "src/gl/stillTransitions.selfcheck.mjs",
               "src/engine/phylloDrift.selfcheck.mjs"
             ],
             "description": "the suite's file, exactly as the manifest lists it"

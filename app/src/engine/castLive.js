@@ -290,3 +290,8 @@ export function castEaseStep(ez, base, { sig, recast = null, nowMs }) {
   ez.shown = shown;
   return shown;
 }
+
+/** #2957 — the test still rewinds the caller's clock: `at` maps the moment an ease began (gl/liveResolve.mjs restamp). */
+export function castEaseRestamp(ez, at) {
+  if (ez && Number.isFinite(ez.startMs)) ez.startMs = at(ez.startMs);
+}

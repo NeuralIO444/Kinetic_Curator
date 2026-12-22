@@ -1,5 +1,5 @@
 /** liveResolve — FEED delay-1 + FIELD same-frame */
-import { castForLayer, castEaseStep } from '../engine/castLive.js'; // Casting C4 (#2599) — the cast the layer deals around
+import { castForLayer, castEaseStep, castEaseRestamp } from '../engine/castLive.js'; // Casting C4 (#2599) — the cast the layer deals around
 import { REBUILD_SOURCE } from '../engine/rebuildSource.js'; // Rebuild B4 (#2633) — the committed rebuild records, as live pieces
 import { rebuildSignalAt, rebuildGaitFor } from '../engine/rebuildPieces.js'; // Rebuild B4 — the field signal at a mark; the default break-up gait
 import {
@@ -2943,6 +2943,16 @@ export function createLiveResolver({
     return out;
   }
 
+  /**
+   * #2950/#2957 — the test still rewinds the loop's clock: `at` maps the moment each item morph, review morph and cast
+   * ease under way began. Left on the old clock they never finish.
+   */
+  function restamp(at) {
+    for (const map of [morphState, reviewMorphState])
+      for (const entry of map.values()) entry.startMs = at(entry.startMs);
+    for (const cache of placementCaches.values()) castEaseRestamp(cache.castEase, at);
+  }
+
   function dispose() {
     creatures.dispose();
     placementCaches.clear();
@@ -3201,7 +3211,7 @@ export function createLiveResolver({
 
   // GARDEN GD8 (#2844): the governor's sensor — the last resolve moved a GARDEN mark (no garden, no rung)
   const gardenAwake = () => gardenMoved;
-  return { resolveLayers, dispose, snapshotState, restoreState, gardenAwake };
+  return { resolveLayers, dispose, snapshotState, restoreState, gardenAwake, restamp };
 }
 
 // Snapshot data copy. A plain JSON round-trip silently DROPS keys whose value
