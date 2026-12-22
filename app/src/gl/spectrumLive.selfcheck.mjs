@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stepSpectrum, readSpectrum } from './spectrumLive.mjs';
-import { setSourceFeed, readSourceFeed, peekSourceFeed } from './sourceFeed.mjs';
+import { setSourceFeed, readSourceFeed, peekSourceFeed, muteSourceFeed } from './sourceFeed.mjs';
 
 let n = 0;
 const ok = (name, fn) => {
@@ -69,6 +69,10 @@ ok(
     const s = readSpectrum();
     assert.ok(s.smooth[5] > 0.5 && s.smooth[120] < 0.05, 'low bins up, high bins down');
     assert.ok(peekSourceFeed() && peekSourceFeed().mix === 1);
+    assert.equal(muteSourceFeed(), null);
+    assert.equal(peekSourceFeed(), null, 'a muted frame (a test still, #2976) leaves nothing for the second reader');
+    readSourceFeed(0);
+    assert.ok(peekSourceFeed(), 'the provider itself still stands');
     setSourceFeed(() => ({ mix: 0.5, bands: { sub: 0.9, bass: 0.8 } }));
     for (let t = 0; t < 600; t += 16.7) {
       readSourceFeed(t);

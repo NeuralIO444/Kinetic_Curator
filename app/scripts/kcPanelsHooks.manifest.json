@@ -1107,8 +1107,6 @@
               "app/src/gl/pausedRecallPresent.selfcheck.mjs",
               "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
               "app/src/gl/quadLean.selfcheck.mjs",
-              "app/src/gl/resolveTap.mjs",
-              "app/src/gl/resolveTap.selfcheck.mjs",
               "app/src/gl/stillBakeWait.selfcheck.mjs",
               "app/src/hooks/useMetroPulse.js",
               "app/src/state/recipeFidelity.js",
@@ -1117,7 +1115,6 @@
             ],
             "liveReaders": [
               "app/src/gl/liveLoop.mjs",
-              "app/src/gl/resolveTap.mjs",
               "app/src/hooks/useMetroPulse.js",
               "app/src/state/recipeFidelity.js",
               "app/src/state/store.js"
@@ -1133,7 +1130,6 @@
               "app/src/gl/pausedRecallPresent.selfcheck.mjs",
               "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
               "app/src/gl/quadLean.selfcheck.mjs",
-              "app/src/gl/resolveTap.selfcheck.mjs",
               "app/src/gl/stillBakeWait.selfcheck.mjs",
               "app/src/styles/truncationOverflow.selfcheck.mjs"
             ],
@@ -1481,26 +1477,6 @@
             "class": "console flag/value"
           },
           {
-            "name": "__KC_TEST_GARDEN",
-            "files": [
-              "app/src/gl/castRestartStability.selfcheck.mjs",
-              "app/src/gl/resolveTap.mjs",
-              "app/src/gl/resolveTap.selfcheck.mjs"
-            ],
-            "liveReaders": [
-              "app/src/gl/resolveTap.mjs"
-            ],
-            "appWriters": [],
-            "stringNamedIn": [],
-            "selfcheckFiles": [
-              "app/src/gl/castRestartStability.selfcheck.mjs",
-              "app/src/gl/resolveTap.selfcheck.mjs"
-            ],
-            "e2eFiles": [],
-            "devSwitchRow": null,
-            "class": "console flag/value"
-          },
-          {
             "name": "__KC_TEST_SETTLE",
             "files": [
               "app/src/gl/liveLoop.mjs"
@@ -1622,7 +1598,7 @@
             "class": "exposed probe"
           }
         ],
-        "hookCount": 29,
+        "hookCount": 28,
         "devSwitches": {
           "module": "app/src/personas/devSwitches.mjs",
           "rows": [
@@ -1673,7 +1649,6 @@
             "app/src/gl/pausedStillCoalesce.selfcheck.mjs",
             "app/src/gl/perfLive.selfcheck.mjs",
             "app/src/gl/quadLean.selfcheck.mjs",
-            "app/src/gl/resolveTap.selfcheck.mjs",
             "app/src/gl/stillBakeWait.selfcheck.mjs",
             "app/src/personas/band.selfcheck.mjs",
             "app/src/personas/devSwitches.selfcheck.mjs",
