@@ -2,24 +2,35 @@
 // one tap to take it back. It shares the PERFORM label's row, so the panel's no-scroll fit does not change.
 import { useEffect, useState } from 'react';
 import { emit, Events } from '../../composition/eventBus.js';
+import { lastMover } from '../../curator/lastMove.mjs';
+import { getCutView, subscribeCut } from '../../curator/loisCutLive.js';
 import { getTrioView, subscribeTrio } from '../../curator/trioLive.js';
 
+/** The newer of the two personas' last moves: the one the undo takes back. */
+function newest() {
+  if (lastMover() === 'lois') return { who: 'cover', ...getCutView() };
+  const last = getTrioView()?.last ?? null;
+  return last && { who: 'overlap', ...last };
+}
+
 export function LastMove() {
-  const [last, setLast] = useState(() => getTrioView()?.last ?? null);
-  useEffect(
-    () =>
-      subscribeTrio(() => {
-        const next = getTrioView()?.last ?? null;
-        setLast((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
-      }),
-    [],
-  );
+  const [last, setLast] = useState(newest);
+  useEffect(() => {
+    const look = () => {
+      const next = newest();
+      setLast((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
+    };
+    const stops = [subscribeTrio(look), subscribeCut(look)];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, []);
   if (!last) return null;
   const from = last.why ? `, after “${last.why.title}”` : '';
   return (
     <div className="davis-last-move">
-      <span title={`OVERLAP, bar ${last.bar}: ${last.words}${from}`}>
-        overlap: {last.words}
+      <span title={`${last.who}, bar ${last.bar}: ${last.words}${from}`}>
+        {last.who}: {last.words}
         {from}
       </span>
       <button

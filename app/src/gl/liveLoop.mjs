@@ -109,6 +109,7 @@ import { bakeLiveAtlas, comboKey } from './liveAtlas.mjs';
 import { buildSceneContract } from './sceneContract.js';
 import { regionBudgetForDevice } from '../data/quality.js'; // #1433: the device-class region budget ceiling
 import { applyParallax } from './parallax.mjs';
+import { createStageClearing } from './stageClearing.mjs'; // persona plan step 6: LOIS's cut
 import { resolvePalette } from '../data/palettes.js';
 import { resolveLiveRenderState } from '../data/voices.js';
 import { authoredCanvas } from '../data/canvasPresets.js';
@@ -245,6 +246,7 @@ export function createLiveLoop(
   // #278 — VJ MIX: palette crossfade state machine (pure) + the last
   // presented frame's target (the outgoing deck snapshot source).
   const paletteMix = createPaletteMix();
+  const clearStage = createStageClearing();
   let lastFrameTarget = null;
   // #624 WASH + #625 INJECT: per-instance tint adoption state machines
   // (pure). Both run every frame and each activates only in its own color
@@ -1222,6 +1224,7 @@ export function createLiveLoop(
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
       ...culture, // Beat clock BC6 (#2818): the dish's frame stamp; gate off or an older law adds no key
       ...(worldNow ? { world: worldNow } : {}),
+      ...(s.stageClear > 0 ? { stageClear: s.stageClear } : {}), // LOIS's cut: recorded, so a take replays it; the resolver ignores it
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
       ...(dishFieldStamp
         ? {
@@ -1665,6 +1668,7 @@ export function createLiveLoop(
       seed: s.seed,
       loopTimeMs,
     });
+    clearStage(contract.instances, { amount: s.stageClear, layers: contract.layers, w: canvasW, h: canvasH });
 
     // Apply viewport (zoom/pan) + breath transforms to instance coordinates
     // so the GL frame matches what the live canvas shows — this is the

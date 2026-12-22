@@ -493,6 +493,9 @@ export const createGlobalSlice = (set, get) => ({
   // (settle). Monotone and never persisted: event handlers (curator/breakLive.js) only bump them; the loop's fold turns a
   // change into a kineme-clock stamp (engine/motionCore/breakTrigger.js), so no handler ever reads a clock.
   breakSeq: { out: 0, in: 0 },
+  // persona plan step 6: how far LOIS has cleared the stage, 0..1. Session only, never in a document, a hit or an undo entry;
+  // only curator/loisCutLive.js writes it, and a take records it per frame.
+  stageClear: 0,
   assetKineme: { ...DEFAULT_ASSET_KINEME }, // #705 — micro-HUD ornaments move out of the box
   /** #1434 — { assetId: { regionId: kinemeId | null } }: the artist's per-region overrides over the family
    * defaults. null is a tombstone: that region is still on purpose. Rides the document. */
@@ -1593,6 +1596,7 @@ export const createGlobalSlice = (set, get) => ({
       const cur = state.breakSeq || { out: 0, in: 0 };
       return { breakSeq: { ...cur, [which]: (cur[which] || 0) + 1 } };
     }),
+  setStageClear: (v) => set({ stageClear: Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0 }),
   setRegionKineme: (assetId, regionId, value) =>
     set((state) => {
       if (!assetId || typeof assetId !== 'string' || !regionId || typeof regionId !== 'string') return {};

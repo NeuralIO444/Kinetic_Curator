@@ -8,6 +8,7 @@
 // Everything he does is announced (`mind:route`: applied with its delta, or dropped with its reason), tagged on the row
 // (`by: 'davis'`), and handed to the take's recorder. Muted while a take plays: the take's own record speaks.
 // It never invents an edit: the proposal came from a persona decision (rules or Apple), validated by the contract.
+import { lastMover, noteLastMove } from './lastMove.mjs';
 import { on, emit, Events } from '../composition/eventBus.js';
 import {
   createConductor,
@@ -210,6 +211,7 @@ export function startTrio({
       tier = null;
     }
     const table = effective(getRoutes());
+    noteLastMove('davis', last ? last.bar : null);
     view = {
       on: audio.on,
       energy: audio.energy,
@@ -657,7 +659,7 @@ export function startTrio({
   );
   stops.push(
     on(Events.PERSONA_UNDO, () => {
-      undoLast();
+      if (lastMover() !== 'lois') undoLast(); // the newer move is the one on screen (curator/lastMove.mjs)
     }),
   );
   stops.push(

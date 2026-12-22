@@ -127,6 +127,7 @@ const COLUMN_FRACTIONS = [0.62, 0.38];
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || '0.9.0';
 import { wireEventBus } from './composition/wireEventBus.js';
 import { subscribeDispatch } from './composition/dispatchPipe.js';
+import { CUT_TAGS, startLoisCut } from './curator/loisCutLive.js';
 import { loisActivity, LOIS_VIBE_DWELL_MS } from './curator/loisActivity.js';
 
 function AppInner() {
@@ -429,6 +430,17 @@ function AppInner() {
       getEntries: (context, turn) => ensureArchiveRetriever().entriesForRoom('davis', context, STAGE_TAGS, turn),
       getSeed: () => useStore.getState().seed,
     });
+    // persona plan step 6: LOIS clears the stage to a few big marks for a phrase, once in a while
+    const loisCut = startLoisCut({
+      getTier: () => presence.contextFor('lois').tier,
+      getClear: () => useStore.getState().stageClear,
+      setClear: (v) => useStore.getState().setStageClear(v),
+      getEntries: (context, turn) => ensureArchiveRetriever().entriesForRoom('lois', context, CUT_TAGS, turn),
+      getSeed: () => useStore.getState().seed,
+      getBpm: () => useStore.getState().beatBpm,
+      isReplaying: isPlaybackActive,
+      every: glideTimer,
+    });
     // #2049 — the Canon binder: wires each Canon record's own declared bus binding (what it listens to, what it
     // announces) and keeps the Canon state the minds are handed each bar. It only watches and announces — it
     // asks the stage for nothing — and is muted while a take plays back.
@@ -567,6 +579,7 @@ function AppInner() {
       stopReviewVoice();
       stopTreatments();
       trio.stop();
+      loisCut.stop();
       stopFaces();
       stopFeed();
       stopStory();
