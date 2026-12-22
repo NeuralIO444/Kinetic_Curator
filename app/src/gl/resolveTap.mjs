@@ -143,6 +143,13 @@ export function requestResolverReset() {
  * it can build a fresh one), and exposes exactly what the loop uses: resolveLayers and dispose. resolveLayers hands
  * the SAME input object to the resolver and returns the same result.
  */
+/** The test-only GARDEN pin: `window.__KC_TEST_GARDEN` (an integer law) while the store is exposed, else null. */
+function testGardenLaw() {
+  if (typeof window === 'undefined' || window.__KC_EXPOSE_STORE !== true) return null;
+  const g = window.__KC_TEST_GARDEN;
+  return Number.isInteger(g) && g >= 0 ? g : null;
+}
+
 export function withResolveTap(createResolver) {
   if (typeof createResolver !== 'function')
     throw new TypeError('[resolveTap] withResolveTap needs the resolver factory');
@@ -157,6 +164,10 @@ export function withResolveTap(createResolver) {
       const pb = playbackStep(liveInput);
       playedFrame = pb && cursor ? cursor.frame : null; // #2795: the frame this step presented
       let input = liveInput;
+      // Test-only (the __KC_EXPOSE_STORE convention; inert in production): a suite that measures something else can pin
+      // the live stage's GARDEN law, e.g. 0, so GARDEN's own motion stays out of its pixels. Recorded like any input.
+      const pinned = testGardenLaw();
+      if (!pb && pinned !== null) input = { ...liveInput, garden: pinned };
       if (pb) {
         input = pb.input;
         if (pb.rewind) {
