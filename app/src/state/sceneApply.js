@@ -11,7 +11,7 @@
 import { sceneOf } from './projectDocument.js';
 import { sanitizeColorMode } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747)
 import { sanitizeSet } from '../engine/seasons.mjs'; // teamLab TL7.2 (#2750)
-import { pushToUndo, UNDO_KIND_SCENE } from './history.js';
+import { pushToUndo, settledForUndo, UNDO_KIND_SCENE } from './history.js';
 import { ASSETS } from '../data/assets/index.js'; // eslint-disable-line no-unused-vars -- keeps the asset registry loaded before DEFAULT_4_ASSETS is read
 import { normalizeLayoutParams } from '../data/layout-modes.js';
 import { normalizeSeedOffsets } from '../engine/kernel/rng.js';
@@ -271,8 +271,8 @@ export function sceneRestoreFields(entry, state) {
 
 /** The one undo step an applied recipe costs: the whole scene as it stands, pushed forced (a recipe is a discrete edit). */
 export function pushSceneUndo(state) {
-  return pushToUndo(state, true, UNDO_KIND_SCENE, sceneOf(state));
+  return pushToUndo(state, true, UNDO_KIND_SCENE, sceneOf(settledForUndo(state)));
 }
 
 /** The scene snapshot an undo/redo counter-entry needs: the whole scene for a scene entry, nothing for any other kind. */
-export const sceneSnapshotFor = (state, kind) => (kind === UNDO_KIND_SCENE ? sceneOf(state) : null);
+export const sceneSnapshotFor = (state, kind) => (kind === UNDO_KIND_SCENE ? sceneOf(settledForUndo(state)) : null);

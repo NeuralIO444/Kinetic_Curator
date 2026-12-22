@@ -19,11 +19,12 @@ Step 4 of the persona plan Matt approved on 2026-12-22. No issue.
   touched while the move waited drops it (new for audio routes, already so for marks). A value set mid-way by an undo, a
   preset or a recalled hit stands too: the move stops there.
 - **The artist's undo:** an entry taken while a move eases holds where the move ends, so Cmd-Z never brings back a half-way
-  value (`setUndoSettle` in `state/history.js`).
+  value (`setUndoSettle` in `state/history.js`). That also holds when the artist grabs the very control that is moving:
+  Cmd-Z then gives the persona's full value, as it did before moves eased.
 - **Choice for Matt:** the 30/40/50 percent sizes and the 8-bar limit on a rest.
 - **Takes:** the route table is recorded frame by frame, so a take replays the ease as it happened. Old takes are
   untouched. An undo is recorded as what it does to the table; it has no row of its own.
 - **Not in this step:** BUILD and colour stay closed to him (step 5, with a clip). The third voice has no lane here.
 
-Checks: `stageDoorway.selfcheck` 22. Two pins moved: `personaUndo` follows the write to its new helper, `trioLoadReset`
+Checks: `stageDoorway.selfcheck` 24. Two pins moved: `personaUndo` follows the write to its new helper, `trioLoadReset`
 asks for 0.38 where 0.42 is now over the mid-room size. Tried in the running app: move, ease, undo, panel height the same.

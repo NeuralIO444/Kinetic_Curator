@@ -428,6 +428,28 @@ ok('H4 a second move finishes the first one before it starts, even after the bar
   assert.equal(r.st.audioRoutes.find((x) => x.input === 'band.air').depth, 0.04);
   r.done();
 });
+ok('H5 a second move on the same row starts from the first one’s full value, and undo gives that back', () => {
+  const r = rig();
+  r.to(1);
+  r.ask(ADD);
+  r.to(4);
+  r.tick(6);
+  emit(Events.CLOCK_BAR, { bar: 0 });
+  const route = { op: 'depth', input: 'band.mids', target: 'render.glow', depth: 0.6 };
+  emit(Events.MIND_REQUEST, { persona: 'davis', bar: 0, reply: { route } });
+  for (let b = 1; b <= 4; b++) emit(Events.CLOCK_BAR, { bar: b });
+  assert.equal(r.glow().depth, 0.4);
+  r.tick(99);
+  assert.equal(r.glow().depth, 0.6);
+  emit(Events.PERSONA_UNDO);
+  assert.equal(r.glow().depth, 0.4);
+  r.done();
+});
+ok('H6 a scene undo entry settles too: both scene writers ask for the settled state', () => {
+  const src = readFileSync(new URL('../state/sceneApply.js', import.meta.url), 'utf8');
+  assert.equal(src.split('sceneOf(settledForUndo(state))').length - 1, 2);
+  assert.ok(!src.includes('UNDO_KIND_SCENE, sceneOf(state)'));
+});
 ok('I1 the app hands the door a beat, a timer and his library; every reach is known', () => {
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');
   for (const s of ["entryForMove('davis', tags)", 'every: glideTimer', 'getBpm: () => useStore'])

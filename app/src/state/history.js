@@ -52,7 +52,8 @@ let settle = null;
 export function setUndoSettle(fn) {
   settle = typeof fn === 'function' ? fn : null;
 }
-const settled = (state) => {
+/** The state as an undo entry should hold it. The scene entries build their own document and ask for it too. */
+export const settledForUndo = (state) => {
   const moving = settle && settle(state);
   return moving ? { ...state, ...moving } : state;
 };
@@ -64,7 +65,7 @@ const settled = (state) => {
  * mirrors captureSnapshot in slices/layersSlice.js.
  */
 export function captureUndoEntry(now, kind = UNDO_KIND_EDIT, scene = null) {
-  const state = settled(now);
+  const state = settledForUndo(now);
   const entry = {
     kind,
     layerId: state.activeLayerId,

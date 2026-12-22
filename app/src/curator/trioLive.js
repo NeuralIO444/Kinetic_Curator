@@ -227,6 +227,11 @@ export function startTrio({
     glide = null;
     g.cancel();
   };
+  /** The move before finishes first, so the next one starts from the value he announced, not from half of it. */
+  const finishGlide = () => {
+    if (glide && !isReplaying() && glide.stands() === glide.left) glide.step(1);
+    stopGlide();
+  };
   /**
    * Ease one landed move in over a bar of the beat. move.step(t) writes the stage t (0..1) of the way and answers false
    * when there is nothing left to write. move.stands() reads what the move wrote: when it is no longer what the last step
@@ -235,8 +240,7 @@ export function startTrio({
    */
   const startGlide = (move) => {
     const { step } = move;
-    if (glide && !isReplaying() && glide.stands() === glide.left) glide.step(1); // the one before it finishes first
-    stopGlide();
+    finishGlide();
     if (typeof every !== 'function') {
       step(1);
       return;
@@ -453,6 +457,7 @@ export function startTrio({
     const p = pending;
     pending = null;
     if (!p) return;
+    finishGlide();
     if (p.op.op === 'spectrum') {
       landMarks(p, landBar);
       return;
