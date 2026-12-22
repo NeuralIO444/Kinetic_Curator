@@ -1217,6 +1217,7 @@ export function createLiveLoop(
       dtSec,
       held: !cells || frozenOf(s) || !s.running, // no atlas yet: this frame is rejected and its loop time rolled back
       nowMs: loopTimeMs,
+      takeStarts: isRecordingPerformance() && performanceFrames() === 0, // #2959: a take casts its dish fresh
     });
     let resolved = resolver.resolveLayers({
       sleight: 1, // #2868: the play timeline may re-time this take's glides (an older take lacks it and plays as recorded)

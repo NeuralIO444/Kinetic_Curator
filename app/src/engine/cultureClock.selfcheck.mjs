@@ -9,6 +9,8 @@ import {
   cultureFrameStamp,
   stepCultureFrame,
   feedCultureFrame,
+  bornCultureWorld,
+  replayCultureFrame,
 } from './cultureClock.mjs';
 import { createCultureWorld, castCultureTake, cultureWorldHash, standingCultureWorld } from './cultureWorld.mjs';
 import { CULTURE_TAKE_SHEET } from './cultureLab.mjs';
@@ -134,4 +136,49 @@ const frame = (o = {}) => ({ dtSec: 1 / 60, law: L, ...o });
   ok('shell under the loop law: no rAF, room noted, rock reader handed over, cleanup whole');
 }
 
-console.log(`cultureClock.selfcheck: ${checks}/6 groups OK`);
+// G — #2959: a take that starts on a dish already running rebuilds that dish from its own stamps.
+{
+  const live = born(11);
+  live.readRock = () => null;
+  noteCultureRoom(live, { energy: 'mid', silent: 0, bpm: 128 });
+  for (let i = 0; i < 90; i++) feedCultureFrame(live, frame({ dtSec: [1 / 60, 1 / 30][i % 2] }));
+  const old = cultureWorldHash(live);
+  const { readRock } = live;
+  const bodies = live.bodies;
+  const stamps = [];
+  for (let i = 0; i < 120; i++)
+    stamps.push(
+      encode(feedCultureFrame(live, frame({ dtSec: [1 / 60, 1 / 120][i % 2], takeStarts: i === 0 })).culture),
+    );
+  assert.notEqual(live.bodies, bodies, 'the dish began again');
+  assert.equal(live.readRock, readRock, 'and kept what the shell handed it');
+  assert.equal(live.heard.bpm, 128);
+  const played = JSON.parse(JSON.stringify(stamps)).map(decode);
+  assert.deepEqual(played[0].born, { seed: 11, motionLaw: 0 });
+  assert.equal(played.filter((s) => s.born).length, 1, 'one birth, on the first frame only');
+  let replay = null;
+  for (const s of played) replay = replayCultureFrame(replay, s);
+  assert.equal(cultureWorldHash(replay), cultureWorldHash(live), 'the take rebuilds its dish, hash for hash');
+  assert.notEqual(cultureWorldHash(live), old);
+
+  // a dish born again mid-take (a new seed stands a new world) tells its own birth
+  const next = bornCultureWorld({ seed: 12, motionLaw: 1 });
+  for (let i = 0; i < 30; i++)
+    replay = replayCultureFrame(replay, decode(encode(feedCultureFrame(next, frame()).culture)));
+  assert.equal(replay.seed, 12);
+  assert.equal(cultureWorldHash(replay), cultureWorldHash(next));
+
+  // a capture that began mid-session has no birth, and does not pretend to one
+  assert.equal(replayCultureFrame(null, played[5]), null);
+  // the same take start under an older law touches nothing
+  const older = born(11);
+  feedCultureFrame(older, frame());
+  const at = cultureWorldHash(older);
+  assert.equal(feedCultureFrame(older, frame({ law: L - 1, takeStarts: true })), null);
+  assert.equal(cultureWorldHash(older), at);
+  const loop = readFileSync(new URL('../gl/liveLoop.mjs', import.meta.url), 'utf8');
+  assert.ok(loop.includes('takeStarts: isRecordingPerformance() && performanceFrames() === 0,'));
+  ok('take: it casts its dish fresh and its stamps alone rebuild it, a new seed mid-take included');
+}
+
+console.log(`cultureClock.selfcheck: ${checks}/7 groups OK`);
