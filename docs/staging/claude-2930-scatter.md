@@ -2,12 +2,15 @@
 
 Stacked on the structured modes change (#2929). Merge that one first.
 
-| Mode  | Before                                    | Now                                                                       |
-| ----- | ----------------------------------------- | ------------------------------------------------------------------------- |
-| STRAT | one random point per cell                 | the points then push each other apart, so the spacing is even             |
-| POIS  | one minimum distance over the whole stage | the minimum distance breathes: tight regions and loose ones, still strict |
-| GAUS  | fixed spread                              | a SPREAD control in LAYOUT, 3% to 45%. It is 14% until you move it        |
-| NOISE | a plain grid until DISPLACE is raised     | big, smooth swirls of its own, and DISPLACE adds to them                  |
+| Mode  | Before                                    | Now                                                                                                                   |
+| ----- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| STRAT | one random point per cell                 | the points push each other apart and share one size: a calm, even field                                               |
+| POIS  | one minimum distance over the whole stage | the minimum distance breathes, and a mark is as big as its room: fine grain in the crowds, big marks in the clearings |
+| GAUS  | fixed spread                              | a SPREAD control in LAYOUT, 3% to 45%. It is 14% until you move it                                                    |
+| NOISE | a plain grid until DISPLACE is raised     | a net of threads, across and down, pulled out of shape by big, smooth swirls, and DISPLACE adds to them               |
+
+Matt's note on the first version was that the modes blurred into scatter. STRAT and POIS are scatters by their own specs, so they now differ in
+size as well as spacing, and NOISE reads as a pulled net and not as loose dots.
 
 **CELL and BRANCH are safe.** They build on `poissonPointSet`, which is untouched. The breathing scatter is its own set.
 

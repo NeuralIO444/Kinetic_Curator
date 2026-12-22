@@ -5,9 +5,8 @@ import { mkRng } from '../../prng.js';
 import { createNoise } from '../../noise.js';
 import { makeSmallCache } from '../cache.js';
 import { writeSampleColumns } from './columns.js';
-import { circlepack } from './circlepack.js';
+import { circlepack, packDepth, PACK_UNIT_PX } from './circlepack.js';
 import { nearestSeed } from './voronoiCells.js';
-import { spreadSeeds } from './growthSpread.js';
 
 const TAU = Math.PI * 2;
 
@@ -15,32 +14,86 @@ const point = (ctx, x, y, t) => {
   if (writeSampleColumns(ctx, x, y, t)) return undefined;
   return t === undefined ? { x, y } : { x, y, t };
 };
-const jittered = ({ rng, jitter }, v) => v + (rng() - 0.5) * jitter;
+/** JITTER moves a mark on a drawn shape at this share: at full, the default 24 px breaks a ring or a wave into scatter. */
+export const SHAPE_JITTER = 0.3;
+const jittered = ({ rng, jitter }, v) => v + (rng() - 0.5) * jitter * SHAPE_JITTER;
 
-/** RAD: ring k holds k shares of the marks, so the outer rings are as dense as the inner ones. */
+/** `n` well-spread points on the plate (Mitchell's best candidate), kept off the edge by `margin` of each side. */
+export function spreadSeeds(rng, n, w, h, margin = 0.1) {
+  const pts = [];
+  for (let k = 0; k < n; k++) {
+    let best = null;
+    let bestD = -1;
+    for (let c = 0; c < 24; c++) {
+      const x = w * (margin + rng() * (1 - 2 * margin));
+      const y = h * (margin + rng() * (1 - 2 * margin));
+      let d = Infinity;
+      for (const p of pts) d = Math.min(d, (p.x - x) ** 2 + (p.y - y) ** 2);
+      if (d > bestD) {
+        bestD = d;
+        best = { x, y };
+      }
+    }
+    pts.push(best);
+  }
+  return pts;
+}
+
+/**
+ * RAD: ring k holds k shares of the marks, so the outer rings are as dense as the inner ones. The marks stand twice as close along a
+ * ring as the rings stand to each other, so it reads as rings.
+ */
 export function radialEven(ctx) {
   const { i, count, w, h } = ctx;
-  const rings = Math.max(1, Math.round(Math.sqrt(count / Math.PI)));
+  const rings = Math.max(1, Math.round(Math.sqrt(count / TAU)));
   const upTo = (k) => Math.round((count * k * (k + 1)) / (rings * (rings + 1)));
   let ring = Math.floor((Math.sqrt(1 + (4 * i * rings * (rings + 1)) / count) - 1) / 2);
   while (i >= upTo(ring + 1)) ring++;
   while (ring > 0 && i < upTo(ring)) ring--;
   const first = upTo(ring);
   const angle = ((i - first) / (upTo(ring + 1) - first)) * TAU + ring * 0.3;
-  const radius = ((ring + 1) / rings) * Math.min(w, h) * 0.44;
+  const radius = ((ring + 1) / rings) * Math.min(w, h) * 0.46;
   return point(ctx, jittered(ctx, w / 2 + Math.cos(angle) * radius), jittered(ctx, h / 2 + Math.sin(angle) * radius));
 }
 
-/** PACK: the sizes sit in the middle of the SCALE range and fall off almost evenly. */
-const SOFT_SIZES = [0.15, 0.6, 1.1];
-export const packSofter = (ctx) => circlepack(ctx, SOFT_SIZES);
+/**
+ * PACK: circles nested against each other until the stage is full (#1195, "fill negative space, high density"). The sizes fall off almost
+ * evenly from big to small. The SCALE range sets how far big and small are apart; when it is too small to fill the stage, every circle
+ * is drawn larger by one factor. Law 0 keeps small circles small, and they huddle in a few clumps with bare stage between.
+ */
+const SOFT_SIZES = [0.1, 0.8, 1.2];
+const PACK_FILL = 0.74;
+function packGrowth({ count, w, h, zTiers, packScale }) {
+  const [lo, hi] = packScale;
+  let area = 0;
+  for (let k = 0; k < count; k++) {
+    const u = SOFT_SIZES[0] + SOFT_SIZES[1] * ((count - k) / count) ** SOFT_SIZES[2];
+    area += Math.PI * (PACK_UNIT_PX * (lo + (hi - lo) * u) * packDepth(k, zTiers || 1)) ** 2;
+  }
+  return Math.max(1, Math.sqrt((PACK_FILL * w * h) / area));
+}
+export function packSofter(ctx) {
+  const [a, b] = Array.isArray(ctx.packScale) ? ctx.packScale : [0.4, 1.6];
+  if (!ctx.packGrowth) {
+    ctx.packScale = [Math.min(a, b), Math.max(a, b)]; // ctx is fresh for each placement call
+    ctx.packGrowth = packGrowth(ctx);
+    ctx.packUnitPx = PACK_UNIT_PX * ctx.packGrowth;
+  }
+  const p = circlepack({ ...ctx, out: null }, SOFT_SIZES);
+  const [lo, hi] = ctx.packScale;
+  // circlepack.js returns the size draw in `t`. Grown by the factor it may lie past the range, and the drawn circle is the packed one.
+  ctx.size = hi > lo ? ((lo + (hi - lo) * p.t) * ctx.packGrowth - lo) / (hi - lo) : p.t;
+  return point(ctx, p.x, p.y, Math.min(1, Math.max(0, p.t)));
+}
 
 /** Per-seed structures. The stream is the mode's own, so it never shifts a per-item draw. */
 const _dealt = makeSmallCache(12);
 function dealt(ctx, name, build) {
   const { seed, seedOffsets, w, h } = ctx;
   const key = `${name}:${seed >>> 0}:${seedOffsets?.spatial || 0}:${w}:${h}`;
-  return _dealt.get(key) ?? _dealt.set(key, build(mkRng(hashU32(seed >>> 0, name, 1, seedOffsets)), w, h));
+  return (
+    _dealt.get(key) ?? _dealt.set(key, build(mkRng(hashU32(seed >>> 0, name.split(':')[0], 1, seedOffsets)), w, h))
+  );
 }
 
 /** CELL: a few lone seeds own big territories; the rest crowd into small ones round two or three knots. */
@@ -62,26 +115,71 @@ function unevenCells(rng, w, h) {
     }
   return { x: Float64Array.from(pts, (p) => p.x), y: Float64Array.from(pts, (p) => p.y), n: pts.length };
 }
-/** The R2 sequence fills the plate evenly, so a big territory gets as many marks as its area asks for. */
-/** Marks lean toward their seed by this much, so the borders between territories can be seen. */
-const CELL_PULL = 0.84;
 /** Neighbouring seed numbers land far apart in `t`, so the big territories do not all take one colour. */
 const GOLDEN = 0.6180339887498949;
-const R2_X = 0.7548776662466927;
-const R2_Y = 0.5698402909980532;
+/** The clear seam between two territories, in lattice steps. */
+const SEAM = 0.62;
+/**
+ * Every territory is tiled to its borders (#1196, "gapless cellular fill") with rows at a tilt of its own, like the grains of a metal. One
+ * lattice step serves the whole stage, so a big territory gets as many marks as its area asks for.
+ */
+function tileCells(rng, w, h, count) {
+  const seeds = unevenCells(rng, w, h);
+  const grains = Array.from({ length: seeds.n }, () => ({ tilt: (rng() * Math.PI) / 3, ox: rng(), oy: rng() }));
+  const reach = Math.hypot(w, h);
+  const fill = (step) => {
+    const out = [];
+    const row = (step * Math.sqrt(3)) / 2;
+    for (let k = 0; k < seeds.n; k++) {
+      const { tilt, ox, oy } = grains[k];
+      const [c, s] = [Math.cos(tilt), Math.sin(tilt)];
+      let far = 0; // the territory's reach: no lattice point past its farthest border is looked at
+      for (let a = 0; a < 24; a++) {
+        let d = 0;
+        const [dx, dy] = [Math.cos((a / 24) * TAU), Math.sin((a / 24) * TAU)];
+        while (d < reach) {
+          const [x, y] = [seeds.x[k] + dx * d, seeds.y[k] + dy * d];
+          if (x < 0 || y < 0 || x > w || y > h || nearestSeed(seeds, x, y) !== k) break;
+          d += 20;
+        }
+        far = Math.max(far, d);
+      }
+      const n = Math.ceil((far * 1.3) / row) + 1;
+      for (let r = -n; r <= n; r++)
+        for (let q = -n; q <= n; q++) {
+          const u = (q + ox + (r & 1) / 2) * step;
+          const v = (r + oy) * row;
+          const x = seeds.x[k] + u * c - v * s;
+          const y = seeds.y[k] + u * s + v * c;
+          if (x < 4 || y < 4 || x > w - 4 || y > h - 4) continue;
+          let clear = true;
+          for (let o = 0; o < seeds.n && clear; o++) {
+            if (o === k) continue;
+            const [ex, ey] = [seeds.x[o] - seeds.x[k], seeds.y[o] - seeds.y[k]];
+            const gap = Math.hypot(ex, ey);
+            // distance from the point to the border it shares with territory o
+            clear = gap / 2 - ((x - seeds.x[k]) * ex + (y - seeds.y[k]) * ey) / gap > step * SEAM;
+          }
+          if (clear) out.push({ x, y, k });
+        }
+    }
+    return out;
+  };
+  let step = Math.sqrt((w * h) / count);
+  let marks = fill(step);
+  for (let tries = 0; marks.length < count && tries < 40; tries++) marks = fill((step *= 0.97));
+  for (let k = 0; k < marks.length; k++) marks[k].d = Math.hypot(marks[k].x - w / 2, marks[k].y - h / 2);
+  // The few marks too many come off the outside, so no territory is torn in the middle.
+  return marks
+    .sort((a, b) => a.d - b.d)
+    .slice(0, count)
+    .sort((a, b) => a.k - b.k);
+}
 export function cellsUneven(ctx) {
-  const { i, w, h } = ctx;
-  const seeds = dealt(ctx, 'voronoi-cells', (rng, ...plate) => ({
-    ...unevenCells(rng, ...plate),
-    ox: rng(),
-    oy: rng(),
-  }));
-  const x = ((seeds.ox + i * R2_X) % 1) * w;
-  const y = ((seeds.oy + i * R2_Y) % 1) * h;
-  const k = nearestSeed(seeds, x, y);
-  const px = seeds.x[k] + (x - seeds.x[k]) * CELL_PULL;
-  const py = seeds.y[k] + (y - seeds.y[k]) * CELL_PULL;
-  return point(ctx, jittered(ctx, px), jittered(ctx, py), (k * GOLDEN) % 1);
+  const marks = dealt(ctx, `voronoi-cells:${ctx.count}`, (rng, w, h) => tileCells(rng, w, h, ctx.count));
+  const m = marks[ctx.i % marks.length];
+  ctx.size = 0.5; // one size, so the tiling shows
+  return point(ctx, jittered(ctx, m.x), jittered(ctx, m.y), (m.k * GOLDEN) % 1);
 }
 
 /** ORBIT: two to six planets, dealt per seed. Marks go to a planet by the length of its orbit. */
@@ -102,7 +200,7 @@ export function orbitDealt(ctx) {
   const planets = dealt(ctx, 'orbit', dealPlanets);
   const p = planets.find((q) => u < q.end) ?? planets[planets.length - 1];
   const angle = p.from + ((u - (p.end - p.share)) / p.share) * TAU;
-  const r = p.r * (1 + rng() * 0.3);
+  const r = p.r * (1 + rng() * 0.08);
   return point(ctx, p.x + Math.cos(angle) * r, p.y + Math.sin(angle) * r);
 }
 
@@ -122,7 +220,7 @@ export function flowStacked(ctx) {
   const wave = waves[i % waves.length];
   const per = Math.ceil(count / waves.length);
   const t = per > 1 ? Math.floor(i / waves.length) / (per - 1) : 0.5;
-  const band = (rngForIndex(seed, 'flow', i, seedOffsets)() - 0.5) * wave.amp * 0.3; // the ribbon has a little width
+  const band = (rngForIndex(seed, 'flow', i, seedOffsets)() - 0.5) * wave.amp * 0.12; // the ribbon has a little width
   const y = wave.y + Math.sin(t * wave.turns * TAU + wave.phase) * wave.amp + band;
   return point(ctx, jittered(ctx, t * w), jittered(ctx, y), t);
 }

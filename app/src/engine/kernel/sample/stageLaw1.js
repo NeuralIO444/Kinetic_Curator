@@ -4,11 +4,12 @@ import { CH, hashU32 } from '../rng.js';
 import { mkRng } from '../../prng.js';
 import { makeSmallCache } from '../cache.js';
 import { writeSampleColumns } from './columns.js';
+import { SHAPE_JITTER } from './shapesLaw1.js';
 import { lsystemPlant, LSYS_MAX_DEPTH, LSYS_RULES } from './lsystem.js';
 
 const TAU = Math.PI * 2;
 const PHI = (1 + Math.sqrt(5)) / 2;
-const jittered = ({ rng, jitter }, v) => v + (rng() - 0.5) * jitter;
+const jittered = ({ rng, jitter }, v) => v + (rng() - 0.5) * jitter * SHAPE_JITTER;
 
 /**
  * PHI and PHYLLO: the golden-angle spiral stretched to the stage. The disc becomes a rounded rectangle: near the middle the rings are
@@ -34,56 +35,63 @@ export const phiFilled = (ctx) => spiral(ctx, 0);
 export const phylloFilled = (ctx) => spiral(ctx, Number.isFinite(ctx.phylloDivergence) ? ctx.phylloDivergence : 0);
 
 /**
- * FROND: a garden. Four to six plants stand along the ground, each with its own rule, size and lean. The small ones stand further
- * back and higher; the big ones are rooted below the edge, and they may grow off the stage.
+ * FROND: two or three whole plants, each rooted on the ground with its own rule, height and lean (#588: "branching fronds that fork, fork
+ * again, and stop"). A plant forks only as often as its marks can draw, and the marks stand evenly along its stems, so every stem is a
+ * closed line and the space between the stems stays clear. The DEPTH dial still caps the forks.
  */
 const _gardens = makeSmallCache(8);
-function plantGarden(seed, seedOffsets, w, h) {
+const MARKS_PER_SEGMENT = 1.4;
+const FOREST = 3;
+const LONG_BRANCHES = 0.9; // against 0.62 in law 0, so a plant opens up and its forks can be told apart
+const WIDER = 13; // degrees on top of the ANGLE dial, for the same reason
+function plantGarden(seed, seedOffsets, w, h, count, maxDepth, angle) {
   const rng = mkRng(hashU32(seed, CH.geo, 0x7f0000, seedOffsets));
-  const n = 4 + Math.floor(rng() * 3);
-  const beds = Array.from({ length: n }, (_, k) => k);
-  for (let k = n - 1; k > 0; k--) {
-    const j = Math.floor(rng() * (k + 1));
-    [beds[k], beds[j]] = [beds[j], beds[k]];
-  }
-  let all = 0;
-  const plants = beds.map((bed, k) => {
-    const near = n > 1 ? k / (n - 1) : 1; // 0 is the back row, 1 the front
-    const tall = h * (0.55 + near * 0.6 + rng() * 0.15);
-    const share = 0.6 + near;
-    all += share;
-    return {
-      x: ((bed + 0.5 + (rng() - 0.5) * 0.6) / n) * w,
-      y: h * (0.82 + near * 0.26),
-      tall,
-      lean: (rng() - 0.5) * 0.5,
-      rule: Math.floor(rng() * LSYS_RULES.length),
-      bend: 4 + rng() * 26, // wider than one plant alone, so the leaves reach into the gaps
-      upTo: all,
-    };
+  const n = Math.max(1, Math.min(FOREST, Math.round((w / h) * (1.2 + rng() * 0.8))));
+  const tallest = Math.floor(rng() * n);
+  const plants = Array.from({ length: n }, (_, k) => {
+    const rule = Math.floor(rng() * LSYS_RULES.length);
+    const tall = h * (k === tallest ? 1 : 0.7 + rng() * 0.2);
+    const bend = (rng() - 0.5) * 8;
+    let plant = null;
+    for (let depth = maxDepth; depth >= 1; depth--) {
+      plant = lsystemPlant(seed, seedOffsets, depth, angle + WIDER + bend, rule, LONG_BRANCHES);
+      if (plant.n * MARKS_PER_SEGMENT <= count / n) break;
+    }
+    const upTo = new Float64Array(plant.n);
+    let length = 0;
+    for (let s = 0; s < plant.n; s++)
+      upTo[s] = length += Math.hypot(plant.ux[s] - plant.fx[s], plant.uy[s] - plant.fy[s]);
+    const x = ((k + 0.5 + (rng() - 0.5) * 0.3) / n) * w;
+    return { plant, tall, upTo, length, x, lean: (rng() - 0.5) * 0.3 };
   });
-  return plants.map((p, k) => ({ ...p, from: k ? plants[k - 1].upTo / all : 0, upTo: p.upTo / all }));
+  let all = 0;
+  for (const p of plants) p.end = all += p.length * p.tall; // the marks stand as close on a small plant as on a big one
+  return { plants, all };
 }
 export function frondGarden(ctx) {
   const { i, count, w, h, seed, seedOffsets, lsysDepth, lsysAngle } = ctx;
-  const key = `${seed >>> 0}:${seedOffsets?.spatial || 0}:${w}:${h}`;
-  const garden = _gardens.get(key) ?? _gardens.set(key, plantGarden(seed, seedOffsets, w, h));
-  const u = (i + 0.5) / count;
-  const bed = garden.find((p) => u < p.upTo) ?? garden[garden.length - 1];
-  const depth = Math.min(LSYS_MAX_DEPTH, Math.max(1, Math.round(Number(lsysDepth) || 4)));
-  const plant = lsystemPlant(
-    seed,
-    seedOffsets,
-    depth,
-    (Number.isFinite(lsysAngle) ? lsysAngle : 25) + bed.bend,
-    bed.rule,
-  );
-  // The marks step through the whole plant, tip included, however few of them it has.
-  const k = Math.min(plant.n - 1, Math.floor(((u - bed.from) / (bed.upTo - bed.from)) * plant.n));
-  const px = (plant.ux[k] - plant.ux[0]) * bed.tall;
-  const py = (plant.uy[k] - plant.uy[0]) * bed.tall;
-  const x = jittered(ctx, bed.x + px * Math.cos(bed.lean) - py * Math.sin(bed.lean));
-  const y = jittered(ctx, bed.y + px * Math.sin(bed.lean) + py * Math.cos(bed.lean));
-  if (writeSampleColumns(ctx, x, y, plant.ut[k])) return undefined;
-  return { x, y, t: plant.ut[k] };
+  const maxDepth = Math.min(LSYS_MAX_DEPTH, Math.max(1, Math.round(Number(lsysDepth) || 4)));
+  const angle = Number.isFinite(lsysAngle) ? lsysAngle : 25;
+  const key = `${seed >>> 0}:${seedOffsets?.spatial || 0}:${w}:${h}:${count}:${maxDepth}:${angle}`;
+  const garden = _gardens.get(key) ?? _gardens.set(key, plantGarden(seed, seedOffsets, w, h, count, maxDepth, angle));
+  const at = ((i + 0.5) / count) * garden.all;
+  const bed = garden.plants.find((p) => at < p.end) ?? garden.plants[garden.plants.length - 1];
+  const { plant, upTo, tall, lean } = bed;
+  const along = Math.min(bed.length, bed.length - (bed.end - at) / tall);
+  let lo = 0;
+  let hi = plant.n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (upTo[mid] < along) lo = mid + 1;
+    else hi = mid;
+  }
+  const start = lo ? upTo[lo - 1] : 0;
+  const f = Math.max(0, (along - start) / (upTo[lo] - start || 1));
+  const px = (plant.fx[lo] + (plant.ux[lo] - plant.fx[lo]) * f - plant.fx[0]) * tall;
+  const py = (plant.fy[lo] + (plant.uy[lo] - plant.fy[lo]) * f - plant.fy[0]) * tall;
+  ctx.size = 0.55 * (1 - plant.ut[lo]) ** 1.2 + 0.08; // thick stems, fine tips
+  const x = jittered(ctx, bed.x + px * Math.cos(lean) - py * Math.sin(lean));
+  const y = jittered(ctx, h * 1.01 + px * Math.sin(lean) + py * Math.cos(lean));
+  if (writeSampleColumns(ctx, x, y, plant.ut[lo])) return undefined;
+  return { x, y, t: plant.ut[lo] };
 }

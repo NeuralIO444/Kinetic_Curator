@@ -4,7 +4,7 @@ import { CH, hashU01, hashU32 } from '../rng.js';
 import { mkRng } from '../../prng.js';
 import { makeSmallCache } from '../cache.js';
 import { writeSampleColumns } from './columns.js';
-import { spreadSeeds } from './growthSpread.js';
+import { SHAPE_JITTER, spreadSeeds } from './shapesLaw1.js';
 import {
   buildStreamlines,
   STREAMLINE_TRACES,
@@ -18,42 +18,64 @@ const point = (ctx, x, y, t, rot01) => {
   if (writeSampleColumns(ctx, x, y, t, rot01)) return undefined;
   return { x, y, ...(t === undefined ? {} : { t }), ...(rot01 === undefined ? {} : { rot01 }) };
 };
-const jittered = ({ rng, jitter }, v) => v + (rng() - 0.5) * jitter;
+const jittered = ({ rng, jitter }, v) => v + (rng() - 0.5) * jitter * SHAPE_JITTER;
 const _dealt = makeSmallCache(10);
 
-/** VEIN: about twice the cells of law 0, so the cracks run finer and closer. Distances are in px, so a crack is as wide on every side. */
-const VEIN_CELLS = 26;
-const VEIN_WIDTH = 0.05; // share of the shorter side
-const VEIN_TRIES = 40;
-const R2_X = 0.7548776662466927;
-const R2_Y = 0.5698402909980532;
+/**
+ * VEIN: the cracks themselves. Every border between two Voronoi cells is found as a line, and the marks stand evenly along those lines,
+ * so the net closes round every cell and the cells stay empty. The cells follow the count, so a side always holds several marks.
+ */
+const MARKS_PER_CELL = 15;
+const VEIN_CELLS = [4, 60];
+/** The side that cells `a` and `b` share, cut to the stage by the other cells' borders, or null when they do not touch. */
+function sharedSide(cells, a, b, w, h) {
+  const [p, q] = [cells[a], cells[b]];
+  const d = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+  const [dx, dy] = [(p.y - q.y) / d, (q.x - p.x) / d];
+  const [mx, my] = [(p.x + q.x) / 2, (p.y + q.y) / 2];
+  let from = -Infinity;
+  let to = Infinity;
+  const cut = (nx, ny, c) => {
+    const slope = nx * dx + ny * dy; // keep the part where n . point <= c
+    const room = c - (nx * mx + ny * my);
+    if (Math.abs(slope) < 1e-9) {
+      if (room < 0) to = -Infinity;
+    } else if (slope > 0) to = Math.min(to, room / slope);
+    else from = Math.max(from, room / slope);
+  };
+  cut(-1, 0, 0);
+  cut(1, 0, w);
+  cut(0, -1, 0);
+  cut(0, 1, h);
+  for (let k = 0; k < cells.length && from < to; k++) {
+    if (k === a || k === b) continue;
+    const c = cells[k];
+    cut(c.x - p.x, c.y - p.y, (c.x ** 2 + c.y ** 2 - p.x ** 2 - p.y ** 2) / 2);
+  }
+  return to > from ? { x: mx + dx * from, y: my + dy * from, dx, dy, length: to - from } : null;
+}
+function crackNet(rng, count, w, h) {
+  const n = Math.max(VEIN_CELLS[0], Math.min(VEIN_CELLS[1], Math.round(count / MARKS_PER_CELL)));
+  const cells = spreadSeeds(rng, n, w, h, 0);
+  const sides = [];
+  let length = 0;
+  for (let a = 0; a < n; a++)
+    for (let b = a + 1; b < n; b++) {
+      const side = sharedSide(cells, a, b, w, h);
+      if (side) sides.push({ ...side, from: length, upTo: (length += side.length), t: a / (n - 1) });
+    }
+  return { sides, length };
+}
 export function voronoiFine(ctx) {
   const { i, count, w, h, seed, seedOffsets } = ctx;
-  const key = `${seed >>> 0}:${seedOffsets?.spatial || 0}:${w}:${h}`;
-  const cells =
-    _dealt.get(key) ??
-    _dealt.set(key, spreadSeeds(mkRng(hashU32(seed, 'voronoi', 1, seedOffsets)), VEIN_CELLS, w, h, 0));
-  // Tries walk the R2 sequence, which covers the plate evenly, so a cell fills all over and its cracks can be seen.
-  const from = hashU01(seed, 'voronoi', 2, seedOffsets);
-  const vein = VEIN_WIDTH * Math.min(w, h);
-  let best = null;
-  for (let k = 0; k < VEIN_TRIES; k++) {
-    const n = i + k * count;
-    const x = ((from + n * R2_X) % 1) * w;
-    const y = ((from * 7 + n * R2_Y) % 1) * h;
-    let d1 = Infinity;
-    let d2 = Infinity;
-    for (const c of cells) {
-      const d = Math.hypot(x - c.x, y - c.y);
-      if (d < d1) {
-        d2 = d1;
-        d1 = d;
-      } else if (d < d2) d2 = d;
-    }
-    if (!best || d2 - d1 > best.gap) best = { x, y, gap: d2 - d1 };
-    if (best.gap >= vein) break;
-  }
-  return point(ctx, jittered(ctx, best.x), jittered(ctx, best.y));
+  const key = `${seed >>> 0}:${seedOffsets?.spatial || 0}:${w}:${h}:${count}`;
+  const net =
+    _dealt.get(key) ?? _dealt.set(key, crackNet(mkRng(hashU32(seed, 'voronoi', 1, seedOffsets)), count, w, h));
+  const at = ((i + 0.5) / count) * net.length;
+  const side = net.sides.find((s) => at < s.upTo) ?? net.sides[net.sides.length - 1];
+  ctx.size = 0.3; // one size, so the net shows
+  const along = at - side.from;
+  return point(ctx, jittered(ctx, side.x + side.dx * along), jittered(ctx, side.y + side.dy * along), side.t);
 }
 
 /** TILE: about ten marks a tile, so a river reads as a line. A seed deals one of two tile sets: arcs, or slashes in hard chevrons. */
@@ -94,30 +116,45 @@ export function truchetDense(ctx) {
  */
 const MORE_TRACES = 1.8;
 const LONGER = 2.2;
-const LINE_GAP = 0.55; // of the mean distance between marks
+const LINE_GAP = 0.85; // of the mean distance between marks, so the marks stand close along a line and the lines stand apart
 const _lines = new WeakMap(); // keyed by the built traces, which streamline.js caches
-/** Lines run together near a source. Where one meets a line already laid it stops, so no stretch is drawn twice. */
+/** Lines run together near a source. The longest are laid first, and each later one keeps only its longest stretch that is clear of them. */
 function layLines(built, apart) {
-  const taken = new Map();
-  const cell = (x, y) => `${Math.round(x / apart)},${Math.round(y / apart)}`;
+  const laidIn = new Map();
+  const bin = (v) => Math.floor(v / apart);
+  const clear = (p) => {
+    for (let x = -1; x <= 1; x++)
+      for (let y = -1; y <= 1; y++)
+        for (const q of laidIn.get(`${bin(p.x) + x},${bin(p.y) + y}`) ?? [])
+          if ((p.x - q.x) ** 2 + (p.y - q.y) ** 2 < apart * apart) return false;
+    return true;
+  };
+  const lengthOf = (pts) => pts.slice(1).reduce((s, p, k) => s + Math.hypot(p.x - pts[k].x, p.y - pts[k].y), 0);
   const lines = [];
   let length = 0;
   for (const { pts } of [...built.traces].sort((a, b) => b.pts.length - a.pts.length)) {
-    const own = lines.length;
-    const end = pts.findIndex((p) => {
-      const key = cell(p.x, p.y);
-      if (taken.has(key) && taken.get(key) !== own) return true;
-      taken.set(key, own);
-      return false;
-    });
-    const kept = end < 0 ? pts : pts.slice(0, end);
-    if (kept.length < 4 && lines.length) continue;
-    lines.push({ pts: kept, from: length, upTo: (length += kept.length) });
+    let kept = [];
+    let run = [];
+    for (const p of pts) {
+      if (clear(p)) run.push(p);
+      else run = [];
+      if (run.length > kept.length) kept = run;
+    }
+    const own = lengthOf(kept);
+    if (own < apart * SHORTEST && lines.length) continue;
+    if (!kept.length) continue;
+    for (const p of kept) {
+      const key = `${bin(p.x)},${bin(p.y)}`;
+      if (!laidIn.has(key)) laidIn.set(key, []);
+      laidIn.get(key).push(p);
+    }
+    lines.push({ pts: kept, from: length, upTo: (length += own) });
   }
   const laid = { lines, length, apart };
   _lines.set(built, laid);
   return laid;
 }
+const SHORTEST = 2; // a line shorter than this many gaps is left out
 export function streamLong(ctx) {
   const { i, count, w, h, seed, seedOffsets } = ctx;
   const dial = (v, fallback, more, max) =>
@@ -131,7 +168,17 @@ export function streamLong(ctx) {
   const { lines, length } = known?.apart === apart ? known : layLines(built, apart);
   const at = ((i + 0.5) / count) * length;
   const line = lines.find((l) => at < l.upTo) ?? lines[lines.length - 1];
-  const k = Math.min(line.pts.length - 1, Math.floor(at - line.from));
+  const own = line.upTo - line.from;
+  let left = at - line.from;
+  let k = 0;
+  for (; k < line.pts.length - 2; k++) {
+    const reach = Math.hypot(line.pts[k + 1].x - line.pts[k].x, line.pts[k + 1].y - line.pts[k].y);
+    if (left <= reach) break;
+    left -= reach;
+  }
   const p = line.pts[k];
-  return point(ctx, p.x, p.y, line.pts.length > 1 ? k / (line.pts.length - 1) : 0.5, p.rot01);
+  const q = line.pts[k + 1] ?? p;
+  const f = Math.min(1, left / (Math.hypot(q.x - p.x, q.y - p.y) || 1));
+  ctx.size = 0.35;
+  return point(ctx, p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f, own > 0 ? (at - line.from) / own : 0.5, p.rot01);
 }

@@ -37,7 +37,7 @@ function frameAt(mode, layoutLaw, last) {
     ...DEFAULT_LAYOUT_PARAMS,
     mode,
     layoutLaw,
-    scale: { x: [0.2, 0.42], y: [0.2, 0.42] },
+    scale: { x: [0.25, 1], y: [0.25, 1] },
   });
   let layers;
   for (let f = 0; f <= last; f++)
@@ -68,7 +68,7 @@ function frameAt(mode, layoutLaw, last) {
       dtSec: 1 / 60,
       scaleMul: 1,
       alphaBoost: 0,
-      effectiveScale: [0.2, 0.42],
+      effectiveScale: [0.25, 1],
       effectiveAlpha: [80, 100],
       phraseWrapGen: 0,
       attractor: null,
