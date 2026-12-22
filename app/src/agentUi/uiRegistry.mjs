@@ -1174,6 +1174,20 @@ export const UI_CONTROLS_3 = Object.freeze([
       source: 'panels/layout/CompositionTiles.jsx',
     },
   ),
+  ctl(
+    'build.layout-reroll',
+    'build',
+    'Layout tile, double-click',
+    'dialog',
+    'Re-rolls a layout mode: a new seed and new values for that mode’s own dials. The marks glide to the new picture.',
+    {
+      channel: bus('MODE_REROLL', { id: '$value' }),
+      walk: Object.freeze(['grid', 'phyllotaxis']),
+      reads: R('seed'),
+      source: 'panels/layout/CompositionTiles.jsx',
+      note: 'Value is any layout mode id. Works on the tiles and on the MORE ▸ modes; the MORE ▸ tile itself is exempt.',
+    },
+  ),
   lpRow('count', 'COUNT', 'count', 'How many marks the layout deals.', {
     stops: Object.freeze([10, 120, 240, 800]),
     range: rng(10, 800, 1),

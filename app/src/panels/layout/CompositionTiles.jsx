@@ -6,6 +6,8 @@
 // modes that have no tile (phyllotaxis, poisson, circle pack, …). It lights
 // when the stored mode is one of them, so a Look that sets one is never
 // invisible; its modes ride the same MIX road as a tile (MODE_LOAD).
+// #2927 — a double-click (or double-tap) on a mode tile re-rolls that mode: a new seed and new values for its own dials.
+// MORE ▸ is exempt: there each press opens or closes it, as before.
 import { useState } from 'react';
 import { STUB_VOICES } from '../../data/voices.js';
 import { TeaMatrix } from '../build/te/TeaMatrix.jsx';
@@ -30,12 +32,13 @@ export function CompositionTiles({ mode, tray, onCrown, onReroll, onDismiss }) {
         value={tileValueFor(mode)}
         pendingId={tileValueFor(pendingId)}
         onChange={(id) => (id === MORE_ID ? setMoreOpen((o) => !o) : emit(Events.MODE_LOAD, { id }))}
+        onDouble={(id) => (id === MORE_ID ? setMoreOpen((o) => !o) : emit(Events.MODE_REROLL, { id }))}
         options={[
           ...STUB_VOICES.map((m) => ({
             id: m.id,
             label: m.name,
             glyph: m.glyph,
-            title: m.vibe,
+            title: `${m.vibe} · double-click to re-roll`,
           })),
           {
             id: MORE_ID,
@@ -52,6 +55,7 @@ export function CompositionTiles({ mode, tray, onCrown, onReroll, onDismiss }) {
           value={isMoreMode(mode) ? mode : null}
           pendingId={isMoreMode(pendingId) ? pendingId : null}
           onChange={(id) => emit(Events.MODE_LOAD, { id })}
+          onDouble={(id) => emit(Events.MODE_REROLL, { id })}
           options={MORE_MODES.map((m) => ({ id: m.id, label: m.name, glyph: m.glyph }))}
         />
       )}

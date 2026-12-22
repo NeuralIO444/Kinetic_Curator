@@ -236,6 +236,7 @@ export const EVENT_REGISTRY = {
   VOICE_RENAME: { handler: 'wire' },
   VOICE_MIX: { handler: 'wire' },
   MODE_LOAD: { handler: 'wire' },
+  MODE_REROLL: { handler: 'wire' },
   MOTION_LOAD: { handler: 'wire' },
   SHAPES_LOAD: { handler: 'wire' },
   SHAPES_CYCLE: { handler: 'wire' },

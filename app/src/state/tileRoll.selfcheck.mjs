@@ -1,0 +1,143 @@
+// tileRoll.selfcheck.mjs — #2927: a double-click on a layout tile re-rolls the seed and that mode's dials, glides, and sticks.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { useStore } from './store.js';
+import {
+  LAYOUT_MODES,
+  PARAM_SPEC,
+  DEFAULT_LAYOUT_PARAMS,
+  withLayoutLaw,
+  isLiveSwarmMode,
+} from '../data/layout-modes.js';
+import { TILE_ROLL, rollTile } from './tileRoll.mjs';
+import { isDoublePress, DOUBLE_PRESS_MS } from '../panels/build/te/doublePress.mjs';
+import { computeGeometrySoA } from '../engine/placement.js';
+import { createLiveResolver } from '../gl/liveResolve.mjs';
+import { mkRng } from '../engine/prng.js';
+
+const S = () => useStore.getState();
+let checks = 0;
+const ok = (m) => {
+  checks++;
+  console.log(`  ok ${m}`);
+};
+const plain = (v) => JSON.parse(JSON.stringify(v));
+
+for (const { id } of LAYOUT_MODES) {
+  const set = TILE_ROLL[id];
+  assert.ok(set && Object.keys(set).length >= 2, `${id} rolls more than its count`);
+  for (const [key, r] of Object.entries(set)) {
+    const spec = PARAM_SPEC[key];
+    assert.ok(spec && r.lo < r.hi && r.lo >= spec.min && r.hi <= spec.max, `${id}.${key} stays inside its dial`);
+  }
+}
+ok('every layout mode has a roll set, inside the range of each dial');
+
+for (const { id } of LAYOUT_MODES) {
+  if (isLiveSwarmMode(id)) continue; // a flock is simulated, not sampled
+  for (const end of [() => 0, () => 0.999999, mkRng(1), mkRng(2), mkRng(3)]) {
+    const p = withLayoutLaw(rollTile(id, DEFAULT_LAYOUT_PARAMS, {}, end));
+    const s = computeGeometrySoA({ ...p, seed: 2927, canvasW: 1000, canvasH: 700 });
+    let on = 0;
+    for (let k = 0; k < s.n; k++) {
+      assert.ok(Number.isFinite(s.x[k] + s.y[k]), `${id}: a place is not a number`);
+      if (s.x[k] >= 0 && s.x[k] <= 1000 && s.y[k] >= 0 && s.y[k] <= 700) on++;
+    }
+    assert.ok(on >= 40, `${id}: only ${on} marks on the stage at ${JSON.stringify(p)}`);
+  }
+}
+ok('no roll lands somewhere empty or broken, at the ends of the ranges and between them');
+
+const before = {
+  seed: S().seed,
+  params: plain(S().layoutParams),
+  pal: S().paletteId,
+  undo: S().historyUndoStack.length,
+};
+S().rerollStubMode('phyllotaxis');
+assert.notEqual(S().seed, before.seed);
+assert.equal(S().layoutParams.mode, 'phyllotaxis');
+const changed = Object.keys(S().layoutParams).filter(
+  (k) => JSON.stringify(S().layoutParams[k]) !== JSON.stringify(before.params[k]),
+);
+const mayChange = new Set([...Object.keys(TILE_ROLL.phyllotaxis), 'mode', 'layoutLaw']);
+assert.ok(changed.includes('phylloDivergence') && changed.every((k) => mayChange.has(k)), `changed: ${changed}`);
+assert.equal(S().paletteId, before.pal);
+assert.equal(S().voiceMix, null);
+assert.equal(S().historyUndoStack.length, before.undo + 1);
+const rolled = plain(S().layoutParams);
+S().rerollStubMode('phyllotaxis');
+assert.notDeepEqual(plain(S().layoutParams), rolled, 'each double-click is another variation');
+S().undo();
+S().undo();
+assert.equal(S().seed, before.seed);
+assert.deepEqual(plain(S().layoutParams), before.params);
+ok('the roll sticks in the scene, touches only that mode, and undoes in one step');
+
+S().loadStubMode('gaussian'); // the first click of the pair opens a MIX toward the mode
+assert.ok(S().voiceMix);
+S().rerollStubMode('gaussian');
+assert.equal(S().voiceMix, null, 'the roll takes the place of the MIX');
+assert.equal(S().layoutParams.mode, 'gaussian');
+S().undo();
+useStore.setState({ lockedParams: { count: true } });
+for (let k = 0; k < 6; k++) S().rerollStubMode('grid');
+assert.equal(S().layoutParams.count, before.params.count, 'a locked dial never moves');
+useStore.setState({ lockedParams: { mode: true } });
+const held = plain(S().layoutParams);
+S().rerollStubMode('brush');
+S().rerollStubMode('no-such-mode');
+assert.deepEqual(plain(S().layoutParams), held, 'a locked mode refuses another tile');
+useStore.setState({ lockedParams: {} });
+ok('a double-click on another tile lands on it, and locks hold');
+
+assert.ok(isDoublePress({ id: 'grid', at: 1000 }, { id: 'grid', at: 1000 + DOUBLE_PRESS_MS }));
+assert.ok(!isDoublePress({ id: 'grid', at: 1000 }, { id: 'grid', at: 1001 + DOUBLE_PRESS_MS }));
+assert.ok(
+  !isDoublePress({ id: 'grid', at: 1000 }, { id: 'ca', at: 1010 }) && !isDoublePress(null, { id: 'grid', at: 5 }),
+);
+const tiles = readFileSync(new URL('../panels/layout/CompositionTiles.jsx', import.meta.url), 'utf8');
+assert.match(tiles, /onDouble=\{\(id\) => \(id === MORE_ID \? setMoreOpen/, 'MORE opens and closes on every press');
+ok('two quick presses on one tile are a double, and MORE is exempt');
+
+// The glide, through the real resolver: no mark jumps on the frame of the roll, and it eases in and out over the MIX time.
+{
+  const r = createLiveResolver({ motionLaw: 1 });
+  const layer = { id: 'a', name: 'A', visible: true, layerBlendMode: 'normal', layerOpacity: 1 };
+  const frame = (f, seed, layoutParams) => {
+    const [e] = r.resolveLayers({
+      ...{ layers: [layer], activeLayerId: 'a', layerSnapshots: {}, seed, layoutParams, caGrid: null },
+      ...{ paletteId: 'hydra', paletteOverrides: null, userPalettes: [], customAssets: [], assetWeightOverrides: {} },
+      ...{ enabledAssets: { geo_circle_01: true }, quality: 'balanced', lockedParams: {}, scaleMul: 1, alphaBoost: 0 },
+      ...{ effectiveScale: [0.2, 0.3], effectiveAlpha: [80, 100], phraseWrapGen: 0, attractor: null },
+      ...{ loopTimeMs: f * (1000 / 60), dtSec: 1 / 60, mixSeconds: 2, beatMs: 500 },
+    });
+    return new Map(e.items.map((it) => [it.key, { x: it.x, y: it.y }]));
+  };
+  const from = {
+    ...plain(DEFAULT_LAYOUT_PARAMS),
+    mode: 'fibonacci',
+    count: 200,
+    density: 100,
+    lifeDrift: 0,
+    layoutLaw: 1,
+  };
+  const to = { ...from, ...rollTile('phyllotaxis', from, { count: true }, mkRng(9)) };
+  let was;
+  for (let f = 0; f < 10; f++) was = frame(f, 5, from);
+  const steps = [];
+  for (let f = 10; f < 140; f++) {
+    const now = frame(f, 6, to);
+    const moves = [...now]
+      .filter(([k]) => was.has(k))
+      .map(([k, p]) => Math.hypot(p.x - was.get(k).x, p.y - was.get(k).y));
+    steps.push(moves.reduce((a, b) => a + b, 0) / Math.max(1, moves.length));
+    was = now;
+  }
+  r.dispose();
+  const peak = Math.max(...steps);
+  assert.ok(peak > 0.5, 'the marks travel');
+  assert.ok(steps[0] < peak * 0.25 && steps[125] < peak * 0.25, `ease in and out: ${steps[0]}, ${peak}, ${steps[125]}`);
+}
+ok('the marks glide to the new picture, easing in and out');
+console.log(`tileRoll.selfcheck: ${checks} checks passed`);

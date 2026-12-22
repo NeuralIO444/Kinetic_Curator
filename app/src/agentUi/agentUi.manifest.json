@@ -290,6 +290,7 @@
       "shelf.notice-dismiss",
       "build.layout-mode",
       "build.layout-more",
+      "build.layout-reroll",
       "build.count",
       "build.scale",
       "build.rotate",
@@ -535,7 +536,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 106
+        "controls": 107
       },
       {
         "id": "play",
@@ -1705,6 +1706,20 @@
         "reads": [
           "layoutParams.mode"
         ],
+        "source": "panels/layout/CompositionTiles.jsx"
+      },
+      {
+        "id": "build.layout-reroll",
+        "panel": "build",
+        "label": "Layout tile, double-click",
+        "kind": "dialog",
+        "does": "Re-rolls a layout mode: a new seed and new values for that mode’s own dials. The marks glide to the new picture.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "seed"
+        ],
+        "note": "Value is any layout mode id. Works on the tiles and on the MORE ▸ modes; the MORE ▸ tile itself is exempt.",
         "source": "panels/layout/CompositionTiles.jsx"
       },
       {
@@ -5722,6 +5737,19 @@
         "properties": {
           "layoutParams.mode": {
             "description": "the live value at layoutParams.mode"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.layout-reroll",
+      "source": "panels/layout/CompositionTiles.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "seed": {
+            "description": "the live value at seed"
           }
         }
       }
@@ -13836,6 +13864,76 @@
         "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
       ],
       "stress": "walk"
+    },
+    {
+      "id": "build.layout-reroll",
+      "panel": "build",
+      "kind": "dialog",
+      "description": "Re-rolls a layout mode: a new seed and new values for that mode’s own dials. The marks glide to the new picture.",
+      "source": "panels/layout/CompositionTiles.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "MODE_REROLL",
+        "payload": {
+          "id": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk",
+      "walk": [
+        "grid",
+        "phyllotaxis"
+      ],
+      "note": "Value is any layout mode id. Works on the tiles and on the MORE ▸ modes; the MORE ▸ tile itself is exempt."
     },
     {
       "id": "build.count",

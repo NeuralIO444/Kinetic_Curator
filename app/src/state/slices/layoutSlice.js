@@ -85,6 +85,7 @@ import {
 } from '../rollPool.mjs'; // #1767: the full-library deal; #1944: kits
 import { kitsById } from '../../data/kits.js';
 import { seasonDealLean } from '../../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750): the content lean
+import { rollTile } from '../tileRoll.mjs'; // #2927: a double-click on a layout tile
 import { lookPass, voicePass, curatorPass, ACCUM_KEYS } from '../kineticSweep.mjs'; // #1772: look → voice → curator
 import { shownHeat } from '../../panels/layout/kineticHeat.mjs'; // #2452: the run's standing heat, published by the KINETIC button (the davisSlice keep-bands read the same holder)
 import { scopeDecks, sanitizeScope, CURATED_SETS, SCOPE_CYCLE } from '../kineticScope.mjs'; // #1772: the START pill is the ceiling
@@ -133,6 +134,9 @@ const editableOverrides = (ov) => {
   const { weights, ...rest } = ov; // eslint-disable-line no-unused-vars
   return rest;
 };
+
+/** A new master seed from a press. The press is the only random part: the seed it lands is stored, so a replay is exact. */
+const freshSeed = (seed) => (seed ^ ((Math.random() * 0xffffffff) | 0)) >>> 0;
 
 /** One honest die for #942's naive roll — every result lands in serialized state. */
 const die = (n) => (Math.random() * n) | 0;
@@ -1146,7 +1150,7 @@ export const createLayoutSlice = (set) => ({
   bumpSeed: () =>
     set((state) => ({
       ...pushToUndo(state, true),
-      seed: (state.seed ^ ((Math.random() * 0xffffffff) | 0)) >>> 0,
+      seed: freshSeed(state.seed),
     })),
   /**
    * Re-roll one sub-seed stream (#305): the named stream gets a fresh random
@@ -1492,6 +1496,31 @@ export const createLayoutSlice = (set) => ({
       // Pressing the standing mode does nothing, unless the scene was made under an older layout law (#2924).
       if (merged.mode === state.layoutParams.mode && merged.layoutLaw === state.layoutParams.layoutLaw) return {};
       return openParamsMix(state, merged, { name: stub.name });
+    }),
+
+  /**
+   * #2927 — a double-click on a layout tile: a new seed and new values for that mode's own dials (tileRoll.mjs), in one undo step.
+   * It lands at once, and the picture glides there: the seed is part of the resolver's morph signature (#471), so every mark
+   * travels to its new place over the MIX time (2 s unless the player set it). The first click of the pair may have opened a MIX
+   * toward this mode; the roll takes its place, and the glide starts from what is on screen.
+   */
+  rerollStubMode: (id) =>
+    set((state) => {
+      const known = STUB_VOICES.some((v) => v.id === id) || LAYOUT_MODES.some((m) => m.id === id);
+      if (!known || (state.lockedParams.mode && id !== state.layoutParams.mode)) return {};
+      const seed = freshSeed(state.seed);
+      const rolled = withLayoutLaw(
+        rollTile(id, state.layoutParams, state.lockedParams, mkRng(seed)),
+        state.lockedParams,
+      );
+      return {
+        ...pushToUndo(state, true),
+        seed,
+        layoutParams: validateLayoutParams(rolled).params,
+        ...(id === 'ca' ? { caGrid: createGrid(40, 28, seed) } : null),
+        voiceMix: null,
+        activeVoiceId: null,
+      };
     }),
 
   /** Motion axis (#555): a `behave` chip plus motion numbers, on the MIX road. Never touches layout, assets or palette. */
