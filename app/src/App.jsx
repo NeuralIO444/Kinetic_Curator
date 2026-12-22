@@ -1,3 +1,4 @@
+import { gaitInputStamp } from './engine/gaitAssign.js'; // #2827
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KERNEL_VERSION } from './engine/kernel/version.js';
 import { AppProvider } from './state/AppContext.jsx';
@@ -424,7 +425,10 @@ function AppInner() {
       getParams: () => {
         const st = useStore.getState();
         // a voice crossfade writes these controls itself: he waits until it is over
-        return st.voiceMix ? null : { params: st.layoutParams, locked: st.lockedParams };
+        if (st.voiceMix) return null;
+        // FEEL shows on a construct that wears a moving gait and nowhere else, so he leaves it alone until one stands (#2827)
+        const feels = st.constructLead === true && gaitInputStamp(st.gaitAssignments) !== null;
+        return { params: st.layoutParams, locked: feels ? st.lockedParams : { ...st.lockedParams, feel: true } };
       },
       setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true, keepVoice: true }),
       getEntries: (context, turn) => ensureArchiveRetriever().entriesForRoom('davis', context, STAGE_TAGS, turn),

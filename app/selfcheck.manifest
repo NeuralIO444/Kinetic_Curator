@@ -599,6 +599,7 @@ node src/engine/dishRig.selfcheck.mjs
 node src/engine/skeleton.selfcheck.mjs
 node src/engine/wingWarp.selfcheck.mjs
 node src/engine/featherFan.selfcheck.mjs
+node src/engine/feel.selfcheck.mjs
 node src/engine/creaturePose.selfcheck.mjs
 node src/engine/robot.selfcheck.mjs
 node src/engine/lsystem.selfcheck.mjs

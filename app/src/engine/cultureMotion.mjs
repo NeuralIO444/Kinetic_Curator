@@ -43,6 +43,7 @@ import { registerMotionSource, getMotionSource, POSE_IDENTITY } from './motionCo
 import { registerCostTier } from './kernel/costRegistry.mjs';
 import { hashU01 } from './kernel/rng.js';
 import { cultureSoilSample } from './cultureSoil.mjs';
+import { strokeEnvelope } from './feel.mjs'; // #2827: the shared feel layer
 import { CULTURE_SWARM_WORLD_W, CULTURE_SWARM_WORLD_H, CULTURE_SWARM_PARAMS } from './cultureSwarm.mjs';
 
 /** Sensory range, in body-lengths (the phasing defaults table: 3, per-drive multipliers allowed). */
@@ -346,9 +347,11 @@ export function cultureStrokePhase(c) {
  * sine bump raised to the slowInOut exponent (an eased start and an eased stop). Pure.
  */
 export function cultureStrokeEnvelope(p, seasoning) {
-  const w = CULTURE_ANTICIPATION_WINDOW;
-  if (p < w) return -seasoning.anticipation * seasoning.exaggeration * Math.sin((Math.PI * p) / w);
-  return Math.pow(Math.sin((Math.PI * (p - w)) / (1 - w)), seasoning.slowInOut);
+  return strokeEnvelope(p, {
+    anticipation: seasoning.anticipation * seasoning.exaggeration,
+    slowInOut: seasoning.slowInOut,
+    window: CULTURE_ANTICIPATION_WINDOW,
+  });
 }
 
 /**

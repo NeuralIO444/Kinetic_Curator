@@ -20,6 +20,8 @@
 import { evaluateGait, gaitBeatTime, GAIT_DEFAULT_BPM } from './gait.js';
 import { evaluateKineme } from './kineme.js';
 import { gaitsOfStamp } from './gaitAssign.js';
+import { gaitFeel } from './feel.mjs'; // #2827: the 12 principles on the gait
+import { CANON_GAITS } from '../data/canon/gaits.js';
 
 /** Driver id → the kineme ctx amount key. */
 const AMOUNT_KEY = Object.freeze({
@@ -55,7 +57,8 @@ function treeOfPieces(pieces) {
  * @param marks    [{ assetId, x, y, rotation, scale }] — pieceMark of each piece, in piece order
  * @param pieces   expandConstructPieces(...).pieces (ids, parents, depths)
  * @param gait     a sanitized gait
- * @param o        { beatTime, bpm, wearerSeed, seed, slot, canvasW, canvasH }
+ * @param o        { beatTime, bpm, wearerSeed, seed, slot, canvasW, canvasH, feel?, style? } — feel (#2827): absent or 0 =
+ *                 the gait alone, the very same marks
  */
 export function poseConstruct(marks, pieces, gait, o) {
   const n = Array.isArray(marks) ? marks.length : 0;
@@ -118,7 +121,60 @@ export function poseConstruct(marks, pieces, gait, o) {
     }
     out[k] = { ...marks[k], x: S[k] * cx + TX[k], y: S[k] * cy + TY[k], scale: marks[k].scale * S[k] };
   }
-  return out;
+  return o.feel > 0 ? wearFeel(out, tree, gait, o) : out;
+}
+
+const topAmount = (gait) => {
+  let top = 0;
+  for (const r of Object.values((gait && gait.roles) || {}))
+    for (const d of r.drivers || []) top = Math.max(top, d.amount);
+  return top;
+};
+
+/**
+ * #2827 — the feel layer over a posed construct: the bar's accent (engine/feel.mjs), handed down the tree the way the gait
+ * is. A piece swings about its parent's centre and carries its own children; its stretch is its own. The accent counts the
+ * show's beat, not the wearer's phase, so every construct lands on the downbeat together, and a tip a cascade later.
+ */
+function wearFeel(posed, tree, gait, o) {
+  const full = topAmount(CANON_GAITS[o.style]?.performing);
+  if (!(full > 0)) return posed;
+  const level = Math.min(1, topAmount(gait) / full);
+  const cascade = Number.isFinite(gait.cascade) ? gait.cascade : 0;
+  const ride = []; // each node's turn: p → rot(p, deg) + t
+  return posed.map((m, k) => {
+    const { parent, depth } = tree.nodes[k];
+    const up = parent >= 0 && parent < k ? ride[parent] : { deg: 0, tx: 0, ty: 0 };
+    const f = gaitFeel(o.beatTime - depth * cascade, {
+      style: o.style,
+      feel: o.feel,
+      level,
+      side: ((o.wearerSeed >>> 0) + k) & 1 ? 1 : -1,
+      depth01: tree.maxDepth ? depth / tree.maxDepth : 0,
+    });
+    const pivot = parent >= 0 && parent < k ? posed[parent] : m;
+    const own = f ? f.rot : 0;
+    // where the pivot goes with the parent's turn, then this piece about it
+    const at = turn(pivot.x, pivot.y, up.deg);
+    const deg = up.deg + own;
+    const back = turn(pivot.x, pivot.y, deg);
+    ride[k] = { deg, tx: at.x + up.tx - back.x, ty: at.y + up.ty - back.y };
+    if (!f && deg === 0) return m;
+    const p = turn(m.x, m.y, deg);
+    return {
+      ...m,
+      x: p.x + ride[k].tx,
+      y: p.y + ride[k].ty,
+      rotation: (m.rotation || 0) + deg,
+      ...(f ? { scale: m.scale * f.sx, scaleY: m.scale * f.sy } : {}),
+    };
+  });
+}
+function turn(x, y, deg) {
+  const a = (deg * Math.PI) / 180;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return { x: x * c - y * s, y: x * s + y * c };
 }
 
 /**
@@ -141,7 +197,10 @@ export function gaitStageOptions(stamp, frame = {}) {
  * target → { gait, bpm }, a cross-fade mid-swap or the stamped record itself). Each wearer's beat counts at its own
  * tempo, so a wearer easing to still after the stamp is gone keeps the beat it was moving on.
  */
-export function gaitStageOptionsFor(worn, { driverSec = 0, beatPos = null, seed = 0, canvasW = 0, canvasH = 0 } = {}) {
+export function gaitStageOptionsFor(
+  worn,
+  { driverSec = 0, beatPos = null, seed = 0, canvasW = 0, canvasH = 0, feel = 0 } = {},
+) {
   if (!(worn instanceof Map) || !worn.size) return null;
   return {
     moving: (item) => !!item && worn.has(item.assetId),
@@ -159,6 +218,8 @@ export function gaitStageOptionsFor(worn, { driverSec = 0, beatPos = null, seed 
         slot,
         canvasW,
         canvasH,
+        feel, // #2827
+        style: w.style ?? w.gait.canon,
       });
     },
   };

@@ -195,6 +195,7 @@ export function createGaitBlend() {
           out.set(target, {
             gait: mixGaits(f.from, f.to ? canonGaitById(f.to) : null, easeOf(GAIT_EASE, u)),
             bpm: f.bpm,
+            style: (f.to ? canonGaitById(f.to)?.canon : f.from?.canon) ?? null, // #2827: a mix has no name of its own
           });
           continue;
         }

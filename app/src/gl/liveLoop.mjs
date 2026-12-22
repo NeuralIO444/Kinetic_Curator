@@ -34,6 +34,7 @@ import { getCastSteps, setCastBase } from '../curator/castTasteLive.js'; // Cast
 import { REBUILD_SOURCE } from '../engine/rebuildSource.js'; // Rebuild B4 (#2633) — the rebuilt marks' piece tiles for the atlas
 import { beastDocFields } from '../engine/beastSettings.mjs';
 import { createLiveRenderer, accumFeedSelection } from './renderer.mjs';
+import { feelNow } from '../engine/feel.mjs'; // #2827
 import { gaitInputStamp } from '../engine/gaitAssign.js'; // #2329: the gaits the constructs wear, stamped on the input
 import { halfLifeToKeep } from '../components/taper.js'; // #274: fade stored as half-life frames
 import {
@@ -1451,7 +1452,10 @@ export function createLiveLoop(
       // #2329 (gait M3) — the moving gaits the constructs wear, with the tempo: stamped only while pieces may deal and
       // some gait moves, so a frame without it carries the older input shape. A take replays the stamp; nothing re-picks.
       ...(s.constructLead === true && !s.constructCollapse && gaitStampOf(s.gaitAssignments, s.beatBpm)
-        ? { gaits: gaitStampOf(s.gaitAssignments, s.beatBpm) }
+        ? {
+            gaits: gaitStampOf(s.gaitAssignments, s.beatBpm),
+            gaitFeel: feelNow(layoutParams.feel, stageClear), // #2827: the FEEL dial, halved while LOIS's cut stands
+          }
         : {}),
       assetAttach: s.assetAttach, // #1355: the artist's attach points (where the wings join)
       scaleMul,

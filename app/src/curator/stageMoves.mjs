@@ -37,6 +37,18 @@ export const STAGE_CONTROLS = Object.freeze(
       tags: ['motion', 'marks', 'beat'],
     },
     {
+      // #2827: he pushes the feel past the style's own (100%) and back, never under it: pulling it down is LOIS's
+      key: 'feel',
+      top: 2,
+      label: 'feel',
+      notch: 0.5,
+      min: 1,
+      max: 2,
+      rest: 1,
+      step: 0.01,
+      tags: ['motion', 'beat'],
+    },
+    {
       key: 'hueRotate',
       top: 360,
       label: 'hue',
@@ -50,6 +62,12 @@ export const STAGE_CONTROLS = Object.freeze(
   ].map((c) => Object.freeze({ ...c, tags: Object.freeze(c.tags) })),
 );
 const BY_KEY = new Map(STAGE_CONTROLS.map((c) => [c.key, c]));
+/** The stage's parameters with every absent control at its rest (FEEL has no key until someone moves it). */
+export const withRests = (params) => {
+  const out = { ...params };
+  for (const c of STAGE_CONTROLS) if (c.rest !== undefined && !Number.isFinite(out[c.key])) out[c.key] = c.rest;
+  return out;
+};
 export const stageControl = (key) => BY_KEY.get(key) ?? null;
 /** The library systems he has a control for. */
 export const STAGE_TAGS = Object.freeze([...new Set(STAGE_CONTROLS.flatMap((c) => c.tags))].sort());
