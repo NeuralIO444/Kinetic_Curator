@@ -5,6 +5,7 @@
  * chain, and reads the result back as float. No private shader copy: what is tested is what ships.
  */
 import { createBridge } from '../bridge/bridge.mjs';
+import { registerBuiltinEffects } from '../bridge/builtinEffects.mjs';
 import { registerFxShaders } from '../effects/fxShaders.mjs';
 
 export const SIZE = 128;
@@ -17,6 +18,7 @@ export function start() {
   if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('EXT_color_buffer_float missing');
   gl.getExtension('OES_texture_float_linear');
   const bridge = createBridge(gl, canvas, { width: SIZE, height: SIZE, dpr: 1 });
+  registerBuiltinEffects(bridge);
   registerFxShaders(bridge, gl);
   const L = bridge.layer('bloomtest');
 
