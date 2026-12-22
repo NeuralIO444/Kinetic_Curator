@@ -151,7 +151,7 @@ ok('E laws: 0–2 are untouched by taps and glides; 3 with no tempo input is 2',
 });
 
 ok('F stamps: law 3 is known, not live, not stampable', () => {
-  assert.equal(CLOCK_LAW_VERSION, 3);
+  assert.ok(CLOCK_LAW_VERSION >= 3); // later laws (BC6 #2818) stack above
   assert.equal(TEMPO_LAW, 3);
   assert.equal(LIVE_CLOCK_LAW, 2, 'live when the loop feeds it');
   assert.throws(() => clockLawStamp(3), /not a stampable clock law/);

@@ -10,9 +10,11 @@
 /** The newest clock law this build knows. 0 = today's clocks (BC1); 1 = the beat-reading movers (BC2); 2 = v1 with
  *  the kineme library periods snapped to note values (BC3 #2815); 3 = v2 with tempo authority (BC4 #2816): a tap
  *  bends the beat into phase over one beat and the QUEEN's tempo glides (gl/tempoAuthority.mjs). v3 is KNOWN but, as
- *  v1 was in BC2a, not LIVE and not STAMPABLE until the loop feeds it. */
-export const CLOCK_LAW_VERSION = 3;
-export const CLOCK_LAW_VERSIONS = Object.freeze([0, 1, 2, 3]);
+ *  v1 was in BC2a, not LIVE and not STAMPABLE until the loop feeds it. The CULTURE_LOOP_LAW = BC6 #2818: the CULTURE
+ *  dish is fed the loop clock and its inputs ride the resolver input (engine/cultureClock.mjs). Also dark. */
+export const CULTURE_LOOP_LAW = 5; // PROVISIONAL (BC6): renumber in landing order; this constant is the only place
+export const CLOCK_LAW_VERSION = CULTURE_LOOP_LAW;
+export const CLOCK_LAW_VERSIONS = Object.freeze(Array.from({ length: CLOCK_LAW_VERSION + 1 }, (_, v) => v));
 /** The law the stage runs: 2 since BC3 (#2815). v0 and v1 stay frozen reference paths for their takes (C6). */
 export const LIVE_CLOCK_LAW = 2;
 /** The first law whose kineme periods are note values. */
