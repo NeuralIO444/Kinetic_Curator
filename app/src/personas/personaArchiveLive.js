@@ -67,6 +67,9 @@ function safeGet(storage, key) {
   }
 }
 
+/** Four decimals keep the ranking and cut a stored vector to about a third: it shares localStorage with the artist's work. */
+const short = (vector) => vector.map((v) => Math.round(v * 1e4) / 1e4);
+
 /**
  * The retriever. Injected seams mirror the embed driver's: fetchImpl (the visitor's Ollama),
  * getRecord (the embed slot's measured record — the live default reads the embed driver's view),
@@ -82,7 +85,8 @@ export function createArchiveRetriever({
   files = null,
 } = {}) {
   const corpus = buildArchiveCorpus(files ?? bundledArchiveFiles(), personaIds());
-  const chunks = corpus.chunks.map((c) => ({ ...c }));
+  // Only tagged entries are ever read to a model, by meaning or by tag: they are the ones checked to carry no real name.
+  const chunks = corpus.chunks.filter((c) => c.tags.length).map((c) => ({ ...c }));
   let indexedModel = null;
   let indexing = null;
 
@@ -142,9 +146,9 @@ export function createArchiveRetriever({
           );
           if (!vectors) break;
           batch.forEach((m, j) => {
-            m.chunk.vector = vectors[j];
+            m.chunk.vector = short(vectors[j]);
             if (m.key) {
-              cachePut(cache, m.key, { vector: vectors[j], dims: vectors[j].length, text: chunkEmbedText(m.chunk), at: Date.now() });
+              cachePut(cache, m.key, { vector: m.chunk.vector, dims: m.chunk.vector.length, text: chunkEmbedText(m.chunk), at: Date.now() });
               dirty = true;
             }
           });
@@ -191,7 +195,7 @@ export function createArchiveRetriever({
       if (!queryVector) {
         const vectors = await embedBatch(rec, [queryText]);
         if (!vectors) return [];
-        queryVector = vectors[0];
+        queryVector = short(vectors[0]);
         if (key) {
           cachePut(cache, key, { vector: queryVector, dims: queryVector.length, text: queryText, at: Date.now() });
           saveCache(cache);

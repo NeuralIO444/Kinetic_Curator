@@ -23,5 +23,8 @@ Step 2 of the persona plan Matt approved on 2026-12-22. No issue.
   behind `typeof import.meta.glob === 'function'`; Vite rewrites the call but not that test, so it was always false in the
   browser (dev and production build). Node checks read the files from disk, so none of them saw it. The guard is gone and
   check I1 keeps it out.
+  With the library really loading, two more things matter. The embeddings path could read out untagged entries, some of which
+  hold real names; now it too reads only tagged, name-checked ones. And stored vectors are rounded to four decimals, so they
+  take about a third of the space they would in localStorage.
 
-Checks: `personaArchive.selfcheck` 23, `personaVoices.selfcheck` 6.
+Checks: `personaArchive.selfcheck` 24, `personaVoices.selfcheck` 6.
