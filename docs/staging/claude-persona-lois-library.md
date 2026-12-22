@@ -1,7 +1,7 @@
 # LOIS's library
 
-Step 6 of the persona plan Matt approved on 2026-12-22, first half (his cuts are the second). No issue. Waits for Matt to
-read it, as DAVIS's library does.
+Step 6 of the persona plan Matt approved on 2026-12-22, first half (his cuts are the second). No issue. Matt approved it
+on 2026-12-22.
 
 - **Read these:** `app/src/personas/archive/lois/works.md` (what he made), `methods.md` (how he works, each as a cut or a
   repair KC-1 can make) and `taste.md` (what he loves and avoids, tied to the numbers he ranks by). 37 new entries, about
