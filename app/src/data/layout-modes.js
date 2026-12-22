@@ -96,7 +96,7 @@ export function symmetryParts(symmetry) {
 /** #167 — onContact response per overlapping pair. */
 export const CONTACT_MODES = ['none', 'bounce', 'swap', 'stick', 'die', 'breed'];
 
-export const PALETTE_SHIFTS = ['auto', 'band', 'zone', 'split'];
+export const PALETTE_SHIFTS = ['auto', 'band', 'zone', 'split', 'colorfield'];
 
 export const BLEND_MODES = ['normal', 'screen', 'multiply', 'overlay', 'difference', 'plus-lighter', 'soft-light'];
 
