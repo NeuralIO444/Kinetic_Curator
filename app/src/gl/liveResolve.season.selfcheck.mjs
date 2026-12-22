@@ -322,7 +322,9 @@ await ok('8 the fenced files read the season at the granted sites and nowhere el
       .split('\n')
       .filter((l) => /season/i.test(l)).length;
   assert.equal(lines('./liveLoop.mjs'), 2);
-  assert.equal(lines('./liveResolve.mjs'), 10); // TL8.2 (#2756): the swarm's count and the marks read the composed leans
+  // TL8.2 (#2756): the swarm's count and the marks read the composed leans; GARDEN GD7 (#2843): the judge reads the
+  // season's phase (its import comment and its frame call, two lines)
+  assert.equal(lines('./liveResolve.mjs'), 12);
   assert.equal(lines('../engine/particles.js'), 0);
 });
 await ok('9 check 3 under full stillness: the leans add, the cool half thins nothing, and still nothing steps', () => {

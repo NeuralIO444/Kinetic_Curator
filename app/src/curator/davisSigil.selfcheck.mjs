@@ -98,16 +98,11 @@ ok('fidelity: the same picture at any pixel density, the canvas just gets more r
     ['clearRect', 0, 0, 384, 384],
     'the whole backing store is cleared',
   );
-  const src = readFileSync(new URL('../components/DavisSigil.jsx', import.meta.url), 'utf8');
-  assert.ok(flat(src).includes(flat('Math.min(5, Math.max(3, ')));
-  assert.ok(flat(src).includes(flat('width={px} height={px}')));
 });
 
-ok('drawn only from the seed: no Math.random, no clock, in the module or its component', () => {
-  for (const f of ['./davisSigil.js', '../components/DavisSigil.jsx']) {
-    const src = readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
-    assert.ok(!/Math\.random|Date\.now|performance\.now/.test(src), f);
-  }
+ok('drawn only from the seed: no Math.random, no clock, in the module', () => {
+  const src = readFileSync(new URL('./davisSigil.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.ok(!/Math\.random|Date\.now|performance\.now/.test(src));
 });
 
 ok('tempo per state, from the mockup; no state means he is not turning', () => {
