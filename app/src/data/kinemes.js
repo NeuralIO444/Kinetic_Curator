@@ -10,6 +10,7 @@
 // still dial face) is Build C: cell kinemes, not this module's kinds.
 //
 // Browser-safe, pure.
+import { MOTION_SEC_PER_BEAT, usesNotePeriods } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
 
 /** Shader kind ids (QUAD_VS switches on these). 0 is reserved for "none". */
 export const KINEME_KINDS = Object.freeze({
@@ -61,6 +62,39 @@ export const KINEMES = Object.freeze(
     { id: 'assemble', kind: 'assemble', period: 1.6, amp: 0.3, regionOnly: true },
   ].map(Object.freeze),
 );
+
+/**
+ * Beat clock BC3 (#2815, spec C2) — each library period as a NOTE VALUE in beats (¼ ½ 1 2 4 8), the nearest to the
+ * old period at 120 BPM by RATIO (log space). Clock law 2 plays these; KINEMES above keeps the law 0 / 1 periods, so
+ * their takes replay as recorded (C6).
+ */
+export const NOTE_VALUES = Object.freeze([0.25, 0.5, 1, 2, 4, 8]);
+export const KINEME_NOTE_BEATS = Object.freeze({
+  spin: 8,
+  rock: 4,
+  pulse: 4,
+  blink: 2,
+  bob: 8,
+  bend: 8,
+  scatter: 8,
+  orbit: 8,
+  assemble: 4,
+});
+/** The library under clock law 2: the same records, periods in kineme seconds = beats × MOTION_SEC_PER_BEAT. */
+export const NOTE_KINEMES = Object.freeze(
+  KINEMES.map((k) => Object.freeze({ ...k, period: KINEME_NOTE_BEATS[k.id] * MOTION_SEC_PER_BEAT })),
+);
+const NOTE_BY_ID = new Map(NOTE_KINEMES.map((k) => [k.id, k]));
+/** The library a clock law plays (absent = the live law). */
+export function kinemesForLaw(law) {
+  return usesNotePeriods(law) ? NOTE_KINEMES : KINEMES;
+}
+/** A library record as a clock law plays it; a record that is not the library's (a ROTATE spin) comes back untouched. */
+export function kinemeForLaw(kineme, law) {
+  if (!kineme || !usesNotePeriods(law)) return kineme;
+  const note = NOTE_BY_ID.get(kineme.id);
+  return note && note.kind === kineme.kind ? note : kineme;
+}
 
 /**
  * #2116 — the scatter cycle, shared by the shader (QUAD_VS, literal copies), the CPU reference and the selfchecks.

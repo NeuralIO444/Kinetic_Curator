@@ -125,7 +125,7 @@ assert.ok(!('layoutLaw' in DEFAULT_LAYOUT_PARAMS) && !('layoutLaw' in normalizeL
 assert.ok(!('layoutLaw' in normalizeLayoutParams({ mode: 'dla', layoutLaw: 0 })), 'law 0 is the absent key');
 assert.equal(normalizeLayoutParams({ mode: 'dla', layoutLaw: 1 }).layoutLaw, 1);
 assert.equal(withLayoutLaw({ mode: 'eden' }).layoutLaw, 1);
-assert.ok(!('layoutLaw' in withLayoutLaw({ mode: 'grid', layoutLaw: 1 })), 'a mode with no law 1 carries no stamp');
+assert.ok(!('layoutLaw' in withLayoutLaw({ mode: 'random', layoutLaw: 1 })), 'a mode with no law 1 carries no stamp');
 assert.deepEqual(withLayoutLaw({ mode: 'dla' }, { mode: true }), { mode: 'dla' }, 'a locked mode keeps its law');
 ok('old params keep law 0; a press or a deal stamps law 1');
 

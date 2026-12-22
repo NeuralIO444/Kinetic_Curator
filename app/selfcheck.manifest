@@ -68,6 +68,11 @@ node src/engine/kernel/sample/registry.selfcheck.mjs
 node src/engine/kernel/sample/registry.tiers.selfcheck.mjs
 node src/engine/kernel/sample/growth.selfcheck.mjs
 node src/engine/kernel/sample/growthSpread.selfcheck.mjs
+node src/engine/kernel/sample/shapesLaw1.selfcheck.mjs
+node src/engine/kernel/sample/structuredLaw1.selfcheck.mjs
+node src/engine/kernel/sample/scatterLaw1.selfcheck.mjs
+node src/engine/kernel/sample/textureLaw1.selfcheck.mjs
+node src/engine/kernel/sample/stageLaw1.selfcheck.mjs
 node src/engine/kernel/sample/voronoiCells.selfcheck.mjs
 node src/engine/kernel/sample/growth.nullaudio.selfcheck.mjs
 node src/engine/kernel/sample/poisson.selfcheck.mjs
@@ -271,6 +276,8 @@ node src/engine/cultureCitizens.selfcheck.mjs
 node src/engine/cultureMoth.selfcheck.mjs
 node src/engine/cultureGait.selfcheck.mjs
 node src/hooks/useCultureWorld.selfcheck.mjs
+node src/engine/cultureClock.selfcheck.mjs
+node src/engine/swarmClock.selfcheck.mjs
 node src/engine/cultureBeast.selfcheck.mjs
 node src/engine/cultureBeastTrail.selfcheck.mjs
 node src/engine/cultureBeastRecord.selfcheck.mjs
@@ -411,6 +418,9 @@ node src/engine/gardenShed.selfcheck.mjs
 node src/gl/clockLawV1.selfcheck.mjs
 node src/gl/clockLawShared.selfcheck.mjs
 node src/gl/clockLawLive.selfcheck.mjs
+node src/gl/tempoAuthority.selfcheck.mjs
+node src/gl/kinemePhase.selfcheck.mjs
+node src/data/kinemeNotePeriods.selfcheck.mjs
 node src/gl/takeManifest.selfcheck.mjs
 node src/gl/replayGate.selfcheck.mjs
 node src/gl/creatureGate.selfcheck.mjs
@@ -659,6 +669,7 @@ node src/data/feels.selfcheck.mjs
 node src/data/evolveProgress.selfcheck.mjs
 node src/gl/gateWeave.selfcheck.mjs
 node src/state/stubMix.selfcheck.mjs
+node src/state/tileRoll.selfcheck.mjs
 node src/state/layoutPress.selfcheck.mjs
 node src/state/pendingMark.selfcheck.mjs
 node src/state/shapeMix.selfcheck.mjs

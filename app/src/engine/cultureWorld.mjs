@@ -1294,14 +1294,14 @@ export function cultureSwarmContactPairs(world) {
 
 /**
  * Feed the world accumulated frame time (seconds). Runs whole fixed steps only and
- * carries the remainder. Returns how many steps ran. A non-finite or non-positive
+ * carries the remainder. `maxSteps` bounds this call (BC6 #2818: the loop-clock feed hands in 4). Returns how many steps ran. A non-finite or non-positive
  * feed is a no-op: the live shell's clock can stutter, the sim's law cannot.
  */
-export function advanceCultureWorld(world, dtS) {
+export function advanceCultureWorld(world, dtS, maxSteps = CULTURE_MAX_STEPS_PER_ADVANCE) {
   if (!world || !Number.isFinite(dtS) || dtS <= 0) return 0;
   world.accS += dtS;
   let ran = 0;
-  while (world.accS >= CULTURE_STEP_S && ran < CULTURE_MAX_STEPS_PER_ADVANCE) {
+  while (world.accS >= CULTURE_STEP_S && ran < maxSteps) {
     world.accS -= CULTURE_STEP_S;
     stepCultureWorld(world);
     ran += 1;

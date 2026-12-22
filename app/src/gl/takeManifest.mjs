@@ -79,7 +79,7 @@ import {
 } from '../engine/kernel/simBackends.js';
 import { HOUSE_WORLD } from '../data/world.js';
 import { MOTION_LAW_VERSION } from '../engine/motionLaw.mjs';
-import { CLOCK_LAW_VERSION } from '../engine/clockLaw.mjs'; // Beat clock BC2c (#2814)
+import { LIVE_CLOCK_LAW } from '../engine/clockLaw.mjs'; // Beat clock BC2c (#2814)
 import { GARDEN_LAW_VERSION } from '../engine/garden.js'; // GARDEN GD1 (#2837)
 import { DRAW_LAW_VERSION } from '../engine/drawBands.mjs'; // WEAVE DO0 (#2894)
 import { STRESS_RECORD_VERSION } from '../curator/stressRecord.js';
@@ -273,7 +273,7 @@ const FIELD_NOTES = {
   garden:
     'the GARDEN law the take played under (GD0 #2836 / GD1 #2837, spec docs/design/garden-spec.md \u00a73) \u2014 an integer from engine/garden.js; absent means off (every take before GD1), and an off take carries no key. Law 1 is the oscillators (GD1); GD2 / GD3 add follow and layout morphs as laws 2 / 3, each keeping the earlier paths. Since GD1 the live law is 1, so every take recorded live carries garden: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed; the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
   clockLaw:
-    'the clock law the take ran under (Beat clock BC1 #2813 / BC2c #2814, spec docs/design/beat-clock-spec.md C6: old takes replay as recorded) — an integer from engine/clockLaw.mjs; absent means law v0, today\u2019s clocks (the anchored kinemeRate clock and the resolver\u2019s driver clock), and a v0 take carries no key. Since BC2c the live law is v1 (every mover counts the frame clock\u2019s motionBeats), so every take recorded live carries clockLaw: 1; each recorded frame carries its own frame-clock record, and playback lays the stamp over the loop\u2019s view so the contract side counts the take\u2019s clocks too. Checked fail-closed; the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
+    'the clock law the take ran under (Beat clock BC1 #2813 / BC2c #2814, spec docs/design/beat-clock-spec.md C6: old takes replay as recorded) — an integer from engine/clockLaw.mjs; absent means law v0, today\u2019s clocks (the anchored kinemeRate clock and the resolver\u2019s driver clock), and a v0 take carries no key. Since BC2c every mover counts the frame clock\u2019s motionBeats (v1); BC3 (#2815) is v2, v1 with the kineme library periods snapped to note values; BC4 (#2816) is v3, v2 with tempo authority (a tap bends the beat into phase, the QUEEN\u2019s tempo glides), BC6 (#2818) is v4, v3 with the CULTURE dish fed from the loop clock through the recorded input, BC7 (#2819) is v5, v4 with the GPU kineme phases worked out in double (a stage that runs for days does not stutter), BC5 (#2817) is v6, v5 with the live swarm on a fixed step (the same motion at every frame rate), so every take recorded live carries clockLaw: 6 (a v1 take keeps the old periods); each recorded frame carries its own frame-clock record, and playback lays the stamp over the loop\u2019s view so the contract side counts the take\u2019s clocks too. Checked fail-closed; the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
   motionLaw:
     'the motion law the take ran under (teamLab TL1.1 #2732, R9: old takes replay as recorded) — an integer law version from engine/motionLaw.mjs; absent means law v0, and a v0 take carries no key. Since TL1.2 (#2733) the live law is v1, so every take recorded live carries motionLaw: 1, and verifyPerformance / playback replay each take under its own stamped law. Checked fail-closed (a law this build does not know is refused); the frame hash never sees the stamp itself. Never a PERFORMANCE_VERSION bump',
 };
@@ -316,7 +316,7 @@ function coreFields() {
     world: HOUSE_WORLD,
     motionLaw: MOTION_LAW_VERSION,
     drawLaw: DRAW_LAW_VERSION, // WEAVE DO0 (#2894)
-    clockLaw: CLOCK_LAW_VERSION, // Beat clock BC2c (#2814)
+    clockLaw: LIVE_CLOCK_LAW, // Beat clock BC2c (#2814); BC4 (#2816): the newest law is known before it is stampable
     garden: GARDEN_LAW_VERSION, // GARDEN GD1 (#2837)
     film: true,
     dither: 'stbn',

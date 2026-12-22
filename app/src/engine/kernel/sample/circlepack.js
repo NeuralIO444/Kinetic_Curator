@@ -27,6 +27,8 @@ import { writeSampleColumns } from './columns.js';
 export const PACK_UNIT_PX = 36;
 /** Size distribution exponent: >1 makes few big anchors and many small fillers. */
 export const PACK_SIZE_EXPONENT = 2.2;
+/** The sizes as [least, spread, exponent] of the SCALE range: a few big anchors, many small fillers. */
+const PACK_SIZES = [0, 1, PACK_SIZE_EXPONENT];
 /** Random tangent/free candidates tried per circle before it shrinks. */
 export const PACK_TRIES = 48;
 /** Shrink steps and factor when a circle cannot be placed at its size. */
@@ -48,8 +50,19 @@ export function packDepth(i, tiers) {
  * Build the packing. Returns { x[], y[], r[], u[] } (one entry per index 0..count-1; index 0 is the largest).
  * u may fall below 0 for shrunk fillers (stage C's arithmetic keeps the scale positive, see PACK_MIN_SHRINK).
  */
-export function circlePack({ seed, seedOffsets = null, w, h, count, lo, hi, tiers = 1, unit = PACK_UNIT_PX }) {
-  const key = `${seed >>> 0}|${w}|${h}|${count}|${lo}|${hi}|${tiers}|${unit}|${seedOffsets ? JSON.stringify(seedOffsets) : ''}`;
+export function circlePack({
+  seed,
+  seedOffsets = null,
+  w,
+  h,
+  count,
+  lo,
+  hi,
+  tiers = 1,
+  unit = PACK_UNIT_PX,
+  sizes = PACK_SIZES,
+}) {
+  const key = `${seed >>> 0}|${w}|${h}|${count}|${lo}|${hi}|${tiers}|${unit}|${sizes.join()}|${seedOffsets ? JSON.stringify(seedOffsets) : ''}`;
   const hit = _cache.get(key);
   if (hit) return hit;
   const n = Math.max(0, count | 0);
@@ -88,7 +101,7 @@ export function circlePack({ seed, seedOffsets = null, w, h, count, lo, hi, tier
   const floorU = -(1 - PACK_MIN_SHRINK) * (lo / (span || 1)); // u at which scale = MIN_SHRINK * lo
   for (let k = 0; k < n; k++) {
     // heavy-tailed, rank-ordered: index 0 = hi, the tail approaches lo
-    let u = Math.pow((n - k) / n, PACK_SIZE_EXPONENT);
+    let u = sizes[0] + sizes[1] * Math.pow((n - k) / n, sizes[2]);
     const depth = packDepth(k, tiers);
     let placedAt = false;
     for (let shrink = 0; shrink <= PACK_MAX_SHRINKS && !placedAt; shrink++) {
@@ -163,7 +176,7 @@ export function clearCirclePackCache() {
 }
 
 /** Sampler: (ctx) => { x, y, t }. A lookup into the cached packing; no jitter, no ctx.rng (exact guarantee). */
-export function circlepack(ctx) {
+export function circlepack(ctx, sizes = PACK_SIZES) {
   const { i, count, w, h, seed, seedOffsets, zTiers, packScale, packUnitPx } = ctx;
   const range =
     Array.isArray(packScale) && packScale.length === 2 && packScale.every(Number.isFinite) ? packScale : [0.4, 1.6];
@@ -179,6 +192,7 @@ export function circlepack(ctx) {
     hi,
     tiers: zTiers || 1,
     unit: Number.isFinite(packUnitPx) && packUnitPx > 0 ? packUnitPx : PACK_UNIT_PX,
+    sizes,
   });
   const k = i < set.n ? i : set.n - 1;
   if (k < 0) {

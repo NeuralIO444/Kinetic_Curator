@@ -3,6 +3,7 @@
 // AppContext's dispatch is `(action) => applyAction(action)`.
 import { useStore } from './store.js';
 import * as A from './actions.js';
+import { beatBpmOrder } from '../gl/tempoAuthority.mjs'; // Beat clock BC4 (#2816)
 import { recordGovernorEvent } from '../gl/governorEventLog.mjs';
 
 /** @param action { type, ... }  @param store defaults to the live store (a test may pass its own state object) */
@@ -399,6 +400,10 @@ export function applyAction(action, store = useStore.getState()) {
       return store.setVoiceMixT(action.t);
     case A.LOAD_STUB_MODE:
       return store.loadStubMode(action.id);
+    case A.REROLL_STUB_MODE:
+      return store.rerollStubMode(action.id);
+    case A.VARY_LAYOUT:
+      return store.varyLayout();
     case A.LOAD_MOTION:
       return store.loadMotion(action.id);
     case A.LOAD_SHAPE_SET:
@@ -431,8 +436,13 @@ export function applyAction(action, store = useStore.getState()) {
       return store.setLight(action.patch);
     case A.CLEAR_ASSET_ATTACH:
       return store.clearAssetAttach(action.assetId);
-    case A.SET_BEAT_BPM:
-      return store.setBeatBpm(action.bpm);
+    case A.SET_BEAT_BPM: {
+      // BC4 (#2816, C4): the artist sets tempo, the QUEEN's nudge path may glide it; every other persona is refused
+      const order = beatBpmOrder(action, store.beatBpm);
+      if (!order) return false;
+      const { bpm, ...opts } = order;
+      return store.setBeatBpm(bpm, opts);
+    }
     case A.SET_BEAT_METRO:
       return store.setBeatMetro(action.on);
     case A.SET_AUDIO_ROUTES:

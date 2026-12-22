@@ -1,4 +1,5 @@
 // #781 Build C — cell kinemes. Parts stay static assets; only the UV window moves.
+import { MOTION_SEC_PER_BEAT, usesNotePeriods } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
 import { MICRO_HUD_STRIPS } from './assets/assets-micro-hud-strips.js';
 import { LINE_STRIPS } from './assets/assets-line-strips.js';
 
@@ -16,6 +17,20 @@ export const CELL_KINEMES = Object.freeze(
 const BY_ID = new Map(CELL_KINEMES.map((k) => [k.id, k]));
 export function getCellKineme(id) {
   return BY_ID.get(id);
+}
+
+/** Beat clock BC3 (#2815) — the strip periods as note values in beats (nearest by ratio); clock law 2 plays these. */
+export const CELL_KINEME_NOTE_BEATS = Object.freeze({
+  'dial-sweep': 8,
+  'wave-scroll': 4,
+  'chevron-chase': 4,
+  'spec-chase': 4,
+  'line-boil': 4,
+  'wave-roll': 8,
+});
+/** A strip kineme's period in kineme seconds under a clock law (absent = the live law). */
+export function cellPeriodForLaw(kineme, law) {
+  return usesNotePeriods(law) ? CELL_KINEME_NOTE_BEATS[kineme.id] * MOTION_SEC_PER_BEAT : kineme.period;
 }
 
 /**

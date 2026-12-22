@@ -74,6 +74,7 @@ ok('the catalogue is complete and stable (5 groups, every node present in every 
     'gate-ground',
     'gate-weather',
     'gate-divergence',
+    'gate-spread', // #2930
     'shelf-voice',
   ]);
   for (const mode of ['grid', 'swarm', 'murmuration', 'hype', 'dla', 'eden', 'phyllotaxis']) {
@@ -173,6 +174,8 @@ ok('mode gates match the components\u2019 predicates (swarm family, hype, growth
   assert.equal(stateIn({ mode: 'hype' }, 'gate-growth'), 'dark');
   assert.equal(stateIn({ mode: 'phyllotaxis' }, 'gate-divergence'), 'lit');
   assert.equal(stateIn({ mode: 'grid' }, 'gate-divergence'), 'dark');
+  assert.equal(stateIn({ mode: 'gaussian' }, 'gate-spread'), 'lit');
+  assert.equal(stateIn({ mode: 'grid' }, 'gate-spread'), 'dark');
 });
 
 ok('COHESION and DAMPING carry their hype-specific reasons, worded as the components word them', () => {
@@ -223,6 +226,7 @@ ok('catalogue-from-code: the pinned set of lock reasons across the gating source
   assert.deepEqual([...reasons].sort(), [
     'BEHAVE table drives cohesion in hype mode',
     'DLA / Eden growth modes only',
+    'Gaussian mode only', // #2930
     'Hype mode only',
     'Moth bodies only (hype mode)',
     'Moth bodies pin damping ≥ 0.97 for stability',
@@ -261,6 +265,7 @@ ok('catalogue-from-code: the pinned set of lock reasons across the gating source
     'SNAP',
     'WEATHER',
     'DIVERGENCE',
+    'SPREAD', // #2930
     'GLASS',
     'PLATE',
     'WASH',

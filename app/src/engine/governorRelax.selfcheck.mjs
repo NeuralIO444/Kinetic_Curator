@@ -493,7 +493,11 @@ ok(
     const src = read('gl/liveLoop.mjs');
     assert.ok(/import \{ createGovernorRelax \} from '\.\.\/engine\/governorRelax\.mjs';/.test(src));
     assert.ok(/const frozenOf = \(st\) => !!st\.slowRender && !relaxOn;/.test(src));
-    assert.strictEqual((src.match(/frozenOf\(/g) || []).length, 6, 'the six freeze readers');
+    assert.strictEqual(
+      (src.match(/frozenOf\(/g) || []).length,
+      7,
+      'the seven freeze readers (the seventh holds the CULTURE dish, Beat clock BC6 #2818)',
+    );
     // the store's slowRender is read raw in exactly the places that feed or define the relax
     const raw = src.split('\n').filter((l) => /\.slowRender\b/.test(l) && !/^\s*\/\//.test(l));
     const unexpected = raw.filter((l) => !/frozenOf|relaxSt\.slowRender|st\.slowRender && !relaxOn/.test(l));

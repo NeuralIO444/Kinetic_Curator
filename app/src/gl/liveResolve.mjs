@@ -178,6 +178,7 @@ import {
   fieldLevelGrid,
   culturePatternDriftFactor,
 } from '../engine/dishLifeCouple.mjs'; // #1923 Phase 2: the coupling seam — sample the field stage's publication, fold the governor's hold
+import { SWARM_STEP_SEC, createSwarmClock, isSwarmClockSnapshot, swarmOnFixedStep } from '../engine/swarmClock.mjs'; // Beat clock BC5 (#2817)
 import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs'; // Beat clock BC2a (#2814): what the beat-reading movers count
 import { LIVE_GARDEN_LAW, isGardenLawVersion, TRAILS_GARDEN_LAW } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
 import { createGardenJudge, JUDGE_GARDEN_LAW } from '../engine/gardenJudge.mjs'; // GARDEN GD7 (#2843)
@@ -702,6 +703,7 @@ export function createLiveResolver({
   // #1128: ONE anchored clock for the living-motion floor. RATE 0 freezes it where it is, a RATE change re-anchors it
   // (no jump), and a held loop clock (pause) holds it: the same contract as the library kinemes.
   const driverClock = createDriverClock();
+  const swarmClock = createSwarmClock(); // Beat clock BC5 (#2817)
   // #1574: ONE travel store for every placement layer of this resolver —
   // per-instance sim state keyed by scene (layer) id + instance index +
   // seed, surviving placement rebuilds. The frame delta is measured once
@@ -867,7 +869,8 @@ export function createLiveResolver({
     return c;
   }
 
-  function swarmItems(layerId, ctx) {
+  /** The layer's swarm, made (or made again) for this frame's params and enrolled in the dish. */
+  function readySwarm(layerId, ctx) {
     let st = swarmState.get(layerId);
     if (!st) {
       st = { system: new ParticleSystem(), initKey: null, phraseGen: -1 };
@@ -955,6 +958,11 @@ export function createLiveResolver({
       ecology: !!ctx.layoutParams.ecology,
       cap: ctx.caps?.maxParticles,
     });
+    return st;
+  }
+
+  /** One step of a layer's swarm (none on a held frame). */
+  function stepSwarm(layerId, st, ctx) {
     if (!ctx.slowRender) {
       // Spine A (#387): dtSec + loop-accumulated ms replace Date.now().
       // Spine C (#389): forward motionSmoothing for critically damped heading.
@@ -974,7 +982,7 @@ export function createLiveResolver({
         // stored). All organism layers deposit into and read one ground.
         scentField: sharedScent,
         // #1407 — the shared dish session (spread-only, never stored).
-        // Armed once per resolve; the pass runs inside the first
+        // Armed once per swarm step; the pass runs inside the first
         // enrolled system's update.
         dishSession,
         // #1410 — the stillness flag (spread-only, never stored): the
@@ -1042,6 +1050,12 @@ export function createLiveResolver({
       // nothing.
       if (ctx.handPress) applyHandPress(st.system, ctx.handPress, ctx.dtSec);
     }
+  }
+
+  function swarmItems(layerId, ctx) {
+    const st = readySwarm(layerId, ctx);
+    if (ctx.stepDue !== false) stepSwarm(layerId, st, ctx); // Beat clock BC5 (#2817): a frame between two fixed steps takes none
+    const lead = ctx.lead || 0;
     // #2416 — the Look's slot↔tag bindings for the swarm's marks (null for Looks that declare none).
     const colorTargets = resolveColorTargets(
       getPreset(ctx.layoutParams.composition),
@@ -1068,6 +1082,8 @@ export function createLiveResolver({
       const uScale = item.role === 'wing' ? 1 + u * 0.18 : 1;
       return {
         ...item,
+        // Beat clock BC5 (#2817): drawn at the frame's own moment, `lead` of a step past the last one, along its velocity
+        ...(lead !== 0 ? { x: item.x + (item.vx || 0) * lead, y: item.y + (item.vy || 0) * lead } : null),
         assetId: item.asset?.id,
         accent,
         color: item.graze ? bg : dealtColor,
@@ -1406,10 +1422,13 @@ export function createLiveResolver({
     // resolve so a stale list can never survive into a later frame; the pass consumes it once.
     lastDishSession = dishSession;
     dishSession.contactStamps = isContactStamps(input.dishContactStamps) ? input.dishContactStamps : null;
-    armDish(
-      dishSession,
-      (input.layers || []).filter((l) => l && typeof l === 'object' && l.visible !== false).map((l) => l.id),
-    );
+    const visibleLayers = (input.layers || []).filter((l) => l && typeof l === 'object' && l.visible !== false);
+    const armTheDish = () =>
+      armDish(
+        dishSession,
+        visibleLayers.map((l) => l.id),
+      );
+    armTheDish();
 
     // #1923 Phase 2 slice C — the pattern consumer's seam reads, computed lazily on the first pattern
     // layer and shared by every pattern layer this frame: the field's means (the drift-amplitude
@@ -1495,77 +1514,31 @@ export function createLiveResolver({
     } else if (trailStage.size) trailStage.reset();
     const gardenTrailsUp = input.gardenShed?.trails !== true; // GARDEN GD6 (#2842): GD8 sheds trails and bloom
     gardenTrails.begin({ t: gardenBeats, gardenLaw: frameGarden, trails: gardenTrailsUp });
-    for (const layer of (input.layers || []).filter((l) => l && typeof l === 'object' && l.visible !== false)) {
-      aliveIds.add(layer.id);
-      // #1097/#1098 — a PATTERN track is not a KC track: it has no snapshot (the content path below
-      // would draw a phantom copy of the active KC), so it resolves here, to its own block and the
-      // ACTIVE palette. It is drawn by the renderer as one generated texture.
-      if (layer.type === 'pattern') {
-        // #1923 Phase 2 slice C — the coupling's pattern read, on the RESOLVED block only (the
-        // patternAudio precedent: the stored layer.pattern is never written; at dial 0 the block
-        // carries the very same object and no descriptor, so the frame is the pre-slice frame).
-        // QUILT / GLYPH / PICTURE: DRIFT is an amplitude — the field's mean ACTIVITY scales it
-        // (multiplicative, centred; dealt 0 stays 0). TIDES: the level snapshot rides as a
-        // descriptor and the raster shifts each cell by the level under it. FIELD (a pan RATE),
-        // REWRITE (a baked growth plan, an integer step clock) and BLOCKS (a still partition) have
-        // no honest continuous axis and are never biased — the survey is in the slice's report.
-        let patternBlock = layer.pattern;
-        let patternCulture = null;
-        if (cultureScale && layer.pattern) {
-          const mode = layer.pattern.mode;
-          if (mode === 'TIDES') {
-            const grid = patternGridNow();
-            if (grid) patternCulture = { coupling: couplingNow, grid };
-          } else if (mode === 'QUILT' || mode === 'GLYPH' || mode === 'PICTURE') {
-            const dealt = Number(layer.pattern.drift) || 0;
-            if (dealt > 0) {
-              const mean = patternMeanNow();
-              if (mean) {
-                const eff = Math.min(1, Math.max(0, dealt * culturePatternDriftFactor(mean.activity, couplingNow)));
-                if (eff !== dealt) patternBlock = { ...layer.pattern, drift: eff };
-              }
-            }
-          }
-        }
-        out.push({
-          id: layer.id,
-          isPattern: true,
-          layer,
-          pattern: patternBlock,
-          ...(patternCulture ? { patternCulture } : {}),
-          // #2038 — the stratum's rotation detent rides only while
-          // non-zero: the renderer turns the pattern's field texture by
-          // it; an unrotated pattern's entry is exactly what it was.
-          ...(stratumRotationOf(layer) ? { rotation: stratumRotationOf(layer) } : {}),
-          palette: resolvePalette(input.paletteId, input.paletteOverrides, input.userPalettes),
-          t: (input.loopTimeMs ?? 0) / 1000,
-          layerBlendMode: layer.layerBlendMode || 'normal',
-          layerOpacity: layer.layerOpacity ?? 1,
-          layoutParams: {},
-          items: [],
-        });
-        continue;
+    /** The swarms' shared fields, once per step, after every layer has stepped. */
+    const tickSwarmFields = () => {
+      // #2153 — the hand lays scent: a pen-down frame in scent mode deposits
+      // at the fingertip into the one shared field, with the organisms' own
+      // deposits, before the step — a pure function of the recorded input,
+      // so a take replays the laying exactly.
+      if (!input.slowRender && input.handScent) {
+        sharedScent.deposit(input.handScent.x, input.handScent.y, HAND_SCENT_AMOUNT);
       }
-      if (isFxLayer(layer) || isMathLayer(layer)) {
-        // #1010 — MATH tracks ride the same adjustment-layer fold as FX.
-        // soloGrade marks a soloed MATH track: the renderer seeds its wrap
-        // with neutral mid-grey so Matt sees the grade's contribution only.
-        const slice = sliceStepFor(layer, input, travelFrameMs); // #2466
-        out.push({
-          id: layer.id,
-          isFx: true,
-          ...(slice ? { slice } : {}),
-          isMath: isMathLayer(layer),
-          layer: input.season ? seasonFx(layer, input.season) : layer, // TL7.2 (#2750): a standing bloom leans
-          layerOpacity: layer.layerOpacity ?? 1,
-          // #2038 — the stratum's rotation detent rides only while
-          // non-zero: the wrap turns its effect field by it (seeded in
-          // the rotated frame, rotated back on composite).
-          ...(stratumRotationOf(layer) ? { rotation: stratumRotationOf(layer) } : {}),
-          soloGrade: isMathLayer(layer) && input.soloStash?.id === layer.id,
-        });
-        continue;
-      }
+      // #509 phase 2 — step the shared scent ONCE per tick, after every
+      // layer's deposits landed. Skipped under slowRender (no updates ran, so
+      // no deposits — stepping would decay a frozen field, same honesty as
+      // the paused-tick rollback).
+      if (!input.slowRender) sharedScent.step();
+      // #1415 — tick the dish's trail substrate ONCE per tick, after
+      // every layer has updated, on the same protocol as the scent step
+      // above: deposits read post-integration positions, so the next
+      // frame's force passes all read one uniform field. The bake driver
+      // ticks once per step with the same call (bake = live arithmetic).
+      if (!input.slowRender) tickDishTrails(dishSession);
+    };
+    /** What a content layer draws from this frame: its params, pool, palette, counts and seed. */
+    const basisMade = new Map(); // layers whose basis the extra steps below already made
+    const layerBasis = (layer) => {
+      if (basisMade.has(layer)) return basisMade.get(layer);
       const isActive = layer.id === input.activeLayerId;
       const snap = input.layerSnapshots?.[layer.id];
       const src = isActive
@@ -1646,43 +1619,183 @@ export function createLiveResolver({
       });
       const seed = (src.seed ?? 0) >>> 0;
       const seedOffsets = src.seedOffsets ?? input.seedOffsets ?? null;
+      return {
+        isActive,
+        snap,
+        src,
+        layoutParams,
+        palette,
+        activeAssets,
+        assetSig,
+        safeCount,
+        pCaps,
+        seasonLocks,
+        safeParticles,
+        seed,
+        seedOffsets,
+      };
+    };
+    /** What a live swarm layer steps and draws under. */
+    const swarmCtx = ({ layoutParams, palette, activeAssets, pCaps, safeParticles, seed, seedOffsets }) => ({
+      mode: layoutParams.mode,
+      safeParticles,
+      activeAssets,
+      palette,
+      seed,
+      seedOffsets,
+      layoutParams,
+      caps: pCaps,
+      scaleMul: input.scaleMul ?? 1,
+      alphaBoost: input.alphaBoost ?? 0,
+      slowRender: !!input.slowRender,
+      swarmGpu: !!input.swarmGpu,
+      attractor: input.attractor ?? null,
+      phraseWrapGen: input.phraseWrapGen || 0,
+      // Spine A (#387): dt clock + loop time replace Date.now().
+      dtSec: input.dtSec ?? 1 / 60,
+      loopTimeMs: input.loopTimeMs ?? 0,
+      law: frameLaw, // teamLab TL1.3 (#2734): the speed/turn ceilings the swarm steps under (system.update, the GPU seam)
+      drawLaw: frameDrawLaw, // WEAVE DO2 (#2896): the organism path's mirror under the bands
+      // Spine C (#389): forward motionSmoothing.
+      motionSmoothing: input.motionSmoothing ?? layoutParams.motionSmoothing,
+      // #1410 — forward the stillness flag to the swarm update.
+      reducedMotion: !!input.reducedMotion,
+      // #1412 — the tier-2 pigment shed, from this frame's governor
+      // state (doc.perfTier1 + quality, sceneContract's predicate).
+      pigmentShed: dishPigmentShed({ perfTier1: !!input.perfTier1, quality: input.quality || 'balanced' }),
+      // #2153 — the hand's marks press, forwarded from the recorded
+      // input (the scent deposit reads input directly at its own seam;
+      // the press acts inside the swarm update, which sees only ctx).
+      handPress: input.handPress ?? null,
+      // Spine F (#392): shared world noise + domain offset from seedOffsets.noise
+      noise: worldNoise,
+      noiseDomainOffset: (seedOffsets?.noise || 0) * 100,
+    });
+    // Beat clock BC5 (#2817): the fixed step. A frame that owes several takes all but the last here, every swarm layer in stack
+    // order at each one (they share the dish, the scent and the trails), and the last one in the loop below.
+    const swarmFrame = swarmOnFixedStep(input.frameClock?.law ?? 0)
+      ? swarmClock.frame({ dtSec: input.dtSec ?? 1 / 60, loopTimeMs: input.loopTimeMs ?? 0, held: !!input.slowRender })
+      : null;
+    if (!swarmFrame) swarmClock.reset();
+    if (swarmFrame && swarmFrame.steps > 1) {
+      const swarms = visibleLayers
+        .filter((l) => l.type !== 'pattern' && !isFxLayer(l) && !isMathLayer(l))
+        .map((l) => {
+          const basis = layerBasis(l);
+          basisMade.set(l, basis);
+          return { id: l.id, basis };
+        })
+        .filter((l) => isLiveSwarmMode(l.basis.layoutParams.mode));
+      for (let j = 0; swarms.length && j < swarmFrame.steps - 1; j++) {
+        for (const l of swarms) {
+          const ctx = { ...swarmCtx(l.basis), dtSec: SWARM_STEP_SEC, loopTimeMs: swarmFrame.timeOf(j) };
+          stepSwarm(l.id, readySwarm(l.id, ctx), ctx);
+        }
+        tickSwarmFields();
+        armTheDish();
+      }
+    }
+
+    for (const layer of visibleLayers) {
+      aliveIds.add(layer.id);
+      // #1097/#1098 — a PATTERN track is not a KC track: it has no snapshot (the content path below
+      // would draw a phantom copy of the active KC), so it resolves here, to its own block and the
+      // ACTIVE palette. It is drawn by the renderer as one generated texture.
+      if (layer.type === 'pattern') {
+        // #1923 Phase 2 slice C — the coupling's pattern read, on the RESOLVED block only (the
+        // patternAudio precedent: the stored layer.pattern is never written; at dial 0 the block
+        // carries the very same object and no descriptor, so the frame is the pre-slice frame).
+        // QUILT / GLYPH / PICTURE: DRIFT is an amplitude — the field's mean ACTIVITY scales it
+        // (multiplicative, centred; dealt 0 stays 0). TIDES: the level snapshot rides as a
+        // descriptor and the raster shifts each cell by the level under it. FIELD (a pan RATE),
+        // REWRITE (a baked growth plan, an integer step clock) and BLOCKS (a still partition) have
+        // no honest continuous axis and are never biased — the survey is in the slice's report.
+        let patternBlock = layer.pattern;
+        let patternCulture = null;
+        if (cultureScale && layer.pattern) {
+          const mode = layer.pattern.mode;
+          if (mode === 'TIDES') {
+            const grid = patternGridNow();
+            if (grid) patternCulture = { coupling: couplingNow, grid };
+          } else if (mode === 'QUILT' || mode === 'GLYPH' || mode === 'PICTURE') {
+            const dealt = Number(layer.pattern.drift) || 0;
+            if (dealt > 0) {
+              const mean = patternMeanNow();
+              if (mean) {
+                const eff = Math.min(1, Math.max(0, dealt * culturePatternDriftFactor(mean.activity, couplingNow)));
+                if (eff !== dealt) patternBlock = { ...layer.pattern, drift: eff };
+              }
+            }
+          }
+        }
+        out.push({
+          id: layer.id,
+          isPattern: true,
+          layer,
+          pattern: patternBlock,
+          ...(patternCulture ? { patternCulture } : {}),
+          // #2038 — the stratum's rotation detent rides only while
+          // non-zero: the renderer turns the pattern's field texture by
+          // it; an unrotated pattern's entry is exactly what it was.
+          ...(stratumRotationOf(layer) ? { rotation: stratumRotationOf(layer) } : {}),
+          palette: resolvePalette(input.paletteId, input.paletteOverrides, input.userPalettes),
+          t: (input.loopTimeMs ?? 0) / 1000,
+          layerBlendMode: layer.layerBlendMode || 'normal',
+          layerOpacity: layer.layerOpacity ?? 1,
+          layoutParams: {},
+          items: [],
+        });
+        continue;
+      }
+      if (isFxLayer(layer) || isMathLayer(layer)) {
+        // #1010 — MATH tracks ride the same adjustment-layer fold as FX.
+        // soloGrade marks a soloed MATH track: the renderer seeds its wrap
+        // with neutral mid-grey so Matt sees the grade's contribution only.
+        const slice = sliceStepFor(layer, input, travelFrameMs); // #2466
+        out.push({
+          id: layer.id,
+          isFx: true,
+          ...(slice ? { slice } : {}),
+          isMath: isMathLayer(layer),
+          layer: input.season ? seasonFx(layer, input.season) : layer, // TL7.2 (#2750): a standing bloom leans
+          layerOpacity: layer.layerOpacity ?? 1,
+          // #2038 — the stratum's rotation detent rides only while
+          // non-zero: the wrap turns its effect field by it (seeded in
+          // the rotated frame, rotated back on composite).
+          ...(stratumRotationOf(layer) ? { rotation: stratumRotationOf(layer) } : {}),
+          soloGrade: isMathLayer(layer) && input.soloStash?.id === layer.id,
+        });
+        continue;
+      }
+      const basis = layerBasis(layer);
+      const {
+        isActive,
+        snap,
+        src,
+        layoutParams,
+        palette,
+        activeAssets,
+        assetSig,
+        safeCount,
+        pCaps,
+        seasonLocks,
+        safeParticles,
+        seed,
+        seedOffsets,
+      } = basis;
 
       let items;
       if (isLiveSwarmMode(layoutParams.mode)) {
         items = swarmItems(layer.id, {
-          mode: layoutParams.mode,
-          safeParticles,
-          activeAssets,
-          palette,
-          seed,
-          seedOffsets,
-          layoutParams,
-          caps: pCaps,
-          scaleMul: input.scaleMul ?? 1,
-          alphaBoost: input.alphaBoost ?? 0,
-          slowRender: !!input.slowRender,
-          swarmGpu: !!input.swarmGpu,
-          attractor: input.attractor ?? null,
-          phraseWrapGen: input.phraseWrapGen || 0,
-          // Spine A (#387): dt clock + loop time replace Date.now().
-          dtSec: input.dtSec ?? 1 / 60,
-          loopTimeMs: input.loopTimeMs ?? 0,
-          law: frameLaw, // teamLab TL1.3 (#2734): the speed/turn ceilings the swarm steps under (system.update, the GPU seam)
-          drawLaw: frameDrawLaw, // WEAVE DO2 (#2896): the organism path's mirror under the bands
-          // Spine C (#389): forward motionSmoothing.
-          motionSmoothing: input.motionSmoothing ?? layoutParams.motionSmoothing,
-          // #1410 — forward the stillness flag to the swarm update.
-          reducedMotion: !!input.reducedMotion,
-          // #1412 — the tier-2 pigment shed, from this frame's governor
-          // state (doc.perfTier1 + quality, sceneContract's predicate).
-          pigmentShed: dishPigmentShed({ perfTier1: !!input.perfTier1, quality: input.quality || 'balanced' }),
-          // #2153 — the hand's marks press, forwarded from the recorded
-          // input (the scent deposit reads input directly at its own seam;
-          // the press acts inside the swarm update, which sees only ctx).
-          handPress: input.handPress ?? null,
-          // Spine F (#392): shared world noise + domain offset from seedOffsets.noise
-          noise: worldNoise,
-          noiseDomainOffset: (seedOffsets?.noise || 0) * 100,
+          ...swarmCtx(basis),
+          ...(swarmFrame
+            ? {
+                stepDue: swarmFrame.steps > 0,
+                lead: swarmFrame.lead,
+                dtSec: SWARM_STEP_SEC,
+                loopTimeMs: swarmFrame.timeOf(swarmFrame.steps - 1),
+              }
+            : null),
         });
       } else {
         // #720 — advance the growth tick for dla/eden layers. A mode, seed,
@@ -2111,6 +2224,7 @@ export function createLiveResolver({
       // #1202 — mirror is a 4-state string now; a legacy boolean still reads
       // (true → 'x'), and an unset mirror hashes as 'off' like before.
       const srcMirror = src.layoutParams?.mirror;
+      const [offSpatial, offNoise] = [seedOffsets?.spatial || 0, seedOffsets?.noise || 0];
       const morphSig = [
         layoutParams.mode,
         layoutParams.behave,
@@ -2118,6 +2232,9 @@ export function createLiveResolver({
         assetSig,
         srcMirror === true ? 'x' : typeof srcMirror === 'string' ? srcMirror : 'off',
         src.layoutParams?.symmetry ?? 'none',
+        // #2927 — a tap on the lit tile (varyLayout) deals new places, and the marks glide there. It writes one value to both streams,
+        // and that tells it apart from a re-roll of a single stream (#305), which snaps in old takes and replays that way.
+        ...(layoutParams.layoutLaw || (offSpatial && offSpatial === offNoise) ? [`${offSpatial}:${offNoise}`] : []),
       ].join('|');
       // #1411 — coalescence: the swarm system's composed merge fields
       // ride the resolved layer (key present only while pairs actually
@@ -2314,24 +2431,8 @@ export function createLiveResolver({
     // per layer per frame). Bit-identical; see feedLive.pushSourceItems.
     content.forEach((e) => feedLive.pushSourceItems(slotFor(e.id), e.items || [], W, H));
     feedLive.commit();
-    // #2153 — the hand lays scent: a pen-down frame in scent mode deposits
-    // at the fingertip into the one shared field, with the organisms' own
-    // deposits, before the step — a pure function of the recorded input,
-    // so a take replays the laying exactly.
-    if (!input.slowRender && input.handScent) {
-      sharedScent.deposit(input.handScent.x, input.handScent.y, HAND_SCENT_AMOUNT);
-    }
-    // #509 phase 2 — step the shared scent ONCE per tick, after every
-    // layer's deposits landed. Skipped under slowRender (no updates ran, so
-    // no deposits — stepping would decay a frozen field, same honesty as
-    // the paused-tick rollback).
-    if (!input.slowRender) sharedScent.step();
-    // #1415 — tick the dish's trail substrate ONCE per tick, after
-    // every layer has updated, on the same protocol as the scent step
-    // above: deposits read post-integration positions, so the next
-    // frame's force passes all read one uniform field. The bake driver
-    // ticks once per step with the same call (bake = live arithmetic).
-    if (!input.slowRender) tickDishTrails(dishSession);
+    // Beat clock BC5 (#2817): the shared fields tick with the swarm's steps
+    if (!swarmFrame || swarmFrame.steps > 0) tickSwarmFields();
 
     // Item-level morph: replaces the pixel crossfade for chip clicks (mode,
     // behave, palette, asset-set). Runs after FIELD/FEED/MOD so those patch
@@ -2611,8 +2712,11 @@ export function createLiveResolver({
     // A frame whose pass never ran (dish off, a single stratum, slow
     // render) publishes the empty field — never a stale one. The
     // shell bridges the holder to the bus (curator/dishDensityLive.js).
+    // Beat clock BC5 (#2817): a frame between two swarm steps ran no pass because none was due, so the last field still stands,
+    // and the ground below waits for the step too.
+    const betweenSteps = !!swarmFrame && swarmFrame.steps === 0 && !input.slowRender;
     const frameDensity = dishSession.densityTick > densityTickSeen ? dishSession.density : EMPTY_DISH_DENSITY;
-    publishDishDensity(frameDensity);
+    if (!betweenSteps) publishDishDensity(frameDensity);
     densityTickSeen = dishSession.densityTick;
     // #1796 slice 2a — step the pattern's disturbance ledger on the same field: every presser on the shared grid
     // dents the ground under it; each track heals at its mode's rate; a phrase wrap resets it. No PATTERN track on
@@ -2625,7 +2729,7 @@ export function createLiveResolver({
       // before it carries no stamp and replays on clean ground, exactly as it was recorded.
       if (!input.patternGround) {
         if (patternDisturbance.size) patternDisturbance.reset();
-      } else if (patterns.length || patternDisturbance.size) {
+      } else if (!betweenSteps && (patterns.length || patternDisturbance.size)) {
         // a held frame (slowRender) is a frozen picture: no contact pass, no time — the ledger neither dents nor heals
         // (a wrap still resets). Playback replays a held frame with its recorded dtSec, so this keeps takes exact.
         patternDisturbance.step(
@@ -2633,7 +2737,7 @@ export function createLiveResolver({
           frameDensity,
           W,
           H,
-          input.slowRender ? 0 : (input.dtSec ?? 1 / 60),
+          input.slowRender ? 0 : swarmFrame ? swarmFrame.steps * SWARM_STEP_SEC : (input.dtSec ?? 1 / 60),
           input.phraseWrapGen || 0,
           // #1796 slice 4 — the performer's hand (pointer / touch attractor) presses through the same door; a held
           // frame accounts no time, so its press is moot there
@@ -2867,6 +2971,7 @@ export function createLiveResolver({
       H,
       worldNoiseSeed,
       driverClock: driverClock.snapshotState(),
+      ...(swarmClock.snapshotState() !== 0 ? { swarmClock: swarmClock.snapshotState() } : {}), // BC5 (#2817): the step in progress
       swarm,
       feedDelay: feedLive.delay.snapshotState(),
       feedSlots: [...feedSlots.entries()],
@@ -2946,6 +3051,7 @@ export function createLiveResolver({
     worldNoiseSeed = snap.worldNoiseSeed;
     worldNoise = worldNoiseSeed == null ? null : createNoise(worldNoiseSeed || 444);
     driverClock.restoreState(snap.driverClock);
+    swarmClock.restoreState(snap.swarmClock); // absent = between no steps
     for (const k of [...swarmState.keys()]) releaseDishBody(dishSession, swarmState.get(k).system);
     swarmState.clear();
     for (const [layerId, rec] of Object.entries(snap.swarm)) {
@@ -3192,6 +3298,7 @@ export function checkResolverSnapshot(snap) {
   if (!Number.isFinite(snap.W) || !Number.isFinite(snap.H)) return false;
   if (!(snap.worldNoiseSeed === null || Number.isFinite(snap.worldNoiseSeed))) return false;
   if (!snap.driverClock || typeof snap.driverClock !== 'object') return false;
+  if (snap.swarmClock !== undefined && !isSwarmClockSnapshot(snap.swarmClock)) return false; // BC5 (#2817)
   if (!snap.swarm || typeof snap.swarm !== 'object' || Array.isArray(snap.swarm)) return false;
   for (const rec of Object.values(snap.swarm)) {
     if (!rec || typeof rec !== 'object' || !rec.system || typeof rec.system !== 'object') return false;

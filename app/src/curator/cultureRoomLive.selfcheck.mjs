@@ -18,6 +18,7 @@ import {
   createCultureWorld,
   stepCultureWorld,
 } from '../engine/cultureWorld.mjs';
+import { feedCultureFrame } from '../engine/cultureClock.mjs';
 import { castCultureTake } from '../engine/cultureWorld.mjs';
 import { CULTURE_TAKE_SHEET } from '../engine/cultureLab.mjs';
 import { GAIT_DEFAULT_BPM } from '../engine/gait.js';
@@ -49,6 +50,11 @@ function host() {
   };
   return h;
 }
+/** The room as the dish has it after the stage loop's next frame (Beat clock BC6 #2818: the bridge notes, the frame's stamp applies). */
+const room = (w) => {
+  feedCultureFrame(w, { dtSec: 0 });
+  return w.gait.room;
+};
 const NO_ROOM = { energy: null, silent: 0, bpm: GAIT_DEFAULT_BPM };
 
 // 1 — gate OFF.
@@ -81,28 +87,28 @@ const NO_ROOM = { energy: null, silent: 0, bpm: GAIT_DEFAULT_BPM };
     [...CULTURE_ROOM_EVENTS],
     ['audio:energy', 'audio:silenceStart', 'audio:silenceEnd', 'audio:input', 'clock:beat', 'clock:bar'],
   );
-  assert.deepEqual(w.gait.room, NO_ROOM, 'born with no reading: still');
+  assert.deepEqual(room(w), NO_ROOM, 'born with no reading: still');
   h.fire('audio:energy', { level: 'mid' });
-  assert.equal(w.gait.room.energy, 'mid');
+  assert.equal(room(w).energy, 'mid');
   h.fire('audio:energy', { level: 'loud' });
   h.fire('audio:energy', null);
-  assert.equal(w.gait.room.energy, 'mid', 'a level that is not a level is ignored');
+  assert.equal(room(w).energy, 'mid', 'a level that is not a level is ignored');
   h.fire('audio:silenceStart', { ms: 2100 });
-  assert.equal(w.gait.room.silent, 1);
+  assert.equal(room(w).silent, 1);
   h.fire('audio:silenceEnd', { ms: 400 });
-  assert.equal(w.gait.room.silent, 0);
+  assert.equal(room(w).silent, 0);
   h.fire('clock:beat', { bar: 1, beat: 2, bpm: 96 });
-  assert.equal(w.gait.room.bpm, 96);
+  assert.equal(room(w).bpm, 96);
   h.fire('clock:bar', { bar: 2, bpm: 140 });
-  assert.equal(w.gait.room.bpm, 140);
+  assert.equal(room(w).bpm, 140);
   for (const bad of [10, 900, NaN, '120', null, undefined]) h.fire('clock:beat', { bpm: bad });
-  assert.equal(w.gait.room.bpm, 140, 'a tempo outside the door, or not a number, is ignored — never forced in');
+  assert.equal(room(w).bpm, 140, 'a tempo outside the door, or not a number, is ignored — never forced in');
   h.fire('audio:input', { source: 'file' });
-  assert.deepEqual(w.gait.room, { energy: null, silent: 0, bpm: 140 }, 'a new piece forgets the old reading');
+  assert.deepEqual(room(w), { energy: null, silent: 0, bpm: 140 }, 'a new piece forgets the old reading');
   cleanup();
   assert.equal(h.offs, CULTURE_ROOM_EVENTS.length, 'the cleanup undoes every subscription');
   h.fire('audio:energy', { level: 'high' });
-  assert.equal(w.gait.room.energy, null, 'after cleanup nothing lands');
+  assert.equal(room(w).energy, null, 'after cleanup nothing lands');
   ok(
     'gate ON: exactly the room events; each lands through the room door; junk ignored; cleanup undoes every subscription',
   );
@@ -114,13 +120,13 @@ const NO_ROOM = { energy: null, silent: 0, bpm: GAIT_DEFAULT_BPM };
   const w = standingCultureWorld();
   emit(Events.AUDIO_ENERGY, { level: 'high' });
   emit(Events.CLOCK_BEAT, { bar: 0, beat: 1, bpm: 110 });
-  assert.deepEqual(w.gait.room, { energy: 'high', silent: 0, bpm: 110 });
+  assert.deepEqual(room(w), { energy: 'high', silent: 0, bpm: 110 });
   emit(Events.AUDIO_SILENCE_START, { ms: 2500 });
-  assert.equal(w.gait.room.silent, 1);
+  assert.equal(room(w).silent, 1);
   cleanup();
   emit(Events.AUDIO_SILENCE_END, { ms: 10 });
   emit(Events.AUDIO_ENERGY, { level: 'low' });
-  assert.deepEqual(w.gait.room, { energy: 'high', silent: 1, bpm: 110 }, 'unsubscribed: the bus no longer reaches it');
+  assert.deepEqual(room(w), { energy: 'high', silent: 1, bpm: 110 }, 'unsubscribed: the bus no longer reaches it');
   assert.equal(standingCultureWorld(), null);
   ok('the real bus: energy, silence and the loop clock’s tempo reach the gated world; after cleanup, nothing');
 }

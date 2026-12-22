@@ -18,7 +18,7 @@ import { sanitizeOverlay } from '../assets/overlay.js';
 import { ASSETS } from '../data/assets/index.js';
 import { COMPOSITION_PRESETS } from '../data/presets.js';
 import { VOICE_DECK } from '../data/voiceDeck.js';
-import { KINEME_KINDS, getKineme, spinKineme, spinVariant } from '../data/kinemes.js';
+import { KINEME_KINDS, getKineme, spinKineme, spinVariant, kinemeForLaw } from '../data/kinemes.js';
 import { spinPose } from '../engine/motionCore/kinemeSources.js';
 import { isFigureSpinMember, figureSpinDeg, spinFigures } from '../engine/figureSpin.mjs';
 
@@ -168,7 +168,7 @@ ok('parts keep their own kinemes on top', () => {
   const c = stage(squiggle, { t: T, doc: { assetKineme: { line_squiggle_03: 'pulse' } } });
   const parts = c.instances.filter((i) => /^C#(?:h|l\d\.\d)$/.test(i.key));
   assert.ok(parts.length > 0);
-  const k = getKineme('pulse');
+  const k = kinemeForLaw(getKineme('pulse')); // BC3 (#2815): the live period
   for (const p of parts) {
     assert.ok(p.kineme >= 1, `${p.key} keeps a slot`);
     assert.deepEqual(c.kinemes[p.kineme - 1], { kind: KINEME_KINDS[k.kind], period: k.period, amp: k.amp });

@@ -3,7 +3,7 @@
 // A take with a clock section (step 1) has bars: the strip says BAR n / m and scrubbing is by bar number. A take
 // without one (recorded before bars existed) says seconds, and scrubbing is by time. Either way the strip's real unit
 // is the frame: it hands playback a frame to seek to.
-import { checkClockRecord, loopTimesOf, rebuildBars, barAtFrame, frameForBar } from './clockRecord.js';
+import { checkClockRecord, loopTimesOf, takeBars, barAtFrame, frameForBar } from './clockRecord.js';
 
 const mmss = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -19,7 +19,7 @@ export function takeStripModel(perf) {
   const loopTimes = loopTimesOf(perf);
   const t0 = loopTimes.length ? loopTimes[0] : 0;
   const clock = checkClockRecord(perf.clock);
-  const { downbeats } = clock ? rebuildBars(clock, loopTimes) : { downbeats: [] };
+  const { downbeats } = clock ? takeBars(perf, loopTimes) : { downbeats: [] };
   const hasBars = !!clock && downbeats.length > 1;
   const lastBar = hasBars ? downbeats[downbeats.length - 1].bar : 0;
   const durationMs = Math.max(0, (loopTimes[frames - 1] ?? t0) - t0);

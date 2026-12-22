@@ -252,7 +252,7 @@ function poseTreeFigure(rig, t, opts) {
     let off;
     if (m && !m.native) {
       const d = m.src.evaluate(
-        { key: b.id, seedOffset, phase01: kinemePhase(seedOffset, `${tileKey}#${b.id}`) },
+        { key: b.id, seedOffset, phase01: kinemePhase(seedOffset, `${tileKey}#${b.id}`), law: opts.clockLaw },
         t,
         {},
       );
@@ -321,7 +321,8 @@ function poseLinkageFigure(linkage, t, opts) {
     for (const name of Object.keys(map)) {
       const m = readBoneMotion(map[name], 'linkage');
       if (!m || m.native) continue;
-      const d = m.src.evaluate({ key: name, seedOffset, phase01: kinemePhase(seedOffset, `${tileKey}#${name}`) }, t, {});
+      const phase01 = kinemePhase(seedOffset, `${tileKey}#${name}`);
+      const d = m.src.evaluate({ key: name, seedOffset, phase01, law: opts.clockLaw }, t, {});
       deltas.set(name, { dx: (d.dx || 0) * m.amount, dy: (d.dy || 0) * m.amount, dRot: (d.dRot || 0) * m.amount });
     }
   }
@@ -381,7 +382,7 @@ function poseMobileFigure(rig, t, opts) {
     let dy = 0;
     if (m && !m.native) {
       const d = m.src.evaluate(
-        { key: b.id, seedOffset, phase01: kinemePhase(seedOffset, `${tileKey}#${b.id}`) },
+        { key: b.id, seedOffset, phase01: kinemePhase(seedOffset, `${tileKey}#${b.id}`), law: opts.clockLaw },
         t,
         {},
       );

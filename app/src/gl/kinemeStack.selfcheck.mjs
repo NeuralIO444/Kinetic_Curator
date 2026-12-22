@@ -18,6 +18,7 @@ import {
   getAssetKineme,
   kinemePhase,
   sanitizeAssetKineme,
+  kinemeForLaw,
 } from '../data/kinemes.js';
 import { INSTANCE_STRIDE } from './renderer.mjs';
 import { buildSceneContract } from './sceneContract.js';
@@ -113,7 +114,7 @@ const contract = (assetKineme, items) =>
 const ARROW = 'mic_arrow';
 const PLUS = 'mic_plus';
 const entry = (id) => {
-  const k = getKineme(id);
+  const k = kinemeForLaw(getKineme(id)); // BC3 (#2815): the live periods
   return { kind: KINEME_KINDS[k.kind], period: k.period, amp: k.amp };
 };
 
@@ -231,7 +232,7 @@ ok('shader: the second member is gated on its kind INSIDE the slot gate; the sin
   for (const frag of ['kDeg += ', 'c *= 1.0 + kb.z * wavB', 'kVis *= ', 'kOff += vec2(0.0, kb.z * wavB)'])
     assert.ok(QUAD_VS.includes(frag), `stack combine: ${frag}`);
   // the shader's phase for B is the mark's own phase (one per mark), with B's own period
-  assert.ok(QUAD_VS.includes('fract(u_kinemeTime / max(kb.y, 1e-3) + a_inst4.w)'));
+  assert.ok(QUAD_VS.includes('fract(u_kinemeTime / max(kb.y, 1e-3) + a_inst4.w + ko.y)'));
 });
 
 // ── Motion Core ───────────────────────────────────────────────────────
@@ -244,7 +245,7 @@ ok('Motion Core: every stack registers as kineme:<a>+<b>, evaluates as stackPose
     assert.strictEqual(src.timeBase, 'kineme');
     assert.strictEqual(src.costTier, 'motionCore/kineme-stack');
     const [a, b] = st.stack.map(getKineme);
-    const node = { phase01: 0.37 };
+    const node = { phase01: 0.37, law: 1 };
     assert.deepStrictEqual(
       { ...src.evaluate(node, 1.234) },
       { ...composePose(kinemePose(a, 1.234, 0.37), kinemePose(b, 1.234, 0.37)) },

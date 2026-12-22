@@ -30,7 +30,7 @@ import assert from 'node:assert';
 import { Resvg } from '@resvg/resvg-js';
 import { ASSETS, ASSETS_AUTHORED } from '../data/assets/index.js';
 import { LINE_STRIPS } from '../data/assets/assets-line-strips.js';
-import { ASSET_CELL_KINEME, getCellKineme, stripFramesFor } from '../data/cellKinemes.js';
+import { ASSET_CELL_KINEME, getCellKineme, cellPeriodForLaw, stripFramesFor } from '../data/cellKinemes.js';
 import { getKineme, kinemePhase } from '../data/kinemes.js';
 import { isStrokeRegion, bendSlicesFor, regionAssignmentFor } from '../data/regionKinemes.js';
 import { familyDefaultRegionKinemes } from '../data/regionDefaults.js';
@@ -226,7 +226,7 @@ const contract = (doc, items) => buildSceneContract({ doc: { seed: 1, ...doc }, 
   assert.ok(slot > 0, 'the bend region is selected under the default budget');
   assert.deepEqual(
     { kind: c.kinemes[slot - 1].kind, period: c.kinemes[slot - 1].period, amp: c.kinemes[slot - 1].amp },
-    { kind: 2, period: 3.6, amp: 6 },
+    { kind: 2, period: 4, amp: 6 }, // BC3 (#2815): 8 beats
     'the slot rides the bend kineme (osc, 3.6s, ±6°)',
   );
   assert.deepEqual(c.regionAnim.bend, { [SQ3]: { [sq3Region.id]: 7 } }, 'the bend map carries the slice count');
@@ -423,13 +423,14 @@ async function runBrowserTests() {
     const rollReport = [];
     for (const id of [SQ1, SQ2]) {
       const k = getCellKineme(ASSET_CELL_KINEME[id]);
+      const period = cellPeriodForLaw(k); // BC3 (#2815): the live contract steps the strip on this
       const c0 = await shot({ kinemeTime: 0 }, id);
-      const c1 = await shot({ kinemeTime: (1.5 / k.cells) * k.period }, id);
+      const c1 = await shot({ kinemeTime: (1.5 / k.cells) * period }, id);
       const d = diffPx(c0, c1);
       rollReport.push(`${id} roll cell0->cell1 ${d}px`);
       assert.ok(d > 200, `${id}: the wave visibly rolls (${d}px)`);
-      assert.ok(same(c0, await shot({ kinemeTime: k.period }, id)), `${id}: one period wraps to the identical frame`);
-      const shed = await shot({ kinemeTime: (1.5 / k.cells) * k.period, perfTier1: true, quality: 'performance' }, id);
+      assert.ok(same(c0, await shot({ kinemeTime: period }, id)), `${id}: one period wraps to the identical frame`);
+      const shed = await shot({ kinemeTime: (1.5 / k.cells) * period, perfTier1: true, quality: 'performance' }, id);
       assert.ok(same(c0, shed), `${id}: shed pins cell 0, byte-identical`);
     }
     // (2) The bend on squiggle_03: rest parity, motion, travel, wrap,
@@ -448,7 +449,7 @@ async function runBrowserTests() {
     assert.ok(diffPx(rest3, bent2) > 100, 'still bent at t=1.8 (motion is continuous, not a blink)');
     assert.ok(same(bent1, await shot({ kinemeTime: 0.9 }, SQ3)), 'same time -> same frame (deterministic)');
     assert.ok(
-      same(await shot({ kinemeTime: 0 }, SQ3), await shot({ kinemeTime: 3.6 }, SQ3)),
+      same(await shot({ kinemeTime: 0 }, SQ3), await shot({ kinemeTime: 4 }, SQ3) /* BC3 (#2815): 8 beats */),
       'one bend period wraps exactly',
     );
     const shed3 = await shot({ kinemeTime: 0.9 }, SQ3, (c) => {

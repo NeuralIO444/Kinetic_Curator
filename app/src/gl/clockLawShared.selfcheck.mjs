@@ -84,7 +84,8 @@ ok('C phrases: lockstep with the GPU kineme of the same period, never re-anchore
   }
   const snap = clock.snapshotState();
   assert.deepEqual(snap.anchors.spin, [0, 0, bpc], 'anchored once at musical zero, never re-anchored');
-  for (const r of run(0)) assert.deepEqual(phraseViewOf(r), musicalOf(r), 'v0: the record\u2019s own musical view');
+  for (const r of run(0))
+    assert.deepEqual(phraseViewOf(r), { ...musicalOf(r), law: 0 }, 'v0: the record\u2019s own musical view');
 });
 
 ok('D no jump: the GPU phase and the phrase cycle move smoothly across every tap and step', () => {

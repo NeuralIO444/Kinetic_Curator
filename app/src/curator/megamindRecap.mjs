@@ -26,7 +26,7 @@
 // from the capture alone: the capture's frames ARE the window, and facts outside it cannot exist
 // here because the capture's log does not hold them.
 import { replayInputs } from '../engine/kernel/replay/inputLog.js';
-import { barAtFrame, checkClockRecord, loopTimesOf, rebuildBars } from './clockRecord.js';
+import { barAtFrame, checkClockRecord, loopTimesOf, takeBars } from './clockRecord.js';
 import { checkMindRecord } from './mindRecord.js';
 import { hasCjk, parseJsonText, stripThink } from './megamindVoice.mjs';
 
@@ -93,7 +93,7 @@ export function takeFacts(perf, { from = 0, to = Infinity } = {}) {
   // seconds from the frame count at the strip's nominal clock.
   const loopTimes = loopTimesOf(perf);
   const clock = checkClockRecord(perf.clock);
-  const { downbeats } = clock ? rebuildBars(clock, loopTimes) : { downbeats: [] };
+  const { downbeats } = clock ? takeBars(perf, loopTimes) : { downbeats: [] };
   const barOf = (frame) => (downbeats.length ? barAtFrame(downbeats, frame) : null);
   const secOf = (frame) => (frame * FRAME_MS) / 1000;
   const stamp = (frame) => {
@@ -341,7 +341,7 @@ export function spanFact(perf, kind) {
   const clock = isObj(perf) ? checkClockRecord(perf.clock) : null;
   let bars = null;
   if (clock) {
-    const { downbeats } = rebuildBars(clock, loopTimesOf(perf));
+    const { downbeats } = takeBars(perf);
     bars = downbeats.length ? downbeats[downbeats.length - 1].bar + 1 : 0;
   }
   const spanSec = Math.round(((frames * FRAME_MS) / 1000) * 10) / 10;
