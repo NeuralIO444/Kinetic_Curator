@@ -413,4 +413,11 @@ await ok('H4: every tag is used by the three who are asked, and no tagged entry 
   for (const c of tagged) for (const name of names) assert.ok(!`${c.cite} ${c.text}`.includes(name), `${c.id} says ${name}`);
 });
 
+await ok('I1: the shelves reach the browser: the glob call is not behind a typeof guard', () => {
+  // Vite rewrites the call, not a `typeof` beside it, so the guard was always false and every shelf was empty in the app.
+  const live = readFileSync(new URL('./personaArchiveLive.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  assert.ok(live.includes("import.meta.glob(['./archive/*/*.md', '!./archive/*/voice.md']"));
+  assert.ok(!/typeof\s+import\.meta\.glob/.test(live));
+});
+
 console.log(`personaArchive.selfcheck: ${n} checks passed`);

@@ -33,13 +33,17 @@ import { ensureEmbedDriver, getEmbedView, sha256Hex } from '../curator/megamindE
 import { ARCHIVE_FILES, archiveQueryText, buildArchiveCorpus, chunkEmbedText, retrieveByTags, retrieveSnippets } from './personaArchive.mjs';
 import { personaIds } from './registry.mjs';
 
-// The shelves, bundled: Vite resolves this glob at build time to the .md files' raw text. The
-// typeof guard keeps the module importable where import.meta.glob does not exist (Node tooling);
-// under Vite the call is transformed statically, exactly as written. voice.md is not a shelf: it is the whole prompt already.
-const RAW =
-  typeof import.meta.glob === 'function'
-    ? import.meta.glob(['./archive/*/*.md', '!./archive/*/voice.md'], { query: '?raw', eager: true, import: 'default' })
-    : {};
+// The shelves, bundled: Vite rewrites this call at build time into the .md files' raw text. It rewrites the call and
+// nothing around it: `typeof import.meta.glob` is still 'undefined' in the browser, so a typeof guard here empties every
+// shelf in the app. Node tooling has no glob, so there the call throws and the shelves are simply absent. voice.md is not
+// a shelf: it is the whole prompt already.
+const RAW = (() => {
+  try {
+    return import.meta.glob(['./archive/*/*.md', '!./archive/*/voice.md'], { query: '?raw', eager: true, import: 'default' });
+  } catch {
+    return {};
+  }
+})();
 
 /** The bundled shelf files as [{ persona, file, text }], in registry order then dossier order. */
 export function bundledArchiveFiles() {
