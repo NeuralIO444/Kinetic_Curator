@@ -1349,7 +1349,9 @@ export const createLayoutSlice = (set) => ({
       const { params, rejected } = validateLayoutParams(
         key === 'mode'
           ? withLayoutLaw({ ...state.layoutParams, mode: value })
-          : { ...state.layoutParams, [key]: value },
+          : key === 'phylloForm' && state.layoutParams.mode === 'phyllotaxis' // #2931: the heads are drawn under law 1
+            ? withLayoutLaw({ ...state.layoutParams, [key]: value }, state.lockedParams)
+            : { ...state.layoutParams, [key]: value },
       );
       if (rejected.includes(key)) {
         // Keep previous state entirely: do not push an undo entry for a write

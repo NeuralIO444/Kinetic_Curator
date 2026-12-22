@@ -449,7 +449,7 @@ export function withLayoutLaw(params, locked = null) {
   if (LAW_1_MODES.includes(next.mode)) next.layoutLaw = LAYOUT_LAW;
   else delete next.layoutLaw;
   // #2931 — a press on PHYLLO sets it drifting; once the player has chosen (0 is a choice), a press leaves it
-  if (next.mode === 'phyllotaxis' && next.phylloDrift === undefined && !locked?.phylloDrift) next.phylloDrift = 1;
+  if (next.mode === 'phyllotaxis' && next.phylloDrift === undefined && !locked?.phylloForm) next.phylloDrift = 1; // HEAD's lock holds both
   return next;
 }
 

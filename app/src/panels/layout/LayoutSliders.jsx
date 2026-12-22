@@ -20,7 +20,7 @@ import { stopsFor } from '../build/te/modeStops.mjs';
 import { GAUSS_SIGMA_FRAC } from '../../engine/kernel/sample/gaussian.js';
 import { SliderEditor, DualEditor } from '../build/te/editors.jsx';
 import { TeaMatrix } from '../build/te/TeaMatrix.jsx';
-import { PHYLLO_FORMS } from '../../engine/phylloDrift.mjs';
+import { PHYLLO_FORMS, PHYLLO_LABELS } from '../../engine/phylloDrift.mjs';
 
 const pct = (v) => `${Math.round(v * 100)}%`;
 const fmt1 = (v) => (Math.round(v * 10) / 10).toString();
@@ -261,7 +261,7 @@ export function LayoutSliders({ layoutParams, lockedParams }) {
       {/* #2931: PHYLLO's three named heads, and its slow drift. Gated like DIVERGENCE. */}
       <ValueButton
         label="HEAD"
-        display={(layoutParams.phylloForm ?? 'seed').toUpperCase()}
+        display={PHYLLO_LABELS[layoutParams.phylloForm ?? 'seed']}
         locked={lockedParams.phylloForm}
         onToggleLock={() => lock('phylloForm')}
         disabled={mode !== 'phyllotaxis'}
@@ -270,7 +270,7 @@ export function LayoutSliders({ layoutParams, lockedParams }) {
           <div className="te-editor">
             <TeaMatrix
               ariaLabel="Phyllotaxis head"
-              options={PHYLLO_FORMS.map((id) => ({ id, label: id.toUpperCase() }))}
+              options={PHYLLO_FORMS.map((id) => ({ id, label: PHYLLO_LABELS[id] }))}
               value={layoutParams.phylloForm ?? 'seed'}
               onChange={(id) => set('phylloForm', id)}
             />

@@ -754,7 +754,7 @@ export function buildPlacements({
       ? applyPhylloDrift(
           soa,
           {
-            turn: phylloTurn(phylloSec, soa.n, layoutParams.phylloDrift),
+            turn: phylloTurn(phylloSec, soa.n > 0 ? soa.index[soa.n - 1] + 1 : 0, layoutParams.phylloDrift), // by the rim's own index: marks may be missing
             curl: phylloCurl(seed, seedOffsets),
             w: canvasW,
             h: canvasH,

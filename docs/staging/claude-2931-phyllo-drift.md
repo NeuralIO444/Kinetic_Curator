@@ -13,6 +13,7 @@ stands out until the drift brings them), PINWHEEL (long swept arms) and SPOKES (
 
 **Choices for Matt** (constants in `app/src/engine/phylloDrift.mjs`). The rim turns 240 degrees and back. At 540 the arms closed up into a disc, so I stayed where they always read as arms.
 
-**Limits.** The drift holds while CAST stands, because the marks were dealt around the heroes' room. It also holds under reduced motion.
+**Limits.** The drift holds while CAST stands, because the marks were dealt around the heroes' room. It also holds under reduced motion. It counts minutes, not beats, so tempo
+does not change it. A mark keeps the colour and fade of the place it was dealt, as the arms carry it round.
 
 **Captures.** `docs/review/2931/drift.mp4`: the four heads, one full drift at eight times the speed. Made by `capture.mjs` beside it.

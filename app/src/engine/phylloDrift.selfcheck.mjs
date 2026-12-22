@@ -16,6 +16,7 @@ import {
   validateLayoutParams,
   withLayoutLaw,
 } from '../data/layout-modes.js';
+import { useStore } from '../state/store.js';
 import { createLiveResolver } from '../gl/liveResolve.mjs';
 
 let n = 0;
@@ -143,8 +144,8 @@ ok('D a press sets it drifting, OFF stays off, and a scene from before is untouc
   assert.equal(withLayoutLaw({ mode: 'phyllotaxis' }).phylloDrift, 1);
   assert.equal(withLayoutLaw({ mode: 'phyllotaxis', phylloDrift: 0 }).phylloDrift, 0);
   assert.ok(
-    !('phylloDrift' in withLayoutLaw({ mode: 'phyllotaxis' }, { phylloDrift: true })),
-    'a locked dial is left alone',
+    !('phylloDrift' in withLayoutLaw({ mode: 'phyllotaxis' }, { phylloForm: true })),
+    'a locked HEAD is left alone',
   );
   assert.ok(!('phylloDrift' in withLayoutLaw({ mode: 'grid' })));
   for (const key of ['phylloDrift', 'phylloForm']) {
@@ -183,6 +184,45 @@ ok('E a cast and reduced motion hold it still', () => {
   const near = (pts) => pts.every(([x, y], i) => Math.hypot(x - 500 - still[i].x, y - 350 - still[i].y) < 30);
   assert.ok(near(build(cast)), 'under a cast every mark stands where it was dealt');
   assert.ok(!near(build(null)));
+});
+
+ok('F switching the head or the drift glides, and missing marks do not speed it up', () => {
+  const SPOKES = { phylloForm: 'spokes' };
+  for (const [from, to] of [
+    [{}, { phylloDrift: 0 }],
+    [{ phylloDrift: 0 }, {}],
+    [{}, SPOKES],
+    [{ phylloDrift: undefined }, {}],
+  ]) {
+    const r = createLiveResolver({ garden: 0 });
+    const mix = { mixSeconds: 2 };
+    const last = places(r, 60, from, mix);
+    const what = JSON.stringify([from, to]);
+    places(r, 60 + 1 / 60, to, mix).forEach((p, i) =>
+      assert.ok(Math.hypot(p[0] - last[i][0], p[1] - last[i][1]) < 2, `${what}: mark ${i} jumped`),
+    );
+    assert.ok(r.snapshotState().morphState.a, `${what}: a glide is under way`);
+    places(r, 63, to, mix);
+    assert.deepEqual(places(r, 63, to, mix), at(63, to, mix), `${what}: and it lands`);
+  }
+  const pooled = { attractorCount: 3 };
+  const r = createLiveResolver({ garden: 0 });
+  const a = places(r, 30, pooled);
+  places(r, 30 + 1 / 60, pooled).forEach((p, i) =>
+    assert.ok(Math.hypot(p[0] - a[i][0], p[1] - a[i][1]) < 1, 'with marks pooled away the rest keep the pace'),
+  );
+});
+
+ok('G a head pressed on a scene from before takes the current drawing', () => {
+  const st = useStore.getState;
+  useStore.setState({ layoutParams: normalizeLayoutParams({ mode: 'phyllotaxis' }) });
+  st().setLayoutParam('phylloForm', 'spokes');
+  assert.equal(st().layoutParams.layoutLaw, 1);
+  assert.equal(st().layoutParams.phylloForm, 'spokes');
+  st().setLayoutParam('phylloDrift', 0);
+  st().setLayoutParam('phylloForm', 'seed');
+  assert.ok(!('phylloForm' in st().layoutParams));
+  assert.equal(st().layoutParams.phylloDrift, 0, 'OFF outlives another head');
 });
 
 console.log(`phylloDrift.selfcheck: ${n} checks passed`);

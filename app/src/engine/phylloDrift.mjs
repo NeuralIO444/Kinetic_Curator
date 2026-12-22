@@ -14,7 +14,13 @@ export const PHYLLO_DRIFT_SEC = 120;
 export const PHYLLO_DRIFT_DEG = 240;
 
 /** The chips. SEED is the head the seed deals (5, 8 or 13 arms); the other three are fixed angles (sample/stageLaw1.js). */
-export const PHYLLO_FORMS = Object.freeze(['seed', 'sunflower', 'pinwheel', 'spokes']);
+export const PHYLLO_LABELS = Object.freeze({
+  seed: 'SEED',
+  sunflower: 'SUNFLOWER',
+  pinwheel: 'PINWHEEL',
+  spokes: 'SPOKES',
+});
+export const PHYLLO_FORMS = Object.freeze(Object.keys(PHYLLO_LABELS));
 
 /** The turn each mark adds to the one before it (degrees) at `sec`, for a head of `count` marks. */
 export function phylloTurn(sec, count, amount = 1) {
