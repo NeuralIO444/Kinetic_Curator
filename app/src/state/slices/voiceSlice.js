@@ -11,6 +11,7 @@
 
 import { STAGE_CONTROLS } from '../../curator/stageMoves.mjs';
 import { createGrid } from '../../engine/ca-engine.js';
+import { landCalm } from '../../engine/calmFlight.mjs'; // #2925
 import { DEFAULT_LAYOUT_PARAMS, validateLayoutParams } from '../../data/layout-modes.js';
 import { normalizeHex } from '../../data/palettes.js';
 import {
@@ -232,6 +233,8 @@ export const createVoiceSlice = (set) => ({
       const def = findVoiceDef(voiceId, state.userVoices);
       if (!def) return {};
       const to = resolveVoiceState(def);
+      // #2925: a factory voice is a press on its mode; a voice the performer kept flies as it was kept
+      if (def.kind === 'flagship') to.params = landCalm(to.params);
       // the chip stays lit while DAVIS eases a stage control (persona plan step 5), so a tap on it may have something to do
       const moved = STAGE_CONTROLS.some(
         ({ key }) => to.params?.[key] !== undefined && to.params[key] !== state.layoutParams[key],
