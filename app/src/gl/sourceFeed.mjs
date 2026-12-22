@@ -21,6 +21,11 @@ export function readSourceFeed(loopMs) {
   }
 }
 
+/** A frame that must not hear the set (a test still, #2976): the provider is not asked and the second reader gets null too. */
+export function muteSourceFeed() {
+  return (last = null);
+}
+
 /** The answer the live loop got this frame, without asking the provider again. */
 export function peekSourceFeed() {
   return last;

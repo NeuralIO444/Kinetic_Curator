@@ -826,8 +826,11 @@ ok('CALIBRATION — census A (ordinary rooms): repairs by rung, cuts, and the la
   // deal-rotation mechanism. The janky count (11), zero cuts and zero unacted janky are unchanged, but the rung
   // split moves {2: 7, 3: 4} -> {2: 5, 3: 6}: the drowned set is now seed 210's pair (poem:2/3) and seed 252's
   // four (poem:0-3), where seed 217's three no longer land drowned — re-derived on this branch.
-  assert.equal(tagged.length, 148);
-  assert.equal(o.clean, 137, 'clean landings are never acted on');
+  // HYPE-loot re-pin (PR #2978): the deck grew by six looks (LODESTONE to PIGMENT POOLS) — 148 -> 152 landings,
+  // 137 -> 141 clean, on the same deal-rotation mechanism. The janky count (11), the rung split and zero cuts are unchanged.
+  // Checked by swapping: the old deck with POLES on gives 148/137; the new deck with the POLES die at 0 gives 152/141.
+  assert.equal(tagged.length, 152);
+  assert.equal(o.clean, 141, 'clean landings are never acted on');
   assert.equal(o.unactedJanky, 0, 'every janky landing is acted on');
   // #2006 slice 4 re-pin (proven in STAGING-REPORT-2006-S4): rung 3
   // (QUIET) rescues every drowned room slice 3 cut — the 8 cuts (seeds

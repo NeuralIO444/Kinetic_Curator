@@ -1,13 +1,13 @@
-// ShiftRows.jsx — #1204: the two shift-layer rows.
+// ShiftRows.jsx — #1204: the shift-layer rows.
 //
-// HEROES (shift of MOTION, hosted by MotionShelf) and PULL (shift of WILD,
-// hosted by the dice's ROLL button in BuildPanel). Each row is a quantized
+// HEROES (shift of MOTION, hosted by MotionShelf), PULL and POLES (shift of
+// WILD, hosted by the dice's ROLL button in BuildPanel). Each row is a quantized
 // mode row — OFF · LOW · MID · HIGH as a TeaMatrix, the ONE discrete-choice
 // component — under its own label. No sliders, no fifth knob beside the
 // host: the row only exists while its host's second function is open.
 //
 // Copy discipline: "shift layer" is a backstage term and never appears on
-// the performer's surface; the rows say HEROES and PULL, nothing more.
+// the performer's surface; the rows say HEROES, PULL and POLES, nothing more.
 import { useRef } from 'react';
 import { TeaMatrix } from '../build/te/TeaMatrix.jsx';
 import { SliderEditor } from '../build/te/editors.jsx';
@@ -22,6 +22,8 @@ import {
   heroesExactWrite,
   attractorModeForParams,
   attractorWrites,
+  polesModeForCount,
+  polesWrite,
 } from './shiftLayer.mjs';
 
 export function HeroesRow({ layoutParams }) {
@@ -81,6 +83,23 @@ export function AttractorRow({ layoutParams }) {
         onChange={(id) => {
           for (const w of attractorWrites(id)) emit(Events.LAYOUT_PARAM, w);
         }}
+      />
+    </div>
+  );
+}
+
+export function PolesRow({ layoutParams }) {
+  const count = layoutParams.poles ?? 0;
+  return (
+    <div className="voice-shelf">
+      <span className="shelf-label ttl" title="Poles — marks turn to line up with magnets, like iron filings.">
+        poles · {count}
+      </span>
+      <TeaMatrix
+        ariaLabel="Poles"
+        options={SHIFT_MODE_OPTIONS}
+        value={polesModeForCount(count)}
+        onChange={(id) => emit(Events.LAYOUT_PARAM, polesWrite(id))}
       />
     </div>
   );

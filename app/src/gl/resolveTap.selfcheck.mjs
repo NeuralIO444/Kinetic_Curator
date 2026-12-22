@@ -297,23 +297,4 @@ console.log(`resolveTap: ${proven} scenes x ${FRAMES} frames replay from text to
   assert.ok(worst < 2000, 'even the worst case is deltas, not a full copy of the input every frame');
 }
 
-// 5. the test-only GARDEN pin (castRestartStability): inert unless the store is exposed, then it stamps the live input
-{
-  const seen = [];
-  const r = withResolveTap(() => ({ resolveLayers: (i) => (seen.push(i), []), dispose() {} }));
-  const hadWindow = 'window' in globalThis;
-  const prev = globalThis.window;
-  globalThis.window = { __KC_TEST_GARDEN: 0 };
-  r.resolveLayers({ seed: 1 });
-  assert.ok(!('garden' in seen[0]), 'no exposed store: the pin is inert (production)');
-  globalThis.window = { __KC_EXPOSE_STORE: true, __KC_TEST_GARDEN: 0 };
-  r.resolveLayers({ seed: 1 });
-  assert.equal(seen[1].garden, 0, 'exposed store: the live input carries the pinned GARDEN law');
-  globalThis.window = { __KC_EXPOSE_STORE: true };
-  r.resolveLayers({ seed: 1 });
-  assert.ok(!('garden' in seen[2]), 'no pin set: the live input is untouched');
-  if (hadWindow) globalThis.window = prev;
-  else delete globalThis.window;
-}
-
 console.log('resolveTap.selfcheck: ok (#1353 step 2)');

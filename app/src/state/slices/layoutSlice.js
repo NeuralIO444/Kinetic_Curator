@@ -10,6 +10,8 @@ import {
   LAYOUT_MODES,
   SCANO_KEYS,
   OVERLAP_KEYS,
+  withLayoutLaw,
+  POLES_KEYS,
 } from '../../data/layout-modes.js';
 import { createGrid, stepGrid } from '../../engine/ca-engine.js';
 import {
@@ -27,6 +29,7 @@ import {
 import { sceneRestoreFields, sceneSnapshotFor } from '../sceneApply.js'; // #2322
 import { KEEPS_KEY, STAGE_KEY, SHELF_HISTORY_KEY, DISK_KEY } from './davisSlice.js';
 import { RANDOMIZABLE_KEYS, randomizeKey } from '../paramUtils.js';
+import { rollPoles } from '../polesRoll.mjs'; // POLES on the random doors
 import { CURATE_CANDIDATES, getActiveCurator, pickCurated } from '../../curator/curate.js';
 import { liveScene } from '../../curator/contentFeatures.mjs';
 import { hasChain, markovPick } from '../../curator/transitions.js';
@@ -1335,7 +1338,11 @@ export const createLayoutSlice = (set) => ({
   setLayoutParam: (key, value, opts = null) =>
     set((state) => {
       if (state.layoutParams[key] === value) return {};
-      const { params, rejected } = validateLayoutParams({ ...state.layoutParams, [key]: value });
+      const { params, rejected } = validateLayoutParams(
+        key === 'mode'
+          ? withLayoutLaw({ ...state.layoutParams, mode: value })
+          : { ...state.layoutParams, [key]: value },
+      );
       if (rejected.includes(key)) {
         // Keep previous state entirely: do not push an undo entry for a write
         // that did not happen, or Ctrl-Z stops lining up with what the operator
@@ -1463,7 +1470,7 @@ export const createLayoutSlice = (set) => ({
       // #2770 OV1: the same reset for the overlap mode — overprint is the
       // standing Look's alone (NEO BRUTALISM arms it, #2771); a Look that
       // follows it must not inherit the multiply print. A locked key survives.
-      for (const k of OVERLAP_KEYS) {
+      for (const k of [...OVERLAP_KEYS, ...POLES_KEYS]) {
         if (!(k in incoming) && !state.lockedParams[k] && k in merged) {
           delete merged[k];
           changed = true;
@@ -1472,7 +1479,7 @@ export const createLayoutSlice = (set) => ({
       // Presets are layout-only: their palette / asset pairings (#284) are ignored
       // so color and shapes stay on their own chip axes.
       if (!changed && state.layoutParams.composition === preset.id) return {};
-      return openParamsMix(state, merged, { name: preset.name || preset.id });
+      return openParamsMix(state, withLayoutLaw(merged, state.lockedParams), { name: preset.name || preset.id });
     }),
 
   /** #517 — a stub chip (a layout mode) rides the same MIX road as a preset. Layout axis only (#555): never touches motion, assets or palette.
@@ -1482,15 +1489,10 @@ export const createLayoutSlice = (set) => ({
     set((state) => {
       const stub = STUB_VOICES.find((v) => v.id === id) || LAYOUT_MODES.find((m) => m.id === id);
       if (!stub) return {};
-      const merged = { ...state.layoutParams };
-      let changed = false;
-      for (const [k, v] of Object.entries({ mode: stub.id })) {
-        if (!state.lockedParams[k] && merged[k] !== v) {
-          merged[k] = v;
-          changed = true;
-        }
-      }
-      if (!changed) return {};
+      if (state.lockedParams.mode) return {};
+      const merged = withLayoutLaw({ ...state.layoutParams, mode: stub.id });
+      // Pressing the standing mode does nothing, unless the scene was made under an older layout law (#2924).
+      if (merged.mode === state.layoutParams.mode && merged.layoutLaw === state.layoutParams.layoutLaw) return {};
       return openParamsMix(state, merged, { name: stub.name });
     }),
 
@@ -1968,7 +1970,8 @@ export const createLayoutSlice = (set) => ({
       }
       if (!changed) return {};
       // #1550: same law as randomizeParam — the batch lands normalized.
-      const { params } = validateLayoutParams(rp);
+      const { params: rolled } = validateLayoutParams(rp);
+      const params = rollPoles(rolled, dieRng, { locked: state.lockedParams });
       return { ...pushToUndo(state, true), layoutParams: params, voiceMix: null, activeVoiceId: null };
     }),
 
@@ -2134,7 +2137,14 @@ export const createLayoutSlice = (set) => ({
         rngForIndex(state.seed, CH.curate, press + 0x30000, state.seedOffsets),
         fieldAspect(state),
       );
-      const landed = { ...landedParams };
+      // POLES rides the press on its own seeded stream (+0x50000), so no other draw moves. REFINE keeps what stands.
+      const landed = refining
+        ? { ...landedParams }
+        : {
+            ...rollPoles(landedParams, rngForIndex(state.seed, CH.curate, press + 0x50000, state.seedOffsets), {
+              locked: state.lockedParams,
+            }),
+          };
       // #1918 — HOLD: the CURATOR press passes a held poem by (the Director still dealt; the value stands).
       if (poemHeld(state)) landed.fieldForm = state.layoutParams.fieldForm;
       else if (fieldDeal) {
@@ -2266,7 +2276,7 @@ export const createLayoutSlice = (set) => ({
         // past NEO BRUTALISM removes the mode it left standing, or the
         // multiply print lands on whatever ground this roll dealt and a
         // dark palette comes out a dead frame (#1107). A locked key survives.
-        for (const k of OVERLAP_KEYS) {
+        for (const k of [...OVERLAP_KEYS, ...POLES_KEYS]) {
           if (!(k in preset.params) && !state.lockedParams[k]) delete merged[k];
         }
         // The same reset law, completed on the roll road: scanography keys
@@ -2286,7 +2296,7 @@ export const createLayoutSlice = (set) => ({
       // and an armed mode keeps the standing params untouched.
       if (!state.armedMode && !state.lockedParams.scale) merged.scale = rollScale(merged.scale);
       // #964: pin the armed roll scope over whatever the roll dealt.
-      merged = pinRollScope(merged, state.armedMode, state.armedMotion);
+      merged = withLayoutLaw(pinRollScope(merged, state.armedMode, state.armedMotion), state.lockedParams);
 
       // 4. assets — #1767: a mixed-family pool dealt from the WHOLE library (+ the artist's imports), not one of the
       // 19 shape sets (49 of 295 assets). Same size as a set, so density/count behave as before (state/rollPool.mjs).
@@ -2394,7 +2404,10 @@ export const createLayoutSlice = (set) => ({
         paletteOverrides: null,
         paletteLocks: {},
         paletteChosen: false, // #1365 — the roll picked this palette, not the artist
-        layoutParams: trail.layoutParams,
+        // POLES: its own stream off this roll's seed, like the trails above, so no other draw moves.
+        layoutParams: rollPoles(trail.layoutParams, mkRng((seed ^ 0x3c6ef372) >>> 0 || 1), {
+          locked: state.lockedParams,
+        }),
         poemDeal: poem.poemDeal,
         fieldGateRefusal: poem.fieldGateRefusal,
         fieldReview: poem.fieldReview,

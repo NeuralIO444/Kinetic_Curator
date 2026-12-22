@@ -223,18 +223,18 @@ export function selectHeroIndices(seed, count, heroCount, seedOffsets = null) {
 
 /**
  * The rule-breaking transform for one hero mark. Larger scale and a
- * direction against the field: rotation is the half-turn (PI) plus a small
+ * direction against the field: rotation is the half-turn (180 degrees) plus a small
  * deterministic jitter, so the hero visibly refuses the prevailing flow.
  *
  * @returns {{ scaleMult: number, rotationOffset: number }} scaleMult in
- *   [3, 6); rotationOffset in radians, always within PI ± 0.35.
+ *   [3, 6); rotationOffset in degrees (soa.rotation's unit), always within 180 ± 20.
  */
 export function heroTransform(seed, index, seedOffsets = null) {
   const u0 = hashU01(seed, 'hero', index * 2 + 100003, seedOffsets);
   const u1 = hashU01(seed, 'hero', index * 2 + 1 + 100003, seedOffsets);
   return {
     scaleMult: 3 + 3 * u0,
-    rotationOffset: Math.PI + (u1 - 0.5) * 0.7,
+    rotationOffset: 180 + (u1 - 0.5) * 40,
   };
 }
 

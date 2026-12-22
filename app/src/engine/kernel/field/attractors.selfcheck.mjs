@@ -121,7 +121,7 @@ assert.notDeepStrictEqual(
 for (let k = 0; k < 20; k++) {
   const t = heroTransform(4242, k * 37);
   assert.ok(t.scaleMult >= 3 && t.scaleMult < 6, `hero scale ${t.scaleMult} in [3, 6)`);
-  assert.ok(Math.abs(t.rotationOffset - Math.PI) <= 0.35 + 1e-9, `hero rotation ${t.rotationOffset} within PI ± 0.35`);
+  assert.ok(Math.abs(t.rotationOffset - 180) <= 20 + 1e-9, `hero rotation ${t.rotationOffset} within 180 ± 20 degrees`);
 }
 const ht1 = heroTransform(4242, 9);
 const ht2 = heroTransform(4242, 9);
@@ -166,7 +166,7 @@ for (let k = 0; k < 4; k++) {
     touched++;
     assert.ok(win.scale[k] >= 6 && win.scale[k] < 12, 'hero scale 3-6x');
     assert.ok(win.scaleY[k] === win.scale[k], 'hero Y scale follows');
-    assert.ok(Math.abs(win.rotation[k] - 0.5 - Math.PI) <= 0.35 + 1e-9, 'hero rotation breaks');
+    assert.ok(Math.abs(win.rotation[k] - 0.5 - 180) <= 20 + 1e-9, 'hero rotation breaks');
   } else {
     assert.strictEqual(win.scale[k], 2, 'non-hero untouched');
     assert.strictEqual(win.rotation[k], 0.5, 'non-hero untouched');
@@ -245,7 +245,7 @@ for (let k = 0; k < heroSoa.n; k++) {
     const mult = heroSoa.scale[k] / sBase;
     assert.ok(mult >= 3 && mult < 6, `hero row scale mult ${mult} in [3, 6)`);
     const off = heroSoa.rotation[k] - rBase;
-    assert.ok(Math.abs(off - Math.PI) <= 0.35 + 1e-9, `hero row rotation offset ${off}`);
+    assert.ok(Math.abs(off - 180) <= 20 + 1e-9, `hero row turns half round, in degrees: ${off}`);
   } else {
     assert.ok(Math.abs(heroSoa.scale[k] - sBase) < 1e-12, 'non-hero scale untouched');
     assert.ok(Math.abs(heroSoa.rotation[k] - rBase) < 1e-12, 'non-hero rotation untouched');
