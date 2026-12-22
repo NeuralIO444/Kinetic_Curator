@@ -192,10 +192,14 @@ export function createGaitBlend() {
         if (t < f.t0) f.t0 = t; // the clock stepped back (a reset): the fade restarts here rather than stalling
         const u = (t - f.t0) / GAIT_EASE_BEATS;
         if (u < 1) {
+          const to = f.to ? canonGaitById(f.to) : null;
+          const mix = easeOf(GAIT_EASE, u);
           out.set(target, {
-            gait: mixGaits(f.from, f.to ? canonGaitById(f.to) : null, easeOf(GAIT_EASE, u)),
+            gait: mixGaits(f.from, to, mix),
             bpm: f.bpm,
-            style: (f.to ? canonGaitById(f.to)?.canon : f.from?.canon) ?? null, // #2827: a mix has no name of its own
+            // #2827: a mix has no style of its own, so the feel is told the two it lies between
+            style: (to ? to.canon : f.from?.canon) ?? null,
+            ...(to && f.from?.canon ? { styleFrom: f.from.canon, styleMix: mix } : {}),
           });
           continue;
         }

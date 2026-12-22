@@ -811,6 +811,16 @@ export function createLiveLoop(
       }
     }
 
+    // FEEL has no default either (#2827): absent is the style's own, 1, and the dial travels there and back like any other.
+    let feelDial = layoutParams.feel ?? 1;
+    if (typeof rawParams.feel !== 'number') {
+      const cur = s.motionSmoothing !== false ? (smoothedLayoutParams.feel ?? 1) : 1;
+      const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
+      const next = 1 + (cur - 1) * Math.exp(-14 * pace * dtSec);
+      feelDial = Math.abs(next - 1) < 0.005 ? 1 : next;
+      smoothedLayoutParams.feel = feelDial;
+    }
+
     // CLEAR has no default: a document without it is at 0, and gets there with the same weight.
     if (riding && s.motionSmoothing !== false && typeof rawParams.clearing !== 'number') {
       const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
@@ -1454,7 +1464,8 @@ export function createLiveLoop(
       ...(s.constructLead === true && !s.constructCollapse && gaitStampOf(s.gaitAssignments, s.beatBpm)
         ? {
             gaits: gaitStampOf(s.gaitAssignments, s.beatBpm),
-            gaitFeel: feelNow(layoutParams.feel, stageClear), // #2827: the FEEL dial, halved while LOIS's cut stands
+            // #2827: the FEEL dial, halved while LOIS's cut stands; a dial the artist locked is theirs, cut or not
+            gaitFeel: feelNow(feelDial, s.lockedParams?.feel ? 0 : stageClear),
           }
         : {}),
       assetAttach: s.assetAttach, // #1355: the artist's attach points (where the wings join)

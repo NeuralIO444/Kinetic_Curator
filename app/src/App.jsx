@@ -427,7 +427,8 @@ function AppInner() {
         // a voice crossfade writes these controls itself: he waits until it is over
         if (st.voiceMix) return null;
         // FEEL shows on a construct that wears a moving gait and nowhere else, so he leaves it alone until one stands (#2827)
-        const feels = st.constructLead === true && gaitInputStamp(st.gaitAssignments) !== null;
+        const moved = (st.layoutParams.feel ?? 1) !== 1; // he may always bring it home
+        const feels = moved || (st.constructLead === true && gaitInputStamp(st.gaitAssignments) !== null);
         return { params: st.layoutParams, locked: feels ? st.lockedParams : { ...st.lockedParams, feel: true } };
       },
       setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true, keepVoice: true }),

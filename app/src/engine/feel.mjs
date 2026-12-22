@@ -85,13 +85,22 @@ export function feelNow(dial, cut = 0) {
   return d * (1 - (1 - FEEL_UNDER_CUT) * clamp01(fin(cut) ? cut : 0));
 }
 
+/** A style's amounts; while one gait eases into another (`from` → `style`, `mix` 0..1), what lies between the two. */
+function styleFeel(style, from, mix) {
+  const to = FEEL_STYLES[style];
+  const was = FEEL_STYLES[from];
+  if (!to || !was || mix >= 1) return to;
+  const between = (k) => was[k] + (to[k] - was[k]) * clamp01(mix);
+  return { stretch: between('stretch'), swing: between('swing') };
+}
+
 /**
  * One piece's share of the accent, or null for none. `beat` = the show's beat less the piece's own lag; `level` = how loud
  * the gait is (0..1); `side` = 1 or -1, which way it swings; `depth01` = 0 at the trunk, 1 at the tips.
  * Returns { sx, sy, rot }: scale across and along the piece, area held, and degrees about its parent's centre.
  */
-export function gaitFeel(beat, { style, feel, level = 1, side = 1, depth01 = 0 }) {
-  const s = FEEL_STYLES[style];
+export function gaitFeel(beat, { style, from = null, mix = 1, feel, level = 1, side = 1, depth01 = 0 }) {
+  const s = styleFeel(style, from, mix);
   const k = feel * level;
   if (!s || !(k > 0)) return null;
   const a = accentAt(beat);

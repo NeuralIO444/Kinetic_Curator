@@ -137,7 +137,9 @@ const topAmount = (gait) => {
  * show's beat, not the wearer's phase, so every construct lands on the downbeat together, and a tip a cascade later.
  */
 function wearFeel(posed, tree, gait, o) {
-  const full = topAmount(CANON_GAITS[o.style]?.performing);
+  const loudest = (style) => topAmount(CANON_GAITS[style]?.performing);
+  const mix = o.styleFrom && loudest(o.styleFrom) > 0 ? (o.styleMix ?? 1) : 1; // one style's feel eases into the next's
+  const full = mix < 1 ? loudest(o.styleFrom) * (1 - mix) + loudest(o.style) * mix : loudest(o.style);
   if (!(full > 0)) return posed;
   const level = Math.min(1, topAmount(gait) / full);
   const cascade = Number.isFinite(gait.cascade) ? gait.cascade : 0;
@@ -147,6 +149,8 @@ function wearFeel(posed, tree, gait, o) {
     const up = parent >= 0 && parent < k ? ride[parent] : { deg: 0, tx: 0, ty: 0 };
     const f = gaitFeel(o.beatTime - depth * cascade, {
       style: o.style,
+      from: o.styleFrom,
+      mix,
       feel: o.feel,
       level,
       side: ((o.wearerSeed >>> 0) + k) & 1 ? 1 : -1,
@@ -220,6 +224,8 @@ export function gaitStageOptionsFor(
         canvasH,
         feel, // #2827
         style: w.style ?? w.gait.canon,
+        styleFrom: w.styleFrom ?? null,
+        styleMix: w.styleMix ?? 1,
       });
     },
   };

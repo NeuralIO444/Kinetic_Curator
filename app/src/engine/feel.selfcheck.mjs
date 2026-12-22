@@ -159,9 +159,30 @@ ok('G a quiet gait wears less of it, and a still one none', () => {
   assert.equal(off('still'), 0);
 });
 
+ok('G2 a gait that eases into another takes its feel along, with no step at either end', () => {
+  const pack = new Map();
+  const at = (mix, feel) => {
+    const gait = CANON_GAITS.memphis.performing;
+    pack.set('T', { gait, bpm: 120, style: 'memphis', ...(mix < 1 ? { styleFrom: 'techno', styleMix: mix } : {}) });
+    const o = { beatPos: 16 + 2 * PUSH_BEATS, seed: 5, canvasW: 1000, canvasH: 700, feel };
+    return gaitStageOptionsFor(pack, o).pose(marks, pieces, tile, 0)[2].rotation;
+  };
+  let was = at(0, 1);
+  const whole = Math.abs(at(1, 1) - was);
+  for (let m = 0.02; m <= 1.0001; m += 0.02) {
+    const now = at(Math.min(1, m), 1);
+    assert.ok(Math.abs(now - was) < 0.05 * whole, `a step of ${Math.abs(now - was)} at ${m}`);
+    was = now;
+  }
+  assert.ok(whole > 0.5, 'the two styles do differ');
+});
+
 ok('H wired: the loop stamps the frame, the resolver reads only the stamp', () => {
   const loop = readFileSync(new URL('../gl/liveLoop.mjs', import.meta.url), 'utf8');
-  assert.ok(loop.includes('gaitFeel: feelNow(layoutParams.feel, stageClear)'));
+  assert.ok(
+    loop.includes('gaitFeel: feelNow(feelDial, s.lockedParams?.feel ? 0 : stageClear)'),
+    'a lock wins over the cut',
+  );
   const resolve = readFileSync(new URL('../gl/liveResolve.mjs', import.meta.url), 'utf8');
   assert.ok(resolve.includes('feel: input.gaitFeel ?? 0,'));
 });
