@@ -1013,6 +1013,7 @@ export function createLiveResolver({
       if (
         liveSwarmGl &&
         !calm && // #2925: the kernel knows no eased push; the JS step flies these
+        !(roamsWide(ctx.layoutParams) && !ctx.swarmGpu) && // #2926: nor the roam, so its shadow would compare two different flocks
         !swarmShadowDead &&
         (ctx.swarmGpu || gpuSwarmWanted(ctx.layoutParams, typeof window !== 'undefined' ? window : null))
       ) {

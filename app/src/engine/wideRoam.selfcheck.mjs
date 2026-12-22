@@ -11,6 +11,7 @@ import { landCalm } from './calmFlight.mjs';
 import { DEFAULT_LAYOUT_PARAMS, withLayoutLaw } from '../data/layout-modes.js';
 import { FLAGSHIP_VOICES } from '../data/voices.js';
 import { createLiveResolver } from '../gl/liveResolve.mjs';
+import { bakeParticles } from './kernel/bake/index.js';
 
 let n = 0;
 const ok = (name, fn) => {
@@ -125,5 +126,23 @@ ok('D the hardest changes of speed fall to less than half', () => {
 });
 ok('E the same scene flies the same way twice', () => {
   assert.deepEqual(flown(true, 11).end, flown(true, 11).end);
+});
+ok('F a headless still roams too, on the JS engine, and an unstamped one is as it was', () => {
+  const { params } = FLAGSHIP_VOICES.find((v) => v.params.mode === 'swarm');
+  const layoutParams = { ...DEFAULT_LAYOUT_PARAMS, ...params };
+  const opts = {
+    seed: 2926,
+    count: 120,
+    activeAssets: [{ id: 'geo_tri_01' }],
+    palette: { swatches: ['#ffffff'] },
+    canvasW: W,
+    canvasH: H,
+    steps: 900,
+  };
+  const at = (lp, engine) => bakeParticles({ ...opts, layoutParams: lp, engine }).map((p) => [p.x, p.y]);
+  const old = cells(at(layoutParams, 'js'));
+  const wide = cells(at({ ...layoutParams, layoutLaw: 1 }, 'auto'));
+  assert.ok(wide > old * 1.3, `${old} -> ${wide}`);
+  assert.throws(() => at({ ...layoutParams, layoutLaw: 1 }, 'wasm'), /wide roam/);
 });
 console.log(`wideRoam.selfcheck: ${n} checks passed`);
