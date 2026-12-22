@@ -13,6 +13,10 @@ import {
   gardenFrontRanks,
   gardenWakeTag,
   gardenWaterFrom,
+  gardenWaterFromStamp,
+  gardenWaterStamp,
+  gardenWakePools,
+  MAX_WAKE_POOLS,
   lifecycleAmp,
   pushGardenWave,
   restoreGardenCouplings,
@@ -319,9 +323,9 @@ const liveInput = (mb) => ({
   lifecycle: true,
   frameClock: { law: 1, beatPos: mb, motionBeats: mb, bpm: 120, rateStep: 1 },
 });
-// Wired (2026-12-21, garden law 5): the resolver couples only at law 5+, never feeds water (the vortex carry waits
-// until its field is recorded), and with no wave and no lifecycle change in flight law 5 is law 4 byte for byte.
-ok('wired: law 5 couples, law 4 does not; a steady stage is law 4; no water fed', () => {
+// Wired (2026-12-21, garden law 5): the resolver couples only at law 5+, and with no water, no wave and no lifecycle
+// change in flight law 5 is law 4 byte for byte.
+ok('wired: law 5 couples, law 4 does not; a steady stage is law 4', () => {
   const run = (garden) => {
     const r = createLiveResolver({ garden });
     const out = [];
@@ -335,8 +339,124 @@ ok('wired: law 5 couples, law 4 does not; a steady stage is law 4; no water fed'
   const lr = readFileSync(new URL('../gl/liveResolve.mjs', import.meta.url), 'utf8');
   assert.ok(lr.includes('frameGarden >= COUPLE_GARDEN_LAW'));
   assert.ok(lr.includes('couplings: gardenCouplings,'));
-  assert.ok(/water: null,/.test(lr), 'water is not fed until its field is recorded');
+  assert.ok(
+    lr.includes('water: frameGarden < WATER_GARDEN_LAW ? null : gardenWaterFromStamp(input.gardenWater),'),
+    'the water comes from the input alone',
+  );
   assert.ok(lr.includes('pushGardenWave('), 'STATE waves start a centre wave');
+});
+
+ok(
+  'stamp (#2986): what the carry reads at each mark, small enough to record; only the largest pools are masked',
+  () => {
+    const field = sim([tagged(1, 500, 350, 40, 'a')]);
+    stepVortex(field);
+    const marks = [
+      { id: 'L|near', x: 500, y: 380, style: 'japanese' },
+      { id: 'L|out', x: -50, y: 380, style: 'japanese' },
+    ];
+    const stamp = JSON.parse(JSON.stringify(gardenWaterStamp(field, marks, 0.5)));
+    const [u, v] = sampleCarry(field, 500, 380, gardenWakeTag('japanese'));
+    const water = gardenWaterFromStamp(stamp);
+    const got = water.at(0, 0, 0, 'L|near');
+    assert.ok(Math.hypot(u, v) > 0.001 && Math.hypot(got[0] - u, got[1] - v) < 0.001, `${got} is ${[u, v]}`);
+    assert.equal(water.gain, 0.5);
+    assert.ok(!('L|out' in stamp.at), 'a still place is not written down');
+    assert.deepEqual(water.at(0, 0, 0, 'L|out'), [0, 0]);
+    assert.deepEqual(water.at(0, 0, 0, 'L|never'), [0, 0]);
+    for (const none of [
+      gardenWaterStamp(null, marks, 1),
+      gardenWaterStamp(field, [], 1),
+      gardenWaterStamp(field, marks, 0),
+    ])
+      assert.equal(none, null);
+    for (const none of [null, undefined, {}, { gain: 0, at: {} }]) assert.equal(gardenWaterFromStamp(none), null);
+
+    const crowd = ['swiss', 'swiss', 'japanese', 'japanese', 'op', 'op', 'pixel', 'pixel', 'bauhaus', null, 'nope'];
+    const pools = gardenWakePools(crowd.map((style) => ({ style })));
+    assert.equal(pools.size, MAX_WAKE_POOLS);
+    assert.ok(!pools.has('bauhaus'), 'the smallest pool goes untagged');
+    for (const [style, tag] of pools) assert.equal(tag, gardenWakeTag(style));
+  },
+);
+
+ok('water on stage (#2986): it carries the marks, a take replays them, and a take without it is as it was', () => {
+  // ambient water over the whole stage, stamped the way the loop does: read where the last resolve stood the marks
+  const FRAMES = 150;
+  const play = (inputs) => {
+    const r = createLiveResolver();
+    return inputs.map((input) => {
+      const res = r.resolveLayers(input);
+      return (Array.isArray(res) ? res : res.layers)[0].items.map((it) => [it.x, it.y]);
+    });
+  };
+  const record = (wet) => {
+    const r = createLiveResolver();
+    const field = sim([]);
+    const inputs = [];
+    let gardenWater = null;
+    for (let f = 0; f < FRAMES; f++) {
+      const input = { ...liveInput(6 + f / 30), ...(gardenWater ? { gardenWater } : {}) };
+      inputs.push(input);
+      r.resolveLayers(input);
+      const marks = r.gardenMarks();
+      assert.ok(marks.length > 0, 'the resolve says where its GARDEN marks stand');
+      for (let k = 0; k < 6; k++)
+        emitFromInstances(field, [tagged(0, 200 + k * 160, 200 + (k % 3) * 200, 60, `w${k}`)]);
+      stepVortex(field);
+      if (wet && f % 6 === 0) gardenWater = gardenWaterStamp(field, marks, 1);
+    }
+    return inputs;
+  };
+  const wetTake = record(true);
+  assert.ok(!('gardenWater' in wetTake[0]) && wetTake.at(-1).gardenWater, 'one frame behind, then on every frame');
+  const drawn = play(wetTake);
+  assert.deepEqual(play(JSON.parse(JSON.stringify(wetTake))), drawn, 'the take replays its water');
+  const dry = play(wetTake.map(({ gardenWater, ...rest }) => rest));
+  const moved = drawn.at(-1).map(([x, y], i) => Math.hypot(x - dry.at(-1)[i][0], y - dry.at(-1)[i][1]));
+  assert.ok(Math.max(...moved) > 1, `the water moves a mark (${Math.max(...moved).toFixed(2)} px)`);
+  let hop = 0;
+  for (let f = 1; f < FRAMES; f++)
+    drawn[f].forEach(([x, y], i) => {
+      const own = [x - dry[f][i][0], y - dry[f][i][1]];
+      const was = [drawn[f - 1][i][0] - dry[f - 1][i][0], drawn[f - 1][i][1] - dry[f - 1][i][1]];
+      hop = Math.max(hop, Math.hypot(own[0] - was[0], own[1] - was[1]));
+    });
+  assert.ok(hop < 6, `and never throws one: ${hop.toFixed(2)} px is the most it adds in a frame`);
+  console.log(`   water: carried up to ${Math.max(...moved).toFixed(1)} px, at most ${hop.toFixed(2)} px a frame`);
+});
+
+ok('look back (#2986): asking where a mark was does not restart it; before law 10 it did, and still does there', () => {
+  const at = [{ key: 'm', assetId: 'japanese', x: 500, y: 380, rotation: 0, scale: 1 }];
+  const end = (lookBack) => {
+    const state = createGardenCouplingState();
+    for (let f = 0, t = 8; f < 240; f++, t += FRAME) {
+      const couplings = gardenCouplingFrame(state, {
+        ...base,
+        t,
+        layerId: 'L',
+        items: at,
+        water: flow(10, 0),
+        lookBack,
+      });
+      applyGarden(at, { ...base, t, couplings });
+      for (const k of [1, 2, 3, 4]) applyGarden(at, { ...base, t: t - k * 0.25, couplings });
+    }
+    return state.marks['L|m'];
+  };
+  assert.ok(end(true).cx > 0.9 * CARRY_MAX_UNIT * H, 'the carry builds up');
+  assert.equal(end(false).cx, 0, 'law 9 and older: as recorded');
+});
+
+ok('loop (#2986): the water rides a field that is already served, and the governor can take it back', () => {
+  const loop = readFileSync(new URL('../gl/liveLoop.mjs', import.meta.url), 'utf8');
+  assert.ok(loop.includes('...(gardenWater ? { gardenWater } : {}),'), 'no water, no key');
+  assert.ok(loop.includes('!s.perfTier1 && !shedNow?.water;'), "GARDEN's water rung stops the carry");
+  assert.ok(
+    loop.includes('if (wantsWater && !shedNow?.wakes) tagGardenWakes('),
+    'its wakes rung stops the extra solves',
+  );
+  assert.ok(!/consumers: \{[^}]*garden/.test(loop), 'GARDEN never steps the field on its own');
 });
 
 console.log(`gardenCouplings selfcheck: ${n} checks OK`);

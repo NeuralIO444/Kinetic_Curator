@@ -92,6 +92,8 @@ import { fieldStamp, clampCycleGens } from '../engine/dishLifeField.mjs'; // #19
 import { installDishLifeTouch } from './dishLifeTouchDom.mjs';
 import { createPhraseClock } from '../data/kinemePhrases.js'; // #2118: kineme phrases read the musical position
 import { createBreakTrigger } from '../engine/motionCore/breakTrigger.js'; // #2116: the assemble trigger fold
+import { WATER_SAMPLE_MS, gardenWakePools, gardenWaterStamp } from '../engine/gardenCouplings.mjs'; // #2986
+import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { motionBeatsOf } from '../engine/clockLaw.mjs';
@@ -680,6 +682,23 @@ export function createLiveLoop(
   // resolver and baker right now, so the e2e proves the running instrument's call chain, not a unit.
   if (typeof window !== 'undefined' && window.__KC_EXPOSE_STORE === true) {
     window.__kcStagePoolIds = () => stagePool(getState()).map((a) => a.id);
+  }
+
+  // #2986 — GARDEN's water: the stamp the next input carries, and the loop time it was read at.
+  let gardenWater = null;
+  let gardenWaterAt = null;
+  let styleOfAsset = new Map();
+  let styleOfAssetRef = null;
+  function tagGardenWakes(instances, customAssets) {
+    if (customAssets !== styleOfAssetRef) {
+      styleOfAsset = new Map(mergePool(ASSETS, customAssets || []).map((a) => [String(a.id), assetStyle(a)]));
+      styleOfAssetRef = customAssets;
+    }
+    const styles = instances.map((it) => styleOfAsset.get(String(it.asset).replace(/^rb:(.+)#\d+$/, '$1')));
+    const tags = gardenWakePools(styles.map((style) => ({ style })));
+    instances.forEach((it, i) => {
+      if (tags.has(styles[i])) it.wakeTag = tags.get(styles[i]);
+    });
   }
 
   function getPool(customAssets) {
@@ -1351,6 +1370,9 @@ export function createLiveLoop(
         const g = gardenShedInput(s.gardenShedLevel);
         return g ? { gardenShed: g } : {};
       })(),
+      // #2986 — what the water does at the GARDEN marks, read after the last field step (one frame behind, G17). No key
+      // without live water. The carry never reads the field itself, so a take replays the water it was drawn with.
+      ...(gardenWater ? { gardenWater } : {}),
       ...(s.lifecycle === true ? { lifecycle: true } : {}),
       // TL3.3 (#2741): the pointer's press (mouse / touch, viewRef.press from the canvas) is the same contact — a pen-down hand
       // wins when both are down. Recorded in the input like the hand, so replay reproduces the touch.
@@ -1741,6 +1763,11 @@ export function createLiveLoop(
     // for the show block's shed line.
     const anyWetSoak = contract.layers.some((l) => l.type === 'content' && l.wetSoak === true);
     const dishWet = getLastDishWet();
+    // #2986 — GARDEN's water: marks ride the wet field that ACCUM (or a soak, or the dish) already pays for. Each of the
+    // largest pools sheds a wake under its own tag, so the water never pushes a pool with its own wake (G16).
+    const shedNow = gardenShedInput(s.gardenShedLevel);
+    const wantsWater = gardenNow && layoutParams.accumulationWetness > 0 && !s.perfTier1 && !shedNow?.water;
+    if (wantsWater && !shedNow?.wakes) tagGardenWakes(contract.instances, getState().customAssets);
     const wet = wetFrame.frame({
       consumers: { accum: !!layoutParams.accumulation, soak: anyWetSoak, dish: dishWet.present },
       shed: s.perfTier1 ? 'perfTier1' : null,
@@ -1760,6 +1787,13 @@ export function createLiveLoop(
       stamps: [...dishWet.stamps, ...(lastResolvedInput()?.handWet ?? [])],
     });
     publishWetMode(wet.wetMode, wet.wetShed);
+    if (!wantsWater || wet.wetMode !== 'live') {
+      gardenWater = null;
+      gardenWaterAt = null;
+    } else if (gardenWaterAt === null || Math.abs(loopTimeMs - gardenWaterAt) >= WATER_SAMPLE_MS) {
+      gardenWaterAt = loopTimeMs;
+      gardenWater = gardenWaterStamp(wetFrame.field(), resolver.gardenMarks(), wet.wetAmount);
+    }
 
     // Static resource: the atlas, keyed by the combos the transformed instances use.
     const combos = contract.instances.map((it) => ({ asset: it.asset, ink: it.tint, accent: it.accent }));
@@ -2837,6 +2871,8 @@ export function createLiveLoop(
         loopLifeT = 0;
         lastModRms = 0;
         restBreath();
+        gardenWater = null; // #2986: nor the water the last scene left at the marks
+        gardenWaterAt = null;
         live.dropAccum(); // no feedback-trail history: the frame is a function of (scene, count)
         // The slit-scan's ring is the same kind of history: its rows kept showing the scene before. The loop lets go of it too,
         // or a frozen still would present the picture that was just deleted.

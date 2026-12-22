@@ -1,5 +1,5 @@
 // gardenCouplings.mjs — GARDEN GD5 (#2841, spec docs/design/garden-spec.md §3, G5, G16, G17): the world bends the
-// moves. Pure. NOT WIRED: the resolver / loop hook lines wait for Matt's grant (docs/staging/agent2-2841-gd5-couplings.md).
+// moves. Pure. Wired in gl/liveResolve.mjs (the couplings) and gl/liveLoop.mjs (the water, #2986).
 //
 // applyGarden (engine/gardenOscillate.mjs) takes gardenCouplingFrame's result as `couplings`. Each coupling is a no-op
 // until its input is present; with none present (and nothing left settling) the frame is null = GD1, byte for byte.
@@ -37,6 +37,10 @@ export const AMP_SLEW_BEATS = 1;
 /** A frame further than this from a mark's last one (beats), or behind it, is a seek: the mark's state restarts. */
 export const SEEK_BEATS = 4;
 const REST_PX = 0.01;
+/** #2986 — the loop reads the water at the marks this often. The carry eases over a beat, so a tenth of a second is smooth. */
+export const WATER_SAMPLE_MS = 100;
+/** #2986 — the pools whose own wake is masked out: the largest ones (Matt's ruling). One extra solve each. */
+export const MAX_WAKE_POOLS = 4;
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const clamp01 = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x);
@@ -56,6 +60,40 @@ export const gardenWakeTag = (style) => CANON_STYLE_IDS.indexOf(style) + 1;
 export function gardenWaterFrom(field, { gain = 1, strength = 1 } = {}) {
   if (!field || !(gain > 0) || !(strength > 0)) return null;
   return { at: (x, y, tag) => sampleCarry(field, x, y, tag), gain: gain * strength };
+}
+
+/**
+ * The tag per pool style this frame: the MAX_WAKE_POOLS styles with the most marks, as a Map style → tag. The rest shed
+ * untagged wakes: they still move the water, and it may carry them.
+ */
+export function gardenWakePools(marks) {
+  const count = new Map();
+  for (const m of marks || []) if (gardenWakeTag(m.style)) count.set(m.style, (count.get(m.style) || 0) + 1);
+  const order = [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || gardenWakeTag(a) - gardenWakeTag(b));
+  return new Map(order.slice(0, MAX_WAKE_POOLS).map((style) => [style, gardenWakeTag(style)]));
+}
+
+/**
+ * #2986 — the water as a take carries it: what the carry would read at each mark, not the field. `marks` = where the
+ * last resolve stood them ({ id, x, y, style }). Returns { gain, at: { id: [u, v] } } (thousandths; a still place is
+ * left out), or null when there is no live water. This rides the resolver input, so a take replays its own water.
+ */
+export function gardenWaterStamp(field, marks, gain) {
+  const water = gardenWaterFrom(field, { gain });
+  if (!water || !marks?.length) return null;
+  const r3 = (v) => Math.round(v * 1000) / 1000 || 0;
+  const at = {};
+  for (const m of marks) {
+    const [u, v] = water.at(m.x, m.y, gardenWakeTag(m.style)).map(r3);
+    if (u || v) at[m.id] = [u, v];
+  }
+  return { gain: r3(water.gain), at };
+}
+
+/** The water input from a stamp (live or a take's): null when the frame carries none. */
+export function gardenWaterFromStamp(stamp) {
+  if (!stamp || !(stamp.gain > 0) || !stamp.at) return null;
+  return { at: (x, y, tag, id) => stamp.at[id] || [0, 0], gain: stamp.gain };
 }
 
 /** The amplitude a lifecycle record allows: growing small, bloomed full, leaving settles to still. */
@@ -143,8 +181,12 @@ function wavePose(t, args, waves, state, id, poseFn = gardenOscillatePose) {
  * One layer's couplings for one frame, or null when there are none (GD1). Mutates `state`.
  * @param state  createGardenCouplingState()
  * @param o      { t (motionBeats), layerId, items (the layer's placed items), W, H, law, secPerBeat,
- *                 waves? [{ at, spanBeats }], water? gardenWaterFrom(…), lifecycle? (layerId|key) → record | null,
- *                 amp? { season, damp, swell, relax } }
+ *                 waves? [{ at, spanBeats }], water? gardenWaterFrom(…) or gardenWaterFromStamp(…), lifecycle? (layerId|key) → record | null,
+ *                 amp? { season, damp, swell, relax }, lookBack? }
+ *
+ * `lookBack` (garden law 10, #2986): a pose asked for at another time than `t` only reads. The trails ask where a mark
+ * was over the last beat (engine/gardenTrails.mjs) every frame, and before law 10 each of those questions became the
+ * mark's state, so the carry never built up and the amplitude ease and the speed ceiling saw a beat-long frame.
  */
 export function gardenCouplingFrame(state, o) {
   if (!state || !o || !(o.t > 0) || !Array.isArray(o.items)) return null;
@@ -168,6 +210,10 @@ export function gardenCouplingFrame(state, o) {
       if (it.key === undefined || it.key === null) return poseFn(tNow, args);
       const id = `${layerId}|${it.key}`;
       const prev = state.marks[id];
+      if (o.lookBack && tNow !== t) {
+        const was = wavePose(tNow, { ...args, amp: args.amp * (prev ? prev.a : 1) }, waves, state, id, poseFn);
+        return prev && (prev.cx || prev.cy) ? { ...was, dx: was.dx + prev.cx, dy: was.dy + prev.cy } : was;
+      }
       const dt = prev ? tNow - prev.t : null;
       const m = prev && dt >= 0 && dt <= SEEK_BEATS ? prev : null;
 
@@ -185,7 +231,7 @@ export function gardenCouplingFrame(state, o) {
         let wx = 0;
         let wy = 0;
         if (water) {
-          const [u, v] = water.at(it.x + m.ox, it.y + m.oy, gardenWakeTag(style));
+          const [u, v] = water.at(it.x + m.ox, it.y + m.oy, gardenWakeTag(style), id);
           const k = water.gain * CARRY_STEPS;
           [wx, wy] = clampVec(u * k, v * k, CARRY_MAX_UNIT * unitPx);
         }
