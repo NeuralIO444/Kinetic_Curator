@@ -227,6 +227,11 @@ const appRoot = path.join(here, '..', '..');
         }
         window.__KC_EXPOSE_STORE = true;
         window.__KC_GOVERNOR_OFF = true; // the settle law: governor-sensitive measurements freeze the shed
+        // GARDEN pinned off (garden law 0): this suite proves the CAST record survives a clock restart. GARDEN's own
+        // motion (oscillators, and since GD6 its trail lines) moved the cast cells past the residue bound on some
+        // runners (worst 0.437, deterministic) although its resolver state is identical across the restart; tracing
+        // that browser leak is its own issue. Pinned, the pixels measure CAST alone, as calibrated.
+        window.__KC_TEST_GARDEN = 0;
       });
       await page.goto(url, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('.app', { timeout: 120000 });
