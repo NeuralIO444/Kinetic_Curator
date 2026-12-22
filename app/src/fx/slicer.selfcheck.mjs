@@ -25,6 +25,7 @@ import { FX_SLICE_FS, FX_SLICE_DESCRIPTOR } from '../gl/effects/fxShaders.mjs';
 import { buildSceneContract } from '../gl/sceneContract.js';
 import { createLiveResolver, checkResolverSnapshot } from '../gl/liveResolve.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
+import { renderViaGL, closeGlDriver } from '../gl/parity/glDriver.mjs';
 
 let n = 0;
 const ok = (name, fn) => {
@@ -208,5 +209,73 @@ ok('KINETIC can deal it: in the add menu and the roll pool, with its default par
   assert.ok(dealt, 'no roll in 200 dealt the Slicer');
   assert.deepEqual(dealt.params, defaultFxParams('slice'));
 });
+
+// ---- #2777 (SL1): the pass, rendered. The live resolver steps the beat, the contract carries it, and the real renderer
+// wraps the stage in the slice pass. The picture must be the resting picture with its strips moved, as sliceSample
+// says. A pass that is skipped, or that loses its level on the way to the shader, renders the resting picture and fails.
+const W = 200;
+const H = 140;
+async function slicerRenders() {
+  const r = createLiveResolver();
+  let layers;
+  let input;
+  for (let f = 0; f <= 20; f++) layers = r.resolveLayers((input = frame(f))); // the beat lands at 15; 20 is mid-release
+  const render = async (resolvedLayers, composition) => {
+    const doc = { ...input, layoutParams: { ...input.layoutParams, composition } };
+    const contract = buildSceneContract({ doc, resolvedLayers });
+    const { pixels } = await renderViaGL(contract, { width: W, height: H, bg: '#101014' });
+    return { pixels, step: contract.layers.find((l) => l.id === 'lyr-fx')?.fx[0].params };
+  };
+  const withSlice = (slice) => layers.map((l) => (l.id === 'lyr-fx' ? { ...l, slice } : l));
+
+  // share of pixels off by more than 12/255 in any channel, against the resting picture read through `at(x, y)`
+  const off = (got, rest, at) => {
+    let bad = 0;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const from = at(x, y) * 4;
+        const to = (y * W + x) * 4;
+        if ([0, 1, 2].some((c) => Math.abs(got[to + c] - rest[from + c]) > 12)) bad += 1;
+      }
+    return bad / (W * H);
+  };
+  const inPlace = (x, y) => y * W + x;
+  const moved = (step) => (x, y) => {
+    const [u, v] = sliceSample((x + 0.5) / W, 1 - (y + 0.5) / H, step); // the shader's v runs bottom up; the rows top down
+    return Math.min(H - 1, Math.floor((1 - v) * H)) * W + Math.min(W - 1, Math.floor(u * W));
+  };
+
+  const none = await render(layers.filter((l) => l.id !== 'lyr-fx'));
+  const rest = await render(withSlice({ level: 0, phase: 0, hit: 0 }));
+  ok('rendered: at rest the pass is the picture without it', () => {
+    assert.ok(off(none.pixels, none.pixels, moved({ ...base, level: 1 })) > 0.05, 'the scene has marks to move');
+    assert.equal(off(rest.pixels, none.pixels, inPlace), 0);
+  });
+
+  const cases = [
+    ['a beat through the resolver', layers, undefined],
+    ['full drive', withSlice({ level: 1, phase: 0.3, hit: 1 }), undefined],
+    ['BLOCK TEAR at its peak: a grid that swaps', withSlice({ level: 1, phase: 0.3, hit: 1 }), 'block-tear'],
+  ];
+  for (const [name, resolved, composition] of cases) {
+    const { pixels, step } = await render(resolved, composition);
+    ok(`rendered: ${name} moves the strips where the law says`, () => {
+      assert.ok(step.level > 0, `level ${step.level}`);
+      const still = off(pixels, rest.pixels, inPlace);
+      const law = off(pixels, rest.pixels, moved(step));
+      assert.ok(still > 0.05, `only ${(still * 100).toFixed(1)}% of the picture moved`);
+      assert.ok(law < still / 4, `${(law * 100).toFixed(1)}% off the law, ${(still * 100).toFixed(1)}% moved`);
+      if (process.env.SLICER_VERBOSE) console.log({ still, law, level: step.level });
+    });
+  }
+}
+try {
+  await slicerRenders();
+} catch (e) {
+  if (!/Executable doesn't exist/.test(e.message || '')) throw e;
+  console.log('  [skip] rendered checks: Playwright browser not installed in this environment');
+} finally {
+  await closeGlDriver();
+}
 
 console.log(`slicer selfcheck: ${n} passed`);

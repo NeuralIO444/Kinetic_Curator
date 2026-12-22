@@ -176,6 +176,7 @@ ok('harness: RENDERER_PROGRAMS covers all nine renderer programs', () => {
     'composite',
     'copy',
     'fieldBody',
+    'glowHalo', // GARDEN (#2842): the per-mark glow
     'mesh',
     'quad',
     'resolve',
