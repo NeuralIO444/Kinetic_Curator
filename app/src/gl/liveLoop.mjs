@@ -105,7 +105,16 @@ import { LIVE_MARK_LAW } from './markSeed.mjs';
 import { waveNow, createGrowHits, growFrame, GROW_LAW, HIT_BEATS } from './growLaw.mjs'; // GROW and WAVE
 import { countFrame } from './countLaw.mjs'; // COUNT
 import { COUNT_LAW } from '../data/countMarks.mjs';
-import { calmKeeps, calmStep, coastStep, clearHitAndCoast, beatStep, metroStep, windStep } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest; loudness lifts the wind
+import {
+  calmKeeps,
+  calmStep,
+  coastStep,
+  clearHitAndCoast,
+  beatStep,
+  metroStep,
+  windCoast,
+  windStep,
+} from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest; loudness lifts the wind
 import { IDLE_GARDEN_LAW, LIVE_GARDEN_LAW } from '../engine/garden.js'; // CHOREO (#3060): LIFE is the breeze's dial from law 13
 import { bigMoveOn } from '../curator/stageDoorway.mjs';
 import { createLayerEase } from './layerEase.mjs';
@@ -1043,7 +1052,9 @@ export function createLiveLoop(
       law: s.clockLaw, // Beat clock BC2c (#2814): a replayed take's law, laid over the view; live: undefined = the live law
       tempo: { by: s.beatBpmBy, tap: s.beatTap }, // Beat clock BC4 (#2816): who set the tempo, and the last tap
       coast,
-      windCoast: soundCoast, // the breeze has its own size; the persona moves are counted on its clock and always end
+      // a played take, and a test still, run every clock at the one rate they were given
+      windCoast:
+        s.coast !== undefined || stillRun ? soundCoast : windCoast(ballisticsState, soundCoast, frameClock.windLost()), // the breeze has its own size; the persona moves are counted on its clock and always end
     });
     const clockRec = loopedRecord(stageRec, looped && { ...looped, pace: motion.pace }); // a loop capture reads the stage's record round its loop
     const windLoud =
@@ -1090,7 +1101,8 @@ export function createLiveLoop(
     const played = s.markLaw === undefined ? choreoNow.choreo : s.choreo;
     const movePace = played?.pace ?? 1; // MOTION's: how fast the movers go
     const lifeInWind = (s.gardenLaw ?? LIVE_GARDEN_LAW) >= IDLE_GARDEN_LAW && !swarmsOnly(s, layoutParams);
-    const lifeNow = lifeDrift * (played?.levels?.breeze ?? 1);
+    const lifeNow =
+      (s.gardenLaw ?? LIVE_GARDEN_LAW) >= IDLE_GARDEN_LAW ? lifeDrift * (played?.levels?.breeze ?? 1) : lifeDrift;
     const lifeSway = lifeInWind ? 0 : lifeNow;
     // Layered life LFO (incommensurate sines) from the GL loop
     const t = clockRec.loop ? loopedLife(loopLifeT, looped) : loopLifeT;

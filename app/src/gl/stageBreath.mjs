@@ -139,10 +139,17 @@ export function coastStep(state, { audioOn, level, lost = 0, dtMs }) {
   state.coastDepth = down ? Math.min(1, was + dt / COAST_MS) : Math.max(0, was - dt / WAKE_MS);
   const rate = 1 - (1 - COAST_FLOOR) * smooth(state.coastDepth);
   if (state.coastDepth > 0) return rate;
-  // awake: give back what was lost, the short way round the bar
+  return homeward(lost);
+}
+
+/** The rate of a clock on its way back to the bar: it gives back what it has `lost`, the short way round. */
+export function homeward(lost) {
   const off = lost - BAR * Math.round(lost / BAR);
   return Math.abs(off) < 0.002 ? 1 : 1 + off * REGAIN;
 }
+
+/** The wind's own rate. It slows with the movers in a silence, and finds its own way home: MOTION may have held them back alone. */
+export const windCoast = (state, coast, windLost) => (state.coastDepth > 0 ? coast : homeward(windLost));
 
 // ── the calm ────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** What is left of the other layers' motion while a big moment lasts. */

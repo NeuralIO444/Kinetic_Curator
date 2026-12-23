@@ -2059,7 +2059,7 @@ export function createLiveResolver({
             getPreset(layoutParams.composition).id === RISO_FIELD_LOOK_ID
               ? {
                   state: risoBreathStateFor(layer.id),
-                  dtSec: input.slowRender ? 0 : travelFrameMs / 1000,
+                  dtSec: input.slowRender ? 0 : (travelFrameMs * movePace) / 1000,
                   driver: Number.isFinite(input.beatDrive) ? input.beatDrive : 0,
                 }
               : null,

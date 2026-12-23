@@ -31,9 +31,11 @@ const SIZED = new Set([
   KINEME_KINDS.scatter,
   KINEME_KINDS.orbit,
 ]);
+/** The limit on the sum does not reach a gait, so it goes at most this much further, however wild the wind. */
+const GAIT_REACH = 2;
 /** A mark that blinks is there while MOTION holds it still: the slower it goes, the more of the time it shows. */
 const sized = (k, gain, pace) => {
-  if (SIZED.has(k.kind)) return gain === 1 ? k : { ...k, amp: k.amp * gain };
+  if (SIZED.has(k.kind)) return gain === 1 ? k : { ...k, amp: k.amp * Math.min(gain, GAIT_REACH) };
   return k.kind === KINEME_KINDS.blink && pace < 1 ? { ...k, amp: k.amp + (1 - k.amp) * (1 - pace) } : k;
 };
 

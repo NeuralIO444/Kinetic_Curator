@@ -131,6 +131,7 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
   const windTempoMotion = createMotionBeats();
   let last = null;
   let coastLost = 0;
+  let windLost = 0;
   return {
     /** The frame's record (also kept as `last()`). */
     tick({ loopTimeMs, bpm, kinemeRate, windRate = kinemeRate, law: tickLaw, tempo, coast = 1, windCoast = coast }) {
@@ -177,19 +178,19 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
           : {}),
       };
       coastLost = mv.lost;
+      windLost = wind.lost;
       return last;
     },
     last: () => last,
     /** Motion beats the coasts have cost since the clock started (gl/stageBreath.mjs reads it to land back on the bar). */
     coastLost: () => coastLost,
+    /** The same for the wind, which MOTION does not hold back. */
+    windLost: () => windLost,
   };
 }
 
 /** The most a loop may hurry the movement to close in whole bars. */
 export const LOOP_HURRY = 1.5;
-
-/** Under this pace the movers stand for a loop: whole bars at a crawl would hurry them. */
-const STANDS = 0.05;
 
 /** What is left of a beat's pulse after a sixtieth of a second. */
 export const BEAT_DECAY = 0.9;
@@ -211,18 +212,19 @@ export function loopedRecord(rec, loop) {
     const full = loop.seconds * (rec.bpm / 60) * rec.rateStep;
     const bars = (b) => Math.max(1, Math.round(b / BEATS_PER_BAR)) * BEATS_PER_BAR;
     anchor.pace = loop.pace ?? 1;
-    anchor.stands = anchor.pace < STANDS;
-    const beats = anchor.stands ? full : full * anchor.pace;
-    anchor.from = anchor.stands ? rec.motionBeats : Math.ceil(rec.motionBeats);
-    anchor.beats = bars(beats);
     anchor.pulse = bars(full);
+    // at a crawl a whole bar would hurry the movers, so they stand while the wind and the pulse go round
+    const paced = full * anchor.pace;
+    anchor.stands = anchor.pace < 1 && bars(paced) > paced * LOOP_HURRY;
+    anchor.from = anchor.stands ? rec.motionBeats : Math.ceil(rec.motionBeats);
+    anchor.beats = anchor.stands ? 0 : bars(paced);
     // a length too short for its tempo is left to run on: whole bars would hurry the picture
-    anchor.fits = anchor.beats <= beats * LOOP_HURRY;
+    anchor.fits = anchor.pulse <= full * LOOP_HURRY;
   }
   if (!anchor.fits) return rec;
   // the lead-in runs before 0: what has no beat to close on (a beast on its walk) goes on over the cut, and dissolves
   const { p } = loop;
-  const motionBeats = anchor.stands ? anchor.from : anchor.from + p * anchor.beats;
+  const motionBeats = anchor.from + p * anchor.beats;
   // the wind goes round over its own count, chosen on the first frame: a route that parts the two later moves neither line
   anchor.wind ??= rec.wind
     ? { from: rec.wind.motionBeats, beats: (anchor.pulse * rec.wind.step) / rec.rateStep }
@@ -247,7 +249,9 @@ export function loopedRecord(rec, loop) {
       sec: anchor.beats * MOTION_SEC_PER_BEAT,
       p,
       beats: round(anchor.from, anchor.beats),
-      ms: anchor.ms + (anchor.pace * loop.seconds * 1000 * Math.sin(2 * Math.PI * p)) / (2 * Math.PI),
+      ms:
+        anchor.ms +
+        ((anchor.stands ? 0 : anchor.pace) * loop.seconds * 1000 * Math.sin(2 * Math.PI * p)) / (2 * Math.PI),
       pulse: p * anchor.pulse,
       anchor,
     },

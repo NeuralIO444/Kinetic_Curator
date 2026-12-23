@@ -543,7 +543,7 @@ export const createGlobalSlice = (set, get) => ({
       return { ...pushSceneUndo(state), seasonMinutes: minutes };
     }),
   // CHOREO (#3060) — MOTION, the one dial over everything that moves by itself: 0 still, a third the breeze (as made), 1 wild.
-  // Scene class: a deal never turns it. A press is one undo step, and so is a drag or a fader's ride (`drag`); junk is ignored.
+  // Scene class: a deal never turns it. A press is one undo step; a drag or a fader's ride (`drag`) is grouped as every slider's is. Junk is ignored.
   stageMotion: MOTION_BREEZE,
   setStageMotion: (v, { drag = false } = {}) =>
     set((state) => {

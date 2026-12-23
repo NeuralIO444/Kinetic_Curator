@@ -18,6 +18,7 @@ import { choreoGains, gaitsAt } from './gains.mjs';
 import { KINEME_KINDS } from '../../data/kinemes.js';
 import { markClockOf, choreoBeatsOf } from '../clockLaw.mjs';
 import { createFrameClock, loopedPulse, loopedRecord } from '../../gl/frameClock.mjs';
+import { coastStep, windCoast } from '../../gl/stageBreath.mjs';
 import { useStore } from '../../state/store.js';
 import { serializeProject, parseProject } from '../../state/projectDocument.js';
 import { PROJECT_STATE_KEYS } from '../../state/projectWatch.mjs';
@@ -124,6 +125,35 @@ ok('7 a loop taken at STILL stands still, its beat still beats, and it closes', 
   assert.equal(half[1] - half[0], 8, 'half the pace, half the bars');
 });
 
+ok('7b a length whose bars fit still closes at any pace: the movers stand rather than hurry', () => {
+  const rec = clock(() => 1);
+  for (const seconds of [4, 8, 20])
+    for (let step = 0; step <= 20; step++) {
+      const pace = step / 20;
+      const anchor = {};
+      const [a, b] = [0, 1].map((p) => loopedRecord(rec, { p, seconds, anchor, pace }));
+      assert.ok(a.loop && b.loop, `${seconds} s at ${pace}`);
+      const beats = b.motionBeats - a.motionBeats;
+      near(beats / 4, Math.round(beats / 4));
+      assert.ok(beats <= seconds * 2 * pace * 1.5 + 1e-6, 'never hurried');
+    }
+});
+
+ok('7c back from STILL, the movers find the bar and the wind never left it', () => {
+  const c = createFrameClock();
+  const ears = {};
+  let rec;
+  for (let i = 0; i <= 60 * 90; i++) {
+    const pace = i > 300 && i < 1563 ? 0 : 1;
+    const base = coastStep(ears, { audioOn: false, level: 0, lost: pace < 1 ? 0 : c.coastLost(), dtMs: FRAME });
+    const t = { loopTimeMs: i * FRAME, bpm: 120, kinemeRate: 1, coast: base * pace };
+    rec = c.tick({ ...t, windCoast: windCoast(ears, base, c.windLost()) });
+  }
+  const off = rec.motionBeats - rec.beatPos;
+  near(off / 4, Math.round(off / 4), 0.01);
+  near(choreoBeatsOf(rec), rec.beatPos);
+});
+
 const S = () => useStore.getState();
 ok('8 the dial is the scene’s: saved when turned, back at the breeze without it, one undo step', () => {
   assert.ok(isBreeze(S().stageMotion));
@@ -144,7 +174,7 @@ ok('8 the dial is the scene’s: saved when turned, back at the breeze without i
   assert.ok(isBreeze(S().stageMotion));
 });
 
-ok('9 a fader’s ride is one undo step', () => {
+ok('9 a fader’s ride is grouped as every slider’s is', () => {
   const before = S().historyUndoStack.length;
   for (let i = 0; i <= 50; i++) S().setStageMotion(0.4 + i / 100, { drag: true });
   assert.equal(S().historyUndoStack.length, before + 1);
@@ -156,7 +186,7 @@ ok('10 the loop reads the dial once, a take never does, and every slow mover hea
   assert.equal(loop.split('s.stageMotion').length, 2);
   assert.ok(loop.includes('stillRun || s.markLaw !== undefined ? MOTION_AS_MADE : motionFollow.step(s.stageMotion'));
   assert.ok(loop.includes('const coast = soundCoast * motion.pace;'));
-  assert.ok(loop.includes('windCoast: soundCoast'));
+  assert.ok(loop.includes('windCoast(ballisticsState, soundCoast, frameClock.windLost())'));
   assert.ok(loop.includes('gaitsAt(contract.kinemes, gains.breeze, movePace)'));
   const resolve = read('liveResolve.mjs');
   assert.ok(resolve.includes('(round ? round.ms : (input.loopTimeMs ?? 0)) - lostMs'));
