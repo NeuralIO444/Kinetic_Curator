@@ -94,7 +94,7 @@ export function createSwapLedger() {
       const went = (id, kind) => has(before, id, kind) && !has(after, id, kind);
       // one they took off and brought back is theirs again
       for (const l of after)
-        for (const e of l?.effects || []) if (refused.has(e?.kind) && came(l.id, e.kind)) this.hand(l.id, e.kind, bar);
+        for (const e of l?.effects || []) if (refused.has(e?.kind) && came(l.id, e.kind)) theirs.set(key(l.id, e.kind), bar);
       for (const { layerId, from, to } of swaps) {
         if (!came(layerId, from) || !went(layerId, to)) continue;
         theirs.set(key(layerId, from), bar);
