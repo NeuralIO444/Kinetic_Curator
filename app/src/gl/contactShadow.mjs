@@ -61,6 +61,35 @@ export function darkestSwatch(palette) {
   return best.startsWith('#') ? best : `#${best}`;
 }
 
+/** The palette's lightest swatch (highest luminance; first wins a tie), lower-cased; '#ffffff' when there is none. */
+export function lightestSwatch(palette) {
+  const sw = palette && Array.isArray(palette.swatches) ? palette.swatches : [];
+  let best = '#ffffff';
+  let bestL = -Infinity;
+  for (const c of sw) {
+    const L = hexLuminance(c);
+    if (Number.isFinite(L) && L > bestL) {
+      bestL = L;
+      best = String(c).trim().toLowerCase();
+    }
+  }
+  return best.startsWith('#') ? best : `#${best}`;
+}
+
+/** POOL's fixed pair (#594): what it pools with FILM off, to the bit. */
+export const POOL_INK = Object.freeze([0.07, 0.04, 0.03]);
+export const POOL_PAPER = Object.freeze([0.94, 0.86, 0.72]);
+/** How far the paper leans from the palette's lightest swatch toward white (Matt, 2026-12-23). */
+export const POOL_PAPER_WHITE = 0.25;
+
+/** #2796: POOL's ink and paper from the palette, sRGB 0..1. The ink is the contact shadow's, so the two agree. */
+export function poolColors(palette) {
+  return {
+    poolInk: hexRgb01(darkestSwatch(palette)),
+    poolPaper: hexRgb01(lightestSwatch(palette)).map((c) => c + (1 - c) * POOL_PAPER_WHITE),
+  };
+}
+
 /**
  * Where the light throws the shadow of a mark at scene point (x, y): the offset in scene units. A point sun at
  * (sun.x, sun.y, sun.height) pushes the shadow away from itself, further as the mark is further away or the sun is
