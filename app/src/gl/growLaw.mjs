@@ -5,7 +5,7 @@
 //   at the top of a phrase every 32 beats a third of the marks, a different third each time, pull back and draw again
 //   on a big moment        a drop or a persona's big move: all of them, in a ripple
 //   in between             the free ends breathe back a little and the soft marks carry a slow wave (the shader does both)
-import { GROW_IDS, GROW_MARKS } from '../data/growMarks.mjs';
+import { GROW_IDS, GROW_MARKS, isGrowMark } from '../data/growMarks.mjs';
 import { MOTION_SEC_PER_BEAT } from './frameClock.mjs';
 
 /** The first mark law whose marks draw themselves (gl/markSeed.mjs LIVE_MARK_LAW); older takes keep their picture. */
@@ -78,13 +78,14 @@ export function createGrowHits() {
  * capture's round (gl/frameClock.mjs loopedRecord): nothing redraws, and the wave closes with it. `whole` draws every mark in
  * full, for a still. Null with both dials at zero: the marks are drawn, cut up and stepped as they were before.
  */
-export function growFrame({ kinemeTime, grow = 1, wave = 1, hit = null, loop = null, whole = false }) {
+export function growFrame({ law = Infinity, kinemeTime, grow = 1, wave = 1, hit = null, loop = null, whole = false }) {
   if (!(grow > 0) && !(wave > 0)) return null;
   const beats = kinemeTime / MOTION_SEC_PER_BEAT;
   const turn = loop
     ? share(loop.p * Math.max(1, Math.round(loop.sec / MOTION_SEC_PER_BEAT / WAVE_BEATS)))
     : share(beats / WAVE_BEATS);
   return {
+    law,
     grow,
     wave,
     turn,
@@ -95,12 +96,12 @@ export function growFrame({ kinemeTime, grow = 1, wave = 1, hit = null, loop = n
 
 /**
  * The sixteen floats a self-drawing mark packs in the engraving block (a line mark is never engraved): the map's cell, the piece
- * of the mark this quad shows, the wave, and [-1, how much is drawn, breath, rooted]. null = this mark is drawn as ever.
+ * of the mark this quad shows, the wave, and rock, and [-1 less the swell, how much is drawn, breath, rooted]. null = this mark is drawn as ever.
  */
 export function growWords(it, seed, frame, cell, geo) {
   if (!cell) return null;
+  if (!isGrowMark(it.asset, frame.law)) return null;
   const mark = GROW_MARKS[it.asset];
-  if (!mark) return null;
   let grown = frame.beats === undefined ? 1 : grownAt(frame.beats, seed, frame.grow, frame.hit ?? null);
   if (it.grow !== undefined) grown = Math.min(grown, it.grow);
   const w = mark.wave;
@@ -110,8 +111,8 @@ export function growWords(it, seed, frame, cell, geo) {
     w && !geo ? w.amp * frame.wave : 0,
     w ? w.len : 1,
     share(seed * 3.77),
-    0,
-    -1,
+    geo ? 0 : (mark.rock ?? 0) * frame.wave,
+    -1 - (geo ? 0 : (mark.swell ?? 0) * frame.wave),
     grown,
     frame.still ? 0 : (mark.ebb ?? 0) * Math.min(1.5, frame.grow),
     w?.root ? 1 : 0,

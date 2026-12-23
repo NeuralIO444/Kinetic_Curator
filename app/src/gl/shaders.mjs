@@ -466,8 +466,8 @@ void main() {
   }
   // GROW and WAVE (gl/growLaw.mjs): a line mark draws itself along its own length and carries a slow wave. The engraving
   // block holds its numbers (a line mark is never engraved), marked by a count of -1: engA = the cell of its map in
-  // u_growMap, engB = which piece of the mark this quad shows, engC = (wave height, wave length, phase, 0), engP = (-1, how
-  // much is drawn, breath, 1 = the wave grows from the root). The map (gl/growMap.mjs) holds when a point is drawn (0..1)
+  // u_growMap, engB = which piece of the mark this quad shows, engC = (wave height, wave length, phase, rock), engP = (-1
+  // less the swell, how much is drawn, breath, 1 = the wave grows from the root). The map (gl/growMap.mjs) holds when a point is drawn (0..1)
   // and how far it is to the free end of its line.
   if (v_engP.x < -0.5) {
     vec2 gspan = v_cell.zw - v_cell.xy;
@@ -476,8 +476,12 @@ void main() {
     float greach = mix(1.0, growAt(gp).x, v_engP.w);
     float goff = v_engC.x * greach * sin(6.28318530718 * (gp.x / v_engC.y + v_engC.z - u_growTurn));
     gp.y += goff;
-    vec2 gloc = (gau + vec2(0.0, goff / v_engB.w) + 49.75) / 199.5;
-    float gkeep = dkeep * step(0.0, gloc.y) * step(gloc.y, 1.0);
+    // the whole mark swings (engC.w) and breathes (engP.x below -1) around its middle
+    float gsway = sin(6.28318530718 * (u_growTurn + v_engC.z));
+    float grock = v_engC.w * gsway;
+    gp = 50.0 + mat2(cos(grock), -sin(grock), sin(grock), cos(grock)) * (gp - 50.0) / (1.0 + (-1.0 - v_engP.x) * gsway);
+    vec2 gloc = ((gp - v_engB.xy) / v_engB.zw + 99.75) / 199.5;
+    float gkeep = dkeep * step(0.0, gloc.y) * step(gloc.y, 1.0) * step(0.0, gloc.x) * step(gloc.x, 1.0);
     suv = v_cell.xy + clamp(gloc, 0.0, 1.0) * gspan;
     vec2 gm = growAt(gp);
     // the pen: everything drawn before it shows, over a short soft edge; 1 shows all, 0 nothing

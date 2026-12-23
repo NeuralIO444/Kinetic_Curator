@@ -37,7 +37,19 @@ function walk(line) {
   return { pts: out, len };
 }
 
-const middle = (pts) => {
+/** Twice the area inside a ring. */
+const area = (pts) =>
+  Math.abs(
+    pts.reduce((sum, [x, y], i) => {
+      const [nx, ny] = pts[(i + 1) % pts.length];
+      return sum + x * ny - nx * y;
+    }, 0),
+  );
+/** Is this point within two units of the ring? */
+const rim = (ring, x, y) => ring.some(([rx, ry]) => Math.abs(rx - x) < 2 && Math.abs(ry - y) < 2);
+
+/** The box around some points: its middle and half its size. */
+const bounds = (pts) => {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [x, y] of pts) {
     x0 = Math.min(x0, x);
@@ -45,8 +57,12 @@ const middle = (pts) => {
     x1 = Math.max(x1, x);
     y1 = Math.max(y1, y);
   }
-  return [(x0 + x1) / 2, (y0 + y1) / 2];
+  return [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2];
 };
+const middle = (pts) => bounds(pts).slice(0, 2);
+
+const nearest = (pts, to) =>
+  pts.reduce((a, b) => (Math.hypot(b[0] - to[0], b[1] - to[1]) < Math.hypot(a[0] - to[0], a[1] - to[1]) ? b : a));
 
 function inside(x, y, ring) {
   let odd = false;
@@ -59,20 +75,40 @@ function inside(x, y, ring) {
 }
 
 /** The pieces of a mark with their times: [{ pts, start, dur, ... }], times in units of line drawn. Exported for the check. */
-export function growPieces(svg, { rows } = {}) {
+export function growPieces(svg, { rows, order, flip, reach = TOUCH, bloom, sweep } = {}) {
   const pieces = [];
   // when the drawing gets to a point: the earliest of the spots about as near as the nearest one
-  const reached = (x, y) => {
+  const reached = (x, y, far = TOUCH) => {
     const near = [];
-    for (const p of pieces)
+    for (const p of pieces) {
+      if (far > TOUCH && p.ring) continue; // a leaf waits for the stem, not for the next leaf
       for (const q of p.pts) {
         const d = Math.hypot(q[0] - x, q[1] - y);
-        if (d < TOUCH) near.push([d, q[3]]);
+        if (d < far) near.push([d, q[3], q]);
       }
+    }
     const best = Math.min(...near.map(([d]) => d));
-    return near.length ? Math.min(...near.filter(([d]) => d <= best + 0.5).map(([, when]) => when)) : null;
+    return near.filter(([d]) => d <= best + 0.5).sort((a, b) => a[1] - b[1])[0] ?? null;
   };
-  for (const el of svgStrokes(svg)) {
+  const seat = (el) => middle(el.lines.flat());
+  let els = svgStrokes(svg);
+  if (flip) els = els.map((el, i) => (flip.includes(i) ? { ...el, lines: el.lines.map((l) => [...l].reverse()) } : el));
+  if (order) els = order.map((i) => els[i]).filter(Boolean);
+  const from = (el) => {
+    const [x, y] = seat(el);
+    if (sweep === 'x') return x;
+    if (sweep === 'y') return y;
+    if (sweep === 'r') return Math.max(...el.lines.flat().map(([px, py]) => Math.hypot(px - 50, py - 50)));
+    const off = Math.hypot(x - bloom[0], y - bloom[1]);
+    return off < 2 ? -1 : (Math.atan2(x - bloom[0], bloom[1] - y) / (2 * Math.PI) + 1) % 1; // clockwise from the top
+  };
+  if (sweep || bloom)
+    els = els
+      .map((el) => [from(el), el])
+      .sort((a, b) => a[0] - b[0])
+      .map(([, el]) => el);
+  const stagger = rows ?? (bloom ? 0.3 : 0);
+  for (const el of els) {
     // the element's lines, one after another, as one pen would
     const made = [];
     for (const line of el.lines) {
@@ -81,20 +117,20 @@ export function growPieces(svg, { rows } = {}) {
     }
     for (const { pts, len } of made) {
       const mid = middle(pts);
-      const from = el.closed ? mid : pts[0];
+      const first = el.closed ? mid : pts[0];
       const last = pieces[pieces.length - 1];
-      const start = !last
-        ? 0
-        : rows
-          ? last.start + rows * last.dur
-          : (reached(from[0], from[1]) ?? last.start + last.dur);
+      const met = last && !stagger ? reached(first[0], first[1], el.closed ? reach : TOUCH) : null;
+      const start = !last ? 0 : stagger ? last.start + stagger * last.dur : (met?.[1] ?? last.start + last.dur);
       if (el.stroked) {
         pieces.push({ start, dur: len, open: !el.closed, len, pts: pts.map(([x, y, s]) => [x, y, s, start + s]) });
       }
-      if (el.filled) {
-        const r = Math.max(...pts.map(([x, y]) => Math.hypot(x - mid[0], y - mid[1])), 1e-3);
+      if (el.filled && area(pts) > 1) {
+        // a petal opens from the flower's middle, a leaf from its stem, any other shape from its own middle
+        const root = bloom ?? (reach > TOUCH ? met?.[2] : null);
+        const eye = root ? nearest(pts, root) : mid;
+        const r = Math.max(...pts.map(([x, y]) => Math.hypot(x - eye[0], y - eye[1])), 1e-3);
         const dur = OPEN + r;
-        pieces.push({ start, dur, ring: pts, mid, r, pts: [[mid[0], mid[1], 0, start]] });
+        pieces.push({ start, dur, ring: pts, mid: eye, r, pts: [[mid[0], mid[1], 0, start]] });
       }
     }
   }
@@ -117,28 +153,35 @@ export function growMap(svg, opts) {
     out[i * 2] = Math.min(1, when / total);
     out[i * 2 + 1] = left;
   };
-  const box = (x, y, r, fn) => {
-    const c0 = Math.max(0, Math.floor((x - r) / unit));
-    const c1 = Math.min(N - 1, Math.ceil((x + r) / unit));
-    const r0 = Math.max(0, Math.floor((y - r) / unit));
-    const r1 = Math.min(N - 1, Math.ceil((y + r) / unit));
+  const box = (x, y, rx, ry, fn) => {
+    const c0 = Math.max(0, Math.floor((x - rx) / unit));
+    const c1 = Math.min(N - 1, Math.ceil((x + rx) / unit));
+    const r0 = Math.max(0, Math.floor((y - ry) / unit));
+    const r1 = Math.min(N - 1, Math.ceil((y + ry) / unit));
     for (let row = r0; row <= r1; row++)
       for (let c = c0; c <= c1; c++) fn(row * N + c, (c + 0.5) * unit, (row + 0.5) * unit);
   };
   for (const p of pieces) {
     if (p.ring) {
-      box(p.mid[0], p.mid[1], p.r + 2, (i, x, y) => {
-        const d = Math.hypot(x - p.mid[0], y - p.mid[1]);
+      // the shape and a rim of a texel or two, so its soft edge opens with it and its neighbours keep their own times
+      const [cx, cy, hw, hh] = bounds(p.ring);
+      box(cx, cy, hw + 2, hh + 2, (i, x, y) => {
         const within = inside(x, y, p.ring);
-        if (within || d <= p.r + 2) put(i, within ? 0 : 1, p.start + p.dur * Math.min(1, d / p.r), GROW_FAR);
+        if (!within && (near[i] <= 1 || !rim(p.ring, x, y))) return;
+        const d = Math.hypot(x - p.mid[0], y - p.mid[1]);
+        put(i, within ? 0 : 1, p.start + p.dur * Math.min(1, d / p.r), GROW_FAR);
       });
     } else {
       for (const [x, y, s, when] of p.pts)
-        box(x, y, SPREAD, (i, tx, ty) => {
+        box(x, y, SPREAD, SPREAD, (i, tx, ty) => {
           const d = Math.hypot(tx - x, ty - y);
           if (d <= SPREAD) put(i, d, when, p.open ? p.len - s : GROW_FAR);
         });
     }
   }
+  // a piece that ends hidden behind another must not leave the pen waiting
+  let last = 0;
+  for (let i = 0; i < N * N; i++) last = Math.max(last, out[i * 2]);
+  if (last > 0) for (let i = 0; i < N * N; i++) out[i * 2] /= last;
   return out;
 }

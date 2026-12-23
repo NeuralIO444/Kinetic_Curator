@@ -1767,6 +1767,7 @@ export function createLiveLoop(
     let growNow = null;
     if ((s.markLaw ?? LIVE_MARK_LAW) >= GROW_LAW && !stillRun && !lastResolvedInput()?.reducedMotion) {
       growNow = growFrame({
+        law: s.markLaw ?? LIVE_MARK_LAW,
         kinemeTime: kinemeNow,
         grow: markGrow,
         wave: markWave,
@@ -1802,7 +1803,7 @@ export function createLiveLoop(
         // overrides (doc map) and the custom-asset records the contract
         // resolves regions/defaults from.
         regionKinemes: s.regionKinemes,
-        selfDraw: !!growNow, // these marks move whole now, unless the artist gave their pieces motions
+        selfDraw: growNow ? growNow.law : 0, // these marks move whole now, unless the artist gave their pieces motions
         // #2612 — the contract reads the SAME pool the resolver placed from (stagePool: the overlay + the
         // stage-born tiles + banked constructs), so a stage-dealt creature's rig is found and its figure
         // expands. With the overlay alone the rig expansion never saw a stage birth, and every dealt creature

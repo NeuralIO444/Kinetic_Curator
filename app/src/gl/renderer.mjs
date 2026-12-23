@@ -86,9 +86,9 @@ import {
 } from '../data/cellKinemes.js'; // #1431 KINEME C
 import { LIVE_MARK_LAW, markSeed, markWord } from './markSeed.mjs';
 import { growWords, growCell, GROW_COLS, GROW_ROWS } from './growLaw.mjs'; // GROW and WAVE
-import { growMap, GROW_MAP_SIZE } from './growMap.mjs';
-import { GROW_MARKS } from '../data/growMarks.mjs';
-import { ASSETS } from '../data/assets/index.js';
+import { GROW_MAP_SIZE } from './growMap.mjs';
+import { growMapOf, warmGrowMaps } from './growStore.mjs';
+import { isGrowMark } from '../data/growMarks.mjs';
 import { NOTE_PERIOD_LAW } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
 import { isStrokeOnlyInkAsset } from '../data/inkPaint.js'; // #2104 Q2: the paint-structure predicate — line work takes the ink
 import { kinemePhase, KINEME_KINDS, KINEME_TABLE_MAX } from '../data/kinemes.js'; // #1433 R2: per-region phase = the house seed hash of (asset id, region id); #2116: the scatter kind
@@ -1092,7 +1092,7 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
     // GROW and WAVE (gl/growLaw.mjs): a mark that draws itself holds its first cell and waves in the shader. That goes for
     // the squiggle a world boils too: its first frame is half as long as the others, so the boil made it jump in length.
     const own =
-      cellFrame && cellFrame.grow && !it.engrave
+      cellFrame && cellFrame.grow && !it.engrave && isGrowMark(it.asset, cellFrame.grow.law)
         ? growWords(it, markSeed(it), cellFrame.grow, cellFrame.growCell(it.asset), it._cell?.geo)
         : null;
     const stripK = cellFrame && stripFramesFor(it.asset) ? getCellKineme(ASSET_CELL_KINEME[it.asset]) : null;
@@ -1728,8 +1728,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   function growCellReady(asset) {
     if (growMade.has(asset)) return growMade.get(asset);
     const cell = growCell(asset);
-    const art = cell && ASSETS.find((a) => a.id === asset);
-    const map = art ? growMap(art.svg, GROW_MARKS[asset]) : null;
+    const map = cell && growMapOf(asset);
     if (map) {
       const N = GROW_MAP_SIZE;
       gl.activeTexture(gl.TEXTURE0 + GROW_UNIT);
@@ -2639,6 +2638,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     bridge.film = filmOn ? 1 : 0; // template/builtin FX read it as u_film
     hands = contract.hands || { crooked: 0, open: 0 };
     ownSeeds = (contract.markLaw ?? LIVE_MARK_LAW) !== 0;
+    if (contract.grow && !grow) warmGrowMaps();
     grow = contract.grow || null; // GROW and WAVE: absent = every mark as it is drawn
     spec = contract.spectrum || null; // #1482 P3
     specUploaded = false;

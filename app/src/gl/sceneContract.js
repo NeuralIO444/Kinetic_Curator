@@ -1094,7 +1094,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         if (seenAssets.has(inst.asset)) continue;
         seenAssets.add(inst.asset);
         // GROW and WAVE (gl/growLaw.mjs) move this mark now: its built-in piece motions would cut it. The artist's own stay.
-        if (doc.selfDraw === true && isGrowMark(inst.asset) && !doc.regionKinemes?.[inst.asset]) continue;
+        if (doc.selfDraw > 0 && isGrowMark(inst.asset, doc.selfDraw) && !doc.regionKinemes?.[inst.asset]) continue;
         const record = overlayById ? overlayById.get(inst.asset) : undefined;
         const records = regionsForAsset(inst.asset, record);
         if (!records) continue;

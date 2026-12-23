@@ -6,7 +6,133 @@
 //   wave   a slow wave across the mark: `amp` and `len` in the same units; `root` holds the start still and lets the far end
 //          swing
 //
+//   rock   the whole mark swings slowly to and fro around its middle, this many radians each way
+//   swell  the whole mark breathes around its middle by this share of its size
+//
+// How it is drawn (gl/growMap.mjs), when the order of its markup is not the order it should grow in:
+//
+//   order  the elements in the order they come, by their place in the markup
+//   flip   these elements (by the same numbers) are drawn from their other end
+//   reach  a piece waits until the line passes within this many units of it (absent: it has to touch)
+//   bloom  shapes open from here outward, one after another around it: petals
+//   sweep  pieces come in from the left ('x'), from the top ('y') or from the middle ('r')
+//
+//   law    the mark law it began under (gl/markSeed.mjs; absent: 3). An older take draws it as it did
+//
 // A mark that is not listed here is drawn exactly as before.
+const FAMILIES = {
+  // drawn lines
+  line_zigzag_01: { ebb: 7, wave: { amp: 4, len: 84 } },
+  line_dash_01: { ebb: 8, wave: { amp: 5, len: 88 } },
+  line_dash_02: { ebb: 8, wave: { amp: 5, len: 88 } },
+  line_solid_01: { ebb: 8, wave: { amp: 5, len: 88 } },
+  line_double_01: { rows: 0.35, ebb: 8, wave: { amp: 4, len: 88 } },
+  line_swoosh_01: { ebb: 7, wave: { amp: 5, len: 110, root: true } },
+  line_swoosh_02: { wave: { amp: 5, len: 110, root: true } },
+  line_arrow_01: { wave: { amp: 4, len: 96, root: true } },
+  line_arrow_02: { wave: { amp: 4, len: 100, root: true } },
+  line_arrow_03: { wave: { amp: 4, len: 96, root: true } },
+  line_loop_01: { rows: 0.6, wave: { amp: 3, len: 90 } },
+  line_spiral_01: { ebb: 9, rock: 0.3 },
+  line_scribble_01: { wave: { amp: 3, len: 70 } },
+  line_cross_01: { rows: 0.6, rock: 0.09 },
+  line_brackets_01: { rows: 0.2, swell: 0.04 },
+  line_step_01: { ebb: 7 },
+  line_curl_01: { ebb: 6, wave: { amp: 3, len: 90, root: true } },
+  line_omega_01: { ebb: 6, wave: { amp: 3, len: 96 } },
+  mrk_spiral_01: { ebb: 9, rock: 0.3 },
+  mrk_zig_01: { ebb: 7, wave: { amp: 3, len: 84 } },
+  mrk_rain_01: { rows: 0.3, sweep: 'x', ebb: 8 },
+  mrk_spear_01: { flip: [0], wave: { amp: 3, len: 120, root: true } },
+  // plants: from the root, petals around the middle
+  flora_flower_01: { bloom: [50, 50], rock: 0.1 },
+  flora_flower_02: { bloom: [50, 50], rock: 0.1 },
+  flora_flower_03: { bloom: [50, 50], rock: 0.1 },
+  flora_flower_04: { bloom: [50, 50], rock: 0.1 },
+  flora_pinwheel_01: { bloom: [50, 50], rock: 0.35 },
+  flora_starflower_01: { swell: 0.03, rock: 0.08 },
+  flora_seed_01: { ebb: 6, rock: 0.14 },
+  flora_sprig_01: { flip: [0], reach: 24, wave: { amp: 4, len: 120, root: true } },
+  flora_sprig_02: { flip: [0], ebb: 5, wave: { amp: 4, len: 120, root: true } },
+  flora_palm_01: { flip: [0], reach: 34, wave: { amp: 4, len: 120, root: true } },
+  flora_branch_01: { ebb: 6, wave: { amp: 3, len: 110, root: true } },
+  flora_bud_01: { order: [2, 0, 1], flip: [2], wave: { amp: 3, len: 120, root: true } },
+  flora_clover_01: { order: [3, 0, 1, 2], flip: [3], reach: 30, wave: { amp: 3, len: 120, root: true } },
+  flora_seedhead_01: { order: [6, 0, 1, 2, 3, 4, 5], flip: [6], wave: { amp: 3, len: 120, root: true } },
+  hae_flagella_01: { rows: 0.2, ebb: 6, wave: { amp: 4, len: 90 } },
+  hae_tendril_01: { ebb: 6, wave: { amp: 3, len: 110, root: true } },
+  hae_mycelium_01: { ebb: 6, wave: { amp: 3, len: 110, root: true } },
+  hae_root_01: { ebb: 3, wave: { amp: 3, len: 120, root: true } },
+  hae_nerve_01: { ebb: 6, wave: { amp: 3, len: 90, root: true } },
+  hae_plume_01: { ebb: 5, wave: { amp: 4, len: 120, root: true } },
+  hae_kelp_01: { wave: { amp: 5, len: 100, root: true } },
+  hae_fern_01: { reach: 14, wave: { amp: 4, len: 120, root: true } },
+  hae_coral_01: { ebb: 6, wave: { amp: 3, len: 110, root: true } },
+  // bio: link by link
+  bio01: { wave: { amp: 3, len: 90, root: true } },
+  bio04: {},
+  bio05: { wave: { amp: 3, len: 90, root: true } },
+  bio06: { wave: { amp: 3, len: 90, root: true } },
+  bio07: { wave: { amp: 2, len: 90 } },
+  bio08: { wave: { amp: 2, len: 90 } },
+  bio09: { wave: { amp: 3, len: 90, root: true } },
+  bio10: { rock: 0.16 },
+  bio11: { wave: { amp: 3, len: 90, root: true } },
+  bio12: { wave: { amp: 3, len: 90, root: true } },
+  // fragments: stroke by stroke
+  frg01: { ebb: 8, wave: { amp: 5, len: 84 } },
+  frg02: { ebb: 8, wave: { amp: 3, len: 90 } },
+  frg03: { rows: 0.3, ebb: 7, wave: { amp: 3, len: 110, root: true } },
+  frg04: { rows: 0.25 },
+  frg05: { wave: { amp: 3, len: 80 } },
+  frg06: { wave: { amp: 3, len: 80 } },
+  frg07: { ebb: 5, wave: { amp: 4, len: 100, root: true } },
+  frg08: { ebb: 5, wave: { amp: 4, len: 100, root: true } },
+  frg09: { rows: 0.45 },
+  frg10: { ebb: 7, wave: { amp: 3, len: 90 } },
+  frg11: { rows: 0.3, ebb: 5, rock: 0.16 },
+  frg12: { wave: { amp: 3, len: 80 } },
+  // dot fields: a wave through the field, dots come in as it passes
+  dot_field_01: { sweep: 'x', rows: 0.12, wave: { amp: 5, len: 130 } },
+  dot_field_02: { sweep: 'x', rows: 0.12, wave: { amp: 5, len: 130 } },
+  dot_field_03: { sweep: 'r', rows: 0.2, rock: 0.16 },
+  dot_field_04: { sweep: 'x', rows: 0.12, wave: { amp: 5, len: 130 } },
+  dot_field_05: { sweep: 'x', rows: 0.4, wave: { amp: 6, len: 130 } },
+  dot_confetti_01: { sweep: 'y', rows: 0.15, wave: { amp: 4, len: 130 } },
+  dot_confetti_02: { sweep: 'y', rows: 0.2, wave: { amp: 4, len: 130 } },
+  dot_ring_01: { rows: 0.35, rock: 0.3 },
+  dot_speckle_01: { sweep: 'x', rows: 0.1, wave: { amp: 5, len: 130 } },
+  dot_cluster_01: { rows: 0.4, wave: { amp: 3, len: 130 } },
+  mrk_dots_01: { sweep: 'x', rows: 0.2, wave: { amp: 4, len: 130 } },
+  mrk_dots_02: { rows: 0.4, wave: { amp: 5, len: 130 } },
+  // rings: ring by ring from the middle
+  rad_rings_01: { sweep: 'r', rows: 0.35, swell: 0.04 },
+  rad_rings_02: { sweep: 'r', rows: 0.35, rock: 0.3 },
+  rad_rings_03: { sweep: 'r', rows: 0.35, swell: 0.04 },
+  mrk_ring_01: { sweep: 'r', rows: 0.35, swell: 0.04 },
+  line_target_01: { sweep: 'r', rows: 0.3, rock: 0.16 },
+  rad_radial_01: { sweep: 'r', rows: 0.3, rock: 0.2 },
+  rad_radial_02: { reach: 6, rock: 0.16 },
+  rad_starburst_01: { bloom: [50, 50], rock: 0.12 },
+  rad_petals_01: { bloom: [50, 50], rock: 0.14 },
+  rad_iris_01: { bloom: [50, 50], rock: 0.2 },
+  rad_pie_01: { bloom: [50, 50], rock: 0.2 },
+  rad_target_01: { swell: 0.04 },
+  // scan lines: they sweep in and drift
+  scn01: { sweep: 'x', rows: 0.05, wave: { amp: 4, len: 130 } },
+  scn02: { sweep: 'x', rows: 0.05, wave: { amp: 4, len: 130 } },
+  scn03: { sweep: 'r', rows: 0.4, rock: 0.12 },
+  scn04: { rows: 0.4, rock: 0.09 },
+  scn05: { rows: 0.5 },
+  scn06: { sweep: 'y', rows: 0.1, wave: { amp: 2, len: 90 } },
+  scn07: { sweep: 'x', rows: 0.1, wave: { amp: 3, len: 90 } },
+  scn08: { rows: 0.3 },
+  scn09: { rows: 0.3 },
+  scn10: { sweep: 'x', rows: 0.05, wave: { amp: 5, len: 130 } },
+  scn11: { sweep: 'y', rows: 0.12, ebb: 5, wave: { amp: 2, len: 90 } },
+  scn12: { rows: 0.5, rock: 0.2 },
+};
+
 export const GROW_MARKS = Object.freeze({
   line_squiggle_01: { ebb: 7, wave: { amp: 6, len: 62 } },
   line_squiggle_02: { ebb: 7, wave: { amp: 5, len: 76 } },
@@ -17,10 +143,12 @@ export const GROW_MARKS = Object.freeze({
   flora_vine_01: { ebb: 9, wave: { amp: 5, len: 96, root: true } },
   bio02: { wave: { amp: 3, len: 90, root: true } },
   bio03: {},
+  ...Object.fromEntries(Object.entries(FAMILIES).map(([id, mark]) => [id, { ...mark, law: 4 }])),
 });
 
 /** The assets, in a fixed order: a mark's place in the growth texture (gl/growMap.mjs). */
 export const GROW_IDS = Object.freeze(Object.keys(GROW_MARKS));
 
-/** Can this asset draw itself? */
-export const isGrowMark = (assetId) => Object.hasOwn(GROW_MARKS, assetId);
+/** Can this asset draw itself under this mark law? */
+export const isGrowMark = (assetId, law = Infinity) =>
+  Object.hasOwn(GROW_MARKS, assetId) && (GROW_MARKS[assetId].law ?? 3) <= law;
