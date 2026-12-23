@@ -808,6 +808,7 @@
           "gardenPools",
           "gardenDraw",
           "WATER_GARDEN_LAW",
+          "STACK_GARDEN_LAW",
           "GARDEN_LAW_VERSION",
           "LIVE_GARDEN_LAW",
           "WEAVE_GARDEN_LAW",
