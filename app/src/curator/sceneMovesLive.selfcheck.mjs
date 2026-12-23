@@ -351,6 +351,20 @@ ok('E2c an undo of the way home keeps the loan for its whole time again', () => 
   assert.deepEqual(r.st.params, mine);
   r.done();
 });
+ok('E2d taking an evolve back leaves no loan behind, and a restart of the bars counts the loan anew', () => {
+  const r = rig({ params: { composition: START.look, ...DIALS }, pic: { seed: 5, seedOffsets: {} }, keeps: [KEEP] });
+  const mine = r.st.params;
+  r.to(EVOLVE_LANDS_AT);
+  emit(Events.PERSONA_UNDO);
+  assert.deepEqual(r.st.params, mine);
+  r.to(KEEP_LANDS_AT + SCENE_EVERY_BARS);
+  assert.equal(r.st.pic.seed, 900, 'LOIS still has a turn');
+  r.st.offDuty = 'lois';
+  emit(Events.CLOCK_BAR, { bar: 1 });
+  for (let b = 2; b <= SCENE_EVERY_BARS + 2; b++) emit(Events.CLOCK_BAR, { bar: b });
+  assert.equal(r.st.pic.seed, 5, 'home 64 bars after the restart');
+  r.done();
+});
 ok('E3 a phrase is three turns, two bars each, and home; an undo or a new roll ends it', () => {
   const start = () => rig({ pic: { seed: 5, seedOffsets: { a: 2 } } });
   const at = PHRASE_LANDS_AT;

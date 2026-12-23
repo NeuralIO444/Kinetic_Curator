@@ -198,7 +198,7 @@ export function startSceneMoves({
         },
         back() {
           putBack(uncover(getLook(true).params, now.params, put));
-          evolve.home = { ...home, since: bar };
+          evolve.home = home && { ...home, since: bar };
         },
       };
     },
@@ -306,6 +306,7 @@ export function startSceneMoves({
       const step = late.plan(Number(getSeed()) >>> 0);
       if (!step || late.home === null) return; // the stage has moved on: there was nothing left to bring home
       own(step.go);
+      if (last?.move !== late) return; // another move's line and its undo stay
       last = null;
       publish(null);
     } catch (e) {
@@ -392,7 +393,10 @@ export function startSceneMoves({
       if (!p || !Number.isInteger(p.bar)) return;
       if (p.bar < bar) {
         gate.rebase();
-        for (const m of MOVES) m.quietUntil = -Infinity;
+        for (const m of MOVES) {
+          m.quietUntil = -Infinity;
+          if (m.home?.since !== undefined) m.home.since = p.bar; // counted from here, in the new bars
+        }
         // the panel and the undo tell moves apart by their bar: an old one must not hide a new one on the same number
         last = null;
         if (isReplaying()) run = null;
