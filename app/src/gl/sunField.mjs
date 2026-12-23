@@ -114,7 +114,9 @@ out vec4 o;
 void main() {
   vec4 d = texture(u_dst, v_cuv);
   vec4 f = texture(u_field, v_cuv);
-  float s = clamp(f.a * u_amount * ${FIELD_DARK.toFixed(2)}, 0.0, 1.0);
+  // It falls on what is there. A frame that feeds ACCUM has no ground, and a shadow laid on nothing would pile up in
+  // the trails, darker every frame.
+  float s = clamp(f.a * u_amount * ${FIELD_DARK.toFixed(2)}, 0.0, 1.0) * d.a;
   vec3 b = f.rgb * u_amount * ${FIELD_BOUNCE.toFixed(2)};
   o = vec4((u_ink + max(b, 0.0)) * s, s) + vec4(d.rgb * (1.0 + b), d.a) * (1.0 - s);
 }`;

@@ -22,4 +22,5 @@ The issue proposed radiance cascades. They solve many lights at once; this stage
 ## Left out
 
 - Marks of the same layer do not shade each other: a layer's marks stand at one height, as the contact shadow already rules.
+- With trails (ACCUM) on, marks shade the marks of layers below but not the bare ground: a frame that feeds the trails has no ground, and a shadow laid there would pile up darker every frame.
 - Milliseconds on the stage Mac and an iPad: the container has no graphics card, so the cost is an estimate (6 ms) and goes to the speed pass. The governor sheds it on the contact shadow's rung.

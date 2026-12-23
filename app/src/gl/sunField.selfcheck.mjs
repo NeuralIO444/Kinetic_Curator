@@ -3,7 +3,7 @@
 //               sun and moves without a jump
 //   B browser   (skipped with no Playwright browser) through the real renderer: an empty stage is untouched; a shadow
 //               falls away from the sun and its edge widens with distance; a red mark warms the paper beside it; the
-//               same frame twice is the same picture
+//               same frame twice is the same picture; with trails on, shadows do not pile up
 import assert from 'node:assert/strict';
 import { shadowReach, FIELD_LIFT, FIELD_REACH } from './sunField.mjs';
 import { createSwitchEase } from './switchEase.mjs';
@@ -70,10 +70,10 @@ try {
   skipped = true;
 }
 if (!skipped) {
-  const { renderViaGL, closeGlDriver } = await import('./parity/glDriver.mjs');
+  const { renderViaGL, renderAccumViaGL, closeGlDriver } = await import('./parity/glDriver.mjs');
   const W = 1000;
   const H = 700;
-  const shot = async (shade, items, sun = {}) => {
+  const contractOf = (shade, items, sun = {}) => {
     const light = { ...LIGHT_DEFAULT, x: -600, y: 350, height: 160, bevel: 0, shade, ...sun };
     const layer = { id: 'A', isFx: false, layer: { id: 'A' }, layoutParams: {} };
     const placed = items.map((it, i) => ({
@@ -85,13 +85,13 @@ if (!skipped) {
       seedOffset: 0,
       ...it,
     }));
-    const contract = buildSceneContract({
+    return buildSceneContract({
       doc: { seed: 1, light, film: true, palette: { swatches: ['#101010', '#ff2020', '#ffffff'], bg: '#e8e4dc' } },
       resolvedLayers: [{ ...layer, items: placed }],
     });
-    const { pixels } = await renderViaGL(contract, { width: W, height: H, bg: '#e8e4dc' });
-    return Buffer.from(pixels);
   };
+  const opts = { width: W, height: H, bg: '#e8e4dc' };
+  const shot = async (...a) => Buffer.from((await renderViaGL(contractOf(...a), opts)).pixels);
   const at = (px, x, y) => [0, 1, 2].map((c) => px[(y * W + x) * 4 + c]);
   try {
     assert.ok((await shot(1, [])).equals(await shot(0, [])), 'an empty stage: the light is even');
@@ -138,6 +138,13 @@ if (!skipped) {
       assert.ok(gain > warmth(on, x) - warmth(off, x) + 3, `a red mark warms the paper ${where} (${gain})`);
     }
     ok("a red mark's light lands on the paper round it and in its own shadow");
+
+    const trail = async (shade) =>
+      Buffer.from((await renderAccumViaGL(Array(8).fill(contractOf(shade, grey)), { ...opts, fade: 0.88 })).pixels);
+    const [bare, cast] = [await trail(0), await trail(1)];
+    const piled = at(bare, right + 12, 350)[1] - at(cast, right + 12, 350)[1];
+    assert.ok(piled <= 1, `eight held frames with trails on: no dark pile beside the mark (${piled})`);
+    ok('with trails on, shadows do not pile up on the ground');
   } finally {
     await closeGlDriver();
   }
