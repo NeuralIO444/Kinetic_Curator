@@ -35,9 +35,10 @@ export const WEIGHT_LAG = 3;
 export const WEIGHT_KEEPS = 0.55;
 /** The wind rises over this many beats from motion time 0, and a new phrase's shape eases in over this many. */
 export const BREEZE_RISE_BEATS = 8;
-const PHRASE_EASE_BEATS = 6;
-/** A tap or a passing wave is a small gust on top: this much more, coming up and dying down over these beats. */
-export const GUST_LIFT = 0.8;
+export const PHRASE_EASE_BEATS = 6;
+/** A tap or a passing wave is a small gust on top: this much more. A wave's comes up and dies down over these beats. */
+export const TAP_LIFT = 0.35;
+export const WAVE_LIFT = 0.8;
 const WAVE_UP_BEATS = 2;
 const WAVE_DOWN_BEATS = 8;
 
@@ -74,8 +75,25 @@ export function windHeading(wind, t) {
   return a;
 }
 
-/** How heavy a mark reads, 0..1, from its scale. */
-export const weightOf = (scale) => smooth((Math.abs(fin(scale) ? scale : 1) - 0.15) / 1.35);
+/**
+ * How heavy a mark reads, 0..1, beside the marks it stands with: `size` is its scale over their mean. A share, so a sound
+ * that swells the whole stage changes no mark's weight, and with it no mark's timing.
+ */
+export const weightOf = (size) => smooth(((fin(size) ? size : 1) - 0.4) / 1.6);
+/** The mean scale of the marks on a layer (1 with none). */
+export function meanSize(items) {
+  let sum = 0;
+  let n = 0;
+  for (const it of items)
+    if (it && fin(it.scale) && it.scale !== 0) {
+      sum += Math.abs(it.scale);
+      n++;
+    }
+  return n ? sum / n : 1;
+}
+
+/** A tap in the breeze, `age` beats after its ripple reached the mark: as long as any tap (gardenTap.mjs), with no snap. */
+export const tapGust = (age) => (age > 0 && age < 3 ? Math.sin((Math.PI * age) / 3) ** 2 : 0);
 
 /** The small gust a passing centre wave leaves `age` beats after it reached the mark. */
 export const waveGust = (age) =>
@@ -114,7 +132,8 @@ export function gardenBreezePose(t, o) {
     0.68 * Math.sin(TAU * (late / SWAY_BEATS + phase)) +
     0.32 * Math.sin(TAU * (late / UNDER_BEATS + wind.under + phase * 0.7 + own * 0.2));
   const gust = 0.66 + 0.34 * Math.sin(TAU * (late / GUST_BEATS + wind.gust - along / GUST_SPAN));
-  const lift = 1 + GUST_LIFT * Math.max(o.swell || 0, waveGust(t - (fin(o.shiftBeats) ? o.shiftBeats : Infinity)));
+  const wave = fin(o.shiftBeats) ? waveGust(t - o.shiftBeats) : 0;
+  const lift = 1 + Math.max(TAP_LIFT * (o.swell || 0), WAVE_LIFT * wave);
   const keeps = 1 - (1 - WEIGHT_KEEPS) * (o.weight || 0);
   const s = (BIAS + (1 - BIAS) * sway) * gust * lift * keeps * amp * smooth(t / BREEZE_RISE_BEATS);
   return {

@@ -4,6 +4,7 @@ import { applyGarden } from './gardenOscillate.mjs';
 import { BREEZE_GARDEN_LAW, LIVE_GARDEN_LAW, PHRASE_BEATS, STACK_GARDEN_LAW } from './garden.js';
 import {
   gardenBreezePose,
+  tapGust,
   waveGust,
   weightOf,
   windOf,
@@ -12,6 +13,7 @@ import {
   BREEZE_LEAN,
 } from './gardenBreeze.mjs';
 import { createGardenCouplingState, gardenCouplingFrame } from './gardenCouplings.mjs';
+import { createGardenStill } from './gardenStill.mjs';
 import { createGardenJudge, scoreGardenMotion, travelOf } from './gardenJudge.mjs';
 import { tagGardenMotion } from './gardenTrails.mjs';
 import { lawFor, LIVE_MOTION_LAW } from './motionLaw.mjs';
@@ -116,7 +118,13 @@ ok('the wind keeps blowing mostly sideways, turns slowly, and differs by seed', 
 });
 
 ok('size is weight: a big mark answers later and leans less', () => {
-  assert.ok(weightOf(0.2) < 0.05 && weightOf(1.6) > 0.95);
+  assert.ok(weightOf(0.4) === 0 && weightOf(2) === 1);
+  // a sound that swells every mark alike changes no mark's place or lean
+  const loud = applyGarden(
+    marks.map((m) => ({ ...m, scale: m.scale * 1.45 })),
+    opts({ t: 60 }),
+  );
+  at(60).forEach((m, i) => assert.ok(off(m, loud[i]) < 1e-9 && Math.abs(m.rotation - loud[i].rotation) < 1e-9));
   const o = { wind: windOf(9), px: 0.1, py: 0.1, key: 'k', amp: 1, unitPx: H };
   let small = 0;
   let big = 0;
@@ -137,11 +145,30 @@ ok('a tap is a soft gust, a passing centre wave too, and both die away', () => {
   const o = { wind: windOf(9), px: 0, py: 0, weight: 0, key: 'k', amp: 1, unitPx: H };
   const plain = gardenBreezePose(50, o);
   const tapped = gardenBreezePose(50, { ...o, swell: 1 });
-  assert.ok(Math.abs(tapped.dRot / plain.dRot - 1.8) < 1e-9);
+  assert.ok(Math.abs(tapped.dRot / plain.dRot - 1.35) < 1e-9);
+  assert.ok(tapGust(0) === 0 && Math.abs(tapGust(1.5) - 1) < 1e-9 && tapGust(3) === 0);
   assert.equal(waveGust(0), 0);
   assert.equal(waveGust(2), 1);
   assert.equal(waveGust(11), 0);
   assert.deepEqual(gardenBreezePose(50, { ...o, shiftBeats: 30 }), plain);
+});
+
+ok('a tap every bar stays gentle', () => {
+  for (const [amp, most] of [
+    [1, 28],
+    [0.5, 14],
+  ]) {
+    const o = { wind: windOf(9), px: 0, py: 0, weight: 0, key: 'k', amp, gain: 1.2, unitPx: H };
+    let before = null;
+    let fast = 0;
+    for (let t = 30; t < 400; t += 1 / 30) {
+      const p = gardenBreezePose(t, { ...o, swell: tapGust(t % 4) });
+      if (before) fast = Math.max(fast, Math.hypot(p.dx - before.dx, p.dy - before.dy) * 60);
+      before = p;
+    }
+    assert.ok(fast < most, `${fast} px/s`);
+    console.log(`   a tap: ${fast.toFixed(1)} px/s at amplitude ${amp}`);
+  }
 });
 
 ok('under the couplings: a centre wave never jumps a mark, and the wind alone draws no trail and no bloom', () => {
@@ -188,10 +215,13 @@ ok('the judge reads the breeze, not the waves it replaced: it is never clutter',
 
 ok('a phrase the room stands down eases to rest and back, with no step', () => {
   const judge = createGardenJudge();
+  const room = createGardenStill();
   let before = null;
   let still = 0;
   for (let t = 1; t < 5 * PHRASE_BEATS; t += 1 / 15) {
-    const now = at(t, { judge: judge.frame({ t, still: [2] }).layer('L') });
+    if (Math.abs(t - 20) < 0.03) room.request(); // the next phrase, as the room asks for it
+    const { gardenStill } = room.input(t);
+    const now = at(t, { judge: judge.frame({ t, still: gardenStill }).layer('L') });
     if (before) now.forEach((m, i) => assert.ok(off(m, before[i]) < 1));
     if (now.every((m, i) => off(m, marks[i]) === 0)) still++;
     before = now;

@@ -30,7 +30,7 @@ import {
 import { followDelta, wanderPhases } from './gardenFollow.mjs'; // GARDEN GD2 (#2838)
 import { applyMorph } from './gardenMorph.mjs'; // GARDEN GD3 (#2839)
 import { stackDeal, stackFor, stackSlope, stackWave } from './gardenStack.mjs'; // #2980: one wave shapes another
-import { gardenBreezePose, weightOf, windOf } from './gardenBreeze.mjs'; // law 12: one gentle wind
+import { gardenBreezePose, meanSize, tapGust, weightOf, windOf } from './gardenBreeze.mjs'; // law 12: one gentle wind
 import { canonBehavesFor, CANON_STACKS, CANON_BREEZE } from '../data/canon/garden.js';
 import { CANON_STYLE_IDS } from '../data/canon/styles.js';
 import { tapEnvelope, swellGain, RIPPLE_BEATS } from './gardenTap.mjs';
@@ -316,6 +316,7 @@ export function applyGarden(items, o) {
   const gardenLaw = (o.gardenLaw | 0) >= 2 ? 2 : 1;
   const breezy = (o.gardenLaw | 0) >= BREEZE_GARDEN_LAW;
   const wind = breezy ? windOf(o.seed) : null;
+  const mean = breezy ? meanSize(items) : 1;
   // GD2 (#2838): each style pool's leader (its cast lead, else its first mark by key) and the wander's phases
   const leaders = new Map();
   if (gardenLaw >= 2) {
@@ -353,7 +354,7 @@ export function applyGarden(items, o) {
     const rec = recFor.get(style);
     return rec ? { style, rec } : null;
   };
-  const swellAt = tapSwell(items, o, oscillatorOf, Math.hypot(W, H));
+  const swellAt = tapSwell(items, o, oscillatorOf, Math.hypot(W, H), breezy ? tapGust : tapEnvelope);
   let moved = false;
   const out = items.map((it, i) => {
     const osc = oscillatorOf(it);
@@ -402,7 +403,7 @@ export function applyGarden(items, o) {
         wind,
         px: (it.x - cx) / unitPx,
         py: (it.y - cy) / unitPx,
-        weight: weightOf(it.scale),
+        weight: weightOf(fin(it.scale) ? Math.abs(it.scale) / mean : 1),
         key: it.key,
         gain: CANON_BREEZE[style],
       });
@@ -440,7 +441,7 @@ export function applyGarden(items, o) {
 }
 
 /** The QUEEN's taps on one layer: (item, style) → the envelope at that mark, or null when no tap is ringing. */
-function tapSwell(items, o, oscillatorOf, diagonal) {
+function tapSwell(items, o, oscillatorOf, diagonal, envelope) {
   const taps = o.taps;
   if (!taps || !taps.accents.length) return null;
   const leaders = new Map(); // style → its leader: the cast lead, else a supporting hero, else its first mark
@@ -460,7 +461,7 @@ function tapSwell(items, o, oscillatorOf, diagonal) {
     for (const { a, at } of ringing) {
       if (at.pool !== style) continue;
       const delay = (RIPPLE_BEATS * Math.hypot(it.x - at.x, it.y - at.y)) / diagonal;
-      env = Math.max(env, tapEnvelope(taps.now - a.beat - delay)); // two taps on one pool: the stronger, never a sum
+      env = Math.max(env, envelope(taps.now - a.beat - delay)); // two taps on one pool: the stronger, never a sum
     }
     return env;
   };

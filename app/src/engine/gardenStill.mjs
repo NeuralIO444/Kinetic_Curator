@@ -6,11 +6,11 @@
 //
 //   input.gardenStill = [phrase, …]     the 16-beat phrases (motion beats) DAVIS stands the pools down for
 //
-// An ask names the NEXT phrase (DAVIS deals on phrase boundaries). A phrase stays listed one beat past its end, so the
+// An ask names the NEXT phrase (DAVIS deals on phrase boundaries). A phrase stays listed past its end for as long as the breeze takes to rise again, so the
 // garden can ease back in from it; then it drops and the frame carries no key, exactly the older input shape. Asking
 // again during a still phrase holds the next one too. The garden itself crossfades (engine/gardenJudge.mjs).
 import { PHRASE_BEATS } from './garden.js';
-import { DEAL_BLEND_BEATS } from './gardenOscillate.mjs';
+import { PHRASE_EASE_BEATS } from './gardenBreeze.mjs';
 
 const NO_INPUT = Object.freeze({});
 
@@ -28,7 +28,7 @@ export function createGardenStill() {
       if (last !== null && beats < last - 1) stamp = NO_INPUT; // the clock started over: the old phrases mean nothing
       last = beats;
       const held = stamp.gardenStill || [];
-      const list = held.filter((p) => beats < (p + 1) * PHRASE_BEATS + DEAL_BLEND_BEATS);
+      const list = held.filter((p) => beats < (p + 1) * PHRASE_BEATS + PHRASE_EASE_BEATS);
       const next = Math.floor(beats / PHRASE_BEATS) + 1;
       if (asked && !list.includes(next)) list.push(next);
       asked = false;
