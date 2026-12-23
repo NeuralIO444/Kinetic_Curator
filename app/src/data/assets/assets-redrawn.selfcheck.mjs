@@ -9,6 +9,7 @@ import { CHAPTERS, CHAPTER_UNDEALT, chapterDeck } from '../chapters.js';
 import { COMPOSITION_PRESETS } from '../presets.js';
 import { VOICE_DECK } from '../voiceDeck.js';
 import { poolDescriptors } from '../../panels/assetPoolLogic.mjs';
+import { birthPopulation } from '../../curator/birthLive.mjs';
 import { isGrowMark } from '../growMarks.mjs';
 import { renderSvg } from '../../../../studio/render.mjs';
 import { parseProject } from '../../state/projectDocument.js';
@@ -74,6 +75,18 @@ ok('nothing built from the old drawings moves: the constructs, and a project tha
   );
   const all = page('all');
   assert.ok(!ASSETS_REDRAWN.some((a) => all.includes(a.svg)));
+});
+
+ok('a project from before them still grows its births from the marks it has on', () => {
+  const state = {
+    layoutParams: { composition: 'x' },
+    kineticVoiceId: 'hype',
+    enabledAssets: { line_spiral_01: true, org_petal_01: true },
+  };
+  assert.deepEqual(
+    birthPopulation(state).sources.map((s) => s.key),
+    ['as:line_spiral_01', 'as:org_petal_01'],
+  );
 });
 
 ok('all but the four plain shapes that only sit there draw themselves', () => {

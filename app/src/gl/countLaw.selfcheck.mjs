@@ -6,7 +6,7 @@ import { COUNT_CHARS, COUNT_LAW, COUNT_MARKS, isCountMark } from '../data/countM
 import { ASSETS } from '../data/assets/index.js';
 import { DEFAULT_LAYOUT_PARAMS, PARAM_REST } from '../data/layout-modes.js';
 import { COUNT_CELL, COUNT_COLS, COUNT_ROWS, countBeats, countFrame, countReads, countWords } from './countLaw.mjs';
-import { CHARS_HIGH, GROW_COLS } from './growLaw.mjs';
+import { CHARS_HIGH, GROW_COLS, GROW_ROWS } from './growLaw.mjs';
 import { GROW_MAP_SIZE } from './growMap.mjs';
 import { charMapOf } from './growStore.mjs';
 import { LIVE_MARK_LAW } from './markSeed.mjs';
@@ -89,7 +89,11 @@ ok('the characters: inside is positive, outside negative, and they fit their par
   assert.ok(read(5, 5) < -15);
   assert.equal(charMapOf(0), zero, 'made once');
   assert.equal(COUNT_ROWS * COUNT_CELL, CHARS_HIGH);
-  assert.equal(COUNT_COLS * COUNT_CELL, GROW_COLS * GROW_MAP_SIZE);
+  assert.ok(COUNT_COLS * COUNT_CELL <= GROW_COLS * GROW_MAP_SIZE);
+  assert.ok(
+    GROW_ROWS * GROW_MAP_SIZE + CHARS_HIGH <= 4096 && GROW_COLS * GROW_MAP_SIZE <= 4096,
+    'fits any WebGL2 device',
+  );
 });
 
 ok('a stamp packs its words in the engraving block; an older take, or none of this, packs what it always did', () => {
