@@ -1,4 +1,5 @@
-// sceneMovesLive.js — DAVIS recolors the stage and LOIS plays a cover of its Look, on their own (persona plan step 7).
+// sceneMovesLive.js — DAVIS recolors the stage and LOIS plays a cover of its Look, on their own (persona plan step 7);
+// DAVIS also evolves the layout and plays a phrase of pictures, and LOIS brings one of the artist's keeps back (its last part).
 //
 // Each moves once every 64 bars, on a phrase no other persona move uses, through the doorway's rules: silent while the
 // Director rests the room, with an entry of his library behind it, and one tap to undo. The change itself is the app's own
@@ -11,15 +12,26 @@ import { on, Events } from '../composition/eventBus.js';
 import { createRoomGate } from './stageDoorway.mjs';
 import { pickEntry } from './stageMoves.mjs';
 import { lastMover, noteLastMove } from './lastMove.mjs';
-import { nextCover, nextPalette, uncover } from './sceneMoves.mjs';
+import { evolved, nextCover, nextKeep, nextPalette, uncover, wears } from './sceneMoves.mjs';
 
 export const SCENE_EVERY_BARS = 64;
 /** Phrases his stage moves (12 and 28 of 32) and LOIS's (8 and 24 of 32) never use. */
 export const PALETTE_LANDS_AT = 36;
 export const COVER_LANDS_AT = 52;
+/** DAVIS evolves two dials of the layout, and LOIS lays one of the artist's keeps under today's colours. */
+export const EVOLVE_LANDS_AT = 4;
+export const KEEP_LANDS_AT = 20;
+/** DAVIS plays a phrase: three turns of the picture, two bars each, and home. Once in 128 bars. */
+export const PHRASE_LANDS_AT = 13;
+export const PHRASE_EVERY_BARS = 128;
+export const PHRASE_TURNS = 3;
+export const PHRASE_STEP_BARS = 2;
 export const SCENE_HANDS_OFF_BARS = 32;
 export const PALETTE_TAGS = Object.freeze(['color']);
 export const COVER_TAGS = Object.freeze(['looks', 'layout']);
+export const EVOLVE_TAGS = Object.freeze(['layout', 'marks']);
+export const KEEP_TAGS = Object.freeze(['keep']);
+export const PHRASE_TAGS = Object.freeze(['motion', 'beat']);
 const TIERS = Object.freeze(['t3', 't4']);
 
 let view = null;
@@ -41,7 +53,12 @@ export function subscribeScene(fn) {
  * @param getLook     (landing) => { composition, params } | null   null = the artist locked it, or a mix is running;
  *                    with `landing`, a persona's own Look still fading in counts as the one on stage
  * @param wearLook    (preset) => params   the layout it lands on; no undo entry
- * @param putBack     (params) => void   the artist's own layout again, by the same crossfade, no undo entry
+ * @param putBack     (params) => params   the artist's own layout again, by the same crossfade, no undo entry
+ * @param getLocked   () => { key: true }   the dials the artist locked
+ * @param getPicture  () => { seed, seedOffsets } | null   null = the artist's own EVOLVE, PHRASE or hits queue runs it
+ * @param setPicture  ({ seed, seedOffsets }) => void   no undo entry
+ * @param getKeeps    () => the artist's favorites
+ * @param wearKeep    (keep) => params   its layout under today's colours and marks, by the same crossfade, no undo entry
  * @param getEntries  (persona, context, { seed, bar }, tags) => entries of his library, best first
  * @returns { stop() }
  */
@@ -52,6 +69,11 @@ export function startSceneMoves({
   getLook,
   wearLook,
   putBack,
+  getLocked = () => ({}),
+  getPicture = () => null,
+  setPicture = () => {},
+  getKeeps = () => [],
+  wearKeep = (keep) => keep.config.layout,
   getEntries,
   getSeed,
   isReplaying = () => false,
@@ -110,7 +132,7 @@ export function startSceneMoves({
     home: null, // { was, put }: the artist's layout before the cover, and the layout the cover made
     plan(seed) {
       const now = getLook();
-      if (!now) return null;
+      if (!now || borrowed(cover)) return null;
       if (cover.home && cover.home.put.composition !== now.composition) cover.home = null;
       const { home } = cover;
       if (home)
@@ -141,10 +163,137 @@ export function startSceneMoves({
       };
     },
   };
-  const MOVES = [palette, cover];
+  const evolve = {
+    who: 'davis',
+    at: EVOLVE_LANDS_AT,
+    tags: EVOLVE_TAGS,
+    quietUntil: -Infinity,
+    home: null, // { was, put }
+    plan(seed) {
+      const now = getLook();
+      if (!now || borrowed(evolve)) return null;
+      const { home } = evolve;
+      if (home && !wears(now.params, home.was, home.put)) {
+        evolve.home = null; // everything he turned has been moved since
+        return null;
+      }
+      const to = home
+        ? uncover(now.params, home.was, home.put)
+        : evolved(now.params, { seed, bar, intensity: gate.intensity(), locked: getLocked() });
+      if (!to) return null;
+      let put = null;
+      return {
+        words: home ? 'the layout back to yours' : 'evolves the layout a little',
+        go() {
+          put = putBack(to);
+          evolve.home = home ? null : { was: now.params, put };
+        },
+        stands() {
+          const on = getLook(true);
+          return !!on && wears(on.params, now.params, put);
+        },
+        back() {
+          putBack(uncover(getLook(true).params, now.params, put));
+          evolve.home = home;
+        },
+      };
+    },
+  };
+  const keep = {
+    who: 'lois',
+    at: KEEP_LANDS_AT,
+    tags: KEEP_TAGS,
+    quietUntil: -Infinity,
+    home: null, // { was, put, pic, seed }: the layout before and after, the picture before, and the keep's own seed
+    plan(seed) {
+      const now = getLook();
+      const pic = getPicture();
+      if (!now || !pic || borrowed(keep)) return null;
+      if (keep.home && keep.home.seed !== pic.seed) keep.home = null;
+      const { home } = keep;
+      const lay = (picture, wear) => {
+        setPicture(picture);
+        return wear();
+      };
+      if (home)
+        return {
+          words: 'back to your picture',
+          go() {
+            lay(home.pic, () => putBack(uncover(now.params, home.was, home.put)));
+            keep.home = null;
+          },
+          stands: () => getPicture()?.seed === home.pic.seed && !!getLook(true),
+          back() {
+            lay(pic, () => putBack(uncover(getLook(true).params, home.put, home.was)));
+            keep.home = home;
+          },
+        };
+      const to = nextKeep(getKeeps(), { seed, bar });
+      if (!to) return null;
+      return {
+        words: 'one of your keeps, in these colours',
+        go() {
+          keep.home = { was: now.params, put: lay(to, () => wearKeep(to)), pic, seed: to.seed };
+        },
+        stands: () => getPicture()?.seed === to.seed && !!getLook(true),
+        back() {
+          const { was, put } = keep.home;
+          lay(pic, () => putBack(uncover(getLook(true).params, was, put)));
+          keep.home = null;
+        },
+      };
+    },
+  };
+  /** One of them at a time has the artist's layout out on loan, so each goes home to what the artist left. */
+  const borrowed = (me) => [cover, evolve, keep].some((m) => m !== me && m.home);
+
+  let run = null; // the phrase being played: { from, pic, mine }
+  const phrase = {
+    who: 'davis',
+    at: PHRASE_LANDS_AT,
+    every: PHRASE_EVERY_BARS,
+    tags: PHRASE_TAGS,
+    quietUntil: -Infinity,
+    home: null,
+    plan() {
+      const pic = getPicture();
+      if (!pic) return null;
+      const from = bar;
+      return {
+        words: `plays a phrase: ${PHRASE_TURNS} turns of your picture`,
+        go() {
+          run = { from, pic, mine: null };
+          turn(1);
+        },
+        stands: () => !!run && getPicture()?.seed === run.mine,
+        back: endPhrase,
+      };
+    },
+  };
+  const turn = (n) => {
+    run.mine = (run.pic.seed + n) % 1000000;
+    setPicture({ ...run.pic, seed: run.mine });
+  };
+  /** The picture the phrase started from, unless the artist has rolled another one meanwhile. */
+  const endPhrase = () => {
+    if (run && getPicture()?.seed === run.mine) setPicture(run.pic);
+    run = null;
+  };
+  const stepPhrase = () => {
+    if (!run || (bar - run.from) % PHRASE_STEP_BARS) return;
+    const n = 1 + (bar - run.from) / PHRASE_STEP_BARS;
+    if (getPicture()?.seed !== run.mine) run = null;
+    else if (n > PHRASE_TURNS) own(endPhrase);
+    else own(() => turn(n));
+  };
+  const MOVES = [palette, cover, evolve, keep, phrase];
+  const landsNow = (m) => {
+    const every = m.every ?? SCENE_EVERY_BARS;
+    return ((bar % every) + every) % every === m.at;
+  };
 
   const maybeMove = () => {
-    const move = MOVES.find((m) => ((bar % SCENE_EVERY_BARS) + SCENE_EVERY_BARS) % SCENE_EVERY_BARS === m.at);
+    const move = MOVES.find(landsNow);
     if (!move || bar < move.quietUntil || gate.resting(bar)) return;
     try {
       if (!TIERS.includes(getTier(move.who))) return;
@@ -188,6 +337,7 @@ export function startSceneMoves({
       m.home = null;
       m.quietUntil = -Infinity;
     }
+    run = null;
     last = null;
     publish(null);
   };
@@ -201,7 +351,10 @@ export function startSceneMoves({
   };
 
   const colours = handOn(palette);
-  const layout = handOn(cover);
+  const layouts = [cover, evolve, keep].map(handOn);
+  const layout = (p, meta) => {
+    for (const f of layouts) f(p, meta);
+  };
   const both = (p, meta) => {
     colours(p, meta);
     layout(p, meta);
@@ -218,9 +371,12 @@ export function startSceneMoves({
         for (const m of MOVES) m.quietUntil = -Infinity;
         // the panel and the undo tell moves apart by their bar: an old one must not hide a new one on the same number
         last = null;
+        if (isReplaying()) run = null;
+        else own(endPhrase);
         publish(null);
       }
       bar = p.bar;
+      if (!isReplaying()) stepPhrase();
       // Cmd-Z, a roll or a lock took the move off the stage: there is nothing left to take back
       if (last && !last.step.stands()) {
         last = null;

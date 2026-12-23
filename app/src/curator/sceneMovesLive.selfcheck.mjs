@@ -9,8 +9,27 @@ import { useStore } from '../state/store.js';
 import { CUT_EVERY_BARS, CUT_LANDS_AT, HUSH_LANDS_AT } from './loisCutLive.js';
 import { lastMover, noteLastMove } from './lastMove.mjs';
 import { landingBar } from './mindConduct.js';
-import { GROUND_REACH, NEAR_PALETTES, coversOf, nearPalettes, nextCover, nextPalette, uncover } from './sceneMoves.mjs';
-import { COVER_LANDS_AT, PALETTE_LANDS_AT, SCENE_EVERY_BARS, getSceneView, startSceneMoves } from './sceneMovesLive.js';
+import {
+  GROUND_REACH,
+  NEAR_PALETTES,
+  coversOf,
+  nearPalettes,
+  nextCover,
+  nextPalette,
+  uncover,
+  evolved,
+  EVOLVE_DIALS,
+} from './sceneMoves.mjs';
+import {
+  COVER_LANDS_AT,
+  EVOLVE_LANDS_AT,
+  KEEP_LANDS_AT,
+  PHRASE_LANDS_AT,
+  PALETTE_LANDS_AT,
+  SCENE_EVERY_BARS,
+  getSceneView,
+  startSceneMoves,
+} from './sceneMovesLive.js';
 import { STAGE_EVERY_BARS, asksAt } from './stageMoves.mjs';
 
 let n = 0;
@@ -35,8 +54,12 @@ function rig(o = {}) {
     tier: 't4',
     replaying: false,
     writes: 0,
+    pics: [],
+    keeps: [],
+    lockedKeys: {},
     ...o,
   };
+  let bar = 0;
   const moves = startSceneMoves({
     getTier: () => st.tier,
     getColours: (standing) =>
@@ -54,12 +77,20 @@ function rig(o = {}) {
     putBack: (p) => {
       st.params = p;
       st.writes++;
+      return p;
     },
+    getPicture: () => (st.pic && !st.driven ? st.pic : null),
+    setPicture: (p) => {
+      st.pic = { seed: p.seed, seedOffsets: p.seedOffsets };
+      st.pics.push([bar, p.seed]);
+    },
+    getKeeps: () => st.keeps,
+    wearKeep: (k) => (st.params = { ...k.config.layout }),
+    getLocked: () => st.lockedKeys,
     getEntries: (who, c, t, tags) => (st.empty ? [] : entriesForRoom(SHELF, who, c, tags, t)),
     getSeed: () => 7,
     isReplaying: () => st.replaying,
   });
-  let bar = 0;
   return {
     st,
     to(b) {
@@ -249,5 +280,106 @@ ok(
     assert.equal(useStore.getState().activeVoiceId, null);
   },
 );
+const DIALS = { scale: [0.8, 1.6], rotate: [-20, 20], jitter: 30, density: 60, breath: 0.2, lifeDrift: 0.1 };
+const KEEP = {
+  seed: 900,
+  seedOffsets: { a: 1 },
+  config: { layout: { composition: 'poster', mode: 'radial', ...DIALS } },
+};
+ok('E1 evolving turns two open dials part of the way, never a locked one, and the same bar turns the same two', () => {
+  for (let b = 0; b < 400; b++) {
+    const ask = { seed: 7, bar: b, intensity: 'peak', locked: { jitter: true } };
+    const to = evolved(DIALS, ask);
+    assert.deepEqual(to, evolved(DIALS, ask));
+    const turned = Object.keys(DIALS).filter((k) => JSON.stringify(to[k]) !== JSON.stringify(DIALS[k]));
+    assert.ok(turned.length <= EVOLVE_DIALS && !turned.includes('jitter'), turned.join());
+    assert.ok(to.density <= 60 + 0.5 * 60 && to.density >= 60 - 0.5 * 40, String(to.density));
+  }
+  assert.equal(evolved({ squash: 1 }, { seed: 7, bar: 1 }), null);
+});
+ok('E2 evolve, keep and cover take turns: one of them out at a time, and every one goes home to the artist', () => {
+  const r = rig({
+    params: { composition: START.look, squash: 0.3, ...DIALS },
+    pic: { seed: 5, seedOffsets: {} },
+    keeps: [KEEP],
+  });
+  const plain = (p) => JSON.stringify(Object.entries(p).sort());
+  const mine = plain(r.st.params);
+  const log = [];
+  let was = mine;
+  for (let b = 1; b <= 512; b++) {
+    r.to(b);
+    const now = plain(r.st.params);
+    if (now !== was) log.push([b, now === mine]);
+    was = now;
+  }
+  assert.ok(log.length >= 6 && log.every(([, home], i) => home === (i % 2 === 1)), JSON.stringify(log));
+  const spots = new Set(log.filter(([, home]) => !home).map(([b]) => b % SCENE_EVERY_BARS));
+  assert.deepEqual(
+    [...spots].sort((a, b) => a - b),
+    [EVOLVE_LANDS_AT, KEEP_LANDS_AT, COVER_LANDS_AT],
+  );
+  assert.equal(r.st.pic.seed, 5);
+  r.done();
+});
+ok('E3 a phrase is three turns, two bars each, and home; an undo or a new roll ends it', () => {
+  const start = () => rig({ pic: { seed: 5, seedOffsets: { a: 2 } } });
+  const at = PHRASE_LANDS_AT;
+  let r = start();
+  r.to(at + 20);
+  assert.deepEqual(r.st.pics, [
+    [at, 6],
+    [at + 2, 7],
+    [at + 4, 8],
+    [at + 6, 5],
+  ]);
+  assert.deepEqual(r.st.pic, { seed: 5, seedOffsets: { a: 2 } });
+  r.done();
+  r = start();
+  r.to(at + 3);
+  assert.equal(getSceneView().undoable, true);
+  emit(Events.PERSONA_UNDO);
+  r.to(at + 20);
+  assert.equal(r.st.pic.seed, 5);
+  assert.equal(r.st.pics.length, 3);
+  r.done();
+  r = start();
+  r.to(at + 1);
+  r.st.pic = { seed: 777, seedOffsets: {} };
+  r.to(at + 20);
+  assert.equal(r.st.pic.seed, 777, 'the roll stands');
+  r.done();
+  r = start();
+  r.to(at + 1);
+  emit(Events.CLOCK_BAR, { bar: 1 });
+  assert.equal(r.st.pic.seed, 5, 'REC starts on the artist’s own picture');
+  r.done();
+  r = start();
+  r.st.driven = true; // EVOLVE, PHRASE or the hits queue is running
+  r.to(at + 20);
+  assert.equal(r.st.pics.length, 0);
+  r.done();
+});
+ok('E4 a keep: one tap takes back its layout and its picture; the store lays it without undo, colours or locks', () => {
+  const r = rig({ params: { composition: START.look, ...DIALS }, pic: { seed: 5, seedOffsets: {} }, keeps: [KEEP] });
+  const mine = r.st.params;
+  for (const k of ['scale', 'rotate', 'jitter', 'density', 'breath', 'lifeDrift']) r.st.lockedKeys[k] = true; // no evolve
+  r.to(KEEP_LANDS_AT);
+  assert.deepEqual([r.st.pic.seed, r.st.params.mode], [900, 'radial'], getSceneView()?.words);
+  emit(Events.PERSONA_UNDO);
+  assert.deepEqual(r.st.params, mine);
+  assert.equal(r.st.pic.seed, 5);
+  r.done();
+  const S = () => useStore.getState();
+  if (S().voiceMix) S().commitVoiceMix();
+  useStore.setState({ lockedParams: { squash: true } });
+  const [undos, palette, squash] = [S().historyUndoStack.length, S().paletteId, S().layoutParams.squash];
+  S().wearPicture(KEEP);
+  S().wearKeepLayout({ ...S().layoutParams, mode: 'radial', squash: 0.99 });
+  S().commitVoiceMix();
+  assert.deepEqual([S().layoutParams.mode, S().seed, S().paletteId], ['radial', 900, palette]);
+  assert.equal(S().layoutParams.squash, squash);
+  assert.equal(S().historyUndoStack.length, undos);
+});
 console.log(`sceneMovesLive.selfcheck: ${n} checks passed`);
 process.exit(0);
