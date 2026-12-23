@@ -19,10 +19,11 @@
 //     picture (every node, any phase) — a still is byte-identical to no garden.
 //   - DETERMINISM: every draw on the registered `garden` channel (engine/garden.js gardenDraw). No clock, no random.
 // Time is the frame clock's motionBeats (clock law v1, BC2): the beat is master (C1).
-import { gardenDraw, castRoleOf, PHRASE_BEATS, MIN_PERIOD_BEATS } from './garden.js';
+import { gardenDraw, castRoleOf, PHRASE_BEATS, MIN_PERIOD_BEATS, STACK_GARDEN_LAW } from './garden.js';
 import { followDelta, wanderPhases } from './gardenFollow.mjs'; // GARDEN GD2 (#2838)
 import { applyMorph } from './gardenMorph.mjs'; // GARDEN GD3 (#2839)
-import { canonBehavesFor } from '../data/canon/garden.js';
+import { stackFor, stackSlope, stackWave } from './gardenStack.mjs'; // #2980: one wave shapes another
+import { canonBehavesFor, CANON_STACKS } from '../data/canon/garden.js';
 import { CANON_STYLE_IDS } from '../data/canon/styles.js';
 import { tapEnvelope, swellGain, RIPPLE_BEATS } from './gardenTap.mjs';
 import { POSE_IDENTITY, composePose, registerMotionSource } from './motionCore/index.js';
@@ -122,9 +123,10 @@ export function speedScale(rec, periodBeats, unitPx, secPerBeat, law) {
 }
 
 /** How far the record's full amplitude could grow before its peak speed meets the ceiling (under 1: it is over). */
-export function speedHeadroom(rec, periodBeats, unitPx, secPerBeat, law) {
+export function speedHeadroom(rec, periodBeats, unitPx, secPerBeat, law, stack = null) {
   if (!law || !law.speed || !(secPerBeat > 0)) return Infinity;
-  const perSec = waveSlope(rec.wave, rec.edgeBeats / periodBeats) / (periodBeats * secPerBeat);
+  const slope = stackSlope(waveSlope(rec.wave, rec.edgeBeats / periodBeats), periodBeats, stack);
+  const perSec = slope / (periodBeats * secPerBeat);
   // GARDEN's own class in the motion law (Matt, 2026-12-21): px per 60 fps frame → px/s, and its own turn ceiling
   const capPx = law.speed.garden * 60;
   const capDeg = law.turn.gardenDegPerSec;
@@ -138,9 +140,9 @@ export function speedHeadroom(rec, periodBeats, unitPx, secPerBeat, law) {
 }
 
 /** One deal's pose for one mark at motion beat t (phase spread already in `phaseBeats`). */
-function dealPose(rec, deal, t, phaseBeats, amp, unitPx) {
+function dealPose(rec, deal, t, phaseBeats, amp, unitPx, stack) {
   const u = (t - phaseBeats) / deal.periodBeats;
-  const w = waveAt(rec.wave, u, rec.edgeBeats / deal.periodBeats);
+  const w = stackWave(waveAt(rec.wave, u, rec.edgeBeats / deal.periodBeats), t - phaseBeats, stack);
   const a = amp * deal.amp;
   const tg = rec.targets;
   return {
@@ -166,11 +168,11 @@ const lerpPose = (p, q, k) => ({
  * which takes only the speed headroom left. The spec's order (§3): lifecycle → season → LOIS damp (GD5 / GD7, before
  * the swell) → QUEEN swell → governor relax (GD8, after).
  */
-function oscillatorAmp(rec, deal, o, own = o.amp) {
-  const head = speedHeadroom(rec, deal.periodBeats, o.unitPx, o.secPerBeat, o.law);
+function oscillatorAmp(rec, deal, o, own, stack) {
+  const head = speedHeadroom(rec, deal.periodBeats, o.unitPx, o.secPerBeat, o.law, stack);
   let amp = own * Math.min(1, head);
   if (o.swell > 0) {
-    const slope = waveSlope(rec.wave, rec.edgeBeats / deal.periodBeats);
+    const slope = stackSlope(waveSlope(rec.wave, rec.edgeBeats / deal.periodBeats), deal.periodBeats, stack);
     const sb = o.swellSecPerBeat > 0 ? o.swellSecPerBeat : o.secPerBeat;
     const q = sb > 0 ? (deal.periodBeats * o.secPerBeat) / (slope * sb) : 0;
     amp *= 1 + swellGain(head, amp * deal.amp, q) * o.swell;
@@ -185,6 +187,7 @@ function oscillatorAmp(rec, deal, o, own = o.amp) {
  * @param o { rec, poolId, seed, amp, spread01, unitPx, secPerBeat, law, swell?, swellSecPerBeat? }
  *   swell           the QUEEN's tap envelope at this mark, 0..1 (absent or 0 = no tap)
  *   swellSecPerBeat the beat the envelope counts (the music's, whatever the motion rate step)
+ *   stack           #2980: what the style's wave may wear, { swell } or { flat } (data/canon/garden.js); absent = plain
  *   shape           GD7: (phrase) → { amp, families } — the phrase's season × LOIS damp factor (0 stands it down)
  *                   and the families it may run (engine/gardenJudge.mjs). Absent = no judge.
  */
@@ -196,7 +199,8 @@ export function gardenOscillatePose(t, o) {
   const phaseBeats = (o.spread01 || 0) * (rec.spread ? rec.spread.beats : 0) + (o.shiftBeats || 0);
   const poseOf = (ph) => {
     const deal = dealFor(o.seed, o.poolId, ph, rec);
-    return dealPose(rec, deal, t, phaseBeats, oscillatorAmp(rec, deal, o, shapedAmp(o, ph)), o.unitPx);
+    const stack = stackOf(o, ph);
+    return dealPose(rec, deal, t, phaseBeats, oscillatorAmp(rec, deal, o, shapedAmp(o, ph), stack), o.unitPx, stack);
   };
   let pose = poseOf(phrase);
   const into = t - phrase * PHRASE_BEATS;
@@ -204,6 +208,9 @@ export function gardenOscillatePose(t, o) {
   const fade = smooth(t / FADE_IN_BEATS);
   return fade >= 1 ? pose : lerpPose(POSE_IDENTITY, pose, fade);
 }
+
+/** What the pool's oscillator wears in one phrase (#2980), or null. */
+const stackOf = (o, ph) => (o.stack ? stackFor((o.seed >>> 0) ^ hashStr(o.poolId), ph, o.stack) : null);
 
 /** A mark's amplitude in one phrase: its own, times the phrase shape's factor (GD7; no shape = its own). */
 function shapedAmp(o, ph) {
@@ -254,7 +261,8 @@ export function gardenMarkPose(t, o) {
       });
       return { ...POSE_IDENTITY, dx: d.dx, dy: d.dy };
     }
-    return dealPose(rec, deal, t, phaseBeats, oscillatorAmp(rec, deal, o, amp), o.unitPx);
+    const stack = stackOf(o, ph);
+    return dealPose(rec, deal, t, phaseBeats, oscillatorAmp(rec, deal, o, amp, stack), o.unitPx, stack);
   };
   const phrase = Math.floor(t / PHRASE_BEATS);
   let pose = poseOf(phrase);
@@ -366,6 +374,7 @@ export function applyGarden(items, o) {
       swell: swellAt ? swellAt(it, style) : 0, // GD4 (#2840): the QUEEN's tap envelope at this mark
       swellSecPerBeat: o.taps ? o.taps.secPerBeat : 0,
     };
+    if ((o.gardenLaw | 0) >= STACK_GARDEN_LAW && CANON_STACKS[style]) base.stack = CANON_STACKS[style]; // #2980
     if (shapeAt) base.shape = (ph) => shapeAt(style, ph); // GD7 (#2843)
     // GD5 (#2841): the couplings wrap whichever pose the mark runs (oscillate, or the law-2+ family pose)
     const poseFn = followOpts ? (tt, a) => gardenMarkPose(tt, { ...a, ...followOpts }) : gardenOscillatePose;
