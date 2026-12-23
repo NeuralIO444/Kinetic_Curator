@@ -35,6 +35,7 @@
 //    sets them) and proves serif, case, and plate-break forms are dealt
 //    there, and nowhere outside the affirming rooms.
 import assert from 'node:assert';
+import { ASSETS_REDRAWN } from '../data/assets/assets-redrawn.js';
 import { Resvg } from '@resvg/resvg-js';
 import { ASSETS, ASSETS_AUTHORED } from '../data/assets/index.js';
 import { ASSETS_LATIN } from '../data/assets/assets-latin.js';
@@ -450,7 +451,7 @@ assert.ok(
 );
 assert.strictEqual(
   ASSETS.length,
-  602 + (26 + 17 + 52 + 4) + 52 + 24 + 208 + 66 + 104, // #2108 RE-PIN: +66 house constructs, same road; #2385 RE-PIN: +104 HYBRID bitmap letters
+  602 + (26 + 17 + 52 + 4) + 52 + 24 + 208 + 66 + 104 + ASSETS_REDRAWN.length, // #2108 RE-PIN: +66 house constructs, same road; #2385 RE-PIN: +104 HYBRID bitmap letters
   'the catalogue arithmetic: 602 + (26 lowercase + 17 punct + 52 serif + 4 ornaments) + 52 plate stamps (#2005) + 24 riso icons (#2008) + 208 worn letters (#2010)',
 );
 for (const a of [...ASSETS_LATIN, ...ASSETS_SERIF, ...ASSETS_ORNAMENTS]) {
@@ -460,9 +461,10 @@ for (const a of [...ASSETS_LATIN, ...ASSETS_SERIF, ...ASSETS_ORNAMENTS]) {
 }
 const recs = poolDescriptors(ASSETS);
 // #2150 RE-PIN (cause: type exclusivity): 313 − 47 glyphs (36 typ_* + 3 solo text stamps + 8 letter-anatomy emblems).
-assert.strictEqual(recs.length, 266, "the pool's records are the pre-pack records minus the #2150 glyph set");
+// + 3: the open and double spirals and the crossed hatch; every other redraw takes the seat of the mark it stands in for
+assert.strictEqual(recs.length, 266 + 3, "the pool's records are the pre-pack records minus the #2150 glyph set");
 assert.ok(!recs.some((r) => POEM_ONLY_STAMP_IDS.has(r.id)), 'no poem-only record reaches the panel');
-assert.strictEqual(categoryCounts(recs).all, 266, "the pool's headline count drops by exactly the glyph set");
+assert.strictEqual(categoryCounts(recs).all, 266 + 3, "the pool's headline count drops by exactly the glyph set");
 assert.ok(!chapterAssets('swiss').some((id) => POEM_ONLY_STAMP_IDS.has(id)), 'the swiss chapter deck holds no poem-only stamps');
 assert.ok(!chapterAssets('now').some((id) => POEM_ONLY_STAMP_IDS.has(id)), 'the Now chapter deck holds no poem-only stamps');
 assert.ok(!dealableRecords(ASSETS).some((r) => POEM_ONLY_STAMP_IDS.has(r.id)), 'a KINETIC roll never deals a poem-only stamp');

@@ -5,6 +5,7 @@
 //   3. the dealable set is exactly what it was without them
 //   4. a take records no house tile (the recorded pool is the resolver's input, never the catalogue)
 import assert from 'node:assert/strict';
+import { ASSETS_REDRAWN } from './assets/assets-redrawn.js';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +31,7 @@ const ids = new Set(ASSETS_CONSTRUCTS.map((a) => a.id));
   const inLib = ASSETS.filter((a) => ids.has(a.id));
   assert.equal(inLib.length, 66, 'all 66 are catalogue members');
   assert.equal(new Set(ASSETS.map((a) => a.id)).size, ASSETS.length, 'no id collides with the library');
-  const rest = ASSETS.filter((a) => !ids.has(a.id));
+  const rest = ASSETS.filter((a) => !ids.has(a.id) && !ASSETS_REDRAWN.some((r) => r.id === a.id));
   // #2385 RE-PIN: the other 985 are untouched; HYBRID's 104 bitmap letters (poem-only, like the worn letters) join the rest.
   assert.equal(
     rest.length,
@@ -52,7 +53,7 @@ const ids = new Set(ASSETS_CONSTRUCTS.map((a) => a.id));
   // The placeable pool places a construct only when a pool names it (the CONSTRUCTS gate's deal writes that).
   assert.match(
     read('../gl/liveResolve.mjs'),
-    /CONSTRUCT_IDS\.has\(a\.id\)/,
+    /NAMED_ONLY_IDS\.has\(a\.id\)/,
     'the resolver places a construct only when named',
   );
   ok('KINETIC roll, chapter decks, pool panel, dice and placeable pool all exclude the house set');

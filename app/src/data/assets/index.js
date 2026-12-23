@@ -14,6 +14,7 @@ import { ASSETS_ORNAMENTS } from './assets-ornaments.js';
 import { ASSETS_PLATE } from './assets-plate.js';
 import { ASSETS_WEAR } from './assets-wear.js';
 import { ASSETS_BITMAP } from './assets-bitmap.js';
+import { ASSETS_REDRAWN, REDRAWN, RETIRED_IDS } from './assets-redrawn.js'; // the asset library plan, step 7
 import { ASSETS_RISO } from './assets-riso.js';
 import { ASSETS_PIXEL } from './assets-pixel-glyphs.js';
 import { ASSETS_MARKS } from './assets-marks.js';
@@ -68,8 +69,14 @@ export const ASSETS_CONSTRUCTS = HOUSE_CONSTRUCTS.tiles;
 /** #2327 — the house constructs' records by pool tile id: the stage deals a construct as pieces from its record. */
 export const HOUSE_CONSTRUCT_RECORDS = HOUSE_CONSTRUCTS.byTile;
 
+// The redraws are dealt like authored marks, but the constructs never see them, so nothing that was built from the old drawings
+// changes. The marks they stand in for stay in the catalogue, undealt.
+const redrawnById = new Map(ASSETS_REDRAWN.map((a) => [a.id, a]));
+const withRegions = (a) => (BAKED_REGIONS[a.id] ? { ...a, ...BAKED_REGIONS[a.id] } : a);
+
 export const ASSETS = [
-  ...ASSETS_AUTHORED.map((a) => (BAKED_REGIONS[a.id] ? { ...a, ...BAKED_REGIONS[a.id] } : a)),
+  // A redraw sits right behind the mark it stands in for, so a deal (which skips the old one) finds it in the same place.
+  ...ASSETS_AUTHORED.flatMap((a) => (REDRAWN[a.id] ? [a, redrawnById.get(REDRAWN[a.id])] : [a])).map(withRegions),
   // #1982 (FIELD stamps slice 1) — the kana stamps ride the citizen's road in:
   // catalogue members (the census measures them, the stage atlas resolves
   // them) but NOT authored content — ASSETS_AUTHORED never sees them, so no
@@ -113,5 +120,7 @@ export const ASSETS = [
   // the worn letters above (poem-only, excluded by id on every dealing surface, named only by HYBRID's bitmap draw).
   // Just before the citizen, which stays last.
   ...ASSETS_BITMAP,
+  // The spirals and the hatch that came with the redraws.
+  ...ASSETS_REDRAWN.filter((a) => !RETIRED_IDS.includes(a.id.slice(0, -2))).map(withRegions),
   CREATURE_CITIZEN,
 ];

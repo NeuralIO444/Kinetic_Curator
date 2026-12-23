@@ -23,6 +23,7 @@ import { ASSETS_RISO } from '../data/assets/assets-riso.js';
 import { ASSETS, ASSETS_CONSTRUCTS } from '../data/assets/index.js';
 import { ASSETS_LETTERS } from '../data/assets/assets-letterforms.js'; // #2150: the caps/digits pack
 import { SOLO_TEXT_STAMP_IDS } from '../data/assets/assets-stamp-radial.js'; // #2150: the bare <text> letter/number stamps
+import { REDRAWN, RETIRED_IDS } from '../data/assets/assets-redrawn.js'; // a redraw stands in for these
 import { PIXEL_LETTER_ANATOMY_IDS } from '../data/assets/assets-pixel-glyphs.js'; // #2150 (Q4): the letter-anatomy emblems
 import { isWetlabTile } from '../engine/creatureTileId.js'; // #1850 (#2709: creature or beast)
 import { assetDescriptor, libraryTraits } from '../data/assetDescriptor.js'; // #1944
@@ -61,6 +62,7 @@ export const NEVER_DEALT = Object.freeze([
   // #2150: the glyphs — never dealt as solo assets.
   ...ASSETS_LETTERS.map((a) => a.id),
   ...SOLO_TEXT_STAMP_IDS,
+  ...RETIRED_IDS,
   ...PIXEL_LETTER_ANATOMY_IDS,
 ]);
 
@@ -105,6 +107,8 @@ const complexIdSet = () => {
     const built = new Set(ASSETS_CONSTRUCTS.map((a) => a.id)); // the constructs ARE the answer to complexity: never cut
     for (const a of ASSETS)
       if (!built.has(a.id) && (String(a.svg).match(SHAPE_TAGS) || []).length >= COMPLEX_SHAPES) complexIds.add(a.id);
+    // A redraw is as complex as the mark it stands in for: the cut is Matt's list of marks, whatever they are drawn with now.
+    for (const [old, id] of Object.entries(REDRAWN)) complexIds[complexIds.has(old) ? 'add' : 'delete'](id);
   }
   return complexIds;
 };

@@ -6,6 +6,7 @@
 //   3. the deck's `styles` is a view over the definition-level style — the sidecar copies are gone
 //   4. the dealable deck is byte-identical to before (same 72 records, same pairings)
 import assert from 'node:assert/strict';
+import { byOldNames } from '../assets/assets-redrawn.js';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
@@ -89,7 +90,7 @@ assert.deepEqual(probed, JSON.parse(JSON.stringify(voiceStyleReport())), 'the pr
   const { VOICE_DECK } = await import('../voiceDeck.js');
   assert.equal(VOICE_DECK.length, 91); // #2107: + 19 family voices
   assert.equal(
-    sha(VOICE_DECK),
+    sha(byOldNames(VOICE_DECK)),
     '598906ab25e64b27', // #2107 re-pin: + 19 family voices appended, the first 72 unchanged (556e0e2b3e55fe04)
     'the 72 deck voices are byte-identical (hash taken on main @ 6d37f9b; #2150 re-pin: glyph losses + wardrobe re-draws, verified per-voice)',
   );

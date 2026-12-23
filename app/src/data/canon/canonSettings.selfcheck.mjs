@@ -6,6 +6,7 @@
 //      pinned way; with none standing (or Now) it is exactly what it was — same scores, same rng draws
 //   4. the standing behaviour is untouched: chapter decks byte-identical; the pick still goes through the curator
 import assert from 'node:assert/strict';
+import { byOldNames } from '../assets/assets-redrawn.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -207,12 +208,18 @@ const firstLookOf = (style) => look(canonStyle(style).looks[0]);
 // ── 4. standing behaviour untouched ─────────────────────────────────────────────────────────────────────────
 {
   assert.equal(
-    sha(CHAPTERS.map((c) => [c.id, chapterDeck(c)])),
+    sha(
+      byOldNames(CHAPTERS.map((c) => [c.id, chapterDeck(c)])).map(([id, d]) => [
+        id,
+        // the redraws moved names only; the two spirals and the hatch that came with them are the one addition
+        { ...d, assets: d.assets.filter((a) => !/^line_(spiral_0[23]|hatch_03)$/.test(a)) },
+      ]),
+    ),
     '412e55bec8ce6cb3', // + 6 HYPE Looks (removing them reproduces '5cd0c0f7f220535f') · #2107 re-pin: the Now deck gains the 12 looks and 19 voices (techno, pixel, organic); no other chapter moves (verified per chapter against main) · #2150: chapter decks differ by exactly the glyph membership (swiss −36, grunge −3, now −47) · #2252 re-pin: the Now deck gains SLIT SCAN only (verified per-chapter in chapters.selfcheck) · #2771 re-pin: NEO BRUTALISM joins Bauhaus and Now only (verified per-chapter in chapters.selfcheck)
     'every chapter deck is byte-identical',
   );
-  assert.equal(sha(COMPOSITION_PRESETS), 'dc045094aedfdbae'); // + 6 HYPE Looks (removing them reproduces 'df302fca5bd2cd26') · #2416 re-pin: RASTER gained ONLY `colorTargets` (verified in canon.selfcheck) · #2466 re-pin: BLOCK TEAR gained ONLY a `slicer` field (verified in canon.selfcheck) · #2107 re-pin: + 12 looks, every earlier record unchanged · #1838: dusk-flock gained `trailFresh: 0.6` (1 of 70 records, that field only) · #2443 re-pin: 3 of 82 records gained ONLY a `gradientMap` recipe field (verified per-record vs e0a8ab77) · #2252 re-pin: + SLIT SCAN only (verified per-record in canon.selfcheck) · #2771 re-pin: + NEO BRUTALISM only, one added record at the tail (verified per-record in canon.selfcheck)
-  assert.equal(sha(VOICE_DECK), '598906ab25e64b27'); // #2107 re-pin: + 19 family voices appended, the first 72 unchanged (556e0e2b3e55fe04) · #2150 re-pin: 17 of 72 voices differ (glyph losses + wardrobe re-draws over the narrowed pool); no voice wears a glyph
+  assert.equal(sha(byOldNames(COMPOSITION_PRESETS)), 'dc045094aedfdbae'); // + 6 HYPE Looks (removing them reproduces 'df302fca5bd2cd26') · #2416 re-pin: RASTER gained ONLY `colorTargets` (verified in canon.selfcheck) · #2466 re-pin: BLOCK TEAR gained ONLY a `slicer` field (verified in canon.selfcheck) · #2107 re-pin: + 12 looks, every earlier record unchanged · #1838: dusk-flock gained `trailFresh: 0.6` (1 of 70 records, that field only) · #2443 re-pin: 3 of 82 records gained ONLY a `gradientMap` recipe field (verified per-record vs e0a8ab77) · #2252 re-pin: + SLIT SCAN only (verified per-record in canon.selfcheck) · #2771 re-pin: + NEO BRUTALISM only, one added record at the tail (verified per-record in canon.selfcheck)
+  assert.equal(sha(byOldNames(VOICE_DECK)), '598906ab25e64b27'); // #2107 re-pin: + 19 family voices appended, the first 72 unchanged (556e0e2b3e55fe04) · #2150 re-pin: 17 of 72 voices differ (glyph losses + wardrobe re-draws over the narrowed pool); no voice wears a glyph
   // extractFeatures moved to a leaf — taste.js still exports the same function
   assert.equal(taste.extractFeatures, extractFeatures);
 }

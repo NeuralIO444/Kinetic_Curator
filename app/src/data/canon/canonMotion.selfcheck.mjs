@@ -8,6 +8,7 @@
 //      animation vocabularies are all reachable through the one registry
 //   5. dealt behaviour is byte-identical — the source vocabularies and the catalogues are untouched
 import assert from 'node:assert/strict';
+import { byOldNames } from '../assets/assets-redrawn.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -266,8 +267,8 @@ const ids = (rs) => rs.map((r) => r.id);
     paths: [PATH_FAMILIES, '0f847ab0be755a83'],
     curves: [BALLISTICS_CURVES, 'e006154defd5974a'],
     defaults: [DEFAULT_LAYOUT_PARAMS, '1c2ddc28c7769673'],
-    looks: [COMPOSITION_PRESETS, 'dc045094aedfdbae'], // + 6 HYPE Looks (removing them reproduces 'df302fca5bd2cd26') · #2416 re-pin: RASTER gained ONLY `colorTargets` · #2466 re-pin: BLOCK TEAR gained ONLY a `slicer` field (verified: stripping it reproduces 'cba2158d5b5aedf7') · #2107 re-pin: + 12 looks (techno, pixel, organic, 4 each); every earlier record unchanged · #1838: dusk-flock trailFresh · #2443 re-pin: 3 of 82 records gained ONLY a `gradientMap` recipe field (verified per-record vs e0a8ab77) · #2252 re-pin: + SLIT SCAN only (removing it reproduces '545ab8774a087f95' exactly — verified in canon.selfcheck) · #2771 re-pin: + NEO BRUTALISM only, one added record at the tail (removing it reproduces '794ccedb3a9804ea' exactly — verified in canon.selfcheck)
-    deck: [VOICE_DECK, '598906ab25e64b27'], // #2107 re-pin: + 19 family voices appended, the first 72 unchanged · #2150 re-pin: glyph losses + wardrobe re-draws over the narrowed pool (17 of 72 voices, verified per-voice)
+    looks: [byOldNames(COMPOSITION_PRESETS), 'dc045094aedfdbae'], // + 6 HYPE Looks (removing them reproduces 'df302fca5bd2cd26') · #2416 re-pin: RASTER gained ONLY `colorTargets` · #2466 re-pin: BLOCK TEAR gained ONLY a `slicer` field (verified: stripping it reproduces 'cba2158d5b5aedf7') · #2107 re-pin: + 12 looks (techno, pixel, organic, 4 each); every earlier record unchanged · #1838: dusk-flock trailFresh · #2443 re-pin: 3 of 82 records gained ONLY a `gradientMap` recipe field (verified per-record vs e0a8ab77) · #2252 re-pin: + SLIT SCAN only (removing it reproduces '545ab8774a087f95' exactly — verified in canon.selfcheck) · #2771 re-pin: + NEO BRUTALISM only, one added record at the tail (removing it reproduces '794ccedb3a9804ea' exactly — verified in canon.selfcheck)
+    deck: [byOldNames(VOICE_DECK), '598906ab25e64b27'], // #2107 re-pin: + 19 family voices appended, the first 72 unchanged · #2150 re-pin: glyph losses + wardrobe re-draws over the narrowed pool (17 of 72 voices, verified per-voice)
   };
   assert.equal(
     sha(LAYOUT_MODES.filter((m) => m.id !== 'fill')),

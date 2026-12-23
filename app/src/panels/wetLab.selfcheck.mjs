@@ -75,7 +75,7 @@ const kit = (id) => SEED_KITS.find((k) => k.id === id);
 const bodies = [
   'org_blob_01',
   'org_blob_02',
-  'flora_flower_01',
+  'flora_flower_01_r',
   'geo_hex_01',
   'org_petal_01',
   'line_squiggle_03',
@@ -165,7 +165,7 @@ const creatures = bodies
   const stage = [
     'geo_hex_01',
     'org_petal_01',
-    'flora_flower_01',
+    'flora_flower_01_r',
     'line_squiggle_03',
     'geo_tri_02',
     'dot_field_01',

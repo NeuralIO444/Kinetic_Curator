@@ -185,9 +185,9 @@ export const FLAGSHIP_VOICES = [
     },
     fx: { grain: 0, vignette: false, posterize: true, edge: true, glow: 0.5, contrast: 1.25 },
     assets: {
-      flora_flower_01: true,
-      flora_vine_01: true,
-      line_spiral_01: true,
+      flora_flower_01_r: true,
+      flora_vine_01_r: true,
+      line_spiral_01_r: true,
       org_petal_01: true,
     },
   },
@@ -338,7 +338,7 @@ export const STUB_VOICES = [
     glyph: 'rand',
     vibe: 'Static Bloom: channel-surfing between accidents. Confetti TV.',
     assets: ['dot_single_01', 'geo_cross_01', 'line_dash_01', 'dot_confetti_01'],
-    wardrobe: ['dot_field_03', 'line_spiral_01', 'dot_ring_01', 'line_hatch_02'],
+    wardrobe: ['dot_field_03', 'line_spiral_01_r', 'dot_ring_01', 'line_hatch_02_r'],
   },
   {
     id: 'grid',
@@ -353,8 +353,8 @@ export const STUB_VOICES = [
     name: 'fibonacci',
     glyph: 'phi',
     vibe: 'Nautilus: golden-spiral growth. Sacred geometry, slow reveal.',
-    assets: ['flora_flower_01', 'line_spiral_01', 'rad_rings_01', 'flora_sprig_01'],
-    wardrobe: ['flora_palm_01', 'hae_radiolarian_02', 'hae_radiolarian_01', 'hae_mycelium_01'],
+    assets: ['flora_flower_01_r', 'line_spiral_01_r', 'rad_rings_01', 'flora_sprig_01_r'],
+    wardrobe: ['flora_palm_01_r', 'hae_radiolarian_02_r', 'hae_radiolarian_01_r', 'hae_mycelium_01'],
   },
   {
     id: 'radial',
@@ -362,14 +362,14 @@ export const STUB_VOICES = [
     glyph: 'rad',
     vibe: 'Radar: sonar pings and target locks. Military calm.',
     assets: ['rad_rings_01', 'rad_orbit_01', 'rad_target_01', 'rad_starburst_01'],
-    wardrobe: ['hae_coral_01', 'rad_orbit_dot_01', 'hae_diatom_02', 'hae_starfish_01'],
+    wardrobe: ['hae_coral_01', 'rad_orbit_dot_01', 'hae_diatom_02_r', 'hae_starfish_01_r'],
   },
   {
     id: 'noise',
     name: 'noise warp',
     glyph: 'noise',
     vibe: 'Bad Reception: warped broadcast, signal decay. Analog horror.',
-    assets: ['line_squiggle_01', 'line_zigzag_01', 'line_hatch_01', 'dot_field_02'],
+    assets: ['line_squiggle_01', 'line_zigzag_01', 'line_hatch_01_r', 'dot_field_02'],
     wardrobe: ['dot_field_05', 'scn05', 'scn11', 'scn01'],
   },
   {
@@ -386,7 +386,7 @@ export const STUB_VOICES = [
     glyph: 'flow',
     vibe: 'River: current lines drifting downstream. Hydrology.',
     assets: ['line_squiggle_02', 'line_swoosh_01', 'org_blob_01', 'hae_tendril_01'],
-    wardrobe: ['line_spiral_01', 'line_loop_01', 'org_pod_02', 'org_blob_05'],
+    wardrobe: ['line_spiral_01_r', 'line_loop_01', 'org_pod_02', 'org_blob_05'],
   },
   {
     id: 'rails',
@@ -401,7 +401,7 @@ export const STUB_VOICES = [
     name: 'layers',
     glyph: 'z',
     vibe: 'Z-Stack: depth slices, parallax archaeology. Core samples.',
-    assets: ['geo_square_02', 'geo_parallelo_01', 'line_double_01', 'geo_halfcircle_01'],
+    assets: ['geo_square_02', 'geo_parallelo_01', 'line_double_01', 'geo_halfcircle_01_r'],
     wardrobe: ['geo_hex_01', 'geo_square_01'],
   },
   {
@@ -434,14 +434,14 @@ export const STUB_VOICES = [
     glyph: 'coral',
     vibe: 'Coral Reef: wandering particles stick and crystallize — dendritic arms bloom from a seed. Living geology.', // #834
     assets: ['hae_coral_01', 'hae_mycelium_01', 'hae_tendril_01', 'hae_fern_01'],
-    wardrobe: ['hae_diatom_02', 'org_blob_04', 'org_lobe_01', 'org_blob_05'],
+    wardrobe: ['hae_diatom_02_r', 'org_blob_04', 'org_lobe_01', 'org_blob_05'],
   },
   {
     id: 'eden',
     name: 'Eden growth',
     glyph: 'bloom',
     vibe: 'Eden Garden: cells divide outward from a seed — a compact blob breathes into being. Soft biology.', // #834
-    assets: ['org_blob_01', 'org_blob_02', 'hae_sponge_01', 'dot_field_01'],
+    assets: ['org_blob_01', 'org_blob_02', 'hae_sponge_01_r', 'dot_field_01'],
     wardrobe: ['bio06', 'bio05', 'org_blob_dotted_01', 'org_blob_outline_01'],
   },
   {
@@ -450,7 +450,7 @@ export const STUB_VOICES = [
     glyph: 'cell',
     vibe: 'True Voronoi: gapless cellular fill. Each mark belongs to one cell.', // #1196
     assets: ['geo_hex_01', 'geo_hex_02', 'dot_field_01', 'org_blob_01'],
-    wardrobe: ['dot_field_04', 'geo_burst_02', 'dot_confetti_02', 'dot_cluster_01'],
+    wardrobe: ['dot_field_04', 'geo_burst_02_r', 'dot_confetti_02', 'dot_cluster_01'],
   },
 ];
 

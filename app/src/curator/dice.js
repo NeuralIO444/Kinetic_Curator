@@ -27,6 +27,7 @@ import { isComplexAsset } from '../state/rollPool.mjs'; // #2108: the library cu
 import { leadWithConstructs } from '../engine/constructLead.js'; // #2108: constructs lead (the CONSTRUCTS gate)
 import { ASSETS_LETTERS } from '../data/assets/assets-letterforms.js'; // #2150: the caps/digits pack
 import { SOLO_TEXT_STAMP_IDS } from '../data/assets/assets-stamp-radial.js'; // #2150: the bare <text> letter/number stamps
+import { RETIRED_IDS } from '../data/assets/assets-redrawn.js'; // a redraw stands in for these
 import { PIXEL_LETTER_ANATOMY_IDS } from '../data/assets/assets-pixel-glyphs.js'; // #2150 (Q4): the letter-anatomy emblems
 
 // #1982 — the poem-only kana stamps are never dealt as marks, by any caller:
@@ -59,6 +60,7 @@ const KANA_IDS = new Set([
     ...ASSETS_LETTERS,
   ].map((a) => a.id),
   ...SOLO_TEXT_STAMP_IDS,
+  ...RETIRED_IDS,
   ...PIXEL_LETTER_ANATOMY_IDS,
 ]);
 const withoutKana = (list) => (list.some((a) => KANA_IDS.has(a.id)) ? list.filter((a) => !KANA_IDS.has(a.id)) : list);

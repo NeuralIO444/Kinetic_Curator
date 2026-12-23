@@ -1,10 +1,10 @@
 # Region mattes: bake report (#1432)
 
-Assets in the library: 312. With regions: 312. Without (rasterize to nothing): 0.
-Region cap: 12. Regions in total: 1189.
-Count histogram (regions per asset: assets): 1: 139, 2: 37, 3: 23, 4: 16, 5: 23, 6: 8, 7: 7, 8: 6, 9: 14, 10: 5, 11: 1, 12: 33.
-Summed region bbox area (fractions of the 100-unit box): 126.801.
-Family-default region kinemes (#1434): 309 regions assigned across 78 assets (floral: 15 assets / 53 regions, linework: 36 assets / 102 regions, radial: 27 assets / 154 regions).
+Assets in the library: 359. With regions: 359. Without (rasterize to nothing): 0.
+Region cap: 12. Regions in total: 1325.
+Count histogram (regions per asset: assets): 1: 159, 2: 52, 3: 24, 4: 17, 5: 25, 6: 9, 7: 9, 8: 6, 9: 17, 10: 6, 11: 1, 12: 34.
+Summed region bbox area (fractions of the 100-unit box): 154.583.
+Family-default region kinemes (#1434): 422 regions assigned across 114 assets (floral: 29 assets / 99 regions, linework: 47 assets / 137 regions, radial: 38 assets / 186 regions).
 
 | asset | regions | bbox area | assigned |
 |---|---:|---:|---:|
@@ -320,3 +320,50 @@ Family-default region kinemes (#1434): 309 regions assigned across 78 assets (fl
 | mrk_rain_01 | 6 | 0.341 | 6 |
 | mrk_spear_01 | 1 | 0.264 | 1 |
 | mrk_beast_01 | 1 | 0.473 | 0 |
+| line_spiral_01_r | 1 | 0.592 | 1 |
+| line_spiral_02 | 1 | 0.439 | 1 |
+| line_spiral_03 | 2 | 0.892 | 2 |
+| line_hatch_01_r | 9 | 0.203 | 9 |
+| line_hatch_02_r | 7 | 1.605 | 7 |
+| line_hatch_03 | 1 | 0.563 | 1 |
+| line_curl_01_r | 1 | 0.343 | 1 |
+| line_omega_01_r | 1 | 0.536 | 1 |
+| line_tally_01_r | 9 | 0.467 | 9 |
+| mrk_tally_01_r | 1 | 0.484 | 0 |
+| mrk_tally_02_r | 1 | 0.365 | 1 |
+| mrk_beast_01_r | 1 | 0.600 | 0 |
+| mrk_hand_01_r | 1 | 0.627 | 0 |
+| mrk_hand_02_r | 2 | 0.706 | 0 |
+| mrk_moon_01_r | 1 | 0.543 | 0 |
+| geo_star6_01_r | 1 | 0.669 | 0 |
+| geo_star5_01_r | 1 | 0.668 | 0 |
+| geo_halfcircle_01_r | 1 | 0.320 | 0 |
+| geo_quartercircle_01_r | 1 | 0.462 | 0 |
+| geo_arc_01_r | 1 | 0.405 | 0 |
+| geo_burst_02_r | 12 | 0.353 | 0 |
+| flora_flower_01_r | 5 | 0.430 | 5 |
+| flora_flower_02_r | 7 | 0.514 | 7 |
+| flora_flower_03_r | 6 | 0.473 | 6 |
+| flora_flower_04_r | 9 | 1.000 | 9 |
+| flora_sprig_01_r | 1 | 0.370 | 1 |
+| flora_sprig_02_r | 1 | 0.616 | 1 |
+| flora_bud_01_r | 2 | 0.378 | 2 |
+| flora_seed_01_r | 1 | 0.810 | 1 |
+| flora_vine_01_r | 2 | 0.560 | 2 |
+| flora_branch_01_r | 5 | 0.678 | 5 |
+| flora_clover_01_r | 2 | 0.503 | 2 |
+| flora_starflower_01_r | 3 | 0.803 | 3 |
+| flora_palm_01_r | 1 | 0.760 | 1 |
+| flora_seedhead_01_r | 1 | 0.398 | 1 |
+| hae_medusa_01_r | 2 | 0.779 | 2 |
+| hae_radiolarian_01_r | 2 | 0.936 | 2 |
+| hae_radiolarian_02_r | 10 | 0.807 | 10 |
+| hae_diatom_01_r | 2 | 0.386 | 2 |
+| hae_diatom_02_r | 2 | 0.681 | 2 |
+| hae_ammonite_01_r | 2 | 0.359 | 2 |
+| hae_starfish_01_r | 2 | 0.784 | 2 |
+| hae_sponge_01_r | 4 | 0.512 | 4 |
+| hae_siphonophore_01_r | 2 | 0.336 | 2 |
+| hae_pollen_01_r | 2 | 0.848 | 2 |
+| hae_ciliate_01_r | 2 | 0.529 | 2 |
+| hae_flagella_01_r | 2 | 0.693 | 2 |
