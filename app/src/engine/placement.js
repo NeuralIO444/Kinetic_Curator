@@ -167,6 +167,7 @@ export function computeGeometrySoA(
     seedOffsets = null,
     phylloDivergence = 0,
     phylloForm = null, // #2931
+    fillShape = null, // #2980 — the outline the FILL layout fills (engine/fillShape.mjs)
     lsysDepth = 4,
     lsysAngle = 25,
     // #720 — DLA / Eden growth. growthRate/growthBranch are curator-driven
@@ -279,6 +280,7 @@ export function computeGeometrySoA(
     // treats a non-finite value as the golden angle.
     phylloDivergence,
     phylloForm,
+    fillShape,
     // sampler scalars; ignored by every other mode.
     lsysDepth,
     lsysAngle,
@@ -562,6 +564,7 @@ export function geometrySignature(p) {
     p.layoutLaw || 0,
     p.gaussianSigma || 0,
     p.phylloForm || 0, // #2931
+    p.fillShape?.key || 0, // #2980
     // Casting C3 — the keep-out zones are read in stage A (0 when CAST is off).
     castZonesKey(p.castZones),
     o.spatial || 0,

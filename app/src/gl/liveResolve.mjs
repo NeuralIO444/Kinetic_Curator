@@ -1923,6 +1923,8 @@ export function createLiveResolver({
           seed,
           seedOffsets,
           activeAssets,
+          uploads: input.customAssets, // #2980
+          library: pool,
           caps,
           canvasW: W,
           canvasH: H,
@@ -1953,6 +1955,8 @@ export function createLiveResolver({
           seed,
           seedOffsets,
           activeAssets,
+          uploads: input.customAssets, // #2980
+          library: pool,
           palette,
           caGrid: src.caGrid ?? null,
           caps,
@@ -2316,6 +2320,7 @@ export function createLiveResolver({
         ...(layoutParams.layoutLaw || (offSpatial && offSpatial === offNoise) ? [`${offSpatial}:${offNoise}`] : []),
         // #2931 — another PHYLLO head, or its drift switched on or off, is another set of places: the marks glide there
         ...(layoutParams.phylloForm ? [layoutParams.phylloForm] : []),
+        ...(layoutParams.mode === 'fill' && layoutParams.fillShape ? [layoutParams.fillShape] : []), // #2980: another shape, another set of places
         ...(layoutParams.phylloDrift > 0 ? ['drift'] : []),
         // a Look dealt at once (gl/lookDeal.mjs): the same mode with other marks glides too. Older takes carry no number.
         ...(input.lookDeal?.[layer.id] ? [`look${input.lookDeal[layer.id]}`] : []),

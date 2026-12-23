@@ -15,6 +15,7 @@ import {
   CAST_SUPPORT_STEP,
   supportStepFor,
 } from './cast.js';
+import { pickFillOutline } from './fillShape.mjs'; // #2980
 import { mutePool } from './castHand.js';
 import { clampCount } from './buildPlacements.js';
 
@@ -39,6 +40,7 @@ function castSignature({
   support = CAST_SUPPORT_STEP,
   muted = null,
   leanMap = null,
+  outline = null,
 }) {
   const lp = layoutParams || {};
   // The armed poem carries its stamps (large): it is serialised once per form object, not once per frame.
@@ -78,6 +80,7 @@ function castSignature({
     // C9 (#2604) — appended only when a QUEEN recast or a lock stands, so a stamp from before C9 still matches.
     ...(lp.layoutLaw ? ['law', lp.layoutLaw] : []), // #2924 — only when a layout law stands
     ...(lp.gaussianSigma ? ['sigma', lp.gaussianSigma] : []), // #2930 — only when GAUS SPREAD is set
+    ...(outline ? ['fill', outline.key] : []), // #2980 — only under FILL
     ...(lp.phylloForm ? ['phyllo', lp.phylloForm] : []), // #2931 — only when a PHYLLO preset is set
     ...(epoch > 0 || (lockSlots && lockSlots.length) ? [epoch, lockSlots || null] : []),
     ...(leanMap ? ['lean', Object.entries(leanMap).sort(([a], [b]) => (a < b ? -1 : 1))] : []), // #2691 — only when a style leans
@@ -136,6 +139,8 @@ export function castForLayer({
   steps = null,
   mute = null,
   lean = null,
+  uploads = null, // #2980 — the player's own marks, for the FILL layout
+  library = null, // #2980 — every mark there is
 }) {
   if (castOn !== true || !layoutParams || !Array.isArray(activeAssets)) return null;
   if (!activeAssets.some((a) => a && heroRoleOf(a) === 'hero')) return null;
@@ -153,6 +158,10 @@ export function castForLayer({
   const dl = Number.isFinite(deal) && deal > 0 ? Math.floor(deal) : 0;
   const slots =
     Array.isArray(lockSlots) && lockSlots.length ? [...lockSlots].filter((x) => typeof x === 'string').sort() : null;
+  const outline =
+    lp.mode === 'fill'
+      ? pickFillOutline({ chosen: lp.fillShape, uploaded: uploads, library, pool: activeAssets, seed })
+      : null;
   const sig = castSignature({
     layoutParams: lp,
     seed,
@@ -169,6 +178,7 @@ export function castForLayer({
     support,
     muted,
     leanMap,
+    outline,
   });
   if (!locks && stamp && stamp.sig === sig) {
     const stamped = sanitizeCast(stamp.cast);
@@ -206,6 +216,7 @@ export function castForLayer({
     layoutLaw: lp.layoutLaw,
     gaussianSigma: lp.gaussianSigma,
     phylloForm: lp.phylloForm,
+    fillShape: outline, // #2980
     attractorCount: lp.attractorCount ?? 0,
     attractorRadius: lp.attractorRadius,
   });

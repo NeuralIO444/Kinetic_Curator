@@ -818,6 +818,7 @@
               "app/src/panels/layout/CompositionTiles.jsx",
               "app/src/panels/layout/CuratorBar.jsx",
               "app/src/panels/layout/DiceRoller.jsx",
+              "app/src/panels/layout/FillShapeButton.jsx",
               "app/src/panels/layout/HypeSliders.jsx",
               "app/src/panels/layout/KineticButton.jsx",
               "app/src/panels/layout/LayerRows.jsx",
@@ -836,7 +837,7 @@
               "app/src/panels/layout/UnlockTreeSection.jsx",
               "app/src/panels/layout/VoicesShelf.jsx"
             ],
-            "fileCount": 26
+            "fileCount": 27
           },
           {
             "dir": "app/src/panels/pipeline",
@@ -876,8 +877,8 @@
             "fileCount": 9
           }
         ],
-        "subdirectoryFileCount": 76,
-        "totalJsx": 111,
+        "subdirectoryFileCount": 77,
+        "totalJsx": 112,
         "verify": {
           "selfchecks": [
             "app/src/panels/assetPool.selfcheck.mjs",
