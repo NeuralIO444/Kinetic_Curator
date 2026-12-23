@@ -85,7 +85,7 @@ const snap = () => {
     new Set(kitsById(l.kits || []).flatMap((k) => resolveKit(k, kitDescriptors(records, { assets: ASSETS })).ids));
   const pairs = (l) => {
     const inKits = kitIds(l);
-    return (id) => inKits.has(id) || l.categories.includes(recById.get(id).category);
+    return (id) => (inKits.size ? inKits.has(id) : l.categories.includes(recById.get(id).category));
   };
   assert.ok(
     assetPool.every(pairs(look)),

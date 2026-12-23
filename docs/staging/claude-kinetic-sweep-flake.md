@@ -6,5 +6,5 @@ The check says a LOOK tap deals marks of the look's own categories. Since #1944 
 a kit may hold other categories: BOTANICA has radial diatoms and linework ferns. That is the deal working as ruled, and it
 came up about once in 230 taps, so the check failed by chance on any branch.
 
-It now asks for what the deal promises: every mark is in the look's kits, or in its categories. Counted over 3,231 taps: 14
+It now asks for what the deal promises: a look with kits deals only from them, and a look without deals only its categories. Counted over 3,231 taps: 14
 dealt a mark outside the categories, and every one of those marks was in the look's kits. No app code changes.
