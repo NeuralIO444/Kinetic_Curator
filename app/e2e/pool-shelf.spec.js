@@ -1,5 +1,6 @@
 // The pool is the player's own shelf (Matt, 2026-12-22, asset library plan steps 1 and 2): it opens on USER, the marks
 // that come with KC1 sit behind STARTERS, and there are three short ways to a mark of your own.
+import { Buffer } from 'node:buffer';
 import { test, expect } from '@playwright/test';
 import { bootFactory } from './helpers/boot.js';
 
