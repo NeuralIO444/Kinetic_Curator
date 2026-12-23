@@ -172,6 +172,56 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
   };
 }
 
+/** What is left of a beat's pulse after a sixtieth of a second. */
+export const BEAT_DECAY = 0.9;
+/** How far one beat raises the pulse (0..1). */
+export const BEAT_ATTACK = 0.55;
+
+/**
+ * A frame of a loop capture (#2980): the same record, read `p` of the way (0..1) through a loop of whole bars, so every
+ * mover with a beat in it ends exactly where it began. The bars are the nearest to `seconds` at the tempo in force, one at
+ * least. The stage's own clock is not touched. loop = { p, seconds, anchor }: `anchor` is one object for the whole
+ * capture and keeps where it started. Under law 0 there is no count to close, and the record comes back as it is.
+ */
+export function loopedRecord(rec, loop) {
+  if (!loop || !(rec && rec.law >= 1 && Number.isFinite(rec.motionBeats))) return rec;
+  const { anchor } = loop;
+  anchor.ms ??= rec.loopMs;
+  if (anchor.from === undefined) {
+    const beats = loop.seconds * (rec.bpm / 60) * rec.rateStep;
+    anchor.from = Math.ceil(rec.motionBeats);
+    anchor.beats = Math.max(1, Math.round(beats / BEATS_PER_BAR)) * BEATS_PER_BAR;
+  }
+  // the lead-in runs before 0: what has no beat to close on (a beast on its walk) goes on over the cut, and dissolves
+  const { p } = loop;
+  const motionBeats = anchor.from + p * anchor.beats;
+  return {
+    ...rec,
+    motionBeats,
+    kinemeTime: motionBeats * MOTION_SEC_PER_BEAT,
+    loop: {
+      from: anchor.from * MOTION_SEC_PER_BEAT,
+      sec: anchor.beats * MOTION_SEC_PER_BEAT,
+      p,
+      beats: anchor.from + (anchor.beats * Math.sin(2 * Math.PI * p)) / (2 * Math.PI),
+      ms: anchor.ms + (loop.seconds * 1000 * Math.sin(2 * Math.PI * p)) / (2 * Math.PI),
+      anchor,
+    },
+  };
+}
+
+/** The metro's pulse in a loop capture: one attack on each beat of the loop, with the stage's own decay (hooks/useBeatDecay.js). */
+export function loopedPulse(rec) {
+  const beat = rec.motionBeats - Math.floor(rec.motionBeats + 1e-9);
+  return BEAT_ATTACK * BEAT_DECAY ** (60 * Math.max(0, beat) * (60 / rec.bpm));
+}
+
+/** The picture's idle breath in a loop capture: its seconds go round a circle too (engine/kineme.js slowSec). */
+export function loopedLife(lifeSec, { p, seconds, anchor }) {
+  anchor.life ??= lifeSec;
+  return anchor.life + (seconds / (2 * Math.PI)) * Math.sin(2 * Math.PI * p);
+}
+
 /**
  * The musical view the kineme PHRASES count (BC2b #2814). v0: the record's musical view (musicalOf). v1: motionBeats as
  * the position, at the fixed MOTION_BPM, so a phrase cycles on the same clock as the GPU kinemes (kinemeTime) — a rate

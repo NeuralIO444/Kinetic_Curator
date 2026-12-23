@@ -429,6 +429,7 @@ node src/gl/replayGate.selfcheck.mjs
 node src/gl/creatureGate.selfcheck.mjs
 node src/gl/performanceCapture.selfcheck.mjs
 node src/gl/liveResolve.determinism.selfcheck.mjs
+node src/gl/loopedClock.selfcheck.mjs
 node src/gl/resolverSnapshot.selfcheck.mjs
 node src/gl/retroCapture.selfcheck.mjs
 node src/gl/tracks.causal.selfcheck.mjs

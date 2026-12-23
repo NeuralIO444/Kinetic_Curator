@@ -107,7 +107,7 @@ import { createSwitchEase } from './switchEase.mjs';
 import { createGlowWeight, comeOn } from './glowWeight.mjs';
 import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
 import { motionBeatsOf } from '../engine/clockLaw.mjs';
-import { createFrameClock, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
+import { createFrameClock, loopedLife, loopedPulse, loopedRecord, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
 import { standingCultureWorld } from '../engine/cultureWorld.mjs'; // Beat clock BC6 (#2818)
 import { feedCultureFrame } from '../engine/cultureClock.mjs'; // Beat clock BC6 (#2818)
 import { seasonInput } from '../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750)
@@ -753,8 +753,9 @@ export function createLiveLoop(
    *
    * Spine A (#387): dtSec and loopTimeMs drive the particle physics clock.
    */
-  function buildFrame(dtSec = 1 / 60, loopTimeMs = 0, { chosen = false } = {}) {
+  function buildFrame(dtSec = 1 / 60, loopTimeMs = 0, { chosen = false, round = null } = {}) {
     const s = getState();
+    const looped = takeFrame() === null ? round : null; // a playing take is its own recorded frames
     // #2037 — the births' pre-made hand tracks the standing parent population: noted here, where
     // the frame's state is read; the derivation itself is fingerprint-gated, so a steady stage
     // costs one population read and no breeding.
@@ -772,7 +773,7 @@ export function createLiveLoop(
     const asIs = s.markLaw !== undefined || !!stillRun || s.motionSmoothing === false;
     // An export is what was chosen, not a moment half way to it, and leaves the stage's own fades alone (`chosen`).
     // While a fade is under way that frame is not the stage's, so it is resolved aside (resolveTap.mjs).
-    const aside = chosen && takeFrame() === null && !layerEase.atRest(s.layers);
+    const aside = chosen && (looped !== null || (takeFrame() === null && !layerEase.atRest(s.layers)));
     const drawnLayers = chosen
       ? s.layers
       : layerEase.view(
@@ -981,7 +982,7 @@ export function createLiveLoop(
         : calmStep(ballisticsState, { move: bigMoveOn(), audioOn, level: rawAudio.rms, dtMs: dtSec * 1000 }));
     // Beat clock BC1 (#2813) — the frame's clock record: the same (loop time, kinemeRate after its audio route, BEAT)
     // the contract's kineme clock and phrase clock read, once per built frame.
-    const clockRec = frameClock.tick({
+    const stageRec = frameClock.tick({
       loopTimeMs,
       bpm: s.beatBpm,
       kinemeRate: applyKinemeRateAudio(layoutParams.kinemeRate ?? 1, routes.kinemeRate),
@@ -989,14 +990,16 @@ export function createLiveLoop(
       tempo: { by: s.beatBpmBy, tap: s.beatTap }, // Beat clock BC4 (#2816): who set the tempo, and the last tap
       coast,
     });
+    const clockRec = loopedRecord(stageRec, looped); // a loop capture reads the stage's record round its loop
     // #1477 — the metro's own breath: an empty table is not inert. With no audio and no set, the BEAT's pulse (the
     // dialed BPM) breathes the stage a little, exactly while the artist has no routes. Routing the beat anywhere, or
     // real audio, replaces it. (The default routes never did this with audio off: the loop reads beatPulse only
     // through the routes, and only while audio is on.)
+    const metroPulse = stillRun ? 0 : clockRec.loop ? loopedPulse(clockRec) : s.beatPulse;
     routes.breathAudio = Math.min(
       0.2,
       (routes.breathAudio || 0) +
-        metroBreath({ routes: s.audioRoutes, audioOn, metro: s.beatMetro, beatPulse: stillRun ? 0 : s.beatPulse }),
+        metroBreath({ routes: s.audioRoutes, audioOn, metro: s.beatMetro, beatPulse: metroPulse }),
     );
     const { alphaBoost } = routes;
     if (s.markLaw !== undefined) clearHitAndCoast(ballisticsState);
@@ -1004,8 +1007,9 @@ export function createLiveLoop(
       s.markLaw === undefined ? settleHit(ballisticsState, routes.scaleMul, dtSec * 1000) : routes.scaleMul;
 
     // Layered life LFO (incommensurate sines) from the GL loop
-    const t = loopLifeT;
-    const rawBreath = 0.55 * Math.sin(t * 0.73) + 0.3 * Math.sin(t * 1.19 + 1.7) + 0.15 * Math.sin(t * 0.29 + 4.1);
+    const lifeBreath = (t) =>
+      0.55 * Math.sin(t * 0.73) + 0.3 * Math.sin(t * 1.19 + 1.7) + 0.15 * Math.sin(t * 0.29 + 4.1);
+    const rawBreath = lifeBreath(looped ? loopedLife(loopLifeT, looped) : loopLifeT);
 
     const sway = rawBreath * calmKeeps(calm); // the whole picture's own idle sway quiets under a big moment
     const targetBreathScale = 1 + sway * 0.012 * lifeDrift + routes.breathAudio;
@@ -1015,6 +1019,9 @@ export function createLiveLoop(
     const dampFactor = 1 - Math.exp(-8 * dtSec);
     breathScaleSmoothed += (targetBreathScale - breathScaleSmoothed) * dampFactor;
     breathRotSmoothed += (targetBreathRot - breathRotSmoothed) * dampFactor;
+    // A loop capture takes no time (dtSec 0), so its breath is read, not followed, and the stage keeps its own.
+    const breathScale = looped ? targetBreathScale : breathScaleSmoothed;
+    const breathRot = looped ? targetBreathRot : breathRotSmoothed;
     // #1469 — note the frame's LIFE reading for the STIMULI readout: |breathScale − 1| over its
     // span, honest zero while the governor has motion frozen or the artist has paused — never a
     // ghost of the last live frame. The breath scale is applied here, after the resolve, so the
@@ -1849,8 +1856,8 @@ export function createLiveLoop(
     const z = view.zoom || 1;
     const px = view.pan?.x || 0;
     const py = view.pan?.y || 0;
-    const bs = breathScaleSmoothed;
-    const br = (breathRotSmoothed * Math.PI) / 180;
+    const bs = breathScale;
+    const br = (breathRot * Math.PI) / 180;
     const cos = Math.cos(br);
     const sin = Math.sin(br);
     const sizeMul = bs * z;
@@ -1875,11 +1882,11 @@ export function createLiveLoop(
         const agentRotOffset = (agentRaw - rawBreath) * 0.3 * lifeDrift;
         it.scaleX *= sizeMul * agentScaleMul;
         it.scaleY *= sizeMul * agentScaleMul;
-        it.rotation += breathRotSmoothed + agentRotOffset;
+        it.rotation += breathRot + agentRotOffset;
       } else {
         it.scaleX *= sizeMul;
         it.scaleY *= sizeMul;
-        it.rotation += breathRotSmoothed;
+        it.rotation += breathRot;
       }
     }
 
@@ -2959,7 +2966,7 @@ export function createLiveLoop(
     // exactly equals its own lastMs (dSec = max(0, nowMs - lastMs) * 0.001
     // -- proven in #442's own regression test). No snapshot/rollback
     // needed: nothing here has anything left to roll back.
-    const frame = buildFrame(0, loopTimeMs, { chosen: true });
+    const frame = buildFrame(0, loopTimeMs, { chosen: true, round: opts.loop ?? null });
     if (!frame) throw new Error('[gl-live] textures baking — wait a moment and retry');
     const { payload, transparent, accumOn, accumParams, bgCss } = frame;
 
