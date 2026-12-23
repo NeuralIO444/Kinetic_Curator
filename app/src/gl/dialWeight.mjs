@@ -6,8 +6,8 @@
 // The loop runs it where the other dials are damped, so every hand gets it: the artist's tap, KINETIC, a Look, a persona,
 // an undo. The document always holds the value that was chosen; only the picture travels. A take records what was drawn.
 
-/** The dials with weight. Each reads straight into the shader, so easing one never places the marks again. */
-export const WEIGHTED_DIALS = Object.freeze(['crooked', 'squash', 'clearing']);
+/** The dials with weight. All but `interlock` read straight into the shader; that one takes a share of moves solved once. */
+export const WEIGHTED_DIALS = Object.freeze(['crooked', 'squash', 'clearing', 'interlock']);
 
 /** How quickly a dial gets there (radians a second) and how much of the swing it keeps: about 9% past, then home. */
 export const WEIGHT_SPEED = 7;

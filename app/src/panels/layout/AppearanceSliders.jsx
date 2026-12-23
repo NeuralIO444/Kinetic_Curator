@@ -75,6 +75,22 @@ export function AppearanceSliders({ layoutParams, lockedParams }) {
           { hint: 'Fades the small marks and keeps five big ones, so the empty stage shows. Zero is every mark.' },
         )}
         {btn(
+          'FIT',
+          `${Math.round((layoutParams.interlock ?? 0) * 100)}%`,
+          'interlock',
+          <SliderEditor
+            ariaLabel="Fit"
+            value={layoutParams.interlock ?? 0}
+            min={0}
+            max={1}
+            step={0.01}
+            format={(v) => `${Math.round(v * 100)}%`}
+            defaultValue={0}
+            onChange={(v) => set('interlock', v)}
+          />,
+          { hint: 'Neighbors come together until their edges meet. The layout keeps its form. Zero is as laid out.' },
+        )}
+        {btn(
           'FEEL',
           `${Math.round((layoutParams.feel ?? 1) * 100)}%`,
           'feel',

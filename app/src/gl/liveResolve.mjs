@@ -192,6 +192,7 @@ import { gardenRelax, gardenRelaxStep } from '../engine/gardenShed.mjs'; // GARD
 import { SHED_GARDEN_LAW, WATER_GARDEN_LAW, WEAVE_GARDEN_LAW } from '../engine/garden.js';
 import { createWeave, weaveOrder } from '../engine/weave.mjs'; // WEAVE (#2903)
 import { createGardenTrailStage, tagGardenMotion } from '../engine/gardenTrails.mjs'; // GARDEN GD6 (#2842): trails + bloom tags
+import { holdFitItems } from '../engine/interlock.mjs'; // FIT (#3023)
 import { applyGarden } from '../engine/gardenOscillate.mjs'; // GARDEN GD1 (#2837): oscillators on stage
 import { createGardenTapper, TAP_GARDEN_LAW } from '../engine/gardenTap.mjs'; // GARDEN GD4 (#2840): the QUEEN's taps
 import {
@@ -2210,11 +2211,13 @@ export function createLiveResolver({
         };
         const gardenPlaced = items;
         const gardenPosed = applyGarden(gardenPlaced, gardenOpts);
+        // #3023: where FIT has brought marks together, the garden moves them less, or they would part again
+        const gardenHeld = holdFitItems(gardenPlaced, gardenPosed, cacheFor(layer.id).fitted);
         if (gardenPosed !== gardenPlaced) gardenMoved = true; // GARDEN GD8
         if (frameGarden >= WATER_GARDEN_LAW && gardenCoupled && gardenPosed !== gardenPlaced) {
           // where the layer's own ROTATE (below) will stand it, and how far it turned: the push is turned back by it
           const turn = stratumRotationOf(layer);
-          for (const it of gardenPosed) {
+          for (const it of gardenHeld) {
             const style = it.key === undefined || it.key === null ? null : gardenStyleOf(it);
             if (!style) continue;
             const at = turn ? rotatePoint(it.x, it.y, W / 2, H / 2, turn) : it;
@@ -2222,7 +2225,7 @@ export function createLiveResolver({
           }
         }
         // GARDEN GD6 (#2842): tag the moving marks (a trail, and bloom for the glow pass)
-        items = tagGardenMotion(gardenPlaced, gardenPosed, {
+        items = tagGardenMotion(gardenPlaced, gardenHeld, {
           ...gardenOpts,
           trailsLaw: TRAILS_GARDEN_LAW,
           bloom: input.gardenShed?.bloom !== true,
