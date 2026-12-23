@@ -42,7 +42,7 @@ export function createChoreoScore() {
   let playing = [];
   let last = null;
   let letGo = false; // a reset waits for the next frame
-  let loop = null; // what a loop capture holds from its first frame to its last
+  let held = null; // { loop, input }: what the last loop capture holds from its first frame to its last
 
   const levelAt = (r, t) => r.from + (r.to - r.from) * smooth((t - r.at) / LEVEL_EASE_BEATS);
   const wanted = (layer, t) => {
@@ -91,14 +91,16 @@ export function createChoreoScore() {
     },
     /**
      * One frame: what the resolver's input gains. `beats` is the STAGE's motionBeats, never a loop's (null = no v1 clock).
-     * `looping`: a loop capture is running. A loop has to end where it began, so it holds the levels of its first frame
-     * and carries no move; the score goes on underneath.
+     * `loop`: the loop capture this frame is for (its anchor, one object per capture), or null on the live stage. A loop
+     * has to end where it began, so all its frames hold the levels of its first and carry no move. The live stage runs
+     * between them, and its own score goes on.
      */
-    frame(beats, looping = false) {
+    frame(beats, loop = null) {
       const now = this.input(beats);
-      if (!looping) loop = null;
-      else loop ??= now.choreo?.levels ? { choreo: { levels: now.choreo.levels } } : NO_INPUT;
-      return loop ?? now;
+      if (!loop) return now;
+      if (held?.loop !== loop)
+        held = { loop, input: now.choreo?.levels ? { choreo: { levels: now.choreo.levels } } : NO_INPUT };
+      return held.input;
     },
     input(beats) {
       if (!fin(beats)) return NO_INPUT;
@@ -142,4 +144,4 @@ export const choreoLevels = live.levels;
 export const choreoMoves = live.moves;
 export const resetChoreo = live.reset;
 /** The live loop's call: {} unless something was asked. */
-export const choreoInput = (beats, looping) => live.frame(beats, looping);
+export const choreoInput = (beats, loop) => live.frame(beats, loop);

@@ -34,5 +34,5 @@ The stage looks the same. The breeze is now CHOREO's first plug-in, and the next
 - **The master strength is not saved with the scene yet.** That, and its name in the panel list, stay open in #3062.
 - Spin, bob and orbit are added on the graphics card, after the sum. They take a gain per mark in the step for the limit (`a_glass` widens to a vec2).
 - A loop capture holds the levels of its first frame and carries no move, so the loop closes. The live score goes on underneath.
-- The lock reads lines. It does not see `x: nx`, or an `Object.assign`.
+- The lock reads lines. It does not see a place worked out elsewhere (`x: nx`, `x: mix(it.x, to, k)`), an `Object.assign`, or a field picked by name (`out[f] += d`).
 - Swarms fly as before; they join with the layouts.

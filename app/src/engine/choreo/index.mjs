@@ -50,10 +50,14 @@ export const isRest = (p) =>
   (p.dx === 0 && p.dy === 0 && p.dRot === 0 && p.sx === 1 && p.sy === 1 && p.dAlpha === 0);
 
 /** A mover may leave out what it does not move. */
-const whole = (p) =>
-  p.dx === undefined || p.dy === undefined || p.dRot === undefined || p.sx === undefined || p.sy === undefined || p.dAlpha === undefined
-    ? { ...POSE_IDENTITY, ...p }
-    : p;
+const whole = (p) => ({
+  dx: p.dx ?? 0,
+  dy: p.dy ?? 0,
+  dRot: p.dRot ?? 0,
+  sx: p.sx ?? 1,
+  sy: p.sy ?? 1,
+  dAlpha: p.dAlpha ?? 0,
+});
 
 /** A share of a pose: 0 is rest, 1 is the pose itself. */
 export function sharePose(p, k) {

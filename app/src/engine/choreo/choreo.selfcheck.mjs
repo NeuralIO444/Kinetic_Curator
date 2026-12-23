@@ -147,7 +147,7 @@ ok('forces come after the sum, in their own order, each on the mark where the la
     prepare: () => ({
       pose: (it) => {
         if (it.key === 'm0') seen.push([id, it.x]);
-        return { dx: push(it) }; // sparse: what it leaves out is rest
+        return { dx: push(it), dy: undefined }; // sparse: what it leaves out is rest
       },
     }),
   });
@@ -291,12 +291,17 @@ ok('a loop capture holds the levels of its first frame and carries no move; the 
   s.askLevel('breeze', 2);
   s.frame(10.2);
   s.frame(12);
-  const first = s.frame(12.5, true);
+  const capture = {};
+  const first = s.frame(12.5, capture);
   assert.ok(first.choreo.levels.breeze > 1 && !first.choreo.moves);
   s.askLevel('breeze', 0);
-  for (let t = 13; t < 20; t += 0.5) assert.deepEqual(s.frame(t, true), first);
+  for (let t = 13; t < 20; t += 0.5) {
+    assert.deepEqual(s.frame(t, capture), first);
+    s.frame(t + 0.25); // the live stage runs between two captured frames
+  }
   const after = s.frame(20);
   assert.deepEqual(after.choreo.levels, { breeze: 0 });
+  assert.deepEqual(s.frame(20.1, {}).choreo, { levels: { breeze: 0 } }, 'the next capture holds its own');
   assert.deepEqual(after.choreo.moves.map((m) => m.id), ['gather'], 'the move was not lost');
 });
 
@@ -331,7 +336,7 @@ ok('the API: plain data out, every ask answered, nothing thrown', () => {
 ok('wired: the resolver calls the one door, the loop records the score, the agent hook carries the API', () => {
   const resolve = read('gl/liveResolve.mjs');
   assert.ok(resolve.includes('moveStage(gardenPlaced, gardenOpts)') && !/\bapplyGarden\(/.test(resolve));
-  assert.ok(read('gl/liveLoop.mjs').includes('...choreoInput(motionBeatsOf(stageRec), !!clockRec.loop),'));
+  assert.ok(read('gl/liveLoop.mjs').includes('...choreoInput(motionBeatsOf(stageRec), clockRec.loop?.anchor),'));
   assert.ok(read('agentUi/uiBridge.mjs').includes('choreo: choreoApi,'));
 });
 
