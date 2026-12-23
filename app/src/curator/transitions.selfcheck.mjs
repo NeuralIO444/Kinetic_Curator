@@ -150,15 +150,16 @@ for (const key of MARKOV_KEYS) {
       'phyllotaxis',
       'abacus',
       'lsystem',
-      'voronoi',
-      'voronoi',
-      'random',
-      'noise',
-      'layers',
-      'grid',
-      'poisson',
-      'truchet',
+      'lsystem',
+      'brush',
+      'fibonacci',
+      'phyllotaxis',
+      'radial',
+      'fibonacci',
+      'abacus',
+      'fibonacci',
     ],
+    // Re-pinned 2026-12-23 for #3022, the same way: + totem (loose family), and nothing else in the domain moved.
     // Re-pinned 2026-12-23 for #2980, the same way: + fill (loose family), and nothing else in the domain moved.
     // Re-pinned 2026-10-30 for #1794: the mode domain grew by one value
     // (streamline, growth family), so every row's far/kin splits moved and

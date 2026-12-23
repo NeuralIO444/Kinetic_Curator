@@ -20,6 +20,7 @@ import { stopsFor } from '../build/te/modeStops.mjs';
 import { GAUSS_SIGMA_FRAC } from '../../engine/kernel/sample/gaussian.js';
 import { SliderEditor, DualEditor } from '../build/te/editors.jsx';
 import { TeaMatrix } from '../build/te/TeaMatrix.jsx';
+import { TotemButton } from './TotemButton.jsx';
 import { FillShapeButton } from './FillShapeButton.jsx';
 import { PHYLLO_FORMS, PHYLLO_LABELS } from '../../engine/phylloDrift.mjs';
 
@@ -286,8 +287,14 @@ export function LayoutSliders({ layoutParams, lockedParams }) {
         )}
       />
 
-      {/* #2980: the shape the FILL layout fills. Gated like DIVERGENCE. */}
+      {/* #2980: the shape the FILL layout fills, and the one in TOTEM's field. Gated like DIVERGENCE. */}
       <FillShapeButton mode={mode} value={layoutParams.fillShape} locked={lockedParams.fillShape} />
+      <TotemButton
+        mode={mode}
+        literal={layoutParams.totemLiteral}
+        sense={layoutParams.totemSense}
+        locked={lockedParams.totemLiteral}
+      />
 
       {/* #2930: GAUS spread, from tight knots to a wide nebula. Gated like DIVERGENCE. */}
       <ValueButton
