@@ -75,6 +75,7 @@ ok('the catalogue is complete and stable (5 groups, every node present in every 
     'gate-weather',
     'gate-divergence',
     'gate-head', // #2931
+    'gate-literal', // #3022
     'gate-spread', // #2930
     'shelf-voice',
   ]);
@@ -177,6 +178,8 @@ ok('mode gates match the components\u2019 predicates (swarm family, hype, growth
   assert.equal(stateIn({ mode: 'grid' }, 'gate-divergence'), 'dark');
   assert.equal(stateIn({ mode: 'phyllotaxis' }, 'gate-head'), 'lit');
   assert.equal(stateIn({ mode: 'grid' }, 'gate-head'), 'dark');
+  assert.equal(stateIn({ mode: 'totem' }, 'gate-literal'), 'lit');
+  assert.equal(stateIn({ mode: 'fill' }, 'gate-literal'), 'dark');
   assert.equal(stateIn({ mode: 'gaussian' }, 'gate-spread'), 'lit');
   assert.equal(stateIn({ mode: 'grid' }, 'gate-spread'), 'dark');
 });
