@@ -46,6 +46,7 @@ export const DEAL_DIALS = Object.freeze([
   'phylloForm',
   'phylloDrift',
   'fillShape',
+  'totemSense',
 ]);
 /** Any of these differing makes the way there a reshuffle; without one the dials blend smoothly by themselves. */
 const RESHUFFLES = Object.freeze([
