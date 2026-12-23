@@ -74,19 +74,6 @@ const tally = (lean, N = 300) => {
 }
 {
   // the held cast does not serve a stale pick when the lean moves; the stamp records the dealt cast verbatim
-  const mk = (lean, extra = {}) =>
-    castForLayer({
-      castOn: true,
-      layoutParams: LP,
-      seed: 7,
-      activeAssets: POOL,
-      caps: CAPS,
-      canvasW: 1000,
-      canvasH: 700,
-      hold,
-      lean,
-      ...extra,
-    });
   let flipSeed = null;
   for (let s = 1; s <= 200 && flipSeed === null; s++)
     if (deal(s, null).heroes[0].assetId !== deal(s, { memphis: 50 }).heroes[0].assetId) flipSeed = s;
