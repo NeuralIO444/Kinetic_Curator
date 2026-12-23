@@ -1048,7 +1048,7 @@ export function createLiveLoop(
     const gains =
       s.markLaw === undefined
         ? choreoGains(choreoNow.choreo, choreoBeatsOf(stageRec))
-        : choreoGains(s.choreo, s.motionBeats);
+        : choreoGains((s.gardenLaw ?? 0) >= IDLE_GARDEN_LAW ? s.choreo : undefined, s.motionBeats); // an older take: as painted
     // #1477 — the metro's own breath: an empty table is not inert. With no audio and no set, the BEAT's pulse (the
     // dialed BPM) breathes the stage a little, exactly while the artist has no routes. Routing the beat anywhere, or
     // real audio, replaces it. (The default routes never did this with audio off: the loop reads beatPulse only

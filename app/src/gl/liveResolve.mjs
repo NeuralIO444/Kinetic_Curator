@@ -1969,7 +1969,7 @@ export function createLiveResolver({
         if (idle) {
           if (kineme) {
             kineme.folded = true;
-            kineme.amounts.pulse *= choreoGains(input.choreo, stageBeats).beat; // PULSE is the beat's: it gives way with the hits
+            if (frameGarden >= IDLE_GARDEN_LAW) kineme.amounts.pulse *= choreoGains(input.choreo, stageBeats).beat; // PULSE is the beat's: it gives way with the hits
           }
           Object.assign(idle, fieldBreathAt(cultureScale));
         }

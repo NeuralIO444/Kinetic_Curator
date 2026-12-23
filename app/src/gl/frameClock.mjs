@@ -54,6 +54,9 @@ export function snapRateStep(rate) {
 /** Time that goes back by less than this is a held tick taken again, not a restart (the loop rolls a held tick's time back). */
 const HELD_BACK_MS = 250;
 
+/** The musical clock rounds a frame that lands a hair short of a bar line up to the new bar; the step changes there too. */
+const ON_THE_LINE = 1e-6;
+
 /**
  * The v1 integrator: motionBeats counts the musical clock's beats times the step in force. A new step waits for the
  * next bar (C3: never mid-beat — the first frame whose bar index differs takes it) and the count carries on from where
@@ -94,7 +97,7 @@ function createMotionBeats() {
       const before = mb;
       // the beats since last frame, split at the first bar line crossed: before it at the old step, after it at the new
       const lineAt = (lastBar + 1) * BEATS_PER_BAR;
-      if (pending !== step && m.bar !== lastBar && m.pos >= lineAt) {
+      if (pending !== step && m.bar !== lastBar && m.pos >= lineAt - ON_THE_LINE) {
         mb += (lineAt - lastPos) * step + (m.pos - lineAt) * pending;
         step = pending;
       } else mb += (m.pos - lastPos) * step;
@@ -211,14 +214,17 @@ export function loopedRecord(rec, loop) {
   // the lead-in runs before 0: what has no beat to close on (a beast on its walk) goes on over the cut, and dissolves
   const { p } = loop;
   const motionBeats = anchor.from + p * anchor.beats;
-  // the wind goes round over its own count
-  if (rec.wind) anchor.wind ??= { from: rec.wind.motionBeats, beats: (anchor.beats * rec.wind.step) / rec.rateStep };
+  // the wind goes round over its own count, chosen on the first frame: a route that parts the two later moves neither line
+  anchor.wind ??= rec.wind
+    ? { from: rec.wind.motionBeats, beats: (anchor.beats * rec.wind.step) / rec.rateStep }
+    : { from: anchor.from, beats: anchor.beats };
+  anchor.parted ||= !!rec.wind;
   const round = (from, beats) => from + (beats * Math.sin(2 * Math.PI * p)) / (2 * Math.PI);
   return {
     ...rec,
     motionBeats,
     kinemeTime: motionBeats * MOTION_SEC_PER_BEAT,
-    ...(anchor.wind
+    ...(anchor.parted
       ? {
           wind: {
             motionBeats: anchor.wind.from + p * anchor.wind.beats,

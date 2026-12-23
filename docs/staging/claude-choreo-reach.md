@@ -18,3 +18,5 @@ Refs #3060.
 1. `__KC_UI__.choreo.move('open', { beats: 16 })` with music on: during the move the hits are about two thirds as big and the
    gaits half as big; both come back with it.
 2. `__KC_UI__.choreo.level('all', 0)`: breeze, hits and gaits come to rest over a bar. `level('all', 1)` brings them back.
+
+Takes made before garden law 13 play back with the sizes they were painted with.
