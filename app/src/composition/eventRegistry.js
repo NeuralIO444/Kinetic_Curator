@@ -76,7 +76,7 @@ export const EVENT_REGISTRY = {
   EXPORT_AUTO_QUALITY: { handler: 'wire' },
   EXPORT_SEED: { handler: 'wire' },
   EXPORT_LOAD_PROJECT: { handler: 'wire' },
-  PROJECT_LOADED: { handler: ['curator/trioLive.js', 'curator/loisCutLive.js'] },
+  PROJECT_LOADED: { handler: ['curator/trioLive.js', 'curator/loisCutLive.js', 'curator/sceneMovesLive.js'] },
   LAYER_ADD: { handler: 'wire' },
   LAYER_REMOVE: { handler: 'wire' },
   LAYER_SET_ACTIVE: { handler: 'wire' },
@@ -142,7 +142,7 @@ export const EVENT_REGISTRY = {
     handler: null,
     note: 'telemetry: the artist handed dials back to Davis by double-tap reset (#2092 PR 3); the take records it through trioLive.setHandbackTap, nothing changes the stage on it',
   },
-  PERSONA_UNDO: { handler: ['curator/trioLive.js', 'curator/loisCutLive.js'] },
+  PERSONA_UNDO: { handler: ['curator/trioLive.js', 'curator/loisCutLive.js', 'curator/sceneMovesLive.js'] },
   MIND_REQ: { handler: null, note: 'telemetry: a persona asked the on-device model (#1463)' },
   MIND_REPLY: {
     handler: ['curator/megamindSurfacesLive.js'],

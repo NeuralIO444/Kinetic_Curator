@@ -2317,6 +2317,8 @@ export function createLiveResolver({
         // #2931 — another PHYLLO head, or its drift switched on or off, is another set of places: the marks glide there
         ...(layoutParams.phylloForm ? [layoutParams.phylloForm] : []),
         ...(layoutParams.phylloDrift > 0 ? ['drift'] : []),
+        // a Look dealt at once (gl/lookDeal.mjs): the same mode with other marks glides too. Older takes carry no number.
+        ...(input.lookDeal?.[layer.id] ? [`look${input.lookDeal[layer.id]}`] : []),
       ].join('|');
       // #1411 — coalescence: the swarm system's composed merge fields
       // ride the resolved layer (key present only while pairs actually

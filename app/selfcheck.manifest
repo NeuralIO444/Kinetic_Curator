@@ -430,6 +430,7 @@ node src/gl/replayGate.selfcheck.mjs
 node src/gl/creatureGate.selfcheck.mjs
 node src/gl/performanceCapture.selfcheck.mjs
 node src/gl/liveResolve.determinism.selfcheck.mjs
+node src/gl/lookDeal.selfcheck.mjs
 node src/gl/resolverSnapshot.selfcheck.mjs
 node src/gl/retroCapture.selfcheck.mjs
 node src/gl/tracks.causal.selfcheck.mjs
@@ -861,6 +862,7 @@ node src/curator/stageDoorway.selfcheck.mjs
 node src/curator/stageMoves.selfcheck.mjs
 node src/curator/loisCutLive.selfcheck.mjs
 node src/gl/soundHush.selfcheck.mjs
+node src/curator/sceneMovesLive.selfcheck.mjs
 node src/gl/stageClearing.selfcheck.mjs
 node src/curator/trioLoadReset.selfcheck.mjs
 node src/state/hitsClear.selfcheck.mjs
