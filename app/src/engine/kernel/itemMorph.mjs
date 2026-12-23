@@ -492,6 +492,15 @@ export const DENSE_COUNT = 256;
  * travel direction at the window's midpoint, then relaxes.
  */
 export const SMEAR_VEL = 12;
+/**
+ * Mark law 2: marks glide in a gentle arc (Matt, 2026-12-22: long trips curve more than short ones). The bow is at most
+ * ARC_SHARE of the trip, reached on trips of ARC_FULL px, and never more than ARC_MAX px. A whole change bows one way
+ * round, dealt from its seed, so a crowd turns together instead of crossing.
+ */
+export const ARC_SHARE = 0.16;
+export const ARC_FULL = 500;
+export const ARC_MAX = 120;
+const arcBow = (travel) => Math.min(ARC_MAX, ARC_SHARE * travel * Math.min(1, travel / ARC_FULL));
 
 const MOVE_SALT = 0x51ed27;
 
@@ -596,7 +605,9 @@ export function leaveMoveFor(i, seed) {
  */
 // ORDER_SETTLE, the key and its stable sort: engine/kernel/depthKey.mjs (WEAVE WV0, #2898).
 
-export function blendItems(fromItems, toItems, t, plan = null, ownHand = false) {
+export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0) {
+  const ownHand = markLaw >= 1;
+  const arcs = markLaw >= 2;
   if (t <= 0) return fromItems;
   if (t >= 1) return toItems;
   const resolved = plan || planMorph(fromItems, toItems);
@@ -673,14 +684,24 @@ export function blendItems(fromItems, toItems, t, plan = null, ownHand = false) 
         delete o.loose;
         if (left > 0 || swap > 0) o.loose = Math.max(left, swap);
       }
+      // the bow: across the trip, 0 at both ends, and the stretch below follows the curve
+      let [hx, hy] = [dx, dy];
+      if (arcs && travel > 0) {
+        const bow = (arcBow(travel) / travel) * (hash01(0x5eed, seed) < 0.5 ? -1 : 1) * (to._mirrored ? -1 : 1);
+        const lift = 4 * g * (1 - g) * bow;
+        o.x -= dy * lift;
+        o.y += dx * lift;
+        const lean = 4 * (1 - 2 * g) * bow;
+        [hx, hy] = [dx - dy * lean, dy + dx * lean];
+      }
       if (move === MOVE_SMEAR) {
         // Stretch along the travel direction, peaking mid-window — the
         // velocitySmear carrier (QUAD_VS stretches a_inst2.zw; toInstance
         // passes vx/vy through). Synthetic and seeded: the same seed
         // replays the same stretch, independent of frame rate.
         const vAmt = (SMEAR_VEL * Math.sin(Math.PI * u)) / (travel || 1);
-        o.vx = dx * vAmt;
-        o.vy = dy * vAmt;
+        o.vx = hx * vAmt;
+        o.vy = hy * vAmt;
       }
       out.push({
         k: depthKey(fromRank, toRank, w),

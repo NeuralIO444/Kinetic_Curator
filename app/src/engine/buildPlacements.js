@@ -322,6 +322,7 @@ export function buildPlacements({
   // FLOOR → MARKS → TYPE → HEROES → LEAD: mirror copies right after their originals, the small-first and glass sorts
   // inside MARKS only, supporting heroes in slot order, the lead (a leading poem, a plate, the lead figure) last.
   drawLaw = 0,
+  easedTiers = false, // mark law 2: the size factor of a depth tier travels smoothly between whole counts
   layoutParams,
   seed,
   seedOffsets = null,
@@ -469,6 +470,7 @@ export function buildPlacements({
     jitter: layoutParams.jitter,
     density: layoutParams.density,
     zTiers: layoutParams.zTiers,
+    easedTiers,
     bleed: layoutParams.bleed,
     canvasW,
     canvasH,

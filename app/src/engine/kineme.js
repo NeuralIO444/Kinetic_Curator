@@ -317,6 +317,21 @@ const DRIFT_HZ_X = 0.07;
 const DRIFT_HZ_Y = 0.083; // decorrelated axis rate
 const PULSE_DEPTH = 0.16; // 16% thump at the beat
 const PULSE_HZ = 0.5; // 2s period
+// Mark law 2 (Matt, 2026-12-22: "Breathe evenly, pulse with squash"; "Quick in, slow settle"). The thump is a hit with
+// weight: up in PULSE_IN of the cycle, down through a squash by PULSE_LOW, home by PULSE_HOME, then still until the next.
+const PULSE_IN = 0.1;
+const PULSE_LOW = 0.42;
+const PULSE_HOME = 0.85;
+const PULSE_SQUASH = 0.3; // how far below its own size, as a share of the stretch
+const PULSE_THIN = 0.35; // how much a mark narrows for what it gains in height
+const soft = (x) => x * x * (3 - 2 * x);
+/** The hit over one cycle: 0 at rest, 1 stretched, below 0 squashed. No corner anywhere. */
+export function pulseShape(ph) {
+  if (ph < PULSE_IN) return soft(ph / PULSE_IN);
+  if (ph < PULSE_LOW) return 1 - (1 + PULSE_SQUASH) * soft((ph - PULSE_IN) / (PULSE_LOW - PULSE_IN));
+  if (ph < PULSE_HOME) return -PULSE_SQUASH * (1 - soft((ph - PULSE_LOW) / (PULSE_HOME - PULSE_LOW)));
+  return 0;
+}
 const PALETTE_HZ = 0.04; // #1151 — ~25s color breath; Davis's freq-5 cycling is the FULL BURN setting, not the default
 
 // #1923 — the quiet culture's secondary read, in real units (amount 1.0 → these peaks).
@@ -424,6 +439,15 @@ function evaluatePulse(out, soa, ctx) {
   const pulse = num01(amounts.pulse);
   if (pulse > 0) {
     out.active = true;
+    if (ctx.weight) {
+      // mark law 2: the stretch goes to its own channel, for the applier to spend on height and take from the width
+      for (let k = 0; k < n; k++) {
+        const uN = phasesFor(seed, soa.index[k]).n[soa.index[k]];
+        const hit = pulseShape((((PULSE_HZ * t + uN) % 1) + 1) % 1);
+        out.dStretch[k] += pulse * PULSE_DEPTH * (anchored ? hit - pulseShape(((uN % 1) + 1) % 1) : hit);
+      }
+      return;
+    }
     for (let k = 0; k < n; k++) {
       const uN = phasesFor(seed, soa.index[k]).n[soa.index[k]];
       const ph = (((PULSE_HZ * t + uN) % 1) + 1) % 1;
@@ -638,6 +662,7 @@ function newChannels(n) {
     dy: new Float64Array(n),
     dWobble: new Float64Array(n),
     dPalette: new Float64Array(n),
+    dStretch: new Float64Array(n), // mark law 2: a PULSE's height, thinned in width by the applier
   };
 }
 
@@ -654,6 +679,7 @@ function scratchFor(soa, n) {
   out.dy.fill(0);
   out.dWobble.fill(0);
   out.dPalette.fill(0);
+  out.dStretch.fill(0);
   return out;
 }
 
@@ -667,6 +693,7 @@ function scratchFor(soa, n) {
  *   amounts,         // { breath, drift, pulse, brushWobble, paletteBreath } 0..1
  *   canvasW, canvasH // drift units
  *   palette,         // #1151 — { swatches }; palette-breath reach scales in slots of its length
+ *   weight,          // mark law 2: a PULSE writes dStretch (tall, then squashed) instead of the even dScale thump
  *   anchored,        // #1128: every driver is measured FROM its rest pose: at driver time 0 each delta is exactly 0,
  *                    // so a still (time 0) is byte-identical to a scene with no drivers, and a living canvas leaves
  *                    // its placed position instead of starting off it
@@ -775,7 +802,13 @@ export function applyKinemeDrivers(soa, ctx, still = null) {
     base.x[k] = soa.x[k];
     base.y[k] = soa.y[k];
   }
-  composeChannels(soa, { dx: d.dx, dy: d.dy, dScaleX: d.dScale }, n, still); // #1128: `still` marks stay where they were placed
+  // #1128: `still` marks stay where they were placed
+  if (ctx.weight) {
+    // Mark law 2: a swell is the same both ways. Before it, only the width moved: a breathing mark got wider, never taller.
+    composeChannels(soa, { dx: d.dx, dy: d.dy, dScaleX: d.dScale, dScaleY: d.dScale }, n, still);
+    for (let k = 0; k < n; k++) d.dScale[k] = -PULSE_THIN * d.dStretch[k];
+    composeChannels(soa, { dScaleX: d.dScale, dScaleY: d.dStretch }, n, still);
+  } else composeChannels(soa, { dx: d.dx, dy: d.dy, dScaleX: d.dScale }, n, still);
 
   // #1151 — palette-breath: shift the palette sampling slot, wrapped modulo
   // palette length. Amount 0 / no palette / shed tier ≥ 3 never reach here

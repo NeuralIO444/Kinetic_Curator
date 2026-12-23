@@ -302,6 +302,7 @@ node src/engine/dishFluidDuplicates.selfcheck.mjs
 node src/engine/dishFluidPoem.selfcheck.mjs
 node src/gl/fieldBody.selfcheck.mjs
 node src/engine/kinemeCulture.selfcheck.mjs
+node src/engine/markMotion.selfcheck.mjs
 node src/engine/dishLifeSpike.selfcheck.mjs
 node src/gl/dishLifeTouchDom.selfcheck.mjs
 node src/gl/liveResolve.dishLife.selfcheck.mjs
@@ -503,6 +504,7 @@ node src/gl/kinemeParity.selfcheck.mjs
 node src/gl/rotateSpinSlot.selfcheck.mjs
 node src/gl/livingMotion.selfcheck.mjs
 node src/gl/audioBallistics.selfcheck.mjs
+node src/gl/stageBreath.selfcheck.mjs
 node src/gl/audioPipeline.selfcheck.mjs
 node src/gl/spineC.selfcheck.mjs
 node src/gl/spineE.selfcheck.mjs
@@ -971,6 +973,7 @@ node src/fx/bloomLootLaw.selfcheck.mjs
 node src/engine/motionLaw.selfcheck.mjs
 node src/engine/drawBands.selfcheck.mjs
 node src/engine/drawLawPlacements.selfcheck.mjs
+node src/engine/depthTiers.selfcheck.mjs
 node src/engine/colorMode.selfcheck.mjs
 node src/engine/lifecycle.selfcheck.mjs
 node src/engine/lifecycleStage.selfcheck.mjs

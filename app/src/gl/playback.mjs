@@ -304,6 +304,8 @@ export function overlayScene(state) {
   out.motionLaw = active.motionLaw;
   out.markLaw = rec.markLaw === undefined ? 0 : rec.markLaw; // gl/markSeed.mjs: a take from before the law keeps its position seeds
   out.crookedLate = rec.crookedLate;
+  out.calm = rec.calm ?? 0;
+  out.coast = rec.coast ?? 1; // gl/stageBreath.mjs: the take slows where it slowed, whatever the room hears now
   out.drawLaw = active.drawLaw; // WEAVE DO3 (#2897): the contract's FLOOR follows the take's draw law, absent stamp = 0
   out.clockLaw = active.clockLaw; // Beat clock BC2c (#2814): the loop's frame clock ticks the take's law, absent stamp = v0
   // BC4 (#2816): the loop's own tick runs at the tempo the take's clock had on this frame: no live tempo, glide or tap bends it

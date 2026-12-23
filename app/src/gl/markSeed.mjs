@@ -5,8 +5,14 @@
 // it jittered. Under law 1 the number belongs to the mark (its key), so it keeps its look wherever it goes. A take
 // recorded before the law plays under law 0, exactly as it was painted.
 
-/** The law live play and stills draw under. */
-export const LIVE_MARK_LAW = 1;
+/**
+ * The law live play and stills draw under. Law 2 (Matt, 2026-12-22) adds how a mark moves: BREATH grows it the same both
+ * ways and PULSE stretches it tall, then squashes and settles (engine/kineme.js), and a mark on its way to a new layout
+ * travels a gentle arc (engine/kernel/itemMorph.mjs).
+ */
+export const LIVE_MARK_LAW = 2;
+/** The first law whose marks move that way. */
+export const MARK_MOTION_LAW = 2;
 
 const CACHE_MAX = 20000;
 const cache = new Map();

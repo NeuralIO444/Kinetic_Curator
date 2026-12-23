@@ -118,6 +118,17 @@ export function castZonesKey(zones) {
 }
 
 /**
+ * The size factor mark `i` gets from its depth tier. While a Look changes, the tier count travels through fractions, and
+ * dividing by (tiers - 1) just above 1 made marks over a hundred times too big for a few frames. Between two whole counts
+ * a mark goes smoothly from its size under one to its size under the other.
+ */
+export function tierDepth(i, tiers) {
+  const at = (t) => (t > 1 ? 0.6 + ((i % t) / (t - 1)) * 0.8 : 1);
+  const low = Math.floor(tiers);
+  return low === tiers ? at(low) : at(low) + (at(low + 1) - at(low)) * (tiers - low);
+}
+
+/**
  * Stage A + B — everything that does NOT depend on the scale/rotate/alpha
  * ranges: density rejection, position sampling, fBm displacement, bleed,
  * t / index / zTier / depth, and the unit attribute draws.
@@ -145,6 +156,7 @@ export function computeGeometrySoA(
     jitter,
     density,
     zTiers,
+    easedTiers = false,
     bleed,
     canvasW,
     canvasH,
@@ -380,7 +392,7 @@ export function computeGeometrySoA(
     // own position and draws (index-stable).
     if (keepOut && insideAnyZone(keepOut, px, py)) continue;
 
-    const zTier = i % tiers;
+    const zTier = i % (easedTiers ? Math.round(tiers) : tiers);
 
     soa.x[n] = px;
     soa.y[n] = py;
@@ -390,7 +402,7 @@ export function computeGeometrySoA(
     soa.t[n] = Number.isNaN(pt) ? (tDenom ? i / tDenom : 0.5) : pt;
     soa.index[n] = i;
     soa.zTier[n] = zTier;
-    soa.depth[n] = tiers > 1 ? 0.6 + (zTier / (tiers - 1)) * 0.8 : 1.0;
+    soa.depth[n] = easedTiers ? tierDepth(i, tiers) : tiers > 1 ? 0.6 + (zTier / (tiers - 1)) * 0.8 : 1.0;
     soa.uScale[n] = hashU01(seed, CH.attr, i * 3, seedOffsets);
     soa.uScaleY[n] = hashU01(seed, CH.attr, Y_SCALE_INDEX_BASE + i, seedOffsets);
     // Brush stamps aim along their trail tangent: the sampler returns the
@@ -502,6 +514,7 @@ export function geometrySignature(p) {
     p.jitter,
     p.density,
     p.zTiers,
+    p.easedTiers === true,
     p.bleed,
     p.canvasW,
     p.canvasH,
