@@ -26,3 +26,6 @@ Still to come in step 5: the split of spiral and hatch.
 
 **Replays.** GROW, WAVE and COUNT read the bar the take was recorded on (`playback.mjs` hands over the recorded clock), not the
 running stage's. Recorded a take in the built app, waited, played it back: the same number, roll and wave on every frame.
+
+## Name on the panel
+- The dial reads NUMBERS. COUNT is already the dial for how many marks the layout deals, and two dials with one name would be hard to tell apart.
