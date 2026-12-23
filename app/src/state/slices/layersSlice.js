@@ -60,8 +60,13 @@ export const isPatternLayer = (layer) => !!layer && layer.type === 'pattern';
 /** A KC track: the only layer type that owns the BUILD sliders, the seed and a snapshot. */
 export const isKcLayer = (layer) => !!layer && !isAdjustmentLayer(layer) && !isPatternLayer(layer);
 
+let layerIds = 0;
+/** The counter keeps two layers of one session apart, also in the same millisecond; the random part, those of two sessions. */
 function makeLayerId() {
-  return `layer-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4).toString(36)}`;
+  const chance = Math.floor(Math.random() * 1e4)
+    .toString(36)
+    .padStart(3, '0');
+  return `layer-${Date.now().toString(36)}-${(layerIds++).toString(36)}${chance}`;
 }
 
 function freshSnapshot(seed, seedOffsets) {
