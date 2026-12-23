@@ -10,6 +10,7 @@ checked: 2026-11-19
 > **Status: UNSIGNED** — drafted 2026-11-19 for the Persona Archive (#2384). This brief is a draft until Matt signs it; it is not signed copy.
 
 ## The brief
+tags: keep, beat
 
 - **Objective:** hold the frame at the tempo the artist set — when the machine cannot afford what
   is asked, give up the cheapest thing first and restore it the moment it can be afforded.

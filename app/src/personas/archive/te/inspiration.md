@@ -8,6 +8,7 @@ checked: 2026-11-19
 # TE — inspiration
 
 ## Works and methods, in our own words
+tags: layout, quiet
 
 - **The chosen limit:** the Governor's character file names the TE idea — a limit you choose, the
   way the budget switch lets the artist tell the machine how hard to hold the line. TE is that

@@ -8,6 +8,7 @@ checked: 2026-11-19
 # Ernst Haeckel — inspiration
 
 ## The method, in our own words
+tags: layout, marks, quiet
 
 The voice's whole method is its distillation, stated in the record as: "Perfect symmetry as organizing law; dense fine detail on a stripped void ground; only slow ornamental breathing." The
 record's taste weights are the same sentence as numbers — the features it leans toward and the
