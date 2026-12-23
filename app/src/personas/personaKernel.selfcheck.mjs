@@ -2,7 +2,7 @@
 //
 // Pins the slice's contract (docs/design/persona-kernel-spec.md §2, §5):
 //   A  the registry: every record validates against the schema (drift is a failure, not a warning), the cast
-//      is exactly the 18 records in cast order, records are deep-frozen, and the validator itself bites
+//      is exactly the 19 records in cast order, records are deep-frozen, and the validator itself bites
 //   B  the tastes: curator/personaTastes.js is a pure reader — every PERSONA_TASTES row is its record's
 //      identity/taste slots projected back, weight keys stay inside the 19 features, Canon style ids resolve
 //   C  the doctrines: curator/doctrines.mjs projects CARSON, ASHWORTH and (P5, #2385) GREIMAN as HYBRID
@@ -36,7 +36,7 @@ ok('A1 no drift: every record validates against kc-persona/1', () => {
   for (const r of PERSONAS) assert.equal(r.schema, PERSONA_SCHEMA);
 });
 
-ok('A2 the cast is exactly the 18 records, in cast order', () => {
+ok('A2 the cast is exactly the 19 records, in cast order', () => {
   assert.deepStrictEqual(personaIds(), [
     'lois',
     'davis',
@@ -56,14 +56,16 @@ ok('A2 the cast is exactly the 18 records, in cast order', () => {
     'stock',
     'anadol',
     'menkman',
+    'escher',
   ]);
   assert.equal(getPersona('nope'), null);
 });
 
-ok('A3 kinds: directors, listener, governor, three doctrines, TE a voice, TASTE the judge', () => {
+ok('A3 kinds: three directors, listener, governor, three doctrines, TE a voice, TASTE the judge', () => {
   const kind = (id) => getPersona(id).kind;
   assert.equal(kind('lois'), 'director');
   assert.equal(kind('davis'), 'director');
+  assert.equal(kind('escher'), 'director');
   assert.equal(kind('queen'), 'listener');
   assert.equal(kind('governor'), 'governor');
   for (const id of ['carson', 'greiman', 'ashworth']) assert.equal(kind(id), 'doctrine');
@@ -86,6 +88,7 @@ ok('A4 records are deep-frozen, callsigns follow the surface law (QUEEN and GOVE
   assert.equal(getPersona('carson').identity.callsign, 'BLAST');
   assert.equal(getPersona('greiman').identity.callsign, 'HYBRID');
   assert.equal(getPersona('ashworth').identity.callsign, 'SWISS GRIT');
+  assert.equal(getPersona('escher').identity.callsign, 'INTERLOCK');
 });
 
 ok('A5 the validator bites: bad kind, unknown slot, wild weight, missing identity all fail', () => {
@@ -131,6 +134,8 @@ ok('B2 every weight key is one of the 19 features; every Canon style id resolves
   }
   assert.equal(getPersona('haeckel').taste.canonStyle, 'engraved');
   assert.equal(getPersona('carson').taste, undefined);
+  // a taste would put him in the voices a stage is scored against; he gets one with his measures (#3023)
+  assert.equal(getPersona('escher').taste, undefined);
 });
 
 // ── C · the doctrines ────────────────────────────────────────────────────
@@ -179,7 +184,7 @@ const docDates = (text) => {
 };
 
 ok('D1 docs/characters/*.md names and dates match the records', () => {
-  for (const id of ['lois', 'davis', 'queen', 'governor']) {
+  for (const id of ['lois', 'davis', 'queen', 'governor', 'escher']) {
     const text = readFileSync(new URL(`../../../docs/characters/${id}.md`, import.meta.url), 'utf8');
     const r = getPersona(id);
     assert.ok(text.includes(r.identity.name), `${id}.md names ${r.identity.name}`);
