@@ -35,7 +35,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEV_TABS } from '../panels/devTabs.mjs';
-import { DEV_MODE_KEY, devModeOn, onDevModeChange, setDevMode } from './devMode.mjs';
+import { DEV_MODE_KEY, devLink, devModeOn, onDevModeChange, setDevMode } from './devMode.mjs';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const registrySrc = readFileSync(join(APP, 'src/composition/PanelRegistry.js'), 'utf8');
@@ -123,6 +123,22 @@ assert.ok(
   shellSrc.includes('onDevModeChange') && shellSrc.includes('useSyncExternalStore'),
   'the Shell must subscribe to Dev mode flips so the tab strip updates without a reload',
 );
+
+// E. the address: a tablet gets Dev mode from a link, without the Settings button.
+assert.equal(devLink(''), null, 'no address switch leaves the preference alone');
+assert.equal(devLink('?boot=factory&dev='), null, 'an empty switch says nothing');
+assert.deepEqual(devLink('?dev=1'), { on: true, tab: null }, '?dev=1 turns Dev mode on and opens no panel');
+assert.deepEqual(devLink('?dev=0'), { on: false, tab: null }, '?dev=0 turns it off');
+assert.equal(devLink('?dev=startup').tab, 'xray', '?dev=startup opens the tab that shows the launch times');
+assert.ok(
+  DEV_TABS.some((t) => t.id === devLink('?dev=startup').tab),
+  'the startup link names a tab that exists',
+);
+assert.equal(devLink('?dev=taste').tab, 'taste', '?dev=<tab> opens that tab');
+globalThis.location = { search: '?dev=1' };
+assert.equal((await import('./devMode.mjs?linked')).devModeOn(), true, 'the address is read before the first render');
+delete globalThis.location;
+assert.ok(shellSrc.includes('requestDevPanel(tab)'), 'the Shell opens the tab the address names');
 
 console.log(
   `[selfcheck] dev panel OK — one DEV registry entry (runtime gate #2077: dev build or Dev mode on); ${DEV_TABS.length} lazy tabs; Dev mode defaults off and notifies; no stale dev ids`,
