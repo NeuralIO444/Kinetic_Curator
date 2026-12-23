@@ -19,6 +19,7 @@
 // array). Anchored drivers: at beat time where every node's driver time is 0 the pose is the rest pose.
 import { evaluateGait, gaitBeatTime, GAIT_DEFAULT_BPM } from './gait.js';
 import { evaluateKineme } from './kineme.js';
+import { composeJoint, POSE_IDENTITY } from './motionCore/index.js'; // #2825: one rule for a pose and for a child on its parent
 import { gaitsOfStamp } from './gaitAssign.js';
 import { gaitFeel } from './feel.mjs'; // #2827: the 12 principles on the gait
 import { CANON_GAITS } from '../data/canon/gaits.js';
@@ -53,6 +54,39 @@ function treeOfPieces(pieces) {
 }
 
 /**
+ * One node's own motion under a gait (a Motion Core pose, #2825): the amounts its role gives it, at its beat time, through
+ * the registered drivers. at: { x, y, slot } its centre and phase slot; o: { seed, bpm, canvasW, canvasH }.
+ * @param {Array<[string, number]>} drivers  [driver id, amount]
+ */
+export function gaitNodePose(drivers, beat, at, o) {
+  const amounts = {};
+  let any = false;
+  for (const [id, amount] of drivers) {
+    const key = AMOUNT_KEY[id];
+    if (key && amount > 0) {
+      amounts[key] = amount;
+      any = true;
+    }
+  }
+  if (!any) return POSE_IDENTITY;
+  const secPerBeat = 60 / (o.bpm > 0 ? o.bpm : 120);
+  const d = evaluateKineme(
+    { n: 1, index: Int32Array.of(at.slot), x: Float64Array.of(at.x), y: Float64Array.of(at.y) },
+    {
+      seed: o.seed | 0,
+      driverSec: beat * secPerBeat,
+      boilStep: 0,
+      amounts,
+      canvasW: o.canvasW,
+      canvasH: o.canvasH,
+      anchored: true,
+    },
+  );
+  const s = 1 + d.dScale[0];
+  return { dx: d.dx[0], dy: d.dy[0], dRot: 0, sx: s, sy: s, dAlpha: 0 };
+}
+
+/**
  * Pose one construct's piece marks by a gait. Returns NEW marks, or the same `marks` when the gait moves nothing here.
  * @param marks    [{ assetId, x, y, rotation, scale }] — pieceMark of each piece, in piece order
  * @param pieces   expandConstructPieces(...).pieces (ids, parents, depths)
@@ -66,60 +100,18 @@ export function poseConstruct(marks, pieces, gait, o) {
   const tree = treeOfPieces(pieces);
   const ev = evaluateGait({ n }, gait, tree, o.beatTime, o.wearerSeed >>> 0);
   if (!ev || !ev.active) return marks;
-  const secPerBeat = 60 / (o.bpm > 0 ? o.bpm : 120);
   const base = ((o.slot | 0) % 1024) * SLOTS_PER_WEARER;
-  // the composed map of each node: p → s·p + t
-  const S = new Float64Array(n);
-  const TX = new Float64Array(n);
-  const TY = new Float64Array(n);
+  const ids = Object.keys(ev.amounts);
+  const maps = new Array(n); // the composed map of each node: p → s·p + t
   const out = new Array(n);
   for (let k = 0; k < n; k++) {
-    const amounts = {};
-    let any = false;
-    for (const [id, arr] of Object.entries(ev.amounts)) {
-      const key = AMOUNT_KEY[id];
-      if (key && arr[k] > 0) {
-        amounts[key] = arr[k];
-        any = true;
-      }
-    }
-    let ds = 0;
-    let dx = 0;
-    let dy = 0;
-    if (any) {
-      const d = evaluateKineme(
-        { n: 1, index: Int32Array.of(base + k), x: Float64Array.of(marks[k].x), y: Float64Array.of(marks[k].y) },
-        {
-          seed: o.seed | 0,
-          driverSec: ev.beat[k] * secPerBeat,
-          boilStep: 0,
-          amounts,
-          canvasW: o.canvasW,
-          canvasH: o.canvasH,
-          anchored: true,
-        },
-      );
-      ds = d.dScale[0];
-      dx = d.dx[0];
-      dy = d.dy[0];
-    }
-    // local(k): p → (1 + ds)(p − c) + c + d, about the piece's own centre c
-    const cx = marks[k].x;
-    const cy = marks[k].y;
-    const ls = 1 + ds;
-    const ltx = cx - ls * cx + dx;
-    const lty = cy - ls * cy + dy;
+    const { x: cx, y: cy } = marks[k];
+    const own = ids.map((id) => [id, ev.amounts[id][k]]);
+    const p = gaitNodePose(own, ev.beat[k], { x: cx, y: cy, slot: base + k }, o);
     const par = tree.nodes[k].parent;
-    if (par >= 0 && par < k) {
-      S[k] = S[par] * ls;
-      TX[k] = S[par] * ltx + TX[par];
-      TY[k] = S[par] * lty + TY[par];
-    } else {
-      S[k] = ls;
-      TX[k] = ltx;
-      TY[k] = lty;
-    }
-    out[k] = { ...marks[k], x: S[k] * cx + TX[k], y: S[k] * cy + TY[k], scale: marks[k].scale * S[k] };
+    const m = composeJoint(par >= 0 && par < k ? maps[par] : null, { cx, cy, s: p.sx, dx: p.dx, dy: p.dy });
+    maps[k] = m;
+    out[k] = { ...marks[k], x: m.s * cx + m.tx, y: m.s * cy + m.ty, scale: marks[k].scale * m.s };
   }
   return o.feel > 0 ? wearFeel(out, tree, gait, o) : out;
 }

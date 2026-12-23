@@ -5,7 +5,7 @@
 // kind must carry the whole chain: a CPU pose in engine/motionCore/kinemeSources.js, a branch in the shader
 // (gl/shaders.mjs QUAD_VS `kind == N`), and a parity case on the real renderer (gl/kinemeParity.selfcheck.mjs). A new
 // kind or a new library entry that skips any link fails here, by name. CPU drivers joined with #2823 and the
-// transports with #2824; gaits and the contract's slots join as they migrate (#2825, #2826).
+// transports with #2824, the Canon gaits with #2825; the contract's slots join with #2826.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { KINEMES, KINEME_STACKS, KINEME_PHRASES, KINEME_KINDS } from '../../data/kinemes.js';
@@ -13,6 +13,10 @@ import { composeChannels, composeJoint, composePose, listMotionSources, POSE_IDE
 import { KINEME_DRIVERS, applyKinemeDrivers, applyRhythm, evaluateKineme, evaluateRhythm } from '../kineme.js';
 import { applyTransport, createTravelStore, pathAnchor, PATH_FAMILIES, TRANSPORT_MODES, TRAVEL_STEP_SEC } from '../kineme.js';
 import { TRANSPORT_SOURCE_IDS } from './transportSources.js';
+import { evaluateGait } from '../gait.js';
+import { poseConstruct } from '../gaitStage.js';
+import { CANON_GAITS, CANON_GAIT_KINDS } from '../../data/canon/gaits.js';
+import { gaitStageSourceId } from './gaitSources.js';
 import { driverSourceId, POSE_DRIVERS } from './driverSources.js';
 import { kinemePose, kinemeSourceId, phraseSourceId } from './kinemeSources.js';
 import { QUAD_VS } from '../../gl/shaders.mjs';
@@ -221,6 +225,62 @@ ok('the path source is the anchor under the leash the stage puts on it', () => {
   const a = pathAnchor(home, 2, { family: 'lissajous', seed: 9, index: 0, canvasW: 1600, canvasH: 900, radius: 20, speed: 1 });
   const p = registered.get('transport:path-lissajous').evaluate({ key: 'k', seedOffset: 0, ...home }, 2, { seed: 9, canvasW: 1600, canvasH: 900, ...TRAVEL, radius: 20, leash: 1e6 });
   assert.ok(Object.is(p.dx, a.x - home.x) && Object.is(p.dy, a.y - home.y));
+});
+
+// ── #2825: the gaits on the live stage ──────────────────────────────────────────────────────────────────────────────
+/** poseConstruct's body as it stood before #2825, kept as the reference. */
+function oldPose(marks, nodes, maxDepth, gait, o) {
+  const KEY = { breath: 'breath', drift: 'drift', pulse: 'pulse', 'brush-wobble': 'brushWobble', 'palette-breath': 'paletteBreath' };
+  const n = marks.length;
+  const ev = evaluateGait({ n }, gait, { nodes, maxDepth }, o.beatTime, o.wearerSeed >>> 0);
+  if (!ev || !ev.active) return marks;
+  const [S, TX, TY] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+  return marks.map((m, k) => {
+    const amounts = {};
+    for (const [id, arr] of Object.entries(ev.amounts)) if (arr[k] > 0) amounts[KEY[id]] = arr[k];
+    const d = evaluateKineme(
+      { n: 1, index: Int32Array.of(((o.slot | 0) % 1024) * 64 + k), x: Float64Array.of(m.x), y: Float64Array.of(m.y) },
+      { seed: o.seed | 0, driverSec: ev.beat[k] * (60 / o.bpm), boilStep: 0, amounts, canvasW: o.canvasW, canvasH: o.canvasH, anchored: true },
+    );
+    const ls = 1 + d.dScale[0];
+    const ltx = m.x - ls * m.x + d.dx[0];
+    const lty = m.y - ls * m.y + d.dy[0];
+    const par = nodes[k].parent;
+    if (par >= 0) {
+      S[k] = S[par] * ls;
+      TX[k] = S[par] * ltx + TX[par];
+      TY[k] = S[par] * lty + TY[par];
+    } else [S[k], TX[k], TY[k]] = [ls, ltx, lty];
+    return { ...m, x: S[k] * m.x + TX[k], y: S[k] * m.y + TY[k], scale: m.scale * S[k] };
+  });
+}
+const PARENTS = [-1, 0, 0, 1, 1, 3, 2];
+const DEPTHS = [0, 1, 1, 2, 2, 3, 2];
+ok('a construct wears its gait exactly as it did before #2825, for every Canon gait', () => {
+  const pieces = PARENTS.map((p, k) => ({ id: `p${k}`, parent: p < 0 ? null : `p${p}`, depth: DEPTHS[k] }));
+  const nodes = PARENTS.map((p, k) => ({ id: k, parent: p, depth: DEPTHS[k] }));
+  const marks = PARENTS.map((_, k) => ({ assetId: `a${k}`, x: 400 + k * 31.7, y: 300 - k * 12.9, rotation: k * 11, scale: 0.4 + k * 0.13 }));
+  let moved = 0;
+  for (const [style, kinds] of Object.entries(CANON_GAITS)) {
+    for (const kind of CANON_GAIT_KINDS) {
+      for (const beatTime of [0, 1.3, 17.77]) {
+        const o = { beatTime, bpm: 120, wearerSeed: 4242, seed: 9, slot: 5, canvasW: 1600, canvasH: 900 };
+        const now = poseConstruct(marks, pieces, kinds[kind], o);
+        assert.deepStrictEqual(now, oldPose(marks, nodes, 3, kinds[kind], o), `${style}-${kind} at ${beatTime}`);
+        if (now !== marks) moved++;
+      }
+    }
+  }
+  assert.ok(moved > 50, `${moved} poses moved`);
+});
+ok('every Canon gait is a registered source, on the bar clock', () => {
+  for (const style of Object.keys(CANON_GAITS))
+    for (const kind of CANON_GAIT_KINDS) {
+      const src = registered.get(gaitStageSourceId(style, kind));
+      assert.ok(src && src.family === 'gait' && src.timeBase === 'bars', `${style}-${kind}`);
+    }
+  const p = registered.get(gaitStageSourceId('organic', 'performing')).evaluate({ key: 'k', seedOffset: 3, phase01: 0.2 }, 1.1, {});
+  assert.ok(p.dx !== 0 || p.sx !== 1, 'it moves');
 });
 
 console.log(`moverLaw.selfcheck: ok (${n} checks)`);
