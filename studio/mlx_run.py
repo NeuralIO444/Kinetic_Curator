@@ -67,13 +67,26 @@ def pngs(d):
     return sorted(Path(d).glob("*.png")) if Path(d).is_dir() else []
 
 
+def base_project(path, out):
+    """studio.py renders projects; the app saves one EXPORT file (#1216). Hand it the project inside, written to `out`."""
+    doc = json.loads(path.read_text())
+    if not isinstance(doc, dict) or doc.get("kind") != "kc-bundle":
+        return path
+    out.write_text(json.dumps(doc["parts"]["project"]))
+    return out
+
+
 def phase1(p, args):
     pool = Path(args.pool)
     base = Path(args.base)
+    if not base.exists() and args.hits and Path(args.hits).exists():
+        base = Path(args.hits)  # one EXPORT file carries the starting project too
+    if base.exists():
+        base = base_project(base, ROOT / "export.base.project.json")
     if not base.exists():
         p.need_human(
-            f"Phase 1 needs a starting project: in the app, Pipeline \u2192 \u2193 PROJECT, "
-            f"save it as {args.base} in the repo root, then re-run.")
+            f"Phase 1 needs a starting project: in the app, PIPELINE \u2192 \u2193 EXPORT, "
+            f"then re-run with --base <that file>.")
         if not p.dry_run:
             return
         print("   (dry-run: continuing to show the remaining steps)")
@@ -282,7 +295,7 @@ def main():
     ap.add_argument("--ledgers", default=None,
                     help="phase 1: dir with keeps.jsonl/passes.jsonl from the app (Pipeline -> LEDGERS, #1173)")
     ap.add_argument("--recipes", default="pool-recipes", help="phase 2 recipe dir")
-    ap.add_argument("--base", default="base.project.json", help="starting project JSON (app -> Pipeline -> PROJECT)")
+    ap.add_argument("--base", default="base.project.json", help="starting project: the app's EXPORT file, or a bare project JSON")
     ap.add_argument("--force", action="store_true", help="redo steps whose outputs exist")
     ap.add_argument("--synthetic", action="store_true",
                         help="phase 1 plumbing test: 20 seeded-random likes/passes (MEANINGLESS taste)")

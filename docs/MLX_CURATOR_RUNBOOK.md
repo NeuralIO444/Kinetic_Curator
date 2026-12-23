@@ -84,6 +84,9 @@ Either way, write both numbers down — they're the baseline for future phases.
 
 ## 2. The full Phase 1 loop
 
+`base.project.json` below is the project inside the app's PIPELINE → ↓ EXPORT file (`parts.project`). `studio/mlx_run.py --phase 1
+--hits export.json` takes it out for you.
+
 **a) Render a pool** (200 is a good first size; more is better for training):
 
 ```bash
