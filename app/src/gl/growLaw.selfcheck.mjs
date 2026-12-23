@@ -219,11 +219,11 @@ ok('a listed mark packs its words in the engraving block; without the frame bloc
     'engraving wins',
   );
 });
-ok('a squiggle holds one drawing and waves; under a world that boils its lines it keeps stepping', () => {
+ok('a squiggle holds one drawing and waves, also under a world that boils its lines', () => {
   const u = (f, t) => packInstanceData([inst('line_squiggle_01')], cells, 1, frame({ ...f, motionTime: t }))[6];
   assert.equal(new Set([0, 0.5, 1, 1.5, 2].map((t) => u({ grow }, t))).size, 1);
   assert.ok(new Set([0, 0.5, 1, 1.5, 2].map((t) => u({}, t))).size > 1, 'older takes step as they did');
-  assert.ok(new Set([0, 0.5, 1, 1.5, 2].map((t) => u({ grow, boilFps: 8 }, t))).size > 1);
+  assert.equal(new Set([0, 0.5, 1, 1.5, 2].map((t) => u({ grow, boilFps: 8 }, t))).size, 1);
 });
 ok('a piece of a cut-up mark reads its own part of the map and does not wave', () => {
   const w = growWords(inst('flora_vine_01'), 0.3, grow, growCell('flora_vine_01'), {

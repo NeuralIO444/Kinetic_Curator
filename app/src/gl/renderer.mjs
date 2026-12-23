@@ -1089,10 +1089,10 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
     // clock (every pre-#1431 caller) never consult the table, so their
     // packed output is byte-identical to before. Non-strip assets fall
     // through untouched.
-    // GROW and WAVE (gl/growLaw.mjs): a mark that draws itself holds its first cell and waves in the shader, unless a world
-    // is boiling its lines (choppy on purpose).
+    // GROW and WAVE (gl/growLaw.mjs): a mark that draws itself holds its first cell and waves in the shader. That goes for
+    // the squiggle a world boils too: its first frame is half as long as the others, so the boil made it jump in length.
     const own =
-      cellFrame && cellFrame.grow && !it.engrave && !(cellFrame.boilFps && stripFramesFor(it.asset))
+      cellFrame && cellFrame.grow && !it.engrave
         ? growWords(it, markSeed(it), cellFrame.grow, cellFrame.growCell(it.asset), it._cell?.geo)
         : null;
     const stripK = cellFrame && stripFramesFor(it.asset) ? getCellKineme(ASSET_CELL_KINEME[it.asset]) : null;
@@ -1104,7 +1104,7 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
       // byte-identical to before.
       const idx =
         stripK.id === 'line-boil' && cellFrame.boilFps
-          ? cellFrame.shed
+          ? cellFrame.shed || own
             ? 0
             : boilStep(cellFrame.motionTime, cellFrame.boilFps) % stripK.cells
           : cellIndexAt(cellFrame.motionTime, {
