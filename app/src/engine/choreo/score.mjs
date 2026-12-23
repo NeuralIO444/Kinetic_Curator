@@ -1,0 +1,127 @@
+// choreo/score.mjs — how anyone talks to CHOREO (#3060): the dials, the personas, sound, MIDI, the agent API. Pure.
+//
+//   askLevel(layer, amount)         how much of a layer plays: 1 as made, 0 none, 2 twice ("sway more"); 'all' is the master over them
+//   askMove(id, { beats, … })       one move over so many beats, from the next beat ("lean left over two bars")
+//   askCalm(beats)                  the breeze and the beat step back to a slow breath, then return
+//
+// An ask touches no mark. The live loop turns the asks into one recorded input per frame, so a take replays them:
+//
+//   input.choreo = { levels?: { breeze: 1.4 }, moves?: [{ id, at, beats, strength, dir }] }     (at = motion beats)
+//
+// With nothing asked the frame carries no key, exactly the older input shape. A level is never set at once: it eases
+// there over LEVEL_EASE_BEATS, whoever asked.
+import { CHOREO_LAYERS } from './index.mjs';
+import { getMove } from './moves.mjs';
+
+export const LEVEL_MAX = 2;
+export const LEVEL_EASE_BEATS = 4;
+export const CALM_LEVEL = 0.25;
+export const MOVE_BEATS = Object.freeze([1, 64]);
+export const MOVE_STRENGTH_MAX = 1.5;
+/** Moves at once: a fifth ask waits for nobody and is refused, so a runaway caller cannot pile them up. */
+export const MOVES_MAX = 4;
+/** What a level may turn: the master, then each layer. The hand is the artist's own and has no level. */
+export const LEVEL_LAYERS = Object.freeze(['all', ...CHOREO_LAYERS.filter((l) => l !== 'hand')]);
+
+const NO_INPUT = Object.freeze({});
+const fin = (v) => typeof v === 'number' && Number.isFinite(v);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (x) => {
+  const t = clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+export function createChoreoScore() {
+  const chosen = new Map(); // layer → the level asked for
+  const rides = new Map(); // layer → { from, to, at } in motion beats
+  let asked = []; // moves waiting for the next frame
+  let calmAsk = 0;
+  let calmUntil = null;
+  let playing = [];
+  let last = null;
+
+  const levelAt = (r, t) => r.from + (r.to - r.from) * smooth((t - r.at) / LEVEL_EASE_BEATS);
+  const wanted = (layer, t) => {
+    const own = chosen.get(layer) ?? 1;
+    return calmUntil !== null && t < calmUntil && (layer === 'breeze' || layer === 'beat')
+      ? Math.min(own, CALM_LEVEL)
+      : own;
+  };
+
+  return {
+    /** @returns the level that was taken */
+    askLevel(layer, amount) {
+      if (!LEVEL_LAYERS.includes(layer))
+        throw new RangeError(`[choreo] no level for "${String(layer)}" (${LEVEL_LAYERS.join(' | ')})`);
+      const v = Number(amount);
+      if (!Number.isFinite(v)) throw new TypeError('[choreo] a level is a number, 0 to 2');
+      chosen.set(layer, clamp(v, 0, LEVEL_MAX));
+      return chosen.get(layer);
+    },
+    /** @returns true when the move will play */
+    askMove(id, { beats = 8, strength = 1, dir = 0 } = {}) {
+      if (!getMove(id)) throw new RangeError(`[choreo] no move called "${String(id)}"`);
+      if (![beats, strength, dir].every((v) => fin(Number(v))))
+        throw new TypeError('[choreo] beats, strength and dir are numbers');
+      if (asked.length + playing.length >= MOVES_MAX) return false;
+      asked.push({
+        id,
+        beats: clamp(Number(beats), ...MOVE_BEATS),
+        strength: clamp(Number(strength), 0, MOVE_STRENGTH_MAX),
+        dir: ((Number(dir) % 360) + 360) % 360,
+      });
+      return true;
+    },
+    askCalm(beats = 16) {
+      const v = Number(beats);
+      if (!Number.isFinite(v)) throw new TypeError('[choreo] calm takes a number of beats');
+      calmAsk = clamp(v, ...MOVE_BEATS);
+    },
+    levels: () => Object.fromEntries(LEVEL_LAYERS.map((l) => [l, chosen.get(l) ?? 1])),
+    moves: () => [...playing, ...asked].map((m) => m.id),
+    /** Back to CHOREO as made. */
+    reset() {
+      chosen.clear();
+      asked = [];
+      calmAsk = 0;
+      calmUntil = null;
+    },
+    /** One frame: what the resolver's input gains. `beats` is the frame clock's motionBeats (null = no v1 clock). */
+    input(beats) {
+      if (!fin(beats)) return NO_INPUT;
+      if (last !== null && beats < last - 1) {
+        // the clock started over: what was playing means nothing there, and the levels stand where they were going
+        playing = [];
+        calmUntil = null;
+        for (const r of rides.values()) r.from = r.to;
+      }
+      last = beats;
+      if (calmAsk) calmUntil = beats + calmAsk;
+      calmAsk = 0;
+      if (calmUntil !== null && beats >= calmUntil) calmUntil = null;
+      playing = playing.filter((m) => beats < m.at + m.beats);
+      for (const m of asked) playing.push(Object.freeze({ id: m.id, at: Math.ceil(beats), ...m }));
+      asked = [];
+      let levels = null;
+      for (const layer of LEVEL_LAYERS) {
+        const to = wanted(layer, beats);
+        const r = rides.get(layer) ?? { from: 1, to: 1, at: beats };
+        if (r.to !== to) rides.set(layer, { from: levelAt(r, beats), to, at: beats });
+        const now = levelAt(rides.get(layer) ?? r, beats);
+        if (now !== 1) (levels ??= {})[layer] = now;
+      }
+      if (!levels && !playing.length) return NO_INPUT;
+      return { choreo: { ...(levels ? { levels } : {}), ...(playing.length ? { moves: [...playing] } : {}) } };
+    },
+  };
+}
+
+const live = createChoreoScore(); // one stage, one score
+export const askLevel = live.askLevel;
+export const askMove = live.askMove;
+export const askCalm = live.askCalm;
+export const choreoLevels = live.levels;
+export const choreoMoves = live.moves;
+export const resetChoreo = live.reset;
+/** The live loop's call: {} unless something was asked. */
+export const choreoInput = live.input;

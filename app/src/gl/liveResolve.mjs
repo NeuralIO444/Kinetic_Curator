@@ -195,7 +195,7 @@ import { SHED_GARDEN_LAW, WATER_GARDEN_LAW, WEAVE_GARDEN_LAW } from '../engine/g
 import { createWeave, weaveOrder } from '../engine/weave.mjs'; // WEAVE (#2903)
 import { createGardenTrailStage, tagGardenMotion } from '../engine/gardenTrails.mjs'; // GARDEN GD6 (#2842): trails + bloom tags
 import { holdFitItems } from '../engine/interlock.mjs'; // FIT (#3023)
-import { applyGarden } from '../engine/gardenOscillate.mjs'; // GARDEN GD1 (#2837): oscillators on stage
+import { moveStage } from '../engine/choreo/stage.mjs'; // CHOREO (#3060): every plug-in motion, in one sum
 import { createGardenTapper, TAP_GARDEN_LAW } from '../engine/gardenTap.mjs'; // GARDEN GD4 (#2840): the QUEEN's taps
 import {
   gardenCouplingFrame,
@@ -2210,9 +2210,10 @@ export function createLiveResolver({
           taps: gardenTaps, // GARDEN GD4 (#2840)
           couplings: gardenCouplings, // GARDEN GD5 (#2841)
           layerKey: layer.id,
+          choreo: input.frameClock.loop ? { levels: input.choreo?.levels } : input.choreo, // #3060: what was asked for (choreo/score.mjs); a loop has no moves, or it would not close
         };
         const gardenPlaced = items;
-        const gardenPosed = applyGarden(gardenPlaced, gardenOpts);
+        const gardenPosed = moveStage(gardenPlaced, gardenOpts);
         // #3023: where FIT has brought marks together, the garden moves them less, or they would part again
         const gardenHeld = holdFitItems(gardenPlaced, gardenPosed, cacheFor(layer.id).fitted);
         if (gardenPosed !== gardenPlaced) gardenMoved = true; // GARDEN GD8
