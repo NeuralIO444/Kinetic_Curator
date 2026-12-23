@@ -134,9 +134,9 @@ ok('B the dial goes from the layout as it was to the fit, and back');
   );
   // a crowded stage gets fewer rounds, and the same ones every time
   const crowd = asSoa(build('random', { count: 600, scale: [2, 3] }));
-  const fit = solveFit({ ...crowd, h: H });
-  assert.ok(fit.dx.every(Number.isFinite) && fit.size.every((v) => v >= 0.78 - 1e-6));
-  assert.deepEqual(solveFit({ ...crowd, h: H }), fit);
+  const packed = solveFit({ ...crowd, h: H });
+  assert.ok(packed.dx.every(Number.isFinite) && packed.size.every((v) => v >= 0.78 - 1e-6));
+  assert.deepEqual(solveFit({ ...crowd, h: H }), packed);
 }
 ok('C a pinned mark stays as it is');
 
