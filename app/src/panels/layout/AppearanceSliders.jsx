@@ -10,6 +10,9 @@ import { ModeRow } from '../build/te/ModeRow.jsx';
 import { stopsFor } from '../build/te/modeStops.mjs';
 import { SliderEditor } from '../build/te/editors.jsx';
 
+/** COUNT's four positions (gl/countLaw.mjs countBeats). */
+const countWord = (v) => (v > 0 ? (v < 0.75 ? '2 bars' : v < 1.5 ? 'bar' : 'beat') : 'off');
+
 export function AppearanceSliders({ layoutParams, lockedParams }) {
   // #2092: `how.reset` (the double-tap reset) rides along so the Trio can read it as the hand-back.
   const set = (key, value, how) => emit(Events.LAYOUT_PARAM, { key, value, ...(how?.reset ? { reset: true } : {}) });
@@ -126,6 +129,24 @@ export function AppearanceSliders({ layoutParams, lockedParams }) {
           />,
           {
             hint: 'The slow wave squiggles and stems carry. 100% is gentle, zero is still.',
+          },
+        )}
+        {btn(
+          'NUMBERS',
+          countWord(layoutParams.markCount ?? 1),
+          'markCount',
+          <SliderEditor
+            ariaLabel="Numbers"
+            value={layoutParams.markCount ?? 1}
+            min={0}
+            max={2}
+            step={0.5}
+            format={countWord}
+            defaultValue={1}
+            onChange={(v) => set('markCount', v)}
+          />,
+          {
+            hint: 'The numbers and letters inside stamps count along with the music: off, every two bars, every bar or every beat.',
           },
         )}
         {btn(

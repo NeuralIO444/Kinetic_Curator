@@ -9,9 +9,10 @@
  * The law live play and stills draw under. Law 2 (Matt, 2026-12-22) adds how a mark moves: BREATH grows it the same both
  * ways and PULSE stretches it tall, then squashes and settles (engine/kineme.js), and a mark on its way to a new layout
  * travels a gentle arc (engine/kernel/itemMorph.mjs). Law 3 (Matt, 2026-12-23): line marks draw themselves and carry a slow
- * wave (gl/growLaw.mjs). Law 4 (2026-12-23): the other families do too (data/growMarks.mjs).
+ * wave (gl/growLaw.mjs). Law 4 (2026-12-23): the other families do too (data/growMarks.mjs). Law 5 (2026-12-23): the
+ * stamps count bars (gl/countLaw.mjs).
  */
-export const LIVE_MARK_LAW = 4;
+export const LIVE_MARK_LAW = 5;
 /** The first law whose marks move that way. */
 export const MARK_MOTION_LAW = 2;
 

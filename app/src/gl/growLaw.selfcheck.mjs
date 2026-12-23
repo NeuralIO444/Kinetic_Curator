@@ -336,6 +336,17 @@ ok('the maps are made one per idle moment, each once, and an older take makes no
   assert.deepEqual(asked, ['rad_rings_02']);
 });
 
+ok('a symbol written in a font has lines that stand in for it, and begins under mark law 5', () => {
+  for (const id of ['stamp_glyph_01', 'stamp_glyph_02', 'stamp_arrow_01']) {
+    const { art: lines, ...rest } = GROW_MARKS[id];
+    assert.equal(growMap(art(id), rest), null, 'nothing to walk in the font');
+    assert.ok(growMap(art(id), { ...rest, art: lines }));
+    assert.ok(isGrowMark(id, 5) && !isGrowMark(id, 4));
+  }
+  const arrow = growMap(art('stamp_arrow_01'), GROW_MARKS.stamp_arrow_01);
+  assert.ok(at(arrow, 32, 57)[0] < at(arrow, 60, 48)[0], 'the shaft, then the head');
+});
+
 // ── the wiring ──────────────────────────────────────────────────────────────────────────────────────────────────────
 ok('the live law has it, the dials rest at 1 and have no default, and the loop and the resolver read them', () => {
   assert.ok(LIVE_MARK_LAW >= GROW_LAW);
@@ -349,6 +360,11 @@ ok('the live law has it, the dials rest at 1 and have no default, and the loop a
   assert.ok(src('./liveResolve.mjs').includes('growsIn(input)'));
   assert.ok(loop.includes('whole: chosen && !clockRec.loop && takeFrame() === null'), 'a RENDER MOVIE loop breathes');
   assert.ok(loop.includes('{ growSince }') && src('./playback.mjs').includes('out.growSince = rec.growSince;'));
+  assert.ok(
+    src('./playback.mjs').includes('out.markClock = rec.frameClock?.kinemeTime;'),
+    'a take plays on its own bar',
+  );
+  assert.equal(loop.split('kinemeTime: markClock,').length, 3, 'GROW and COUNT both read it');
   assert.ok(markSeed(inst('bio02')) > 0 && isGrowMark('bio02') && !isGrowMark('toString'));
   assert.equal(GROW_FAR, 100);
 });

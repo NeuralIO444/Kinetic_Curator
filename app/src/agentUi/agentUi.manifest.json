@@ -126,6 +126,7 @@
       "layoutParams.kinemePattern",
       "layoutParams.leaveFade",
       "layoutParams.lifeDrift",
+      "layoutParams.markCount",
       "layoutParams.markGrow",
       "layoutParams.markWave",
       "layoutParams.mirror",
@@ -390,6 +391,7 @@
       "build.feel",
       "build.markGrow",
       "build.markWave",
+      "build.markCount",
       "build.squash",
       "build.trails",
       "build.sun",
@@ -557,7 +559,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 117
+        "controls": 118
       },
       {
         "id": "play",
@@ -2936,6 +2938,19 @@
         "channelKind": "bus",
         "reads": [
           "layoutParams.markWave"
+        ],
+        "source": "panels/layout/AppearanceSliders.jsx"
+      },
+      {
+        "id": "build.markCount",
+        "panel": "build",
+        "label": "NUMBERS",
+        "kind": "segmented",
+        "does": "How often the numbers and letters inside stamps step: off, every two bars, every bar, every beat.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.markCount"
         ],
         "source": "panels/layout/AppearanceSliders.jsx"
       },
@@ -6943,6 +6958,19 @@
       }
     },
     {
+      "id": "build.markCount",
+      "source": "panels/layout/AppearanceSliders.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.markCount": {
+            "description": "the live value at layoutParams.markCount"
+          }
+        }
+      }
+    },
+    {
       "id": "build.squash",
       "source": "panels/layout/AppearanceSliders.jsx",
       "output": {
@@ -8708,6 +8736,9 @@
           },
           "layoutParams.lifeDrift": {
             "description": "the live value at layoutParams.lifeDrift"
+          },
+          "layoutParams.markCount": {
+            "description": "the live value at layoutParams.markCount"
           },
           "layoutParams.markGrow": {
             "description": "the live value at layoutParams.markGrow"
@@ -20918,6 +20949,87 @@
         "event": "LAYOUT_PARAM",
         "payload": {
           "key": "markWave",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "the actuation value, in the units the control's channel emits: a segment stop, or an exact value inside the range (the exact editor)",
+            "anyOf": [
+              {
+                "enum": [
+                  0,
+                  0.5,
+                  1,
+                  2
+                ]
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2
+              }
+            ]
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.markCount",
+      "panel": "build",
+      "kind": "segmented",
+      "description": "How often the numbers and letters inside stamps step: off, every two bars, every bar, every beat.",
+      "source": "panels/layout/AppearanceSliders.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "markCount",
           "value": "$value"
         }
       },

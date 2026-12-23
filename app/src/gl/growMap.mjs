@@ -139,7 +139,7 @@ export function growPieces(svg, { rows, order, flip, reach = TOUCH, bloom, sweep
 
 /** The map: Float32Array of GROW_MAP_SIZE² × 2, row by row from the top of the box. null when the markup holds no line. */
 export function growMap(svg, opts) {
-  const pieces = growPieces(svg, opts);
+  const pieces = growPieces(opts?.art ?? svg, opts);
   if (!pieces.length) return null;
   const total = Math.max(...pieces.map((p) => p.start + p.dur));
   const N = GROW_MAP_SIZE;

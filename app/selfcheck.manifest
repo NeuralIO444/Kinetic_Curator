@@ -734,6 +734,7 @@ node src/gl/stimuliTargets.selfcheck.mjs
 node src/gl/hands.selfcheck.mjs
 node src/gl/markSeed.selfcheck.mjs
 node src/gl/growLaw.selfcheck.mjs
+node src/gl/countLaw.selfcheck.mjs
 node src/gl/layerEase.selfcheck.mjs
 node src/gl/switchEase.selfcheck.mjs
 node src/gl/glowWeight.selfcheck.mjs
