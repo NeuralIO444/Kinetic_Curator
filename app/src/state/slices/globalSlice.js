@@ -497,6 +497,10 @@ export const createGlobalSlice = (set, get) => ({
   // persona plan step 6: how far LOIS has cleared the stage, 0..1. Session only, never in a document, a hit or an undo entry;
   // only curator/loisCutLive.js writes it, and a take records it per frame.
   stageClear: 0,
+  // persona plan step 7: how far every sound reaction but the lead's has fallen back, 0..1, and which part of the music
+  // leads. Session only, like the cut; a take records both per frame.
+  soundHush: 0,
+  soundLead: null,
   assetKineme: { ...DEFAULT_ASSET_KINEME }, // #705 — micro-HUD ornaments move out of the box
   /** #1434 — { assetId: { regionId: kinemeId | null } }: the artist's per-region overrides over the family
    * defaults. null is a tombstone: that region is still on purpose. Rides the document. */
@@ -1598,6 +1602,11 @@ export const createGlobalSlice = (set, get) => ({
       return { breakSeq: { ...cur, [which]: (cur[which] || 0) + 1 } };
     }),
   // a little past either end is the lean and the swing of his move (curator/stageDoorway.mjs easeWithWeight)
+  setSoundHush: (v, lead) =>
+    set((state) => ({
+      soundHush: Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0,
+      soundLead: lead === undefined ? state.soundLead : lead,
+    })),
   setStageClear: (v) => set({ stageClear: Number.isFinite(v) ? Math.min(1.1, Math.max(-0.1, v)) : 0 }),
   setRegionKineme: (assetId, regionId, value) =>
     set((state) => {

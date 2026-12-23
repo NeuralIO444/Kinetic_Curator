@@ -14,7 +14,8 @@ import {
   CUT_HANDS_OFF_BARS,
   CUT_LANDS_AT,
   CUT_PHRASE_BARS,
-  CUT_TAGS,
+  HUSH_AMOUNT,
+  HUSH_LANDS_AT,
   getCutView,
   startLoisCut,
 } from './loisCutLive.js';
@@ -42,7 +43,17 @@ function rig(o = {}) {
       st.writes++;
     },
     isTaken: () => st.taken,
-    getEntries: (c, t) => (st.empty ? [] : entriesForRoom(SHELF, 'lois', c, CUT_TAGS, t)),
+    getEntries: (c, t, tags) => (st.empty ? [] : entriesForRoom(SHELF, 'lois', c, tags, t)),
+    ...(st.lead === undefined
+      ? {}
+      : {
+          getHush: () => st.hush,
+          setHush: (v, lead) => {
+            st.hush = v;
+            if (lead !== undefined) st.led = lead;
+          },
+          getLead: () => st.lead,
+        }),
     getSeed: () => 7,
     getBpm: () => 120,
     isReplaying: () => st.replaying,
@@ -219,6 +230,58 @@ ok('B5 the reason comes from his own shelf, and the words name no person', () =>
   assert.equal(getCutView().words, 'cleared the stage');
   r.done();
   assert.equal(getCutView(), null);
+});
+ok('D1 sixteen bars from the cut one part of the music leads for a phrase, eased, and the marks stay put', () => {
+  const r = rig({ lead: 'band.sub', hush: 0 });
+  const [hushed, clear] = [[], []];
+  for (let b = 1; b <= 64; b++) {
+    r.to(b);
+    if (r.st.hush > 0) hushed.push(b);
+    if (r.st.clear > 0) clear.push(b);
+  }
+  assert.deepEqual(hushed, [8, 9, 10, 11, 40, 41, 42, 43]);
+  assert.deepEqual(clear, [24, 25, 26, 27, 56, 57, 58, 59]);
+  assert.equal(r.st.led, 'band.sub');
+  const davis = [];
+  for (let b = 0; b < 2 * STAGE_EVERY_BARS; b++) if (asksAt(b)) davis.push(landingBar(b) % CUT_EVERY_BARS);
+  assert.ok(!davis.includes(HUSH_LANDS_AT));
+  r.done();
+});
+ok('D2 the words, the reason, the size of the room; no sound or one part alone and he leaves it', () => {
+  for (const intensity of ['low', 'mid', 'peak']) {
+    const r = rig({ lead: 'beat', hush: 0 });
+    emit(Events.DIRECTOR_ROOM, { intensity, relaxing: false });
+    r.to(8);
+    assert.equal(r.st.hush, HUSH_AMOUNT[intensity]);
+    assert.equal(getCutView().words, 'let the beat lead');
+    assert.ok(getCutView().why.cite.startsWith('archive/lois/'));
+    r.done();
+    assert.equal(r.st.hush, 0);
+  }
+  const r = rig({ lead: null, hush: 0 });
+  r.to(12);
+  assert.equal(r.st.hush, 0);
+  r.done();
+});
+ok('D3 a hand on the reactions, or the undo, brings them back at once; DAVIS turning one does not', () => {
+  const after = (event, p, meta) => {
+    const r = rig({ lead: 'beat', hush: 0 });
+    r.to(9);
+    assert.ok(r.st.hush > 0);
+    emit(event, p, meta);
+    r.finish();
+    const h = r.st.hush;
+    r.to(56);
+    r.done();
+    return h;
+  };
+  assert.equal(after(Events.AUDIO_ROUTES_SET, { routes: null, continuous: false }), 0);
+  assert.equal(after(Events.PERSONA_UNDO), 0);
+  for (const cause of ['persona:davis', 'ownership'])
+    assert.ok(
+      after(Events.AUDIO_ROUTES_SET, { routes: null, continuous: false, skipUndo: true }, { cause }) > 0,
+      cause,
+    );
 });
 ok('C1 the cut is no part of the document: an undo entry and the layout parameters never hold it', () => {
   const before = JSON.stringify(useStore.getState().layoutParams);

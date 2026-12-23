@@ -7,12 +7,18 @@
 // THE CUT IS NOT IN THE DOCUMENT. It is the store's `stageClear` (0..1), which only he writes: a saved project, a kept hit
 // and an undo entry never hold a half-empty stage. A take records it frame by frame, so a replay needs no persona.
 //
+// HIS OTHER MOVE IS WITH THE SOUND (step 7; Matt, 2026-12-23: DAVIS and LOIS get sound reactions first). DAVIS adds and turns
+// the reactions; LOIS takes away. Sixteen bars from the cut, one part of the music leads for a phrase and the rest of the
+// reactions fall back (gl/soundHush.mjs), then return. It is the store's `soundHush`, and like the cut it is not in the
+// document: the route table is never written.
+//
 // THE ARTIST WINS. A hand on any stage control, a roll, or the undo brings the marks back at once, and he keeps off the
 // stage for 32 bars.
 import { on, Events } from '../composition/eventBus.js';
 import { GLIDE_BEATS, GLIDE_STEP_MS, createRoomGate, easeWithWeight } from './stageDoorway.mjs';
 import { lastMover, noteLastMove } from './lastMove.mjs';
 import { pickEntry } from './stageMoves.mjs';
+import { leadName } from '../gl/soundHush.mjs';
 
 export const CUT_EVERY_BARS = 32;
 /** Where in each stretch it lands: a phrase DAVIS's stage moves (12 and 28) never use. */
@@ -21,6 +27,11 @@ export const CUT_PHRASE_BARS = 4;
 export const CUT_HANDS_OFF_BARS = 32;
 /** How far the small marks fade: gone at the peak, a trace of them when it is quieter. */
 export const CUT_AMOUNT = Object.freeze({ low: 0.7, mid: 0.85, peak: 1 });
+/** Where his sound move lands: sixteen bars from the cut, on a phrase DAVIS's own stage moves never use. */
+export const HUSH_LANDS_AT = 8;
+/** How far the other reactions fall back: never quite gone, so nothing looks broken. */
+export const HUSH_AMOUNT = Object.freeze({ low: 0.6, mid: 0.75, peak: 0.9 });
+export const HUSH_TAGS = Object.freeze(['audio', 'beat']);
 /** The systems of his library a cut speaks to. */
 export const CUT_TAGS = Object.freeze(['layout', 'marks']);
 const TIERS = Object.freeze(['t3', 't4']);
@@ -41,7 +52,10 @@ export function subscribeCut(fn) {
  * @param getClear    () => number   the store's stageClear
  * @param setClear    (v) => void
  * @param isTaken     () => boolean   the artist's own CLEAR dial is up or locked: he leaves the stage alone
- * @param getEntries  (context, { seed, bar }) => [{ cite, title, tags }]   his library's entries for this room, best first
+ * @param getEntries  (context, { seed, bar }, tags) => [{ cite, title, tags }]   his library's entries for this room, best first
+ * @param getHush     () => number   the store's soundHush; absent = he leaves the sound alone
+ * @param setHush     (v, lead) => void   `lead` is named as a hush begins
+ * @param getLead     () => string | null   the part of the music that would lead; null = no sound, or nothing to quiet
  * @param getSeed     () => number
  * @param getBpm      () => number
  * @param isReplaying () => boolean
@@ -58,11 +72,41 @@ export function startLoisCut({
   getBpm,
   isReplaying = () => false,
   every = null,
+  getHush = null,
+  setHush = null,
+  getLead = () => null,
 }) {
+  /** What he can do, each on its own phrase. `ready` = the words of the move, or null when it is not his to make. */
+  const MOVES = [
+    {
+      at: CUT_LANDS_AT,
+      tags: CUT_TAGS,
+      amount: CUT_AMOUNT,
+      get: getClear,
+      set: setClear,
+      ready: () => (isTaken() ? null : 'cleared the stage'),
+    },
+  ];
+  if (typeof getHush === 'function' && typeof setHush === 'function')
+    MOVES.push({
+      at: HUSH_LANDS_AT,
+      tags: HUSH_TAGS,
+      every: true, // about the sound and the beat both: a reason to take sound away, not any note on music
+      hears: { show: {} },
+      amount: HUSH_AMOUNT,
+      get: getHush,
+      set: setHush,
+      ready: () => {
+        const lead = getLead();
+        if (!lead) return null;
+        setHush(0, lead);
+        return `let the ${leadName(lead)} lead`;
+      },
+    });
   const gate = createRoomGate();
   let room = null;
   let bar = 0;
-  let cut = null; // { until } while the stage is clear
+  let cut = null; // { until, move } while one of his moves stands
   let quietUntil = -Infinity;
   let cancel = null;
   const publish = (next) => {
@@ -74,12 +118,12 @@ export function startLoisCut({
     if (cancel) cancel();
     cancel = null;
   };
-  const easeTo = (to) => {
+  const easeTo = ({ get, set }, to) => {
     stopEase();
-    const from = Number(getClear()) || 0;
+    const from = Number(get()) || 0;
     if (from === to) return;
     if (typeof every !== 'function') {
-      setClear(to);
+      set(to);
       return;
     }
     const bpm = Number(getBpm && getBpm());
@@ -87,14 +131,15 @@ export function startLoisCut({
     let k = 0;
     cancel = every(() => {
       k++;
-      setClear(k >= steps ? to : from + (to - from) * easeWithWeight(k / steps));
+      set(k >= steps ? to : from + (to - from) * easeWithWeight(k / steps));
       if (k >= steps) stopEase();
     }, GLIDE_STEP_MS);
   };
   const comeBack = () => {
     if (!cut) return;
+    const { move } = cut;
     cut = null;
-    easeTo(0);
+    easeTo(move, 0);
     if (view) publish({ ...view, undoable: false });
   };
   /** The artist took the stage: the marks come back now, and he stays off it for a while. */
@@ -105,30 +150,41 @@ export function startLoisCut({
   };
   const maybeCut = () => {
     if (cut || bar < quietUntil || gate.resting(bar)) return;
-    if (((bar % CUT_EVERY_BARS) + CUT_EVERY_BARS) % CUT_EVERY_BARS !== CUT_LANDS_AT) return;
+    const move = MOVES.find((m) => ((bar % CUT_EVERY_BARS) + CUT_EVERY_BARS) % CUT_EVERY_BARS === m.at);
+    if (!move) return;
     let why;
+    let words;
     try {
-      if (!TIERS.includes(getTier()) || isTaken()) return;
+      if (!TIERS.includes(getTier())) return;
+      words = move.ready();
+      if (!words) return;
       const seed = Number(getSeed()) >>> 0;
       const context = {
         layers: { content: 1 },
         palette: 'any',
         intensity: gate.intensity(),
         room: { lois: room?.lois ?? null },
+        ...move.hears,
       };
-      why = pickEntry(getEntries(context, { seed, bar }), seed, bar);
+      why = pickEntry(
+        (getEntries(context, { seed, bar }, move.tags) || []).filter(
+          (e) => !move.every || move.tags.every((t) => e.tags.includes(t)),
+        ),
+        seed,
+        bar,
+      );
     } catch {
       return;
     }
     if (!why) return; // no entry, no move
-    cut = { until: bar + CUT_PHRASE_BARS };
-    easeTo(CUT_AMOUNT[gate.intensity()] ?? CUT_AMOUNT.mid);
-    publish({ bar, words: 'cleared the stage', why: { cite: why.cite, title: why.title }, undoable: true });
+    cut = { until: bar + CUT_PHRASE_BARS, move };
+    easeTo(move, move.amount[gate.intensity()] ?? move.amount.mid);
+    publish({ bar, words, why: { cite: why.cite, title: why.title }, undoable: true });
   };
   const forget = () => {
     stopEase();
     cut = null;
-    setClear(0);
+    for (const m of MOVES) m.set(0);
     publish(null);
   };
   const stops = [
@@ -154,6 +210,10 @@ export function startLoisCut({
       else maybeCut();
     }),
     on(Events.LAYOUT_PARAM, handsOff),
+    // the artist's own hand on the reactions; DAVIS turning one meanwhile (skipUndo) is not a hand
+    on(Events.AUDIO_ROUTES_SET, (p, meta) => {
+      if (p?.skipUndo !== true) handsOff(p, meta);
+    }),
     on(Events.LAYOUT_PRESET, handsOff),
     on(Events.LAYOUT_CURATE, handsOff),
     on(Events.DICE_CAST, handsOff),
