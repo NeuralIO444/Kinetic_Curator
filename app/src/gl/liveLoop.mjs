@@ -1620,7 +1620,7 @@ export function createLiveLoop(
       mixSeconds,
       ...(s.colorMode === 'WASH' ? { stateWave: true } : {}), // teamLab TL5.3 (#2751, Matt's 1-line grant): state changes ride the wave
       ...seasonInput(s, loopTimeMs), // teamLab TL7.2 (#2750): the season's phase and leans; SET off adds no key
-      ...choreoInput(motionBeatsOf(clockRec)), // CHOREO (#3060): {} unless a level or a move was asked for
+      ...choreoInput(motionBeatsOf(stageRec), !!clockRec.loop), // CHOREO (#3060): {} unless a level or a move was asked for; a loop holds its first frame's levels
       ...gardenStillInput(motionBeatsOf(clockRec)), // GARDEN GD7 (#2843, G28): {} unless the room said "still"
       // teamLab TL8.2 (#2756): the stillness leans and the moving hand's line; LIFECYCLE off adds no key
       ...stillnessInput(s, loopTimeMs, {

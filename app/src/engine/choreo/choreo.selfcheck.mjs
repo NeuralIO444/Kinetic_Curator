@@ -11,14 +11,13 @@ import {
   limitPose,
   softLimit,
 } from './index.mjs';
-import { CHOREO_ITSELF, PARTS, WAITING } from './census.mjs';
 import { createChoreoScore, LEVEL_EASE_BEATS, CALM_LEVEL, MOVES_MAX } from './score.mjs';
 import { listMoves, movePath, movePathFor, movesPose, registerMove } from './moves.mjs';
 import { listStageMovers, moveStage } from './stage.mjs';
 import { choreoApi } from './api.mjs';
 import { CANON_STYLE_IDS } from '../../data/canon/styles.js';
 import { LIVE_GARDEN_LAW, STACK_GARDEN_LAW } from '../garden.js';
-import { POSE_IDENTITY, getMotionSource } from '../motionCore/index.js';
+import { MOTION_KINDS, POSE_IDENTITY, getMotionSource, listMotionSources, registerMotionSource } from '../motionCore/index.js';
 
 let n = 0;
 const ok = (name, fn) => {
@@ -28,26 +27,37 @@ const ok = (name, fn) => {
 };
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (f) => readFileSync(path.join(SRC, f), 'utf8');
+/** How many files still move marks on their own. Lower it when one joins; it never goes up. */
+const WAITING_MAX = 27;
 const W = 1000;
 const H = 700;
 const mark = (i = 0) => ({ key: `m${i}`, x: 100 + i * 150, y: 80 + i * 90, scale: 0.5 + i * 0.3, rotation: 10, alpha: 80 });
 const marks = Array.from({ length: 6 }, (_, i) => mark(i));
 const frame = (t, over = {}) => ({ t, seed: 5, W, H, styleOf: () => null, secPerBeat: 0.5, gardenLaw: LIVE_GARDEN_LAW, ...over });
-const SOURCE = 'choreo:moves';
+for (const layer of CHOREO_LAYERS)
+  for (const kind of MOTION_KINDS)
+    registerMotionSource({
+      id: `test:${layer}:${kind}`,
+      family: 'driver',
+      layer,
+      kind,
+      timeBase: 'bars',
+      costTier: 'engine/choreo-moves',
+      evaluate: () => ({}),
+    });
 const mover = (id, layer, pose, presence) => ({
   id,
-  layer,
-  source: SOURCE,
+  source: `test:${layer}:free`,
   says: 'a test',
   prepare: () => ({ pose: () => ({ ...POSE_IDENTITY, ...pose }), presence }),
 });
 
-ok('one door: a mover without a layer, a Motion Core source or a sentence is refused', () => {
+ok('one door: a mover without a Motion Core source of the right kind or a sentence is refused', () => {
   const { registerMover } = createChoreo();
   const good = mover('a', 'beat', { dx: 1 });
   registerMover(good);
   assert.throws(() => registerMover(good), /already registered/);
-  assert.throws(() => registerMover({ ...good, id: 'b', layer: 'top' }), /unknown layer/);
+  assert.throws(() => registerMover({ ...good, id: 'b', source: 'test:beat:force' }), /it is force, not free/);
   assert.throws(() => registerMover({ ...good, id: 'b', source: 'nobody' }), /Motion Core source/);
   assert.throws(() => registerMover({ ...good, id: 'b', says: '' }), /say what it does/);
 });
@@ -132,11 +142,12 @@ ok('forces come after the sum, in their own order, each on the mark where the la
   const seen = [];
   const force = (id, order, push) => ({
     ...mover(id, 'beat'),
+    source: 'test:beat:force',
     order,
     prepare: () => ({
       pose: (it) => {
         if (it.key === 'm0') seen.push([id, it.x]);
-        return { ...POSE_IDENTITY, dx: push(it) };
+        return { dx: push(it) }; // sparse: what it leaves out is rest
       },
     }),
   });
@@ -149,12 +160,20 @@ ok('forces come after the sum, in their own order, each on the mark where the la
     ['second', 112],
   ]);
   assert.equal(m.x, 117);
+  assert.ok([m.y, m.rotation, m.scale].every(Number.isFinite));
   assert.throws(() => c.registerForce(force('third', 20, () => 0)), /order 20 is taken/);
   assert.throws(() => c.registerForce(force('third', undefined, () => 0)), /needs an order/);
   assert.throws(() => c.registerForce(force('free', 30, () => 0)), /already registered/);
   const hard = createChoreo();
   for (let k = 0; k < 5; k++) hard.registerForce(force(`f${k}`, k, () => 400));
   assert.ok(hard.apply(marks, frame(9))[0].x - 100 <= CHOREO_LIMIT.shift[1] * H, 'the limit holds after them too');
+  const far = (idle) => {
+    const k = createChoreo();
+    k.registerMover(mover('big', 'move', { dx: 140, dRot: 60 }));
+    for (let i = 0; i < idle; i++) k.registerForce(force(`idle${i}`, i, () => 0));
+    return k.apply(marks, frame(9))[0];
+  };
+  assert.deepEqual(far(4), far(0), 'the limit is taken once: a force that does nothing changes nothing');
 });
 
 ok('one limit: small motion is untouched, and any amount stacked up gives way softly', () => {
@@ -260,8 +279,38 @@ ok('the score: calm comes and goes, a restart drops what was playing, too many m
   assert.equal(s.input(30).choreo.moves.length, MOVES_MAX);
   assert.deepEqual(s.input(1), {});
   assert.throws(() => s.askLevel('hand', 0), /no level/);
+  for (const nothing of [null, '', false, [], undefined]) assert.throws(() => s.askLevel('breeze', nothing), /number/);
   assert.throws(() => s.askLevel('breeze', 'loud'), /number/);
   assert.throws(() => s.askMove('explode'), /no move/);
+});
+
+ok('a loop capture holds the levels of its first frame and carries no move; the live score goes on underneath', () => {
+  const s = createChoreoScore();
+  s.frame(10);
+  s.askMove('gather', { beats: 16 });
+  s.askLevel('breeze', 2);
+  s.frame(10.2);
+  s.frame(12);
+  const first = s.frame(12.5, true);
+  assert.ok(first.choreo.levels.breeze > 1 && !first.choreo.moves);
+  s.askLevel('breeze', 0);
+  for (let t = 13; t < 20; t += 0.5) assert.deepEqual(s.frame(t, true), first);
+  const after = s.frame(20);
+  assert.deepEqual(after.choreo.levels, { breeze: 0 });
+  assert.deepEqual(after.choreo.moves.map((m) => m.id), ['gather'], 'the move was not lost');
+});
+
+ok('reset lets a playing move ease out from where it is, with no jump', () => {
+  const s = createChoreoScore();
+  s.askMove('lean', { beats: 32 });
+  let before = null;
+  for (let t = 40; t < 60; t += 1 / 30) {
+    if (Math.abs(t - 52) < 1 / 60) s.reset();
+    const now = moveStage(marks, frame(t, s.frame(t)));
+    if (before) now.forEach((m, i) => assert.ok(Math.hypot(m.x - before[i].x, m.y - before[i].y) < 3, `a jump at ${t}`));
+    before = now;
+  }
+  assert.deepEqual(s.frame(60), {});
 });
 
 ok('the API: plain data out, every ask answered, nothing thrown', () => {
@@ -282,50 +331,64 @@ ok('the API: plain data out, every ask answered, nothing thrown', () => {
 ok('wired: the resolver calls the one door, the loop records the score, the agent hook carries the API', () => {
   const resolve = read('gl/liveResolve.mjs');
   assert.ok(resolve.includes('moveStage(gardenPlaced, gardenOpts)') && !/\bapplyGarden\(/.test(resolve));
-  assert.ok(read('gl/liveLoop.mjs').includes('...choreoInput(motionBeatsOf(clockRec)),'));
+  assert.ok(read('gl/liveLoop.mjs').includes('...choreoInput(motionBeatsOf(stageRec), !!clockRec.loop),'));
   assert.ok(read('agentUi/uiBridge.mjs').includes('choreo: choreoApi,'));
 });
 
 // ── the lock ────────────────────────────────────────────────────────────────────────────────────────────────────
+const F = '(x|y|rotation|scale|scaleX|scaleY)';
 const WRITES = [
-  /\.(?:x|y|rotation)\[[^\]]+\]\s*[-+*]?=(?!=)/, // soa.x[k] += …
-  /\bx:\s*[\w.]+\.x\s*[-+]/, // { ...it, x: it.x + … }
-  /\.(?:x|y|rotation)\s*[-+*]=(?!=)/, // it.rotation += …
-];
-function movingLines(file) {
-  return read(file)
-    .split('\n')
-    .filter((l) => !/^\s*(?:\/\/|\*|\/\*)/.test(l) && WRITES.some((re) => re.test(l))).length;
-}
-ok('the lock: no file moves a mark on its own unless the census already knows it, and none does it more', () => {
-  const found = new Map();
-  for (const dir of ['engine', 'gl', 'curator', 'composition', 'state'])
-    for (const f of readdirSync(path.join(SRC, dir), { recursive: true })) {
-      const file = path.posix.join(dir, f.split(path.sep).join('/'));
-      if (!/\.(?:js|mjs|jsx)$/.test(file) || /selfcheck|\.reference\./.test(file)) continue;
-      const lines = movingLines(file);
-      if (lines) found.set(file, lines);
-    }
-  const known = new Set([...CHOREO_ITSELF, ...PARTS, ...Object.keys(WAITING)]);
-  const strangers = [...found.keys()].filter((f) => !known.has(f));
-  assert.deepEqual(
-    strangers,
-    [],
-    'these move something outside CHOREO: write a mover instead (engine/choreo/index.mjs), or add it to PARTS in ' +
-      'engine/choreo/census.mjs if it only builds a body or a grid',
-  );
-  for (const [file, { lines }] of Object.entries(WAITING)) {
-    const now = found.get(file) || 0;
-    assert.ok(now <= lines, `${file} moves marks in ${now} places, ${lines} before: put the new motion in a mover`);
-    assert.ok(now === lines, `${file} is down to ${now}: lower its count in the census, or take it off the list`);
-  }
-  for (const f of PARTS) assert.ok(found.has(f), `${f} no longer matches: take it off PARTS`);
-  assert.ok(Object.keys(WAITING).length <= 23, 'the waiting list only gets shorter');
+  `\\.${F}\\[[^\\]]+\\]\\s*[-+*/]?=(?!=)`, // soa.x[k] = …
+  `\\.${F}\\s*[-+*/]=(?!=)`, // it.rotation += …
+  `\\.${F}\\s*=[^=;]*\\.\\1\\b[^;]*[-+*/]|\\.${F}\\s*=[^=;]*[-+*/][^;]*\\.\\2\\b`, // it.x = it.x + …, either way round
+  `\\b${F}:[^,}]*\\.\\1\\b[^,}]*[-+*/]|\\b${F}:[^,}]*[-+*/][^,}]*\\.\\2\\b`, // { ...it, y: it.y + … }
+].map((p) => new RegExp(p));
+const writes = (line) => !/^\s*(?:\/\/|\*|\/\*)/.test(line) && WRITES.some((re) => re.test(line));
+ok('the lock knows a moving line when it sees one', () => {
+  for (const l of [
+    'it.x += 1;',
+    'soa.x[k] += dx;',
+    'soa.scale[k] *= s;',
+    'it.x /= 2;',
+    'it.x = it.x + dx;',
+    'it.y = dy + it.y;',
+    'return { ...it, y: it.y + dy };',
+    'return { ...it, x: (it.x ?? 0) + dx };',
+    'return { ...it, rotation: a + it.rotation };',
+    'return { ...it, scale: it.scale * k };',
+  ])
+    assert.ok(writes(l), l);
+  for (const l of ['const x = it.x;', '// it.x += 1', 'if (it.x === 2) return;', 'at({ x: it.x, y: it.y });'])
+    assert.ok(!writes(l), l);
 });
-ok('the census: every file still waiting has a layer, a step and a plain word for what it does', () => {
-  for (const [f, m] of Object.entries(WAITING)) {
-    assert.ok(CHOREO_LAYERS.includes(m.layer) && m.step >= 1 && m.step <= 6 && m.what && m.lines > 0, f);
+ok('the lock: a new file that moves things fails by name, and no known one may do it more', () => {
+  const census = JSON.parse(read('engine/choreo/census.json'));
+  const known = { ...census.parts };
+  for (const [f, m] of Object.entries(census.waiting)) {
+    assert.ok(!(f in known), `${f} is on two lists`);
+    assert.ok(CHOREO_LAYERS.includes(m.layer) && m.step >= 1 && m.step <= 7 && m.what, f);
+    known[f] = m.lines;
   }
+  const how =
+    'write a mover instead (engine/choreo/index.mjs). Only code that builds a body, a grid or a picture, and never ' +
+    'moves a placed mark, goes under "parts" in engine/choreo/census.json';
+  const found = {};
+  for (const f of readdirSync(SRC, { recursive: true })) {
+    const file = f.split(path.sep).join('/');
+    if (!/\.(?:js|mjs|jsx)$/.test(file) || /selfcheck|\.reference\.|testdata|^data\//.test(file)) continue;
+    const lines = read(file).split('\n').filter(writes).length;
+    if (!lines || census.itself.includes(file)) continue;
+    found[file] = lines;
+    assert.ok(file in known, `${file} moves something outside CHOREO: ${how}`);
+    assert.ok(lines <= known[file], `${file} moves things in ${lines} lines, ${known[file]} before: ${how}`);
+  }
+  for (const [f, lines] of Object.entries(known))
+    assert.equal(found[f] ?? 0, lines, `${f}: there are fewer now. Lower its number in the census, or take it off`);
+  assert.ok(Object.keys(census.waiting).length <= WAITING_MAX, 'the waiting list only gets shorter');
+});
+ok('every Motion Core source says whose it is and how it answers', () => {
+  const real = listMotionSources().filter((s) => !s.id.startsWith('test:'));
+  assert.ok(real.length >= 2 && real.every((s) => CHOREO_LAYERS.includes(s.layer) && MOTION_KINDS.includes(s.kind)));
 });
 
 console.log(`choreo.selfcheck: ok (${n} checks)`);

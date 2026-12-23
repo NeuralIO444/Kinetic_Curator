@@ -141,7 +141,7 @@ const SPECS = [
   { id: ROAM_SOURCE_ID, family: 'transport', timeBase: 'kineme', evaluate: registryFacing(roamEvaluate) },
 ];
 
-for (const s of SPECS) registerMotionSource({ ...s, costTier: RIG_COST_TIER });
+for (const s of SPECS) registerMotionSource({ ...s, layer: 'layout', kind: 'free', costTier: RIG_COST_TIER });
 
 /** The ids this adapter registers, in order. */
 export const RIG_SOURCE_IDS = Object.freeze(SPECS.map((s) => s.id));

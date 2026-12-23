@@ -35,6 +35,17 @@ export const POSE_IDENTITY = Object.freeze({ dx: 0, dy: 0, dRot: 0, sx: 1, sy: 1
 export const MOTION_FAMILIES = Object.freeze(['kineme', 'gait', 'linkage', 'driver', 'transport']);
 
 /**
+ * Who a motion belongs to (CHOREO, #3060), strongest first: the artist's hand, a persona's or a dial's move, the beat, the
+ * breeze, the layout itself. A layer gives way to those before it (engine/choreo/index.mjs).
+ */
+export const MOTION_LAYERS = Object.freeze(['hand', 'move', 'beat', 'breeze', 'layout']);
+/**
+ * How a motion answers. `free`: from the placed mark alone, so all of them can be summed. `force`: from where the mark
+ * stands after the others (a nudge, a rift, a pull), so forces run after the sum, one by one, in a fixed order.
+ */
+export const MOTION_KINDS = Object.freeze(['free', 'force']);
+
+/**
  * The time bases (motion map, question 1), and where each reads in a clock view:
  *   seconds  loop time in seconds (the root; stops on pause/hold)         view.seconds
  *   kineme   `kinemeTime`: loop seconds at kinemeRate × the audio route    view.kinemeSeconds
@@ -57,7 +68,7 @@ export const TIME_BASES = Object.freeze(['seconds', 'kineme', 'driver', 'frames'
 
 /**
  * A motion source: a pure function of (node, t, ctx).
- * @typedef {{ id: string, family: string, timeBase: string, costTier: string,
+ * @typedef {{ id: string, family: string, layer: string, kind: string, timeBase: string, costTier: string,
  *   evaluate: (node: MotionNode, t: number, ctx?: object) => Partial<Pose> }} MotionSource
  */
 
@@ -214,11 +225,17 @@ const registry = new Map();
  */
 export function registerMotionSource(source) {
   if (source === null || typeof source !== 'object') throw new TypeError('[motionCore] a motion source must be an object');
-  const { id, family, timeBase, costTier, evaluate, anchorNodes } = source;
+  const { id, family, layer, kind, timeBase, costTier, evaluate, anchorNodes } = source;
   if (typeof id !== 'string' || !id) throw new TypeError('[motionCore] a motion source needs a non-empty string id');
   if (registry.has(id)) throw new Error(`[motionCore] "${id}" is already registered (duplicate motion source id)`);
   if (!MOTION_FAMILIES.includes(family)) {
     throw new TypeError(`[motionCore] "${id}": unknown family "${String(family)}" (${MOTION_FAMILIES.join(' | ')})`);
+  }
+  if (!MOTION_LAYERS.includes(layer)) {
+    throw new TypeError(`[motionCore] "${id}": unknown layer "${String(layer)}" (${MOTION_LAYERS.join(' | ')})`);
+  }
+  if (!MOTION_KINDS.includes(kind)) {
+    throw new TypeError(`[motionCore] "${id}": unknown kind "${String(kind)}" (${MOTION_KINDS.join(' | ')})`);
   }
   if (!TIME_BASES.includes(timeBase)) {
     throw new TypeError(`[motionCore] "${id}": unknown time base "${String(timeBase)}" (${TIME_BASES.join(' | ')})`);
@@ -251,6 +268,8 @@ export function registerMotionSource(source) {
   const record = Object.freeze({
     id,
     family,
+    layer,
+    kind,
     timeBase,
     costTier,
     evaluate,

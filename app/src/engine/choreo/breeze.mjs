@@ -19,7 +19,6 @@ const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 
 export const breezeMover = registerMover({
   id: 'breeze',
-  layer: 'breeze',
   source: GARDEN_BREEZE_SOURCE_ID,
   says: 'One gentle wind over the whole stage: marks lean and come back.',
   prepare(items, o) {

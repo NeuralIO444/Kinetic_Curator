@@ -483,6 +483,8 @@ export const GARDEN_OSCILLATE_SOURCE_ID = 'garden:oscillate';
 registerMotionSource({
   id: GARDEN_OSCILLATE_SOURCE_ID,
   family: 'driver',
+  layer: 'breeze',
+  kind: 'free',
   timeBase: 'bars',
   costTier: 'engine/garden-oscillate',
   evaluate: (node, t, ctx = {}) =>

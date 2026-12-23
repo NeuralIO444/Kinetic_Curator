@@ -32,6 +32,13 @@ export function movePath(p) {
   const x = (p - a) / (b - a);
   return from + (to - from) * x * x * (3 - 2 * x);
 }
+/** A move that is called off eases out from where it is over this many beats. */
+export const LET_GO_BEATS = 4;
+const letGoOf = (m, t) => {
+  if (m.off === undefined || !(t > m.off)) return 1;
+  const x = Math.min(1, (t - m.off) / LET_GO_BEATS);
+  return 1 - x * x * (3 - 2 * x);
+};
 /** The same for a mark of weight 0..1: the heavy one waits, and still ends with the rest. */
 export const movePathFor = (p, weight) =>
   movePath((p - MOVE_WEIGHT_LAG * weight) / (1 - MOVE_WEIGHT_LAG * weight));
@@ -79,7 +86,7 @@ export function movesPose(t, list, { x = 0, y = 0, unitPx = 1, weight = 0 } = {}
   for (const m of list) {
     const move = moves.get(m.id);
     if (!move) continue; // a take from a newer app may name one this build does not know
-    const e = movePathFor((t - m.at) / m.beats, weight) * m.strength;
+    const e = movePathFor((t - m.at) / m.beats, weight) * m.strength * letGoOf(m, t);
     if (e === 0) continue;
     const a = ((m.dir || 0) * Math.PI) / 180;
     const full = { ...POSE_IDENTITY, ...move.pose({ x, y, unitPx, ux: Math.cos(a), uy: Math.sin(a) }) };
@@ -107,6 +114,8 @@ export const CHOREO_MOVES_SOURCE_ID = 'choreo:moves';
 registerMotionSource({
   id: CHOREO_MOVES_SOURCE_ID,
   family: 'driver',
+  layer: 'move',
+  kind: 'free',
   timeBase: 'bars',
   costTier: 'engine/choreo-moves',
   evaluate: (node, t, ctx = {}) => movesPose(t, ctx.moves, ctx),
@@ -114,7 +123,6 @@ registerMotionSource({
 
 export const movesMover = registerMover({
   id: 'moves',
-  layer: 'move',
   source: CHOREO_MOVES_SOURCE_ID,
   says: 'One gesture of the whole stage, asked for by a persona, a dial or a player.',
   prepare(items, o) {
@@ -130,7 +138,7 @@ export const movesMover = registerMover({
     });
     return {
       pose: (it) => movesPose(o.t, list, at(it)),
-      presence: Math.max(...list.map((m) => movePath((o.t - m.at) / m.beats) * m.strength)),
+      presence: Math.max(...list.map((m) => movePath((o.t - m.at) / m.beats) * m.strength * letGoOf(m, o.t))),
     };
   },
 });

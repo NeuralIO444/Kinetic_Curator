@@ -159,6 +159,8 @@ export const GARDEN_BREEZE_SOURCE_ID = 'garden:breeze';
 registerMotionSource({
   id: GARDEN_BREEZE_SOURCE_ID,
   family: 'driver',
+  layer: 'breeze',
+  kind: 'free',
   timeBase: 'bars',
   costTier: 'engine/garden-breeze',
   evaluate: (node, t, ctx = {}) =>

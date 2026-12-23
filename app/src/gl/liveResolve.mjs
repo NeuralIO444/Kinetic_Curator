@@ -2210,7 +2210,7 @@ export function createLiveResolver({
           taps: gardenTaps, // GARDEN GD4 (#2840)
           couplings: gardenCouplings, // GARDEN GD5 (#2841)
           layerKey: layer.id,
-          choreo: input.frameClock.loop ? { levels: input.choreo?.levels } : input.choreo, // #3060: what was asked for (choreo/score.mjs); a loop has no moves, or it would not close
+          choreo: input.choreo, // #3060: what was asked for (choreo/score.mjs)
         };
         const gardenPlaced = items;
         const gardenPosed = moveStage(gardenPlaced, gardenOpts);

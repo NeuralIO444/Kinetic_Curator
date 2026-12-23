@@ -12,10 +12,10 @@
 //
 // To add a motion: register its Motion Core source (its clock, its cost, the anchor law), then registerMover here, and
 // import the file from choreo/stage.mjs. The lock (choreo.selfcheck.mjs) fails on code that moves marks anywhere else.
-import { POSE_IDENTITY, getMotionSource } from '../motionCore/index.js';
+import { MOTION_LAYERS, POSE_IDENTITY, getMotionSource } from '../motionCore/index.js';
 
 /** The five layers, strongest first (Matt's plan): each one gives way to those above it. */
-export const CHOREO_LAYERS = Object.freeze(['hand', 'move', 'beat', 'breeze', 'layout']);
+export const CHOREO_LAYERS = MOTION_LAYERS;
 
 /**
  * How much of a layer is left while a stronger one is fully at work. A persona's move and a hit together: "The move wins,
@@ -48,6 +48,12 @@ export function softLimit(v, [from, to]) {
 export const isRest = (p) =>
   p === POSE_IDENTITY ||
   (p.dx === 0 && p.dy === 0 && p.dRot === 0 && p.sx === 1 && p.sy === 1 && p.dAlpha === 0);
+
+/** A mover may leave out what it does not move. */
+const whole = (p) =>
+  p.dx === undefined || p.dy === undefined || p.dRot === undefined || p.sx === undefined || p.sy === undefined || p.dAlpha === undefined
+    ? { ...POSE_IDENTITY, ...p }
+    : p;
 
 /** A share of a pose: 0 is rest, 1 is the pose itself. */
 export function sharePose(p, k) {
@@ -122,18 +128,18 @@ export function createChoreo() {
    * One door in.
    * @param m {
    *   id       unique
-   *   layer    one of CHOREO_LAYERS
-   *   source   the id of its Motion Core source: its clock, its cost tier and the anchor law are declared there
+   *   source   the id of its Motion Core source, which declares its layer, its clock, its cost tier, the anchor law, and
+   *            its kind: `free` here, `force` for registerForce
    *   says     one plain sentence: what it does on stage
    *   prepare(items, frame) → null when it has nothing to do this frame, or
-   *            { pose(item, index) → a Motion Core pose, presence? }: `presence` 0..1 is how fully it is at work now,
-   *            which is what makes the layers under it step back. Read the marks as placed; never write to them.
+   *            { pose(item, index) → a Motion Core pose (a missing field is rest), presence? }: `presence` 0..1 is how
+   *            fully it is at work now, which is what makes the layers under it step back. Read the marks as placed;
+   *            never write to them.
    * }
    */
   function registerMover(m) {
-    const { id, layer, source, says, prepare } = checked(m);
-    const record = Object.freeze({ id, layer, source, says, prepare });
-    movers.set(id, record);
+    const record = Object.freeze(checked(m, 'free'));
+    movers.set(record.id, record);
     ordered = [...CHOREO_LAYERS].reverse().flatMap((l) => [...movers.values()].filter((r) => r.layer === l));
     return record;
   }
@@ -144,29 +150,29 @@ export function createChoreo() {
    * and its pose(item, index) is given the mark as the sum, and the forces before it, left it.
    */
   function registerForce(f) {
-    const { id, layer, source, says, prepare } = checked(f);
+    const base = checked(f, 'force');
     const { order } = f;
-    if (!Number.isInteger(order)) throw new TypeError(`[choreo] the force "${id}" needs an order (a whole number)`);
+    if (!Number.isInteger(order)) throw new TypeError(`[choreo] the force "${base.id}" needs an order (a whole number)`);
     const twin = forces.find((r) => r.order === order);
-    if (twin) throw new Error(`[choreo] the force "${id}": order ${order} is taken by "${twin.id}"`);
-    const record = Object.freeze({ id, layer, source, says, prepare, order });
+    if (twin) throw new Error(`[choreo] the force "${base.id}": order ${order} is taken by "${twin.id}"`);
+    const record = Object.freeze({ ...base, order });
     forces.push(record);
     forces.sort((a, b) => a.order - b.order);
     return record;
   }
 
-  function checked(m) {
+  function checked(m, kind) {
     if (!m || typeof m !== 'object') throw new TypeError('[choreo] a mover must be an object');
-    const { id, layer, source, says, prepare } = m;
+    const { id, source, says, prepare } = m;
     if (typeof id !== 'string' || !id) throw new TypeError('[choreo] a mover needs an id');
     if (movers.has(id) || forces.some((f) => f.id === id)) throw new Error(`[choreo] "${id}" is already registered`);
-    if (!CHOREO_LAYERS.includes(layer))
-      throw new TypeError(`[choreo] "${id}": unknown layer "${String(layer)}" (${CHOREO_LAYERS.join(' | ')})`);
-    if (!getMotionSource(source))
+    const src = getMotionSource(source);
+    if (!src)
       throw new TypeError(`[choreo] "${id}": "${String(source)}" is not a Motion Core source (registerMotionSource)`);
+    if (src.kind !== kind) throw new TypeError(`[choreo] "${id}": its source says it is ${src.kind}, not ${kind}`);
     if (typeof says !== 'string' || !says) throw new TypeError(`[choreo] "${id}": say what it does`);
     if (typeof prepare !== 'function') throw new TypeError(`[choreo] "${id}": prepare must be a function`);
-    return m;
+    return { id, layer: src.layer, source, says, prepare };
   }
 
   /**
@@ -204,12 +210,13 @@ export function createChoreo() {
     const out = items.map((it, i) => {
       if (!it || !fin(it.x) || !fin(it.y)) return it;
       let sum = POSE_IDENTITY;
-      for (const l of free) sum = addPose(sum, sharePose(l.pose(it, i), l.gain));
-      sum = limitPose(sum, unitPx);
+      for (const l of free) sum = addPose(sum, sharePose(whole(l.pose(it, i)), l.gain));
       for (const l of pushes) {
-        const push = sharePose(l.pose(isRest(sum) ? it : moveMark(it, sum), i), l.gain);
-        sum = limitPose(addPose(sum, push), unitPx);
+        // the force sees the mark where it would stand now; the limit itself is taken once, at the end
+        const at = isRest(sum) ? it : moveMark(it, limitPose(sum, unitPx));
+        sum = addPose(sum, sharePose(whole(l.pose(at, i)), l.gain));
       }
+      sum = limitPose(sum, unitPx);
       if (isRest(sum)) return it;
       moved = true;
       return moveMark(it, sum);
