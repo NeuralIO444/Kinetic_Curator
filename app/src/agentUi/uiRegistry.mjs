@@ -2071,6 +2071,19 @@ export const UI_CONTROLS_3 = Object.freeze([
     reads: R('light.pool'),
     source: 'panels/layout/SunControls.jsx',
   }),
+  ctl(
+    'build.sun-shade',
+    'build',
+    'CAST',
+    'slider',
+    'Soft shadows and colour bounced from the marks, while FILM is on.',
+    {
+      channel: bus('LIGHT_SET', { shade: '$value' }),
+      range: rng(0, 1, 0.01),
+      reads: R('light.shade'),
+      source: 'panels/layout/SunControls.jsx',
+    },
+  ),
   ctl('build.sun-edge', 'build', 'Edge', 'segmented', 'How the bevel is cut: soft, round, chamfer or ogee.', {
     channel: bus('LIGHT_SET', { edge: '$value' }),
     options: LIGHT_EDGES,

@@ -13,7 +13,8 @@ import { DEFAULT_LAYOUT_PARAMS } from './layout-modes.js';
 // ── sanitize: fail-closed, clamped, fixed vocabulary ─────────────────────
 for (const off of [null, undefined, 0, 'sun', [], true]) assert.strictEqual(sanitizeLight(off), null, `${off} → off`);
 const d = sanitizeLight({});
-const { edge: SOFT, ...stored } = LIGHT_DEFAULT; // #2797: SOFT is the edge a stored light leaves out
+const { edge: SOFT, ...fresh } = LIGHT_DEFAULT; // #2797: SOFT is the edge a stored light leaves out
+const stored = { ...fresh, shade: 0 }; // #2798: a light saved before the soft shadows has none; a new sun does
 assert.strictEqual(SOFT, 'soft');
 assert.deepStrictEqual(d, stored, 'empty object → the default sun');
 const h = sanitizeLight({ x: 1e9, y: -1e9, height: 0, intensity: 7, ambient: -1, slot: 'rim' });
@@ -61,6 +62,7 @@ assert.deepStrictEqual(back.doc.light, {
   bevel: LIGHT_DEFAULT.bevel,
   spec: LIGHT_DEFAULT.spec,
   pool: 0,
+  shade: 0,
 });
 
 // ── scene contract: key omitted when off; colour resolved when on ─────────
@@ -100,7 +102,7 @@ assert.match(readFileSync(join(here, 'light.js'), 'utf8'), /ONE sun, never three
   state = { ...createLayoutSlice(set), activeLayerId: 'layer-1' };
   assert.strictEqual(state.light, null, 'starts off');
   state.setLight(true);
-  assert.deepStrictEqual(state.light, stored, 'on at the default sun');
+  assert.deepStrictEqual(state.light, fresh, 'on at the default sun');
   state.setLight({ x: 800, slot: 'swatch2' });
   assert.strictEqual(state.light.x, 800);
   assert.strictEqual(state.light.y, LIGHT_DEFAULT.y, 'patch keeps the rest');

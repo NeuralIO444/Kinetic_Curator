@@ -95,6 +95,7 @@ import { NOTE_PERIOD_LAW } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#28
 import { isStrokeOnlyInkAsset } from '../data/inkPaint.js'; // #2104 Q2: the paint-structure predicate — line work takes the ink
 import { kinemePhase, KINEME_KINDS, KINEME_TABLE_MAX } from '../data/kinemes.js'; // #1433 R2: per-region phase = the house seed hash of (asset id, region id); #2116: the scatter kind
 import { createBevelField, BEVEL_FIELD_COST } from './bevelField.mjs'; // #2797
+import { createSunField, SUN_FIELD_COST } from './sunField.mjs'; // #2798
 import { createContactShadow, CONTACT_SHADOW_COST, POOL_INK, POOL_PAPER } from './contactShadow.mjs'; // #1183 contact shadow, #2796
 import { PLATE_GEO_DEFAULTS } from '../engine/plateBody.mjs'; // #1585 (Materials M4): packer defaults for the param attribute
 import { WASH_PARAM_DEFAULTS } from '../engine/washBody.mjs'; // #1585
@@ -678,6 +679,7 @@ for (const def of RENDERER_PROGRAMS) {
 // Matt (2026-10-12): shed after the tier-1 extras, as one piece — sceneContract.js applies the shed.
 registerCostTier('gl/contact-shadow', CONTACT_SHADOW_COST);
 registerCostTier('gl/bevel-field', BEVEL_FIELD_COST);
+registerCostTier('gl/sun-field', SUN_FIELD_COST);
 // #1482 P3: spectrum marks — three texelFetch per instance and a 4 KB texture, only while a dial is up. Shed with the
 // contact shadow's rung (sceneContract.spectrumMarksShed: perfTier1 AND PERF quality), before body counts.
 registerCostTier('gl/spectrum-marks', {
@@ -1611,6 +1613,21 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
         fsFile: def.fsFile,
       });
       auditProgramChecked(gl, p, def.uniforms, { name: def.name, file: 'contactShadow.mjs' });
+      return p;
+    },
+    drawFullscreen,
+    bindTex,
+  });
+
+  // #2798 — the sun's soft shadows and bounce: the same checked build, compiled when a light first carries shade.
+  const sunField = createSunField(gl, {
+    buildProgram: (def) => {
+      const p = buildProgramChecked(gl, FULL_VS, def.fs, {
+        name: def.name,
+        vsFile: 'shaders.mjs:FULL_VS',
+        fsFile: def.fsFile,
+      });
+      auditProgramChecked(gl, p, def.uniforms, { name: def.name, file: 'sunField.mjs' });
       return p;
     },
     drawFullscreen,
@@ -2921,7 +2938,23 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       // dWrite, so every caller's single ping-pong swap stays correct. No `shadow` key: nothing runs.
       const mask = maskFor(layer.id); // once: it re-renders the matte source into maskT
       let base = dRead;
-      if (layer.type === 'content' && layer.shadow) {
+      if (layer.type === 'content' && sun?.shade) {
+        // #2798: the sun's own shadow stands in for the contact shadow; a layer's SHADOW knob can still deepen it.
+        sunField.apply({
+          srcTex,
+          mask,
+          dstRead: dRead,
+          dstWrite: blendT,
+          sun,
+          amount: Math.max(sun.shade, layer.shadow?.amount ?? 0),
+          opacity: layer.opacity,
+          sceneW,
+          sceneH,
+          w: blendT.w,
+          h: blendT.h,
+        });
+        base = blendT;
+      } else if (layer.type === 'content' && layer.shadow) {
         contactShadow.apply({
           srcTex,
           mask,
@@ -3169,6 +3202,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     if (filmDispProg) gl.deleteProgram(filmDispProg);
     contactShadow.dispose(); // #1183
     bevelField.dispose();
+    sunField.dispose();
     dishCoalesce.dispose(); // #1411
     bridge.dispose();
     for (const e of patternTex.values()) gl.deleteTexture(e.tex);

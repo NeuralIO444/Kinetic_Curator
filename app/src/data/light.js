@@ -38,6 +38,7 @@ export const LIGHT_DEFAULT = Object.freeze({
   slot: 'white',
   bevel: 0.6,
   spec: 0.3, // #594 PR2: bevel 0 = the flat per-instance light of PR1
+  shade: 0.5, // #2798: soft shadows and bounce, with FILM. A light saved before it has none
   edge: 'soft', // #2797: a stored light leaves SOFT out
   pool: 0, // 0 is today's sun. Higher pools ink in the shadow and paper on the highlight.
 });
@@ -51,6 +52,7 @@ const RANGES = {
   bevel: [0, 1],
   spec: [0, 1],
   pool: [0, 1],
+  shade: [0, 1],
 };
 
 const clamp = (v, [lo, hi], def) => {
@@ -66,7 +68,7 @@ const clamp = (v, [lo, hi], def) => {
 export function sanitizeLight(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const out = {};
-  for (const k of Object.keys(RANGES)) out[k] = clamp(raw[k], RANGES[k], LIGHT_DEFAULT[k]);
+  for (const k of Object.keys(RANGES)) out[k] = clamp(raw[k], RANGES[k], k === 'shade' ? 0 : LIGHT_DEFAULT[k]);
   out.slot = LIGHT_SLOTS.includes(raw.slot) ? raw.slot : 'white';
   if (LIGHT_EDGES.includes(raw.edge) && raw.edge !== 'soft') out.edge = raw.edge; // absent = SOFT, a light as it was
   return out;
@@ -115,8 +117,10 @@ function edgesOf(edge = 'soft', was) {
 /**
  * The scene contract's form: numbers + a resolved colour, or null when off.
  * The contract omits its `light` key when this is null (hash stability).
+ * `poolColors` is POOL's ink and paper from the palette, given while FILM is on. `shed` drops the soft shadows (#2798),
+ * as the governor drops the contact shadow.
  */
-export function contractLight(raw, palette, poolColors = null) {
+export function contractLight(raw, palette, poolColors = null, shed = false) {
   const l = sanitizeLight(raw);
   if (!l) return null;
   return {
@@ -130,6 +134,7 @@ export function contractLight(raw, palette, poolColors = null) {
     pool: l.pool,
     color: meltedColor(l.slot, raw.slotFrom, palette),
     ...(poolColors && l.pool > 0 ? poolColors : {}), // #2796: POOL's ink and paper from the palette, given while FILM is on
+    ...(poolColors && !shed && l.shade > 0 ? { shade: l.shade, shadeInk: poolColors.poolInk } : {}), // #2798
     ...edgesOf(l.edge, raw.edgeFrom),
     ...(raw.rise < 1 ? { rise: clamp(raw.rise, [0, 1], 1) } : {}), // coming on or going out: the shadow's throw grows with it
   };

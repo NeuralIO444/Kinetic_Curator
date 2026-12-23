@@ -122,6 +122,15 @@ export function SunControls() {
             (v) => `${Math.round(v * 100)}%`,
           )}
           {row(
+            'CAST',
+            'shade',
+            0,
+            1,
+            0.01,
+            'With FILM on: marks throw soft shadows on what is below them, and their color bounces around them',
+            (v) => `${Math.round(v * 100)}%`,
+          )}
+          {row(
             'POOL',
             'pool',
             0,
