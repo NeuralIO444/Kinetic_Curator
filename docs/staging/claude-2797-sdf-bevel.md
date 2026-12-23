@@ -25,4 +25,4 @@ BEVEL is how wide the cut is, up to 24 atlas texels (12% of a mark's box). A sol
 ## Left out
 
 - Sharper mark outlines from the same field (step 3 of the issue, optional): it changes silhouettes, so it would be its own switch.
-- The bake's time on the stage Mac is not measured; the container has no graphics card.
+- The bake's time is not measured; the container has no graphics card. It runs again whenever a new mark or color rebuilds the atlas while an edge is on. If the stage Mac or an iPad hitches there, the tiles can be spread over frames: it is on the list for the speed pass.

@@ -79,15 +79,15 @@ void main() {
 
 export const BEVEL_JUMP_FS = `${HEAD}
 uniform int u_jump;
+uniform ivec2 u_size;        // the part of the scratch this tile uses
 void main() {
-  ivec2 size = textureSize(u_src, 0);
   ivec2 p = ivec2(gl_FragCoord.xy);
   o = vec4(0.0);
   float best = 1e9;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
     ivec2 hop = ivec2(x, y) * u_jump;
     ivec2 q = p + hop;
-    if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) continue;
+    if (q.x < 0 || q.y < 0 || q.x >= u_size.x || q.y >= u_size.y) continue;
     vec4 s = texelFetch(u_src, q, 0);
     if (s.a < 0.5) continue;
     vec2 off = floor(s.rg * 255.0 + 0.5) - 128.0 + vec2(hop);
@@ -114,7 +114,7 @@ void main() {
 
 export const BEVEL_FIELD_PROGRAMS = [
   { key: 'seed', fs: BEVEL_SEED_FS, uniforms: ['u_src', 'u_origin'] },
-  { key: 'jump', fs: BEVEL_JUMP_FS, uniforms: ['u_src', 'u_jump'] },
+  { key: 'jump', fs: BEVEL_JUMP_FS, uniforms: ['u_src', 'u_jump', 'u_size'] },
   { key: 'resolve', fs: BEVEL_RESOLVE_FS, uniforms: ['u_src', 'u_origin'] },
 ].map((d) => ({ ...d, name: `bevel-field/${d.key}`, fsFile: `bevelField.mjs:BEVEL_${d.key.toUpperCase()}_FS` }));
 
@@ -203,9 +203,10 @@ export function createBevelField(gl, { buildProgram, drawFullscreen, bindTex, si
 
   function bake(atlasTex, w, h) {
     start();
-    const side = BEVEL_TILE + 2 * BEVEL_MARGIN;
+    // A small atlas gets a small scratch, and a last tile runs only over what it holds.
+    const [sw, sh] = [w, h].map((n) => Math.min(BEVEL_TILE, n + (n & 1)) + 2 * BEVEL_MARGIN);
     const scratch = [0, 1].map(() => {
-      const tex = texture(gl.RGBA8, 1, side, side, gl.NEAREST);
+      const tex = texture(gl.RGBA8, 1, sw, sh, gl.NEAREST);
       return { tex, fb: framebuffer(tex) };
     });
     const [fw, fh] = [w, h].map((n) => Math.max(1, Math.ceil(n / 2)));
@@ -220,12 +221,15 @@ export function createBevelField(gl, { buildProgram, drawFullscreen, bindTex, si
     };
     for (let ty = 0; ty < h; ty += BEVEL_TILE) {
       for (let tx = 0; tx < w; tx += BEVEL_TILE) {
-        gl.viewport(0, 0, side, side);
+        const [uw, uh] = [Math.min(sw, w - tx + 2 * BEVEL_MARGIN), Math.min(sh, h - ty + 2 * BEVEL_MARGIN)];
+        gl.viewport(0, 0, uw, uh);
         gl.uniform2i(pass('seed', scratch[0].fb, atlasTex).u_origin, tx - BEVEL_MARGIN, ty - BEVEL_MARGIN);
         drawFullscreen(progs.seed.p);
         let read = 0;
         for (const jump of BEVEL_JUMPS) {
-          gl.uniform1i(pass('jump', scratch[1 - read].fb, scratch[read].tex).u_jump, jump);
+          const u = pass('jump', scratch[1 - read].fb, scratch[read].tex);
+          gl.uniform1i(u.u_jump, jump);
+          gl.uniform2i(u.u_size, uw, uh);
           drawFullscreen(progs.jump.p);
           read = 1 - read;
         }
