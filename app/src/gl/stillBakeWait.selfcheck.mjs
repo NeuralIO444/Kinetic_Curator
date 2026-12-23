@@ -184,7 +184,8 @@ if (!skipped) {
     }
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const url = `http://127.0.0.1:${server.address().port}/Kinetic_Curator/`;
+  // the factory scene: a boot deals a random Look, and a heavy one made this suite many times slower and its pictures differ
+  const url = `http://127.0.0.1:${server.address().port}/Kinetic_Curator/?boot=factory`;
 
   const browser = await chromium.launch({
     args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
