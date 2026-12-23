@@ -49,6 +49,7 @@ import {
   pickEntry,
   stageControl,
   wayTo,
+  withRests,
   leash,
 } from './stageMoves.mjs'; // persona plan step 5: the BUILD and colour controls he may move
 import { setUndoSettle } from '../state/history.js';
@@ -505,7 +506,7 @@ export function startTrio({
     if (typeof getParams !== 'function' || typeof setParam !== 'function') return null;
     try {
       const s = getParams();
-      return s && s.params ? { params: s.params, locked: s.locked || {} } : null;
+      return s && s.params ? { params: withRests(s.params), locked: s.locked || {} } : null;
     } catch {
       return null;
     }

@@ -34,6 +34,7 @@ import { getCastSteps, setCastBase } from '../curator/castTasteLive.js'; // Cast
 import { REBUILD_SOURCE } from '../engine/rebuildSource.js'; // Rebuild B4 (#2633) — the rebuilt marks' piece tiles for the atlas
 import { beastDocFields } from '../engine/beastSettings.mjs';
 import { createLiveRenderer, accumFeedSelection } from './renderer.mjs';
+import { feelNow } from '../engine/feel.mjs'; // #2827
 import { gaitInputStamp } from '../engine/gaitAssign.js'; // #2329: the gaits the constructs wear, stamped on the input
 import { halfLifeToKeep } from '../components/taper.js'; // #274: fade stored as half-life frames
 import {
@@ -845,6 +846,16 @@ export function createLiveLoop(
       }
     }
 
+    // FEEL has no default either (#2827): absent is the style's own, 1, and the dial travels there and back like any other.
+    let feelDial = layoutParams.feel ?? 1;
+    if (typeof rawParams.feel !== 'number') {
+      const cur = s.motionSmoothing !== false ? (smoothedLayoutParams.feel ?? 1) : 1;
+      const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
+      const next = 1 + (cur - 1) * Math.exp(-14 * pace * dtSec);
+      feelDial = Math.abs(next - 1) < 0.005 ? 1 : next;
+      smoothedLayoutParams.feel = feelDial;
+    }
+
     // CLEAR has no default: a document without it is at 0, and gets there with the same weight.
     if (riding && s.motionSmoothing !== false && typeof rawParams.clearing !== 'number') {
       const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
@@ -1492,7 +1503,11 @@ export function createLiveLoop(
       // #2329 (gait M3) — the moving gaits the constructs wear, with the tempo: stamped only while pieces may deal and
       // some gait moves, so a frame without it carries the older input shape. A take replays the stamp; nothing re-picks.
       ...(s.constructLead === true && !s.constructCollapse && gaitStampOf(s.gaitAssignments, s.beatBpm)
-        ? { gaits: gaitStampOf(s.gaitAssignments, s.beatBpm) }
+        ? {
+            gaits: gaitStampOf(s.gaitAssignments, s.beatBpm),
+            // #2827: the FEEL dial, halved while LOIS's cut stands; a dial the artist locked is theirs, cut or not
+            gaitFeel: feelNow(feelDial, s.lockedParams?.feel ? 0 : stageClear),
+          }
         : {}),
       assetAttach: s.assetAttach, // #1355: the artist's attach points (where the wings join)
       scaleMul,

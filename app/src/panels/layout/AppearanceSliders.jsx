@@ -75,6 +75,24 @@ export function AppearanceSliders({ layoutParams, lockedParams }) {
           { hint: 'Fades the small marks and keeps five big ones, so the empty stage shows. Zero is every mark.' },
         )}
         {btn(
+          'FEEL',
+          `${Math.round((layoutParams.feel ?? 1) * 100)}%`,
+          'feel',
+          <SliderEditor
+            ariaLabel="Feel"
+            value={layoutParams.feel ?? 1}
+            min={0}
+            max={2}
+            step={0.01}
+            format={(v) => `${Math.round(v * 100)}%`}
+            defaultValue={1}
+            onChange={(v) => set('feel', v)}
+          />,
+          {
+            hint: 'How much a moving construct winds up, stretches and overshoots on the bar. 100% is its style, zero is none.',
+          },
+        )}
+        {btn(
           'SQUASH',
           `${Math.round((layoutParams.squash ?? 0) * 100)}%`,
           'squash',

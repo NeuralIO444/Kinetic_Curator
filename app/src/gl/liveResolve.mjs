@@ -2334,6 +2334,7 @@ export function createLiveResolver({
               seed,
               canvasW: W,
               canvasH: H,
+              feel: input.gaitFeel ?? 0, // #2827: absent (every take before it) = the gait alone
             })
           : null;
         let stageOpts = gaitStage || {};
