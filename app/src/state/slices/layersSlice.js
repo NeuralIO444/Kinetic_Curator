@@ -666,6 +666,7 @@ export const createLayersSlice = (set) => ({
         if (l.id !== layerId || !isFxLayer(l)) return l;
         const effects = [...(l.effects || [])];
         if (index < 0 || index >= effects.length) return l;
+        swapLedger.off(effects[index].kind, getMusicalTime().bar); // #2707: and it does not come straight back
         effects.splice(index, 1);
         return { ...l, effects };
       });
@@ -698,7 +699,7 @@ export const createLayersSlice = (set) => ({
         if (!pdef) return l;
         const v = Number(value);
         const clamped = Number.isFinite(v) ? Math.min(pdef.max, Math.max(pdef.min, v)) : pdef.def;
-        swapLedger.hand(layerId, fx.kind, getMusicalTime().bar);
+        if (fx.params?.[key] !== clamped) swapLedger.hand(layerId, fx.kind, getMusicalTime().bar);
         effects[index] = { ...fx, params: { ...fx.params, [key]: clamped } };
         return { ...l, effects };
       });

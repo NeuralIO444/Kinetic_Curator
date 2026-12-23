@@ -4,7 +4,8 @@
 //   at most one swap a tap, and at most one every 4 bars, however fast the taps come
 //   only an effect already on the stage leaves, and one from the add menu takes its place: nothing is added or removed
 //   never to INVERT, and an INVERT on the stage is left alone (only the artist puts it there)
-//   an effect the artist placed or adjusted is theirs for 32 bars; so is one they brought back by undoing a swap
+//   an effect the artist placed or adjusted is theirs for 32 bars; so is one they brought back by undoing a swap, and one
+//   they took off (or undid) does not come back in that time
 //   only when it is clearly better: a near tie leaves the stage as it is
 //
 // It needs a taste that has learned effects. With no taste file, or one that gives effects no weight, it is asleep and a tap
@@ -32,12 +33,12 @@ export function withSwap(layers, { layerId, from, to }) {
 
 /**
  * The swap this taste wants, or null. `curator` must weigh effects (curator/tasteHead.js makeMlxCurator: weighsEffects and
- * score); `isTheirs(layerId, kind)` says which effects are the artist's.
+ * score); `isTheirs(layerId, kind)` says which effects are the artist's, `isRefused(kind)` which they took off.
  * @returns {{ layers: object[], swap: { layerId: string, from: string, to: string } } | null}
  */
-export function swapPass({ layers, layoutParams, scene, curator, isTheirs = () => false }) {
+export function swapPass({ layers, layoutParams, scene, curator, isTheirs = () => false, isRefused = () => false }) {
   if (!curator?.weighsEffects || typeof curator.score !== 'function' || !Array.isArray(layers)) return null;
-  const kinds = rollFxKinds(FX_MENU_KINDS);
+  const kinds = rollFxKinds(FX_MENU_KINDS).filter((k) => !isRefused(k));
   const score = (stack) => curator.score(layoutParams, { ...scene, layers: stack });
   // the numbers read an effect as there or not, on any track: one already standing elsewhere is no news
   const standing = new Set(
@@ -69,6 +70,7 @@ export function swapPass({ layers, layoutParams, scene, curator, isTheirs = () =
 /** Whose effect is it, and when was the last swap. `bar` is the musical clock's; a restarted clock starts the count again. */
 export function createSwapLedger() {
   let theirs = new Map(); // `layer kind` → bar
+  let refused = new Map(); // kind → bar
   let last = null; // { layerId, from, to, bar }
   const key = (layerId, kind) => `${layerId} ${kind}`;
   const has = (layers, id, kind) => !!layers?.find((l) => l?.id === id)?.effects?.some((e) => e?.kind === kind);
@@ -76,29 +78,44 @@ export function createSwapLedger() {
     /** The artist placed or adjusted this effect. */
     hand(layerId, kind, bar) {
       theirs.set(key(layerId, kind), bar);
+      refused.delete(kind);
+    },
+    /** The artist took this effect off. */
+    off(kind, bar) {
+      refused.set(kind, bar);
+    },
+    /**
+     * An undo took the stack from `before` to `after`. Undoing a swap is the artist's word on both effects. When the dead-frame
+     * guard did it, it is nobody's word: the swap is spent, so the pass it deals again leaves the effects alone.
+     */
+    undid(before, after, bar, byMachine = false) {
+      if (!last || last.undone || !has(before, last.layerId, last.to) || has(before, last.layerId, last.from)) return;
+      if (!has(after, last.layerId, last.from) || has(after, last.layerId, last.to)) return;
+      last.undone = true;
+      if (byMachine) return;
+      theirs.set(key(last.layerId, last.from), bar);
+      refused.set(last.to, bar);
     },
     swapped(swap, bar) {
       last = { ...swap, bar, undone: false };
     },
     /** Read before a pass: may a swap land now, and which effects are off limits. */
-    read(layers, bar) {
-      // the old one is back and the new one is gone: they undid it, which is their word on it
-      if (last && !last.undone && has(layers, last.layerId, last.from) && !has(layers, last.layerId, last.to)) {
-        last.undone = true;
-        theirs.set(key(last.layerId, last.from), bar);
-      }
-      for (const [k, at] of theirs) {
-        if (bar < at) theirs.set(k, bar);
-        else if (bar - at >= SWAP_HANDS_OFF_BARS) theirs.delete(k);
-      }
+    read(bar) {
+      for (const words of [theirs, refused])
+        for (const [k, at] of words) {
+          if (bar < at) words.set(k, bar);
+          else if (bar - at >= SWAP_HANDS_OFF_BARS) words.delete(k);
+        }
       if (last && bar < last.bar) last.bar = bar;
       return {
         open: !last || bar - last.bar >= SWAP_EVERY_BARS,
         isTheirs: (layerId, kind) => theirs.has(key(layerId, kind)),
+        isRefused: (kind) => refused.has(kind),
       };
     },
     reset() {
       theirs = new Map();
+      refused = new Map();
       last = null;
     },
   };

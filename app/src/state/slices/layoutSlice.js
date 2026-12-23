@@ -2726,7 +2726,7 @@ export const createLayoutSlice = (set) => ({
       const r = curatorPass(state, curator, dieRng, pickCurated, { heat: shownHeat() });
       // #2707 — then the stack, with that layout: one effect may give way to one this taste scores clearly higher.
       const { bar, bpm } = getMusicalTime();
-      const mine = swapLedger.read(state.layers, bar);
+      const mine = swapLedger.read(bar);
       const swapped = mine.open
         ? swapPass({
             layers: state.layers,
@@ -2734,6 +2734,7 @@ export const createLayoutSlice = (set) => ({
             scene: liveScene(state),
             curator,
             isTheirs: mine.isTheirs,
+            isRefused: mine.isRefused,
           })
         : null;
       if (swapped) {
@@ -2815,6 +2816,9 @@ export const createLayoutSlice = (set) => ({
           : previous.kind === UNDO_KIND_LAYERS
             ? { ...editRestoreFields(previous), ...layersRestoreFields(previous) }
             : editRestoreFields(previous);
+      // #2707 — undoing a swap is the artist's word on it, unless the dead-frame guard did the undoing
+      if (restore.layers)
+        swapLedger.undid(state.layers, restore.layers, getMusicalTime().bar, loisActivity.isMachine());
       return {
         ...restore,
         historyUndoStack: state.historyUndoStack.slice(0, -1),

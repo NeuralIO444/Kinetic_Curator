@@ -18,6 +18,7 @@ import { FX_MENU_KINDS, defaultFxParams } from '../fx/fxFilters.js';
 import { rollFxParams } from '../fx/rollSafety.js';
 import { makeMlxCurator, treeFeatureNames, XGB_HEAD_KIND, scoreLayout } from '../curator/tasteHead.js';
 import { importTaste } from '../curator/tasteStore.js';
+import { loisActivity } from '../curator/loisActivity.js';
 import { observeClock, resetClock } from '../composition/clockLive.js';
 import { createLayerEase, EASE_SEC } from '../gl/layerEase.mjs';
 
@@ -130,21 +131,19 @@ ok("the artist's effect is off limits", () => {
 // ── the two clocks ─────────────────────────────────────────────────────────────────────────────────────────────────
 ok('one swap in 4 bars, 32 bars after a hand, and a clock that starts over counts from there', () => {
   const l = createSwapLedger();
-  const before = [track(['tear'])];
-  const after = [track(['bloom'])];
-  assert.equal(l.read(before, 10).open, true);
+  assert.equal(l.read(10).open, true);
   l.swapped({ layerId: 'fx1', from: 'tear', to: 'bloom' }, 10);
-  assert.equal(l.read(after, 10 + SWAP_EVERY_BARS - 1).open, false);
-  assert.equal(l.read(after, 10 + SWAP_EVERY_BARS).open, true);
+  assert.equal(l.read(10 + SWAP_EVERY_BARS - 1).open, false);
+  assert.equal(l.read(10 + SWAP_EVERY_BARS).open, true);
   l.hand('fx1', 'bloom', 20);
-  assert.equal(l.read(after, 20 + SWAP_HANDS_OFF_BARS - 1).isTheirs('fx1', 'bloom'), true);
-  assert.equal(l.read(after, 20 + SWAP_HANDS_OFF_BARS).isTheirs('fx1', 'bloom'), false);
+  assert.equal(l.read(20 + SWAP_HANDS_OFF_BARS - 1).isTheirs('fx1', 'bloom'), true);
+  assert.equal(l.read(20 + SWAP_HANDS_OFF_BARS).isTheirs('fx1', 'bloom'), false);
   const m = createSwapLedger();
   m.hand('fx1', 'tear', 500);
   m.swapped({ layerId: 'fx1', from: 'grain', to: 'bloom' }, 500);
-  assert.equal(m.read(after, 0).open, false);
-  assert.equal(m.read(after, SWAP_EVERY_BARS).open, true);
-  assert.equal(m.read(after, SWAP_HANDS_OFF_BARS).isTheirs('fx1', 'tear'), false);
+  assert.equal(m.read(0).open, false);
+  assert.equal(m.read(SWAP_EVERY_BARS).open, true);
+  assert.equal(m.read(SWAP_HANDS_OFF_BARS).isTheirs('fx1', 'tear'), false);
 });
 
 // ── the tap ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -190,6 +189,36 @@ ok('undoing it is the last word for 32 bars', () => {
   bar(SWAP_EVERY_BARS + 1);
   S().kineticCuratorPass();
   assert.ok(kindsOf(S().layers).includes('tear'));
+});
+
+ok('the dead-frame guard undoing a swap is not the artist: the pass it deals again leaves the effects alone', () => {
+  importTaste(taste(LIKES));
+  stage(['tear', 'grain']);
+  S().kineticCuratorPass();
+  loisActivity.machine(() => {
+    S().undo();
+    S().kineticCuratorPass();
+  });
+  assert.deepEqual(kindsOf(S().layers), ['tear', 'grain']);
+  bar(SWAP_EVERY_BARS);
+  S().kineticCuratorPass();
+  assert.deepEqual(S().kineticNudge.swap, { layerId: 'fx1', from: 'tear', to: 'bloom' });
+  // nor is a roll or a loaded project that happens to bring the old one back
+  useStore.setState({ layers: [structuredClone(marks), track(['tear', 'grain'])] });
+  bar(SWAP_EVERY_BARS * 2);
+  S().kineticCuratorPass();
+  assert.equal(S().kineticNudge.swap?.from, 'tear');
+});
+
+ok('an effect the artist takes off does not come straight back', () => {
+  importTaste(taste({ fx_bloom: 3 }));
+  stage(['bloom', 'tear']);
+  S().fxEffectRemove('fx1', kindsOf(S().layers).indexOf('bloom'));
+  S().kineticCuratorPass();
+  assert.deepEqual(kindsOf(S().layers), ['tear']);
+  bar(SWAP_HANDS_OFF_BARS);
+  S().kineticCuratorPass();
+  assert.deepEqual(kindsOf(S().layers), ['bloom']);
 });
 
 ok('fast taps swap once; the next may come 4 bars on', () => {
