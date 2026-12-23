@@ -12,7 +12,7 @@ Issue: #3023, one part. The issue stays open. Matt's answer of 2026-12-23 on how
 - A hand with one family parts by drawing instead. A hand with one drawing has nothing to change.
 - **A pinned drawing keeps its place**, and a mark keeps its identity while it changes, so LIFECYCLE sees no one leave or arrive.
 - Riding COUNT with the dial up deals the hand again, so some marks change drawing as the count moves.
-- It stands aside on layouts whose marks travel or keep growing (swarm, hype, murmuration, wave, TOTEM, coral, Eden, cellular) and under a cast.
+- It stands aside on layouts whose marks travel or keep growing (swarm, hype, murmuration, wave, TOTEM, LIVING, coral, Eden, cellular) and under a cast.
 
 ## Where
 
