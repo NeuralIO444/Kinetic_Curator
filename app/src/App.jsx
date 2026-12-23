@@ -467,14 +467,20 @@ function AppInner() {
     // persona plan step 7: DAVIS recolors and LOIS plays a cover of the Look, each once in 64 bars, by the MIX crossfade
     const sceneMoves = startSceneMoves({
       getTier: (persona) => presence.contextFor(persona).tier,
-      getColours: () => {
+      getColours: (standing) => {
         const st = useStore.getState();
         const own = st.paletteOverrides || Object.values(st.paletteLocks).some(Boolean);
-        if (st.voiceMix || own || !(st.paletteMixSeconds > 0)) return null; // MIX at 0 is a cut, and he never cuts
+        if (own) return null;
+        // MIX at 0 is a cut, and he never cuts; neither hides the palette that already stands from the undo
+        if (!standing && (st.voiceMix || !(st.paletteMixSeconds > 0))) return null;
         const p = PALETTES.find((x) => x.id === st.paletteId);
         return p ? { id: p.id, name: p.name } : null;
       },
-      setPalette: (id) => useStore.getState().setPaletteId(id, { skipUndo: true }),
+      setPalette: (id) => {
+        // a layout the artist is fading in lands first: setting a palette would drop it
+        if (useStore.getState().voiceMix) useStore.getState().commitVoiceMix();
+        useStore.getState().setPaletteId(id, { skipUndo: true });
+      },
       getLook: (landing) => {
         const st = useStore.getState();
         if (landing && st.voiceMix?.skipUndo) {

@@ -35,7 +35,8 @@ export function subscribeScene(fn) {
 
 /**
  * @param getTier     (persona) => 't1'..'t4' | null
- * @param getColours  () => { id, name } | null   the palette on stage; null = the artist's own colours, or a mix is running
+ * @param getColours  (standing) => { id, name } | null   the palette on stage; null = the artist's own colours, or a mix
+ *                    is running (with `standing`, a mix does not hide it)
  * @param setPalette  (id) => void   no undo entry
  * @param getLook     (landing) => { composition, params } | null   null = the artist locked it, or a mix is running;
  *                    with `landing`, a persona's own Look still fading in counts as the one on stage
@@ -93,7 +94,7 @@ export function startSceneMoves({
           setPalette(to.id);
           palette.home = home ? null : { id: now.id, name: now.name, mine: to.id };
         },
-        stands: () => getColours()?.id === to.id,
+        stands: () => getColours(true)?.id === to.id,
         back() {
           setPalette(now.id);
           palette.home = home;
