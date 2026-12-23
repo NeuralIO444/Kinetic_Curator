@@ -40,6 +40,8 @@ for (const d of POSE_DRIVERS) {
   registerMotionSource({
     id: driverSourceId(d.id),
     family: 'driver',
+    layer: d.id === 'pulse' ? 'beat' : 'breeze',
+    kind: 'free',
     timeBase: 'driver',
     costTier: DRIVER_COST_TIER,
     evaluate: (node, t, ctx) => driverPose(d.id, node, t, ctx),

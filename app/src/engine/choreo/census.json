@@ -1,0 +1,244 @@
+{
+  "about": [
+    "Every file that can move something, and where it stands with CHOREO (#3060). Read by the lock, choreo.selfcheck.mjs.",
+    "itself: the framework's own files.",
+    "waiting: it moves marks on the stage by itself today. step is the epic's step that brings it in. The list may only get shorter.",
+    "parts: it draws a body, a grid or a picture. It places things, or poses the parts inside one mark, and never moves a placed mark.",
+    "lines: how many lines write a place, a turn or a size. It may go down, never up. A NEW motion belongs in none of these: it is a mover (choreo/index.mjs)."
+  ],
+  "itself": [
+    "engine/choreo/index.mjs",
+    "engine/choreo/moves.mjs",
+    "engine/motionCore/index.js"
+  ],
+  "waiting": {
+    "engine/dishFluidDrift.mjs": {
+      "layer": "breeze",
+      "step": 6,
+      "what": "the water carrying marks (a force: it reads where the mark stands)",
+      "lines": 4
+    },
+    "engine/dishLifeCouple.mjs": {
+      "layer": "beat",
+      "step": 4,
+      "what": "the culture swelling the marks it touches",
+      "lines": 4
+    },
+    "engine/dishMath.mjs": {
+      "layer": "layout",
+      "step": 5,
+      "what": "the MATH folds of the placement (a force: it reads where the mark stands)",
+      "lines": 3
+    },
+    "engine/fieldMap.mjs": {
+      "layer": "layout",
+      "step": 6,
+      "what": "a field driving size and place",
+      "lines": 2
+    },
+    "engine/figureSpin.mjs": {
+      "layer": "breeze",
+      "step": 2,
+      "what": "ROTATE carrying a figure and its parts",
+      "lines": 1
+    },
+    "engine/gardenMorph.mjs": {
+      "layer": "layout",
+      "step": 5,
+      "what": "the slide into another layout (old takes; returns as a persona move)",
+      "lines": 1
+    },
+    "engine/gardenOscillate.mjs": {
+      "layer": "breeze",
+      "step": 1,
+      "what": "the garden of laws 1 to 11, kept for old takes",
+      "lines": 4
+    },
+    "engine/glitch.js": {
+      "layer": "beat",
+      "step": 4,
+      "what": "the glitch jumps",
+      "lines": 3
+    },
+    "engine/groundNudge.js": {
+      "layer": "beat",
+      "step": 4,
+      "what": "the ground nudge (a force: it reads where the mark stands)",
+      "lines": 2
+    },
+    "engine/interlock.mjs": {
+      "layer": "layout",
+      "step": 5,
+      "what": "FIT brings neighbours together",
+      "lines": 5
+    },
+    "engine/kernel/itemMorph.mjs": {
+      "layer": "layout",
+      "step": 5,
+      "what": "the glide between two layouts",
+      "lines": 2
+    },
+    "engine/kernel/worker/stepKernel.js": {
+      "layer": "layout",
+      "step": 6,
+      "what": "the swarms, off the main thread",
+      "lines": 4
+    },
+    "engine/kineme.js": {
+      "layer": "breeze",
+      "step": 2,
+      "what": "DRIFT, BREATH and PULSE, the rhythm patterns, and the transports",
+      "lines": 18
+    },
+    "engine/lifecycleStage.mjs": {
+      "layer": "layout",
+      "step": 5,
+      "what": "marks arriving and leaving",
+      "lines": 6
+    },
+    "engine/living.mjs": {
+      "layer": "layout",
+      "step": 6,
+      "what": "LIVING's crawl",
+      "lines": 5
+    },
+    "engine/markWeather.mjs": {
+      "layer": "layout",
+      "step": 6,
+      "what": "the falling and rising weather marks",
+      "lines": 3
+    },
+    "engine/parallaxDrift.js": {
+      "layer": "breeze",
+      "step": 2,
+      "what": "depth drift",
+      "lines": 3
+    },
+    "engine/particles.js": {
+      "layer": "layout",
+      "step": 6,
+      "what": "the swarms",
+      "lines": 16
+    },
+    "engine/phylloDrift.mjs": {
+      "layer": "layout",
+      "step": 6,
+      "what": "the slow turn of PHYLLO",
+      "lines": 2
+    },
+    "engine/riftShear.mjs": {
+      "layer": "beat",
+      "step": 4,
+      "what": "the rift (a force: it reads where the mark stands)",
+      "lines": 2
+    },
+    "engine/surge.js": {
+      "layer": "beat",
+      "step": 4,
+      "what": "the surge",
+      "lines": 5
+    },
+    "engine/totem.mjs": {
+      "layer": "layout",
+      "step": 6,
+      "what": "TOTEM's placement and its turn",
+      "lines": 5
+    },
+    "gl/liveLoop.mjs": {
+      "layer": "beat",
+      "step": 4,
+      "what": "the breath, the hits and the life sway of the whole picture",
+      "lines": 6
+    },
+    "gl/liveResolve.mjs": {
+      "layer": "breeze",
+      "step": 2,
+      "what": "the noise displacement and the life drift, written in the resolver",
+      "lines": 12
+    },
+    "gl/parallax.mjs": {
+      "layer": "breeze",
+      "step": 2,
+      "what": "the depth shift that follows the pointer",
+      "lines": 2
+    },
+    "gl/stageClearing.mjs": {
+      "layer": "move",
+      "step": 5,
+      "what": "the stage clearing to a few big marks",
+      "lines": 4
+    },
+    "gl/swarmSim.mjs": {
+      "layer": "layout",
+      "step": 6,
+      "what": "the swarms, on the graphics card",
+      "lines": 13
+    }
+  },
+  "parts": {
+    "curator/censusReport.mjs": 18,
+    "curator/fieldReviewLadder.mjs": 1,
+    "engine/beastBuilder.js": 1,
+    "engine/beastRig.js": 1,
+    "engine/beastRoam.js": 2,
+    "engine/beastTrace.js": 2,
+    "engine/beastTrails.js": 1,
+    "engine/buildPlacements.js": 10,
+    "engine/castLive.js": 2,
+    "engine/constructAssembler.js": 4,
+    "engine/constructPieces.js": 9,
+    "engine/constructStage.js": 1,
+    "engine/creature.js": 10,
+    "engine/creatureRig.js": 20,
+    "engine/cultureBeast.mjs": 1,
+    "engine/cultureBeastTrail.mjs": 2,
+    "engine/cultureBody.mjs": 1,
+    "engine/cultureEcology.mjs": 6,
+    "engine/cultureFields.mjs": 2,
+    "engine/cultureGait.mjs": 4,
+    "engine/cultureHand.mjs": 4,
+    "engine/cultureTestDrive.mjs": 1,
+    "engine/cultureWorld.mjs": 8,
+    "engine/dishCoalesce.mjs": 2,
+    "engine/dishContacts.mjs": 4,
+    "engine/dishCreature.js": 10,
+    "engine/emberDrive.mjs": 1,
+    "engine/featherFan.js": 3,
+    "engine/gaitBreakup.js": 8,
+    "engine/gaitStage.js": 5,
+    "engine/gardenTrails.mjs": 1,
+    "engine/hierarchy.js": 4,
+    "engine/jansenSolver.js": 1,
+    "engine/kernel/field/poleField.js": 1,
+    "engine/kernel/replay/replayer.js": 4,
+    "engine/kernel/sample/columns.js": 2,
+    "engine/kernel/sample/fill.js": 2,
+    "engine/kernel/sample/growthSpread.js": 6,
+    "engine/kernel/tracks/trackGraph.js": 1,
+    "engine/lsystem.js": 2,
+    "engine/obstacle.mjs": 2,
+    "engine/placement.js": 7,
+    "engine/rebuildPieces.js": 1,
+    "engine/risoField.mjs": 1,
+    "engine/robot.js": 1,
+    "engine/skeleton.js": 8,
+    "engine/wingWarp.mjs": 3,
+    "gl/debug/measureWingWarp.mjs": 1,
+    "gl/dialWeight.mjs": 1,
+    "gl/effects/chunks.mjs": 1,
+    "gl/effects/fxShaders.mjs": 2,
+    "gl/effects/mathShaders.mjs": 2,
+    "gl/handVortex.mjs": 3,
+    "gl/hands.mjs": 3,
+    "gl/layerEase.mjs": 1,
+    "gl/renderer.mjs": 8,
+    "gl/shaders.mjs": 9,
+    "panels/AssetStudioModal.jsx": 5,
+    "panels/beastReadoutLogic.mjs": 1,
+    "pattern/disturbanceStage.mjs": 1,
+    "poets/doctrineLayout.js": 4,
+    "poets/fieldForm.js": 2,
+    "poets/rayGunForm.js": 7,
+    "state/stratumRotation.js": 1
+  }
+}

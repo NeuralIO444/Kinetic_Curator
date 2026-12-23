@@ -125,6 +125,8 @@ ok('honest edge: a blink with a zero duty is hidden at rest, so it cannot regist
       registerMotionSource({
         id: 'kineme:test-zero-duty',
         family: 'kineme',
+        layer: 'breeze',
+        kind: 'free',
         timeBase: 'kineme',
         costTier: 'motionCore/kineme-adapter-test',
         anchorNodes: [{ key: 'a', seedOffset: 0, phase01: 0 }],
