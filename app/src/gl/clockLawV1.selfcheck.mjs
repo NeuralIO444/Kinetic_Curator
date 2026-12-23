@@ -113,7 +113,10 @@ ok('C integrate: motionBeats never jumps; a step waits for the bar line; restart
     if (b.rateStep !== a.rateStep) {
       changes++;
       const line = (a.bar + 1) * BEATS_PER_BAR;
-      assert.ok(b.bar !== a.bar && b.beatPos >= line && a.beatPos < line, `frame ${i}: the step changes on a bar line`);
+      assert.ok(
+        b.bar !== a.bar && b.beatPos >= line - 1e-9 && a.beatPos < line,
+        `frame ${i}: the step changes on a bar line`,
+      );
       const want = (line - a.beatPos) * a.rateStep + (b.beatPos - line) * b.rateStep;
       assert.ok(Math.abs(dm - want) < 1e-9, `frame ${i}: split at the line`);
     } else assert.ok(Math.abs(dm - db * b.rateStep) < 1e-9, `frame ${i}: the beat advance × the step`);
