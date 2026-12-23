@@ -6,8 +6,8 @@
 import assert from 'node:assert/strict';
 import { stageMeasures, STAGE_MEASURES } from './stageMeasures.mjs';
 import { mkRng } from '../engine/prng.js';
-import { applyTotem } from '../engine/totem.mjs';
-import { totem } from '../engine/kernel/sample/totem.js';
+import { packPicture } from '../engine/totemPicture.mjs';
+import { ASSETS } from '../data/assets/index.js';
 import { buildPlacements } from '../engine/buildPlacements.js';
 import { DEFAULT_LAYOUT_PARAMS, MODE_IDS, normalizeLayoutParams } from '../data/layout-modes.js';
 
@@ -17,15 +17,9 @@ const ok = (name) => {
   console.log(`  [ok] ${name}`);
 };
 const [w, h] = [1600, 1000];
-const read = (items, on = { w, h }) => stageMeasures(items, on);
-const mark = (x, y, family = 'a', scale = 1, alpha = 1) => ({
-  x,
-  y,
-  scale,
-  scaleY: scale,
-  alpha,
-  asset: { id: family, category: family },
-});
+/** The marks drawn here are no catalogue marks: their name is their family. */
+const read = (items, on = { w, h }) => stageMeasures(items, { familyOf: (id) => id, ...on });
+const mark = (x, y, assetId = 'a', scale = 1, alpha = 100) => ({ x, y, scale, scaleY: scale, alpha, assetId });
 /** Marks on a net `step` apart; `keep` says which stay. */
 const net = (step, family = () => 'a', keep = () => true, scale = 1) => {
   const out = [];
@@ -33,6 +27,17 @@ const net = (step, family = () => 'a', keep = () => true, scale = 1) => {
     for (let x = step / 2; x < w; x += step) if (keep(x, y)) out.push(mark(x, y, family(x, y), scale));
   return out;
 };
+/** A stage as the engine makes it. */
+const build = (params, activeAssets, more) =>
+  buildPlacements({
+    layoutParams: normalizeLayoutParams({ ...DEFAULT_LAYOUT_PARAMS, ...params }),
+    seed: 4,
+    activeAssets,
+    palette: { swatches: ['#ffffff', '#ff3300'] },
+    canvasW: w,
+    canvasH: h,
+    ...more,
+  }).items;
 const loose = (count, seed, family = () => 'a') => {
   const rng = mkRng(seed);
   return Array.from({ length: count }, () => {
@@ -51,6 +56,13 @@ const loose = (count, seed, family = () => 'a') => {
   assert.ok(gaps < touching && gaps > 0.3, `gaps ${gaps}`);
   assert.ok(apart < 0.05 && piled < 0.05, `apart ${apart}, piled ${piled}`);
   assert.ok(scattered < 0.45, `scattered ${scattered}`);
+  const twice = net(90);
+  assert.ok(
+    Math.abs(read([...twice, ...twice.map((m) => ({ ...m }))]).fit - touching) < 1e-9,
+    'a copy exactly on its original is one mark',
+  );
+  assert.ok(Math.abs(read([mark(800, 500, 'b', 12, 30), ...twice]).fit - touching) < 0.02, 'a mark they all stand on');
+  assert.equal(read(net(90).map((m) => ({ ...m, alpha: 5 }))).fit, 0, 'alpha is in percent');
   ok('A fit');
 }
 
@@ -79,7 +91,26 @@ const loose = (count, seed, family = () => 'a') => {
   assert.ok(three > 0.6, `three families ${three}`);
   const border = read(net(80, (x) => (x < w / 2 ? 'fish' : 'bird'))).morph;
   assert.ok(border < 0.15, `a hard border ${border}`);
+  for (const bands of [3, 4, 5, 6]) {
+    const m = read(net(80, (x) => `f${Math.floor((x / w) * bands)}`)).morph;
+    assert.ok(m < 0.15, `${bands} hard bands ${m}`);
+  }
+  for (const cast of [4, 5]) {
+    k = 0;
+    const m = read(net(60, (x) => `f${Math.min(cast - 1, Math.floor((cast - 1) * step(x / w) + dice[k++]))}`)).morph;
+    assert.ok(m > 0.5, `a change through ${cast} families ${m}`);
+  }
+  k = 0;
+  assert.equal(read(net(260, (x) => (dice[k++] < step(x / w) ? 'fish' : 'bird'))).morph, 0, 'too few marks to say');
   assert.equal(read(net(80)).morph, 0, 'one family');
+  // real items off the engine, with catalogue marks dealt from one family to the other
+  const [one, other] = ['radial', 'linework'].map((c) => ASSETS.find((a) => a.category === c));
+  const real = build({ mode: 'grid', count: 300 }, [one, other]).map((it, i) => ({
+    ...it,
+    assetId: (dice[i] < step(it.x / w) ? one : other).id,
+  }));
+  const dealt = stageMeasures(real, { w, h }).morph;
+  assert.ok(dealt > 0.5, `real items ${dealt}`);
   for (const seed of [1, 2, 3, 4, 5]) {
     const mixed = read(loose(160, seed, (x, y, r) => (r() < 0.5 ? 'fish' : 'bird'))).morph;
     assert.ok(mixed < 0.15, `mixed ${mixed}`);
@@ -102,37 +133,33 @@ const loose = (count, seed, family = () => 'a') => {
   const gaps = Array.from({ length: 24 }, (_, i) => read(loose(160, i + 1)).ground);
   assert.ok(gaps.reduce((a, v) => a + v, 0) / gaps.length < 0.12, `loose gaps ${gaps}`);
   assert.ok(Math.max(...gaps) < 0.4, `loose gaps ${gaps}`);
-  // TOTEM: the same drifting field, as marks alone and with a ring in it
-  const box = (at, s) => [
-    [at, at],
-    [at + s, at],
-    [at + s, at + s],
-    [at, at + s],
-  ];
-  const shape = {
-    key: 'ring',
-    x: 0,
-    y: 0,
-    w: 100,
-    h: 100,
-    parts: [{ evenOdd: true, rings: [box(0, 100), box(25, 50)] }],
-  };
-  const field = (literal, sense) => {
-    const count = 640;
-    const soa = { n: count, index: Int32Array.from({ length: count }, (_, i) => i) };
-    for (const c of ['x', 'y', 'scale', 'scaleY', 'rotation', 'alpha']) soa[c] = new Float64Array(count);
-    for (let i = 0; i < count; i++) {
-      const p = totem({ i, w, h, seed: 7 });
-      [soa.x[i], soa.y[i], soa.scale[i], soa.scaleY[i], soa.alpha[i]] = [p.x, p.y, 0.5, 0.5, 1];
-    }
-    applyTotem(soa, { shape, sec: 0, w, h, literal, sense });
-    return Array.from({ length: soa.n }, (_, i) => mark(soa.x[i], soa.y[i], 'a', soa.scale[i], soa.alpha[i]));
-  };
-  const [alone, inside, around] = [field(0), field(1, 'shape'), field(1, 'hole')].map((f) => read(f).ground);
-  assert.ok(
-    alone < 0.2 && inside > 0.5 && around > 0.5,
-    `TOTEM alone ${alone}, as the shape ${inside}, as a hole ${around}`,
-  );
+  // TOTEM off the engine: the same drifting field, with more and more of a ring in it
+  const side = 56;
+  const ring = packPicture({
+    cols: side,
+    rows: side,
+    at: Float32Array.from({ length: side * side }, (_, i) => {
+      const d = Math.hypot((i % side) - 27.5, Math.floor(i / side) - 27.5);
+      return d < 27 && d > 12 ? 1 : 0;
+    }),
+  });
+  for (const totemSense of ['shape', 'hole']) {
+    const field = (totemLiteral) => {
+      const params = {
+        mode: 'totem',
+        count: 640,
+        scale: [0.3, 1],
+        alpha: [45, 90],
+        overlap: true,
+        totemLiteral,
+        totemSense,
+        fillShape: ring,
+      };
+      return stageMeasures(build(params, ASSETS.slice(0, 3), { phylloSec: 0 }), { w, h }).ground;
+    };
+    const [alone, poster] = [field(0), field(1)];
+    assert.ok(alone < 0.1 && poster > 0.5, `TOTEM as the ${totemSense}: alone ${alone}, poster ${poster}`);
+  }
   ok('C ground');
 }
 
@@ -140,7 +167,15 @@ const loose = (count, seed, family = () => 'a') => {
   const some = loose(200, 8, (x) => (x < 700 ? 'a' : 'b'));
   const back = read([...some].reverse());
   for (const k of STAGE_MEASURES) assert.ok(Math.abs(read(some)[k] - back[k]) < 1e-6, `${k} in any order`);
-  const noise = [mark(300, 300, 'z', 2, 0.01), mark(-900, 0), mark(NaN, 5), mark(400, 400, 'z', 0)];
+  const noise = [
+    null,
+    mark(300, 300, 'z', 2, 1),
+    mark(300, 300, 'z', 2, NaN),
+    mark(300, 300, 'z', Infinity),
+    mark(-900, 0),
+    mark(NaN, 5),
+    mark(400, 400, 'z', 0),
+  ];
   assert.deepEqual(read([...some, ...noise]), read(some), 'what is not seen does not count');
   for (const items of [[], null, [mark(5, 5)], [mark(5, 5), mark(5, 5)]])
     for (const v of Object.values(read(items))) assert.ok(v >= 0 && v <= 1);
@@ -149,16 +184,8 @@ const loose = (count, seed, family = () => 'a') => {
   const [a, b] = [read(some), read(twice, { w: 2 * w, h: 2 * h })];
   for (const k of STAGE_MEASURES) assert.ok(Math.abs(a[k] - b[k]) < 0.02, `${k} at twice the size`);
   // every layout can be read, and at its fullest
-  const activeAssets = ['a', 'b', 'c'].map((id) => ({ id, category: id, svg: '<circle r="40"/>' }));
   for (const mode of MODE_IDS) {
-    const { items } = buildPlacements({
-      layoutParams: normalizeLayoutParams({ ...DEFAULT_LAYOUT_PARAMS, mode, count: 800 }),
-      seed: 4,
-      activeAssets,
-      palette: { swatches: ['#ffffff', '#ff3300'] },
-      canvasW: w,
-      canvasH: h,
-    });
+    const items = build({ mode, count: 800 }, ASSETS.slice(0, 3));
     const got = read(items);
     assert.deepEqual(Object.keys(got), [...STAGE_MEASURES]);
     for (const v of Object.values(got)) assert.ok(v >= 0 && v <= 1, `${mode} ${JSON.stringify(got)}`);

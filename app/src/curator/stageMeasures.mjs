@@ -4,30 +4,45 @@
 //   morph     does one family give way to another across the stage, step by step?
 //   ground    has the empty part a shape of its own, or is it only what was left over?
 //
-// Each is 0..1, read from where the marks stand: the finished items of engine/buildPlacements.js, or anything with
-// `x`, `y`, `scale`, `scaleY`, `alpha` and `asset`. No picture is needed, so a candidate can be read before it is drawn.
-// The same marks always give the same numbers, whatever order they come in.
+// Each is 0..1, read from where the marks stand: the finished items of engine/buildPlacements.js, as they come (alpha in
+// percent, the mark by `assetId`). No picture is needed, so a candidate can be read before it is drawn. The same marks always
+// give the same numbers, whatever order they come in.
+
+import { ASSETS } from '../data/assets/index.js';
 
 /** Marks are drawn on a 100-unit box; most drawings fill about this much of it (engine/interlock.mjs takes the same). */
 const HALF = 50 * 0.9;
-/** A mark this faint is not seen. */
+/** A mark this faint is not seen, 0..1. */
 const SEEN = 0.08;
+/** This much bigger than the marks around it, it is not their neighbour: they stand on it. */
+const GROUND_SIZE = 4;
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 /** 0 at `lo`, 1 at `hi`, straight between. */
 const ramp = (v, lo, hi) => clamp01((v - lo) / (hi - lo));
 
-/** The marks that count: seen, with a size, and at least partly on the stage. */
-function marksOf(items, w, h) {
-  const out = [];
+/**
+ * The marks that count: seen, with a size, and at least partly on the stage. `familyOf` names an asset's family. Two marks of
+ * one kind in the same place are one mark: a mirror can lay a copy exactly on its original.
+ */
+function marksOf(items, w, h, familyOf) {
+  const out = new Map();
   for (const it of items ?? []) {
-    const r = HALF * Math.sqrt(Math.abs((it.scale ?? 1) * (it.scaleY ?? it.scale ?? 1)));
-    if (!(r > 0) || (it.alpha ?? 1) < SEEN || !Number.isFinite(it.x + it.y)) continue;
+    if (!it) continue;
+    const scale = it.scale ?? 1;
+    const r = HALF * Math.sqrt(Math.abs(scale * (it.scaleY ?? scale)));
+    const seen = clamp01((it.alpha ?? 100) / 100);
+    if (!(r > 0 && seen >= SEEN) || !Number.isFinite(it.x + it.y + r)) continue;
     if (it.x + r < 0 || it.y + r < 0 || it.x - r > w || it.y - r > h) continue;
-    out.push({ x: it.x, y: it.y, r, seen: clamp01(it.alpha ?? 1), family: it.asset?.category ?? it.asset?.id ?? '' });
+    const id = it.assetId ?? '';
+    const key = [it.x, it.y, r].map((v) => v.toFixed(2)).join() + id;
+    if (!(out.get(key)?.seen >= seen)) out.set(key, { x: it.x, y: it.y, r, seen, family: familyOf(id) ?? id });
   }
-  return out;
+  return [...out.values()];
 }
+
+/** The size of the marks in the middle of the row. */
+const midSize = (marks) => marks.map((m) => m.r).sort((a, b) => a - b)[marks.length >> 1];
 
 // ── fit ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -37,9 +52,13 @@ const STRANGER = 0.45;
 
 /**
  * How well neighbours meet. For each mark, how far its nearest neighbour's edge is from its own: 1 when they meet, falling to 0
- * when they are strangers or lie on top of each other. Then the average, by size, so that a crumb counts as a crumb.
+ * when they are strangers or lie on top of each other. Then the average, by size and by how well it is seen, so that a crumb counts as a crumb.
  */
-function fitOf(marks) {
+function fitOf(all) {
+  if (all.length < 2) return 0;
+  // a mark the others stand on is their ground: it meets nobody, and nobody misses it
+  const mid = midSize(all);
+  const marks = all.filter((m) => m.r < GROUND_SIZE * mid);
   if (marks.length < 2) return 0;
   const big = marks.reduce((m, a) => Math.max(m, a.r), 0);
   const cell = 2 * big * (1 + STRANGER);
@@ -50,7 +69,7 @@ function fitOf(marks) {
     if (net.has(key)) net.get(key).push(m);
     else net.set(key, [m]);
   });
-  let [met, all] = [0, 0];
+  let [met, sum] = [0, 0];
   for (const m of marks) {
     let near = Infinity; // signed: below 0 they overlap
     const [cx, cy] = [Math.floor(m.x / cell), Math.floor(m.y / cell)];
@@ -60,15 +79,17 @@ function fitOf(marks) {
           if (o === m) continue;
           near = Math.min(near, Math.hypot(o.x - m.x, o.y - m.y) / (o.r + m.r) - 1);
         }
-    met += m.r * (1 - ramp(Math.abs(near), MET, STRANGER));
-    all += m.r;
+    met += m.r * m.seen * (1 - ramp(Math.abs(near), MET, STRANGER));
+    sum += m.r * m.seen;
   }
-  return met / all;
+  return met / sum;
 }
 
 // ── morph ────────────────────────────────────────────────────────────────────────────────────────────────
 
 const STRIPS = 6;
+/** With fewer marks than this a slow change and a lucky mix look the same. */
+const MORPH_MIN = 40;
 /** The directions a change can run in: eight ways across the stage, and out from the middle. */
 const AXES = [
   ...Array.from({ length: 8 }, (_, k) => {
@@ -95,7 +116,7 @@ function climb(marks, at) {
   const cast = [...sum]
     .filter(([, s]) => s.n > guests)
     .sort((a, b) => a[1].t / a[1].n - b[1].t / b[1].n || (a[0] < b[0] ? -1 : 1));
-  if (cast.length < 2) return { clear: 0, even: 0 };
+  if (cast.length < 2) return { clear: 0, even: 0, cast: 0 };
   const rank = new Map(cast.map(([f], i) => [f, i / (cast.length - 1)]));
   const own = line.filter((m) => rank.has(m.family));
   const strip = Array.from({ length: STRIPS }, (_, s) => {
@@ -110,10 +131,10 @@ function climb(marks, at) {
     most = Math.max(most, d);
   }
   const whole = strip[STRIPS - 1] - strip[0];
-  if (whole <= 0) return { clear: 0, even: 0 };
+  if (whole <= 0) return { clear: 0, even: 0, cast: 0 };
   const steady = clamp01((up - 2 * down) / up);
   const even = 1 - ramp(most / whole, 0.5, 1); // all of it in one step is a border, not a change
-  return { clear: whole * steady, even: ramp(whole, 0.3, 0.8) * steady * even };
+  return { clear: whole * steady, even: ramp(whole, 0.3, 0.8) * steady * even, cast: cast.length };
 }
 
 /** The share of marks with a stranger among their four nearest: where two families have grown into each other. */
@@ -124,7 +145,8 @@ function mingled(marks) {
     const who = ['', '', '', ''];
     for (const o of marks) {
       if (o === m) continue;
-      let d = (o.x - m.x) ** 2 + (o.y - m.y) ** 2;
+      // the same distance twice: always the same one of the two
+      let d = (o.x - m.x) ** 2 + (o.y - m.y) ** 2 + 1e-6 * o.x + 1e-7 * o.y;
       let f = o.family;
       for (let k = 0; k < 4 && d < Infinity; k++)
         if (d < near[k]) {
@@ -139,14 +161,14 @@ function mingled(marks) {
 
 /** How evenly one family of marks turns into the next, in the direction where it shows most. */
 function morphOf(marks, w, h) {
-  if (marks.length < STRIPS * 3) return 0; // too few to make a step of
+  if (marks.length < MORPH_MIN) return 0;
   // read it along the direction it runs in: seen from the side, a hard border would look like a slow change
   const best = AXES.map((axis) => climb(marks, (m) => axis(m, w, h))).reduce((a, b) =>
     b.clear > a.clear + 1e-9 ? b : a,
   );
   if (!(best.even > 0)) return 0;
-  // a clean border, or two, has a row of marks on each side that see strangers; a change has more
-  const border = 3.2 / Math.sqrt(marks.length);
+  // clean borders have a row of marks on each side that see strangers, one more border with each family; a change has more
+  const border = Math.min(0.7, (1.6 * best.cast) / Math.sqrt(marks.length));
   return best.even * ramp(mingled(marks), border, border + 0.25);
 }
 
@@ -259,18 +281,23 @@ function plainness(at, cols) {
 
 /**
  * How much of a shape the empty part has. A clear one is held by the marks around it, is far emptier than they are, is one piece
- * and not crumbs, and has a plain outline. Room that only runs off the edge of the stage is margin, not a shape.
+ * and not crumbs, and has a plain outline. Room that runs off the edge of the stage is margin; a band right across is held on both sides and counts.
  */
 function groundOf(marks, w, h) {
   if (marks.length < 3) return 0;
   const { net, cols, size: cell } = coverage(marks, w, h);
   // the gaps between single marks are not the ground: look past one mark
-  const mid = marks.map((m) => m.r).sort((a, b) => a - b)[marks.length >> 1];
+  const mid = midSize(marks);
   const field = smooth(net, cols, Math.min(6, Math.max(1, Math.round(mid / cell))));
   const order = Float32Array.from(field).sort();
   const full = order[Math.floor(order.length * 0.8)];
   if (!(full > 0.05)) return 0;
-  const empty = Uint8Array.from(field, (v) => (v < full * 0.4 ? 1 : 0));
+  const bare = Float32Array.from(field, (v) => (v < full * 0.4 ? 1 : 0));
+  const taken = bare.reduce((n, v) => n - v, bare.length);
+  // a loose field has gaps of its own: only what is wider than they are, about two and a half marks apart, can be a shape
+  const gap = Math.min(8, Math.max(1, Math.round(1.4 * Math.sqrt(taken / marks.length))));
+  const core = smooth(bare, cols, gap).map((v) => (v > 0.999 ? 1 : 0));
+  const empty = Uint8Array.from(smooth(core, cols, gap), (v) => (v > 1e-4 ? 1 : 0));
   const held = parts(empty, cols)
     .map((p) => ({ ...p, held: ramp(p.rim / (p.rim + p.edge), 0.55, 0.85) }))
     .filter((p) => p.held > 0);
@@ -280,12 +307,18 @@ function groundOf(marks, w, h) {
     const size = ramp(p.cells / empty.length, 0.015, 0.08);
     if (size > 0) best = Math.max(best, size * p.held * ramp(p.cells / all, 0.2, 0.7) * plainness(p.at, cols));
   }
-  return best;
+  // a handful of marks leaves a round gap somewhere by luck
+  return best * ramp(marks.length, 40, 120);
 }
 
-/** The three measures of a stage, each 0..1. `w`, `h`: the stage the marks stand on. */
-export function stageMeasures(items, { w, h }) {
-  const marks = marksOf(items, w, h);
+const CATEGORY = new Map(ASSETS.map((a) => [a.id, a.category]));
+
+/**
+ * The three measures of a stage, each 0..1. `w`, `h`: the stage the marks stand on. A family is a mark's category; `familyOf`
+ * (id to name) says otherwise, for marks the catalogue does not hold.
+ */
+export function stageMeasures(items, { w, h, familyOf = (id) => CATEGORY.get(id) }) {
+  const marks = marksOf(items, w, h, familyOf);
   return { fit: fitOf(marks), morph: morphOf(marks, w, h), ground: groundOf(marks, w, h) };
 }
 
