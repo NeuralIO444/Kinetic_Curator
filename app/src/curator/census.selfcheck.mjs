@@ -320,7 +320,7 @@ const jello = jelloMetric();
   assert.deepStrictEqual(reach.palettes.stillCollisions, [], 'palette still collisions');
   assert.deepStrictEqual(reach.palettes.resolvedCollisions, [], 'palette resolved-colour collisions');
 
-  assert.strictEqual(reach.layouts.distinct, 25, `distinct layout signatures: ${reach.layouts.distinct}`); // 22 + #1794 streamline + #2980 fill (distinct signature, no new collisions) + #3022 totem, the same
+  assert.strictEqual(reach.layouts.distinct, 26, `distinct layout signatures: ${reach.layouts.distinct}`); // 22 + #1794 streamline + #2980 fill (distinct signature, no new collisions) + #3022 totem and living, the same
   assert.deepStrictEqual(
     reach.layouts.collisions,
     [
