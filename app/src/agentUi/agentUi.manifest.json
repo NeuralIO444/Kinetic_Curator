@@ -170,6 +170,7 @@
       "light.height",
       "light.intensity",
       "light.pool",
+      "light.shade",
       "light.slot",
       "light.spec",
       "light.x",
@@ -398,6 +399,7 @@
       "build.sun-bevel",
       "build.sun-spec",
       "build.sun-pool",
+      "build.sun-shade",
       "build.sun-edge",
       "build.sun-colour",
       "build.hue-rotate",
@@ -555,7 +557,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 116
+        "controls": 117
       },
       {
         "id": "play",
@@ -3052,6 +3054,19 @@
         "channelKind": "bus",
         "reads": [
           "light.pool"
+        ],
+        "source": "panels/layout/SunControls.jsx"
+      },
+      {
+        "id": "build.sun-shade",
+        "panel": "build",
+        "label": "CAST",
+        "kind": "slider",
+        "does": "Soft shadows and colour bounced from the marks, while FILM is on.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "light.shade"
         ],
         "source": "panels/layout/SunControls.jsx"
       },
@@ -7045,6 +7060,19 @@
       }
     },
     {
+      "id": "build.sun-shade",
+      "source": "panels/layout/SunControls.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "light.shade": {
+            "description": "the live value at light.shade"
+          }
+        }
+      }
+    },
+    {
       "id": "build.sun-edge",
       "source": "panels/layout/SunControls.jsx",
       "output": {
@@ -8812,6 +8840,9 @@
           },
           "light.pool": {
             "description": "the live value at light.pool"
+          },
+          "light.shade": {
+            "description": "the live value at light.shade"
           },
           "light.slot": {
             "description": "the live value at light.slot"
@@ -21531,6 +21562,74 @@
         "event": "LIGHT_SET",
         "payload": {
           "pool": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.sun-shade",
+      "panel": "build",
+      "kind": "slider",
+      "description": "Soft shadows and colour bounced from the marks, while FILM is on.",
+      "source": "panels/layout/SunControls.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LIGHT_SET",
+        "payload": {
+          "shade": "$value"
         }
       },
       "input": {

@@ -12,7 +12,7 @@ import { DIAL_SPEED, EASE_SEC } from './layerEase.mjs';
 
 /** The FILM melt, seconds: the old picture stands still while it goes, so it goes quicker than an effect. */
 export const FILM_SEC = 0.45;
-const DIALS = ['x', 'y', 'height', 'intensity', 'ambient', 'bevel', 'spec', 'pool'];
+const DIALS = ['x', 'y', 'height', 'intensity', 'ambient', 'bevel', 'spec', 'pool', 'shade'];
 /** The dials that are lengths on the stage: they are home within a tenth of a unit, the others within a thousandth. */
 const LENGTHS = new Set(['x', 'y', 'height']);
 
@@ -99,13 +99,15 @@ export function createSwitchEase() {
     light(raw, whole = false) {
       if ((raw || null) !== (seen ?? null) || seen === undefined || (whole && lightMoves())) look(raw, whole);
       if (!lightMoves()) return raw;
-      if (!dials || u === 0) return raw && u === 0 ? { ...light, intensity: 0, ambient: 1, pool: 0, rise: 0 } : null;
+      if (!dials || u === 0)
+        return raw && u === 0 ? { ...light, intensity: 0, ambient: 1, pool: 0, shade: 0, rise: 0 } : null;
       const k = smooth(u);
       const l = { ...light };
       for (const d of DIALS) l[d] = dials[d].x;
       l.intensity *= k;
       l.ambient = 1 + (l.ambient - 1) * k;
       l.pool *= k;
+      l.shade *= k;
       if (u < 1) l.rise = k;
       if (colour.moves()) l.slotFrom = colour.from();
       if (edge.moves()) l.edgeFrom = edge.from();

@@ -134,6 +134,8 @@ export const MEASURED_COSTS = {
   // (SwiftShader, wall clock, worst case "sun + matte") put all four shadow passes at 12.0x that run's median; 12.0
   // x this file's median (0.3 ms) = 3.6 ms. Conservative: the three half-size passes run at full lab size here.
   // Tier 2 carries no cost band, so the number is informational. Re-bless on hardware (gpu timer).
+  // #2798: added by hand, an estimate: the contact shadow's four passes, with a longer gather in one of them.
+  'gl/sun-field': { ms: 6, method: 'estimate', draws: 90 },
   // #2797: added by hand, an estimate at the family floor: four texture reads per lit fragment, no pass of its own.
   'gl/bevel-field': { ms: 0.3, method: 'estimate', draws: 90 },
   'gl/contact-shadow': { ms: 3.6, method: 'estimate', draws: 90 },
