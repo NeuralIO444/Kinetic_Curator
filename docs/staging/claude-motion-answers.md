@@ -22,8 +22,8 @@ their time: they are slow already, or a single event. The BEAT never slows.
 them for a second layer if one ever stands. FIELD, TIDES and BLOCKS keep going: their DRIFT is a speed or a step.
 
 **Choices for Matt**
-- A drop is about a beat's worth of sound rising by a fifth of full loudness and by 1.6 times over the last few seconds. A kick on every beat
-  is not one.
+- A drop is about a beat's worth of sound rising by a fifth of full loudness and by 1.6 times over the last few seconds, and staying up
+  for 0.7 seconds. A kick on every beat, or a loud hit every few bars, is not one.
 - A held loud passage cut dead swings back further than one hit does, about 15%.
 - "Quiet" is under 12% of how loud the last half minute was, so a microphone's hiss counts as silence.
 - A gait keeps its even swell: FEEL already gives it squash and stretch.

@@ -170,7 +170,7 @@ ok('M2 a drop calms them too; a steady song and the music starting do not', () =
     0,
     'a steady song, from its start',
   );
-  const count = (level, ms = 40000) => {
+  const count = (level, ms = 120000) => {
     const s = {};
     let [on, calmMs] = [0, 0];
     for (let t = 0; t < ms; t += DT) {
@@ -181,8 +181,14 @@ ok('M2 a drop calms them too; a steady song and the music starting do not', () =
     return [on, calmMs / ms];
   };
   for (const every of [2000, 3000, 4000])
-    assert.ok(count((t) => (t % every < 250 ? 0.8 : 0.05))[1] < 0.2, `a loud hit every ${every} ms is a pattern`);
-  assert.ok(count((t) => (t < 10000 ? 0.03 : 0.5))[1] < 0.01, 'room hiss, then the music starting');
+    for (const loud of [0.8, 1])
+      assert.equal(count((t) => (t % every < 250 ? loud : 0.05))[1], 0, `a ${loud} hit every ${every} ms is a pattern`);
+  assert.equal(
+    count((t) => (t < 20000 || t > 28000 ? 0.6 : 0.15), 40000)[0],
+    1,
+    'four quiet bars, and everything back in',
+  );
+  assert.ok(count((t) => (t < 10000 ? 0.05 : 0.5))[1] < 0.01, 'room hiss, then the music starting');
   const kick = (loud) => (t) => (t < 1000 ? 0 : 0.1 + loud * Math.max(0, 1 - (t % 500) / 250));
   assert.equal(run(kick(0.8)), 0, 'a kick on every beat is not a drop on every beat');
   assert.equal(

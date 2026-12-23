@@ -33,6 +33,7 @@ export function clearHitAndCoast(state) {
     'dropHeardMs',
     'dropRef',
     'dropBeat',
+    'dropUpMs',
   ])
     if (state[k]) state[k] = 0;
 }
@@ -113,8 +114,10 @@ const DROP_RISE = 0.2;
 const DROP_TIMES = 1.6;
 const DROP_BEAT_MS = 500;
 const DROP_REF_MS = 4000;
-/** Where the sound has been is forgotten slowly, so a loud hit every bar is a pattern, not a drop every bar. */
-const DROP_FORGET_MS = 14000;
+/** And it stays up this long: a drop is a new level, a hit is gone again. */
+const DROP_HELD_MS = 700;
+/** Room hiss under this is not the music starting. */
+const DROP_FLOOR = 0.06;
 /** The music's first seconds are a start, not a drop. */
 const DROP_START_MS = 2000;
 const DROP_HOLD_MS = 2000;
@@ -123,15 +126,17 @@ const DROP_HOLD_MS = 2000;
 export function calmStep(state, { move, audioOn, level, dtMs }) {
   const dt = Math.max(0, dtMs || 0);
   const heard = audioOn && Number.isFinite(level) ? Math.max(0, level) : 0;
-  if (!audioOn) state.dropHeardMs = state.dropRef = state.dropBeat = 0;
-  else if (heard > QUIET_FLOOR || state.dropHeardMs > 0)
+  if (!audioOn) state.dropHeardMs = state.dropRef = state.dropBeat = state.dropUpMs = 0;
+  else if (heard > DROP_FLOOR || state.dropHeardMs > 0)
     state.dropHeardMs = Math.min(DROP_START_MS, (state.dropHeardMs || 0) + dt);
   const l = (state.dropBeat || 0) + (heard - (state.dropBeat || 0)) * (1 - Math.exp(-dt / DROP_BEAT_MS));
   state.dropBeat = l;
   const starting = (state.dropHeardMs || 0) < DROP_START_MS;
   const ref = starting ? Math.max(l, state.dropRef || 0) : state.dropRef;
-  state.dropRef = ref + (l - ref) * (1 - Math.exp(-dt / (l > ref ? DROP_REF_MS : DROP_FORGET_MS)));
-  const drop = !starting && l - ref > DROP_RISE && l > ref * DROP_TIMES;
+  state.dropRef = ref + (l - ref) * (1 - Math.exp(-dt / DROP_REF_MS));
+  const up = !starting && l - ref > DROP_RISE && l > ref * DROP_TIMES;
+  state.dropUpMs = up ? (state.dropUpMs || 0) + dt : 0;
+  const drop = state.dropUpMs >= DROP_HELD_MS;
   state.dropMs = drop ? DROP_HOLD_MS : Math.max(0, (state.dropMs || 0) - dt);
   const on = move || state.dropMs > 0;
   const was = state.calm || 0;
