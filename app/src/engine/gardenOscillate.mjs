@@ -19,11 +19,19 @@
 //     picture (every node, any phase) — a still is byte-identical to no garden.
 //   - DETERMINISM: every draw on the registered `garden` channel (engine/garden.js gardenDraw). No clock, no random.
 // Time is the frame clock's motionBeats (clock law v1, BC2): the beat is master (C1).
-import { gardenDraw, castRoleOf, PHRASE_BEATS, MIN_PERIOD_BEATS, STACK_GARDEN_LAW } from './garden.js';
+import {
+  gardenDraw,
+  castRoleOf,
+  PHRASE_BEATS,
+  MIN_PERIOD_BEATS,
+  STACK_GARDEN_LAW,
+  BREEZE_GARDEN_LAW,
+} from './garden.js';
 import { followDelta, wanderPhases } from './gardenFollow.mjs'; // GARDEN GD2 (#2838)
 import { applyMorph } from './gardenMorph.mjs'; // GARDEN GD3 (#2839)
 import { stackDeal, stackFor, stackSlope, stackWave } from './gardenStack.mjs'; // #2980: one wave shapes another
-import { canonBehavesFor, CANON_STACKS } from '../data/canon/garden.js';
+import { gardenBreezePose, meanSize, tapGust, weightOf, windOf } from './gardenBreeze.mjs'; // law 12: one gentle wind
+import { canonBehavesFor, CANON_STACKS, CANON_BREEZE } from '../data/canon/garden.js';
 import { CANON_STYLE_IDS } from '../data/canon/styles.js';
 import { tapEnvelope, swellGain, RIPPLE_BEATS } from './gardenTap.mjs';
 import { POSE_IDENTITY, composePose, registerMotionSource } from './motionCore/index.js';
@@ -344,6 +352,7 @@ export function applyGarden(items, o) {
   const oscillatorOf = (it) => {
     if (!it || !fin(it.x) || !fin(it.y)) return null;
     const style = typeof o.styleOf === 'function' ? o.styleOf(it) : null;
+    if (breezy) return { style, rec: null }; // the wind has no record of its own, and blows on a mark of no style too
     if (!CANON_STYLE_IDS.includes(style)) return null;
     if (!recFor.has(style)) recFor.set(style, canonBehavesFor(style).find((r) => r.family === 'oscillate') || null);
     const rec = recFor.get(style);
@@ -359,7 +368,7 @@ export function applyGarden(items, o) {
       rec.spread && rec.spread.by === 'index' ? (i % 16) / 16 : Math.min(1, Math.hypot(it.x - cx, it.y - cy) / maxD);
     const amp = markAmp(it);
     let followOpts = null;
-    if (gardenLaw >= 2) {
+    if (gardenLaw >= 2 && !breezy) {
       if (!followFor.has(style)) {
         const followRec = canonBehavesFor(style).find((r) => r.family === 'follow') || null;
         followFor.set(
@@ -390,11 +399,24 @@ export function applyGarden(items, o) {
       swell: swellAt ? swellAt(it, style) : 0, // GD4 (#2840): the QUEEN's tap envelope at this mark
       swellSecPerBeat: o.taps ? o.taps.secPerBeat : 0,
     };
-    const stack = styleStack(style, o.gardenLaw); // #2980
+    if (breezy)
+      Object.assign(base, {
+        wind,
+        px: (it.x - cx) / unitPx,
+        py: (it.y - cy) / unitPx,
+        weight: weightOf(fin(it.scale) ? Math.abs(it.scale) / mean : 1),
+        key: it.key,
+        gain: CANON_BREEZE[style],
+      });
+    const stack = breezy ? null : styleStack(style, o.gardenLaw); // #2980
     if (stack) base.stack = stack;
     if (shapeAt) base.shape = (ph) => shapeAt(style, ph); // GD7 (#2843)
     // GD5 (#2841): the couplings wrap whichever pose the mark runs (oscillate, or the law-2+ family pose)
-    const poseFn = followOpts ? (tt, a) => gardenMarkPose(tt, { ...a, ...followOpts }) : gardenOscillatePose;
+    const poseFn = breezy
+      ? gardenBreezePose
+      : followOpts
+        ? (tt, a) => gardenMarkPose(tt, { ...a, ...followOpts })
+        : gardenOscillatePose;
     const p = o.couplings ? o.couplings.pose(it, style, o.t, base, poseFn) : poseFn(o.t, base);
     if (p === POSE_IDENTITY || (shapeAt && isRest(p))) return it; // GD7: a stood-down mark is the placed mark
     moved = true;
@@ -413,7 +435,8 @@ export function applyGarden(items, o) {
   });
   const result = moved ? out : items;
   // GD3 (#2839): garden law 3 adds the stage-wide layout morph, carrying the moving stage (G10–G12)
-  return (o.gardenLaw | 0) >= 3
+  // Law 12 leaves it out: the layout keeps its marks
+  return (o.gardenLaw | 0) >= 3 && !breezy
     ? applyMorph(result, { t: o.t, seed: o.seed, W, H, styleOf: o.styleOf, secPerBeat: o.secPerBeat, law: o.law })
     : result;
 }
