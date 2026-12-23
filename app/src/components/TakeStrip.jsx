@@ -3,7 +3,15 @@
 // when no take plays. Read from the playback holder on its own timer, never from the store; a drag only calls
 // seekPlayback (a fresh resolver catches up on the next frame). Pause is STOP, as ever.
 import { useEffect, useMemo, useState } from 'react';
-import { getPlayback, seekPlayback, subscribePlayback } from '../gl/playback.mjs';
+import {
+  getPlayback,
+  getPlaybackTimeline,
+  seekPlayback,
+  setPlaybackColorMode,
+  setPlaybackMix,
+  subscribePlayback,
+} from '../gl/playback.mjs';
+import { COLOR_MODES } from '../engine/colorMode.mjs';
 import { takeStripModel } from '../curator/takeStrip.mjs';
 import { checkRecapRecord } from '../curator/megamindRecap.mjs';
 import { ensureRecapDriver, getRecapView, subscribeRecaps } from '../curator/megamindRecapLive.js';
@@ -26,6 +34,38 @@ function RecapBlock({ title, recap }) {
         </span>
       ))}
     </div>
+  );
+}
+
+// #2868 — the timeline's own transition: one MIX for every glide in the take, and one colour mode over it (TAKE = the
+// mode the take was played in). A take from before this plays as it was recorded, so it shows neither.
+const COLOUR_STEPS = [null, ...COLOR_MODES];
+function TimelineMix() {
+  const { mixSeconds, colorMode } = getPlaybackTimeline();
+  const next = COLOUR_STEPS[(COLOUR_STEPS.indexOf(colorMode) + 1) % COLOUR_STEPS.length];
+  return (
+    <>
+      <span className="take-strip-mix-label">MIX {mixSeconds.toFixed(2)}S</span>
+      <RangeRow
+        layout="bare"
+        className="take-strip-mix"
+        min={0.75}
+        max={8}
+        step={0.25}
+        value={mixSeconds}
+        ariaLabel="Timeline mix, seconds"
+        onChange={(v) => setPlaybackMix(v)}
+      />
+      <button
+        type="button"
+        className="micro-btn"
+        aria-label="Timeline colour mode"
+        title="How colour changes while the take plays. TAKE uses the mode it was recorded in."
+        onClick={() => setPlaybackColorMode(next)}
+      >
+        {colorMode ?? 'TAKE'}
+      </button>
+    </>
   );
 }
 
@@ -90,6 +130,7 @@ export function TakeStrip() {
         }}
       />
       <span className="take-strip-note">{pb.ended ? 'END' : ''}</span>
+      {pb.onTimeline && <TimelineMix />}
       <RecapBlock title="CAPTURE SUMMARY" recap={summary} />
       <RecapBlock title="RECAP" recap={recap} />
     </div>

@@ -37,10 +37,14 @@ export const GARDEN_SHED_MAX = GARDEN_SHED_RUNGS.length;
  * The rungs whose feature draws today (wired 2026-12-21). The governor steps over the rest, so it never spends a
  * sustain-and-cooldown cycle on a rung that buys nothing back. The level → rung map does not move: a step over lands on
  * the next fed rung's level, so the rungs before it are shed (and reported) with it. Each one joins this list when its
- * feature draws: bloom joined with the per-mark glow pass (gl/glowPass.mjs), weave with WV4 (#2902); wakes and water join
- * with GD5's recorded water.
+ * feature draws: bloom joined with the per-mark glow pass (gl/glowPass.mjs), weave with WV4 (#2902). Wakes and water
+ * draw only while the stage is wet (#2986), so a dry stage steps over them: gardenShedFedFor.
  */
 export const GARDEN_SHED_FED = Object.freeze(['bloom', 'weave', 'trails', 'relax']);
+const GARDEN_SHED_FED_WET = Object.freeze(['bloom', 'weave', 'trails', 'wakes', 'water', 'relax']);
+
+/** The rungs that buy frames back on this stage. `wet` = GARDEN's marks ride live water (ACCUM on, WETNESS up). */
+export const gardenShedFedFor = ({ wet = false } = {}) => (wet ? GARDEN_SHED_FED_WET : GARDEN_SHED_FED);
 
 /** The governor's next GARDEN level after `level`: the level of the next fed rung, or null when none is left. */
 export function gardenShedNextLevel(level, fed = GARDEN_SHED_FED) {

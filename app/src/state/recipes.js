@@ -262,6 +262,8 @@ export function parseRecipe(text) {
 export function recipeToProjectDoc(recipe) {
   return {
     version: 1,
+    // an older recipe was made before FILM and STBN, so it opens without them (a v3 recipe names them when on)
+    ...(isWholeSceneRecipe(recipe) ? {} : { film: false, dither: 'bayer' }),
     seed: recipe.seed >>> 0,
     paletteId: recipe.paletteId,
     layoutParams: { ...recipe.layoutParams },

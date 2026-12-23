@@ -1355,9 +1355,11 @@ function sanitizeOne(fx) {
 export function compileFxShaders(effects) {
   if (!Array.isArray(effects)) return [];
   return effects
-    .map(sanitizeOne)
-    .filter(Boolean)
-    .map((fx) => ({ kind: fx.kind, params: fx.params }));
+    .map((fx) => {
+      const step = sanitizeOne(fx);
+      return step && fx.wet >= 0 && fx.wet < 1 ? { ...step, wet: fx.wet } : step; // fading (gl/layerEase.mjs)
+    })
+    .filter(Boolean);
 }
 
 /** Test helper: which shared chunks does each effect actually call? */

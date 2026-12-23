@@ -76,7 +76,7 @@ export const EVENT_REGISTRY = {
   EXPORT_AUTO_QUALITY: { handler: 'wire' },
   EXPORT_SEED: { handler: 'wire' },
   EXPORT_LOAD_PROJECT: { handler: 'wire' },
-  PROJECT_LOADED: { handler: ['curator/trioLive.js'] },
+  PROJECT_LOADED: { handler: ['curator/trioLive.js', 'curator/loisCutLive.js'] },
   LAYER_ADD: { handler: 'wire' },
   LAYER_REMOVE: { handler: 'wire' },
   LAYER_SET_ACTIVE: { handler: 'wire' },
@@ -142,7 +142,7 @@ export const EVENT_REGISTRY = {
     handler: null,
     note: 'telemetry: the artist handed dials back to Davis by double-tap reset (#2092 PR 3); the take records it through trioLive.setHandbackTap, nothing changes the stage on it',
   },
-  PERSONA_UNDO: { handler: ['curator/trioLive.js'] },
+  PERSONA_UNDO: { handler: ['curator/trioLive.js', 'curator/loisCutLive.js'] },
   MIND_REQ: { handler: null, note: 'telemetry: a persona asked the on-device model (#1463)' },
   MIND_REPLY: {
     handler: ['curator/megamindSurfacesLive.js'],
@@ -169,7 +169,13 @@ export const EVENT_REGISTRY = {
     note: "telemetry: a Canon record announcing it took the stage (#2049). Published by curator/canonBus.mjs from the record's OWN declared binding (data/canon/styles.js `bus.announces`), so no file names this event to emit it; nothing changes the stage on it. The same binder subscribes to the channels each record lists under `bus.listens` (kinetic:tap, layout:preset, layout:curate, clock:bar, audio:onset) by declaration, not by an on(Events.X) call — those subscriptions are listed by its bindings(), not here",
   },
   DIRECTOR_ROOM: {
-    handler: ['curator/mindRoom.js', 'curator/roomFeed.js', 'curator/storyLive.js', 'curator/megamindSurfacesLive.js'],
+    handler: [
+      'curator/mindRoom.js',
+      'curator/roomFeed.js',
+      'curator/storyLive.js',
+      'curator/megamindSurfacesLive.js',
+      'curator/loisCutLive.js',
+    ],
   },
   CLOCK_BEAT: {
     handler: null,
@@ -179,6 +185,7 @@ export const EVENT_REGISTRY = {
     handler: [
       'curator/paceLive.js',
       'curator/trioLive.js',
+      'curator/loisCutLive.js',
       'curator/leanLive.js',
       'curator/storyLive.js',
       'curator/breakLive.js',

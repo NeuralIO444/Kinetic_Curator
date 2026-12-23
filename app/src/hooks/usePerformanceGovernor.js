@@ -198,6 +198,7 @@ export function usePerformanceGovernor() {
   const gardenShedLevel = useStore((s) => s.gardenShedLevel);
   const setGardenShedLevel = useStore((s) => s.setGardenShedLevel);
   const gardenShedActive = useStore((s) => s.gardenAwake);
+  const gardenWet = useStore((s) => s.layoutParams?.accumulation === true && s.layoutParams?.accumulationWetness > 0); // #2986
   // #1576 — P3's siblings are travel too: a scene whose only travel is
   // surge or parallax drift (either amount up, any transport mode) is
   // live for this rung, and the same shed holds them (surge dies,
@@ -320,6 +321,7 @@ export function usePerformanceGovernor() {
       travelActive,
       travelShed,
       gardenShedActive,
+      gardenWet,
       gardenShedLevel,
       slowRender,
       motionLaw: LIVE_GOVERNOR_LAW, // TL1.4 (#2735): the law names cut 6's copy (freeze under v0, relax under v1)
@@ -352,6 +354,7 @@ export function usePerformanceGovernor() {
       travelActive,
       travelShed,
       gardenShedActive,
+      gardenWet,
       gardenShedLevel,
       slowRender,
       constructPiecesActive,
@@ -941,6 +944,7 @@ export function usePerformanceGovernor() {
     travelActive,
     travelShed,
     gardenShedActive,
+    gardenWet,
     gardenShedLevel,
     setGardenShedLevel,
     setTravelShed,

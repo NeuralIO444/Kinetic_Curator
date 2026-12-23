@@ -1,7 +1,7 @@
 // ditherToggle.selfcheck.mjs — #2795: the saved scene dither's plumbing
 // (the FILM toggle's precedent, filmToggle.selfcheck.mjs, in string form).
 //
-//   1. the store: default 'bayer'; setDither flips/sets it, one undo step, undo/redo restore it
+//   1. the store: 'stbn' for a fresh project; setDither flips/sets it, one undo step, undo/redo restore it
 //   2. the project: serialized only while 'stbn', round-trips, old/malformed loads 'bayer', scene class, watched
 //   3. a recipe link carries it; a link that omits it restores 'bayer'
 //   4. the contract: key present only while 'stbn' (a bayer contract is exactly the pre-#2795 shape)
@@ -20,7 +20,8 @@ import { createPerformanceRecorder, checkPerformance } from '../gl/performanceFi
 import { startPlayback, stopPlayback, overlayScene } from '../gl/playback.mjs';
 
 const S = () => useStore.getState();
-const fresh = () => useStore.setState(useStore.getInitialState(), true);
+// a fresh stage with the toggle off, so each check starts from the plain scene
+const fresh = () => useStore.setState({ ...useStore.getInitialState(), dither: 'bayer' }, true);
 let n = 0;
 const ok = (name, fn) => {
   fn();
@@ -29,8 +30,14 @@ const ok = (name, fn) => {
 };
 
 await (async () => {
+  ok('a fresh project starts with it on (Matt, 2026-12-22), and saves that it is', () => {
+    assert.equal(useStore.getInitialState().dither, 'stbn');
+    const doc = serializeProject(useStore.getInitialState());
+    assert.equal(doc.dither, 'stbn');
+    assert.equal(parseProject(JSON.parse(JSON.stringify(doc))).doc.dither, 'stbn');
+  });
   fresh();
-  ok("the store defaults to 'bayer'; setDither flips/sets it, one undo step, undo/redo restore it", () => {
+  ok('setDither flips/sets it, one undo step, undo/redo restore it', () => {
     assert.equal(S().dither, 'bayer');
     assert.equal(S().historyUndoStack.length, 0);
     S().setDither();

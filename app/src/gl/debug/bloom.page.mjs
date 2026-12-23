@@ -5,6 +5,7 @@
  * chain, and reads the result back as float. No private shader copy: what is tested is what ships.
  */
 import { createBridge } from '../bridge/bridge.mjs';
+import { registerBuiltinEffects } from '../bridge/builtinEffects.mjs';
 import { registerFxShaders } from '../effects/fxShaders.mjs';
 
 export const SIZE = 128;
@@ -17,6 +18,7 @@ export function start() {
   if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('EXT_color_buffer_float missing');
   gl.getExtension('OES_texture_float_linear');
   const bridge = createBridge(gl, canvas, { width: SIZE, height: SIZE, dpr: 1 });
+  registerBuiltinEffects(bridge);
   registerFxShaders(bridge, gl);
   const L = bridge.layer('bloomtest');
 
@@ -45,6 +47,18 @@ export function start() {
         framesRun: after.framesRun - before.framesRun,
         error: gl.getError(),
       };
+    },
+    /** Two pixels of an effect that changes nothing, fading at `wet`, reading a target of half its own size (the finish
+     *  chain after ACCUM on a retina screen). */
+    fadeOverHalfSize(wet) {
+      const half = bridge.layer('halfsize', { div: 2 });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, half.t0.fb);
+      gl.clearColor(0.8, 0.8, 0.8, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      const step = { kind: 'grain', params: { amount: 0 }, wet };
+      const px = read(bridge.runChain('bloomtest', half.t0, [step]));
+      const at = (x, y) => px.slice((y * SIZE + x) * 4, (y * SIZE + x) * 4 + 4);
+      return { low: at(10, 10), high: at(SIZE - 10, SIZE - 10), error: gl.getError() };
     },
     hasBloom: bridge.hasEffect('bloom'),
   };

@@ -47,8 +47,8 @@ import { defaultPattern } from '../state/patternTrack.js';
   assert.equal((src.match(/resolver\.resolveLayers\(/g) || []).length, 1, 'one call site');
   assert.deepEqual(
     (src.match(/resolver\.(\w+)/g) || []).sort(),
-    ['resolver.dispose', 'resolver.gardenAwake', 'resolver.resolveLayers'],
-    'the loop uses exactly the three members the wrapper exposes (GARDEN GD8 #2844: + the sensor)',
+    ['resolver.dispose', 'resolver.gardenAwake', 'resolver.gardenMarks', 'resolver.resolveLayers'],
+    'the loop uses exactly the four members the wrapper exposes (GARDEN GD8 #2844: + the sensor; #2986: + where its marks stand)',
   );
 
   const calls = [];

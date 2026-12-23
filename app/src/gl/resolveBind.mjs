@@ -25,11 +25,18 @@ export const RESOLVE_UNIFORMS = [
   'u_stbnFrame',
 ];
 
-export function bindResolveProbe(gl, getLoc, opts = {}) {
+/** #1830 precedence: an explicit linear exposure (probes/goldens) wins; otherwise stops translate to gain; otherwise 1. */
+export function resolveGain(opts = {}) {
+  const { exposure = 1, exposureStops = null } = opts;
+  if (!Number.isFinite(opts.exposure) && Number.isFinite(exposureStops))
+    return stopsToGain(snapExposureStops(exposureStops));
+  return Number.isFinite(exposure) ? exposure : 1;
+}
+
+/** `displayed`: the source is the frame as the viewer sees it (renderer.mjs filmDisplay): curve and exposure are in it. */
+export function bindResolveProbe(gl, getLoc, opts = {}, displayed = false) {
   const {
     aces = 1,
-    exposure = 1,
-    exposureStops = null, // #1830: EV detents via the exposure model; null = not set
     dither = 1,
     fxaa = 0, // #740 PR1 probe: off. PR2 flips it after Matt's eyes + re-bless.
     weave = null, // #741: [dx, dy] output px, or null = off (live present only; never stills)
@@ -40,15 +47,8 @@ export function bindResolveProbe(gl, getLoc, opts = {}) {
     stbn = 0, // #2795: 1 = STBN TPDF dither replaces the 4x4 Bayer. Absent = Bayer.
     frame = 0, // #2795: the take/performance frame; the mask slice is frame mod 32.
   } = opts;
-  gl.uniform1f(getLoc('u_aces'), aces ? 1 : 0);
-  // #1830 precedence: an explicit linear exposure (probes/goldens) wins;
-  // otherwise stops translate to gain; otherwise the default above.
-  const linear = Number.isFinite(opts.exposure)
-    ? opts.exposure
-    : Number.isFinite(exposureStops)
-      ? stopsToGain(snapExposureStops(exposureStops))
-      : exposure;
-  gl.uniform1f(getLoc('u_exposure'), Number.isFinite(linear) ? linear : 1);
+  gl.uniform1f(getLoc('u_aces'), aces && !displayed ? 1 : 0);
+  gl.uniform1f(getLoc('u_exposure'), displayed ? 1 : resolveGain(opts));
   // Bayer adds (b - 0.5) * u_dither to [0,1] colour: ±half an 8-bit step.
   // 1.0 here was a visible full-range 4×4 mesh over the whole frame.
   gl.uniform1f(getLoc('u_fxaa'), fxaa ? 1 : 0);
@@ -62,7 +62,7 @@ export function bindResolveProbe(gl, getLoc, opts = {}) {
   const ly = light && Number.isFinite(light[1]) ? light[1] : 0.7;
   gl.uniform2f(getLoc('u_light'), lx, ly);
   gl.uniform1f(getLoc('u_shape'), 0);
-  gl.uniform1f(getLoc('u_film'), film ? 1 : 0);
+  gl.uniform1f(getLoc('u_film'), film && !displayed ? 1 : 0);
   gl.uniform1f(getLoc('u_stbnMode'), stbn ? 1 : 0);
   // #2795: a non-finite or negative frame never reaches the shader; the
   // slice is frame mod 32, computed in the shader.

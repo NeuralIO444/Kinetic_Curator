@@ -1091,7 +1091,7 @@ export const UI_CONTROLS_2 = Object.freeze([
   }),
   ctl('shelf.load', 'shelf', 'Load (recall a keep)', 'button', 'Recalls a keep’s full stage state.', {
     family: true,
-    channel: apply('RECALL_FAVORITE', { favorite: '$param' }),
+    channel: bus('DAVIS_FAVORITE', { action: 'recall', favorite: '$param' }),
     stress: 'probe',
     note: 'act param = the keep (favourite) object, read from state.',
     source: 'panels/ShelfView.jsx',
@@ -1923,6 +1923,11 @@ export const UI_CONTROLS_3 = Object.freeze([
   }),
   lpRow('crooked', 'CROOKED', 'crooked', 'How crooked the marks sit.', {
     stops: Object.freeze([0, 0.25, 0.55, 1]),
+    range: rng(0, 1, 0.01),
+    source: 'panels/layout/AppearanceSliders.jsx',
+  }),
+  lpRow('clearing', 'CLEAR', 'clearing', 'Fades the small marks and keeps five big ones, so the empty stage shows.', {
+    stops: Object.freeze([0, 0.4, 0.7, 1]),
     range: rng(0, 1, 0.01),
     source: 'panels/layout/AppearanceSliders.jsx',
   }),

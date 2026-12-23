@@ -29,6 +29,21 @@ export const easeInOut = (t) => {
   return 0.5 - 0.5 * Math.cos(Math.PI * x);
 };
 
+/** How far a shape move leans back before it goes, and how far past it swings (shares of the move). */
+export const WIND_UP = 0.07;
+export const OVERSHOOT = 0.09;
+/**
+ * A persona's shape move, on the principles of animation (Matt, 2026-12-22: wind-up "only for persona moves", overshoot
+ * "clearly, about 9%"): it leans back, goes, swings a little past, and settles. 0 at 0 and exactly 1 at 1; every turn is
+ * a rest, so nothing jerks. A colour has no weight: it keeps easeInOut.
+ */
+export const easeWithWeight = (t) => {
+  const x = Math.min(1, Math.max(0, Number(t) || 0));
+  if (x < 0.2) return -WIND_UP * easeInOut(x / 0.2);
+  if (x < 0.7) return -WIND_UP + (1 + OVERSHOOT + WIND_UP) * easeInOut((x - 0.2) / 0.5);
+  return 1 + OVERSHOOT * (1 - easeInOut((x - 0.7) / 0.3));
+};
+
 const shareOf = (intensity) => MOVE_SHARE[intensity] ?? MOVE_SHARE.mid;
 
 /** `to`, moved no further from `from` than one move may go at this intensity. `reach` is the control's largest value. */

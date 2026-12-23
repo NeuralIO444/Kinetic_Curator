@@ -198,5 +198,9 @@ export function withResolveTap(createResolver) {
     gardenAwake() {
       return !!(inner && typeof inner.gardenAwake === 'function' && inner.gardenAwake());
     },
+    // #2986: where the last resolve stood its GARDEN marks — the loop reads the water there for the next frame's stamp
+    gardenMarks() {
+      return inner && typeof inner.gardenMarks === 'function' ? inner.gardenMarks() : [];
+    },
   };
 }

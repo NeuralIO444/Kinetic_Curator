@@ -1939,7 +1939,7 @@
 .take-strip {
   flex: 1 1 auto;
   min-width: 120px;
-  max-width: 460px;
+  max-width: 600px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1962,6 +1962,17 @@
   letter-spacing: 0.1em;
   color: var(--dim);
   min-width: 24px;
+}
+/* #2868 — the timeline's one MIX beside the scrub: short, so the scrub keeps the width. */
+.take-strip-mix-label {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.take-strip-mix {
+  flex: 0 1 72px;
+  min-width: 48px;
 }
 /* #1529 — the finished take's records under the strip: full-width rows inside the strip's flex,
    shown only once playback ends. Small, dim, read-only — a record, not a performance surface. */

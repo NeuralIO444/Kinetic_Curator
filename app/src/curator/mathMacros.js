@@ -69,6 +69,7 @@ const LABELS = {
   flap: 'FLAP',
   squash: 'SQUASH',
   crooked: 'CROOKED',
+  clearing: 'CLEAR',
   kinemeRate: 'KINEME RATE',
   kinemeBreath: 'KINEME BREATH',
   kinemeDrift: 'KINEME DRIFT',

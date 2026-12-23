@@ -70,8 +70,9 @@ export function projectWizard() {
       // Landing is the wizard's difference from the PIPELINE row: the adopted (or blank) doc goes on stage, so the
       // stage IS session 01 and the first edit's autosave cannot rewrite it with the rolled scene.
       createProject: (name, doc) => projectFolderLive().create(name, { doc, land: true }),
-      // An empty project: the document the sanitizers make of a bare v1 stub — nothing in it but defaults.
-      blankDoc: () => parseProject({ version: PROJECT_VERSION, seed: mintSeed() }).doc,
+      // An empty project: the document the sanitizers make of a bare v1 stub — nothing in it but defaults, with FILM and
+      // STBN named because a document without them is an old one, and opens without them.
+      blankDoc: () => parseProject({ version: PROJECT_VERSION, seed: mintSeed(), film: true, dither: 'stbn' }).doc,
     });
   }
   return wizard;

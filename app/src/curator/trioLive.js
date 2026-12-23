@@ -8,6 +8,7 @@
 // Everything he does is announced (`mind:route`: applied with its delta, or dropped with its reason), tagged on the row
 // (`by: 'davis'`), and handed to the take's recorder. Muted while a take plays: the take's own record speaks.
 // It never invents an edit: the proposal came from a persona decision (rules or Apple), validated by the contract.
+import { lastMover, noteLastMove } from './lastMove.mjs';
 import { on, emit, Events } from '../composition/eventBus.js';
 import {
   createConductor,
@@ -32,6 +33,7 @@ import {
   capStage,
   createRoomGate,
   easeInOut,
+  easeWithWeight,
   moveTags,
   moveWords,
   routesDuring,
@@ -74,6 +76,12 @@ const SPECTRUM_KEY_OF = Object.freeze(Object.fromEntries(Object.entries(SPECTRUM
 
 const pairKey = (r) => `${r.input}>${r.target}`;
 const effective = (routes) => (Array.isArray(routes) ? routes : DEFAULT_ROUTES);
+
+/** Where a stage control is on its way at `t`: a shape has weight, a hue only eases. Never past what the control can hold. */
+const glideAt = (c, before, way, t) =>
+  c.wraps
+    ? alongWay(c, before, way, easeInOut(t))
+    : Math.min(c.top, Math.max(0, alongWay(c, before, way, easeWithWeight(t))));
 
 /** The app's glide timer: it runs only while a landed move eases in, and starts nothing on its own. */
 export const glideTimer = (fn, ms) => {
@@ -213,6 +221,7 @@ export function startTrio({
       tier = null;
     }
     const table = effective(getRoutes());
+    noteLastMove('davis', last ? last.bar : null);
     view = {
       on: audio.on,
       energy: audio.energy,
@@ -583,7 +592,7 @@ export function startTrio({
       step(t) {
         const now = readParams();
         if (!now || now.locked[key]) return false; // locked while it moved: it stops where it is
-        const v = t >= 1 ? value : alongWay(c, before, way, easeInOut(t));
+        const v = t >= 1 ? value : glideAt(c, before, way, t);
         ownWrite(() => setParam(key, v));
         // kept step by step, so a move that is cut short still knows where home is
         if (v === home) homes.delete(key);
@@ -661,7 +670,7 @@ export function startTrio({
   );
   stops.push(
     on(Events.PERSONA_UNDO, () => {
-      undoLast();
+      if (lastMover() !== 'lois') undoLast(); // the newer move is the one on screen (curator/lastMove.mjs)
     }),
   );
   stops.push(

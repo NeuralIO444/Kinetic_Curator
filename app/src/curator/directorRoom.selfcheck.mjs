@@ -212,6 +212,7 @@ await ok('wired and registered: the app starts it and feeds it to the snapshot; 
     'curator/roomFeed.js',
     'curator/storyLive.js',
     'curator/megamindSurfacesLive.js',
+    'curator/loisCutLive.js',
   ]);
   const app = src('../App.jsx');
   assert.match(app, /const stopRoom = startMindRoom\(\)/);

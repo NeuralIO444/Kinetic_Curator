@@ -54,7 +54,7 @@ import { composedParticles, composedSeason } from '../engine/stillness.mjs'; // 
 import { resolveColorTargets, targetSlot, targetAccent } from '../engine/colorTargets.mjs'; // #2416
 import { createSliceState, stepSlice } from '../fx/slicer.mjs'; // #2466
 import { isMathLayer } from '../fx/mathFilters.js';
-import { stratumRotationOf, rotateItems, rotateFields } from '../state/stratumRotation.js'; // #2038 — per-stratum rotation detents
+import { stratumRotationOf, rotateItems, rotateFields, rotatePoint } from '../state/stratumRotation.js'; // #2038 — per-stratum rotation detents
 import { mergePool } from '../assets/overlay.js';
 import { ASSETS } from '../data/assets/index.js';
 import { CANVAS_W, CANVAS_H } from '../hooks/useCanvasViewport.js';
@@ -185,7 +185,7 @@ import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs';
 import { LIVE_GARDEN_LAW, isGardenLawVersion, TRAILS_GARDEN_LAW } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
 import { createGardenJudge, JUDGE_GARDEN_LAW } from '../engine/gardenJudge.mjs'; // GARDEN GD7 (#2843)
 import { gardenRelax, gardenRelaxStep } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844)
-import { SHED_GARDEN_LAW, WEAVE_GARDEN_LAW } from '../engine/garden.js';
+import { SHED_GARDEN_LAW, WATER_GARDEN_LAW, WEAVE_GARDEN_LAW } from '../engine/garden.js';
 import { createWeave, weaveOrder } from '../engine/weave.mjs'; // WEAVE (#2903)
 import { createGardenTrailStage, tagGardenMotion } from '../engine/gardenTrails.mjs'; // GARDEN GD6 (#2842): trails + bloom tags
 import { applyGarden } from '../engine/gardenOscillate.mjs'; // GARDEN GD1 (#2837): oscillators on stage
@@ -198,7 +198,8 @@ import {
   snapshotGardenCouplings,
   restoreGardenCouplings,
   COUPLE_GARDEN_LAW,
-} from '../engine/gardenCouplings.mjs'; // GARDEN GD5 (#2841): centre waves + lifecycle (water waits for its record)
+  gardenWaterFromStamp,
+} from '../engine/gardenCouplings.mjs'; // GARDEN GD5 (#2841): centre waves + lifecycle; the water rides the input (#2986)
 import { assetStyle } from '../data/assetStyle.js'; // GARDEN GD1 (#2837): a mark's Canon style pool
 
 const HOP_MAX_PX = 4;
@@ -631,6 +632,7 @@ export function createLiveResolver({
   let gardenWaves = []; // GARDEN GD5: the centre waves the STATE choreography started
   let gardenRelaxP = 0; // GARDEN GD8 (#2844): the relax rung's progress, 0..1, slewed by motion beats
   let gardenRelaxAt = null; // the motion beat it last stepped at
+  let gardenMarks = []; // #2986: where the last resolve stood its GARDEN marks (the loop reads the water there)
   let gardenMoved = false; // GARDEN GD8: did the garden move a mark this resolve (the governor's sensor)
   // teamLab TL4.2 (#2743) — the TRAILS stage: the kc-trail/1 record folded from the FINAL shown items (creatures and constructs
   // included), one line per moving citizen. Off (input.trails absent / 0) it is never called; its snapshot key is then absent.
@@ -1170,6 +1172,7 @@ export function createLiveResolver({
     // GARDEN GD8 (#2844) — the governor's relax rung (garden law 8+): the amplitude eases to the law's drift floor and
     // back, by motion beats; a seek (a step back, or past SEEK_BEATS) counts as no time
     gardenMoved = false;
+    gardenMarks = [];
     let gardenRelaxMul = 1;
     if (gardenBeats !== null && frameGarden >= SHED_GARDEN_LAW) {
       const d = gardenRelaxAt === null ? 0 : gardenBeats - gardenRelaxAt;
@@ -2146,7 +2149,8 @@ export function createLiveResolver({
               law: frameLaw,
               secPerBeat: gardenSecPerBeat,
               waves: gardenWaves,
-              water: null, // the vortex carry waits until the water field is recorded (replay law, 2026-12-21)
+              lookBack: frameGarden >= WATER_GARDEN_LAW,
+              water: frameGarden < WATER_GARDEN_LAW ? null : gardenWaterFromStamp(input.gardenWater), // #2986: read at the marks by the loop, so a take has its own
               lifecycle: lifecycleOn ? lifecycleStage.stateOf : null,
               ...(gardenRelaxMul !== 1 ? { amp: { relax: gardenRelaxMul } } : {}), // GARDEN GD8 (#2844)
             })
@@ -2168,6 +2172,16 @@ export function createLiveResolver({
         const gardenPlaced = items;
         const gardenPosed = applyGarden(gardenPlaced, gardenOpts);
         if (gardenPosed !== gardenPlaced) gardenMoved = true; // GARDEN GD8
+        if (frameGarden >= WATER_GARDEN_LAW && gardenCoupled && gardenPosed !== gardenPlaced) {
+          // where the layer's own ROTATE (below) will stand it, and how far it turned: the push is turned back by it
+          const turn = stratumRotationOf(layer);
+          for (const it of gardenPosed) {
+            const style = it.key === undefined || it.key === null ? null : gardenStyleOf(it);
+            if (!style) continue;
+            const at = turn ? rotatePoint(it.x, it.y, W / 2, H / 2, turn) : it;
+            gardenMarks.push({ id: `${layer.id}|${it.key}`, x: at.x, y: at.y, style, ...(turn ? { turn } : {}) });
+          }
+        }
         // GARDEN GD6 (#2842): tag the moving marks (a trail, and bloom for the glow pass)
         items = tagGardenMotion(gardenPlaced, gardenPosed, {
           ...gardenOpts,
@@ -2495,7 +2509,9 @@ export function createLiveResolver({
     // SHUFFLE (seed rides the morph sig, #471) all dissolve instead of cutting. Under v0 lawMixSeconds is today's
     // Math.max(0, mixSeconds) exactly, so a v0 take replays byte-identical.
     const law = frameLaw;
-    const mixSeconds = lawMixSeconds(law, input.mixSeconds, input.beatMs);
+    // #2868 — a played take glides at the play timeline's one MIX (gl/playback.mjs sets it on the frames it plays, and only
+    // for takes recorded since). The live stage, a verify and every older take run at the MIX the frame was recorded with.
+    const mixSeconds = lawMixSeconds(law, input.playbackMorph?.mixSeconds ?? input.mixSeconds, input.beatMs);
     for (const e of content) {
       const prevShown = lastShown.get(e.id);
       if (prevShown && prevShown.sig !== e.morphSig && mixSeconds > 0) {
@@ -2543,7 +2559,7 @@ export function createLiveResolver({
         if (raw >= 1) {
           morphState.delete(e.id);
         } else {
-          shown = blendItems(tr.fromItems, e.items, morphEase(Math.max(0, raw)), tr.plan);
+          shown = blendItems(tr.fromItems, e.items, morphEase(Math.max(0, raw)), tr.plan, input.markLaw >= 1);
         }
       }
       // #2006 slice 3 — the review channel below starts its settle from
@@ -2651,7 +2667,7 @@ export function createLiveResolver({
               });
             }
           }
-          e.items = blendItems(st.fromItems, target, eased, st.plan);
+          e.items = blendItems(st.fromItems, target, eased, st.plan, input.markLaw >= 1);
         }
       }
     } else if (reviewMorphState.size || reviewMorphPlayed.size || reviewMorphPrev.size) {
@@ -3224,7 +3240,7 @@ export function createLiveResolver({
 
   // GARDEN GD8 (#2844): the governor's sensor — the last resolve moved a GARDEN mark (no garden, no rung)
   const gardenAwake = () => gardenMoved;
-  return { resolveLayers, dispose, snapshotState, restoreState, gardenAwake, restamp };
+  return { resolveLayers, dispose, snapshotState, restoreState, gardenAwake, gardenMarks: () => gardenMarks, restamp };
 }
 
 // Snapshot data copy. A plain JSON round-trip silently DROPS keys whose value

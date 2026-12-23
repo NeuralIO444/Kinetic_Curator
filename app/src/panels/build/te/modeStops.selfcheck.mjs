@@ -74,6 +74,7 @@ const SHELF_CENSUS = [
   'accumulationFlow',
   // ④ appearance + materials
   'crooked',
+  'clearing',
   'squash',
   'trails', // teamLab TL4.2 (#2743): the TRAILS shelf row (no default — absence is off, the scanography precedent)
   'growthRate',
@@ -137,7 +138,7 @@ ok('every stop sits inside the param range', () => {
 
 ok('the shipped default is always one of the stops', () => {
   for (const key of [...SHELF_CENSUS, ...BLOCK_LAYOUT_CENSUS]) {
-    const def = key === 'accumScan' || key === 'trails' ? 0 : (DEFAULT_LAYOUT_PARAMS[key] ?? PARAM_REST[key]); // trails: no default, absence = 0 = off
+    const def = ['accumScan', 'trails', 'clearing'].includes(key) ? 0 : (DEFAULT_LAYOUT_PARAMS[key] ?? PARAM_REST[key]); // trails, clearing: no default, absence = 0 = off
     assert.ok(PARAM_STOPS[key].stops.includes(def), `${key}: default ${def} is a stop`);
   }
 });

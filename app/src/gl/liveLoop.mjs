@@ -92,8 +92,14 @@ import { fieldStamp, clampCycleGens } from '../engine/dishLifeField.mjs'; // #19
 import { installDishLifeTouch } from './dishLifeTouchDom.mjs';
 import { createPhraseClock } from '../data/kinemePhrases.js'; // #2118: kineme phrases read the musical position
 import { createBreakTrigger } from '../engine/motionCore/breakTrigger.js'; // #2116: the assemble trigger fold
+import { WATER_SAMPLE_MS, gardenWakePools, gardenWaterStamp } from '../engine/gardenCouplings.mjs'; // #2986
+import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
+import { LIVE_MARK_LAW } from './markSeed.mjs';
+import { createLayerEase } from './layerEase.mjs';
+import { createGlowWeight, comeOn } from './glowWeight.mjs';
+import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
 import { motionBeatsOf } from '../engine/clockLaw.mjs';
 import { createFrameClock, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
 import { standingCultureWorld } from '../engine/cultureWorld.mjs'; // Beat clock BC6 (#2818)
@@ -109,6 +115,7 @@ import { bakeLiveAtlas, comboKey } from './liveAtlas.mjs';
 import { buildSceneContract } from './sceneContract.js';
 import { regionBudgetForDevice } from '../data/quality.js'; // #1433: the device-class region budget ceiling
 import { applyParallax } from './parallax.mjs';
+import { CLEAR_FOLLOW, createStageClearing } from './stageClearing.mjs'; // persona plan step 6: LOIS's cut
 import { resolvePalette } from '../data/palettes.js';
 import { resolveLiveRenderState } from '../data/voices.js';
 import { authoredCanvas } from '../data/canvasPresets.js';
@@ -142,7 +149,7 @@ import { createWetFrameService, WET_REGIMES } from './wetFrame.mjs';
 import { wetGroundFromCss } from './wetLook.mjs';
 import { createGpuTimer } from './debug/gpuTimer.mjs';
 import { reportStage } from '../hooks/useFpsMeter.js';
-import { createBallisticsState, processBallistics, resetBallistics } from './audioBallistics.mjs';
+import { LIVE_BALLISTICS, createBallisticsState, processBallistics, resetBallistics } from './audioBallistics.mjs';
 import { createRenderFaultTracker, RENDER_FAULT_FAILS, frameFaultReason, bakeFaultReason } from './renderFault.mjs';
 import { constructPiecesDealtTotal } from '../engine/constructStage.js'; // #2327: arms the collapse rung only while pieces are on stage
 
@@ -245,6 +252,7 @@ export function createLiveLoop(
   // #278 — VJ MIX: palette crossfade state machine (pure) + the last
   // presented frame's target (the outgoing deck snapshot source).
   const paletteMix = createPaletteMix();
+  const clearStage = createStageClearing();
   let lastFrameTarget = null;
   // #624 WASH + #625 INJECT: per-instance tint adoption state machines
   // (pure). Both run every frame and each activates only in its own color
@@ -267,9 +275,14 @@ export function createLiveLoop(
   let breathRotSmoothed = 0;
   // Spine E: loop-clock slider springs (exp damp)
   const smoothedLayoutParams = {};
+  const dialWeight = createDialWeight();
+  const layerEase = createLayerEase();
+  const glowWeight = createGlowWeight();
   /** The audio envelopes and the breath, back to rest: a new GPU session, or a test still (#2976). */
   function restBreath() {
     resetBallistics(ballisticsState);
+    bandFeed.read({ routes: [] }); // no route reads a band: its follower rests too
+    glowWeight.clear();
     breathScaleSmoothed = 1;
     breathRotSmoothed = 0;
   }
@@ -408,6 +421,7 @@ export function createLiveLoop(
   let running = false;
   let bgMode = 'palette'; // palette | transparent | white
   let frameCount = 0;
+  let ditherFrom = 0; // the frame free play's STBN slices count from; only the still hook below moves it
 
   // Layer-select focus swap: activeLayerId decides which layer's config
   // lives in the top-level seed/layoutParams/paletteId fields (layersSlice
@@ -682,6 +696,23 @@ export function createLiveLoop(
     window.__kcStagePoolIds = () => stagePool(getState()).map((a) => a.id);
   }
 
+  // #2986 — GARDEN's water: the stamp the next input carries, and the loop time it was read at.
+  let gardenWater = null;
+  let gardenWaterAt = null;
+  let styleOfAsset = new Map();
+  let styleOfAssetRef = null;
+  function tagGardenWakes(instances, customAssets) {
+    if (customAssets !== styleOfAssetRef) {
+      styleOfAsset = new Map(mergePool(ASSETS, customAssets || []).map((a) => [String(a.id), assetStyle(a)]));
+      styleOfAssetRef = customAssets;
+    }
+    const styles = instances.map((it) => styleOfAsset.get(String(it.asset).replace(/^rb:(.+)#\d+$/, '$1')));
+    const tags = gardenWakePools(styles.map((style) => ({ style })));
+    instances.forEach((it, i) => {
+      if (tags.has(styles[i])) it.wakeTag = tags.get(styles[i]);
+    });
+  }
+
   function getPool(customAssets) {
     if (customAssets !== svgPoolRef) {
       const pool = mergePool(ASSETS, customAssets || []);
@@ -727,6 +758,15 @@ export function createLiveLoop(
     const voiceState = resolveLiveRenderState(s);
     const rawParams = voiceState.layoutParams || {};
     const layoutParams = { ...rawParams };
+    // Layers and effects come on and leave smoothly (gl/layerEase.mjs). As they are: a played take (it holds the drawn
+    // ones), a test still, smoothing off, and a paused stage once its list has changed.
+    const drawnLayers = layerEase.view(
+      s.layers,
+      s.markLaw !== undefined ||
+        !!stillRun ||
+        s.motionSmoothing === false ||
+        (s.running === false && !layerEase.knows(s.layers)),
+    );
 
     // #417 — layer-focus swap: wipe the slider-spring cache BEFORE the
     // springs run so this frame seeds cold from the new layer's raw
@@ -739,15 +779,26 @@ export function createLiveLoop(
     const focusSwap = lastActiveLayerId !== null && s.activeLayerId !== lastActiveLayerId;
     if (focusSwap) {
       for (const k of Object.keys(smoothedLayoutParams)) delete smoothedLayoutParams[k];
+      dialWeight.clear();
     }
 
+    const riding = s.markLaw === undefined && s.running !== false;
     // Spine E: Sliders: current → target exp damp on the loop clock.
     // Float count; fade spawn/death. Round only when the gesture ends.
     if (s.motionSmoothing !== false) {
       const lambdaScale = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1.0;
       const sliderDampFactor = 1 - Math.exp(-14 * lambdaScale * dtSec);
       for (const [k, val] of Object.entries(rawParams)) {
-        if (typeof val === 'number') {
+        if (typeof val === 'number' && s.markLaw !== 0 && WEIGHTED_DIALS.includes(k)) {
+          // the dial travels with weight (gl/dialWeight.mjs); a played take already holds the drawn value, and a paused
+          // stage holds the ride where it stood until the choice changes, then shows the choice
+          smoothedLayoutParams[k] = riding
+            ? dialWeight.step(k, val, dtSec * lambdaScale)
+            : s.markLaw === undefined
+              ? dialWeight.still(k, val)
+              : val;
+          layoutParams[k] = smoothedLayoutParams[k];
+        } else if (typeof val === 'number') {
           const cur = smoothedLayoutParams[k];
           if (typeof cur !== 'number') {
             smoothedLayoutParams[k] = val;
@@ -779,6 +830,38 @@ export function createLiveLoop(
       }
     }
 
+    // CLEAR has no default: a document without it is at 0, and gets there with the same weight.
+    if (riding && s.motionSmoothing !== false && typeof rawParams.clearing !== 'number') {
+      const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
+      const left = dialWeight.step('clearing', 0, dtSec * pace);
+      if (left > 0) layoutParams.clearing = left;
+    }
+
+    // Size is weight: the big marks ride the same dial slower. Absent once both have settled.
+    let crookedLate = s.crookedLate; // a played take's own
+    const drawnCrooked = Number(layoutParams.crooked) || 0;
+    if (riding && s.motionSmoothing !== false) {
+      const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
+      const late = dialWeight.step('crooked:big', Number(rawParams.crooked) || 0, dtSec * pace, WEIGHT_SPEED_BIG);
+      crookedLate = late === drawnCrooked ? undefined : late;
+    } else if (s.markLaw === undefined && s.motionSmoothing !== false) {
+      const late = dialWeight.still('crooked:big', Number(rawParams.crooked) || 0);
+      crookedLate = late === drawnCrooked ? undefined : late;
+    } else if (s.running !== false) {
+      // a take, or smoothing off, moved the picture: when the hand is back, the dials ride on from what is on stage
+      for (const k of WEIGHTED_DIALS) dialWeight.hold(k, Number(layoutParams[k]) || 0);
+      dialWeight.hold('crooked:big', crookedLate ?? drawnCrooked);
+    }
+
+    // Persona plan step 6: LOIS's move is written ten times a second; the picture follows it closely, frame by frame.
+    const clearNow = Number(s.stageClear) || 0;
+    let stageClear = clearNow;
+    if (riding) stageClear = dialWeight.step('stageClear', clearNow, dtSec, CLEAR_FOLLOW, -1);
+    else if (s.markLaw === undefined) stageClear = dialWeight.still('stageClear', clearNow, -1);
+    else if (s.running !== false) dialWeight.hold('stageClear', clearNow);
+    if (s.batchPaused) stageClear = 0; // a batch edition is the scene as it was rolled, never LOIS's phrase
+    const stageKept = s.stageKept ?? clearStage.held(); // a played take's own
+
     // Spine C (#389): Advance life clock and audio ballistics on the GL loop clock
     loopLifeT += dtSec;
 
@@ -802,13 +885,12 @@ export function createLiveLoop(
     // #503 — two-stage envelope, DELIBERATE (documented, pinned by
     // audioPipeline.selfcheck.mjs). Stage 1 (useAudioInput) shapes the mic
     // bands with the user's attack/decay/response knobs on the rAF clock;
-    // this stage re-shapes those store bands with processBallistics'
-    // defaults on the GL clock for dt-correct scale/alpha/glow smoothing.
+    // this stage re-shapes those store bands with LIVE_BALLISTICS on the
+    // GL clock: quick in, slow to settle (Matt, 2026-12-22), dt-correct.
     // Neither stage is redundant: removing one changes the response
     // character (feel) — that call is Matt's, not a cleanup. The old
-    // voice/state ballistics lookup is gone (neither field ever existed);
-    // this always ran on internal defaults, and now says so honestly.
-    const ballisticsParams = {};
+    // voice/state ballistics lookup is gone (neither field ever existed).
+    const ballisticsParams = LIVE_BALLISTICS;
     const shapedAudio = processBallistics(ballisticsState, rawAudio, dtSec * 1000, ballisticsParams);
     // #1010 — flux (transient punch) for MATH per-knob MOD: the positive
     // frame-to-frame delta of shaped rms. Render-only overlay, no store.
@@ -835,6 +917,7 @@ export function createLiveLoop(
         ? () => mixLevels(audioReal ? readMeterBandLevels() : null, synth.bands, synth.mix, BAND_KEYS)
         : readMeterBandLevels,
       dtMs: dtSec * 1000,
+      params: LIVE_BALLISTICS,
     });
     const routes = audioRoutes(
       shapedAudio,
@@ -1220,9 +1303,14 @@ export function createLiveLoop(
       takeStarts: isRecordingPerformance() && performanceFrames() === 0, // #2959: a take casts its dish fresh
     });
     let resolved = resolver.resolveLayers({
+      sleight: 1, // #2868: the play timeline may re-time this take's glides (an older take lacks it and plays as recorded)
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
+      ...(crookedLate !== undefined ? { crookedLate } : {}), // only while the big marks are still on their way
+      markLaw: s.markLaw ?? LIVE_MARK_LAW, // recorded, so the take is drawn under the law it was painted under
       ...culture, // Beat clock BC6 (#2818): the dish's frame stamp; gate off or an older law adds no key
       ...(worldNow ? { world: worldNow } : {}),
+      ...(stageClear !== 0 ? { stageClear } : {}), // LOIS's cut, as it was drawn: recorded, so a take replays it; the resolver ignores it
+      ...(stageKept.length ? { stageKept } : {}), // and the marks that stay, so a take joined halfway keeps the same ones
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
       ...(dishFieldStamp
         ? {
@@ -1252,7 +1340,7 @@ export function createLiveLoop(
       ...(reviewMorphStamp ? { reviewMorph: reviewMorphStamp } : {}),
       canvasW,
       canvasH,
-      layers: s.layers,
+      layers: drawnLayers,
       activeLayerId: s.activeLayerId,
       layerSnapshots: s.layerSnapshots,
       soloStash: s.soloStash, // #1010 — MATH solo: renderer seeds mid-grey
@@ -1352,6 +1440,9 @@ export function createLiveLoop(
         const g = gardenShedInput(s.gardenShedLevel);
         return g ? { gardenShed: g } : {};
       })(),
+      // #2986 — what the water does at the GARDEN marks, read after the last field step (one frame behind, G17). No key
+      // without live water. The carry never reads the field itself, so a take replays the water it was drawn with.
+      ...(gardenWater ? { gardenWater } : {}),
       ...(s.lifecycle === true ? { lifecycle: true } : {}),
       // TL3.3 (#2741): the pointer's press (mouse / touch, viewRef.press from the canvas) is the same contact — a pen-down hand
       // wins when both are down. Recorded in the input like the hand, so replay reproduces the touch.
@@ -1401,6 +1492,8 @@ export function createLiveLoop(
       ...(handMode === 'marks'
         ? { handPress: { x: handX, y: handY, vx: handSample.vx * canvasW, vy: handSample.vy * canvasH } }
         : {}),
+      // #2759 — the moving hand stirs the wet field. A take recorded before it lacks the mark and paints as it did.
+      ...(layoutParams.accumulationWetness > 0 ? { handStirs: 1 } : {}),
       ...(handMode === 'wet' ? { handWet: [{ x: handX, y: handY, amount: HAND_WET_AMOUNT }] } : {}),
       // Spine A (#387): dt clock — loop-owned time, not Date.now().
       dtSec,
@@ -1566,7 +1659,7 @@ export function createLiveLoop(
         seedOffsets: s.seedOffsets,
         quality: s.quality,
         perfTier1: !!s.perfTier1,
-        layers: s.layers,
+        layers: drawnLayers,
         light: s.light,
         film: s.film === true, // #2794 — the render law rides the contract doc
         dither: s.dither === 'stbn' ? 'stbn' : 'bayer', // #2795 — the dither rides the contract doc
@@ -1636,7 +1729,9 @@ export function createLiveLoop(
       window.__kcContractCreatures = { creatureTiles, creatureParts };
     }
 
+    contract.markLaw = s.markLaw ?? LIVE_MARK_LAW; // a played take names its own
     contract.hands = { crooked: Number(layoutParams.crooked) || 0, open: Number(layoutParams.open) || 0 };
+    if (crookedLate !== undefined) contract.hands.crookedLate = crookedLate;
     // #1482 P3 — spectrum marks: only while a dial is up and the governor has not made its first cut. Off leaves the key
     // absent, so the frame is exactly what it was. The texture bytes are the live spectrum (gl/spectrumLive), packed once.
     const spectrumMarks = spectrumMarksFor(
@@ -1648,7 +1743,7 @@ export function createLiveLoop(
     // { kind, params } surface: no layout key, no contract key, nothing serialized when the item is
     // absent). 0 — no item, amount 0, or the governor's cut 1.45 — leaves the ACCUM step below running
     // exactly today's recipe, and no warp state is stepped.
-    const feedbackWarp = feedbackWarpAmount(s.layers, !!s.feedbackWarpShed);
+    const feedbackWarp = feedbackWarpAmount(drawnLayers, !!s.feedbackWarpShed);
     // #790 (color.hue): the assignable hue-rotation route's output, in
     // degrees. Rides on top of each layer's layout hueRotate (the #262
     // uniform path — never the palette). 0 on the default table (routes.hue
@@ -1666,6 +1761,18 @@ export function createLiveLoop(
       seed: s.seed,
       loopTimeMs,
     });
+    // the artist's CLEAR dial and LOIS's cut are one move: the further of the two
+    const clearing =
+      (Number(layoutParams.clearing) || 0) > stageClear && layoutParams.clearing > 0
+        ? layoutParams.clearing
+        : stageClear;
+    clearStage(contract.instances, {
+      amount: clearing,
+      layers: contract.layers,
+      w: canvasW,
+      h: canvasH,
+      kept: s.stageKept,
+    });
 
     // Apply viewport (zoom/pan) + breath transforms to instance coordinates
     // so the GL frame matches what the live canvas shows — this is the
@@ -1680,13 +1787,15 @@ export function createLiveLoop(
     const cos = Math.cos(br);
     const sin = Math.sin(br);
     const sizeMul = bs * z;
-    for (const it of contract.instances) {
-      const x = z * (it.x - CX) + CX + px;
-      const y = z * (it.y - CY) + CY + py;
+    const toCanvas = (sx, sy) => {
+      const x = z * (sx - CX) + CX + px;
+      const y = z * (sy - CY) + CY + py;
       const dx = bs * (x - CX);
       const dy = bs * (y - CY);
-      it.x = CX + dx * cos - dy * sin;
-      it.y = CY + dx * sin + dy * cos;
+      return [CX + dx * cos - dy * sin, CY + dx * sin + dy * cos];
+    };
+    for (const it of contract.instances) {
+      [it.x, it.y] = toCanvas(it.x, it.y);
 
       // Spine C (#389): per-agent phase offset from seedOffset so field does not inhale as one object
       if (it.seedOffset && lifeDrift > 0) {
@@ -1742,6 +1851,18 @@ export function createLiveLoop(
     // for the show block's shed line.
     const anyWetSoak = contract.layers.some((l) => l.type === 'content' && l.wetSoak === true);
     const dishWet = getLastDishWet();
+    // #2986 — GARDEN's water: marks ride the wet field that ACCUM (or a soak, or the dish) already pays for. Each of the
+    // largest pools sheds a wake under its own tag, so the water never pushes a pool with its own wake (G16).
+    const shedNow = gardenShedInput(s.gardenShedLevel);
+    const waterMarks = resolver.gardenMarks();
+    const wantsWater =
+      gardenNow &&
+      waterMarks.length > 0 && // none under a played take's older law
+      !!layoutParams.accumulation &&
+      layoutParams.accumulationWetness > 0 &&
+      !s.perfTier1 &&
+      !shedNow?.water;
+    if (wantsWater && !shedNow?.wakes) tagGardenWakes(contract.instances, getState().customAssets);
     const wet = wetFrame.frame({
       consumers: { accum: !!layoutParams.accumulation, soak: anyWetSoak, dish: dishWet.present },
       shed: s.perfTier1 ? 'perfTier1' : null,
@@ -1759,8 +1880,22 @@ export function createLiveLoop(
       // the #1949 seam): live, that is the input just stamped above; while a
       // take plays, it is the take's own — one path, so the painting replays.
       stamps: [...dishWet.stamps, ...(lastResolvedInput()?.handWet ?? [])],
+      hand: lastResolvedInput()?.handStirs === 1 ? (lastResolvedInput().attractor ?? null) : null,
+      loopMs: lastResolvedInput()?.loopTimeMs ?? loopTimeMs, // the take's own time, so a stroke is as fast as it was drawn
     });
     publishWetMode(wet.wetMode, wet.wetShed);
+    if (!wantsWater || wet.wetMode !== 'live') {
+      gardenWater = null;
+      gardenWaterAt = null;
+    } else if (gardenWaterAt === null || Math.abs(loopTimeMs - gardenWaterAt) >= WATER_SAMPLE_MS) {
+      gardenWaterAt = loopTimeMs;
+      gardenWater = gardenWaterStamp(wetFrame.field(), waterMarks, wet.wetAmount, {
+        toCanvas,
+        scale: sizeMul,
+        cos,
+        sin,
+      });
+    }
 
     // Static resource: the atlas, keyed by the combos the transformed instances use.
     const combos = contract.instances.map((it) => ({ asset: it.asset, ink: it.tint, accent: it.accent }));
@@ -1861,6 +1996,8 @@ export function createLiveLoop(
       scanoKnobs,
       scanoOn: scanoKnobs.armed && !s.perfTier1,
       accumOn: !!layoutParams.accumulation && !s.perfTier1 && !scanoKnobs.armed,
+      accumShed: !!s.perfTier1 || scanoKnobs.armed,
+      glowRides: s.markLaw === undefined && !stillRun, // a played take and a test still are drawn as they are
       accumFrozen,
       // #1914: tick() reads the steering flag off the frame — the
       // buildFrame-local const of the same name is invisible in tick's
@@ -1924,6 +2061,12 @@ export function createLiveLoop(
       // #1490 — the feedback warp amount for this frame (0 = off; see buildFrame's read).
       feedbackWarp,
       paused: !s.running,
+      // what the weighted dials were drawn at, for a still made while paused
+      weighted: {
+        ...Object.fromEntries(WEIGHTED_DIALS.map((k) => [k, Number(layoutParams[k]) || 0])),
+        'crooked:big': crookedLate ?? drawnCrooked,
+        stageClear,
+      },
       // #278 — the pixel dissolve now backs only manual voice-MIX
       // scrubbing (dragging the MIX control by hand). Auto chip-triggered
       // transitions (mode/behave/palette/asset-set) morph at the item
@@ -2073,6 +2216,7 @@ export function createLiveLoop(
       s.assetKineme,
       s.colorMode,
       s.film, // #2794 — toggling FILM while paused re-presents on the new render law
+      s.stageClear, // LOIS's cut: an undo while paused brings the marks back on screen
       s.dither, // #2795 — toggling DITHER while paused re-presents on the new dither
       s.quality,
       s.perfTier1,
@@ -2233,6 +2377,7 @@ export function createLiveLoop(
     const preBallistics = { ...ballisticsState };
     const preSmoothedKeys = new Set(Object.keys(smoothedLayoutParams));
     const preSmoothed = { ...smoothedLayoutParams };
+    const preWeight = dialWeight.save();
     const rollBackLifeClocks = () => {
       loopLifeT = preLoopLifeT;
       breathScaleSmoothed = preBreathScale;
@@ -2241,6 +2386,7 @@ export function createLiveLoop(
       Object.assign(ballisticsState, preBallistics);
       for (const k of Object.keys(smoothedLayoutParams)) if (!preSmoothedKeys.has(k)) delete smoothedLayoutParams[k];
       Object.assign(smoothedLayoutParams, preSmoothed);
+      dialWeight.restore(preWeight);
     };
 
     try {
@@ -2262,6 +2408,8 @@ export function createLiveLoop(
         scanoOn,
         scanoKnobs,
         accumFrozen: frozen,
+        accumShed,
+        glowRides,
         accumParams,
         audioBands,
         audioOn,
@@ -2309,6 +2457,7 @@ export function createLiveLoop(
           return;
         }
         if (!pausedStillDue(sig, now)) return; // #2638: one still per change, once it settles
+        for (const [k, v] of Object.entries(frame.weighted)) dialWeight.shown(k, v); // play goes on from what is shown
         // Paused AND frozen with ACCUM on, the frozen branch would
         // present the buffer's pre-change texture — the recall could
         // never show. Ask A2's reseed law for the one render + step
@@ -2335,6 +2484,7 @@ export function createLiveLoop(
       // paused fall-through (the one-still present) must not walk the
       // clock backwards a second step. (The inner block keeps its #823
       // shape verbatim; clock.freeze pins it.)
+      if (!paused) layerEase.advance(dtSec);
       if (!paused) {
         if (frozenOf(getState())) {
           loopTimeMs -= advMs;
@@ -2368,8 +2518,8 @@ export function createLiveLoop(
           // #2795: the take/performance frame — the STBN slice follows it
           // (a playing take's played index, read through the resolve tap;
           // recording: frames since the take's fresh-resolver start;
-          // free play: this loop's own frameCount).
-          frame: takeFrame() ?? (isRecordingPerformance() ? performanceFrames() - 1 : frameCount),
+          // free play: this loop's own frame count).
+          frame: takeFrame() ?? (isRecordingPerformance() ? performanceFrames() - 1 : frameCount - ditherFrom),
         });
         // #1813: arm the wet-look display pass with the field the
         // service just served (the same wetStep/wetMask/wetAmount the
@@ -2401,6 +2551,17 @@ export function createLiveLoop(
       const cpuFallback = !timer.isHardware;
       const cpuT0 = cpuFallback ? performance.now() : 0;
       if (!cpuFallback) timer.begin('frame');
+      // The trails come on and leave smoothly (gl/glowWeight.mjs). A shed, a scan or a freeze takes them off at once. The
+      // buffer's slow sound is followed on every shown frame, so trails that come on later meet the sound of now.
+      const trails = !glowRides || paused ? (accumOn ? 1 : 0) : glowWeight.come(accumOn, dtSec);
+      const drawTrails = accumOn || (trails > 0 && accumActive && !accumShed && !frozen);
+      const bands = audioBands || { rms: 0, beatPulse: 0 };
+      const sound = {
+        rms: audioOn ? bands.rms || 0 : 0,
+        flux: 0,
+        beatPulse: audioOn ? bands.beatPulse || 0 : 0,
+      };
+      const heard = glowRides ? glowWeight.hear(sound, paused ? 0 : dtSec) : sound;
       try {
         if (scanoOn) {
           // #2252 — scanography owns the frame's memory (ruling 4):
@@ -2463,7 +2624,7 @@ export function createLiveLoop(
             const { target, fxFinishChains: fin } = renderMixedFrame(payload, transparent, mix);
             live.present(live.applyFinishChains(target, fin)); // #1069
           }
-        } else if (accumOn) {
+        } else if (drawTrails) {
           if (lastScanoOn) {
             // #2252: the scanography Look left — its chain ends here.
             live.dropScanography();
@@ -2512,14 +2673,13 @@ export function createLiveLoop(
                 if (frozen) accumReseedPending = true;
               }
               const { target, fxFinishChains } = renderMixedFrame(payload, true, mix);
-              const bands = audioBands || { rms: 0, beatPulse: 0 };
               // Silence is a true no-op: the envelope passes params through at 0.
               // #306: the bands are already shaped by the ballistics follower
               // (useAudioInput); swell scales the glow gesture only.
               // #287 fade-to-paper: the fade target follows the scene bg.
               let rp = applyAudioEnvelope(
                 accumRecipeParams({
-                  ...accumParams,
+                  ...comeOn(accumParams, trails, !accumOn),
                   background: bgCss,
                   // #1805: the age buffer's clock is the loop's own
                   // clamped show-time step; the buffer itself is
@@ -2537,12 +2697,8 @@ export function createLiveLoop(
                   // readout) wants them; unrequested, nothing allocates.
                   stats: statsWanted(),
                 }),
-                {
-                  rms: audioOn ? bands.rms || 0 : 0,
-                  flux: 0,
-                  beatPulse: audioOn ? bands.beatPulse || 0 : 0,
-                },
-                { swell: audioSwell ?? 1, accumAudio },
+                trails < 1 ? { rms: heard.rms * trails, flux: 0, beatPulse: heard.beatPulse * trails } : heard,
+                { swell: audioSwell ?? 1, accumAudio: (accumAudio || 0) * trails },
               );
               // #1490 — the spectral feedback warp rides the same recipe, after the band envelope:
               // the spectrum state the core analysed (during a take, the recorded rows — the same
@@ -2838,6 +2994,8 @@ export function createLiveLoop(
         loopLifeT = 0;
         lastModRms = 0;
         restBreath();
+        gardenWater = null; // #2986: nor the water the last scene left at the marks
+        gardenWaterAt = null;
         live.dropAccum(); // no feedback-trail history: the frame is a function of (scene, count)
         // The slit-scan's ring is the same kind of history: its rows kept showing the scene before. The loop lets go of it too,
         // or a frozen still would present the picture that was just deleted.
@@ -2850,6 +3008,8 @@ export function createLiveLoop(
         restampTransitions((startMs) => Math.min(startMs, 0));
         loopTimeMs = 0;
         prevTime = 0;
+        // The STBN dither picks its slice by frame, so its count is history too: a still starts it from its first slice.
+        ditherFrom = frameCount;
         stillRun = { left: frames, done: resolve };
       });
     // #2957 — what a still that went wrong was standing on: a black field on CI has not been seen here, so the suite prints this.

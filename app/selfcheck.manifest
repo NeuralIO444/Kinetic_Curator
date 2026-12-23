@@ -463,9 +463,11 @@ node src/gl/atlasKeyGuard.selfcheck.mjs
 node src/gl/atlas.skip.selfcheck.mjs
 node src/gl/velocitySmear.selfcheck.mjs
 node src/gl/vortex.selfcheck.mjs
+node src/gl/handVortex.selfcheck.mjs
 node src/gl/pigmentKM.selfcheck.mjs
 node src/gl/wetFeed.selfcheck.mjs
 node src/gl/wetFrame.selfcheck.mjs
+node src/gl/wetFrame.hand.selfcheck.mjs
 node src/gl/wetLook.selfcheck.mjs
 node src/gl/wetSoak.selfcheck.mjs
 node src/gl/overlapMode.selfcheck.mjs
@@ -718,6 +720,9 @@ node src/data/canvasPresets.led.selfcheck.mjs
 node src/data/canvasPresets.mine.selfcheck.mjs
 node src/gl/stimuliTargets.selfcheck.mjs
 node src/gl/hands.selfcheck.mjs
+node src/gl/markSeed.selfcheck.mjs
+node src/gl/layerEase.selfcheck.mjs
+node src/gl/glowWeight.selfcheck.mjs
 node src/fx/efRackTile.selfcheck.mjs
 node src/components/motionGlyph.selfcheck.mjs
 node src/panels/build/trackNumeral.selfcheck.mjs
@@ -803,6 +808,7 @@ node src/hooks/motionMeterTap.selfcheck.mjs
 node src/curator/clockRecord.selfcheck.mjs
 node src/curator/spectrumRecord.selfcheck.mjs
 node src/gl/playback.selfcheck.mjs
+node src/gl/playback.sleight.selfcheck.mjs
 node src/gl/routeRecord.selfcheck.mjs
 node src/gl/gestureRecord.selfcheck.mjs
 node src/gl/masterGain.selfcheck.mjs
@@ -848,6 +854,8 @@ node src/curator/mindConduct.selfcheck.mjs
 node src/curator/trioLive.selfcheck.mjs
 node src/curator/stageDoorway.selfcheck.mjs
 node src/curator/stageMoves.selfcheck.mjs
+node src/curator/loisCutLive.selfcheck.mjs
+node src/gl/stageClearing.selfcheck.mjs
 node src/curator/trioLoadReset.selfcheck.mjs
 node src/state/hitsClear.selfcheck.mjs
 node src/curator/mindConduct.apple.selfcheck.mjs

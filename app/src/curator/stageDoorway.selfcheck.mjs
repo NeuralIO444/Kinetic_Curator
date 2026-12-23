@@ -12,7 +12,10 @@ import {
   capRetarget,
   capRouteOp,
   createRoomGate,
+  OVERSHOOT,
+  WIND_UP,
   easeInOut,
+  easeWithWeight,
   moveTags,
   routesDuring,
   routesUndone,
@@ -69,6 +72,13 @@ ok('B1 easy-ease: flat at both ends, half way in the middle, never backwards', (
   assert.ok(Math.abs(easeInOut(0.5) - 0.5) < 1e-12);
   assert.ok(easeInOut(0.05) < 0.02 && easeInOut(0.95) > 0.98);
   for (let i = 1; i <= 50; i++) assert.ok(easeInOut(i / 50) > easeInOut((i - 1) / 50));
+  // a shape move leans back, goes, swings about 9% past and settles; it starts and ends exactly, and never jerks
+  const ride = Array.from({ length: 101 }, (_, i) => easeWithWeight(i / 100));
+  assert.ok(Math.abs(ride[0]) === 0 && ride[100] === 1);
+  assert.ok(Math.abs(Math.min(...ride) + WIND_UP) < 1e-9 && Math.abs(Math.max(...ride) - 1 - OVERSHOOT) < 1e-9);
+  assert.ok(ride.indexOf(Math.min(...ride)) < ride.indexOf(Math.max(...ride)));
+  for (let i = 1; i <= 100; i++) assert.ok(Math.abs(ride[i] - ride[i - 1]) < 0.04);
+  for (let i = 2; i <= 100; i++) assert.ok(Math.abs(ride[i] - 2 * ride[i - 1] + ride[i - 2]) < 0.004);
 });
 const OPS = [
   ADD,

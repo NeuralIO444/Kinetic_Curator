@@ -493,6 +493,9 @@ export const createGlobalSlice = (set, get) => ({
   // (settle). Monotone and never persisted: event handlers (curator/breakLive.js) only bump them; the loop's fold turns a
   // change into a kineme-clock stamp (engine/motionCore/breakTrigger.js), so no handler ever reads a clock.
   breakSeq: { out: 0, in: 0 },
+  // persona plan step 6: how far LOIS has cleared the stage, 0..1. Session only, never in a document, a hit or an undo entry;
+  // only curator/loisCutLive.js writes it, and a take records it per frame.
+  stageClear: 0,
   assetKineme: { ...DEFAULT_ASSET_KINEME }, // #705 — micro-HUD ornaments move out of the box
   /** #1434 — { assetId: { regionId: kinemeId | null } }: the artist's per-region overrides over the family
    * defaults. null is a tombstone: that region is still on purpose. Rides the document. */
@@ -559,7 +562,7 @@ export const createGlobalSlice = (set, get) => ({
     }),
   cultureDish: false, // CULTURE Phase 0 — the dish gate: on, the shell runs the CULTURE world behind the gate (default off = the stage exactly as before; engine/cultureWorld.mjs)
   setCultureDish: (on) => set({ cultureDish: !!on }),
-  film: false, // #2794 FILM — linear light + filmic curve (default off = every golden, take and still exactly as before). Scene class, so it rides a recipe
+  film: true, // #2794 FILM — linear light + filmic curve. On for a fresh project (Matt, 2026-12-22); a project, recipe or take without the field was made without it and stays off. Scene class, so it rides a recipe
   // One undo step (a scene entry, like setCastOn); flipping to the value it already has is a no-op. No argument = toggle.
   setFilm: (on) =>
     set((state) => {
@@ -568,7 +571,7 @@ export const createGlobalSlice = (set, get) => ({
       if (next === (state.film === true)) return {};
       return { ...pushSceneUndo(state), film: next };
     }),
-  dither: 'bayer', // #2795 — the resolve's dither: 'bayer' (the 4x4 ordered matrix, default = every golden byte-identical) or 'stbn' (the spatiotemporal blue-noise TPDF). Scene class, so it rides a recipe. FILM on selects 'stbn' at the resolve regardless (resolveFs/renderer)
+  dither: 'stbn', // #2795 — the resolve's dither: 'bayer' (the 4x4 ordered matrix) or 'stbn' (the spatiotemporal blue-noise TPDF). 'stbn' for a fresh project (Matt, 2026-12-22); a saved document without the field stays 'bayer'. Scene class, so it rides a recipe. FILM on selects 'stbn' at the resolve regardless (resolveFs/renderer)
   // One undo step (a scene entry, like setFilm); setting the mode it already has is a no-op.
   // No argument (or null) = flip; any other value is a hostile payload and is ignored, like setFilm.
   setDither: (mode) =>
@@ -1593,6 +1596,8 @@ export const createGlobalSlice = (set, get) => ({
       const cur = state.breakSeq || { out: 0, in: 0 };
       return { breakSeq: { ...cur, [which]: (cur[which] || 0) + 1 } };
     }),
+  // a little past either end is the lean and the swing of his move (curator/stageDoorway.mjs easeWithWeight)
+  setStageClear: (v) => set({ stageClear: Number.isFinite(v) ? Math.min(1.1, Math.max(-0.1, v)) : 0 }),
   setRegionKineme: (assetId, regionId, value) =>
     set((state) => {
       if (!assetId || typeof assetId !== 'string' || !regionId || typeof regionId !== 'string') return {};

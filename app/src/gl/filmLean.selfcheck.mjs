@@ -82,10 +82,19 @@ ok('the renderer: FILM-off frames pick the lean pair, FILM-on the full; the play
     'picked right after the frame sets filmOn',
   );
   assert.ok(
-    src.includes('const quadProg = quadProgFor(quadFeatureMask(data, sun, hands, filmOn));'),
+    src.includes('const quadProg = quadProgFor(quadFeatureMask(data, sun, hands, filmOn, isLive));'),
     'QUAD reads the film bit',
   );
   assert.ok(src.includes('if (!compU || compUProg !== b.progs.composite) {'), 'playback locations follow the program');
+});
+
+ok('a FILM frame composites lean where nothing converts, and works its curve out once when FXAA is on', () => {
+  const src = readFileSync(new URL('./renderer.mjs', import.meta.url), 'utf8');
+  assert.ok(
+    src.includes("if (prog === compFull && !blend && !Number(hueRotate) && !srcFilm && mask?.mode !== 'luma') {"),
+    'every case that converts keeps the full stage',
+  );
+  assert.equal(src.split('filmDisplay(').length - 1, 3, 'one pass: made once, used by the present and the readback');
 });
 
 console.log(`filmLean selfcheck: ${n} passed`);
