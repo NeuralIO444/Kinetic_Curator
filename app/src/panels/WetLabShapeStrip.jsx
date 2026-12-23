@@ -8,6 +8,7 @@
 // toast, no sound, no score: the rail lighting the next rung is the whole reward (spec §7).
 import { useMemo, useState } from 'react';
 import { useStore } from '../state/store.js';
+import { pickedPersonas } from '../curator/pickedPersonas.js';
 import { ASSETS } from '../data/assets/index.js';
 import { dealLibrary } from './wetLabDeal.mjs';
 import { shelfConstructLine } from './constructDeal.mjs'; // #2568 Q6 — the shelf names the construct path while no style is in play
@@ -57,7 +58,7 @@ export function WetLabShapeStrip({ onKeep } = {}) {
     if (!(enabledAssets || {})[asset]) toggleAsset(asset);
   };
   const press = () => {
-    const h = shapeKinPress({ scope, seed, press: pressN, library });
+    const h = shapeKinPress({ scope, seed, press: pressN, library, personas: pickedPersonas() });
     setHand(h);
     setHandKind('kin');
     setPicked(null);
