@@ -10,10 +10,12 @@ import {
   constructKey,
   constructStylesInPlay,
   assembleCandidate,
+  CONSTRUCT_ANY,
   CONSTRUCT_FLOOR,
   CONSTRUCT_SCOPES,
   CONSTRUCT_DEFAULT_SCOPE,
 } from '../deal/constructAdapter.mjs';
+import { leanFor, leanScope } from '../curator/specialtyLab.mjs';
 import { sanitizePress } from './wetLabDeal.mjs';
 
 export {
@@ -38,10 +40,15 @@ export const SHELF_CONSTRUCT_LINE = `constructs are built from this shelf — ke
 /** The shelf's construct line for a shelf: the line while no style is in play, else null (the line is gone). */
 export const shelfConstructLine = (shelf) => (constructStylesInPlay(shelf).length ? null : SHELF_CONSTRUCT_LINE);
 
-/** One KIN press: recipes from one style's kept shapes. `ctx` = { shelf, findAsset, assetAttach }. */
-export function constructKinPress({ scope, seed, press, ctx }) {
+/**
+ * One KIN press: recipes from one style's kept shapes. `ctx` = { shelf, findAsset, assetAttach }. On ANY, a picked specialist
+ * (`personas`) builds from its own styles more often, among those the artist has kept shapes of.
+ */
+export function constructKinPress({ scope, seed, press, ctx, personas = null }) {
+  const n = sanitizePress(press);
+  const open = constructStylesInPlay(ctx && ctx.shelf);
   return kineticPress(constructAdapter, {
-    scope: sanitizeScope(constructAdapter, scope),
+    scope: leanScope(leanFor(personas, n), sanitizeScope(constructAdapter, scope), CONSTRUCT_ANY, open, n),
     seed: seed >>> 0,
     press: sanitizePress(press),
     ctx: ctx || {},

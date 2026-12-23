@@ -878,6 +878,7 @@ node src/curator/loisCutLive.selfcheck.mjs
 node src/gl/soundHush.selfcheck.mjs
 node src/curator/sceneMovesLive.selfcheck.mjs
 node src/curator/specialtyLive.selfcheck.mjs
+node src/curator/specialtyLab.selfcheck.mjs
 node src/gl/stageClearing.selfcheck.mjs
 node src/curator/trioLoadReset.selfcheck.mjs
 node src/state/hitsClear.selfcheck.mjs

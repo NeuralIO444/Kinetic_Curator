@@ -10,6 +10,7 @@
 // drawn into the asset pool today — only the house set is (engine/constructHouse.js) — so there is no tile to turn on.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../state/store.js';
+import { pickedPersonas } from '../curator/pickedPersonas.js';
 import { ASSETS } from '../data/assets/index.js';
 import { dealLibrary } from './wetLabDeal.mjs';
 import { settledSvg } from './constructSettle.mjs';
@@ -130,7 +131,7 @@ export function WetLabConstructStrip({ onKeep } = {}) {
   );
 
   const press = () => {
-    setHand(constructKinPress({ scope, seed, press: pressN, ctx }));
+    setHand(constructKinPress({ scope, seed, press: pressN, ctx, personas: pickedPersonas() }));
     setHandKind('kin');
     setPicked(null);
     setPressN(pressN + 1);
