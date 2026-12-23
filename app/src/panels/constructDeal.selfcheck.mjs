@@ -14,7 +14,6 @@ import {
   shelfConstructLine,
   CONSTRUCT_SCOPES,
 } from './constructDeal.mjs';
-import { ASSETS } from '../data/assets/index.js';
 import { CONSTRUCT_STYLE_IDS, constructVocabularyIds } from '../engine/constructRules.js';
 import { ASSETS } from '../data/assets/index.js';
 
@@ -127,7 +126,6 @@ ok('a construct banked before its shapes were redrawn is a subject CURATOR can n
   const old = { style: 'marks', seed: 9, parts: shelf.slice(0, 3).map(({ asset }) => ({ asset })) };
   const subject = constructSubject(null, [old], null);
   assert.deepEqual(subject.vocabulary, ['mrk_hand_01_r', 'mrk_moon_01_r', 'mrk_tally_01_r']);
-  const byId = new Map(ASSETS.map((a) => [a.id, a]));
   const findAsset = (id) => byId.get(id) || null;
   assert.ok(constructCurPress({ subject, seed: 1, press: 0, ctx: { shelf, findAsset } }).hand.length > 0);
 });
