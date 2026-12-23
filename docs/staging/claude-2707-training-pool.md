@@ -19,3 +19,9 @@ Checks: `studio/pool_recipes.selfcheck.mjs`. The retrain itself is Matt's, on th
 
 Fixed on the way: `studio/render.mjs` did not know a MATH track and drew it as a second copy of the marks, so every still of a
 project with one was wrong. It is now the grade the live stage draws.
+
+Also fixed on the way: a roll deals a softer THRESHOLD (`fx/rollSafety.js`, cause 5). At its default it cuts at half
+brightness, and a dark scene has almost nothing above that: GLITCH and MEGACITY rolls came out black (coverage 0.01 to 0.04).
+A rolled one starts at level 0.3 with softness 0.5. One added by hand still starts at its default.
+
+Choice for Matt: that softened THRESHOLD.
