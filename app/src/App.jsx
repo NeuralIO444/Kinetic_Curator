@@ -503,7 +503,24 @@ function AppInner() {
         const st = useStore.getState();
         return st.voiceMix?.to.params ?? st.layoutParams;
       },
-      putBack: (params) => useStore.getState().returnToLook(params),
+      putBack: (params) => {
+        useStore.getState().returnToLook(params);
+        const st = useStore.getState();
+        return st.voiceMix?.to.params ?? st.layoutParams;
+      },
+      getLocked: () => useStore.getState().lockedParams,
+      getPicture: (whoever) => {
+        const st = useStore.getState();
+        if (!whoever && (st.evolveMode || st.phraseEnabled || st.queuePlaying)) return null; // the artist's own drivers are on it
+        return { seed: st.seed, seedOffsets: st.seedOffsets };
+      },
+      setPicture: ({ seed, seedOffsets }) => useStore.getState().wearPicture({ seed, seedOffsets }),
+      getKeeps: () => useStore.getState().favorites,
+      wearKeep: (keep) => {
+        useStore.getState().wearKeepLayout(keep.config.layout);
+        const st = useStore.getState();
+        return st.voiceMix?.to.params ?? st.layoutParams;
+      },
       getEntries: (persona, context, turn, tags) =>
         ensureArchiveRetriever().entriesForRoom(persona, context, tags, turn),
       getSeed: () => useStore.getState().seed,
