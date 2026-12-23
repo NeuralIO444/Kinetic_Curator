@@ -273,7 +273,7 @@ ok('held at t=0: the #806 cut lands the press on the 20th held tick', () => {
 
 ok('held mid-dissolve: the position freezes and the ceiling cannot land it until resume', () => {
   commitMode('grid');
-  S().loadStubMode('eden');
+  S().loadStubMode('truchet');
   present(10);
   assert.strictEqual(S().voiceMix.t, 0.25, `in flight at 0.25 (got ${S().voiceMix.t})`);
   useStore.setState({ running: false });
@@ -284,7 +284,7 @@ ok('held mid-dissolve: the position freezes and the ceiling cannot land it until
   assert.strictEqual(S().layoutParams.mode, 'grid', 'no landing while held');
   useStore.setState({ running: true });
   assert.strictEqual(driverStep(), 'commit-ceiling', 'on resume the bounded crawl lands it at once');
-  assert.strictEqual(S().layoutParams.mode, 'eden', 'committed mode converged after the hold');
+  assert.strictEqual(S().layoutParams.mode, 'truchet', 'committed mode converged after the hold');
 });
 
 // ── 7. Source pins: the chip is the committed mode; the press path ships ──
@@ -307,7 +307,7 @@ ok('chip wiring: pressed ⟺ committed layoutParams.mode, and the press path is 
   );
   const slice = read('./slices/layoutSlice.js');
   assert.ok(
-    slice.includes('return openParamsMix(state, merged, { name: stub.name });'),
+    slice.includes('return { ...openParamsMix(state, merged, { name: stub.name }), totemOwn: landed.own };'),
     'loadStubMode opens the MIX road (it does not switch the mode)',
   );
 });

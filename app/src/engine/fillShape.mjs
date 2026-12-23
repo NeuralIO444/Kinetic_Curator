@@ -4,6 +4,7 @@
 // is the newest mark the player uploaded; with none uploaded, a mark of the pool that has a clear inside, dealt by the seed.
 import { insideShape } from './kernel/sample/fill.js';
 import { svgOutlines } from './rebuildDecompose.js';
+import { pictureShape } from './totemPicture.mjs';
 
 /** An outline must hold at least this share of the box round it, or it is a line and not a shape. */
 export const FILL_MIN_SHARE = 0.18;
@@ -112,6 +113,36 @@ export function fillChoices(uploaded, pool, max = Infinity) {
     if (outlineOf(a)) out.push(a);
   }
   return out;
+}
+
+/** TOTEM's shape when the player has brought in none: a plain standing column. */
+export const COLUMN = Object.freeze({
+  key: 'column',
+  x: 0,
+  y: 0,
+  w: 34,
+  h: 100,
+  parts: [
+    {
+      evenOdd: false,
+      rings: [
+        Array.from({ length: 48 }, (_, i) => {
+          const a = (i / 48) * Math.PI * 2;
+          return [17 + 17 * Math.cos(a), (Math.sin(a) < 0 ? 17 : 83) + 17 * Math.sin(a)];
+        }),
+      ],
+    },
+  ],
+});
+
+/** The shape a layout reads, or null for one that reads none. TOTEM never takes a mark off the pool: with no upload it is the column. */
+export function layoutShape(params, { uploaded = null, library = null, pool = null, seed = 0 }) {
+  if (params.mode !== 'fill' && params.mode !== 'totem') return null;
+  const own = params.mode === 'totem';
+  const picture = own ? pictureShape(params.fillShape) : null; // #3022: a mark's outline is an outline, a picture a net
+  if (picture) return picture;
+  const picked = pickFillOutline({ chosen: params.fillShape, uploaded, library, pool: own ? null : pool, seed });
+  return picked ?? (own ? COLUMN : null);
 }
 
 /**
