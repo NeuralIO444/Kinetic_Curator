@@ -132,6 +132,7 @@ import { subscribeDispatch } from './composition/dispatchPipe.js';
 import { leadOf, stillLeads } from './gl/soundHush.mjs';
 import { startSceneMoves } from './curator/sceneMovesLive.js';
 import { PALETTES } from './data/palettes.js';
+import { startGardenGods } from './curator/gardenGodsLive.js';
 import { startLoisCut } from './curator/loisCutLive.js';
 import { loisActivity, LOIS_VIBE_DWELL_MS } from './curator/loisActivity.js';
 
@@ -444,13 +445,26 @@ function AppInner() {
       getEntries: (context, turn) => ensureArchiveRetriever().entriesForRoom('davis', context, STAGE_TAGS, turn),
       getSeed: () => useStore.getState().seed,
     });
+    // the garden game, step 1: DAVIS blooms a patch of the stage, LOIS opens a round of empty ground, and a keep takes a side.
+    // Before LOIS's cut: on a bar his moon lands, the cut stands aside
+    const gardenGods = startGardenGods({
+      getTier: (persona) => presence.contextFor(persona).tier,
+      isTaken: () => {
+        const { lockedParams } = useStore.getState();
+        return !!(lockedParams.mode || lockedParams.composition);
+      },
+      getEntries: (persona, context, turn, tags) =>
+        ensureArchiveRetriever().entriesForRoom(persona, context, tags, turn),
+      getSeed: () => useStore.getState().seed,
+      isReplaying: isPlaybackActive,
+    });
     // persona plan step 6: LOIS clears the stage to a few big marks for a phrase, once in a while
     const loisCut = startLoisCut({
       getTier: () => presence.contextFor('lois').tier,
       getClear: () => useStore.getState().stageClear,
       isTaken: () => {
         const st = useStore.getState();
-        return st.layoutParams.clearing > 0 || !!st.lockedParams.clearing;
+        return gardenGods.busy() || st.layoutParams.clearing > 0 || !!st.lockedParams.clearing;
       },
       setClear: (v) => useStore.getState().setStageClear(v),
       getEntries: (context, turn, tags) => ensureArchiveRetriever().entriesForRoom('lois', context, tags, turn),
@@ -459,7 +473,7 @@ function AppInner() {
       setHush: (v, lead) => useStore.getState().setSoundHush(v, lead),
       getLead: () => {
         const st = useStore.getState();
-        return st.audioEnabled ? leadOf(st.audioRoutes) : null;
+        return st.audioEnabled && !gardenGods.busy() ? leadOf(st.audioRoutes) : null; // one move at a time
       },
       isLeading: () => {
         const st = useStore.getState();
@@ -669,6 +683,7 @@ function AppInner() {
       stopReviewVoice();
       stopTreatments();
       trio.stop();
+      gardenGods.stop();
       loisCut.stop();
       sceneMoves.stop();
       stopFaces();
