@@ -3,7 +3,7 @@
 Matt, 2026-12-23: "i want to have a game element to KC1", with the personas as gods of the culture garden and DAVIS and LOIS the main ones. He played a sketch outside the app, liked it, and chose "Start in KC1, DAVIS and LOIS first". The design is his doc "The culture garden: a game inside KC1".
 
 ## What it does
-- **DAVIS grows a grove.** The marks around one place grow and bunch into five petals, with a calm ring around them.
+- **DAVIS grows a grove.** The marks around one place grow and gather into five petals, and the ground between and around the petals clears. (Matt on the first clip, 2026-12-23: "Make the grove bolder first".)
 - **LOIS opens a moon.** The marks in a round of the stage step out to its edge and the ones at its heart fade, so the ground shows. He answers across the stage from where DAVIS last grew.
 - **A keep takes a side.** A keep or a ★ while a god's move stands, or in the phrase after it, is for that god: his next moves reach further, the other's less. Two close together and he leads: he takes bar 40 as well. Left alone, the balance halves in about 46 bars. Nothing on screen counts it; the stage is the score.
 
