@@ -36,7 +36,7 @@ const FAMILIES = {
   line_spiral_01: { ebb: 9, rock: 0.3 },
   line_scribble_01: { wave: { amp: 3, len: 70 } },
   line_cross_01: { rows: 0.6, rock: 0.09 },
-  line_brackets_01: { rows: 0.2 },
+  line_brackets_01: { rows: 0.2, swell: 0.04 },
   line_step_01: { ebb: 7 },
   line_curl_01: { ebb: 6, wave: { amp: 3, len: 90, root: true } },
   line_omega_01: { ebb: 6, wave: { amp: 3, len: 96 } },

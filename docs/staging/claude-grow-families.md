@@ -28,3 +28,9 @@ shapes and the instruments (step 8).
 
 **Checked.** `growLaw.selfcheck`. A sheet of all marks at 15, 35, 60 and 100 percent, and the built app with 30 of them through a
 phrase top.
+
+**Cost.** A map takes 5 to 60 ms to make, about a second for all of them. The live stage makes them one per idle moment
+(`gl/growStore.mjs`); a mark drawn before its turn gets its map there and then.
+
+**Merge together with `claude/grow-and-wave`**: the hatch's strokes come in with a slightly other timing here than under mark
+law 3, so no take should be recorded between the two.

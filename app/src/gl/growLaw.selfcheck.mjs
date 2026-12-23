@@ -8,6 +8,7 @@ import { ASSETS } from '../data/assets/index.js';
 import { PARAM_REST, DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { blendItems } from '../engine/kernel/itemMorph.mjs';
 import { GROW_FAR, GROW_MAP_SIZE, growMap, growPieces } from './growMap.mjs';
+import { growMapOf, warmGrowMaps } from './growStore.mjs';
 import {
   GROW_LAW,
   GROW_PHRASE,
@@ -307,6 +308,32 @@ ok('plants grow from the root, petals open around the middle, rings and dots com
     [...dots].sort((a, b) => a - b),
     'left to right',
   );
+});
+
+ok('the maps are made one per idle moment, each once, and an older take makes none', () => {
+  const queue = [];
+  warmGrowMaps(null); // no idle moments here: made when drawn
+  warmGrowMaps((fn) => queue.push(fn));
+  warmGrowMaps((fn) => queue.push(fn));
+  let turns = 0;
+  while (queue.length) {
+    queue.shift()();
+    turns++;
+  }
+  assert.equal(turns, GROW_IDS.length + 1);
+  assert.equal(growMapOf('bio02'), growMapOf('bio02'));
+  assert.equal(growMapOf('toString'), null);
+  const asked = [];
+  const pack = (law) =>
+    packInstanceData([inst('rad_rings_02')], cells, 1, {
+      ...frame(),
+      grow: { ...growFrame({ kinemeTime: 1 }), law },
+      growCell: (id) => (asked.push(id), growCell(id)),
+    });
+  pack(3);
+  assert.deepEqual(asked, []);
+  pack(4);
+  assert.deepEqual(asked, ['rad_rings_02']);
 });
 
 // ── the wiring ──────────────────────────────────────────────────────────────────────────────────────────────────────
