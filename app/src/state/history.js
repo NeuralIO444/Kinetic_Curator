@@ -52,10 +52,25 @@ let settle = null;
 export function setUndoSettle(fn) {
   settle = typeof fn === 'function' ? fn : null;
 }
+const loans = new Set();
+/**
+ * A persona may borrow a control for a while (curator/specialtyLive.js). An undo entry holds the artist's own value, not
+ * the borrowed one. Same shape as setUndoSettle; any number may stand. Returns the call that takes it off.
+ */
+export function addUndoSettle(fn) {
+  loans.add(fn);
+  return () => {
+    loans.delete(fn);
+  };
+}
 /** The state as an undo entry should hold it. The scene entries build their own document and ask for it too. */
 export const settledForUndo = (state) => {
-  const moving = settle && settle(state);
-  return moving ? { ...state, ...moving } : state;
+  let out = state;
+  for (const fn of [settle, ...loans]) {
+    const moving = fn && fn(out);
+    if (moving) out = { ...out, ...moving };
+  }
+  return out;
 };
 
 /**
