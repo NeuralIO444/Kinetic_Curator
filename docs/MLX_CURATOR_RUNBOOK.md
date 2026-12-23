@@ -192,17 +192,23 @@ never renders them. So `train` also **distils** the probe into a small head over
 each render's named recipe features (the ones every sidecar carries since #759).
 That head is what the app runs, and `inspect` reads it back in words.
 
-One copy-paste block, from the repo root on the Mac Studio (`base.project.json`
-= any project you like as a starting point; ↓ PROJECT from the app):
+First, in the app: press **F** on the ones you like (the HITS strip at the bottom counts them; only favorites teach this
+model, a plain keep with J does not). HITS live in that browser, so rate in the one that already has yours. Then
+**PIPELINE → ↓ EXPORT** saves one file, `kinetic-curator-bundle-….json`. It carries both the project the pool starts from
+and your favorites. You never rate the pool: its renders count as the passes.
+
+One copy-paste block, from the repo root on the Mac Studio. Use a fresh `pool/` folder per retrain:
 
 ```bash
+cp "$(ls -t ~/Downloads/kinetic-curator-bundle-*.json | head -1)" export.json
+
 # 1. a VARIED pool, rolled with the same dice CURATE uses (~200 is plenty)
-node studio/pool_recipes.mjs base.project.json --count 200 --seed 1 --out pool-recipes/
+node studio/pool_recipes.mjs export.json --count 200 --seed 1 --out pool-recipes/
 #    since #2707 each recipe also deals its own effects (0-3), patterns and math tracks; --layout-only for the old pool
 python3 studio/hits_bridge.py pool --recipes pool-recipes/ --pool pool/      # resumable
 
-# 2. your keeps: in the app keep with ★ / F, then Pipeline → ↓ HITS  (saves hits.json)
-python3 studio/hits_bridge.py build --hits hits.json --pool pool/ --out labels.json
+# 2. your favorites are the likes
+python3 studio/hits_bridge.py build --hits export.json --pool pool/ --out labels.json
 #    -> labels.json + features.json (renders any kept seed missing from the pool)
 
 # 3. embed + train (writes taste.json: probe + distilled head + manifest)
@@ -213,8 +219,8 @@ python3 studio/curator.py train --index pool/curator-index.npz --labels labels.j
 # 4. read it in words — does this sound like you?
 python3 studio/curator.py inspect taste.json
 
-# 5. app: Pipeline → IN → IMPORT TASTE → taste.json
-#    the curator bar then reads "curated pick · mlx"
+# 5. app: PIPELINE → ↑ IMPORT → taste.json  (it says "Taste loaded")
+#    the tooltip on CURATOR in the top bar then reads "curated pick · mlx"
 ```
 
 **What good looks like:** `train` prints ROC-AUC above 0.6 and a head fidelity
@@ -236,7 +242,7 @@ something exceptional. Passes are not rows in this probe.
 
 ```bash
 # bold.json is keeps only: 1 = favorited seed, 0 = kept, not favorited
-python3 studio/hits_bridge.py bold --labels labels.json --hits hits.json --pool pool/ --out bold.json
+python3 studio/hits_bridge.py bold --labels labels.json --hits export.json --pool pool/ --out bold.json
 python3 studio/curator.py train --index pool/curator-index.npz --labels labels.json \
     --features features.json --bold bold.json --out taste.json
 python3 studio/curator.py inspect taste.json

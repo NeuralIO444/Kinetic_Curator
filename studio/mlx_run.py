@@ -2,12 +2,12 @@
 """mlx_run.py — one-command MLX curator pipeline (docs/MLX_CURATOR_RUNBOOK.md).
 
 Phase 1 (prove the loop):
-    python3 studio/mlx_run.py --phase 1 --pool pool --count 200 [--hits hits.json]
+    python3 studio/mlx_run.py --phase 1 --pool pool --count 200 [--hits export.json]
     python3 studio/mlx_run.py --phase 1 --ledgers <dir>   # #1173: keeps.jsonl + passes.jsonl, no HITS export
 
 Phase 2 (taste.json -> the app, #762):
     python3 studio/mlx_run.py --phase 2 --pool pool --recipes pool-recipes \\
-        --hits hits.json --base base.project.json
+        --hits export.json --base export.json
 
 Every step is resumable: outputs that already exist are skipped unless
 --force is given. --dry-run prints the commands without running them.
@@ -174,7 +174,7 @@ def phase1(p, args):
         p.need_human(
             "no labels.json and no --hits given. Either:\n"
             "  a) keep with F/J and pass with X in the app, Pipeline \u2192 \u2193 LEDGERS, then re-run with --ledgers <dir>, or\n"
-            "  a2) keep with \u2605/F in the app, Pipeline \u2192 \u2193 HITS, then re-run with --hits hits.json, or\n"
+            "  a2) keep with \u2605/F in the app, PIPELINE \u2192 \u2193 EXPORT, then re-run with --hits <that file>, or\n"
             "  b) label by hand: python3 studio/curator.py label --index pool/curator-index.npz --out labels.json\n"
             "     (aim for 20+ likes and 20+ passes)")
         if not p.dry_run:
@@ -222,7 +222,7 @@ def phase1(p, args):
 def phase2(p, args):
     if not args.hits or not Path(args.hits).exists():
         p.need_human("Phase 2 needs your keeps: in the app keep with \u2605/F, "
-                     "then Pipeline \u2192 \u2193 HITS to save hits.json, and re-run with --hits hits.json")
+                     "then PIPELINE \u2192 \u2193 EXPORT, and re-run with --hits <that file>")
         if not p.dry_run:
             return
         print("   (dry-run: continuing to show the remaining steps)")
@@ -269,8 +269,8 @@ def phase2(p, args):
     p.report["fidelity"] = float(m2.group(1)) if m2 else None
     # 6. read it in words
     p.run("inspect", [sys.executable, "studio/curator.py", "inspect", "taste.json"])
-    p.need_human("does the inspect output sound like you? If yes: app \u2192 Pipeline \u2192 IN \u2192 "
-                 "IMPORT TASTE \u2192 taste.json, and the curator bar reads \u201ccurated pick \u00b7 mlx\u201d.")
+    p.need_human("does the inspect output sound like you? If yes: app \u2192 PIPELINE \u2192 "
+                 "\u2191 IMPORT \u2192 taste.json, and the tooltip on CURATOR (top bar) reads \u201ccurated pick \u00b7 mlx\u201d.")
 
 
 def main():
@@ -278,7 +278,7 @@ def main():
     ap.add_argument("--phase", type=int, choices=[1, 2], required=True)
     ap.add_argument("--pool", default="pool")
     ap.add_argument("--count", type=int, default=200)
-    ap.add_argument("--hits", default=None, help="hits.json from the app (Pipeline -> HITS)")
+    ap.add_argument("--hits", default=None, help="the app's EXPORT file (PIPELINE -> EXPORT); an old hits.json works too")
     ap.add_argument("--ledgers", default=None,
                     help="phase 1: dir with keeps.jsonl/passes.jsonl from the app (Pipeline -> LEDGERS, #1173)")
     ap.add_argument("--recipes", default="pool-recipes", help="phase 2 recipe dir")

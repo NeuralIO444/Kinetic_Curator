@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // studio/pool_recipes.mjs — #762: a VARIED pool of project recipes for the taste model.
 //
-//   node studio/pool_recipes.mjs base.project.json --count 200 --seed 1 --out pool-recipes/
+//   node studio/pool_recipes.mjs export.json --count 200 --seed 1 --out pool-recipes/   (the app's ↓ EXPORT, or a project)
 //
 // A pool rendered from one project varies only the seed, so every render shares
 // its features and the model can learn nothing from them (#759 caveat). This
@@ -24,6 +24,7 @@ import { FX_MENU_KINDS, bloomBeforeHalo, isFxLayer } from '../app/src/fx/fxFilte
 import { rollFxKinds, rollFxParams } from '../app/src/fx/rollSafety.js';
 import { rollMathLayers } from '../app/src/fx/mathRoll.mjs';
 import { rollPatternLayers } from '../app/src/pattern/patternRoll.js';
+import { BUNDLE_KIND } from '../app/src/state/bundle.js';
 import { MAX_LAYERS } from '../app/src/state/projectNormalize.js';
 import { fxBeforeMath } from '../app/src/state/layerOrder.js';
 
@@ -101,6 +102,13 @@ export function poolRecipes(base, { count = 50, seed = 1, lock = [], layoutOnly 
   return out;
 }
 
+/** The project inside whatever the app saved: ↓ EXPORT writes a kc-bundle (#1216); a bare project is itself. */
+export function baseProject(doc) {
+  const project = doc?.kind === BUNDLE_KIND ? doc.parts?.project : doc;
+  if (!project?.layoutParams) throw new Error('no project in this file: save one in the app with PIPELINE → ↓ EXPORT');
+  return project;
+}
+
 function main(argv) {
   const args = { count: 50, seed: 1, out: 'pool-recipes', lock: [] };
   const pos = [];
@@ -115,11 +123,11 @@ function main(argv) {
   }
   if (pos.length !== 1 || !(args.count > 0)) {
     console.error(
-      'usage: node studio/pool_recipes.mjs base.project.json [--count N] [--seed S] [--out dir] [--lock k1,k2] [--layout-only]',
+      'usage: node studio/pool_recipes.mjs export.json|base.project.json [--count N] [--seed S] [--out dir] [--lock k1,k2] [--layout-only]',
     );
     process.exit(2);
   }
-  const base = JSON.parse(readFileSync(pos[0], 'utf8'));
+  const base = baseProject(JSON.parse(readFileSync(pos[0], 'utf8')));
   mkdirSync(args.out, { recursive: true });
   const recipes = poolRecipes(base, args);
   recipes.forEach((r, i) =>

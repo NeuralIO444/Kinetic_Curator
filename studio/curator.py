@@ -1365,7 +1365,7 @@ def _selfcheck_taste_train() -> None:
         t = json.loads(out.read_text())
         assert t["chapters"]["version"] == CHAPTER_MEMORY_VERSION
         assert t["chapters"]["totals"] == {"keeps": 3, "passes": 3}, t["chapters"]["totals"]
-        assert t["chapters"]["memory"]["kind"] == "recency"
+        assert t["chapters"]["memory"]["kind"] == "canon", "D5: the ruled default is all-time memory"
         assert set(t["chapters"]["byChapter"]) == {"engraving", "marks"}
         # rank reads taste.json and refuses a mismatched index
         m = load_model(out)
