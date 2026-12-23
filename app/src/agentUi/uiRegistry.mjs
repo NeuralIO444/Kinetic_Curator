@@ -1175,6 +1175,7 @@ export const UI_CONTROLS_3 = Object.freeze([
         'gaussian',
         'circlepack',
         'fill',
+        'living',
         'colonize',
         'streamline',
         'murmuration',

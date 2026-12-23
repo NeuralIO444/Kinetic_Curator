@@ -90,7 +90,7 @@ ok('tuning pin: the shipped band section has exactly the spec keys, all null (un
     for (const v of Object.values(p.odds)) assert.equal(v, null, `${id}.odds`);
   }
   for (const [k, v] of Object.entries(TUNING_DEFAULTS.relations)) assert.equal(v, null, k);
-  assert.equal(Object.keys(TUNING_DEFAULTS.relations).length, 42);
+  assert.equal(Object.keys(TUNING_DEFAULTS.relations).length, 56);
 });
 ok('tuning pin: every path the band reads exists in the table, and the seats agree with the registry', () => {
   for (const p of bandRequirements()) {
@@ -103,6 +103,9 @@ ok('tuning pin: every path the band reads exists in the table, and the seats agr
   assert.deepEqual(BAND_HORNS, ['carson', 'greiman', 'ashworth']);
   assert.deepEqual(BAND_SOLOISTS, ['davis', 'carson', 'greiman', 'ashworth']);
   assert.deepEqual(BAND_ANSWERERS, ['davis', 'lois', 'carson', 'greiman', 'ashworth']);
+  // the second hand never solos; he starts answering with his measures (#3023)
+  assert.deepEqual(BAND_SEATS.escher, { role: 'second', solos: false, answers: false });
+  assert.equal(Object.keys(BAND_SEATS).at(-1), 'escher', 'last, so he moves no other seat’s draw');
 });
 
 // ── null is unruled ─────────────────────────────────────────────────────────────────────────────────────────

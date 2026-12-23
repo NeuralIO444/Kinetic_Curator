@@ -18,6 +18,7 @@
 
 import { layoutShape } from './fillShape.mjs'; // #2980
 import { applyTotem, totemInk } from './totem.mjs'; // #3022
+import { applyLiving } from './living.mjs';
 import { fillScale } from './kernel/sample/fill.js'; // #2980
 import { computeGeometrySoA, applyAttributes, geometrySignature } from './placement.js';
 import { makeHeroInfo, applyHeroes } from './kernel/field/attractors.js';
@@ -688,6 +689,18 @@ export function buildPlacements({
       : null;
   if (totem)
     ({ colors, accents } = applyWeatherFade({ colors, accents, fade: totem.warm, veil: totemInk(palette?.swatches) }));
+  // LIVING: every mark stands on its line this frame. Under a cast the lines hold, like TOTEM's sheets.
+  const living =
+    layoutParams.mode === 'living'
+      ? applyLiving(soa, {
+          seed,
+          seedOffsets,
+          sec: castRec ? 0 : phylloSec,
+          w: canvasW,
+          h: canvasH,
+          still: stillMarks,
+        })
+      : null;
 
   // #1183 slice 1 — the dish + tile-color lean. The orchestrator fills the
   // dish once per placement call (never per frame): every mark lands as an
@@ -1534,6 +1547,7 @@ export function buildPlacements({
   if (undoKineme) undoKineme();
   if (undoRhythm) undoRhythm(); // #1198 — reverse of application
   if (undoPhyllo) undoPhyllo(); // #2931 — applied first, undone last
+  if (living) living.undo();
   if (totem) totem.undo(); // #3022 — before even that
   return { preset, items: mapped, safeCount };
 }
