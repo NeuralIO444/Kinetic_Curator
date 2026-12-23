@@ -166,8 +166,8 @@ const glslFloat = (v) => {
 
 /**
  * The curve as GLSL, constants baked from this module. Requires the
- * kc_ chunk library in scope (kc_lin2oklab, kc_oklab2lin,
- * kc_oklab2oklch, kc_oklch2oklab) — resolveFs.mjs injects it.
+ * kc_ chunk library in scope (kc_lin2oklab, kc_oklab2lin) —
+ * resolveFs.mjs injects it.
  * filmMap mirrors filmMapLinear: sigmoid on L, gamut scale-back by
  * bisection on chroma (10 steps resolve the scale to ~1/1024, below
  * one 8-bit step of chroma anywhere in the gamut).
@@ -185,22 +185,23 @@ float filmCurveL(float L) {
 bool filmInGamut(vec3 c) {
   return all(greaterThanEqual(c, vec3(-1e-5))) && all(lessThanEqual(c, vec3(1.0 + 1e-5)));
 }
+// Hue is held by scaling a and b together, so the polar form (an atan, a cos and a sin a step) is never needed.
 vec3 filmMap(vec3 lin) {
-  vec3 lch = kc_oklab2oklch(kc_lin2oklab(max(lin, vec3(0.0))));
-  float Lp = filmCurveL(lch.x);
-  if (Lp <= 0.0 || lch.y <= 0.0) return kc_oklab2lin(kc_oklch2oklab(vec3(Lp, 0.0, lch.z)));
+  vec3 lab = kc_lin2oklab(max(lin, vec3(0.0)));
+  float Lp = filmCurveL(lab.x);
+  if (Lp <= 0.0) return vec3(0.0);
   float scale = 1.0;
-  if (!filmInGamut(kc_oklab2lin(kc_oklch2oklab(vec3(Lp, lch.y, lch.z))))) {
+  if (!filmInGamut(kc_oklab2lin(vec3(Lp, lab.yz)))) {
     float lo = 0.0;
     float hi = 1.0;
     for (int i = 0; i < 10; i++) {
       float mid = (lo + hi) * 0.5;
-      if (filmInGamut(kc_oklab2lin(kc_oklch2oklab(vec3(Lp, lch.y * mid, lch.z))))) lo = mid;
+      if (filmInGamut(kc_oklab2lin(vec3(Lp, lab.yz * mid)))) lo = mid;
       else hi = mid;
     }
     scale = lo;
   }
-  return kc_oklab2lin(kc_oklch2oklab(vec3(Lp, lch.y * scale, lch.z)));
+  return kc_oklab2lin(vec3(Lp, lab.yz * scale));
 }
 `;
 }

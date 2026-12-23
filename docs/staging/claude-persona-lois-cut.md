@@ -25,3 +25,14 @@ A take records the cut as it was drawn. A take from before has none. With CLEAR 
 ## Verified
 - `gl/stageClearing.selfcheck.mjs`, `curator/loisCutLive.selfcheck.mjs`, `curator/stageDoorway.selfcheck.mjs`, `gl/markSeed.selfcheck.mjs`, and the take and layout suites that read the stage.
 - The running app, filmed on two stages.
+
+## FILM on by default had to get cheaper
+With FILM on by default, software GL drew a frame about 40% slower, and the page tests and one live check timed out. FILM did the same work many times over, so it now does it once:
+
+- With FXAA on, the curve was worked out about ten times for every pixel. It is drawn once into a picture of its own, and FXAA smooths that (`gl/renderer.mjs` `filmDisplay`). In the live app about 110 of 432,000 pixels differ from the old way by more than one step in 255, single edge pixels by up to 26: FXAA decides by a threshold, and a half-float copy rounds some pixels across it.
+- The curve holds the hue by scaling a and b, not through an angle. Up to two steps in 255 on a few pixels.
+- A mark's two colours were converted to linear at every pixel it covers. They are converted once a mark, in the vertex stage.
+- A stage drawn with live tint has no baked colours to convert, so that step is compiled out (`QUAD_FEATURES` `texel`).
+- A layer laid down with no blend mode, hue turn or luma matte uses the short composite.
+
+Factory stage, 1280 by 800, software GL: 430 ms a frame before, 288 now, 276 with FILM off.

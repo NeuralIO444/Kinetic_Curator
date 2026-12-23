@@ -203,3 +203,18 @@ export const RESOLVE_FILM_TESTS = Object.freeze([
   ['u_film < 0.5', 'true', 2], // the bypass condition, the fake shoulder's retirement
 ]);
 export const RESOLVE_FS_LEAN = filmFold(RESOLVE_FS, RESOLVE_FILM_TESTS, 'RESOLVE_FS');
+
+// FILM with FXAA on (the live stage). Inside RESOLVE_FS every one of FXAA's 9 taps works out the film curve again, ten
+// curves a pixel. This pass works it out once for each pixel, and the lean resolve smooths the result. It is dispTap at
+// u_film = 1 on the texels the taps read, so the picture is the one RESOLVE_FS draws, to half-float rounding.
+export const FILM_DISPLAY_FS = injectCommon(`#version 300 es
+precision highp float;
+uniform sampler2D u_src;
+uniform float u_exposure;
+out vec4 o;
+${filmCurveGlsl()}
+void main() {
+  vec4 t = texelFetch(u_src, ivec2(gl_FragCoord.xy), 0);
+  vec3 c = (t.a > 1e-6 ? t.rgb / t.a : vec3(0.0)) * max(u_exposure, 0.0);
+  o = vec4(clamp(kc_lin2srgb(filmMap(c)), 0.0, 1.0) * t.a, t.a);
+}`);

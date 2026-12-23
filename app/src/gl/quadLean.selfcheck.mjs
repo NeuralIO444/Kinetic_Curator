@@ -70,7 +70,7 @@ const bit = (f) => 1 << QUAD_FEATURES.indexOf(f);
       'u_film < 0.5',
     ])
       assert.ok(!lean.includes(t), `mask 0 still tests ${t}`);
-    assert.equal(lean.split('if (false) {').length - 1, QUAD_FEATURES.length + 1); // stipple has two tests
+    assert.equal(lean.split('if (false) {').length - 1, QUAD_FEATURES.length); // stipple has two tests, FILM no block of its own
   });
   ok('a dropped branch is only ever a test replaced by false — nothing else in the shader moves', () => {
     const lean = quadFsVariant(0);
@@ -104,7 +104,16 @@ const bit = (f) => 1 << QUAD_FEATURES.indexOf(f);
     assert.equal(quadFeatureMask(packed([{}]), { x: 0 }, null), bit('sun'));
     assert.equal(quadFeatureMask(packed([{}]), null, { open: 0.3 }), bit('hands'));
     assert.equal(quadFeatureMask(packed([{}]), null, { crooked: 0.9 }), 0, 'crooked is a vertex-stage term');
-    assert.equal(quadFeatureMask(packed([{}]), null, null, true), bit('film'), '#2794: FILM on keeps its branches');
+    assert.equal(
+      quadFeatureMask(packed([{}]), null, null, true),
+      bit('film') | bit('texel'),
+      '#2794: FILM on keeps its branches',
+    );
+    assert.equal(
+      quadFeatureMask(packed([{}]), null, null, true, true),
+      bit('film'),
+      'a live tint atlas has no colour texels',
+    );
     assert.equal(quadFeatureMask(packed([{}]), null, null, false), 0, '#2794: FILM off compiles them out');
     globalThis.__KC_QUAD_LEAN_OFF = true;
     try {
@@ -119,7 +128,7 @@ const bit = (f) => 1 << QUAD_FEATURES.indexOf(f);
     assert.ok(at >= 0, 'drawInstances located');
     const body = src.slice(at, src.indexOf('gl.drawArraysInstanced', at));
     assert.ok(
-      body.includes('const quadProg = quadProgFor(quadFeatureMask(data, sun, hands, filmOn));'),
+      body.includes('const quadProg = quadProgFor(quadFeatureMask(data, sun, hands, filmOn, isLive));'),
       'per-draw variant pick',
     );
     assert.ok(src.includes('if (mask === QUAD_FEATURE_ALL) return quadProgFull;'), 'every feature = the full program');

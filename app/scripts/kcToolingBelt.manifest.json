@@ -234,6 +234,7 @@
             "app/src/state/allEraGolden.selfcheck.mjs",
             "app/src/state/stageKineticDeal.selfcheck.mjs",
             "studio/keptBeasts.selfcheck.mjs",
+            "studio/pool_recipes.selfcheck.mjs",
             "studio/selfcheck.mjs"
           ]
         },

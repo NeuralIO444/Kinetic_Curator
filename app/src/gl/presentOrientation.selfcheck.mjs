@@ -27,7 +27,7 @@ import { isBrowserMissingError } from './exportStill.mjs';
   assert.match(bind, /present = false/, 'readbacks default to the flip');
   assert.match(
     r,
-    /function resolveTargetToBytes[\s\S]{0,1200}bindResolveProbe\(gl, \(n\) => U\(resProg, n\), \{\s*film: filmOn \? 1 : 0,\s*stbn: effStbn \? 1 : 0,[\s\S]{0,240}weave: null/,
+    /function resolveTargetToBytes[\s\S]{0,1200}bindResolveProbe\(\s*gl,\s*\(n\) => U\(prog, n\),\s*\{\s*film: filmOn \? 1 : 0,\s*stbn: effStbn \? 1 : 0,[\s\S]{0,240}weave: null/,
     'the readback path is unchanged',
   ); // #2795 re-pin: the readback call grew the stbn gate + frame ahead of the options bag; the weave: null law (stills stay exact) is untouched
 }
