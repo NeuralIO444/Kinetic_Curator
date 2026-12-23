@@ -26,12 +26,13 @@ It reads the engine's own items, needs no picture, and so can judge a hand befor
 
 TOTEM with 640 marks and a thick ring, on a wide stage: 0 with LITERAL off, about 0.7 to 1 with LITERAL full, as the shape and as the hole.
 
-**morph** stays at or near 0 on all 30 layouts, because no layout deals a change from one family to another. The same marks dealt that way by hand, 200 marks through four families, read 0.55 to 1 on average on 27 of them. L-SYSTEM, DLA and EDEN read near 0 even then: their marks sit in one place, so there is no way across. Making that change is what he will be there for.
+**morph** stays at or near 0 on all 30 layouts, because no layout deals a change from one family to another. The same marks dealt that way by hand, 200 marks through four families across a 1600 by 1000 stage, read 0.55 to 1 on average on 27 of them. L-SYSTEM, DLA and EDEN read near 0 even then: their marks sit in one place, so there is no way across. On a square, a tall or a very wide stage fewer layouts get there. Making that change is what he will be there for.
 
 ## What it cannot tell
 
 - With few marks a gap or a run of one family can be luck. **morph** is 0 under 40 marks; at 60 it finds a change through two or three families, but not reliably through more. **ground** counts in full from 120.
-- Two families whose hard border runs in deep waves read as half a change: the fingers do reach into each other.
+- A hard border that runs in deep waves reads as a change, in part with two families and in full with four: the fingers do reach into each other.
+- On a very wide stage (8 to 1) a slanted or round hard border can read as part of a change.
 - **ground** wants one clear shape. Three or four holes read low, and so does a TOTEM with a thin ring, or with a ring on a tall stage.
 - A solid figure with nothing empty in it (a disc) reads 0: the empty part around it is margin.
 

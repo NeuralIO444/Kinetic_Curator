@@ -120,6 +120,12 @@ const loose = (count, seed, family = () => 'a') => {
     const dealt = stageMeasures(real, { w, h }).morph;
     assert.ok(dealt > 0.5, `real items on ${mode} ${dealt}`);
   }
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const mixed = read(loose(160, seed, (x, y, r) => (r() < 0.5 ? 'fish' : 'bird'))).morph;
+    assert.ok(mixed < 0.15, `mixed ${mixed}`);
+  }
+  const there = read(net(80, (x) => (Math.abs(x / w - 0.5) < 0.25 ? 'fish' : 'bird'))).morph;
+  assert.ok(there < 0.2, `there and back ${there}`);
   ok('B morph');
 }
 
