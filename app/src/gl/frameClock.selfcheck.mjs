@@ -179,7 +179,7 @@ ok('E the loop ticks the one record before the resolve, owns no other clock, and
   assert.ok(loop.slice(resolve, resolve + 200).includes('frameClock: clockRec,'), 'the record rides the input');
   assert.ok(loop.includes('const kinemeNow = clockRec.kinemeTime;'));
   assert.ok(
-    loop.includes('musical: phraseClock.at(phraseViewOf(clockRec)),'),
+    loop.includes('musical: clockRec.loop ? phraseViewOf(clockRec) : phraseClock.at(phraseViewOf(stageRec)),'),
     'the phrases read the record (BC2b: phraseViewOf; v0 = musicalOf)',
   );
   const fnAt = loop.indexOf('function buildFrame(');
