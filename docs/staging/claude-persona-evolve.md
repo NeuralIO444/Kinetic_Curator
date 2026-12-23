@@ -10,7 +10,8 @@ Each gets a clip for his yes before it merges.
   the marks that are on stage. With no favorites he does nothing.
 - **DAVIS plays a phrase.** At bar 13 of 128 the picture turns three times, two bars each, and comes home at bar 19.
 - **They take turns.** Evolve, keep and cover share one layout, so one of them is out at a time, for 64 bars, and each goes home to what
-  the artist left. A dial that anyone moved since keeps its value.
+  the artist left. A dial that anyone moved since keeps its value. When a return is missed (its owner is off duty, or the room rests), the
+  layout goes home on the first bar it can.
 - DIRECTORS shows each move, the entry of the library behind it, and one undo.
 
 ## The artist wins
@@ -20,7 +21,7 @@ Each gets a clip for his yes before it merges.
 - The phrase does not touch the PHRASE sequencer's settings, and evolving does not touch EVOLVE's.
 
 ## Checks
-- `curator/sceneMovesLive.selfcheck.mjs` (15): E1 dials, reach, locks, same bar same move; E2 one at a time and home; E3 the phrase, its
+- `curator/sceneMovesLive.selfcheck.mjs` (18): E1 dials, reach, locks, same bar same move; E2 one at a time and home; E3 the phrase, its
   undo, a roll and REC; E4 a keep, its undo, and the store's own write.
 
 ## Choice for Matt

@@ -61,7 +61,7 @@ function rig(o = {}) {
   };
   let bar = 0;
   const moves = startSceneMoves({
-    getTier: () => st.tier,
+    getTier: (who) => (st.offDuty === who ? 't1' : st.tier),
     getColours: (standing) =>
       st.own || (st.mixing && !standing) ? null : { id: st.id, name: PALETTES.find((p) => p.id === st.id).name },
     setPalette: (id) => {
@@ -79,7 +79,7 @@ function rig(o = {}) {
       st.writes++;
       return p;
     },
-    getPicture: () => (st.pic && !st.driven ? st.pic : null),
+    getPicture: (whoever) => (st.pic && (whoever || !st.driven) ? st.pic : null),
     setPicture: (p) => {
       st.pic = { seed: p.seed, seedOffsets: p.seedOffsets };
       st.pics.push([bar, p.seed]);
@@ -322,6 +322,35 @@ ok('E2 evolve, keep and cover take turns: one of them out at a time, and every o
   assert.equal(r.st.pic.seed, 5);
   r.done();
 });
+ok('E2b a loan never blocks the others: when its owner goes off duty the layout still comes home, one bar late', () => {
+  const r = rig({ params: { composition: START.look, ...DIALS }, pic: { seed: 5, seedOffsets: {} }, keeps: [KEEP] });
+  const mine = r.st.params;
+  r.to(EVOLVE_LANDS_AT);
+  assert.notDeepEqual(r.st.params, mine);
+  r.st.offDuty = 'davis';
+  r.to(EVOLVE_LANDS_AT + SCENE_EVERY_BARS);
+  assert.notDeepEqual(r.st.params, mine);
+  r.to(EVOLVE_LANDS_AT + SCENE_EVERY_BARS + 1);
+  assert.deepEqual(r.st.params, mine);
+  r.to(KEEP_LANDS_AT + SCENE_EVERY_BARS);
+  assert.equal(r.st.pic.seed, 900, 'and LOIS has a turn');
+  r.done();
+});
+ok('E2c an undo of the way home keeps the loan for its whole time again', () => {
+  const r = rig({ params: { composition: START.look, ...DIALS }, pic: { seed: 5, seedOffsets: {} } });
+  const mine = r.st.params;
+  r.to(EVOLVE_LANDS_AT);
+  const his = r.st.params;
+  r.to(EVOLVE_LANDS_AT + SCENE_EVERY_BARS);
+  assert.deepEqual(r.st.params, mine);
+  emit(Events.PERSONA_UNDO);
+  assert.deepEqual(r.st.params, his);
+  r.to(EVOLVE_LANDS_AT + SCENE_EVERY_BARS + 10);
+  assert.deepEqual(r.st.params, his);
+  r.to(EVOLVE_LANDS_AT + 2 * SCENE_EVERY_BARS);
+  assert.deepEqual(r.st.params, mine);
+  r.done();
+});
 ok('E3 a phrase is three turns, two bars each, and home; an undo or a new roll ends it', () => {
   const start = () => rig({ pic: { seed: 5, seedOffsets: { a: 2 } } });
   const at = PHRASE_LANDS_AT;
@@ -353,6 +382,23 @@ ok('E3 a phrase is three turns, two bars each, and home; an undo or a new roll e
   r.to(at + 1);
   emit(Events.CLOCK_BAR, { bar: 1 });
   assert.equal(r.st.pic.seed, 5, 'REC starts on the artist’s own picture');
+  r.done();
+  r = start();
+  r.to(at + 1);
+  emit(Events.CLOCK_RESTART);
+  assert.equal(r.st.pic.seed, 5, 'and before its first bar');
+  r.done();
+  r = start();
+  r.to(at + 1);
+  r.st.driven = true; // EVOLVE comes on: the phrase goes home first
+  r.to(at + 20);
+  assert.equal(r.st.pic.seed, 5);
+  r.done();
+  r = start();
+  r.to(at + 1);
+  r.st.pic = { ...r.st.pic, seedOffsets: { a: 99 } }; // the artist rerolled one stream
+  r.to(at + 20);
+  assert.equal(r.st.pic.seedOffsets.a, 99, 'their reroll stands');
   r.done();
   r = start();
   r.st.driven = true; // EVOLVE, PHRASE or the hits queue is running

@@ -508,9 +508,9 @@ function AppInner() {
         return st.voiceMix?.to.params ?? st.layoutParams;
       },
       getLocked: () => useStore.getState().lockedParams,
-      getPicture: () => {
+      getPicture: (whoever) => {
         const st = useStore.getState();
-        if (st.evolveMode || st.phraseEnabled || st.queuePlaying) return null; // the artist's own drivers are on it
+        if (!whoever && (st.evolveMode || st.phraseEnabled || st.queuePlaying)) return null; // the artist's own drivers are on it
         return { seed: st.seed, seedOffsets: st.seedOffsets };
       },
       setPicture: ({ seed, seedOffsets }) => useStore.getState().wearPicture({ seed, seedOffsets }),
