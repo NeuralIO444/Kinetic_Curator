@@ -905,6 +905,9 @@ function pickEnum(value, allowed, fallback) {
 
 /** #2980 — a mark's id, as the libraries and the upload door write them. */
 const FILL_SHAPE_ID = /^[\w:.-]{1,96}$/;
+/** #3022 — a picture's net in place of a mark's id (engine/totemPicture.mjs): columns, rows, four bits a place. */
+export const TOTEM_PICTURE = /^px:(\d{1,2})x(\d{1,2}):([A-Za-z0-9+/]{1,2100}={0,2})$/;
+const isShapeSource = (v) => typeof v === 'string' && (v.startsWith('px:') ? TOTEM_PICTURE : FILL_SHAPE_ID).test(v);
 
 const ENUM_SPEC = {
   mode: MODE_IDS,
@@ -1125,9 +1128,8 @@ export function normalizeLayoutParams(partial) {
       );
     else delete next.layoutBefore;
   }
-  // #2980 — a mark's id; absent = the newest uploaded mark
-  if (Object.hasOwn(next, 'fillShape') && !(typeof next.fillShape === 'string' && FILL_SHAPE_ID.test(next.fillShape)))
-    delete next.fillShape;
+  // #2980 — a mark's id, or #3022 a picture's net; absent = the newest uploaded mark
+  if (Object.hasOwn(next, 'fillShape') && !isShapeSource(next.fillShape)) delete next.fillShape;
   if (Object.hasOwn(next, 'overlapMode')) {
     if (pickEnum(next.overlapMode, OVERLAP_MODES, 'alpha') === 'overprint') next.overlapMode = 'overprint';
     else delete next.overlapMode;

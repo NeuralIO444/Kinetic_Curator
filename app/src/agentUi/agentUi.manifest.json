@@ -2022,7 +2022,7 @@
         "panel": "build",
         "label": "SHAPE",
         "kind": "dialog",
-        "does": "The mark the FILL layout fills, or the one that shows through TOTEM (those two modes only): a mark id, the player’s own uploads first; absent is the newest upload.",
+        "does": "The mark the FILL layout fills, or the one that shows through TOTEM (those two modes only): a mark id, the player’s own uploads first; absent is the newest upload. In TOTEM it may also be an image’s net, `px:<cols>x<rows>:<base64>`, four bits a place.",
         "stress": "walk",
         "channelKind": "bus",
         "reads": [
@@ -15733,7 +15733,7 @@
       "id": "build.fill-shape",
       "panel": "build",
       "kind": "dialog",
-      "description": "The mark the FILL layout fills, or the one that shows through TOTEM (those two modes only): a mark id, the player’s own uploads first; absent is the newest upload.",
+      "description": "The mark the FILL layout fills, or the one that shows through TOTEM (those two modes only): a mark id, the player’s own uploads first; absent is the newest upload. In TOTEM it may also be an image’s net, `px:<cols>x<rows>:<base64>`, four bits a place.",
       "source": "panels/layout/FillShapeButton.jsx",
       "channel": {
         "kind": "bus",

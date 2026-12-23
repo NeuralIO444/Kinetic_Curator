@@ -1370,7 +1370,7 @@ export const UI_CONTROLS_3 = Object.freeze([
     'build',
     'SHAPE',
     'dialog',
-    'The mark the FILL layout fills, or the one that shows through TOTEM (those two modes only): a mark id, the player\u2019s own uploads first; absent is the newest upload.',
+    'The mark the FILL layout fills, or the one that shows through TOTEM (those two modes only): a mark id, the player\u2019s own uploads first; absent is the newest upload. In TOTEM it may also be an image\u2019s net, `px:<cols>x<rows>:<base64>`, four bits a place.',
     {
       channel: lp('fillShape'),
       reads: R('layoutParams.fillShape'),

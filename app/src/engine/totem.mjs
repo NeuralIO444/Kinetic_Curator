@@ -129,7 +129,8 @@ export function applyTotem(soa, { shape, sec, w, h, literal, sense = 'shape', st
   const px = h / 700;
   // past the middle of the dial the sheets gather round the shape and their marks get finer, or a poster would be drawn with a handful
   const gather = sense === 'hole' ? 0 : 0.92 * smooth(0.3, 1, lit);
-  const finer = 1 - 0.3 * smooth(0.3, 1, lit);
+  const finer = 1 - 0.38 * smooth(0.3, 1, lit);
+  const apart = 1 - 0.75 * smooth(0.3, 1, lit); // a rumor has three sheets that disagree, a poster is one picture
   const [bx, by, bw, bh] = map.box;
   const [mx, my] = [w * TOTEM_MARGIN, h * TOTEM_MARGIN];
   const bias = (net, u, v) => {
@@ -151,8 +152,8 @@ export function applyTotem(soa, { shape, sec, w, h, literal, sense = 'shape', st
     const seam = Math.min(x + mx, w + mx - x, y + my, h + my - y) / (0.05 * h);
     x += (bx + (x / w) * bw - x) * gather;
     y += (by + (y / h) * bh - y) * gather;
-    const u = x / w + (OFF[sheet][0] * h) / w;
-    const v = y / h + OFF[sheet][1];
+    const u = x / w + (OFF[sheet][0] * apart * h) / w;
+    const v = y / h + OFF[sheet][1] * apart;
     const m = bias(map.near, u, v);
     // closer together: a mark near the shape is drawn up its slope
     const e = 0.02;
@@ -168,7 +169,13 @@ export function applyTotem(soa, { shape, sec, w, h, literal, sense = 'shape', st
     // fewer outside: each mark has its own patience, and as LITERAL rises the impatient ones outside go first
     const stays = 1 - lit * (1 - smooth(0.08, 0.68, m)) * 1.12;
     const here = smooth(own - 0.3, own + 0.3, stays * 1.6 - 0.3);
-    const size = finer * (1 + lit * 0.5 * (m - 0.35)) * (0.55 + 0.45 * here);
+    // and a mark on the shape's edge is smaller, or it would cover what is beside it: an eye, a gap between fingers
+    const rim = Math.hypot(
+      read(map.near, map, u + (e * h) / w, v) - read(map.near, map, u - (e * h) / w, v),
+      read(map.near, map, u, v + e) - read(map.near, map, u, v - e),
+    );
+    const edge = 1 - 0.55 * smooth(0.3, 1, lit) * smooth(0.1, 0.6, rim);
+    const size = finer * edge * (1 + lit * 0.5 * (m - 0.35)) * (0.55 + 0.45 * here);
     soa.scale[k] *= size;
     soa.scaleY[k] *= size;
     soa.alpha[k] *= here * smooth(0, 1, seam);

@@ -4,6 +4,7 @@
 // is the newest mark the player uploaded; with none uploaded, a mark of the pool that has a clear inside, dealt by the seed.
 import { insideShape } from './kernel/sample/fill.js';
 import { svgOutlines } from './rebuildDecompose.js';
+import { pictureShape } from './totemPicture.mjs';
 
 /** An outline must hold at least this share of the box round it, or it is a line and not a shape. */
 export const FILL_MIN_SHARE = 0.18;
@@ -138,6 +139,8 @@ export const COLUMN = Object.freeze({
 export function layoutShape(params, { uploaded = null, library = null, pool = null, seed = 0 }) {
   if (params.mode !== 'fill' && params.mode !== 'totem') return null;
   const own = params.mode === 'totem';
+  const picture = own ? pictureShape(params.fillShape) : null; // #3022: a mark's outline is an outline, a picture a net
+  if (picture) return picture;
   const picked = pickFillOutline({ chosen: params.fillShape, uploaded, library, pool: own ? null : pool, seed });
   return picked ?? (own ? COLUMN : null);
 }
