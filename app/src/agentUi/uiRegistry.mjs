@@ -68,7 +68,7 @@ import { FIELD_CYCLE_DETENTS } from '../engine/dishLifeField.mjs';
 import { STRATUM_ROTATIONS } from '../state/stratumRotation.js';
 import { RECIPE_OFFSET_CHANNELS } from '../state/recipes.js';
 import { FEEL_PRESETS } from '../data/feels.js';
-import { LIGHT_SLOTS } from '../data/light.js';
+import { LIGHT_SLOTS, LIGHT_EDGES } from '../data/light.js';
 import { WET_STOPS } from '../panels/build/blockStops.mjs';
 import { STAGE_MAPPINGS } from '../panels/pipeline/stageMapping.mjs';
 import { SET_MINUTES } from '../engine/seasons.mjs'; // teamLab TL7.2 (#2750)
@@ -2024,6 +2024,13 @@ export const UI_CONTROLS_3 = Object.freeze([
     channel: bus('LIGHT_SET', { pool: '$value' }),
     range: rng(0, 1, 0.01),
     reads: R('light.pool'),
+    source: 'panels/layout/SunControls.jsx',
+  }),
+  ctl('build.sun-edge', 'build', 'Edge', 'segmented', 'How the bevel is cut: soft, round, chamfer or ogee.', {
+    channel: bus('LIGHT_SET', { edge: '$value' }),
+    options: LIGHT_EDGES,
+    reads: R('light.edge'),
+    stress: 'probe',
     source: 'panels/layout/SunControls.jsx',
   }),
   ctl('build.sun-colour', 'build', 'Sun colour', 'segmented', 'The sun’s colour: white, ink, or a palette swatch.', {

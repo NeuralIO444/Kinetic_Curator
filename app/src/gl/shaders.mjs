@@ -14,6 +14,7 @@
  */
 
 import { injectCommon } from './effects/chunks.mjs';
+import { BEVEL_GLSL, BEVEL_REACH } from './bevelField.mjs'; // #2797
 import { filmFold } from './filmFold.mjs'; // #2794 FILM: the lean (FILM-off) stages
 import { PLATE_GLSL } from '../engine/plateBody.mjs';
 import { WASH_GLSL } from '../engine/washBody.mjs'; // #1549 — material:'wash'
@@ -393,7 +394,7 @@ uniform float u_pool;      // #594: 0 = today's sun. Ink in the shadow, paper on
 uniform vec3 u_poolInk;    // #2796: the shadow's ink and the highlight's paper: the palette's under FILM, else the
 uniform vec3 u_poolPaper;  // first POOL's fixed pair. Uploaded in the buffer's own light (linear under FILM).
 uniform vec2 u_hands;      // y = Open Hand. 0 returns the current sample.
-uniform float u_distHeat;  // #2010 P3: shared with the vertex stage — the heat scales melt and tear, never gates them
+${BEVEL_GLSL}uniform float u_distHeat;  // #2010 P3: shared with the vertex stage — the heat scales melt and tear, never gates them
 uniform float u_film;      // #2794: 1 = decode palette/atlas colour to linear light. 0 = pre-FILM, byte-identical
 in float v_seed;
 in vec2 v_world;
@@ -656,6 +657,8 @@ void main() {
       // values: mix(x, y, 0.0) is bit-identical to x, so the enamel path below
       // is untouched.
       vec2 st = mix(2.0, ${GLASS_BEVEL.tapTexels.toFixed(1)}, v_glass) * tx;
+      vec2 lean = vec2(0.0);
+      if (u_bevelMix.x > 0.0) {
       float aL = texture(u_atlas, clamp(suv - vec2(st.x, 0.0), lo, hi)).a;
       float aR = texture(u_atlas, clamp(suv + vec2(st.x, 0.0), lo, hi)).a;
       float aU = texture(u_atlas, clamp(suv - vec2(0.0, st.y), lo, hi)).a;
@@ -668,7 +671,13 @@ void main() {
       vec2 g = vec2(aL - aR, aU - aD);
       g = sign(g) * max(abs(g) - 2.0 / 255.0, 0.0);
       float k = u_sunMat.x * 6.0 * mix(1.0, ${GLASS_BEVEL.bevelScale.toFixed(2)}, v_glass);
-      vec3 n = normalize(vec3(g * k, 1.0));
+      lean = g * k * u_bevelMix.x;
+      }
+      // #2797: the other edges read the mark's distance field. BEVEL is their width; the glass variant is gentler.
+      if (u_bevelMix.x < 1.0) {
+        lean += bevelLean(suv, lo, hi, tx, ${BEVEL_REACH.toFixed(1)} * u_sunMat.x) * mix(1.0, ${GLASS_BEVEL.bevelScale.toFixed(2)}, v_glass);
+      }
+      vec3 n = normalize(vec3(lean, 1.0));
       n.xy *= v_rot.zw;                                               // mirror
       n.xy = vec2(n.x * v_rot.x - n.y * v_rot.y, n.x * v_rot.y + n.y * v_rot.x); // rotate
       vec3 L = normalize(vec3(u_sun.xy - v_world, u_sun.z));

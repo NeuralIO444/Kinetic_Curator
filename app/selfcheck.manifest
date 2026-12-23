@@ -1083,3 +1083,4 @@ node src/engine/calmFlight.selfcheck.mjs
 node src/engine/wideRoam.selfcheck.mjs
 node src/gl/stillTransitions.selfcheck.mjs
 node src/engine/phylloDrift.selfcheck.mjs
+node src/gl/bevelField.selfcheck.mjs

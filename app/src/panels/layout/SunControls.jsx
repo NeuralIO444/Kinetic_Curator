@@ -10,13 +10,21 @@
 // instead of value buttons popping the panel dock: the editor floats over
 // the canvas, so its controls live inside it.
 import { useStore } from '../../state/store.js';
-import { LIGHT_SLOTS, LIGHT_DEFAULT } from '../../data/light.js';
+import { LIGHT_SLOTS, LIGHT_EDGES, LIGHT_DEFAULT } from '../../data/light.js';
 import { helpText } from '../../data/helpCopy.js';
 import { TeaMatrix } from '../build/te/TeaMatrix.jsx';
 import { RangeRow } from '../../components/RangeRow.jsx';
 import { emit, Events } from '../../composition/eventBus.js';
 
 const SLOT_LABEL = (s) => (s === 'white' ? 'WHITE' : s === 'ink' ? 'INK' : `S${Number(s.slice(6)) + 1}`);
+
+// #2797: how the bevel is cut
+const EDGE_TILE = {
+  soft: ['SOFT', 'A narrow soft slope at the edge'],
+  round: ['ROUND', 'The edge rolls over; BEVEL is how far in'],
+  chamfer: ['CHAMFER', 'One flat cut along the edge; BEVEL is how wide'],
+  ogee: ['OGEE', 'An S-shaped edge, like a picture frame; BEVEL is how wide'],
+};
 
 export function SunControls() {
   const light = useStore((s) => s.light);
@@ -98,6 +106,12 @@ export function SunControls() {
             "Edges slope from each mark's own shape and catch the light — 0 is flat",
             (v) => `${Math.round(v * 100)}%`,
           )}
+          <TeaMatrix
+            ariaLabel="Edge"
+            value={light.edge ?? 'soft'}
+            onChange={(id) => emit(Events.LIGHT_SET, { edge: id })}
+            options={LIGHT_EDGES.map((id) => ({ id, label: EDGE_TILE[id][0], title: EDGE_TILE[id][1] }))}
+          />
           {row(
             'SPEC',
             'spec',

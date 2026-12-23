@@ -22,6 +22,12 @@ export const LIGHT_SLOTS = Object.freeze([
   'swatch7',
 ]);
 
+/**
+ * #2797: how a mark's edge is cut. SOFT is the slope read from its alpha; the others are cut from its distance to its
+ * own edge, as wide as BEVEL says: ROUND rolls over, CHAMFER is one flat cut, OGEE is an S.
+ */
+export const LIGHT_EDGES = Object.freeze(['soft', 'round', 'chamfer', 'ogee']);
+
 /** A fresh sun: upper-left, low enough to rake, warm white. */
 export const LIGHT_DEFAULT = Object.freeze({
   x: 220,
@@ -32,6 +38,7 @@ export const LIGHT_DEFAULT = Object.freeze({
   slot: 'white',
   bevel: 0.6,
   spec: 0.3, // #594 PR2: bevel 0 = the flat per-instance light of PR1
+  edge: 'soft', // #2797: a stored light leaves SOFT out
   pool: 0, // 0 is today's sun. Higher pools ink in the shadow and paper on the highlight.
 });
 
@@ -61,6 +68,7 @@ export function sanitizeLight(raw) {
   const out = {};
   for (const k of Object.keys(RANGES)) out[k] = clamp(raw[k], RANGES[k], LIGHT_DEFAULT[k]);
   out.slot = LIGHT_SLOTS.includes(raw.slot) ? raw.slot : 'white';
+  if (LIGHT_EDGES.includes(raw.edge) && raw.edge !== 'soft') out.edge = raw.edge; // absent = SOFT, a light as it was
   return out;
 }
 
@@ -91,6 +99,19 @@ function meltedColor(slot, was, palette) {
   return to.map((c, i) => from[i] + (c - from[i]) * was.mix);
 }
 
+/** The light's edges as shares, in LIGHT_EDGES order; `was` while one gives way to the next. SOFT alone carries nothing. */
+function edgesOf(edge = 'soft', was) {
+  const moving = Array.isArray(was?.from) && was.mix >= 0 && was.mix < 1;
+  if (!moving && edge === 'soft') return null;
+  const edges = LIGHT_EDGES.map((id) => {
+    const to = id === edge ? 1 : 0;
+    if (!moving) return to;
+    const from = was.from.reduce((sum, [e, share]) => sum + (e === id ? share : 0), 0);
+    return from + (to - from) * was.mix;
+  });
+  return { edges };
+}
+
 /**
  * The scene contract's form: numbers + a resolved colour, or null when off.
  * The contract omits its `light` key when this is null (hash stability).
@@ -109,6 +130,7 @@ export function contractLight(raw, palette, poolColors = null) {
     pool: l.pool,
     color: meltedColor(l.slot, raw.slotFrom, palette),
     ...(poolColors && l.pool > 0 ? poolColors : {}), // #2796: POOL's ink and paper from the palette, given while FILM is on
+    ...edgesOf(l.edge, raw.edgeFrom),
     ...(raw.rise < 1 ? { rise: clamp(raw.rise, [0, 1], 1) } : {}), // coming on or going out: the shadow's throw grows with it
   };
 }
