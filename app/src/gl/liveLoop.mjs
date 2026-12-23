@@ -99,7 +99,7 @@ import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
-import { createGrowHits, growFrame, GROW_LAW, HIT_BEATS } from './growLaw.mjs'; // GROW and WAVE
+import { waveNow, createGrowHits, growFrame, GROW_LAW, HIT_BEATS } from './growLaw.mjs'; // GROW and WAVE
 import { countFrame } from './countLaw.mjs'; // COUNT
 import { COUNT_LAW } from '../data/countMarks.mjs';
 import { calmKeeps, calmStep, coastStep, clearHitAndCoast, settleHit } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest
@@ -1774,7 +1774,8 @@ export function createLiveLoop(
         law: s.markLaw ?? LIVE_MARK_LAW,
         kinemeTime: markClock,
         grow: markGrow,
-        wave: markWave,
+        // LOIS's cut settles the few marks that stay, as it does FEEL
+        wave: waveNow(markWave, s.lockedParams?.markWave ? 0 : stageClear, s.markLaw ?? LIVE_MARK_LAW),
         hit: growSince === undefined ? null : growBeats - growSince,
         loop: clockRec.loop,
         whole: chosen && !clockRec.loop && takeFrame() === null,

@@ -13,6 +13,7 @@ import {
   GROW_LAW,
   GROW_PHRASE,
   GROW_ROWS,
+  waveNow,
   WAVE_BEATS,
   createGrowHits,
   HIT_BEATS,
@@ -354,6 +355,15 @@ ok('a redrawn mark sways sideways from its root, and a thick body still fills', 
   const late = (id, x, y) => at(growMap(art(id), GROW_MARKS[id]), x, y)[0];
   assert.ok(late('flora_vine_01_r', 12, 76) < late('flora_vine_01_r', 60, 40), 'from the root up');
   assert.ok(late('mrk_moon_01_r', 60, 12) < late('mrk_moon_01_r', 80, 74), 'a crescent goes round, tip to tip');
+});
+
+ok('LOIS’s cut settles the wave of the marks that stay, and a take from before it swings as it did', () => {
+  assert.equal(waveNow(1, 0, 5), 1);
+  assert.ok(Math.abs(waveNow(1.5, 1, 5) - 0.5) < 1e-9);
+  assert.equal(waveNow(1, 1.09, 5), waveNow(1, 1, 5), 'the swing past the end changes nothing');
+  assert.equal(waveNow(1, -0.07, 5), 1);
+  assert.equal(waveNow(1, 1, 4), 1);
+  assert.ok(src('./liveLoop.mjs').includes('waveNow(markWave, s.lockedParams?.markWave ? 0 : stageClear,'));
 });
 
 // ── the wiring ──────────────────────────────────────────────────────────────────────────────────────────────────────

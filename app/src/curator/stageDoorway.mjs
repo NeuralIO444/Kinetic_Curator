@@ -87,6 +87,7 @@ export function capRetarget(res, intensity) {
 
 /** Trim a stage move: a whole notch at the peak, less when the room is quieter. */
 export function capStage(c, from, to, intensity) {
+  if (c.say) return to; // a choice between named paces, not a size
   const way = wayTo(c, from, to);
   const cut = capMove(0, way, c.notch * 2, intensity);
   return cut === way ? to : onStep(alongWay(c, from, cut, 1), c.step);
@@ -203,7 +204,10 @@ export function moveTags(op) {
 /** What a move did, in the words the DIRECTORS panel shows. */
 export function moveWords(op) {
   if (!op) return '';
-  if (op.op === 'param') return `${stageControl(op.key)?.label ?? op.key} to ${op.value}`;
+  if (op.op === 'param') {
+    const c = stageControl(op.key);
+    return `${c?.label ?? op.key} ${c?.say ? c.say(op.value) : `to ${op.value}`}`;
+  }
   const name = (id) => String(id).split('.').pop();
   if (op.op === 'add') return `${name(op.target)} follows ${name(op.input)}`;
   if (op.op === 'remove') return `${name(op.target)} lets go of ${name(op.input)}`;
