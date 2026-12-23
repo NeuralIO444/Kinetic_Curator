@@ -295,7 +295,7 @@ ok('J wired at law 7: the resolver judges, "still" reaches the input; TASTE feat
   assert.ok(lr.includes('still: input.gardenStill'));
   assert.ok(lr.includes('judge: gardenJudged ? gardenJudged.layer(layer.id) : null,'));
   assert.ok(
-    src('../gl/liveLoop.mjs').includes('...gardenStillInput(motionBeatsOf(clockRec)),'),
+    src('../gl/liveLoop.mjs').includes('...gardenStillInput(choreoBeatsOf(clockRec)),'),
     'recorded with the input',
   );
   // a stilled phrase: the pools stand down, so the marks travel less from their placed spots than under law 6
