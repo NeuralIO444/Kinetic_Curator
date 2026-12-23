@@ -188,6 +188,7 @@ import {
 import { CALM_RATE, fliesCalm } from '../engine/calmFlight.mjs'; // #2925
 import { roamsWide } from '../engine/wideRoam.mjs'; // #2926
 import { SWARM_STEP_SEC, createSwarmClock, isSwarmClockSnapshot, swarmOnFixedStep } from '../engine/swarmClock.mjs'; // Beat clock BC5 (#2817)
+import { windRecord } from './frameClock.mjs'; // CHOREO (#3060): the wind's own count
 import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs'; // Beat clock BC2a (#2814): what the beat-reading movers count
 import { IDLE_GARDEN_LAW, LIVE_GARDEN_LAW, isGardenLawVersion, TRAILS_GARDEN_LAW } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
 import { createGardenJudge, JUDGE_GARDEN_LAW } from '../engine/gardenJudge.mjs'; // GARDEN GD7 (#2843)
@@ -1210,12 +1211,14 @@ export function createLiveResolver({
     const frameDrawLaw = isDrawLawVersion(input.drawLaw) ? input.drawLaw : drawLaw; // WEAVE DO1: a played take's own
     const frameGarden = isGardenLawVersion(input.garden) ? input.garden : garden; // GARDEN GD1: a played take's own
     // GARDEN GD1 (#2837) — the oscillators count the frame clock's motionBeats (clock law v1); no v1 record = no garden.
-    const stageBeats = frameGarden >= 1 ? motionBeatsOf(input.frameClock) : null;
+    // CHOREO (#3060): from law 13 the garden counts the wind's own beats, which no sound route hurries
+    const gardenClock = frameGarden >= IDLE_GARDEN_LAW ? windRecord(input.frameClock) : input.frameClock;
+    const stageBeats = frameGarden >= 1 ? motionBeatsOf(gardenClock) : null;
     // a pool's own cycle is many bars long: in a loop capture it goes round and comes back
-    const gardenBeats = stageBeats === null ? null : (input.frameClock.loop?.beats ?? stageBeats);
+    const gardenBeats = stageBeats === null ? null : (gardenClock.loop?.beats ?? stageBeats);
     const gardenSecPerBeat =
-      gardenBeats !== null && input.frameClock.bpm > 0 && input.frameClock.rateStep > 0
-        ? 60 / (input.frameClock.bpm * input.frameClock.rateStep)
+      gardenBeats !== null && gardenClock.bpm > 0 && gardenClock.rateStep > 0
+        ? 60 / (gardenClock.bpm * gardenClock.rateStep)
         : 0;
     let gardenStyleOf = null; // built once per resolve, when a layer first needs it
     const gardenJudged =
@@ -1242,9 +1245,7 @@ export function createLiveResolver({
     const gardenCoupled = gardenBeats !== null && frameGarden >= COUPLE_GARDEN_LAW;
     // GARDEN GD4 (#2840) — the QUEEN's taps this frame (garden law 4+): one per accent, one pool at a time in rotation
     const gardenTaps =
-      gardenBeats !== null && frameGarden >= TAP_GARDEN_LAW
-        ? gardenTapper.frame(input.frameClock, input.beatDrive)
-        : null;
+      gardenBeats !== null && frameGarden >= TAP_GARDEN_LAW ? gardenTapper.frame(gardenClock, input.beatDrive) : null;
     // WEAVE (#2903) — garden law 9+, on the bands (draw law 1): the strands cross in paint order, home by the phrase's end
     const weaving = gardenBeats !== null && frameGarden >= WEAVE_GARDEN_LAW && frameDrawLaw === 1;
     if (weaving) weave.frame({ t: gardenBeats, taps: gardenTaps, off: input.gardenShed?.weave === true });

@@ -14,7 +14,7 @@ import { replayInputs } from '../engine/kernel/replay/inputLog.js';
 import { checkPerformance } from './performanceFile.mjs';
 import { checkDrawLawStamp } from '../engine/drawBands.mjs'; // WEAVE DO1 (#2895): a take plays in its own draw order
 import { checkMotionLawStamp } from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733): a take plays under its own law
-import { checkClockLawStamp, motionBeatsOf } from '../engine/clockLaw.mjs';
+import { checkClockLawStamp, choreoBeatsOf } from '../engine/clockLaw.mjs';
 import { checkGardenStamp } from '../engine/garden.js'; // GARDEN GD1 (#2837): a take plays under its own garden law // Beat clock BC2c (#2814): a take plays on its own clocks
 import { checkColorModeStamp } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747): a take plays in its own colour mode
 import { sanitizeWorld } from '../data/world.js'; // #2104: a take's recorded world, stood back up in step 4
@@ -319,7 +319,7 @@ export function overlayScene(state) {
   out.coast = rec.coast ?? 1; // gl/stageBreath.mjs: the take slows where it slowed, whatever the room hears now
   out.gardenLaw = active.garden; // #3060: whether LIFE sways the whole picture or is the breeze's dial
   out.choreo = rec.choreo; // and what CHOREO was asked for on this frame, at the take's own beat
-  out.motionBeats = motionBeatsOf(rec.frameClock);
+  out.motionBeats = choreoBeatsOf(rec.frameClock);
   out.drawLaw = active.drawLaw; // WEAVE DO3 (#2897): the contract's FLOOR follows the take's draw law, absent stamp = 0
   out.clockLaw = active.clockLaw; // Beat clock BC2c (#2814): the loop's frame clock ticks the take's law, absent stamp = v0
   // BC4 (#2816): the loop's own tick runs at the tempo the take's clock had on this frame: no live tempo, glide or tap bends it

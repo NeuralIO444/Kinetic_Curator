@@ -388,7 +388,7 @@ ok('what is not in the sum gives way by the same rules: hits, pulses, and the ga
 ok('wired: hits, breath, squash, PULSE and the gaits take their size from it, live and in a played take', () => {
   const loop = read('gl/liveLoop.mjs');
   for (const line of [
-    'choreoGains(choreoNow.choreo, motionBeatsOf(stageRec))',
+    'choreoGains(choreoNow.choreo, choreoBeatsOf(stageRec))',
     'choreoGains(s.choreo, s.motionBeats)',
     'routes.breathAudio *= gains.beat;',
     '(routes.squash ?? 0) * gains.beat',
@@ -403,7 +403,7 @@ ok('wired: hits, breath, squash, PULSE and the gaits take their size from it, li
 ok('wired: the resolver calls the one door, the loop records the score, the agent hook carries the API', () => {
   const resolve = read('gl/liveResolve.mjs');
   assert.ok(resolve.includes('moveStage(gardenPlaced, gardenOpts)') && !/\bapplyGarden\(/.test(resolve));
-  assert.ok(read('gl/liveLoop.mjs').includes('choreoInput(motionBeatsOf(stageRec), clockRec.loop?.anchor, windLoud);'));
+  assert.ok(read('gl/liveLoop.mjs').includes('choreoInput(choreoBeatsOf(stageRec), clockRec.loop?.anchor, windLoud);'));
   assert.ok(read('agentUi/uiBridge.mjs').includes('choreo: choreoApi,'));
 });
 

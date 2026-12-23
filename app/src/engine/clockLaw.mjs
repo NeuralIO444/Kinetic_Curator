@@ -71,6 +71,14 @@ export function motionBeatsOf(rec) {
     ? rec.motionBeats
     : null;
 }
+/**
+ * The beats CHOREO counts (#3060): the wind, and the moves asked for. The same as motionBeats, except while a sound route
+ * drives the motion clock: louder is further, never faster, so that route does not reach the wind.
+ */
+export function choreoBeatsOf(rec) {
+  const beats = motionBeatsOf(rec);
+  return beats !== null && Number.isFinite(rec.wind?.motionBeats) ? rec.wind.motionBeats : beats;
+}
 export function motionSecOf(rec) {
   const mb = motionBeatsOf(rec);
   return mb === null ? null : mb * MOTION_SEC_PER_BEAT;

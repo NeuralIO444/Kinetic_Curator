@@ -113,7 +113,7 @@ import { createSwitchEase } from './switchEase.mjs';
 import { createLookDeal } from './lookDeal.mjs';
 import { createGlowWeight, comeOn } from './glowWeight.mjs';
 import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
-import { motionBeatsOf, MOTION_SEC_PER_BEAT } from '../engine/clockLaw.mjs';
+import { choreoBeatsOf, MOTION_SEC_PER_BEAT } from '../engine/clockLaw.mjs';
 import { createFrameClock, loopedLife, loopedPulse, loopedRecord, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
 import { standingCultureWorld } from '../engine/cultureWorld.mjs'; // Beat clock BC6 (#2818)
 import { feedCultureFrame } from '../engine/cultureClock.mjs'; // Beat clock BC6 (#2818)
@@ -1031,6 +1031,7 @@ export function createLiveLoop(
       loopTimeMs,
       bpm: s.beatBpm,
       kinemeRate: applyKinemeRateAudio(layoutParams.kinemeRate ?? 1, routes.kinemeRate),
+      windRate: applyKinemeRateAudio(layoutParams.kinemeRate ?? 1), // CHOREO (#3060): louder is further, never faster
       law: s.clockLaw, // Beat clock BC2c (#2814): a replayed take's law, laid over the view; live: undefined = the live law
       tempo: { by: s.beatBpmBy, tap: s.beatTap }, // Beat clock BC4 (#2816): who set the tempo, and the last tap
       coast,
@@ -1043,10 +1044,10 @@ export function createLiveLoop(
 
     // CHOREO (#3060): what was asked of it this frame, once, and how much of the beat and the breeze that leaves. A played
     // take has its own.
-    const choreoNow = choreoInput(motionBeatsOf(stageRec), clockRec.loop?.anchor, windLoud);
+    const choreoNow = choreoInput(choreoBeatsOf(stageRec), clockRec.loop?.anchor, windLoud);
     const gains =
       s.markLaw === undefined
-        ? choreoGains(choreoNow.choreo, motionBeatsOf(stageRec))
+        ? choreoGains(choreoNow.choreo, choreoBeatsOf(stageRec))
         : choreoGains(s.choreo, s.motionBeats);
     // #1477 — the metro's own breath: an empty table is not inert. With no audio and no set, the BEAT's pulse (the
     // dialed BPM) breathes the stage a little, exactly while the artist has no routes. Routing the beat anywhere, or
@@ -1652,7 +1653,7 @@ export function createLiveLoop(
       ...(s.colorMode === 'WASH' ? { stateWave: true } : {}), // teamLab TL5.3 (#2751, Matt's 1-line grant): state changes ride the wave
       ...seasonInput(s, loopTimeMs), // teamLab TL7.2 (#2750): the season's phase and leans; SET off adds no key
       ...choreoNow, // CHOREO (#3060): {} unless a level or a move was asked for; a loop holds its first frame's levels
-      ...gardenStillInput(motionBeatsOf(clockRec)), // GARDEN GD7 (#2843, G28): {} unless the room said "still"
+      ...gardenStillInput(choreoBeatsOf(clockRec)), // GARDEN GD7 (#2843, G28): {} unless the room said "still"
       // teamLab TL8.2 (#2756): the stillness leans and the moving hand's line; LIFECYCLE off adds no key
       ...stillnessInput(s, loopTimeMs, {
         hand: handPresent ? { x: handX, y: handY } : (viewRef.current?.attractor?.current ?? null),
