@@ -26,6 +26,8 @@ import { STAMP_KEYS } from '../data/layout-modes.js';
 import { VOICE_DECK } from '../data/voiceDeck.js';
 import { assetRecords } from '../data/assetStyle.js';
 import { ASSETS } from '../data/assets/index.js';
+import { kitsById, resolveKit } from '../data/kits.js';
+import { kitDescriptors } from './rollPool.mjs';
 import { mkRng } from '../engine/prng.js';
 import { isCreatureTileId } from '../engine/creatureTileId.js'; // #2544: a dealt creature's tile id shape
 import { isBeastTileId } from '../engine/beastTile.js'; // #2613: a dealt beast's tile id shape
@@ -77,8 +79,16 @@ const snap = () => {
   // pairing, exactly as before; anything else standing in the pool is a dealt tile, by id shape.
   const dealtTiles = pool.filter((id) => isCreatureTileId(id) || isConstructTileId(id) || isBeastTileId(id)); // #2613 — and the one dealt beast
   const assetPool = pool.filter((id) => !dealtTiles.includes(id));
+  // #1944: a look that names kits deals from them, and a kit may hold marks of other categories (BOTANICA has radial and
+  // linework ones). Its pairing is the kits; a look with none pairs by category.
+  const kitIds = (l) =>
+    new Set(kitsById(l.kits || []).flatMap((k) => resolveKit(k, kitDescriptors(records, { assets: ASSETS })).ids));
+  const pairs = (l) => {
+    const inKits = kitIds(l);
+    return (id) => inKits.has(id) || l.categories.includes(recById.get(id).category);
+  };
   assert.ok(
-    assetPool.every((id) => look.categories.includes(recById.get(id).category)),
+    assetPool.every(pairs(look)),
     `LOOK's pool is coherent with ${look.id}'s pairing (${assetPool.length} assets, ${dealtTiles.length} dealt tiles)`,
   );
 
@@ -105,10 +115,7 @@ const snap = () => {
       `VOICE+KILL moved an unnamed key: ${dVoice.filter((k) => !VOICE_OK(k) && !killKeys.has(k))}`,
     );
     const poolIds = Object.keys(S().enabledAssets).filter((k) => S().enabledAssets[k]);
-    assert.ok(
-      poolIds.every((id) => newLook.categories.includes(recById.get(id).category)),
-      `the redealt pool is coherent with ${newLook.id}'s pairing`,
-    );
+    assert.ok(poolIds.every(pairs(newLook)), `the redealt pool is coherent with ${newLook.id}'s pairing`);
   } else {
     assert.ok(dVoice.every(VOICE_OK), `VOICE moved structure: ${dVoice.filter((k) => !VOICE_OK(k))}`);
     if (!voice.accumulation)
