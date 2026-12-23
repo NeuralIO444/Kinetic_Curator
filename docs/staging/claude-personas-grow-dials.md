@@ -15,3 +15,6 @@ Asset library plan, step 6. No issue. Stacked on the COUNT branch.
 
 ## Choice for Matt
 - LOIS does not touch GROW or COUNT: a big moment during a cut still redraws the marks that stay, and the counter keeps the bar.
+
+## Checked
+- Every suite that touches these files. Filmed in the running app, which caught a missing import that the tests did not.

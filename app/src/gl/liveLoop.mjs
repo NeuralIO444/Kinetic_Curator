@@ -99,7 +99,7 @@ import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
-import { createGrowHits, growFrame, GROW_LAW, HIT_BEATS } from './growLaw.mjs'; // GROW and WAVE
+import { waveNow, createGrowHits, growFrame, GROW_LAW, HIT_BEATS } from './growLaw.mjs'; // GROW and WAVE
 import { countFrame } from './countLaw.mjs'; // COUNT
 import { COUNT_LAW } from '../data/countMarks.mjs';
 import { calmKeeps, calmStep, coastStep, clearHitAndCoast, settleHit } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest
