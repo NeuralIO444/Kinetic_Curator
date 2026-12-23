@@ -421,14 +421,15 @@ await ok('H3: the same room reads the same entries, its own shelf only, inside t
     }
 });
 
-await ok('H4: every tag is used by the three who are asked, and no tagged entry carries a real name', () => {
+await ok('H4: every tag is used, the three who are asked have entries, and no tagged entry carries a real name', () => {
   const tagged = SHELF.filter((c) => c.tags.length);
   for (const persona of ['davis', 'lois', 'queen']) assert.ok(tagged.some((c) => c.persona === persona), persona);
   const used = new Set(tagged.flatMap((c) => c.tags));
   assert.deepEqual(ARCHIVE_TAGS.filter((t) => !used.has(t)), [], 'every tag has an entry');
-  const names = PERSONAS.filter((p) => ['davis', 'lois', 'queen'].includes(p.id)).flatMap((p) => [p.identity.name, p.identity.name.split(' ')[0]]);
+  const names = PERSONAS.filter((p) => ['davis', 'lois', 'queen', 'escher'].includes(p.id)).flatMap((p) => [p.identity.name, p.identity.name.split(' ')[0]]);
+  names.push('Escher');
   names.push('Matt'); // the artist: the shared voice forbids addressing them by name
-  assert.deepEqual([...new Set(tagged.map((c) => c.persona))].sort(), ['davis', 'lois', 'queen'], 'a new shelf brings its own name to this list');
+  assert.deepEqual([...new Set(tagged.map((c) => c.persona))].sort(), ['davis', 'escher', 'lois', 'queen'], 'a new shelf brings its own name to this list');
   for (const c of tagged) for (const name of names) assert.ok(!`${c.cite} ${c.text}`.includes(name), `${c.id} says ${name}`);
 });
 

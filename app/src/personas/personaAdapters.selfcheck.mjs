@@ -220,7 +220,8 @@ ok('section: a bad section NEUTRALIZES (queen/chapters law) — the file and its
   }
 });
 ok('structure pins: the artifact\'s seats and kinds mirror the band\'s own structure', () => {
-  assert.deepEqual([...PERSONA_HEAD_IDS], Object.keys(BAND_SEATS).filter((id) => id !== 'queen'));
+  // 'escher' gets a head when he starts to answer (#3023); a new head id changes the taste file
+  assert.deepEqual([...PERSONA_HEAD_IDS], Object.keys(BAND_SEATS).filter((id) => id !== 'queen' && id !== 'escher'));
   assert.deepEqual([...PERSONA_HEAD_STRUCTURE.solo], [...BAND_SOLOISTS]);
   assert.deepEqual([...PERSONA_HEAD_STRUCTURE.trade], [...BAND_ANSWERERS]);
   assert.deepEqual([...PERSONA_HEAD_STRUCTURE.cut], ['governor']);

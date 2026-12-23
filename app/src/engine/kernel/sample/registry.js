@@ -837,6 +837,14 @@ registerSampler({
   fn: totem,
 });
 registerSampler({
+  // LIVING's homes are the same even scatter; engine/living.mjs stands each mark on its line once a frame.
+  id: 'living',
+  reads: ['i', 'w', 'h', 'seed', 'seedOffsets'],
+  writes: ['points'],
+  costTier: 0,
+  fn: totem,
+});
+registerSampler({
   // #2980 — tier 2: the shape's plan is built once per (shape, seed, plate, count) and cached; a lookup per index.
   id: 'fill',
   reads: ['i', 'count', 'w', 'h', 'seed', 'seedOffsets', 'fillShape'],
