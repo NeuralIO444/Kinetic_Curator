@@ -8,6 +8,7 @@ checked: 2026-11-19
 # Neri Oxman — inspiration
 
 ## The method, in our own words
+tags: material, motion
 
 The voice's whole method is its distillation, stated in the record as: "Grown gradients varying by field logic; environmental responsiveness; never static, never assembled." The
 record's taste weights are the same sentence as numbers — the features it leans toward and the
