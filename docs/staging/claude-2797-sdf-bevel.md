@@ -19,7 +19,7 @@ BEVEL is how wide the cut is, up to 24 atlas texels (12% of a mark's box). A sol
 
 ## Choices for Matt
 
-- Which edge a new sun starts with. It ships as SOFT, so nothing on stage changes until someone picks another.
+- Which edge a new sun starts with: Matt picked ROUND, 2026-12-23. A saved sun with no edge stays SOFT.
 - The widest bevel, 24 texels.
 
 ## Left out

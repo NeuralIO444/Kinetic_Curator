@@ -76,7 +76,7 @@ ok('every profile rises toward the face, and the face is exactly flat');
 
 // ---- B: the light
 {
-  const sun = (edge) => ({ ...LIGHT_DEFAULT, ...(edge ? { edge } : {}) });
+  const sun = (edge) => ({ ...LIGHT_DEFAULT, edge });
   for (const none of [undefined, 'soft', 'bevelled', 7]) assert.ok(!('edge' in sanitizeLight(sun(none))), `${none}`);
   assert.ok(!('edges' in contractLight(sun(), null)), 'SOFT carries nothing: an old light hashes as it did');
   assert.deepEqual(contractLight(sun('round'), null).edges, [0, 1, 0, 0]);

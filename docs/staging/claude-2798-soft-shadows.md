@@ -2,7 +2,7 @@
 
 Closes #2798. Built on #3045 (bevels) and #3043 (POOL colors), which merge first.
 
-With FILM on, marks throw soft shadows on what lies below their layer, and their color lands on the ground round them. New dial in BUILD, under the sun: **CAST**. Matt's ruling: on with FILM, gently, with a dial. So a new sun starts at 50%. A sun saved before this has none, and with FILM off nothing changes.
+With FILM on, marks throw soft shadows on what lies below their layer, and their color lands on the ground round them. New dial in BUILD, under the sun: **CAST**. Matt's ruling: on with FILM, gently, with a dial. So a new sun starts at 30% (Matt, 2026-12-23). A sun saved before this has none, and with FILM off nothing changes.
 
 - A shadow is crisp at the mark's foot and widens the further it falls. A low or far sun throws a long one, up to 110 scene units.
 - A red mark warms the paper beside it and tints its own shadow.
@@ -17,7 +17,7 @@ The issue proposed radiance cascades. They solve many lights at once; this stage
 
 ## Choices for Matt
 
-- The starting strength (50%), the size of the sun (how fast an edge softens, 0.4) and how high a mark stands (20 units).
+- The size of the sun (how fast an edge softens, 0.4) and how high a mark stands (20 units).
 
 ## Left out
 

@@ -13,9 +13,9 @@ import { DEFAULT_LAYOUT_PARAMS } from './layout-modes.js';
 // ── sanitize: fail-closed, clamped, fixed vocabulary ─────────────────────
 for (const off of [null, undefined, 0, 'sun', [], true]) assert.strictEqual(sanitizeLight(off), null, `${off} → off`);
 const d = sanitizeLight({});
-const { edge: SOFT, ...fresh } = LIGHT_DEFAULT; // #2797: SOFT is the edge a stored light leaves out
+const { edge: NEW_EDGE, ...fresh } = LIGHT_DEFAULT; // #2797: SOFT is the edge a stored light leaves out
 const stored = { ...fresh, shade: 0 }; // #2798: a light saved before the soft shadows has none; a new sun does
-assert.strictEqual(SOFT, 'soft');
+assert.strictEqual(NEW_EDGE, 'round', 'a new sun is ROUND (Matt, 2026-12-23)');
 assert.deepStrictEqual(d, stored, 'empty object → the default sun');
 const h = sanitizeLight({ x: 1e9, y: -1e9, height: 0, intensity: 7, ambient: -1, slot: 'rim' });
 assert.deepStrictEqual([h.x, h.y, h.height, h.intensity, h.ambient, h.slot], [1500, -500, 20, 1, 0, 'white']);

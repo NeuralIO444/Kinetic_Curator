@@ -1978,6 +1978,11 @@ export const UI_CONTROLS_3 = Object.freeze([
     range: rng(0, 1, 0.01),
     source: 'panels/layout/AppearanceSliders.jsx',
   }),
+  lpRow('interlock', 'FIT', 'interlock', 'Moves neighbouring marks until their edges meet, as far as they can reach.', {
+    stops: Object.freeze([0, 0.3, 0.65, 1]),
+    range: rng(0, 1, 0.01),
+    source: 'panels/layout/AppearanceSliders.jsx',
+  }),
   lpRow('feel', 'FEEL', 'feel', 'How much a moving construct winds up, stretches and overshoots on the bar.', {
     stops: Object.freeze([0, 0.5, 1, 2]),
     range: rng(0, 2, 0.01),

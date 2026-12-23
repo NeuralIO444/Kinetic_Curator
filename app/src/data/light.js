@@ -38,8 +38,8 @@ export const LIGHT_DEFAULT = Object.freeze({
   slot: 'white',
   bevel: 0.6,
   spec: 0.3, // #594 PR2: bevel 0 = the flat per-instance light of PR1
-  shade: 0.5, // #2798: soft shadows and bounce, with FILM. A light saved before it has none
-  edge: 'soft', // #2797: a stored light leaves SOFT out
+  shade: 0.3, // #2798: soft shadows and bounce, with FILM. A light saved before it has none
+  edge: 'round', // #2797, Matt 2026-12-23: a new sun is ROUND. A stored light with no edge is SOFT
   pool: 0, // 0 is today's sun. Higher pools ink in the shadow and paper on the highlight.
 });
 

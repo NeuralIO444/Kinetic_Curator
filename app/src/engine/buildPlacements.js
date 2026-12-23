@@ -19,6 +19,7 @@
 import { layoutShape } from './fillShape.mjs'; // #2980
 import { applyTotem, totemInk } from './totem.mjs'; // #3022
 import { applyLiving } from './living.mjs';
+import { applyFit, canFit, fitHome, holdFit, solveFit } from './interlock.mjs'; // #3023
 import { fillScale } from './kernel/sample/fill.js'; // #2980
 import { computeGeometrySoA, applyAttributes, geometrySignature } from './placement.js';
 import { makeHeroInfo, applyHeroes } from './kernel/field/attractors.js';
@@ -673,6 +674,39 @@ export function buildPlacements({
     stillMarks = new Uint8Array(soa.n);
     for (let k = 0; k < soa.n; k++) if (kineme.stillAssets.has(assetIds[k])) stillMarks[k] = 1;
   }
+  // #3023 — FIT: neighbours meet. Solved once for the layout as laid out, over the marks' own sizes and not the sound's, and a
+  // frame takes the dial's share. Never under a cast: the marks were dealt around the heroes' room.
+  let undoFit = null;
+  if (cache && !geoHit) cache.fit = null; // laid out again, maybe while the dial was at 0
+  if (layoutParams.interlock > 0 && !castRec && canFit(layoutParams.mode)) {
+    const fitSig = JSON.stringify([
+      [xBase, (Array.isArray(sc) ? sc : sc?.y) ?? xBase, scaleOverride ? 0 : xRange],
+      [layoutParams.rotate, layoutParams.heroes, layoutParams.poles, layoutParams.zTiers, canvasH, soa.n],
+      stillMarks ? stillMarks.join('') : 0, // which marks are held, not which assets: another pool binds them anew
+    ]);
+    let solved = cache?.fit && cache.fitSig === fitSig ? cache.fit : null;
+    if (!solved) {
+      const own = (k) => {
+        if (!scaleOverride) return 1;
+        const drawnAt = xRange[0] + (xRange[1] - xRange[0]) * soa.uScale[k];
+        return drawnAt > 0 ? (xBase[0] + (xBase[1] - xBase[0]) * soa.uScale[k]) / drawnAt : 1;
+      };
+      const sized = (from) => Float32Array.from(from.subarray(0, soa.n), (v, k) => v * own(k));
+      solved = solveFit({
+        x: soa.x,
+        y: soa.y,
+        scale: sized(soa.scale),
+        scaleY: sized(soa.scaleY),
+        rotation: soa.rotation,
+        n: soa.n,
+        h: canvasH,
+        pinned: stillMarks,
+      });
+      if (cache) Object.assign(cache, { fit: solved, fitSig });
+    }
+    undoFit = applyFit(soa, solved, layoutParams.interlock);
+  }
+  if (cache) cache.fitted = undoFit ? layoutParams.interlock : 0; // the resolver's later motion holds back by it too
   // #3022 — TOTEM's sheets drift and its shape shows through. First of all, so everything below meets a mark where it stands.
   // Under a cast the sheets hold, as PHYLLO does: the marks were dealt around the heroes' room.
   const totem =
@@ -810,7 +844,9 @@ export function buildPlacements({
         )
       : null;
   const undoRhythm = kineme ? applyRhythm(soa, kineme, stillMarks) : null;
+  const metAt = undoFit && kineme ? fitHome(soa) : null; // after RHYTHM: that is where a mark stands, not how it sways
   const undoKineme = kineme ? applyKinemeDrivers(soa, kineme, stillMarks) : null;
+  if (metAt) holdFit(soa, metAt, layoutParams.interlock); // #3023 — marks that have met sway less, or they would part again
   // #1183 tile-edge nudge — after the motion drivers, so the PRESENTED position feels the (possibly drifting)
   // tile it is over. Per frame, undone below like the drivers; nudge 0 or no ground never calls it.
   const undoNudge =
@@ -1549,6 +1585,7 @@ export function buildPlacements({
   if (undoPhyllo) undoPhyllo(); // #2931 — applied first, undone last
   if (living) living.undo();
   if (totem) totem.undo(); // #3022 — before even that
+  if (undoFit) undoFit(); // #3023 — the very first
   return { preset, items: mapped, safeCount };
 }
 
