@@ -132,11 +132,11 @@ export function AppearanceSliders({ layoutParams, lockedParams }) {
           },
         )}
         {btn(
-          'COUNT',
+          'NUMBERS',
           countWord(layoutParams.markCount ?? 1),
           'markCount',
           <SliderEditor
-            ariaLabel="Count"
+            ariaLabel="Numbers"
             value={layoutParams.markCount ?? 1}
             min={0}
             max={2}

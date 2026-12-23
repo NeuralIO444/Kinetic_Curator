@@ -1961,7 +1961,7 @@ export const UI_CONTROLS_3 = Object.freeze([
   }),
   lpRow(
     'markCount',
-    'COUNT',
+    'NUMBERS',
     'markCount',
     'How often the numbers and letters inside stamps step: off, every two bars, every bar, every beat.',
     {
