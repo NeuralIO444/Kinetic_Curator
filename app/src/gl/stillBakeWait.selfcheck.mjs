@@ -61,6 +61,8 @@
 //               reset), so no cross-load picture comparison is sound
 //               at tight tolerance; the race verdict below is therefore
 //               WITHIN each load.
+//               (v1-v4 were measured on random boots; the suite now opens
+//               ?boot=factory, so palette and field are the same every load.)
 //
 //               The race: a second shelf load with the SAME seed and
 //               palette but count 48 -> 120 (a pure rebake — the combo
