@@ -1,4 +1,4 @@
-// readPicture.js — an image file as TOTEM's shape (#3022). It is read here in the browser and goes nowhere: what comes out is
+// readPicture.js — an image file as TOTEM's shape (#3022). The file is read here in the browser and goes nowhere: what comes out is
 // the small net of engine/totemPicture.mjs.
 import { packPicture, pictureNet, pictureSize } from '../../engine/totemPicture.mjs';
 

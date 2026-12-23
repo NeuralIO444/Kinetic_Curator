@@ -1,7 +1,7 @@
 // FillShapeButton.jsx — SHAPE: which mark the FILL layout fills (#2980). Gated to its mode like DIVERGENCE and HEAD.
 // The player's own marks come first (Matt, 2026-12-22), then the marks switched on in the pool. NEWEST is the absent key:
 // the newest uploaded mark, or one the seed deals when nothing has been uploaded.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ASSETS } from '../../data/assets/index.js';
 import { mergePool } from '../../assets/overlay.js';
 import { fillChoices, outlineOf, outlinePaths } from '../../engine/fillShape.mjs';
@@ -43,10 +43,17 @@ function PictureNet({ value }) {
   );
 }
 
-/** TOTEM's image slot: a file is read here into a small net and is never kept or shown. */
+/** TOTEM's image slot. Only the newest file counts, and only while the picker is open: a large one may take seconds to open. */
 function LoadPicture() {
   const fileRef = useRef(null);
   const [said, setSaid] = useState(null);
+  const turn = useRef(0);
+  useEffect(
+    () => () => {
+      turn.current = -1;
+    },
+    [],
+  );
   return (
     <>
       <input
@@ -59,15 +66,24 @@ function LoadPicture() {
           const file = e.target.files?.[0];
           e.target.value = '';
           if (!file) return;
-          setSaid(null);
-          readPicture(file).then(choose, (err) => setSaid(err.message));
+          const mine = ++turn.current;
+          const ifStill = (then) => (v) => turn.current === mine && then(v);
+          setSaid('Reading your image');
+          readPicture(file).then(
+            ifStill((v) => {
+              setSaid(null);
+              choose(v);
+            }),
+            ifStill((err) => setSaid(err.message)),
+          );
         }}
       />
       <button type="button" className="chip-btn act" onClick={() => fileRef.current?.click()}>
         load an image
       </button>
       <div className="te-editor-hint" role="status">
-        {said ?? 'It is read here into a faint shape. The image itself is never kept or shown'}
+        {said ??
+          'A small grey copy is kept as the shape. It goes into saves and share links, so do not load anything private'}
       </div>
     </>
   );

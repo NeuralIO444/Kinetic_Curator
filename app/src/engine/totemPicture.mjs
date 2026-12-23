@@ -1,6 +1,8 @@
 // totemPicture.mjs — a picture as TOTEM's shape (#3022). Pure.
 //
-// Only a small net of how much each place counts is kept, four bits a place: never the picture, which cannot be drawn from it.
+// Only a small net of how much each place counts is kept, four bits a place. The file and its colours are not, but the net can be
+// drawn as a small grey picture that a face or large letters can be read from, and it goes wherever the layout goes: say so where
+// a picture is loaded.
 // It is the `fillShape` param itself, `px:<cols>x<rows>:<base64>`, so a take, an undo and a project carry it like a seed.
 import { TOTEM_PICTURE } from '../data/layout-modes.js';
 

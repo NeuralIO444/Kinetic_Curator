@@ -5,11 +5,11 @@ Issue: #3022, second part, stacked on #3050. The issue stays open for the built-
 ## What it does
 
 - **SHAPE ▸ LOAD AN IMAGE**, on TOTEM only. Any image the browser opens: a photo, a drawing, a logo, an SVG.
-- **The image is read in the browser and goes nowhere.** What is kept is a net of at most 56 by 56 places, 16 steps each, of how much each place counts. The image is never stored, sent or drawn.
+- **The file is read in the browser and goes nowhere.** What is kept is a net of at most 56 by 56 places, 16 steps each, of how much each place counts. That is a small grey copy of the figure, without its colours: a face or large letters can still be recognized in it. It is never drawn on stage, but it goes into takes, projects, favorites, share links and the TASTE export, and the panel says so.
 - **What counts.** A picture with see-through parts is where it is solid. Any other is where it differs from its own edge, darker or lighter, whichever there is more of. It fades towards its frame, so the frame never shows, and the net is cut to the figure so that it takes the stage.
 - **One flat tone** says so in the panel and changes nothing.
-- **It travels like a seed.** The net is the SHAPE setting itself, `px:<cols>x<rows>:<base64>`, 1,400 to 2,100 characters. A take, an undo, a favorite and a project carry it with nothing else to load. A share link made on TOTEM carries it too, so whoever opens the link sees the shape.
-- **The poster end is sharper**, for marks as well as images: past the middle of LITERAL the three sheets come together, marks get a little finer, and a mark on the shape's edge is smaller, so an eye or a gap stays open. Below the middle nothing changed.
+- **It travels like a seed.** The net is the SHAPE setting itself, `px:<cols>x<rows>:<base64>`, 1,400 to 2,100 characters. A take, an undo, a favorite and a project carry it with nothing else to load. A share link made on TOTEM carries it too, so whoever opens the link has the small copy.
+- **The poster end is sharper**, for marks as well as images: as LITERAL goes up the three sheets come together, marks get a little finer, and a mark on the shape's edge is smaller, so an eye or a gap stays open. It starts at 30% and is slight until the middle; the default 20% is unchanged.
 
 ## Where
 
@@ -20,7 +20,7 @@ Issue: #3022, second part, stacked on #3050. The issue stays open for the built-
 ## Choices for Matt
 
 - 56 places on the long side, 16 steps.
-- A loaded image goes before the newest upload until another shape or NEWEST is picked.
+- A loaded image goes before the newest upload until another shape or NEWEST is picked, or a new Look or a KINETIC deal arrives (an undo brings it back). Leaving by another tile and coming back keeps it.
 - At full LITERAL marks are 38% smaller (30% before), and up to 55% smaller again at an edge.
 
 ## Checks
