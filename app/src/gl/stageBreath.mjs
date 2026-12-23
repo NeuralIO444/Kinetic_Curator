@@ -22,7 +22,7 @@ const DEEPEST = 0.24; // however loud, however long it was held, the swing stays
 const EPS = 1e-5;
 
 /** A played take has the stage: the live session's own swing, coast and calm are over when it comes back. */
-export function restBreath(state) {
+export function clearHitAndCoast(state) {
   for (const k of ['hitTail', 'hitPeak', 'coastDepth', 'coastQuietMs', 'calm', 'dropMs']) if (state[k]) state[k] = 0;
 }
 

@@ -270,8 +270,11 @@ export function startTrio({
   };
   /** The move before finishes first, so the next one starts from the value he announced, not from half of it. */
   const finishGlide = () => {
-    if (glide && !isReplaying() && glide.stands() === glide.left) glide.step(1);
-    stopGlide();
+    try {
+      if (glide && !isReplaying() && glide.stands() === glide.left) glide.step(1);
+    } finally {
+      stopGlide();
+    }
   };
   /**
    * Ease one landed move in over a bar of the beat. move.step(t) writes the stage t (0..1) of the way and answers false

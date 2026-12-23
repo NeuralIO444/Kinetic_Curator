@@ -99,7 +99,7 @@ import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
-import { calmStep, coastStep, restBreath, settleHit } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest
+import { calmStep, coastStep, clearHitAndCoast, settleHit } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest
 import { bigMoveOn } from '../curator/stageDoorway.mjs';
 import { createLayerEase } from './layerEase.mjs';
 import { crossSeconds } from '../state/effectSwap.mjs';
@@ -990,7 +990,7 @@ export function createLiveLoop(
         metroBreath({ routes: s.audioRoutes, audioOn, metro: s.beatMetro, beatPulse: stillRun ? 0 : s.beatPulse }),
     );
     const { alphaBoost } = routes;
-    if (s.markLaw !== undefined) restBreath(ballisticsState);
+    if (s.markLaw !== undefined) clearHitAndCoast(ballisticsState);
     const scaleMul =
       s.markLaw === undefined ? settleHit(ballisticsState, routes.scaleMul, dtSec * 1000) : routes.scaleMul;
 

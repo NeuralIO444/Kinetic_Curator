@@ -1,7 +1,15 @@
 // stageBreath.selfcheck.mjs — a hit settles past its place, silence coasts, a big moment calms the rest (gl/stageBreath.mjs).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { calmStep, coastStep, settleHit, COAST_FLOOR, QUIET_AFTER_MS, COAST_MS } from './stageBreath.mjs';
+import {
+  calmStep,
+  clearHitAndCoast,
+  coastStep,
+  settleHit,
+  COAST_FLOOR,
+  QUIET_AFTER_MS,
+  COAST_MS,
+} from './stageBreath.mjs';
 import { LIVE_BALLISTICS, processBallistics, resetBallistics } from './audioBallistics.mjs';
 import { createFrameClock } from './frameClock.mjs';
 import { bigMoveOn, noteBigMove } from '../curator/stageDoorway.mjs';
@@ -185,6 +193,12 @@ ok('W1 a reset forgets it all, the loop records what it drew, and a take plays i
   const loop = src('./liveLoop.mjs');
   for (const bit of ['...(coast !== 1 ? { coast } : {})', '...(calm > 0 ? { calm } : {})', 's.coast ??', 's.calm ??'])
     assert.ok(loop.includes(bit), bit);
+  // while a take plays, only the hit, the coast and the calm are cleared: never the breath and followers it plays with
+  assert.ok(loop.includes('if (s.markLaw !== undefined) clearHitAndCoast(ballisticsState);'));
+  assert.ok(!/function clearHitAndCoast|const clearHitAndCoast/.test(loop), 'the loop must not hide the shared reset');
+  const played = { hitTail: 1, hitPeak: 1, coastDepth: 1, coastQuietMs: 9, calm: 1, dropMs: 1, bass: 0.4 };
+  clearHitAndCoast(played);
+  assert.deepEqual(played, { hitTail: 0, hitPeak: 0, coastDepth: 0, coastQuietMs: 0, calm: 0, dropMs: 0, bass: 0.4 });
   const back = src('./playback.mjs');
   assert.ok(back.includes('out.coast = rec.coast ?? 1;') && back.includes('out.calm = rec.calm ?? 0;'));
 });
