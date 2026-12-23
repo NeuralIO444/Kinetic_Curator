@@ -2632,7 +2632,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     return e.tex;
   }
   function sweepPatternTextures() {
-    livingGround.keepOnly(patternSeen);
+    livingGround.keepOnly(patternSeen, livingFor);
     for (const [id, e] of patternTex) {
       if (!patternSeen.has(id)) {
         gl.deleteTexture(e.tex);

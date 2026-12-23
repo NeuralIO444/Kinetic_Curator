@@ -180,12 +180,25 @@ if (!skipped) {
         stage(slow, 15);
         const turned = still(fast); // DRIFT moved just now: the still shows the stage, not a tissue that always had it
         const stageThen = still(slow);
+        stage(fast, 5);
+        stage(slow, 5); // DRIFT out and back: the stage has its own history now, and the still before knew nothing of it
+        const back = still(slow);
+        const none = createLiveRenderer(document.body.appendChild(document.createElement('canvas')));
+        none.setAtlas(new Uint8Array(4), 1, 1, []);
+        for (const [c, n] of [
+          [slow, 15],
+          [fast, 5],
+          [slow, 5],
+        ])
+          for (let i = 0; i < n; i++) none.renderFrame(pay(c), { dprScale: 1 });
+        const backAlone = none.renderFrameOffscreen(pay(slow));
         return {
           early: far(early, settled),
           shuffled: far(shuffled, grown),
           stageKept,
           other: far(settled, grown),
           turned: far(turned, stageThen),
+          back: far(back, backAlone),
         };
       },
       {
@@ -197,7 +210,7 @@ if (!skipped) {
       },
     );
     assert.ok(beside.other > 5, `two seeds are two pictures (${beside.other})`);
-    assert.deepEqual([beside.early, beside.shuffled, beside.stageKept, beside.turned], [0, 0, 0, 0]);
+    assert.deepEqual([beside.early, beside.shuffled, beside.stageKept, beside.turned, beside.back], [0, 0, 0, 0, 0]);
     ok('a still taken beside the running stage is grown in full, is what the stage shows, and leaves the stage alone');
   } finally {
     await closeGlDriver();

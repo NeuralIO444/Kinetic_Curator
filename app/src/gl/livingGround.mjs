@@ -279,7 +279,7 @@ export function createLivingGround(gl, { buildProgram, drawFullscreen, bindTex, 
       run: null,
       steps: 0,
       pull: 1, // the DRIFT it last grew with
-      even: true, // it never knew another
+      turns: 0, // how often DRIFT was changed on it
     };
   }
   const freeTissue = (s) => free(...s.state, s.map);
@@ -288,9 +288,11 @@ export function createLivingGround(gl, { buildProgram, drawFullscreen, bindTex, 
 
   /** Before a still grows: carry on from the still before it, or start from the stage's tissue. */
   function catchUp(tissue, stage, run, pull) {
+    const fromStage = onTheWay(stage, run);
     const near = run.steps - tissue.steps <= LIVING_RATE;
-    if (onTheWay(tissue, run) && tissue.pull === pull && (near || tissue.even)) return;
-    if (!onTheWay(stage, run)) {
+    if (onTheWay(tissue, run) && tissue.pull === pull)
+      if (fromStage ? stage.turns === tissue.turns : near || !tissue.turns) return;
+    if (!fromStage) {
       tissue.run = null;
       return;
     }
@@ -302,7 +304,7 @@ export function createLivingGround(gl, { buildProgram, drawFullscreen, bindTex, 
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fb);
       gl.blitFramebuffer(0, 0, from.w, from.h, 0, 0, to.w, to.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     }
-    Object.assign(tissue, { run: stage.run, steps: stage.steps, pull: stage.pull, even: stage.even });
+    Object.assign(tissue, { run: stage.run, steps: stage.steps, pull: stage.pull, turns: stage.turns });
   }
 
   /** Bring a tissue to its age. True when it had to begin again. */
@@ -313,10 +315,10 @@ export function createLivingGround(gl, { buildProgram, drawFullscreen, bindTex, 
       gl.uniform1f(u.u_aspect, aspect);
       gl.uniform1i(u.u_seed, smallSeed(run.seed));
       drawFullscreen(progs.seed.p);
-      Object.assign(tissue, { steps: 0, pull, even: true });
+      Object.assign(tissue, { steps: 0, pull, turns: 0 });
       fresh = true;
     }
-    if (tissue.pull !== pull) Object.assign(tissue, { pull, even: false });
+    if (tissue.pull !== pull) Object.assign(tissue, { pull, turns: tissue.turns + 1 });
     tissue.run = run;
     const flip = () => tissue.state.reverse();
     const end = Math.min(run.steps, tissue.steps + budget);
@@ -447,8 +449,9 @@ export function createLivingGround(gl, { buildProgram, drawFullscreen, bindTex, 
       drop(stills, id);
     },
     /** Once a render: let go of tracks that are gone, and of a still's tissues a while after the last still. */
-    keepOnly(ids) {
-      for (const id of [...tracks.keys(), ...stills.keys()]) if (!ids.has(id)) this.free(id);
+    keepOnly(ids, { still = false } = {}) {
+      if (!still) for (const id of [...tracks.keys()]) if (!ids.has(id)) drop(tracks, id);
+      for (const id of [...stills.keys()]) if (!ids.has(id)) drop(stills, id);
       for (const [id, track] of [...stills]) if (++track.idle > STILL_KEEP) drop(stills, id);
     },
     dispose() {
