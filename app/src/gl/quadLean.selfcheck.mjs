@@ -64,6 +64,7 @@ const bit = (f) => 1 << QUAD_FEATURES.indexOf(f);
       'if (v_plate > 0.5) {',
       'v_wash > 0.5',
       'v_stipple > 0.5',
+      'if (v_engP.x < -0.5) {',
       'if (v_engP.x > 1.5) {',
       'if (u_sun.w > 0.5) {',
       'u_film > 0.5',
@@ -97,7 +98,8 @@ const bit = (f) => 1 << QUAD_FEATURES.indexOf(f);
     assert.equal(quadFeatureMask(packed([{ plate: 2 }, { plate: 3 }]), null, null), bit('wash') | bit('stipple'));
     assert.equal(quadFeatureMask(packed([{ eng: 1 }]), null, null), 0, 'count 1 never engraves (v_engP.x > 1.5)');
     assert.equal(quadFeatureMask(packed([{ eng: 2 }]), null, null), bit('eng'));
-    assert.equal(quadFeatureMask(packed([{ eng: NaN }]), null, null), bit('eng'), 'NaN is doubt');
+    assert.equal(quadFeatureMask(packed([{ eng: NaN }]), null, null), bit('eng') | bit('grow'), 'NaN is doubt');
+    assert.equal(quadFeatureMask(packed([{ eng: -1 }]), null, null), bit('grow'), 'GROW and WAVE (v_engP.x < -0.5)');
     assert.equal(quadFeatureMask(packed([{ melt: 0.01 }]), null, null), bit('dist'));
     assert.equal(quadFeatureMask(packed([{ tear: 0.01 }]), null, null), bit('dist'));
     assert.equal(quadFeatureMask(packed([{ melt: NaN }]), null, null), bit('dist'));
@@ -515,6 +517,20 @@ if (!skipped) {
     ['sun on: bevel + specular', (c) => ({ ...c, light: { ...SUN, pool: 0 } })],
     ['sun on: bevel + pool', (c) => ({ ...c, light: { ...SUN, pool: 0.8 } })],
     ['engraving', (c) => (inA(c).forEach((it) => (it.engrave = ENG)), c)],
+    [
+      'GROW and WAVE',
+      (c) => (
+        inA(c).forEach((it) => Object.assign(it, { asset: 'flora_vine_01', grow: 0.6 })),
+        { ...c, grow: { grow: 1, wave: 1, turn: 0.3, beats: 0 } }
+      ),
+    ],
+    [
+      'GROW and WAVE, torn',
+      (c) => (
+        inA(c).forEach((it) => Object.assign(it, { asset: 'bio02', grow: 0.7, distort: [0, 0, 0.9, 0.61] })),
+        { ...c, grow: { grow: 1, wave: 1, turn: 0.3, beats: 0 } }
+      ),
+    ],
     ['melt', (c) => (inA(c).forEach((it) => (it.distort = [0, 0.8, 0, 0.37])), c)],
     ['tear', (c) => (inA(c).forEach((it) => (it.distort = [0, 0, 0.9, 0.61])), c)],
     ['Open Hand (hands.open > 0)', (c) => ({ ...c, hands: { crooked: 0, open: 0.7 } })],

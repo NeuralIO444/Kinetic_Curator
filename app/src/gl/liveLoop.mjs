@@ -99,6 +99,7 @@ import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
+import { createGrowHits, growFrame, GROW_LAW, HIT_BEATS } from './growLaw.mjs'; // GROW and WAVE
 import { calmKeeps, calmStep, coastStep, clearHitAndCoast, settleHit } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest
 import { bigMoveOn } from '../curator/stageDoorway.mjs';
 import { createLayerEase } from './layerEase.mjs';
@@ -107,7 +108,7 @@ import { createSwitchEase } from './switchEase.mjs';
 import { createLookDeal } from './lookDeal.mjs';
 import { createGlowWeight, comeOn } from './glowWeight.mjs';
 import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
-import { motionBeatsOf } from '../engine/clockLaw.mjs';
+import { motionBeatsOf, MOTION_SEC_PER_BEAT } from '../engine/clockLaw.mjs';
 import { createFrameClock, loopedLife, loopedPulse, loopedRecord, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
 import { standingCultureWorld } from '../engine/cultureWorld.mjs'; // Beat clock BC6 (#2818)
 import { feedCultureFrame } from '../engine/cultureClock.mjs'; // Beat clock BC6 (#2818)
@@ -288,6 +289,7 @@ export function createLiveLoop(
   const dialWeight = createDialWeight();
   const layerEase = createLayerEase();
   const switchEase = createSwitchEase(); // the light, and FILM
+  const growHits = createGrowHits(); // GROW: the beat of the last big moment
   const lookDeal = createLookDeal(); // a Look's marks are dealt once
   const glowWeight = createGlowWeight();
   /** The audio envelopes and the breath, back to rest: a new GPU session, or a test still (#2976). */
@@ -877,6 +879,17 @@ export function createLiveLoop(
       smoothedLayoutParams.feel = feelDial;
     }
 
+    // GROW and WAVE (gl/growLaw.mjs): the same, absent is 1.
+    const restDial = (k) => {
+      if (typeof rawParams[k] === 'number') return layoutParams[k];
+      const cur = s.motionSmoothing !== false ? (smoothedLayoutParams[k] ?? 1) : 1;
+      const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
+      const next = 1 + (cur - 1) * Math.exp(-14 * pace * dtSec);
+      return (smoothedLayoutParams[k] = Math.abs(next - 1) < 0.005 ? 1 : next);
+    };
+    const markGrow = restDial('markGrow');
+    const markWave = restDial('markWave');
+
     // CLEAR has no default: a document without it is at 0, and gets there with the same weight.
     if (riding && s.motionSmoothing !== false && typeof rawParams.clearing !== 'number') {
       const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
@@ -1384,9 +1397,16 @@ export function createLiveLoop(
       takeStarts: isRecordingPerformance() && performanceFrames() === 0, // #2959: a take casts its dish fresh
     });
     if (aside) resolveNextAside();
+    // GROW: beats since the last big moment, while its redraw lasts. Recorded: a take knows it wherever it is entered.
+    const growBeats = clockRec.kinemeTime / MOTION_SEC_PER_BEAT;
+    const growHit = s.markLaw === undefined && !stillRun && !chosen ? growHits.step(calm, growBeats) : null;
+    const liveSince =
+      growHit !== null && growBeats - growHit < HIT_BEATS ? Math.max(0, growBeats - growHit) : undefined;
+    const growSince = s.markLaw === undefined ? liveSince : s.growSince;
     let resolved = resolver.resolveLayers({
       sleight: 1, // #2868: the play timeline may re-time this take's glides (an older take lacks it and plays as recorded)
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
+      ...(growSince !== undefined ? { growSince } : {}),
       ...(calm > 0 ? { calm } : {}), // how far a big moment calms the layers not in hand; recorded
       ...(coast !== 1 ? { coast } : {}), // recorded, so a take slows where the stage did; absent = full speed
       ...(lookDeal.ids() ? { lookDeal: lookDeal.ids() } : {}), // a layer's number goes up when a Look is dealt to it
@@ -1743,6 +1763,18 @@ export function createLiveLoop(
     // amount, u_smear.z). 0 on the default table (routes.squash undefined)
     // → the contract is exactly as built, today's render bit-identical.
     const kinemeNow = clockRec.kinemeTime; // Beat clock BC1 (#2813): the frame clock's (v0: the anchored kinemeRate clock)
+    // GROW and WAVE: line marks draw themselves on the big moments and carry a slow wave. A still shows every mark whole.
+    let growNow = null;
+    if ((s.markLaw ?? LIVE_MARK_LAW) >= GROW_LAW && !stillRun && !lastResolvedInput()?.reducedMotion) {
+      growNow = growFrame({
+        kinemeTime: kinemeNow,
+        grow: markGrow,
+        wave: markWave,
+        hit: growSince === undefined ? null : growBeats - growSince,
+        loop: clockRec.loop,
+        whole: chosen && !clockRec.loop && takeFrame() === null,
+      });
+    }
     const contract = buildSceneContract({
       doc: {
         seed: s.seed,
@@ -1770,6 +1802,7 @@ export function createLiveLoop(
         // overrides (doc map) and the custom-asset records the contract
         // resolves regions/defaults from.
         regionKinemes: s.regionKinemes,
+        selfDraw: !!growNow, // these marks move whole now, unless the artist gave their pieces motions
         // #2612 — the contract reads the SAME pool the resolver placed from (stagePool: the overlay + the
         // stage-born tiles + banked constructs), so a stage-dealt creature's rig is found and its figure
         // expands. With the overlay alone the rig expansion never saw a stage birth, and every dealt creature
@@ -1820,6 +1853,7 @@ export function createLiveLoop(
     }
 
     contract.markLaw = s.markLaw ?? LIVE_MARK_LAW; // a played take names its own
+    if (growNow) contract.grow = growNow;
     contract.hands = { crooked: Number(layoutParams.crooked) || 0, open: Number(layoutParams.open) || 0 };
     if (crookedLate !== undefined) contract.hands.crookedLate = crookedLate;
     // #1482 P3 — spectrum marks: only while a dial is up and the governor has not made its first cut. Off leaves the key

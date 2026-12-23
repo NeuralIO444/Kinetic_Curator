@@ -474,7 +474,15 @@ export function dropAbsentStamps(standing, target) {
  * POLES never leaves its magnets standing under the next one. PHYLLO's preset goes the same way (#2931),
  * and so do CLEAR (gl/stageClearing.mjs) and FEEL (#2827): a new Look arrives with every mark, at its style's own feel.
  */
-export const POLES_KEYS = Object.freeze(['poles', 'phylloForm', 'fillShape', 'clearing', 'feel']);
+export const POLES_KEYS = Object.freeze([
+  'poles',
+  'phylloForm',
+  'fillShape',
+  'clearing',
+  'feel',
+  'markGrow',
+  'markWave',
+]);
 
 export const PARAM_SPEC = {
   count: { min: 10, max: 800, int: true },
@@ -543,6 +551,8 @@ export const PARAM_SPEC = {
   trails: { min: 0, max: 1 },
   crooked: { min: 0, max: 1 },
   clearing: { min: 0, max: 1 }, // CLEAR — how far the small marks fade; absent = every mark. LOIS's own cut is the store's stageClear
+  markGrow: { min: 0, max: 2 }, // GROW — line marks draw themselves (gl/growLaw.mjs); absent = 1
+  markWave: { min: 0, max: 2 }, // WAVE — the slow wave they carry; absent = 1
   feel: { min: 0, max: 2 }, // FEEL (#2827) — the 12 principles on the gaits; absent = 1 = the style's own (engine/feel.mjs)
   spectrumMap: { min: 0, max: 3, int: true },
   spectrumScale: { min: 0, max: 1 },
@@ -760,6 +770,8 @@ export const PARAM_STOPS = {
   crooked: { stops: [0, 0.25, 0.55, 1] },
   clearing: { stops: [0, 0.4, 0.7, 1] },
   feel: { stops: [0, 0.5, 1, 2] },
+  markGrow: { stops: [0, 0.5, 1, 2] },
+  markWave: { stops: [0, 0.5, 1, 2] },
   squash: { stops: [0, 0.3, 0.65, 1] },
   trails: { stops: [0, 0.25, 0.55, 1] },
   growthRate: { stops: [0, 3, 6, 12] },
@@ -821,7 +833,15 @@ export const RANGE_HARD = {
  * teamLab TL6.2 (#2753) — what an absent OBSTACLE / RADIUS means. A value at rest is dropped on normalize, so a project or a
  * recorded input with the dials at rest has the same shape as one that never had them.
  */
-export const PARAM_REST = Object.freeze({ obstacle: 0, obstacleRadius: 120, layoutLaw: 0, poles: 0, feel: 1 });
+export const PARAM_REST = Object.freeze({
+  obstacle: 0,
+  obstacleRadius: 120,
+  layoutLaw: 0,
+  poles: 0,
+  feel: 1,
+  markGrow: 1,
+  markWave: 1,
+});
 
 const RANGE_KEYS = Object.keys(RANGE_SPEC);
 const BOOL_KEYS = ['bleed', 'overlap', 'accumulation', 'glass', 'dish', 'ecology']; // #268: recolor removed; #1202: mirror is a 4-state enum now; #1409: dish is the per-Look cross-strata switch; #1416: ecology is the per-Look dish population mode

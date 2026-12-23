@@ -18,6 +18,7 @@ import { filmFold } from './filmFold.mjs'; // #2794 FILM: the lean (FILM-off) st
 import { PLATE_GLSL } from '../engine/plateBody.mjs';
 import { WASH_GLSL } from '../engine/washBody.mjs'; // #1549 — material:'wash'
 import { STIPPLE_GLSL } from '../engine/stippleBody.mjs'; // #1549 — material:'stipple'
+import { GROW_MAP_SIZE } from './growMap.mjs';
 import { ENGRAVE_GLSL } from '../engine/engraveBody.mjs'; // Phase 2 S4 — creature engraving finish
 import { GLASS_BEVEL } from './glassBevel.mjs';
 import { GLASS_CAUSTIC } from './glassCaustic.mjs';
@@ -381,6 +382,8 @@ export const QUAD_VS = injectCommon(QUAD_VS_SRC);
 const QUAD_FS_SRC = `#version 300 es
 precision highp float;
 uniform sampler2D u_atlas;
+uniform sampler2D u_growMap; // GROW: when each point of a mark is drawn (gl/growMap.mjs)
+uniform float u_growTurn;    // the wave's and the breath's place in their turn, 0..1
 uniform float u_liveTint;
 uniform vec4 u_sun;        // #594: shared with the vertex stage (w = on)
 uniform vec4 u_sunLight;   // #594: shared, rgb colour + intensity
@@ -414,6 +417,11 @@ ${PLATE_GLSL}
 ${WASH_GLSL}
 ${STIPPLE_GLSL}
 ${ENGRAVE_GLSL}
+// GROW (gl/growMap.mjs): a mark's map at a point of its 100-unit box, never a neighbour's
+vec2 growAt(vec2 p) {
+  vec2 inset = vec2(${(0.5 / GROW_MAP_SIZE).toFixed(8)});
+  return textureLod(u_growMap, v_engA.xy + clamp(p / 100.0, inset, 1.0 - inset) * v_engA.zw, 0.0).rg;
+}
 out vec4 o;
 void main() {
   // #2010 P3 — the distortion channel. The screen-space derivatives are taken FIRST, in uniform control flow (GLSL ES
@@ -425,6 +433,8 @@ void main() {
   vec2 gdx = dFdx(v_uv);
   vec2 gdy = dFdy(v_uv);
   vec2 suv = v_uv;
+  float growKeep = 1.0; // GROW: what is drawn of this fragment
+  float dkeep = 1.0; // what TEAR and MELT leave of this fragment
   vec4 t;   // premultiplied
   if (v_dist.y + v_dist.z > 0.0) {
     vec2 dspan = v_cell.zw - v_cell.xy;
@@ -432,13 +442,12 @@ void main() {
     float dseed = v_dist.w * 97.0;
     float dmelt = v_dist.y * u_distHeat;
     float dtear = v_dist.z * u_distHeat;
-    float keep = 1.0;
     if (v_dist.z > 0.0) {
       // TEAR: horizontal bands (12 across the quad — about six through a glyph) slide sideways by seeded amounts,
       // with a sliver of air cut between them.
       float band = floor(loc.y * 12.0);
       loc.x -= (kc_hash12(vec2(band, dseed)) * 2.0 - 1.0) * dtear * 0.045;
-      keep *= step(dtear * 0.14, fract(loc.y * 12.0));
+      dkeep *= step(dtear * 0.14, fract(loc.y * 12.0));
     }
     if (v_dist.y > 0.0) {
       // MELT: each column's ink is pulled down by its own seeded length, more toward the foot of the mark (the
@@ -449,11 +458,36 @@ void main() {
       loc.y -= dmelt * 0.3 * n * n * smoothstep(0.3, 0.85, loc.y);
     }
     // inside the cell or nothing: a mask, not a branch, so the sample below is taken by every fragment
-    keep *= step(0.0, loc.x) * step(loc.x, 1.0) * step(0.0, loc.y) * step(loc.y, 1.0);
+    dkeep *= step(0.0, loc.x) * step(loc.x, 1.0) * step(0.0, loc.y) * step(loc.y, 1.0);
     suv = v_cell.xy + clamp(loc, 0.0, 1.0) * dspan;
-    t = textureGrad(u_atlas, suv, gdx, gdy) * keep;
+    t = textureGrad(u_atlas, suv, gdx, gdy) * dkeep;
   } else {
     t = texture(u_atlas, v_uv);
+  }
+  // GROW and WAVE (gl/growLaw.mjs): a line mark draws itself along its own length and carries a slow wave. The engraving
+  // block holds its numbers (a line mark is never engraved), marked by a count of -1: engA = the cell of its map in
+  // u_growMap, engB = which piece of the mark this quad shows, engC = (wave height, wave length, phase, 0), engP = (-1, how
+  // much is drawn, breath, 1 = the wave grows from the root). The map (gl/growMap.mjs) holds when a point is drawn (0..1)
+  // and how far it is to the free end of its line.
+  if (v_engP.x < -0.5) {
+    vec2 gspan = v_cell.zw - v_cell.xy;
+    vec2 gau = (suv - v_cell.xy) / gspan * 199.5 - 49.75;
+    vec2 gp = v_engB.xy + (gau - 50.0) * v_engB.zw;   // the point in the mark's own 100-unit box
+    float greach = mix(1.0, growAt(gp).x, v_engP.w);
+    float goff = v_engC.x * greach * sin(6.28318530718 * (gp.x / v_engC.y + v_engC.z - u_growTurn));
+    gp.y += goff;
+    vec2 gloc = (gau + vec2(0.0, goff / v_engB.w) + 49.75) / 199.5;
+    float gkeep = dkeep * step(0.0, gloc.y) * step(gloc.y, 1.0);
+    suv = v_cell.xy + clamp(gloc, 0.0, 1.0) * gspan;
+    vec2 gm = growAt(gp);
+    // the pen: everything drawn before it shows, over a short soft edge; 1 shows all, 0 nothing
+    float gfront = v_engP.y * 1.03;
+    gkeep *= 1.0 - smoothstep(gfront - 0.03, gfront, gm.x);
+    // the breath: free ends draw back a little and return, each line in its own time
+    float gebb = v_engP.z * (0.5 - 0.5 * cos(6.28318530718 * (u_growTurn + v_engC.z + gm.x)));
+    gkeep *= smoothstep(gebb - 1.0, gebb, gm.y);
+    t = textureGrad(u_atlas, suv, gdx, gdy) * gkeep;
+    growKeep = gkeep;
   }
   // Open Hand. Amount 0 never enters. The seed picks the ink: stroke, hollow, double, crop.
   if (u_hands.y > 0.0) {
@@ -478,7 +512,7 @@ void main() {
       float dang = dstr * 6.28318530718;
       vec2 ddir = vec2(cos(dang), sin(dang));
       vec2 uv2 = clamp(v_cell.xy + (local + ddir * u_hands.y * 0.015) * span, v_cell.xy, v_cell.zw);
-      vec4 t2 = texture(u_atlas, uv2);
+      vec4 t2 = texture(u_atlas, uv2) * growKeep;
       t = mix(t, t2, u_hands.y * 0.35);
     } else {
       // crop: seeded window holds part of the mark back. Edge sits at
@@ -720,6 +754,7 @@ export const QUAD_FEATURES = Object.freeze([
   'eng',
   'sun',
   'texel',
+  'grow',
   'film',
 ]);
 export const QUAD_FEATURE_ALL = (1 << QUAD_FEATURES.length) - 1;
@@ -731,6 +766,7 @@ const QUAD_FEATURE_TESTS = Object.freeze({
   stipple: ['else if (v_stipple > 0.5) {', 'if (v_stipple > 0.5) {'], // stipple, live-tint path then baked path (a_plate == 3)
   eng: ['if (v_engP.x > 1.5) {'], // engraving (a_engP.x)
   sun: ['if (u_sun.w > 0.5) {'], // the sun (u_sun.w)
+  grow: ['if (v_engP.x < -0.5) {'], // GROW and WAVE (a_engP.x)
   texel: ['if (st.a > 1e-6) {'], // FILM's decode of a baked texel: never on the live tint path, never with FILM off
 });
 // #2794: FILM's token tests — [test, constant it reads with the bit clear, exact count in QUAD_FS].

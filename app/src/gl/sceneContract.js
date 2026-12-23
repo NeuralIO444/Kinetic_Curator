@@ -21,6 +21,7 @@
  * `version` values they don't understand.
  */
 
+import { isGrowMark } from '../data/growMarks.mjs'; // GROW
 import { sanitizeFxEffects, FX_EFFECT_KINDS } from '../fx/fxFilters.js';
 import { withGradientStops } from '../fx/gradientMap.mjs'; // #2443 — resolve the gradient map's per-Look stops into the chain
 import { withSlicer } from '../fx/slicer.mjs'; // #2466
@@ -197,6 +198,8 @@ function toInstance(item, layerId, itemBlend, deformShed = false) {
     seedOffset: Number(item.seedOffset) || 0,
     // a mark halfway through becoming another one lets go of its bend (gl/markSeed.mjs markWord); absent at rest
     ...(r3(item.loose || 0) > 0 ? { loose: r3(item.loose) } : {}),
+    // GROW: how much of a line mark is drawn while it arrives or leaves (engine/kernel/itemMorph.mjs); absent = all of it
+    ...(Number.isFinite(item.grow) && item.grow < 1 ? { grow: r3(Math.max(0, item.grow)) } : {}),
     // #1410 — petri dish B1 impact deform: [axisX, axisY, amount], the
     // world-space squash QUAD_VS applies (area-preserving). The key rides
     // only on a body that is actually dented or wobbling, and never when
@@ -1090,6 +1093,8 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
       for (const inst of instances) {
         if (seenAssets.has(inst.asset)) continue;
         seenAssets.add(inst.asset);
+        // GROW and WAVE (gl/growLaw.mjs) move this mark now: its built-in piece motions would cut it. The artist's own stay.
+        if (doc.selfDraw === true && isGrowMark(inst.asset) && !doc.regionKinemes?.[inst.asset]) continue;
         const record = overlayById ? overlayById.get(inst.asset) : undefined;
         const records = regionsForAsset(inst.asset, record);
         if (!records) continue;

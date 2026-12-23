@@ -85,6 +85,10 @@ import {
   stripFramesFor,
 } from '../data/cellKinemes.js'; // #1431 KINEME C
 import { LIVE_MARK_LAW, markSeed, markWord } from './markSeed.mjs';
+import { growWords, growCell, GROW_COLS, GROW_ROWS } from './growLaw.mjs'; // GROW and WAVE
+import { growMap, GROW_MAP_SIZE } from './growMap.mjs';
+import { GROW_MARKS } from '../data/growMarks.mjs';
+import { ASSETS } from '../data/assets/index.js';
 import { NOTE_PERIOD_LAW } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
 import { isStrokeOnlyInkAsset } from '../data/inkPaint.js'; // #2104 Q2: the paint-structure predicate — line work takes the ink
 import { kinemePhase, KINEME_KINDS, KINEME_TABLE_MAX } from '../data/kinemes.js'; // #1433 R2: per-region phase = the house seed hash of (asset id, region id); #2116: the scatter kind
@@ -349,6 +353,8 @@ export const RENDERER_PROGRAMS = [
       'u_specA',
       'u_specN',
       'u_film', // #2794 FILM decode gate (QUAD_FS)
+      'u_growMap', // GROW and WAVE (gl/growLaw.mjs)
+      'u_growTurn',
     ],
     cost: {
       tier: 0,
@@ -382,6 +388,8 @@ export const RENDERER_PROGRAMS = [
       'u_specA',
       'u_specN',
       'u_film', // #2794: the shared QUAD_FS declares it
+      'u_growMap', // GROW: the same
+      'u_growTurn',
     ],
     cost: {
       tier: 0,
@@ -424,6 +432,8 @@ export const RENDERER_PROGRAMS = [
       'u_pool',
       'u_hands',
       'u_film', // #2794: the shared QUAD_FS declares it
+      'u_growMap', // GROW: the same
+      'u_growTurn',
     ],
     cost: {
       tier: 0,
@@ -978,6 +988,7 @@ const effectiveInk = (it, frameInk) => (frameInk && isStrokeOnlyInkAsset(it.asse
  *   hands   u_hands.y > 0.0         ← hands.open
  *   plate / wash / stipple          ← some a_plate == 1 / 2 / 3 (QUAD_VS: v_plate = a_plate == 1.0, ...)
  *   eng     v_engP.x > 1.5          ← some a_engP.x not <= 1
+ *   grow    v_engP.x < -0.5         ← some a_engP.x < 0
  *   dist    v_dist.y + v_dist.z > 0 ← some a_dist.y or a_dist.z not <= 0
  *   film    u_film > 0.5            ← the frame's filmOn (#2794)
  *   texel   the baked path's decode ← filmOn, and not a live tint atlas (u_liveTint)
@@ -1003,6 +1014,7 @@ export function quadFeatureMask(data, sun, hands, film = false, liveTint = false
     else if (code === 2) m |= QBIT.wash;
     else if (code === 3) m |= QBIT.stipple;
     if (!(data[o + engCount] <= 1)) m |= QBIT.eng;
+    if (!(data[o + engCount] >= 0)) m |= QBIT.grow;
     if (!(data[o + melt] <= 0) || !(data[o + tear] <= 0)) m |= QBIT.dist;
   }
   return m;
@@ -1077,6 +1089,12 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
     // clock (every pre-#1431 caller) never consult the table, so their
     // packed output is byte-identical to before. Non-strip assets fall
     // through untouched.
+    // GROW and WAVE (gl/growLaw.mjs): a mark that draws itself holds its first cell and waves in the shader. That goes for
+    // the squiggle a world boils too: its first frame is half as long as the others, so the boil made it jump in length.
+    const own =
+      cellFrame && cellFrame.grow && !it.engrave
+        ? growWords(it, markSeed(it), cellFrame.grow, cellFrame.growCell(it.asset), it._cell?.geo)
+        : null;
     const stripK = cellFrame && stripFramesFor(it.asset) ? getCellKineme(ASSET_CELL_KINEME[it.asset]) : null;
     if (stripK) {
       // #2104 step 4 (§10 ruling 4) — the cell library's LINE-BOIL runs on the standing
@@ -1086,14 +1104,14 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
       // byte-identical to before.
       const idx =
         stripK.id === 'line-boil' && cellFrame.boilFps
-          ? cellFrame.shed
+          ? cellFrame.shed || own
             ? 0
             : boilStep(cellFrame.motionTime, cellFrame.boilFps) % stripK.cells
           : cellIndexAt(cellFrame.motionTime, {
               // BC3 (#2815): the contract says which table; a frame without the mark keeps the old periods
               period: cellPeriodForLaw(stripK, cellFrame.noteCells ? NOTE_PERIOD_LAW : 0),
               cells: stripK.cells,
-              shed: !!cellFrame.shed,
+              shed: !!cellFrame.shed || !!own,
             });
       const win = cellUvWindow(cell, idx, stripK.cells);
       u0 = win.u0;
@@ -1169,6 +1187,8 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
     const eg = it.engrave;
     if (Array.isArray(eg)) {
       for (let k = 0; k < 16; k++) buf[o + 29 + k] = eg[k] || 0;
+    } else if (own) {
+      for (let k = 0; k < 16; k++) buf[o + 29 + k] = own[k];
     }
     // #2010 P3: the shared distortion channel — [shear, melt, tear, seed] appended after the engraving block (the
     // same append pattern: every earlier offset unchanged). Absent (the common case) the four floats stay zero and
@@ -1699,6 +1719,43 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   // written flag is kept per program too (a variant that never saw the clearing upload must still clear its own).
   const quadLazyWritten = new WeakMap(); // program -> { brk }
   let squash = 0; // #594 PR3: the frame's squash-and-stretch amount (0 = stretch only)
+  // GROW and WAVE (gl/growLaw.mjs): the frame's block, and the marks' maps in one small texture, each made the first time
+  // its mark is drawn.
+  const GROW_UNIT = 7; // clear of the atlas, the spectrum, the field body and the kineme table
+  let grow = null;
+  let growTex = null;
+  const growMade = new Map(); // asset -> its cell, or null when its drawing holds no line
+  function growCellReady(asset) {
+    if (growMade.has(asset)) return growMade.get(asset);
+    const cell = growCell(asset);
+    const art = cell && ASSETS.find((a) => a.id === asset);
+    const map = art ? growMap(art.svg, GROW_MARKS[asset]) : null;
+    if (map) {
+      const N = GROW_MAP_SIZE;
+      gl.activeTexture(gl.TEXTURE0 + GROW_UNIT);
+      if (!growTex) {
+        growTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, growTex);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, GROW_COLS * N, GROW_ROWS * N);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, growTex);
+      const x = Math.round(cell[0] * GROW_COLS) * N;
+      const y = Math.round(cell[1] * GROW_ROWS) * N;
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, N, N, gl.RG, gl.FLOAT, map);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    growMade.set(asset, map ? cell : null);
+    return growMade.get(asset);
+  }
+  function growUniforms(p) {
+    gl.uniform1i(U(p, 'u_growMap'), bindTex(GROW_UNIT, growTex));
+    gl.uniform1f(U(p, 'u_growTurn'), grow ? grow.turn : 0);
+    gl.activeTexture(gl.TEXTURE0);
+  }
   let distortHeat = 1; // #2010 P3: the distortion channel's heat (1 = full; the tier-2 shed lowers it, never to 0)
   // #1482 P3: the frame's spectrum marks ({ map, scale, displace, colour, tex } or null = off, today's frame).
   let spec = null;
@@ -1925,6 +1982,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     const sc = sunColor();
     gl.uniform4f(U(p, 'u_sunLight'), sc[0], sc[1], sc[2], sun ? sun.intensity : 0);
     gl.uniform1f(U(p, 'u_film'), filmOn ? 1 : 0);
+    growUniforms(p);
     gl.uniform1f(U(p, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(p, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0);
     gl.uniform1f(U(p, 'u_pool'), sun ? sun.pool || 0 : 0);
@@ -2071,6 +2129,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     const sc = sunColor();
     gl.uniform4f(U(quadProg, 'u_sunLight'), sc[0], sc[1], sc[2], sun ? sun.intensity : 0);
     gl.uniform1f(U(quadProg, 'u_film'), filmOn ? 1 : 0);
+    growUniforms(quadProg);
     gl.uniform1f(U(quadProg, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(quadProg, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0); // #594 PR2
     gl.uniform1f(U(quadProg, 'u_pool'), sun ? sun.pool || 0 : 0);
@@ -2287,6 +2346,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     const sc = sunColor();
     gl.uniform4f(U(p, 'u_sunLight'), sc[0], sc[1], sc[2], sun ? sun.intensity : 0);
     gl.uniform1f(U(p, 'u_film'), filmOn ? 1 : 0);
+    growUniforms(p);
     gl.uniform1f(U(p, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(p, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0);
     gl.uniform1f(U(p, 'u_pool'), sun ? sun.pool || 0 : 0);
@@ -2362,6 +2422,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       regions: regionAnim,
       kinemes: kinemeTable,
       ...(ownSeeds ? { ownSeeds } : {}),
+      ...(grow ? { grow, growCell: growCellReady } : {}),
       // #2104 step 4 — the standing world's boil rides the frame clock only while a world
       // stands, so a world-less frame's cellFrame is exactly the pre-world shape.
       ...(worldBoilFps > 0 ? { boilFps: worldBoilFps } : {}),
@@ -2578,6 +2639,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     bridge.film = filmOn ? 1 : 0; // template/builtin FX read it as u_film
     hands = contract.hands || { crooked: 0, open: 0 };
     ownSeeds = (contract.markLaw ?? LIVE_MARK_LAW) !== 0;
+    grow = contract.grow || null; // GROW and WAVE: absent = every mark as it is drawn
     spec = contract.spectrum || null; // #1482 P3
     specUploaded = false;
     squash = contract.squash || 0; // #594 PR3
@@ -3024,6 +3086,9 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     bridge.dispose();
     for (const e of patternTex.values()) gl.deleteTexture(e.tex);
     patternTex.clear();
+    if (growTex) gl.deleteTexture(growTex);
+    growTex = null;
+    growMade.clear();
     if (finScratch)
       for (const t of finScratch) {
         gl.deleteTexture(t.tex);
