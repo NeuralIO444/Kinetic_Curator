@@ -37,12 +37,40 @@ export function evenOut(values) {
 /** How much of a mark's own place stays in the new one: a line with some life in it, not a string of beads. */
 const LOOSE = 0.16;
 
+/**
+ * The same for bearings, 0..1 round a circle: how far to turn each one so that they stand evenly. A bearing has no first
+ * and no last, so the turn is counted from their own middle, and a mark that crosses the seam moves nobody else.
+ */
+export function evenTurn(bearings) {
+  const bins = new Float64Array(BINS);
+  for (const b of bearings) {
+    const x = (((b % 1) + 1) % 1) * BINS;
+    const i = Math.floor(x) % BINS;
+    bins[i] += 1 - (x - Math.floor(x));
+    bins[(i + 1) % BINS] += x - Math.floor(x);
+  }
+  const all = bearings.length || 1;
+  const turn = new Float64Array(BINS); // at the start of each bin: the share of marks before it, less its own bearing
+  for (let i = 1; i < BINS; i++) turn[i] = turn[i - 1] + (bins[i - 1] + bins[i]) / 2 / all - 1 / BINS;
+  const mean = turn.reduce((a, v) => a + v, 0) / BINS;
+  return (b) => {
+    const x = (((b % 1) + 1) % 1) * BINS;
+    const i = Math.floor(x) % BINS;
+    return turn[i] + (turn[(i + 1) % BINS] - turn[i]) * (x - Math.floor(x)) - mean;
+  };
+}
+
+/** A few marks are not a crowd to be spaced out: with fewer than this they mostly keep the spacing they have. */
+const CROWD = 12;
+
 /** Every mark at its own bearing, on one ring. */
 function ring(marks, { unitPx }) {
-  const bearing = (m) => Math.atan2(m.y, m.x) / TAU + 0.5;
-  const even = evenOut(marks.map(bearing));
+  const bearing = (m) => Math.atan2(m.y, m.x) / TAU;
+  const even = evenTurn(marks.map(bearing));
+  const share = marks.length / (marks.length + CROWD);
   return (m) => {
-    const a = (even(bearing(m)) - 0.5) * TAU;
+    const b = bearing(m);
+    const a = (b + share * even(b)) * TAU;
     const out = 0.36 * unitPx * Math.min(1, Math.hypot(m.x, m.y) / (0.06 * unitPx)); // the very middle has no bearing: it stays
     return { x: out * Math.cos(a), y: out * Math.sin(a) };
   };
@@ -51,8 +79,10 @@ function ring(marks, { unitPx }) {
 function wave(marks, { W, unitPx }) {
   const along = (m) => m.x / W + 0.5;
   const even = evenOut(marks.map(along));
+  const share = marks.length / (marks.length + CROWD);
   return (m) => {
-    const u = even(along(m));
+    const at = clamp01(along(m));
+    const u = at + share * (even(at) - at);
     return { x: (u - 0.5) * 0.84 * W, y: 0.24 * unitPx * Math.sin(u * 1.5 * TAU) };
   };
 }

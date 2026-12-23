@@ -227,7 +227,8 @@ export function createChoreo() {
       let home = it;
       for (const l of carriers) {
         const { dx, dy } = l.place(it, i);
-        if (dx || dy) home = { ...home, x: home.x + dx * l.gain, y: home.y + dy * l.gain };
+        const k = Math.min(1, l.gain); // a level above 1 makes gestures bigger, never a trip longer than the way there
+        if (dx || dy) home = { ...home, x: home.x + dx * k, y: home.y + dy * k };
       }
       let sum = POSE_IDENTITY;
       for (const l of free) sum = addPose(sum, sharePose(whole(l.pose(it, i)), l.gain));

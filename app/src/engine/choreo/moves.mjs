@@ -125,7 +125,7 @@ const tripOf = (e) => (e < 0 ? e * TRIP_PAST : e > 1 ? 1 + (e - 1) * TRIP_PAST :
 export function movesPlace(t, list, items, { W, H, weightAt }) {
   const trips = list
     .map((m) => ({ m, place: moves.get(m.id)?.place }))
-    .filter((r) => r.place && movesPresence([r.m], t) !== 0);
+    .filter((r) => r.place);
   if (!trips.length) return null;
   const unitPx = Math.min(W, H);
   const from = (it) => ({ x: it.x - W / 2, y: it.y - H / 2 });

@@ -273,6 +273,22 @@ ok('a move into another layout: the whole stage goes there on an arc, stands, an
       before = now;
     }
     assert.ok(far > 0.2 * H, `${id}: a real trip (${far})`);
+    // finely: no step anywhere, for a heavy mark that waits either
+    before = many;
+    for (let t = 42; t < 44; t += 1 / 240) {
+      const now = at(many, t, list);
+      now.forEach((m, i) => assert.ok(Math.hypot(m.x - before[i].x, m.y - before[i].y) < 0.004 * H || t === 42, `${id} steps at ${t}`));
+      before = now;
+    }
+    // a level turned up makes no trip longer than the way there
+    const up = moveStage(many, frame(53, { choreo: { levels: { breeze: 0, all: 2, move: 2 }, moves: list } }));
+    up.forEach((m) => assert.ok(m.x > 0 && m.x < W && m.y > 0 && m.y < H, `${id}: ${m.x}, ${m.y}`));
+    // one mark drifting anywhere, over the seam of the bearings too, moves nobody far; few marks or many
+    for (const n of [3, 12, 60]) {
+      const some = (y) => [...many.slice(1, n), { ...many[0], key: 'drifts', x: W * 0.2, y }];
+      const [up2, down] = [H / 2 - 1, H / 2 + 1].map((y) => at(some(y), 53, list));
+      up2.forEach((m, i) => assert.ok(Math.hypot(m.x - down[i].x, m.y - down[i].y) < 12, `${id}, ${n} marks: ${i}`));
+    }
     // a mark that is itself moving takes its new place along, and nobody else's jumps
     const a = at(many, 53, list);
     const b = at(many.map((m, i) => (i === 7 ? { ...m, x: m.x + 1, y: m.y + 1 } : m)), 53, list);
