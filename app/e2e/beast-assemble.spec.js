@@ -31,8 +31,9 @@ async function openLab(page) {
       JSON.stringify({ v: 1, kept: {}, open: { shape: true, construct: true, creature: true, rig: true } }),
     ),
   );
+  await page.getByTestId('pool-starters').click(); // the pool opens on the player's own marks
   await page.getByPlaceholder(/filter/i).fill('org_petal_01');
-  await page.getByRole('button', { name: 'Inspect org_petal_01' }).click();
+  await page.getByRole('button', { name: 'Inspect org_petal_01', exact: true }).click();
   await page.getByRole('button', { name: 'wet lab' }).click();
   await expect(page.getByTestId('wet-lab')).toBeVisible();
   await page.getByTestId('rung-rig').click();

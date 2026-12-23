@@ -37,7 +37,7 @@ test('it opens on your marks, honestly counted; STARTERS brings the premade ones
   // a search on USER says how many starters match, and shows them
   await page.locator('.cat-chip', { hasText: /^USER/ }).click();
   await page.getByPlaceholder(/filter/i).fill('org_blob');
-  const more = page.getByRole('button', { name: /with starters/ });
+  const more = page.getByRole('button', { name: /more from the starters/ });
   await expect(more).toBeVisible();
   await more.click();
   await expect(page.locator('.tile-id').first()).toContainText('org_blob');

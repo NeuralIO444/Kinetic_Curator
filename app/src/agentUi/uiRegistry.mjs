@@ -784,7 +784,7 @@ export const UI_CONTROLS_2 = Object.freeze([
     'assets',
     'ALL ON',
     'button',
-    'Enables every asset (in the narrowed filter, the panel enables exactly the shown set).',
+    'Enables your own marks on USER (the starters when you have none), every asset on STARTERS, one category on its chip; in the narrowed filter, exactly the shown set.',
     {
       channel: bus('ASSETS_TOGGLE_ALL', true),
       reads: R('enabledAssets'),
@@ -798,7 +798,7 @@ export const UI_CONTROLS_2 = Object.freeze([
     'assets',
     'ALL OFF',
     'button',
-    'Disables every asset (in the narrowed filter, exactly the shown set).',
+    'Disables every asset on USER and STARTERS, one category on its chip; in the narrowed filter, exactly the shown set.',
     {
       channel: bus('ASSETS_TOGGLE_ALL', false),
       reads: R('enabledAssets'),

@@ -220,10 +220,10 @@ export function AssetPoolPanel() {
   const starterCount = recs.length - overlayCount;
   const starters = catFilter !== 'user'; // the premade marks are in the grid too
   const starterMatches = useMemo(
-    () => (starters || !narrowed ? 0 : filterRecords(recs, { ...filters, cat: 'all' }).length),
-    [recs, filters, starters, narrowed],
+    () => (starters || !narrowed ? 0 : filterRecords(recs, { ...filters, cat: 'all' }).length - visible.length),
+    [recs, filters, starters, narrowed, visible],
   );
-  const enabledCount = Object.values(enabled).filter(Boolean).length;
+  const enabledCount = recs.filter((r) => enabled[r.id]).length; // marks with a tile here, nothing hidden
   const effectiveWeight = (a) => weightOverrides[a.id] || a.weight || 'medium';
 
   const onDrop = (e) => {
@@ -471,7 +471,7 @@ export function AssetPoolPanel() {
             className="chip-btn act pool-more"
             onClick={() => emit(Events.ASSETS_CAT_FILTER, 'all')}
           >
-            show {starterMatches} with starters
+            show {starterMatches} more from the starters
           </button>
         )}
         <div className="asset-grid">

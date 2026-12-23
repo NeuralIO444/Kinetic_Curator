@@ -1291,7 +1291,7 @@
         "panel": "assets",
         "label": "ALL ON",
         "kind": "button",
-        "does": "Enables every asset (in the narrowed filter, the panel enables exactly the shown set).",
+        "does": "Enables your own marks on USER (the starters when you have none), every asset on STARTERS, one category on its chip; in the narrowed filter, exactly the shown set.",
         "stress": "probe",
         "channelKind": "bus",
         "reads": [
@@ -1305,7 +1305,7 @@
         "panel": "assets",
         "label": "ALL OFF",
         "kind": "button",
-        "does": "Disables every asset (in the narrowed filter, exactly the shown set).",
+        "does": "Disables every asset on USER and STARTERS, one category on its chip; in the narrowed filter, exactly the shown set.",
         "stress": "probe",
         "channelKind": "bus",
         "reads": [
@@ -12009,7 +12009,7 @@
       "id": "assets.all-on",
       "panel": "assets",
       "kind": "button",
-      "description": "Enables every asset (in the narrowed filter, the panel enables exactly the shown set).",
+      "description": "Enables your own marks on USER (the starters when you have none), every asset on STARTERS, one category on its chip; in the narrowed filter, exactly the shown set.",
       "source": "panels/AssetPoolPanel.jsx",
       "channel": {
         "kind": "bus",
@@ -12073,7 +12073,7 @@
       "id": "assets.all-off",
       "panel": "assets",
       "kind": "button",
-      "description": "Disables every asset (in the narrowed filter, exactly the shown set).",
+      "description": "Disables every asset on USER and STARTERS, one category on its chip; in the narrowed filter, exactly the shown set.",
       "source": "panels/AssetPoolPanel.jsx",
       "channel": {
         "kind": "bus",
