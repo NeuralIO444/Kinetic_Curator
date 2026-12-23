@@ -1,0 +1,7 @@
+{"kind":"kc-rebuild/1","of":"line_tally_01_r","iou":1,"pieces":[
+{"k":"bar","x1":24,"y1":20,"x2":22,"y2":80,"w":4,"cap":"round","ink":"ink"},
+{"k":"bar","x1":38,"y1":19,"x2":38.5,"y2":81,"w":4,"cap":"round","ink":"ink"},
+{"k":"bar","x1":53,"y1":20,"x2":52,"y2":80,"w":4,"cap":"round","ink":"ink"},
+{"k":"bar","x1":67,"y1":19,"x2":68,"y2":81,"w":4,"cap":"round","ink":"ink"},
+{"k":"bar","x1":11,"y1":71,"x2":82,"y2":29,"w":4,"cap":"round","ink":"accent"}
+]}

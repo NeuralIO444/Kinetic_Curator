@@ -97,22 +97,36 @@ function renderArgs(payload) {
  * Returns both as top-first RGBA: `shown` is the default framebuffer read bottom-first and put back top-first (what a
  * viewer sees), `readback` is live.readback(). They must be the same picture.
  */
+// #2799: the screen this page says it has. Set per probe (payload.p3), so the wide path runs on any machine.
+const probeScreen = { matches: false };
+window.matchMedia = () => probeScreen;
 window.__kcPresentProbe = async (payload) => {
+  probeScreen.matches = payload.p3 === true;
   const pc = document.createElement('canvas');
   document.body.appendChild(pc);
+  if (payload.p3Before) pc.getContext('webgl2').drawingBufferColorSpace = 'display-p3'; // a restored context
   const live = createLiveRenderer(pc);
   const a = renderArgs(payload);
   live.setAtlas(a.atlas.pixels, a.atlas.width, a.atlas.height, a.atlas.mipmaps);
   const target = live.renderFrame({ width: a.width, height: a.height, bg: a.bg, wet: a.wet, contract: a.contract, cells: a.cells }, { dprScale: 1 });
   const readback = live.readback(target, a.width, a.height);
+  if (payload.resolveOpts) live.setResolveOptions(payload.resolveOpts);
   live.present(target);
+  // #2799: FILM turned while this picture was on the glass. It is held at `melt` over the first frame of the other kind.
+  if (payload.melt !== undefined) {
+    live.holdPresented();
+    live.setHeld(payload.melt);
+    if (payload.p3Lost) probeScreen.matches = false; // as when a recording begins
+    const other = { ...a.contract, film: !a.contract.film };
+    live.present(live.renderFrame({ width: a.width, height: a.height, bg: a.bg, contract: other, cells: a.cells }, { dprScale: 1 }));
+  }
   const gl = live.getGL();
   const w = pc.width; const h = pc.height;
   const bottomFirst = new Uint8Array(w * h * 4);
   gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, bottomFirst);
   const shown = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) shown.set(bottomFirst.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
-  return { shownB64: u8ToB64(shown), readbackB64: u8ToB64(readback), width: w, height: h };
+  return { shownB64: u8ToB64(shown), readbackB64: u8ToB64(readback), width: w, height: h, space: gl.drawingBufferColorSpace };
 };
 
 /**

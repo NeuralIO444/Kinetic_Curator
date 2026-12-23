@@ -100,5 +100,9 @@ export const CANON_STACKS = Object.freeze({
   memphis: Object.freeze({ flat: 0.35, slow: 2 }),
   marks: Object.freeze({ flat: 0.3, slow: 2 }),
 });
+/** How far each style sways in the breeze (garden law 12), 0.8..1.2: its lean, and never its pace. Choices for Matt. */
+export const CANON_BREEZE = Object.freeze(
+  Object.fromEntries(CANON_STYLE_IDS.map((s) => [s, r4(0.8 + (0.4 * (LEAN[s].amp - 0.35)) / 0.45)])),
+);
 /** One style's behaviours ([] for an unknown style). */
 export const canonBehavesFor = (style) => CANON_BEHAVES[style] || [];

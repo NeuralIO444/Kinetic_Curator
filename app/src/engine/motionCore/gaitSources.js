@@ -36,6 +36,8 @@ for (const [style, kinds] of Object.entries(CANON_GAITS)) {
     registerMotionSource({
       id: gaitStageSourceId(style, kind),
       family: 'gait',
+      layer: 'breeze',
+      kind: 'free',
       timeBase: 'bars',
       costTier: GAIT_COST_TIER,
       anchorNodes: ANCHOR_NODES,

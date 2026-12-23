@@ -4,7 +4,7 @@
 //          the line reaches it)
 //   ebb    how far, in the mark's 100-unit box, the free ends breathe back between redraws
 //   wave   a slow wave across the mark: `amp` and `len` in the same units; `root` holds the start still and lets the far end
-//          swing
+//          swing; `side` swings it sideways, for a mark that stands or hangs
 //
 //   rock   the whole mark swings slowly to and fro around its middle, this many radians each way
 //   swell  the whole mark breathes around its middle by this share of its size
@@ -17,9 +17,16 @@
 //   bloom  shapes open from here outward, one after another around it: petals
 //   sweep  pieces come in from the left ('x'), from the top ('y') or from the middle ('r')
 //
+//   spread how far around a line its numbers reach, for a body thicker than a stroke (absent: 9 units)
+//   art    lines that stand in for a mark written in a font: where a pen would go to write it
+//
 //   law    the mark law it began under (gl/markSeed.mjs; absent: 3). An older take draws it as it did
 //
 // A mark that is not listed here is drawn exactly as before.
+import { REDRAWN_GROW } from './growRedrawn.mjs';
+
+const pen = (d) => `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="10"/>`;
+
 const FAMILIES = {
   // drawn lines
   line_zigzag_01: { ebb: 7, wave: { amp: 4, len: 84 } },
@@ -133,6 +140,26 @@ const FAMILIES = {
   scn12: { rows: 0.5, rock: 0.2 },
 };
 
+/** The symbols and the barcode: their strokes come in turn. */
+const STAMPS = {
+  stamp_glyph_01: {
+    rows: 0.45,
+    rock: 0.3,
+    art: pen('M50 36 L50 14 M50 36 L69 25 M50 36 L69 47 M50 36 L50 58 M50 36 L31 47 M50 36 L31 25'),
+  },
+  stamp_glyph_02: { rock: 0.12, art: pen('M57 50 A9 11 0 1 0 57 62 L57 48 L57 64 Q66 66 66 52 A17 22 0 1 0 60 76') },
+  stamp_glyph_03: { rows: 0.5, rock: 0.14, art: pen('M42 74 L48 24 M53 74 L59 24 M30 40 L68 40 M30 58 L68 58') },
+  stamp_glyph_04: {
+    rows: 0.6,
+    rock: 0.14,
+    art: pen('M43 36 A6 7 0 1 0 43.1 36 M34 58 L66 42 M58 56 A6 7 0 1 0 58.1 56'),
+  },
+  stamp_glyph_05: { rows: 0.6, rock: 0.3, art: pen('M50 30 L50 76 M27 52 L73 52') },
+  stamp_glyph_06: { rows: 0.6, rock: 0.3, art: pen('M34 36 L66 76 M66 36 L34 76') },
+  stamp_arrow_01: { rows: 0.8, rock: 0.12, art: pen('M30 57 L68 57 M56 44 L68 57 M56 70 L68 57') },
+  stamp_barcode_01: { sweep: 'x', rows: 0.25, wave: { amp: 5, len: 70 } },
+};
+
 export const GROW_MARKS = Object.freeze({
   line_squiggle_01: { ebb: 7, wave: { amp: 6, len: 62 } },
   line_squiggle_02: { ebb: 7, wave: { amp: 5, len: 76 } },
@@ -144,6 +171,8 @@ export const GROW_MARKS = Object.freeze({
   bio02: { wave: { amp: 3, len: 90, root: true } },
   bio03: {},
   ...Object.fromEntries(Object.entries(FAMILIES).map(([id, mark]) => [id, { ...mark, law: 4 }])),
+  ...Object.fromEntries(Object.entries(STAMPS).map(([id, mark]) => [id, { ...mark, law: 5 }])),
+  ...REDRAWN_GROW,
 });
 
 /** The assets, in a fixed order: a mark's place in the growth texture (gl/growMap.mjs). */

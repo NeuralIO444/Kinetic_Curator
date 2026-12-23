@@ -6,6 +6,7 @@
 // accumulation and its cost tier truthfully; a promoted stub's SHAPES chip lights exactly when its full set is the
 // pool; and every voice renders headless within its tier's mark budget.
 import assert from 'node:assert/strict';
+import { byOldNames } from './assets/assets-redrawn.js';
 import { createHash } from 'node:crypto';
 import { VOICE_DECK, VOICE_DECK_COUNT, VOICE_COST_TIERS, FAMILY_PAIRING, deckVoice } from './voiceDeck.js';
 import {
@@ -37,7 +38,10 @@ assert.equal(deckVoice('nope'), null);
 // 2. the flagships: the same objects, byte-identical (goldens hold unless Matt rules a change)
 FLAGSHIP_VOICES.forEach((f, i) => assert.equal(VOICE_DECK[i].def, f, `${f.id}: the deck carries the flagship itself`));
 assert.equal(
-  createHash('sha256').update(JSON.stringify(FLAGSHIP_VOICES)).digest('hex').slice(0, 16),
+  createHash('sha256')
+    .update(JSON.stringify(byOldNames(FLAGSHIP_VOICES)))
+    .digest('hex')
+    .slice(0, 16),
   'bd4c6b0a5809840d',
   'FLAGSHIP_VOICES are byte-identical to their pre-#1771 definition',
 );

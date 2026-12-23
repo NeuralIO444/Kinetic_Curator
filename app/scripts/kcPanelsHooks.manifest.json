@@ -1528,6 +1528,7 @@
               "app/src/agentUi/uiManifest.selfcheck.mjs",
               "app/src/agentUi/uiRegistry.mjs",
               "app/src/components/cultivatePress.selfcheck.mjs",
+              "app/src/engine/choreo/api.mjs",
               "app/src/gl/accumFreezeClear.selfcheck.mjs",
               "app/src/gl/bgWhiteScene.selfcheck.mjs",
               "app/src/gl/castRestartStability.selfcheck.mjs",

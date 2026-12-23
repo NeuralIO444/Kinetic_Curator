@@ -67,11 +67,11 @@ const EXPECTED_COUNTS = {
   engraving: { looks: 4, voices: 11, assets: 20 },
   bauhaus: { looks: 6, voices: 8, assets: 16 }, // + PIGMENT POOLS · #2771 RE-PIN: + NEO BRUTALISM — the overprint Look is a Bauhaus-group look (grid was already owned inside Techno and Swiss); voices/assets unchanged
   swiss: { looks: 5, voices: 11, assets: 25 }, // #2150 RE-PIN: 61 − 36 — the typ_* pack leaves the Swiss deck (poem-only now); the chapter CARD keeps its letters (Q6)
-  'op-art': { looks: 4, voices: 11, assets: 14 },
+  'op-art': { looks: 4, voices: 11, assets: 15 }, // + the crossed hatch (line_hatch_03)
   japan: { looks: 5, voices: 11, assets: 25 },
-  memphis: { looks: 4, voices: 14, assets: 25 },
+  memphis: { looks: 4, voices: 14, assets: 27 }, // + the open and the double spiral
   grunge: { looks: 5, voices: 8, assets: 36 }, // #2150 RE-PIN: 39 − 3 — the solo text stamps (stamp_letter_02, stamp_num_04, stamp_num_05) leave the Grunge deck
-  now: { looks: 90, voices: 91, assets: 265 }, // + 6 HYPE Looks · #2107 RE-PIN: + 12 looks and 19 voices (techno, pixel, organic) · #2008: Now sums the grown library (69+1 looks — the picker-only Riso field Look joins the sum; chapters still cannot deal it, chapterScopeDeck ∩ the scope decks) · #2150 RE-PIN: 312 − 47 — the whole glyph set leaves the Now deck · #2252 RE-PIN: + SLIT SCAN · #2771 RE-PIN: + NEO BRUTALISM
+  now: { looks: 90, voices: 91, assets: 268 }, // + those three · + 6 HYPE Looks · #2107 RE-PIN: + 12 looks and 19 voices (techno, pixel, organic) · #2008: Now sums the grown library (69+1 looks — the picker-only Riso field Look joins the sum; chapters still cannot deal it, chapterScopeDeck ∩ the scope decks) · #2150 RE-PIN: 312 − 47 — the whole glyph set leaves the Now deck · #2252 RE-PIN: + SLIT SCAN · #2771 RE-PIN: + NEO BRUTALISM
 };
 for (const c of CHAPTERS) {
   const d = chapterDeck(c);
@@ -92,10 +92,10 @@ for (const c of CHAPTERS) {
   const dealable = dealableAssetRecords();
   assert.equal(
     dealable.length,
-    265,
-    'the dealable library is 265 (313 in the library − the citizen − the #2150 glyph set; #1854 added 18)',
+    268,
+    'the dealable library is 268 (265 + the two spirals and the hatch that came with the redraws; 313 in the library − the citizen − the #2150 glyph set; #1854 added 18)',
   );
-  assert.equal(union.size, 265, 'the chapters together cover the dealable library');
+  assert.equal(union.size, 268, 'the chapters together cover the dealable library');
   for (const r of dealable) assert.ok(union.has(r.id), `${r.id}: covered by some chapter`);
   for (const id of NEVER_DEALT) assert.ok(!union.has(id), `${id}: never in a chapter deck`);
   assert.deepEqual(CHAPTER_UNDEALT, NEVER_DEALT, 'the registry exclusion is the roll pool exclusion');
@@ -120,7 +120,7 @@ assert.equal(chapterForStyle('techno'), null, 'techno has no movement chapter �
 //    Marks meets the floor on every axis after #1854 (its voice family authored in-slice under Matt's
 //    2026-10-31 ruling), so every chapter reports ok — the shortfall branch below stands ready for the
 //    next chapter that lands thin
-assert.deepEqual(CHAPTER_DECK_MINIMUM, { looks: 4, voices: 8, assets: 14 }, 'the deck floor');
+assert.deepEqual(CHAPTER_DECK_MINIMUM, { looks: 4, voices: 8, assets: 15 }, 'the deck floor');
 {
   const report = deckReport();
   const movements = report.filter((r) => r.id !== 'marks' && r.id !== 'now');
@@ -183,8 +183,8 @@ assert.deepEqual(
   assert.ok(!/liveLoop|liveResolve|particles/.test(src), 'the registry stands clear of the one-writer files');
   assert.equal(
     ASSETS.length,
-    777 + 208 + 66 + 104,
-    'the library is 1155 (#2385 RE-PIN: +104 HYBRID bitmap letters, poem-only like the worn letters, CHAPTER_UNDEALT keeps them out of every deck) (was 1051, #2108 RE-PIN: +66 house constructs, CHAPTER_UNDEALT keeps them out of every deck): the 985 were: the old 313 (no existing record edited) + #1982’s 163 poem-only kana stamps + #1998’s 126 curated kanji stamps + #2002’s 99 slice-3 stamps (43 Latin lowercase/punctuation + 52 serif + 4 ornaments) + #2005’s 52 plate stamps (Fraunces) + #2008’s 24 composed riso icons + #2010’s 208 worn letters (RAY GUN P1), which CHAPTER_UNDEALT keeps out of every deck',
+    777 + 208 + 66 + 104 + 47,
+    'the library is 1202 (+ 47 redraws) (was 1155, #2385 RE-PIN: +104 HYBRID bitmap letters, poem-only like the worn letters, CHAPTER_UNDEALT keeps them out of every deck) (was 1051, #2108 RE-PIN: +66 house constructs, CHAPTER_UNDEALT keeps them out of every deck): the 985 were: the old 313 (no existing record edited) + #1982’s 163 poem-only kana stamps + #1998’s 126 curated kanji stamps + #2002’s 99 slice-3 stamps (43 Latin lowercase/punctuation + 52 serif + 4 ornaments) + #2005’s 52 plate stamps (Fraunces) + #2008’s 24 composed riso icons + #2010’s 208 worn letters (RAY GUN P1), which CHAPTER_UNDEALT keeps out of every deck',
   );
 }
 

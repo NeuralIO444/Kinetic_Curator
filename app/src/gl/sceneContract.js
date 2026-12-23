@@ -22,6 +22,7 @@
  */
 
 import { isGrowMark } from '../data/growMarks.mjs'; // GROW
+import { isCountMark } from '../data/countMarks.mjs'; // COUNT
 import { sanitizeFxEffects, FX_EFFECT_KINDS } from '../fx/fxFilters.js';
 import { withGradientStops } from '../fx/gradientMap.mjs'; // #2443 — resolve the gradient map's per-Look stops into the chain
 import { withSlicer } from '../fx/slicer.mjs'; // #2466
@@ -1095,6 +1096,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         seenAssets.add(inst.asset);
         // GROW and WAVE (gl/growLaw.mjs) move this mark now: its built-in piece motions would cut it. The artist's own stay.
         if (doc.selfDraw > 0 && isGrowMark(inst.asset, doc.selfDraw) && !doc.regionKinemes?.[inst.asset]) continue;
+        if (doc.counting > 0 && isCountMark(inst.asset, doc.counting) && !doc.regionKinemes?.[inst.asset]) continue; // COUNT: same
         const record = overlayById ? overlayById.get(inst.asset) : undefined;
         const records = regionsForAsset(inst.asset, record);
         if (!records) continue;
@@ -1223,7 +1225,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
     ...(() => {
       if (!doc.light) return {};
       const pal = doc.palette || resolvePalette(doc.paletteId || 'praystation', doc.paletteOverrides || null);
-      const sun = contractLight(doc.light, pal, doc.film === true ? poolColors(pal) : null); // #2796
+      const sun = contractLight(doc.light, pal, doc.film === true ? poolColors(pal) : null, contactShadowShed(doc)); // #2796
       if (!sun) return {};
       // #2104 Q2 — the standing style's MATERIAL answers this sun, through light only
       // (ruled 2026-11-13): while a world stands, the contract sun is the response's

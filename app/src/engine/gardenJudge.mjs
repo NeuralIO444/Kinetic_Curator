@@ -18,7 +18,8 @@ import { dealFor, familyFor, speedHeadroom, stackShown, ROLE_AMP } from './garde
 import { stackDeal } from './gardenStack.mjs';
 import { FOLLOW_REACH } from './gardenFollow.mjs';
 import { cultureDampStep, cultureDampTarget } from './cultureGait.mjs'; // the gait M6 damp shape (G24)
-import { gardenDraw, stylePoolId, PHRASE_BEATS } from './garden.js';
+import { gardenDraw, stylePoolId, PHRASE_BEATS, BREEZE_GARDEN_LAW } from './garden.js';
+import { breezeTravel } from './gardenBreeze.mjs';
 import { gardenSeason } from './gardenSeasons.mjs';
 import { gardenAmpScale } from './gardenAmp.mjs';
 import { CANON_STYLE_IDS } from '../data/canon/styles.js';
@@ -79,6 +80,7 @@ export function scoreGardenMotion(marks) {
 
 /** One mark's peak travel in phrase `ph` under a pool shape, from the deal DAVIS dealt it. */
 export function travelOf(m, ph, shape, ctx) {
+  if ((ctx.stackLaw | 0) >= BREEZE_GARDEN_LAW) return breezeTravel(m.amp * shape.amp, TURN_WEIGHT);
   const poolId = stylePoolId(m.style);
   const deal = dealFor(ctx.seed, poolId, ph, m.rec);
   const a = m.amp * shape.amp * deal.amp;

@@ -5,7 +5,7 @@
 // left exactly as it was: the same object.
 //
 //   - MOVING is read off the garden's own pose, which is analytic in motion beats: the mark is re-posed a few times over
-//     the last beat (applyGarden, same options) and the fastest quarter-beat chord is its speed. The one-beat hold keeps
+//     the last beat (moveStage, same options) and the fastest quarter-beat chord is its speed. The one-beat hold keeps
 //     a sine from blinking out at every turnaround. No frame dt, no clock, no random: any frame rate, same answer.
 //   - TRAILS sit in the FLOOR band (WEAVE W4): each line carries `band: 'floor'`, and the renderer's line pass already
 //     draws a layer's lines under its marks. The TRAILS dial is separate and untouched; where both hold a line for one
@@ -15,8 +15,9 @@
 //   - SHED (G18, GD8): `bloom: false` and `trails: false` are the two rungs; `gardenShedReport` names what is off.
 //   - REPLAY: the trails only run under the garden law the wiring names (`law`, TRAILS_GARDEN_LAW). No law named, or a
 //     frame under an older one, is GD2 byte for byte. This file does not bump GARDEN_LAW_VERSION.
-import { applyGarden } from './gardenOscillate.mjs';
+import { moveStage } from './choreo/stage.mjs';
 import { createTrailStage } from './trailStage.mjs';
+import { BREEZE_GARDEN_LAW } from './garden.js';
 
 /** PROVISIONAL taste values (Choices for Matt). A mark is moving above ANY of these. */
 export const GARDEN_MOVING = Object.freeze({
@@ -24,6 +25,8 @@ export const GARDEN_MOVING = Object.freeze({
   degPerSec: 4, // turn
   scalePerSec: 0.02, // size change, as a share of the mark per second
 });
+/** In the breeze (garden law 12) every mark drifts, so only one the water or a gust carries off counts as moving. */
+export const BREEZE_MOVING = Object.freeze({ pxPerSec: 30, degPerSec: 16, scalePerSec: 0.02 });
 /** The speed window: `SAMPLES` chords of `STEP` beats back from now (one beat in all). */
 export const SPEED_STEP_BEATS = 0.25;
 export const SPEED_SAMPLES = 4;
@@ -44,15 +47,15 @@ export const gardenTrailsOn = (gardenLaw, law) => Number.isInteger(law) && law >
 /**
  * Each item's garden speed over the last beat: [{ px (px/s), deg (deg/s), scale (share/s) }], index-aligned with `placed`.
  * @param placed  the layer's items BEFORE the garden
- * @param moved   applyGarden(placed, o): the same frame, after it
- * @param o       applyGarden's options
+ * @param moved   moveStage(placed, o): the same frame, after it
+ * @param o       moveStage's options
  */
 export function gardenSpeeds(placed, moved, o) {
   const out = moved.map(() => ({ px: 0, deg: 0, scale: 0 }));
   const sec = SPEED_STEP_BEATS * (o.secPerBeat > 0 ? o.secPerBeat : 0.5);
   let later = moved;
   for (let k = 1; k <= SPEED_SAMPLES; k++) {
-    const earlier = applyGarden(placed, { ...o, t: o.t - k * SPEED_STEP_BEATS });
+    const earlier = moveStage(placed, { ...o, t: o.t - k * SPEED_STEP_BEATS });
     if (earlier !== later) {
       for (let i = 0; i < out.length; i++) {
         const a = earlier[i];
@@ -71,12 +74,8 @@ export function gardenSpeeds(placed, moved, o) {
 }
 
 /** The bloom weight of one speed: 0 at or under the threshold, 1 from twice it. */
-export function bloomWeight(speed) {
-  const over = Math.max(
-    speed.px / GARDEN_MOVING.pxPerSec,
-    speed.deg / GARDEN_MOVING.degPerSec,
-    speed.scale / GARDEN_MOVING.scalePerSec,
-  );
+export function bloomWeight(speed, moving = GARDEN_MOVING) {
+  const over = Math.max(speed.px / moving.pxPerSec, speed.deg / moving.degPerSec, speed.scale / moving.scalePerSec);
   return smooth(over - 1);
 }
 
@@ -84,19 +83,22 @@ export function bloomWeight(speed) {
  * Tag the moving marks of one layer: `gardenTrail: true` (translating) and `gardenBloom: 0..1`. Still marks keep their
  * object; with nothing to tag, or outside the law, `moved` itself comes back (GD2).
  * @param placed, moved  as gardenSpeeds
- * @param o  applyGarden's options plus { trailsLaw, bloom = true, trails = true }
+ * @param o  moveStage's options plus { trailsLaw, bloom = true, trails = true }
  */
 export function tagGardenMotion(placed, moved, o) {
   if (!o || !gardenTrailsOn(o.gardenLaw, o.trailsLaw) || moved === placed) return moved;
   const bloom = o.bloom !== false;
   const trails = o.trails !== false;
   if (!bloom && !trails) return moved;
+  const breezy = (o.gardenLaw | 0) >= BREEZE_GARDEN_LAW;
+  if (breezy && !o.couplings) return moved; // the wind alone never draws a line
+  const moving = breezy ? BREEZE_MOVING : GARDEN_MOVING;
   const speeds = gardenSpeeds(placed, moved, o);
   let tagged = false;
   const out = moved.map((it, i) => {
     if (it === placed[i]) return it; // not a pool member, or at rest
-    const w = bloom ? bloomWeight(speeds[i]) : 0;
-    const line = trails && speeds[i].px > GARDEN_MOVING.pxPerSec;
+    const w = bloom ? bloomWeight(speeds[i], moving) : 0;
+    const line = trails && speeds[i].px > moving.pxPerSec;
     if (!(w > 0) && !line) return it;
     tagged = true;
     return { ...it, ...(line ? { gardenTrail: true } : {}), ...(w > 0 ? { gardenBloom: w } : {}) };

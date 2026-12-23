@@ -35,6 +35,8 @@ texture is #2821.
   kineme periods snap to note values; `clockLaw` stamp. Answers question 1's two-clock finding.
 - **GARDEN** (epic #2846, `docs/design/garden-spec.md`): teamLab × Joshua Davis motion, `kc-behave/1` families
   (oscillate, follow, layout morph, weave), on by default.
+  Since garden law 12 (2026-12-23) the stage runs one gentle breeze in place of the oscillators, the follow and the
+  layout morph (`engine/gardenBreeze.mjs`); they replay for older takes.
 - **WEAVE** (epic #2903, `docs/design/weave-spec.md`): the draw-order bands (`engine/drawBands.mjs`, DO0 landed) and
   the live depth weave over `engine/kernel/depthKey.mjs` (WV0 landed).
 - **Motion Core is law for new movers** (#2822); existing movers migrate one per PR (#2825).
@@ -194,3 +196,16 @@ scene sit on different clocks.
 - Beast parts were not probed (question 2).
 - The origin of `rl.t` for PATTERN tracks was not traced.
 - Whether the per-asset kineme assignment has a performer-reachable UI row was not checked.
+
+## Layer and kind (CHOREO, 2026-12-23)
+
+Every registered source declares both (`engine/motionCore/index.js`, `MOTION_LAYERS`, `MOTION_KINDS`). All are `free`: none reads where another mover put the mark.
+
+| Sources | Layer |
+|---|---|
+| Kinemes, stacks, phrases; Canon gaits; BREATH and DRIFT; transports (flow and paths, measured from home); the garden's oscillators, the breeze and WEAVE | breeze |
+| PULSE | beat |
+| CHOREO's moves | move |
+| Rigs and the culture's feel | layout |
+
+The passes that will be `force` when they join, because each samples a field where the mark stands: ground nudge, rift, math pull, ferrofluid drift. Every other pass that still writes marks itself is in `engine/choreo/census.json`.

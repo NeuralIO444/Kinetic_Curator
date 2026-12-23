@@ -284,12 +284,33 @@ export function gardenMarkPose(t, o) {
 export const isTypeMark = (it) =>
   !!it && ((typeof it.key === 'string' && it.key.startsWith('field-')) || it.band === 'type');
 
+/** A mark's own amplitude: its cast role's, and half of that for type. */
+export const markAmp = (it) => (ROLE_AMP[castRoleOf(it)] ?? ROLE_AMP.ground) * (isTypeMark(it) ? TYPE_AMP : 1);
+
+/** Each style pool's leader: its cast lead, else its first mark by key. */
+export function poolLeaders(items, styleOf) {
+  const leaders = new Map();
+  items.forEach((it) => {
+    if (!it || !fin(it.x) || !fin(it.y)) return;
+    const style = typeof styleOf === 'function' ? styleOf(it) : null;
+    if (!CANON_STYLE_IDS.includes(style)) return;
+    const cur = leaders.get(style);
+    const better =
+      !cur ||
+      (it.castLead === true && cur.castLead !== true) ||
+      (it.castLead === cur.castLead && String(it.key ?? '') < String(cur.key ?? ''));
+    if (better) leaders.set(style, it);
+  });
+  return leaders;
+}
+
 /**
  * Apply the garden to a frame's items (the whole wearer: x, y, rotation, scale, alpha), or return the SAME array when
  * nothing moves (garden off, t ≤ 0, no item in a Canon style pool). Pure: copies only the items it moves.
  * @param items  the layer's placed items (before constructs expand into pieces: G25)
  * @param o      { t (motionBeats), seed, W, H, styleOf(item) → Canon style id | null, secPerBeat, law (motion-law table),
- *                 gardenLaw (1 = oscillators, GD1; 2 = + follow, GD2; 3 = + layout morphs, GD3; absent = 1),
+ *                 gardenLaw (1 = oscillators, GD1; 2 = + follow, GD2; 3 = + layout morphs, GD3; absent = 1).
+ *                 From law 12 the stage is CHOREO's (choreo/stage.mjs), and never comes here,
  *                 taps? (createGardenTapper().frame(): the QUEEN's taps; absent = none), layerKey?,
  *                 couplings? (GD5: gardenCouplingFrame's result: centre waves, lifecycle; absent / null = no couplings),
  *                 judge? (GD7: createGardenJudge().frame().layer(); absent / null = no judge) }
@@ -305,21 +326,8 @@ export function applyGarden(items, o) {
   const maxD = Math.hypot(cx, cy) || 1;
   const recFor = new Map();
   const gardenLaw = (o.gardenLaw | 0) >= 2 ? 2 : 1;
-  // GD2 (#2838): each style pool's leader (its cast lead, else its first mark by key) and the wander's phases
-  const leaders = new Map();
-  if (gardenLaw >= 2) {
-    items.forEach((it) => {
-      if (!it || !fin(it.x) || !fin(it.y)) return;
-      const style = typeof o.styleOf === 'function' ? o.styleOf(it) : null;
-      if (!CANON_STYLE_IDS.includes(style)) return;
-      const cur = leaders.get(style);
-      const better =
-        !cur ||
-        (it.castLead === true && cur.castLead !== true) ||
-        (it.castLead === cur.castLead && String(it.key ?? '') < String(cur.key ?? ''));
-      if (better) leaders.set(style, it);
-    });
-  }
+  // GD2 (#2838): each style pool's leader, and the wander's phases
+  const leaders = gardenLaw >= 2 ? poolLeaders(items, o.styleOf) : new Map();
   const followFor = new Map();
   // GD7 (#2843): the phrase shape per style pool; the judge asks for the marks only when a new phrase opens
   const shapeAt = o.judge
@@ -341,7 +349,7 @@ export function applyGarden(items, o) {
     const rec = recFor.get(style);
     return rec ? { style, rec } : null;
   };
-  const swellAt = tapSwell(items, o, oscillatorOf, Math.hypot(W, H));
+  const swellAt = tapSwell(items, o, oscillatorOf, Math.hypot(W, H), tapEnvelope);
   let moved = false;
   const out = items.map((it, i) => {
     const osc = oscillatorOf(it);
@@ -349,7 +357,7 @@ export function applyGarden(items, o) {
     const { style, rec } = osc;
     const spread01 =
       rec.spread && rec.spread.by === 'index' ? (i % 16) / 16 : Math.min(1, Math.hypot(it.x - cx, it.y - cy) / maxD);
-    const amp = (ROLE_AMP[castRoleOf(it)] ?? ROLE_AMP.ground) * (isTypeMark(it) ? TYPE_AMP : 1);
+    const amp = markAmp(it);
     let followOpts = null;
     if (gardenLaw >= 2) {
       if (!followFor.has(style)) {
@@ -411,7 +419,7 @@ export function applyGarden(items, o) {
 }
 
 /** The QUEEN's taps on one layer: (item, style) → the envelope at that mark, or null when no tap is ringing. */
-function tapSwell(items, o, oscillatorOf, diagonal) {
+export function tapSwell(items, o, oscillatorOf, diagonal, envelope) {
   const taps = o.taps;
   if (!taps || !taps.accents.length) return null;
   const leaders = new Map(); // style → its leader: the cast lead, else a supporting hero, else its first mark
@@ -431,7 +439,7 @@ function tapSwell(items, o, oscillatorOf, diagonal) {
     for (const { a, at } of ringing) {
       if (at.pool !== style) continue;
       const delay = (RIPPLE_BEATS * Math.hypot(it.x - at.x, it.y - at.y)) / diagonal;
-      env = Math.max(env, tapEnvelope(taps.now - a.beat - delay)); // two taps on one pool: the stronger, never a sum
+      env = Math.max(env, envelope(taps.now - a.beat - delay)); // two taps on one pool: the stronger, never a sum
     }
     return env;
   };
@@ -440,7 +448,7 @@ function tapSwell(items, o, oscillatorOf, diagonal) {
 const isRest = (p) => p.dx === 0 && p.dy === 0 && p.dRot === 0 && p.sx === 1 && p.sy === 1 && p.dAlpha === 0;
 
 /** The stage's marks as TASTE reads them (GD7): style pool, cast role, amplitude and the records its pool runs. */
-function judgeMarks(items, styleOf, leaders, gardenLaw) {
+export function judgeMarks(items, styleOf, leaders, gardenLaw) {
   const out = [];
   for (const it of items) {
     if (!it || !fin(it.x) || !fin(it.y)) continue;
@@ -453,7 +461,7 @@ function judgeMarks(items, styleOf, leaders, gardenLaw) {
     out.push({
       style,
       role,
-      amp: (ROLE_AMP[role] ?? ROLE_AMP.ground) * (isTypeMark(it) ? TYPE_AMP : 1),
+      amp: markAmp(it),
       rec,
       followRec: gardenLaw >= 2 ? recs.find((r) => r.family === 'follow') || null : null,
       lead: leaders.get(style) === it,
@@ -475,6 +483,8 @@ export const GARDEN_OSCILLATE_SOURCE_ID = 'garden:oscillate';
 registerMotionSource({
   id: GARDEN_OSCILLATE_SOURCE_ID,
   family: 'driver',
+  layer: 'breeze',
+  kind: 'free',
   timeBase: 'bars',
   costTier: 'engine/garden-oscillate',
   evaluate: (node, t, ctx = {}) =>

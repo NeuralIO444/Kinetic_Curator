@@ -287,14 +287,14 @@ ok('G live: law 1 moves the stage; law 0, an off frame and no v1 clock leave it 
     itemsOf(createLiveResolver({ garden: 0 }), v0),
     'no v1 clock: still',
   );
-  assert.throws(() => createLiveResolver({ garden: 12 }), /not a known GARDEN law/);
+  assert.throws(() => createLiveResolver({ garden: 13 }), /not a known GARDEN law/);
   const src = getMotionSource(GARDEN_OSCILLATE_SOURCE_ID);
   assert.ok(src && src.timeBase === 'bars' && src.family === 'driver', 'Motion Core is law: the source is registered');
 });
 
 ok('H wiring: before constructs expand; take, verify and playback carry the take\u2019s garden', () => {
   const lr = readFileSync(new URL('../gl/liveResolve.mjs', import.meta.url), 'utf8');
-  const at = lr.indexOf('const gardenPosed = applyGarden(gardenPlaced, gardenOpts);'); // GD6 (#2842) split the call to tag motion
+  const at = lr.indexOf('const gardenPosed = moveStage(gardenPlaced, gardenOpts);'); // GD6 (#2842) split the call to tag motion
   assert.ok(
     at > 0 && at < lr.indexOf('items = constructPieceItems(items, {'),
     'the garden moves the wearer first (G25)',

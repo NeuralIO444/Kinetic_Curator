@@ -1,5 +1,6 @@
 import { swapLedger } from '../effectSwap.mjs';
 import { ASSETS, ASSETS_CONSTRUCTS } from '../../data/assets/index.js';
+import { REDRAWN } from '../../data/assets/assets-redrawn.js';
 import { applyGaitAssign, restGaitIdFor } from '../../engine/gaitAssign.js'; // #2329: who wears which gait
 import { creatureGaitStyleOf } from '../../engine/creatureGait.mjs'; // #2475: creature and beast wearers' styles
 import { poolWithBirths } from '../../engine/kineticBirths.mjs'; // #2475: the stage-born creatures lock like the banked ones
@@ -1114,6 +1115,7 @@ export const createGlobalSlice = (set, get) => ({
       const own = sanitizeOverlay(state.customAssets);
       ASSETS.forEach((a) => {
         if (userOnly && enabled && own.length) return;
+        if (enabled && Object.hasOwn(REDRAWN, a.id)) return; // its redraw goes on instead
         if (userOnly || state.catFilter === 'all' || a.category === state.catFilter) next[a.id] = enabled;
       });
       own.forEach((a) => {

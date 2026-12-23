@@ -393,6 +393,8 @@ export const WEAVE_SOURCE_ID = 'garden:weave';
 registerMotionSource({
   id: WEAVE_SOURCE_ID,
   family: 'driver',
+  layer: 'breeze',
+  kind: 'free',
   timeBase: 'bars',
   costTier: 'engine/weave',
   evaluate: () => POSE_IDENTITY,

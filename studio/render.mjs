@@ -26,6 +26,7 @@ import { ASSETS_SERIF } from '../app/src/data/assets/assets-serif.js'; // #2002 
 import { ASSETS_ORNAMENTS } from '../app/src/data/assets/assets-ornaments.js'; // #2002 — the poem-only ornament stamps, same exclusion
 
 import { ASSETS_WEAR } from '../app/src/data/assets/assets-wear.js'; // #2010 P1 — the poem-only worn letters, same exclusion
+import { ASSETS_REDRAWN } from '../app/src/data/assets/assets-redrawn.js'; // placed only where a pool names them, as on the stage
 import { ASSETS_BITMAP } from '../app/src/data/assets/assets-bitmap.js'; // #2385 P5 — HYBRID's poem-only bitmap letters, same exclusion
 const KANA_IDS = new Set(
   [...ASSETS_KANA, ...ASSETS_KANJI, ...ASSETS_LATIN, ...ASSETS_SERIF, ...ASSETS_ORNAMENTS, ...ASSETS_WEAR, ...ASSETS_BITMAP].map((a) => a.id),
@@ -47,6 +48,8 @@ import { isMathLayer } from '../app/src/fx/mathFilters.js'; // #1010 / #2707
 import { recipeFeatures } from '../app/src/curator/recipeFeatures.js';
 import { createResolverDish, groundArgs } from '../app/src/gl/dishGround.mjs'; // #1183: the still leans on the ground exactly as the live frame does
 import { weatherArgs } from '../app/src/gl/dishWeather.mjs'; // #1183 weather: the still breathes the same air as the live frame
+
+const REDRAWN_IDS = new Set(ASSETS_REDRAWN.map((a) => a.id));
 
 export const CANVAS_W = 1000;
 export const CANVAS_H = 700;
@@ -243,7 +246,7 @@ export function resolveLayers(doc, { caps, ramp = null, motion = null, progress 
       // still's own, unchanged: the house-construct gate the live resolver applies is not added here, because it
       // would move the all-era golden (a document with no enable map places them in a still today).
       const activeAssets = pool
-        .filter((a) => a.id !== CREATURE_ASSET_ID && !KANA_IDS.has(a.id) && (!enabled || enabled[a.id]))
+        .filter((a) => a.id !== CREATURE_ASSET_ID && !KANA_IDS.has(a.id) && (enabled ? enabled[a.id] : !REDRAWN_IDS.has(a.id)))
         .map((a) => (weightOverrides[a.id] ? { ...a, weight: weightOverrides[a.id] } : a));
 
       const isSwarm = layoutParams.mode === 'swarm' || layoutParams.mode === 'hype';

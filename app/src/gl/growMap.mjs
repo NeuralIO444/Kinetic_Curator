@@ -139,9 +139,10 @@ export function growPieces(svg, { rows, order, flip, reach = TOUCH, bloom, sweep
 
 /** The map: Float32Array of GROW_MAP_SIZE² × 2, row by row from the top of the box. null when the markup holds no line. */
 export function growMap(svg, opts) {
-  const pieces = growPieces(svg, opts);
+  const pieces = growPieces(opts?.art ?? svg, opts);
   if (!pieces.length) return null;
   const total = Math.max(...pieces.map((p) => p.start + p.dur));
+  const spread = opts?.spread ?? SPREAD;
   const N = GROW_MAP_SIZE;
   const unit = 100 / N;
   const out = new Float32Array(N * N * 2);
@@ -173,9 +174,9 @@ export function growMap(svg, opts) {
       });
     } else {
       for (const [x, y, s, when] of p.pts)
-        box(x, y, SPREAD, SPREAD, (i, tx, ty) => {
+        box(x, y, spread, spread, (i, tx, ty) => {
           const d = Math.hypot(tx - x, ty - y);
-          if (d <= SPREAD) put(i, d, when, p.open ? p.len - s : GROW_FAR);
+          if (d <= spread) put(i, d, when, p.open ? p.len - s : GROW_FAR);
         });
     }
   }

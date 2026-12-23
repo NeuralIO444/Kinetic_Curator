@@ -167,6 +167,8 @@ export const STRING_CHANNEL_GROUPS = Object.freeze({
   poisson: 'spatial',
   // #1206 — a creature's parts scattered on a surface (hierarchy.js) are placement: the spatial stream.
   hierarchy: 'spatial',
+  // ARRANGE (engine/arrange.mjs, #3023) — which mark stands where: a new cast arranges anew, a new colour does not.
+  arrange: 'asset',
   // Phase 2 S1 — a creature's skeleton (engine/skeleton.js) is placement: its seeded bone jitter rides the
   // spatial stream, so re-rolling SPATIAL re-grows the frame and colour never does.
   skeleton: 'spatial',

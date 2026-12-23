@@ -43,6 +43,7 @@ import { ASSETS_RISO } from './assets/assets-riso.js';
 import { ASSETS_CONSTRUCTS } from './assets/index.js';
 import { ASSETS_LETTERS } from './assets/assets-letterforms.js'; // #2150: the caps/digits pack
 import { SOLO_TEXT_STAMP_IDS } from './assets/assets-stamp-radial.js'; // #2150: the bare <text> letter/number stamps
+import { RETIRED_IDS } from './assets/assets-redrawn.js'; // a redraw stands in for these
 import { PIXEL_LETTER_ANATOMY_IDS } from './assets/assets-pixel-glyphs.js'; // #2150 (Q4): the letter-anatomy emblems
 import { STYLES, FAMILIES, assetRecords } from './assetStyle.js';
 import { COMPOSITION_PRESETS, PRESET_GROUPS } from './presets.js';
@@ -79,11 +80,12 @@ export const CHAPTER_UNDEALT = Object.freeze([
   // #2150: the glyphs join the same class.
   ...ASSETS_LETTERS.map((a) => a.id),
   ...SOLO_TEXT_STAMP_IDS,
+  ...RETIRED_IDS,
   ...PIXEL_LETTER_ANATOMY_IDS,
 ]);
 
 /** The deck floor, per axis — the smallest movement chapter the library already deals (see header). */
-export const CHAPTER_DECK_MINIMUM = Object.freeze({ looks: 4, voices: 8, assets: 14 });
+export const CHAPTER_DECK_MINIMUM = Object.freeze({ looks: 4, voices: 8, assets: 15 });
 
 // The spine, in order (D1). `prev`/`next` are attached from this order below — the order IS the neighbours.
 // #2044 — a movement chapter names the ONE Canon style it stands on (`style`) and takes its pointer lists from
@@ -101,14 +103,14 @@ const SPINE = [
     name: 'Marks',
     style: 'marks',
     ...canonChapterAxes('marks'),
-    card: { paletteId: 'ochre-wall', marks: ['mrk_hand_01', 'mrk_ring_01', 'mrk_beast_01'] },
+    card: { paletteId: 'ochre-wall', marks: ['mrk_hand_01_r', 'mrk_ring_01', 'mrk_beast_01_r'] },
   },
   {
     id: 'engraving',
     name: 'Engraving',
     style: 'engraved',
     ...canonChapterAxes('engraved'),
-    card: { paletteId: 'persona-haeckel', marks: ['hae_radiolarian_01', 'hae_diatom_01', 'hae_medusa_01'] },
+    card: { paletteId: 'persona-haeckel', marks: ['hae_radiolarian_01_r', 'hae_diatom_01_r', 'hae_medusa_01_r'] },
   },
   {
     id: 'bauhaus',
@@ -130,7 +132,7 @@ const SPINE = [
     name: 'Op Art',
     style: 'op',
     ...canonChapterAxes('op'),
-    card: { paletteId: 'hydra', marks: ['dot_field_01', 'dot_cluster_01', 'line_hatch_01'] },
+    card: { paletteId: 'hydra', marks: ['dot_field_01', 'dot_cluster_01', 'line_hatch_01_r'] },
   },
   {
     id: 'japan',
@@ -144,7 +146,7 @@ const SPINE = [
     name: 'Memphis',
     style: 'memphis',
     ...canonChapterAxes('memphis'),
-    card: { paletteId: 'neon-brood', marks: ['geo_star4_01', 'geo_star5_01', 'geo_chev_01'] },
+    card: { paletteId: 'neon-brood', marks: ['geo_star4_01', 'geo_star5_01_r', 'geo_chev_01'] },
   },
   {
     id: 'grunge',

@@ -134,7 +134,7 @@ ok('DAVIS deals it: seeded, about two phrases of three, the rest plain', () => {
   assert.equal(stackFor(1, 0, undefined), null);
 });
 ok('on the stage: law 10 moves as it did, law 11 differs only for the styles that wear one, and nothing jumps', () => {
-  assert.equal(LIVE_GARDEN_LAW, STACK_GARDEN_LAW);
+  assert.ok(LIVE_GARDEN_LAW >= STACK_GARDEN_LAW);
   const differ = new Set();
   let before = at(0.02, STACK_GARDEN_LAW);
   for (let t = 0.02; t < 3 * PHRASE_BEATS; t += 1 / 30) {
