@@ -216,7 +216,7 @@ if (browser) {
       });
       return (await renderViaGL(contract, { width: 400, height: 280, bg: '#e8e4dc' })).pixels;
     };
-    const sun = { ...LIGHT_DEFAULT, bevel: 1 };
+    const sun = { ...LIGHT_DEFAULT, bevel: 1, edge: undefined };
     const [soft, asked, round, chamfer] = [
       sun,
       { ...sun, edge: 'soft' },
