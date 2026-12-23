@@ -5,8 +5,8 @@
 // times on its way. Those dials now go to the new Look on the first frame, and every mark glides once from where it is
 // to its place there (engine/kernel/itemMorph.mjs, the same glide a new mode or seed takes). All the others still blend.
 //
-// The number this hands out rides the resolver's input (`lookDeal`): it goes up when the marks are to glide. A take without
-// it is played as it was recorded.
+// Each layer has a number in the resolver's input (`lookDeal`): it goes up when that layer's marks are to glide. A take
+// without it is played as it was recorded.
 import { isLiveSwarmMode } from '../data/layout-modes.js';
 
 /** The dials the deal reads. */
@@ -56,6 +56,9 @@ const RESHUFFLES = Object.freeze([
   'mirror',
   'lsysDepth',
   'trailCount',
+  'layoutLaw',
+  'attractorCount',
+  'streamlineTraces',
 ]);
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -68,27 +71,39 @@ export function dealtLook(mix) {
   return RESHUFFLES.some((k) => !same(from[k], to[k])) ? to : null;
 }
 
-/** One per loop. step(mix, params) → { id, deal }: `deal` holds the dials to draw as they are, or null. No clock. */
+/**
+ * One per loop. step(mix, params, layerId) → the dials to draw as they are on the layer in hand, or null. ids() → the
+ * numbers by layer, for the resolver's input, or null while none was dealt; a new object each time one goes up. No clock.
+ */
 export function createLookDeal() {
-  let id = 0;
-  let last = null; // the Look being dealt
+  let ids = null;
+  let last = null; // the Look being dealt, and the layer it is on
+  let on = null;
+  const glide = (layer) => {
+    ids = { ...ids, [layer]: (ids?.[layer] || 0) + 1 };
+  };
   // a dial the new Look does not have is dealt as absent, not left at the old one's
   const pick = (look, params) =>
     Object.fromEntries(DEAL_DIALS.filter((k) => k in look || k in params).map((k) => [k, look[k]]));
   return {
-    step(mix, params) {
+    ids: () => ids,
+    step(mix, params, layerId) {
       const to = dealtLook(mix);
+      // the hand went to another layer: the one it left goes back to its own dials, and glides there too
+      const moved = last !== null && layerId !== on;
+      if (moved) glide(on);
       if (to) {
-        if (to !== last) id++;
+        if (to !== last || moved) glide(layerId);
         last = to;
-        return { id, deal: pick(to, params) };
+        on = layerId;
+        return pick(to, params);
       }
-      if (last === null) return { id, deal: null };
+      if (last === null) return null;
       // The MIX is over. Landed: the stage stands on that Look already. Taken back or dropped: one glide to what is there now.
-      const landed = DEAL_DIALS.every((k) => same(last[k], params[k]));
+      const landed = moved || DEAL_DIALS.every((k) => same(last[k], params[k]));
       last = null;
-      if (!landed) id++;
-      return { id, deal: pick(params, params) };
+      if (!landed) glide(layerId);
+      return pick(params, params);
     },
   };
 }

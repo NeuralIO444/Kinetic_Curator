@@ -2318,7 +2318,7 @@ export function createLiveResolver({
         ...(layoutParams.phylloForm ? [layoutParams.phylloForm] : []),
         ...(layoutParams.phylloDrift > 0 ? ['drift'] : []),
         // a Look dealt at once (gl/lookDeal.mjs): the same mode with other marks glides too. Older takes carry no number.
-        ...(input.lookDeal ? [`look${input.lookDeal}`] : []),
+        ...(input.lookDeal?.[layer.id] ? [`look${input.lookDeal[layer.id]}`] : []),
       ].join('|');
       // #1411 — coalescence: the swarm system's composed merge fields
       // ride the resolved layer (key present only while pairs actually

@@ -22,25 +22,37 @@ const mix = (from, to, auto = true) => ({ auto, t: 0, from: { params: from }, to
 
 ok('the new Look is dealt whole from the first frame, and landing deals nothing more', () => {
   const d = createLookDeal();
-  assert.deepEqual(d.step(null, A), { id: 0, deal: null });
+  assert.equal(d.step(null, A, 'L'), null);
+  assert.equal(d.ids(), null);
   const m = mix({ ...A, layoutLaw: 3 }, B);
   for (const t of [0, 0.3, 0.9]) {
-    const r = d.step({ ...m, t }, mixVoiceState(m.from, m.to, t).params);
-    assert.equal(r.id, 1);
-    assert.equal(r.deal.count, B.count);
-    assert.equal(r.deal.layoutLaw, undefined, 'a dial the new Look lacks is absent');
-    assert.ok(!('hueRotate' in r.deal) && !('accumulationOptics' in r.deal), 'the rest still blends');
+    const deal = d.step({ ...m, t }, mixVoiceState(m.from, m.to, t).params, 'L');
+    assert.deepEqual(d.ids(), { L: 1 });
+    assert.equal(deal.count, B.count);
+    assert.equal(deal.layoutLaw, undefined, 'a dial the new Look lacks is absent');
+    assert.ok(!('hueRotate' in deal) && !('accumulationOptics' in deal), 'the rest still blends');
   }
-  assert.equal(d.step(null, B).id, 1);
-  assert.deepEqual(d.step(null, B), { id: 1, deal: null });
+  d.step(null, B, 'L');
+  assert.equal(d.step(null, B, 'L'), null);
+  assert.deepEqual(d.ids(), { L: 1 });
 });
 ok('a Look taken back half way glides once to where the stage stands now', () => {
   const d = createLookDeal();
-  d.step(mix(A, B), A);
-  const back = d.step(null, A);
-  assert.equal(back.id, 2);
-  assert.equal(back.deal.count, A.count);
-  assert.equal(d.step(null, A).id, 2);
+  d.step(mix(A, B), A, 'L');
+  assert.equal(d.step(null, A, 'L').count, A.count);
+  assert.deepEqual(d.ids(), { L: 2 });
+  d.step(null, A, 'L');
+  assert.deepEqual(d.ids(), { L: 2 });
+});
+ok('the hand moves to another layer during a MIX: both glide once, and a later step gives no more', () => {
+  const d = createLookDeal();
+  const m = mix(A, B);
+  d.step(m, A, 'L');
+  d.step(m, A, 'M');
+  d.step(m, A, 'M');
+  assert.deepEqual(d.ids(), { L: 2, M: 1 });
+  d.step(null, B, 'M');
+  assert.deepEqual(d.ids(), { L: 2, M: 1 });
 });
 ok('a hand on the MIX slider, a swarm, and a change that shuffles nothing blend as before', () => {
   const swarm = LAYOUT_MODES.find((m) => isLiveSwarmMode(m.id)).id;
@@ -63,7 +75,7 @@ ok('on the stage: no mark is anywhere it did not travel to, from one Look to the
     for (let i = -20; i <= 130; i++) {
       const t = Math.min(1, Math.max(0, i / 120));
       const raw = i < 0 ? A : mixVoiceState(m.from, m.to, t).params;
-      const r = dealing ? d.step(i < 0 || i >= 120 ? null : m, raw) : { id: 0 };
+      const deal = dealing ? d.step(i < 0 || i >= 120 ? null : m, raw, 'L') : null;
       const out = resolver.resolveLayers({
         layers: [{ id: 'L', name: 'a', visible: true, layerOpacity: 1, layerBlendMode: 'normal' }],
         activeLayerId: 'L',
@@ -76,7 +88,7 @@ ok('on the stage: no mark is anywhere it did not travel to, from one Look to the
         scaleMul: 1,
         alphaBoost: 0,
         assetAttach: {},
-        layoutParams: { ...raw, ...r.deal, lifeDrift: 0, kinemeDrift: 0, wind: 0 },
+        layoutParams: { ...raw, ...deal, lifeDrift: 0, kinemeDrift: 0, wind: 0 },
         seed: 77,
         enabledAssets: assets,
         canvasW: W,
@@ -87,7 +99,7 @@ ok('on the stage: no mark is anywhere it did not travel to, from one Look to the
         kinemeTime: 0,
         running: true,
         markLaw: LIVE_MARK_LAW,
-        ...(r.id ? { lookDeal: r.id } : {}),
+        ...(d.ids() ? { lookDeal: d.ids() } : {}),
       });
       const items = (Array.isArray(out) ? out : out.layers).flatMap((l) => l.items || []);
       const xy = items.filter((it) => it.scale > 0.05 && it.alpha > 5);
@@ -103,10 +115,48 @@ ok('on the stage: no mark is anywhere it did not travel to, from one Look to the
   console.log(`       biggest hop in one frame: ${before.toFixed(0)} px before, ${after.toFixed(0)} px now`);
   assert.ok(after < before / 2 && after < 60);
 });
+ok('a layer the Look does not touch stays as it is', () => {
+  const resolver = createLiveResolver();
+  const layer = (id) => ({ id, name: id, visible: true, layerOpacity: 1, layerBlendMode: 'normal' });
+  const still = { ...B, lifeDrift: 0, kinemeDrift: 0, kinemeBreath: 0, kinemePulse: 0, wind: 0 };
+  const frame = (i, lookDeal) => {
+    const out = resolver.resolveLayers({
+      layers: [layer('L'), layer('M')],
+      activeLayerId: 'L',
+      layerSnapshots: { M: { layoutParams: still, seed: 5, enabledAssets: { geo_circle_01: true } } },
+      paletteId: 'bone',
+      userPalettes: [],
+      assetWeightOverrides: {},
+      customAssets: [],
+      lockedParams: {},
+      scaleMul: 1,
+      alphaBoost: 0,
+      assetAttach: {},
+      layoutParams: still,
+      seed: 77,
+      enabledAssets: { geo_circle_01: true },
+      canvasW: 1600,
+      canvasH: 1131,
+      mixSeconds: 2,
+      dtSec: 1 / 60,
+      loopTimeMs: 1000 + i * 100,
+      kinemeTime: 0,
+      running: true,
+      markLaw: LIVE_MARK_LAW,
+      lookDeal,
+    });
+    const l = (Array.isArray(out) ? out : out.layers).find((x) => x.id === 'M');
+    assert.ok(l && l.items.length > 5);
+    return JSON.stringify(l.items.map((it) => [it.x, it.y, it.scale, it.alpha]));
+  };
+  frame(0, { L: 1 });
+  const rest = frame(1, { L: 1 });
+  for (let i = 2; i < 12; i++) assert.equal(frame(i, { L: 2 }), rest);
+});
 ok('it is wired in the loop and the resolver, and recorded', () => {
   const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
-  assert.ok(src('./liveLoop.mjs').includes('lookDeal.step(s.voiceMix, rawParams)'));
-  assert.ok(src('./liveLoop.mjs').includes('{ lookDeal: dealt.id }'));
-  assert.ok(src('./liveResolve.mjs').includes('look${input.lookDeal}'));
+  assert.ok(src('./liveLoop.mjs').includes('lookDeal.step(s.voiceMix, rawParams, s.activeLayerId)'));
+  assert.ok(src('./liveLoop.mjs').includes('{ lookDeal: lookDeal.ids() }'));
+  assert.ok(src('./liveResolve.mjs').includes('input.lookDeal?.[layer.id]'));
 });
 console.log(`lookDeal.selfcheck: ${n} checks passed`);
