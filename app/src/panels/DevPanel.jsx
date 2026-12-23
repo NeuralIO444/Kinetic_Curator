@@ -22,8 +22,9 @@ export function DevPanel(props) {
   // that arrived before mount was consumed by the state initializer above.
   useEffect(
     () =>
-      onDevPanelRequest(() => {
-        setActiveId((cur) => consumeDevTabRequest() ?? cur);
+      onDevPanelRequest((id) => {
+        consumeDevTabRequest(); // handled here, and not inside the state updater: React may run an updater twice
+        if (id) setActiveId(id);
       }),
     [],
   );

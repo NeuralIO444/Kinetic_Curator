@@ -129,6 +129,7 @@ assert.equal(devLink(''), null, 'no address switch leaves the preference alone')
 assert.equal(devLink('?boot=factory&dev='), null, 'an empty switch says nothing');
 assert.deepEqual(devLink('?dev=1'), { on: true, tab: null }, '?dev=1 turns Dev mode on and opens no panel');
 assert.deepEqual(devLink('?dev=0'), { on: false, tab: null }, '?dev=0 turns it off');
+assert.deepEqual(devLink('?dev=off'), { on: false, tab: null }, '?dev=off turns it off too');
 assert.equal(devLink('?dev=startup').tab, 'xray', '?dev=startup opens the tab that shows the launch times');
 assert.ok(
   DEV_TABS.some((t) => t.id === devLink('?dev=startup').tab),

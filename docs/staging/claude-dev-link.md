@@ -11,10 +11,13 @@
 | `?dev=1` | turns Dev mode on |
 | `?dev=startup` | turns it on and opens DEV at X-RAY, where the launch times are |
 | `?dev=<tab id>` | turns it on and opens that DEV tab (`taste`, `megamind`, …) |
-| `?dev=0` | turns it off again |
+| `?dev=0` or `?dev=off` | turns it off again |
 
 - It writes the same saved preference as the Settings switch, so the DEV tab stays after the link is closed. The switch is unchanged, and Dev mode is still off by default.
-- The panel opens after the first picture is up (or after 60 s without one), so its own download is not counted in the times it shows.
+- The panel opens after the first picture is up so its own download is not counted in the times it shows.
+
+- A stage that shows nothing for a minute keeps the tab you are on.
+- The DEV panel lost a request for a tab when it was already open (`DevPanel.jsx` used it up inside a state updater). Fixed, because the link meets that case every second visit.
 
 **Checked.** `devPanel.selfcheck` (address cases, read before the first render). In the built app at 1376 × 894 with touch: `?dev=startup` shows "Startup: first picture after …", a plain reload keeps DEV, `?dev=0` removes it.
 

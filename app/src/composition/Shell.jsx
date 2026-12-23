@@ -72,15 +72,15 @@ export function Shell({ dispatchPipe, containerRef, gridTemplate, dividerProps }
   );
 
   // `?dev=<tab>` opens the DEV panel there once the first picture is up: opening it sooner would add its own download to the launch
-  // it reports on.
+  // it reports on. No picture within a minute: leave the player on the tab they are using.
   useEffect(() => {
     const tab = devLink()?.tab;
     if (!tab) return undefined;
     let looks = STOP_LOOKING_MS / LINK_LOOK_MS;
     let timer = 0;
     const look = () => {
-      if (startupTimer.report() || --looks <= 0) requestDevPanel(tab);
-      else timer = setTimeout(look, LINK_LOOK_MS);
+      if (startupTimer.report()) requestDevPanel(tab);
+      else if (--looks > 0) timer = setTimeout(look, LINK_LOOK_MS);
     };
     look();
     return () => clearTimeout(timer);
