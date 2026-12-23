@@ -95,6 +95,42 @@ export function composePose(a, b) {
   });
 }
 
+/**
+ * composePose's rule for a whole stage, in place: one stacked source folded into the placement channels, no allocation (the
+ * per-frame movers run up to 800 marks). Offsets and rotation add, scales multiply. `delta` holds one array per field over
+ * the marks; an absent field is rest and its channel is not touched. dScaleX / dScaleY are measured from rest (sx = 1 + dScaleX).
+ * @param {{ x: Float64Array, y: Float64Array, rotation?: Float64Array, scale?: Float64Array, scaleY?: Float64Array }} channels
+ * @param {{ dx?: ArrayLike<number>, dy?: ArrayLike<number>, dRot?: ArrayLike<number>, dScaleX?: ArrayLike<number>, dScaleY?: ArrayLike<number> }} delta
+ * @param {number} n  marks
+ * @param {ArrayLike<number> | null} [still]  a mark the artist pinned (truthy) keeps its placement
+ */
+export function composeChannels(channels, delta, n, still = null) {
+  const { dx, dy, dRot, dScaleX, dScaleY } = delta;
+  for (let k = 0; k < n; k++) {
+    if (still && still[k]) continue;
+    if (dx) channels.x[k] += dx[k];
+    if (dy) channels.y[k] += dy[k];
+    if (dRot) channels.rotation[k] += dRot[k];
+    if (dScaleX) channels.scale[k] *= 1 + dScaleX[k];
+    if (dScaleY) channels.scaleY[k] *= 1 + dScaleY[k];
+  }
+}
+
+/**
+ * One node's motion carried down a joint tree: the similarity map p -> s p + t of a node that scales by `s` about its own
+ * centre (cx, cy) and moves by (dx, dy), worn after its parent's map (`parent` null = a root). composePose stacks two
+ * sources on ONE node; this is the other half of the rule, a child riding its parent.
+ * @param {{ s: number, tx: number, ty: number } | null} parent
+ * @param {{ cx: number, cy: number, s: number, dx: number, dy: number }} local
+ * @returns {{ s: number, tx: number, ty: number }}
+ */
+export function composeJoint(parent, { cx, cy, s, dx, dy }) {
+  const tx = cx - s * cx + dx;
+  const ty = cy - s * cy + dy;
+  if (!parent) return { s, tx, ty };
+  return { s: parent.s * s, tx: parent.s * tx + parent.tx, ty: parent.s * ty + parent.ty };
+}
+
 /** Position on the musical clock in beats, or null when the view carries no musical position. */
 function musicalBeats(view) {
   if (!isFiniteNumber(view.bar)) return null;

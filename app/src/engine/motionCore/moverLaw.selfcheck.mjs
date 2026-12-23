@@ -4,12 +4,14 @@
 // stack and phrase (KINEMES, KINEME_STACKS, KINEME_PHRASES). Each must be a registered Motion Core source, and each
 // kind must carry the whole chain: a CPU pose in engine/motionCore/kinemeSources.js, a branch in the shader
 // (gl/shaders.mjs QUAD_VS `kind == N`), and a parity case on the real renderer (gl/kinemeParity.selfcheck.mjs). A new
-// kind or a new library entry that skips any link fails here, by name. Other families (gaits, linkages, drivers,
-// transports) join the law as they migrate (A2.1–A2.4, #2823–#2826).
+// kind or a new library entry that skips any link fails here, by name. CPU drivers joined with #2823; gaits,
+// transports and the contract's slots join as they migrate (#2824–#2826).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { KINEMES, KINEME_STACKS, KINEME_PHRASES, KINEME_KINDS } from '../../data/kinemes.js';
-import { listMotionSources } from './index.js';
+import { composeChannels, composeJoint, composePose, listMotionSources, POSE_IDENTITY } from './index.js';
+import { KINEME_DRIVERS, applyKinemeDrivers, applyRhythm, evaluateKineme, evaluateRhythm } from '../kineme.js';
+import { driverSourceId, POSE_DRIVERS } from './driverSources.js';
 import { kinemePose, kinemeSourceId, phraseSourceId } from './kinemeSources.js';
 import { QUAD_VS } from '../../gl/shaders.mjs';
 
@@ -68,6 +70,103 @@ ok('the registered kineme sources are exactly the library — nothing registers 
   ]);
   const extra = [...registered.keys()].filter((id) => /^kineme(-phrase)?:/.test(id) && !lib.has(id));
   assert.deepEqual(extra, []);
+});
+
+// ── #2823: the CPU drivers and the rhythm patterns ──────────────────────────────────────────────────────────────────
+const N = 40;
+const mkSoa = () => {
+  const f = (at) => Float64Array.from({ length: N }, (_, k) => at(k));
+  return {
+    n: N,
+    index: Int32Array.from({ length: N }, (_, k) => k),
+    x: f((k) => 37.1 + k * 23.7),
+    y: f((k) => 911.3 - k * 19.9),
+    scale: f((k) => 0.3 + (k % 7) * 0.21),
+    scaleY: f((k) => 0.3 + (k % 5) * 0.17),
+    rotation: f((k) => (k * 31) % 360),
+    alpha: f(() => 1),
+  };
+};
+const CH = ['x', 'y', 'scale', 'scaleY', 'rotation'];
+const same = (a, b, what) => CH.forEach((c) => a[c].forEach((v, k) => assert.ok(Object.is(v, b[c][k]), `${what}: ${c}[${k}]`)));
+
+ok('composeChannels is composePose, mark for mark, and a still mark keeps its placement', () => {
+  const soa = mkSoa();
+  const rest = mkSoa();
+  const f = (a, b) => Float64Array.from({ length: N }, (_, k) => a * Math.sin(k * b + 1));
+  const d = { dx: f(9, 0.7), dy: f(-4, 1.1), dRot: f(30, 0.3), dScaleX: f(0.4, 0.9), dScaleY: f(0.2, 1.7) };
+  const still = Uint8Array.from({ length: N }, (_, k) => (k % 9 === 4 ? 1 : 0));
+  composeChannels(soa, d, N, still);
+  for (let k = 0; k < N; k++) {
+    const placed = { dx: rest.x[k], dy: rest.y[k], dRot: rest.rotation[k], sx: rest.scale[k], sy: rest.scaleY[k] };
+    const delta = { dx: d.dx[k], dy: d.dy[k], dRot: d.dRot[k], sx: 1 + d.dScaleX[k], sy: 1 + d.dScaleY[k] };
+    const p = composePose(placed, still[k] ? POSE_IDENTITY : delta);
+    for (const [c, f2] of [['x', 'dx'], ['y', 'dy'], ['rotation', 'dRot'], ['scale', 'sx'], ['scaleY', 'sy']])
+      assert.ok(Object.is(soa[c][k], p[f2]), `${c}[${k}]`);
+  }
+  const untouched = mkSoa();
+  composeChannels(untouched, {}, N);
+  same(untouched, rest, 'an empty delta');
+});
+ok('drivers and rhythm fold exactly as they did before #2823 (the old loops, kept here as the reference)', () => {
+  const still = Uint8Array.from({ length: N }, (_, k) => (k % 6 === 2 ? 1 : 0));
+  for (const pinned of [null, still]) {
+    for (const t of [0, 0.4, 7.31]) {
+      const ctx = { seed: 9, driverSec: t, boilStep: 3, anchored: true, canvasW: 1600, canvasH: 900, amounts: { breath: 0.7, drift: 0.4, pulse: 0.9 } };
+      const soa = mkSoa();
+      const old = mkSoa();
+      const d = evaluateKineme(old, ctx);
+      for (let k = 0; k < N; k++) {
+        if (pinned && pinned[k]) continue;
+        old.scale[k] *= 1 + d.dScale[k];
+        old.x[k] += d.dx[k];
+        old.y[k] += d.dy[k];
+      }
+      const undo = applyKinemeDrivers(soa, ctx, pinned);
+      same(soa, old, `drivers t=${t}`);
+      undo();
+      assert.deepEqual([...soa.x, ...soa.y], [...mkSoa().x, ...mkSoa().y], 'the undo restores the cached positions');
+    }
+    for (const type of ['perlin', 'sine']) {
+      const ctx = { seed: 9, rhythm: { type }, canvasW: 1600, canvasH: 900 };
+      const soa = mkSoa();
+      const old = mkSoa();
+      const r = evaluateRhythm(old, ctx);
+      for (let k = 0; k < N; k++) {
+        if (pinned && pinned[k]) continue;
+        const sMul = 1 + r.dScale[k];
+        old.scale[k] *= sMul;
+        old.scaleY[k] *= sMul;
+        old.rotation[k] += r.dRot[k];
+        old.x[k] += r.dx[k];
+        old.y[k] += r.dy[k];
+      }
+      applyRhythm(soa, ctx, pinned);
+      same(soa, old, type);
+    }
+  }
+});
+ok('every driver that moves the pose is a registered source that answers as the stage evaluator does', () => {
+  assert.deepEqual(POSE_DRIVERS.map((d) => d.id), ['breath', 'drift', 'pulse']);
+  const notPose = KINEME_DRIVERS.filter((d) => !POSE_DRIVERS.includes(d)).map((d) => d.id);
+  assert.deepEqual(notPose, ['brush-wobble', 'palette-breath'], 'a new driver is either a source or named here');
+  const soa = mkSoa();
+  const env = { seed: 9, canvasW: 1600, canvasH: 900 };
+  for (const { id } of POSE_DRIVERS) {
+    const src = registered.get(driverSourceId(id));
+    assert.ok(src && src.family === 'driver' && src.timeBase === 'driver', id);
+    const all = evaluateKineme(soa, { ...env, driverSec: 1.7, anchored: true, amounts: { [id]: 0.6 } });
+    for (const k of [0, 3, 21]) {
+      const p = src.evaluate({ key: 'k', seedOffset: k, phase01: 0 }, 1.7, { ...env, amount: 0.6 });
+      assert.ok(Object.is(p.dx, all.dx[k]) && Object.is(p.dy, all.dy[k]) && Object.is(p.sx, 1 + all.dScale[k]), `${id} #${k}`);
+    }
+  }
+});
+ok('composeJoint carries a child on its parent: a swelling root moves its leaf, a joint at rest is the parent map', () => {
+  const root = composeJoint(null, { cx: 100, cy: 50, s: 2, dx: 5, dy: 0 });
+  assert.deepEqual([root.s * 100 + root.tx, root.s * 50 + root.ty], [105, 50]);
+  const leaf = composeJoint(root, { cx: 110, cy: 50, s: 1, dx: 0, dy: 0 });
+  assert.deepEqual([leaf.s * 110 + leaf.tx, leaf.s * 50 + leaf.ty, leaf.s], [125, 50, 2]);
 });
 
 console.log(`moverLaw.selfcheck: ok (${n} checks)`);

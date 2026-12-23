@@ -20,6 +20,7 @@ import { kinemePhase as hashPhase, createKinemeClock } from '../data/kinemes.js'
 import { cultureBreathFactor } from './dishLifeCouple.mjs'; // #1923 Phase 2 slice B — the FIELD culture's breath-depth factor, read through the coupling seam
 import { createNoise } from './noise.js'; // #1198 — ORGANIC rhythm samples this Perlin field
 import { ACCENT_OFFSET } from './kernel/color/index.js';
+import { composeChannels } from './motionCore/index.js'; // #2823, #2824 — every CPU mover folds through the one stacking rule
 import { registerCostTier, getCostTier } from './kernel/costRegistry.mjs'; // #1574 — the travel pass declares its cost like every module
 import { travelBudgetForDevice } from '../data/quality.js'; // #1574 Q2 — the device-class traveler budgets live with the other device budgets
 
@@ -201,18 +202,9 @@ export function applyRhythm(soa, ctx, still = null) {
     base.x[k] = soa.x[k];
     base.y[k] = soa.y[k];
   }
-  for (let k = 0; k < n; k++) {
-    if (still && still[k]) continue;
-    // #1202 — scale AND scaleY: rhythm dScale is uniform scale modulation;
-    // touching only soa.scale would shear linked marks (scaleY is bit-equal
-    // to scale when X/Y are linked).
-    const sMul = 1 + r.dScale[k];
-    soa.scale[k] *= sMul;
-    soa.scaleY[k] *= sMul;
-    soa.rotation[k] += r.dRot[k];
-    soa.x[k] += r.dx[k];
-    soa.y[k] += r.dy[k];
-  }
+  // #1202 — scale AND scaleY: rhythm dScale is uniform scale modulation; touching only soa.scale would shear linked
+  // marks (scaleY is bit-equal to scale when X/Y are linked).
+  composeChannels(soa, { dx: r.dx, dy: r.dy, dRot: r.dRot, dScaleX: r.dScale, dScaleY: r.dScale }, n, still);
   return () => {
     for (let k = 0; k < n; k++) {
       soa.x[k] = base.x[k];
@@ -783,12 +775,7 @@ export function applyKinemeDrivers(soa, ctx, still = null) {
     base.x[k] = soa.x[k];
     base.y[k] = soa.y[k];
   }
-  for (let k = 0; k < n; k++) {
-    if (still && still[k]) continue; // #1128: pinned still by the artist: this mark stays where it was placed
-    soa.scale[k] *= 1 + d.dScale[k];
-    soa.x[k] += d.dx[k];
-    soa.y[k] += d.dy[k];
-  }
+  composeChannels(soa, { dx: d.dx, dy: d.dy, dScaleX: d.dScale }, n, still); // #1128: `still` marks stay where they were placed
 
   // #1151 — palette-breath: shift the palette sampling slot, wrapped modulo
   // palette length. Amount 0 / no palette / shed tier ≥ 3 never reach here
