@@ -657,11 +657,12 @@
             "accum.swell",
             "accum.clear",
             "accum.freeze",
+            "stage.motion",
             "voice.mix",
             "evolve.interval",
             "bank.next"
           ],
-          "targetCount": 12
+          "targetCount": 13
         },
         "verify": {
           "selfchecks": [

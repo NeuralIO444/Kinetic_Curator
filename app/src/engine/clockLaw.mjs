@@ -79,6 +79,15 @@ export function choreoBeatsOf(rec) {
   const beats = motionBeatsOf(rec);
   return beats !== null && Number.isFinite(rec.wind?.motionBeats) ? rec.wind.motionBeats : beats;
 }
+/**
+ * What GROW, WAVE and COUNT read, in seconds: the movers' clock, until MOTION has held it back (choreo.lostMs,
+ * engine/choreo/motionDial.mjs). A big moment still redraws the marks on a stage held still, and the stamps still count.
+ */
+export function markClockOf(rec, choreo) {
+  return choreo?.lostMs > 0 && Number.isFinite(rec?.wind?.motionBeats)
+    ? rec.wind.motionBeats * MOTION_SEC_PER_BEAT
+    : rec?.kinemeTime;
+}
 export function motionSecOf(rec) {
   const mb = motionBeatsOf(rec);
   return mb === null ? null : mb * MOTION_SEC_PER_BEAT;

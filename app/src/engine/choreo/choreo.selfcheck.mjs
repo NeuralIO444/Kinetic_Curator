@@ -470,7 +470,7 @@ ok('wired: hits, breath, squash, PULSE and the gaits take their size from it, li
     'withLift(choreoNow, lift)',
     'const followed = carries ? 0 : routes.breathAudio * gains.beat;',
     '(routes.squash ?? 0) * gains.beat',
-    'contract.kinemes = gaitsAt(contract.kinemes, gains.breeze)',
+    'contract.kinemes = gaitsAt(contract.kinemes, gains.breeze, movePace)',
   ])
     assert.ok(loop.includes(line), line);
   assert.equal(loop.split('choreoInput(').length, 2, 'the score is read once a frame');
@@ -481,7 +481,7 @@ ok('wired: hits, breath, squash, PULSE and the gaits take their size from it, li
 ok('wired: the resolver calls the one door, the loop records the score, the agent hook carries the API', () => {
   const resolve = read('gl/liveResolve.mjs');
   assert.ok(resolve.includes('moveStage(gardenPlaced, gardenOpts)') && !/\bapplyGarden\(/.test(resolve));
-  assert.ok(read('gl/liveLoop.mjs').includes('choreoInput(choreoBeatsOf(stageRec), clockRec.loop?.anchor, windLoud, stageRec.beatPos);'));
+  assert.ok(read('gl/liveLoop.mjs').includes('choreoInput(choreoBeatsOf(stageRec), clockRec.loop?.anchor, windLoud, stageRec.beatPos, motion);'));
   assert.ok(read('agentUi/uiBridge.mjs').includes('choreo: choreoApi,'));
 });
 

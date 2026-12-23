@@ -97,6 +97,7 @@ import { createBreakTrigger, shiftBreak } from '../engine/motionCore/breakTrigge
 import { WATER_SAMPLE_MS, gardenWakePools, gardenWaterStamp } from '../engine/gardenCouplings.mjs'; // #2986
 import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
+import { MOTION_AS_MADE, createMotionFollow } from '../engine/choreo/motionDial.mjs'; // MOTION: still, breeze, wild
 import { choreoGains, gaitsAt, shareOfSize } from '../engine/choreo/gains.mjs'; // and what it leaves of a hit and a gait
 import { choreoInput, withLift } from '../engine/choreo/score.mjs'; // CHOREO (#3060): the levels and moves asked for, recorded
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
@@ -113,7 +114,7 @@ import { createSwitchEase } from './switchEase.mjs';
 import { createLookDeal } from './lookDeal.mjs';
 import { createGlowWeight, comeOn } from './glowWeight.mjs';
 import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
-import { choreoBeatsOf, MOTION_SEC_PER_BEAT } from '../engine/clockLaw.mjs';
+import { choreoBeatsOf, markClockOf, MOTION_SEC_PER_BEAT } from '../engine/clockLaw.mjs';
 import { createFrameClock, loopedLife, loopedPulse, loopedRecord, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
 import { standingCultureWorld } from '../engine/cultureWorld.mjs'; // Beat clock BC6 (#2818)
 import { feedCultureFrame } from '../engine/cultureClock.mjs'; // Beat clock BC6 (#2818)
@@ -302,6 +303,7 @@ export function createLiveLoop(
   const dialWeight = createDialWeight();
   const layerEase = createLayerEase();
   const switchEase = createSwitchEase(); // the light, and FILM
+  const motionFollow = createMotionFollow(); // the MOTION dial, as the stage follows it
   const growHits = createGrowHits(); // GROW: the beat of the last big moment
   const lookDeal = createLookDeal(); // a Look's marks are dealt once
   const glowWeight = createGlowWeight();
@@ -1009,17 +1011,23 @@ export function createLiveLoop(
     );
     // The music stopped: the movers coast to a slow breath, and wake with the sound (gl/stageBreath.mjs). A played take
     // carries its own; a test still has no sound to miss.
-    const coast =
+    // MOTION, the dial over all of it: the movers slow down below BREEZE and stand at STILL. A take carries its own.
+    const motion =
+      stillRun || s.markLaw !== undefined
+        ? MOTION_AS_MADE
+        : motionFollow.step(s.stageMotion, { nowMs: loopTimeMs, dtMs: dtSec * 1000 });
+    const soundCoast =
       s.coast ??
       (stillRun
         ? 1
         : coastStep(ballisticsState, {
             audioOn,
             level: Math.max(rawAudio.rms, rawAudio.bass, rawAudio.mid, rawAudio.treble, rawAudio.beatPulse),
-            lost: frameClock.coastLost(),
+            lost: motion.pace < 1 ? 0 : frameClock.coastLost(), // the way back to the bar waits for the full pace
             dtMs: dtSec * 1000,
           }));
-    loopLifeT += dtSec * coast;
+    const coast = soundCoast * motion.pace;
+    loopLifeT += dtSec * soundCoast;
     const calm =
       s.calm ??
       (stillRun || s.markLaw !== undefined
@@ -1035,8 +1043,9 @@ export function createLiveLoop(
       law: s.clockLaw, // Beat clock BC2c (#2814): a replayed take's law, laid over the view; live: undefined = the live law
       tempo: { by: s.beatBpmBy, tap: s.beatTap }, // Beat clock BC4 (#2816): who set the tempo, and the last tap
       coast,
+      windCoast: soundCoast, // the breeze has its own size; the persona moves are counted on its clock and always end
     });
-    const clockRec = loopedRecord(stageRec, looped); // a loop capture reads the stage's record round its loop
+    const clockRec = loopedRecord(stageRec, looped && { ...looped, pace: motion.pace }); // a loop capture reads the stage's record round its loop
     const windLoud =
       stillRun || s.markLaw !== undefined
         ? 0 // a played take carries its own (input.choreo.loud)
@@ -1044,7 +1053,7 @@ export function createLiveLoop(
 
     // CHOREO (#3060): what was asked of it this frame, once, and how much of the beat and the breeze that leaves. A played
     // take has its own.
-    const choreoNow = choreoInput(choreoBeatsOf(stageRec), clockRec.loop?.anchor, windLoud, stageRec.beatPos);
+    const choreoNow = choreoInput(choreoBeatsOf(stageRec), clockRec.loop?.anchor, windLoud, stageRec.beatPos, motion);
     const gains =
       s.markLaw === undefined
         ? choreoGains(choreoNow.choreo, choreoBeatsOf(stageRec))
@@ -1078,8 +1087,11 @@ export function createLiveLoop(
 
     // LIFE is the breeze's dial (CHOREO #3060, garden law 13). The whole picture still sways in a take from before it, and
     // on a stage of nothing but swarms, which no wind reaches yet: never on top of the breeze.
-    const lifeSway =
-      (s.gardenLaw ?? LIVE_GARDEN_LAW) >= IDLE_GARDEN_LAW && !swarmsOnly(s, layoutParams) ? 0 : lifeDrift;
+    const played = s.markLaw === undefined ? choreoNow.choreo : s.choreo;
+    const movePace = played?.pace ?? 1; // MOTION's: how fast the movers go
+    const lifeInWind = (s.gardenLaw ?? LIVE_GARDEN_LAW) >= IDLE_GARDEN_LAW && !swarmsOnly(s, layoutParams);
+    const lifeNow = lifeDrift * (played?.levels?.breeze ?? 1);
+    const lifeSway = lifeInWind ? 0 : lifeNow;
     // Layered life LFO (incommensurate sines) from the GL loop
     const t = clockRec.loop ? loopedLife(loopLifeT, looped) : loopLifeT;
     const rawBreath = 0.55 * Math.sin(t * 0.73) + 0.3 * Math.sin(t * 1.19 + 1.7) + 0.15 * Math.sin(t * 0.29 + 4.1);
@@ -1102,7 +1114,7 @@ export function createLiveLoop(
     // path (composition/motionLive folds this note into the strip's levels). Read-only: a note,
     // not a route.
     noteLifeBreath(
-      frozenOf(s) || !s.running ? 0 : Math.max(lifeDrift - lifeSway, Math.abs(breathScale - 1) / LIFE_FULL),
+      frozenOf(s) || !s.running ? 0 : Math.max(Math.min(1, lifeNow - lifeSway), Math.abs(breathScale - 1) / LIFE_FULL),
     );
 
     const glow = routes.glow;
@@ -1445,7 +1457,8 @@ export function createLiveLoop(
     });
     if (aside) resolveNextAside();
     // GROW: beats since the last big moment, while its redraw lasts. Recorded: a take knows it wherever it is entered.
-    const markClock = !clockRec.loop && Number.isFinite(s.markClock) ? s.markClock : clockRec.kinemeTime; // a take's own
+    const markClock =
+      !clockRec.loop && Number.isFinite(s.markClock) ? s.markClock : markClockOf(clockRec, choreoNow.choreo); // a take's own
     const growBeats = markClock / MOTION_SEC_PER_BEAT;
     const growHit = s.markLaw === undefined && !stillRun && !chosen ? growHits.step(calm, growBeats) : null;
     const liveSince =
@@ -1820,10 +1833,11 @@ export function createLiveLoop(
         kinemeTime: markClock,
         grow: markGrow,
         // LOIS's cut settles the few marks that stay, as it does FEEL
-        wave: waveNow(markWave, s.lockedParams?.markWave ? 0 : stageClear, s.markLaw ?? LIVE_MARK_LAW),
+        wave: movePace * waveNow(markWave, s.lockedParams?.markWave ? 0 : stageClear, s.markLaw ?? LIVE_MARK_LAW),
         hit: growSince === undefined ? null : growBeats - growSince,
         loop: clockRec.loop,
         whole: chosen && !clockRec.loop && takeFrame() === null,
+        idle: movePace,
       });
     }
     // COUNT: the stamps read the bar.
@@ -1917,7 +1931,7 @@ export function createLiveLoop(
 
     contract.markLaw = s.markLaw ?? LIVE_MARK_LAW; // a played take names its own
     // CHOREO (#3060): the gaits are drawn by the graphics card, and give way there as the breeze does here
-    if (contract.kinemes) contract.kinemes = gaitsAt(contract.kinemes, gains.breeze);
+    if (contract.kinemes) contract.kinemes = gaitsAt(contract.kinemes, gains.breeze, movePace);
     if (growNow) contract.grow = growNow;
     if (countNow) contract.count = countNow;
     contract.hands = { crooked: Number(layoutParams.crooked) || 0, open: Number(layoutParams.open) || 0 };

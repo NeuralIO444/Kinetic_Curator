@@ -10,6 +10,7 @@
 // Pure: nothing here reads or writes the store.
 import { sceneOf } from './projectDocument.js';
 import { sanitizeColorMode } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747)
+import { sanitizeMotion } from '../engine/choreo/motionDial.mjs'; // CHOREO (#3060)
 import { sanitizeSet } from '../engine/seasons.mjs'; // teamLab TL7.2 (#2750)
 import { pushToUndo, settledForUndo, UNDO_KIND_SCENE } from './history.js';
 import { ASSETS } from '../data/assets/index.js'; // eslint-disable-line no-unused-vars -- keeps the asset registry loaded before DEFAULT_4_ASSETS is read
@@ -154,6 +155,7 @@ export function sceneFieldsFromDoc(doc, state, { kits = [] } = {}) {
   next.dither = doc.dither === 'stbn' ? 'stbn' : 'bayer'; // #2795 rides the project; absent = 'bayer' (never the session's leftover)
   next.colorMode = sanitizeColorMode(doc.colorMode); // teamLab TL5.2 (#2747) — the colour mode rides the project; absent = FADE
   next.seasonMinutes = sanitizeSet(doc.seasonMinutes); // teamLab TL7.2 (#2750) — the SET dial rides the project; absent = off
+  next.stageMotion = sanitizeMotion(doc.stageMotion); // CHOREO (#3060) — MOTION rides the project; absent = the breeze
   next.gaitRecords = sanitizeGaitRecords(doc.gaitRecords); // #2328 — a doc without gaits has none
   // #2329 follow-up — the document's gait locks stand up as the user's locks; a doc without them clears them. A QUEEN
   // pick is a session claim on the OLD scene and never survives a scene change (she re-picks at the next phrase).
@@ -270,8 +272,8 @@ export function sceneRestoreFields(entry, state) {
 }
 
 /** The one undo step an applied recipe costs: the whole scene as it stands, pushed forced (a recipe is a discrete edit). */
-export function pushSceneUndo(state) {
-  return pushToUndo(state, true, UNDO_KIND_SCENE, sceneOf(settledForUndo(state)));
+export function pushSceneUndo(state, force = true) {
+  return pushToUndo(state, force, UNDO_KIND_SCENE, sceneOf(settledForUndo(state)));
 }
 
 /** The scene snapshot an undo/redo counter-entry needs: the whole scene for a scene entry, nothing for any other kind. */

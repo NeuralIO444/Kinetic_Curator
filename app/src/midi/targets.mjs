@@ -144,6 +144,13 @@ export const MIDI_TARGETS = Object.freeze(
     sliderCc('audioScaleMod', 'AUDIO SCALE'),
     sliderCc('audioAlphaMod', 'AUDIO ALPHA'),
     sliderCc('audioSwell', 'AUDIO SWELL'),
+    // CHOREO (#3060): the one dial over what moves by itself, still to wild
+    {
+      id: 'stage.motion',
+      kind: 'cc',
+      label: 'MOTION',
+      run: (ctx, v01) => ctx.getState().setStageMotion(v01, { drag: true }),
+    },
     sliderCc('lifeDrift', 'LIFE'),
     // #617 — the vibe/preset morph: a fader on the MIX road between the loaded voices (VOICE_MIX { t } 0..1).
     { id: 'voice.mix', kind: 'cc', label: 'VOICE MIX', run: (ctx, v01) => ctx.emit(ctx.Events.VOICE_MIX, { t: v01 }) },

@@ -827,6 +827,7 @@
               "app/src/panels/layout/MapRow.jsx",
               "app/src/panels/layout/MaterialSliders.jsx",
               "app/src/panels/layout/MixBar.jsx",
+              "app/src/panels/layout/MotionDial.jsx",
               "app/src/panels/layout/MotionShelf.jsx",
               "app/src/panels/layout/SeasonDial.jsx",
               "app/src/panels/layout/ShapesShelf.jsx",
@@ -838,7 +839,7 @@
               "app/src/panels/layout/UnlockTreeSection.jsx",
               "app/src/panels/layout/VoicesShelf.jsx"
             ],
-            "fileCount": 28
+            "fileCount": 29
           },
           {
             "dir": "app/src/panels/pipeline",
@@ -878,8 +879,8 @@
             "fileCount": 9
           }
         ],
-        "subdirectoryFileCount": 78,
-        "totalJsx": 113,
+        "subdirectoryFileCount": 79,
+        "totalJsx": 114,
         "verify": {
           "selfchecks": [
             "app/src/panels/assetPool.selfcheck.mjs",
