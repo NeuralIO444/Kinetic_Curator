@@ -156,6 +156,13 @@ export async function captureLoop({
   const at = (i) => ({ p: loopPhase(i, totalFrames), seconds: totalFrames / fps, anchor });
   const frameMs = 1000 / fps;
   const cancelled = () => !!(shouldCancel && shouldCancel());
+  // The recorder films in real time: what a frame cost the stage's own clock comes out of the wait, so the file keeps its length.
+  const stageMs = () => loop.getLoopTimeMs?.() ?? 0;
+  let last = stageMs();
+  const nextFrame = async () => {
+    await sleep(Math.min(frameMs, Math.max(0, frameMs - (stageMs() - last))));
+    last = stageMs();
+  };
 
   // Settle the atlas bake before the first frame so the take never starts
   // on a "textures baking" error.
@@ -168,7 +175,7 @@ export async function captureLoop({
     if (cancelled()) return { blob: null, cancelled: true };
     preRoll.push(frameToCanvas(await grabFrame(loop, at(j - dissolveFrames))));
     if (onProgress) onProgress({ phase: 'preroll', done: j + 1, total: dissolveFrames });
-    await sleep(frameMs);
+    await nextFrame();
   }
 
   // Output canvas + the existing VP9 WebM recorder path.
@@ -213,7 +220,7 @@ export async function captureLoop({
       if (cancelled()) break;
       await drawLive(i);
       if (onProgress) onProgress({ phase: 'body', done: i + 1, total: bodyFrames });
-      await sleep(frameMs);
+      await nextFrame();
     }
     // Phase 3 — tail: dissolve into the pre-roll (the head).
     if (!cancelled()) {
@@ -224,7 +231,7 @@ export async function captureLoop({
         octx.drawImage(preRoll[j], 0, 0);
         octx.globalAlpha = 1;
         if (onProgress) onProgress({ phase: 'tail', done: j + 1, total: dissolveFrames });
-        await sleep(frameMs);
+        await nextFrame();
       }
     }
   } catch (e) {

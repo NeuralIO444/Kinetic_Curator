@@ -172,6 +172,9 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
   };
 }
 
+/** The most a loop may hurry the movement to close in whole bars. */
+export const LOOP_HURRY = 1.5;
+
 /** What is left of a beat's pulse after a sixtieth of a second. */
 export const BEAT_DECAY = 0.9;
 /** How far one beat raises the pulse (0..1). */
@@ -191,7 +194,10 @@ export function loopedRecord(rec, loop) {
     const beats = loop.seconds * (rec.bpm / 60) * rec.rateStep;
     anchor.from = Math.ceil(rec.motionBeats);
     anchor.beats = Math.max(1, Math.round(beats / BEATS_PER_BAR)) * BEATS_PER_BAR;
+    // a length too short for its tempo is left to run on: whole bars would hurry the picture
+    anchor.fits = anchor.beats <= beats * LOOP_HURRY;
   }
+  if (!anchor.fits) return rec;
   // the lead-in runs before 0: what has no beat to close on (a beast on its walk) goes on over the cut, and dissolves
   const { p } = loop;
   const motionBeats = anchor.from + p * anchor.beats;

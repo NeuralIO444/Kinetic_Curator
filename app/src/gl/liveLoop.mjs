@@ -125,6 +125,7 @@ import { hushRoutes } from './soundHush.mjs';
 import { CLEAR_FOLLOW, createStageClearing } from './stageClearing.mjs'; // persona plan step 6: LOIS's cut
 import { resolvePalette } from '../data/palettes.js';
 import { resolveLiveRenderState } from '../data/voices.js';
+import { isLiveSwarmMode } from '../data/layout-modes.js';
 import { authoredCanvas } from '../data/canvasPresets.js';
 import { ASSETS } from '../data/assets/index.js';
 import { mergePool } from '../assets/overlay.js';
@@ -755,7 +756,12 @@ export function createLiveLoop(
    */
   function buildFrame(dtSec = 1 / 60, loopTimeMs = 0, { chosen = false, round = null } = {}) {
     const s = getState();
-    const looped = takeFrame() === null ? round : null; // a playing take is its own recorded frames
+    // A loop capture goes round only where the picture is a reading of the clock: not a playing take (its own recorded
+    // frames), a paused stage (it holds still), or a swarm (it remembers where it was).
+    const swarming =
+      isLiveSwarmMode(s.layoutParams?.mode) ||
+      (s.layers || []).some((l) => isLiveSwarmMode(s.layerSnapshots?.[l.id]?.layoutParams?.mode));
+    const looped = round && takeFrame() === null && s.running !== false && !swarming ? round : null;
     // #2037 — the births' pre-made hand tracks the standing parent population: noted here, where
     // the frame's state is read; the derivation itself is fingerprint-gated, so a steady stage
     // costs one population read and no breeding.
@@ -1009,7 +1015,7 @@ export function createLiveLoop(
     // Layered life LFO (incommensurate sines) from the GL loop
     const lifeBreath = (t) =>
       0.55 * Math.sin(t * 0.73) + 0.3 * Math.sin(t * 1.19 + 1.7) + 0.15 * Math.sin(t * 0.29 + 4.1);
-    const rawBreath = lifeBreath(looped ? loopedLife(loopLifeT, looped) : loopLifeT);
+    const rawBreath = lifeBreath(clockRec.loop ? loopedLife(loopLifeT, looped) : loopLifeT);
 
     const sway = rawBreath * calmKeeps(calm); // the whole picture's own idle sway quiets under a big moment
     const targetBreathScale = 1 + sway * 0.012 * lifeDrift + routes.breathAudio;
@@ -1020,8 +1026,8 @@ export function createLiveLoop(
     breathScaleSmoothed += (targetBreathScale - breathScaleSmoothed) * dampFactor;
     breathRotSmoothed += (targetBreathRot - breathRotSmoothed) * dampFactor;
     // A loop capture takes no time (dtSec 0), so its breath is read, not followed, and the stage keeps its own.
-    const breathScale = looped ? targetBreathScale : breathScaleSmoothed;
-    const breathRot = looped ? targetBreathRot : breathRotSmoothed;
+    const breathScale = clockRec.loop ? targetBreathScale : breathScaleSmoothed;
+    const breathRot = clockRec.loop ? targetBreathRot : breathRotSmoothed;
     // #1469 — note the frame's LIFE reading for the STIMULI readout: |breathScale − 1| over its
     // span, honest zero while the governor has motion frozen or the artist has paused — never a
     // ghost of the last live frame. The breath scale is applied here, after the resolve, so the
@@ -1742,8 +1748,8 @@ export function createLiveLoop(
         squash: squashWithAudio(layoutParams.squash, routes.squash ?? 0),
         assetKineme: s.assetKineme,
         kinemeTime: kinemeNow,
-        musical: phraseClock.at(phraseViewOf(clockRec)), // #2118: read by the contract only when a phrase is assigned; BC2b (#2814): v1 counts motionBeats
-        kinemeBreak: breakTrigger.at(s.breakSeq, kinemeNow), // #2116: null unless a trigger is live; read by the contract only for an assemble region
+        musical: phraseClock.at(phraseViewOf(stageRec)), // #2118: read by the contract only when a phrase is assigned; BC2b (#2814): v1 counts motionBeats
+        kinemeBreak: breakTrigger.at(s.breakSeq, stageRec.kinemeTime), // #2116: null unless a trigger is live; read by the contract only for an assemble region
         palette: activePalette,
         // #1433 — the governor state the region shed ladder reads
         // (sceneContract.regionKinemesFrozen / regionCollapseShed /

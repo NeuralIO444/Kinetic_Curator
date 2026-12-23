@@ -41,7 +41,7 @@ const marks = (r) => {
 const far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 
 ok('the lead-in and the tail show the same moments, so the dissolve blends a picture into itself', () => {
-  for (const seconds of [1, 2, 4, 7, 30]) {
+  for (const seconds of [2, 4, 7, 30]) {
     const { totalFrames: T, dissolveFrames: D, bodyFrames: B } = planLoopFrames({ seconds });
     const anchor = {};
     const at = (i) => marks(loopedRecord(rec, { p: loopPhase(i, T), seconds, anchor }));
@@ -128,6 +128,12 @@ ok("the metro beats on the loop's own beats, eight in four seconds at 120", () =
   }
   assert.ok(Math.abs(at(-0.02) - at(0.98)) < 1e-9);
 });
+ok('a length too short for its tempo runs on instead of hurrying', () => {
+  const slow = createFrameClock({ law: LIVE_CLOCK_LAW });
+  const r = slow.tick({ loopTimeMs: 500, bpm: 60, kinemeRate: 1 });
+  assert.equal(loopedRecord(r, { p: 0.5, seconds: 1, anchor: {} }), r);
+  assert.ok(loopedRecord(r, { p: 0.5, seconds: 4, anchor: {} }).loop);
+});
 ok('without a loop nothing changes, and the stage clock is not touched', () => {
   const before = JSON.stringify(clock.last());
   assert.equal(loopedRecord(rec, null), rec);
@@ -141,9 +147,10 @@ ok('it is wired: the capture asks for it, the frame is resolved apart from the s
   assert.ok(src('./liveLoop.mjs').includes('loopedRecord(stageRec, looped)'));
   assert.ok(src('./liveLoop.mjs').includes('looped !== null ||'));
   assert.ok(
-    src('./liveLoop.mjs').includes('takeFrame() === null ? round : null'),
-    'a playing take is left as recorded',
+    src('./liveLoop.mjs').includes('round && takeFrame() === null && s.running !== false && !swarming ? round : null'),
   );
+  assert.ok(src('./liveLoop.mjs').includes('phraseClock.at(phraseViewOf(stageRec))'), 'the stage keeps its phrases');
+  assert.ok(src('./liveLoop.mjs').includes('breakTrigger.at(s.breakSeq, stageRec.kinemeTime)'));
   assert.equal(src('./liveResolve.mjs').split('input.frameClock?.loop,').length - 1, 3);
   assert.ok(src('../hooks/useLoopCapture.js').includes('loop: round'));
 });
