@@ -99,7 +99,7 @@ import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
-import { calmStep, coastStep, clearHitAndCoast, settleHit } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest
+import { calmKeeps, calmStep, coastStep, clearHitAndCoast, settleHit } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest
 import { bigMoveOn } from '../curator/stageDoorway.mjs';
 import { createLayerEase } from './layerEase.mjs';
 import { crossSeconds } from '../state/effectSwap.mjs';
@@ -998,8 +998,9 @@ export function createLiveLoop(
     const t = loopLifeT;
     const rawBreath = 0.55 * Math.sin(t * 0.73) + 0.3 * Math.sin(t * 1.19 + 1.7) + 0.15 * Math.sin(t * 0.29 + 4.1);
 
-    const targetBreathScale = 1 + rawBreath * 0.012 * lifeDrift + routes.breathAudio;
-    const targetBreathRot = rawBreath * 0.6 * lifeDrift;
+    const sway = rawBreath * calmKeeps(calm); // the whole picture's own idle sway quiets under a big moment
+    const targetBreathScale = 1 + sway * 0.012 * lifeDrift + routes.breathAudio;
+    const targetBreathRot = sway * 0.6 * lifeDrift;
 
     // Critically damp breathScale / breathRot (omega ≈ 8)
     const dampFactor = 1 - Math.exp(-8 * dtSec);

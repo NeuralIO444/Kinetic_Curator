@@ -91,7 +91,7 @@ import { tickDishTrails, clearDishTrails } from '../engine/dishTrails.mjs'; // #
 import { dishPigmentShed } from './sceneContract.js'; // #1412: the tier-2 shed predicate (the governor's rule, one home)
 import { blendItems, planMorph, planMorphByKey, matchItems } from '../engine/kernel/itemMorph.mjs';
 import { MARK_MOTION_LAW } from './markSeed.mjs';
-import { CALM_LEFT } from './stageBreath.mjs';
+import { calmKeeps, calmPattern } from './stageBreath.mjs';
 import { sanitizeFieldForm, fieldFormInkBBox, reviewAdjustedForm } from '../poets/fieldForm.js'; // #2006 slice 3 — the review morph's janky pose; slice 4 — the adjusted form's room zone
 import { morphEase } from './paletteMix.mjs';
 import {
@@ -285,7 +285,7 @@ export function nodePhase(base, it) {
 }
 
 /** How much of its own motion a layer keeps while a big moment calms the ones not in hand (gl/stageBreath.mjs). */
-const calmShare = (input, id) => (input.calm > 0 && id !== input.activeLayerId ? 1 - (1 - CALM_LEFT) * input.calm : 1);
+const calmShare = (input, id) => (id !== input.activeLayerId ? calmKeeps(input.calm) : 1);
 
 /**
  * #1128 — the living-motion floor for one layer: breath and drift (and pulse, which is off until a Director pattern
@@ -1773,7 +1773,7 @@ export function createLiveResolver({
           id: layer.id,
           isPattern: true,
           layer,
-          pattern: patternBlock,
+          pattern: calmPattern(patternBlock, input.calm),
           ...(patternCulture ? { patternCulture } : {}),
           // #2038 — the stratum's rotation detent rides only while
           // non-zero: the renderer turns the pattern's field texture by

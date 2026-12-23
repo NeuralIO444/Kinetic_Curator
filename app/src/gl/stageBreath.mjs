@@ -86,6 +86,15 @@ export function coastStep(state, { audioOn, level, lost = 0, dtMs }) {
 // ── the calm ────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** What is left of the other layers' motion while a big moment lasts. */
 export const CALM_LEFT = 0.5;
+/** The share of its motion a thing keeps at `calm` (0..1). */
+export const calmKeeps = (calm) => (calm > 0 ? 1 - (1 - CALM_LEFT) * calm : 1);
+/** The pattern modes whose DRIFT is a size of motion, not a speed: turning a speed down mid-way would jump. */
+const CALM_PATTERNS = ['QUILT', 'GLYPH', 'PICTURE'];
+/** The ground behind the marks quiets with the rest. The stored pattern is never written; at rest it is the same object. */
+export function calmPattern(pattern, calm) {
+  if (!(calm > 0) || !pattern || !CALM_PATTERNS.includes(pattern.mode) || !(pattern.drift > 0)) return pattern;
+  return { ...pattern, drift: pattern.drift * calmKeeps(calm) };
+}
 const CALM_IN_MS = 400;
 const CALM_OUT_MS = 2000;
 /** A drop: the sound rises this far above where it has been, within a moment; the calm holds this long after. */

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  calmPattern,
   calmStep,
   clearHitAndCoast,
   coastStep,
@@ -179,6 +180,21 @@ ok('M3 who is moving is counted by name', () => {
   noteBigMove('davis', false);
   assert.equal(bigMoveOn(), false);
 });
+ok(
+  'M4 the ground behind the marks calms to half where its DRIFT is an amount; the stored pattern is never written',
+  () => {
+    const quilt = { mode: 'QUILT', drift: 0.6 };
+    assert.equal(calmPattern(quilt, 0), quilt);
+    assert.equal(calmPattern(quilt, undefined), quilt);
+    assert.equal(calmPattern(quilt, 1).drift, 0.3);
+    assert.equal(quilt.drift, 0.6);
+    const field = { mode: 'FIELD', drift: 0.6 };
+    assert.equal(calmPattern(field, 1), field);
+    assert.ok(src('./liveResolve.mjs').includes('pattern: calmPattern(patternBlock, input.calm)'));
+    assert.ok(src('./liveLoop.mjs').includes('rawBreath * calmKeeps(calm)'));
+  },
+);
+
 ok('W1 a reset forgets it all, the loop records what it drew, and a take plays its own', () => {
   const s = {};
   for (let i = 0; i < 400; i++) {
