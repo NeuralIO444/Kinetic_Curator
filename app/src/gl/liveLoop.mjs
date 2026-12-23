@@ -1044,7 +1044,7 @@ export function createLiveLoop(
 
     // CHOREO (#3060): what was asked of it this frame, once, and how much of the beat and the breeze that leaves. A played
     // take has its own.
-    const choreoNow = choreoInput(choreoBeatsOf(stageRec), clockRec.loop?.anchor, windLoud);
+    const choreoNow = choreoInput(choreoBeatsOf(stageRec), clockRec.loop?.anchor, windLoud, stageRec.beatPos);
     const gains =
       s.markLaw === undefined
         ? choreoGains(choreoNow.choreo, choreoBeatsOf(stageRec))

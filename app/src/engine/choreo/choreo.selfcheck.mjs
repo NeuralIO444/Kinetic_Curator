@@ -11,7 +11,7 @@ import {
   limitPose,
   softLimit,
 } from './index.mjs';
-import { createChoreoScore, LEVEL_EASE_BEATS, CALM_LEVEL, MOVES_MAX } from './score.mjs';
+import { createChoreoScore, LEVEL_EASE_BEATS, CALM_LEVEL, MOVES_MAX, PLACE_BEATS_MIN } from './score.mjs';
 import { listMoves, movePath, movePathFor, movesPose, registerMove } from './moves.mjs';
 import { listStageMovers, moveStage } from './stage.mjs';
 import { choreoApi } from './api.mjs';
@@ -223,7 +223,7 @@ ok('a move: a small wind-up, about 9% past, a hold, and home, with no jump; a he
 });
 
 ok('every move, at full strength on top of the wind, stays inside the limit and leaves no trace', () => {
-  for (const { id } of listMoves()) {
+  for (const { id } of listMoves().filter((m) => m.pose)) {
     const list = [{ id, at: 40, beats: 8, strength: 1.5, dir: 200 }];
     const at = (t, moves) => moveStage(marks, frame(t, moves ? { choreo: { moves } } : {}));
     assert.deepEqual(at(40, list), at(40), `${id} starts at rest`);
@@ -246,6 +246,42 @@ ok('every move, at full strength on top of the wind, stays inside the limit and 
   assert.throws(() => registerMove({ id: 'lean', says: 'x', pose: () => ({}) }), /already registered/);
 });
 
+ok('a move into another layout: the whole stage goes there on an arc, stands, and comes home, with no jump', () => {
+  const many = Array.from({ length: 60 }, (_, i) => ({
+    ...marks[0],
+    key: `p${i}`,
+    x: 60 + ((i * 397) % (W - 120)),
+    y: 60 + ((i * 241) % (H - 120)),
+    scale: 0.6 + (i % 5) * 0.4,
+  }));
+  const places = listMoves().filter((m) => m.place);
+  assert.deepEqual(places.map((m) => m.id), ['ring', 'wave']);
+  const still = { levels: { breeze: 0 } };
+  const at = (items, t, moves) => moveStage(items, frame(t, { choreo: { ...still, moves } }));
+  for (const { id } of places) {
+    const list = [{ id, at: 40, beats: 24, strength: 1.5, dir: 0 }];
+    for (const t of [40, 64]) at(many, t, list).forEach((m, i) => assert.ok(Math.hypot(m.x - many[i].x, m.y - many[i].y) < 1e-6));
+    let before = many;
+    let far = 0;
+    for (let t = 40; t <= 64; t += 1 / 30) {
+      const now = at(many, t, list);
+      now.forEach((m, i) => {
+        far = Math.max(far, Math.hypot(m.x - many[i].x, m.y - many[i].y));
+        assert.ok(Math.hypot(m.x - before[i].x, m.y - before[i].y) < 0.02 * H, `${id} jumps at ${t}`);
+        assert.ok(m.x > 0 && m.x < W && m.y > 0 && m.y < H, `${id} stays on the stage`);
+      });
+      before = now;
+    }
+    assert.ok(far > 0.2 * H, `${id}: a real trip (${far})`);
+    // a mark that is itself moving takes its new place along, and nobody else's jumps
+    const a = at(many, 53, list);
+    const b = at(many.map((m, i) => (i === 7 ? { ...m, x: m.x + 1, y: m.y + 1 } : m)), 53, list);
+    a.forEach((m, i) => assert.ok(Math.hypot(m.x - b[i].x, m.y - b[i].y) < 24, `${id}: ${i}`));
+  }
+  const s = createChoreoScore();
+  s.askMove('ring', { beats: 4 });
+  assert.equal(s.input(10).choreo.moves[0].beats, PLACE_BEATS_MIN, 'never hurried');
+});
 ok('the score: nothing asked, no key; a level eases there; a move is stamped on the next beat', () => {
   const s = createChoreoScore();
   assert.deepEqual(s.input(10), {});
@@ -268,6 +304,30 @@ ok('the score: nothing asked, no key; a level eases there; a move is stamped on 
   assert.deepEqual(s.input(31), {});
 });
 
+ok('the score: the personas share one big move every 16 bars; the artist asks when they like', () => {
+  const s = createChoreoScore();
+  // the movers' beats run at half pace here: the bars are the music's
+  const at = (music) => s.frame(music / 2, null, 0, music);
+  at(31.99);
+  assert.equal(s.askMove('lean', { beats: 8, by: 'davis' }), true);
+  at(40);
+  assert.equal(s.askMove('open', { by: 'lois' }), false);
+  assert.equal(s.takeBigMove(), false);
+  assert.equal(s.askMove('open', {}), true, "the artist's own");
+  at(90);
+  assert.equal(s.askMove('open', { by: 'davis' }), false);
+  at(95.98);
+  assert.equal(s.takeBigMove(), true, 'sixteen bars on, even heard a frame early');
+  assert.equal(s.askMove('open', { by: 'davis' }), false);
+  at(0);
+  assert.equal(s.askMove('open', { by: 'davis' }), true, 'the music started over');
+  // a move that is refused for another reason costs the personas nothing
+  const full = createChoreoScore();
+  full.frame(1);
+  for (let i = 0; i < 4; i++) full.askMove('lean', {});
+  assert.equal(full.askMove('lean', { by: 'davis' }), false);
+  assert.equal(full.takeBigMove(), true);
+});
 ok('the score: calm comes and goes, a restart drops what was playing, too many moves are refused', () => {
   const s = createChoreoScore();
   s.askCalm(16);
@@ -405,7 +465,7 @@ ok('wired: hits, breath, squash, PULSE and the gaits take their size from it, li
 ok('wired: the resolver calls the one door, the loop records the score, the agent hook carries the API', () => {
   const resolve = read('gl/liveResolve.mjs');
   assert.ok(resolve.includes('moveStage(gardenPlaced, gardenOpts)') && !/\bapplyGarden\(/.test(resolve));
-  assert.ok(read('gl/liveLoop.mjs').includes('choreoInput(choreoBeatsOf(stageRec), clockRec.loop?.anchor, windLoud);'));
+  assert.ok(read('gl/liveLoop.mjs').includes('choreoInput(choreoBeatsOf(stageRec), clockRec.loop?.anchor, windLoud, stageRec.beatPos);'));
   assert.ok(read('agentUi/uiBridge.mjs').includes('choreo: choreoApi,'));
 });
 

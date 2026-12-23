@@ -132,6 +132,7 @@ import { subscribeDispatch } from './composition/dispatchPipe.js';
 import { leadOf, stillLeads } from './gl/soundHush.mjs';
 import { startSceneMoves } from './curator/sceneMovesLive.js';
 import { PALETTES } from './data/palettes.js';
+import { takeBigMove } from './engine/choreo/score.mjs';
 import { startLoisCut } from './curator/loisCutLive.js';
 import { loisActivity, LOIS_VIBE_DWELL_MS } from './curator/loisActivity.js';
 
@@ -469,6 +470,7 @@ function AppInner() {
       getBpm: () => useStore.getState().beatBpm,
       isReplaying: isPlaybackActive,
       every: glideTimer,
+      mayMove: takeBigMove, // CHOREO (#3060): one big persona move every 16 bars, whoever makes it
     });
     // persona plan step 7: DAVIS recolors and LOIS plays a cover of the Look, each once in 64 bars, by the MIX crossfade
     const sceneMoves = startSceneMoves({
