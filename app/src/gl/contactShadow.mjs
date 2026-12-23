@@ -30,6 +30,7 @@ export const SHADOW_MAX_OPACITY = 0.8;
 
 const clamp01 = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
 
+import { linToOklab } from '../fx/bloomMath.mjs';
 import { srgb2lin3 } from './filmCurve.mjs'; // #2794 FILM: shadow colour decodes at upload
 import { injectCommon } from './effects/chunks.mjs'; // #2794: kc_lin2srgb for the matte luma
 
@@ -61,42 +62,42 @@ export function darkestSwatch(palette) {
   return best.startsWith('#') ? best : `#${best}`;
 }
 
-/** The palette's lightest swatch (highest luminance; first wins a tie), lower-cased; '#ffffff' when there is none. */
-export function lightestSwatch(palette) {
-  const sw = palette && Array.isArray(palette.swatches) ? palette.swatches : [];
-  let best = '#ffffff';
-  let bestL = -Infinity;
-  for (const c of sw) {
-    const L = hexLuminance(c);
-    if (Number.isFinite(L) && L > bestL) {
-      bestL = L;
-      best = String(c).trim().toLowerCase();
-    }
-  }
-  return best.startsWith('#') ? best : `#${best}`;
-}
-
 /** POOL's fixed pair (#594): what it pools with FILM off, to the bit. */
 export const POOL_INK = Object.freeze([0.07, 0.04, 0.03]);
 export const POOL_PAPER = Object.freeze([0.94, 0.86, 0.72]);
 /** How far the paper leans from the palette's lightest swatch toward white (Matt, 2026-12-23). */
 export const POOL_PAPER_WHITE = 0.25;
 
-/**
- * #2796: POOL's ink and paper from the palette, sRGB 0..1. The ink is the contact shadow's, so the two agree.
- * `mix` ({ from, to, t }, voice states) is a voice MIX in flight: its swatches blend by place, so which one is darkest
- * can change between two frames. The two ends' colours blend instead, and nothing jumps.
- */
-export function poolColors(palette, mix = null) {
-  if (mix?.from && mix.to) {
-    const [a, b] = [mix.from, mix.to].map((v) => poolColors(v.palette ?? palette));
-    const t = clamp01(mix.t ?? 0);
-    const blend = (k) => a[k].map((c, i) => c + (b[k][i] - c) * t);
-    return { poolInk: blend('poolInk'), poolPaper: blend('poolPaper') };
+/** How close in lightness (OKLab L) another swatch must be to the end one before it lends its colour too. */
+const POOL_NEAR = 0.05;
+
+/** The swatches at one end of the lightness scale, mixed: the end one, and any other nearly as far, by how near. */
+function endColor(swatches, end) {
+  const all = swatches.map((c) => {
+    const rgb = hexRgb01(c);
+    return { rgb, l: linToOklab(srgb2lin3(rgb))[0] * end };
+  });
+  const top = Math.max(...all.map((c) => c.l));
+  let sum = 0;
+  const out = [0, 0, 0];
+  for (const { rgb, l } of all) {
+    const w = Math.max(0, 1 - (top - l) / POOL_NEAR) ** 2;
+    sum += w;
+    for (let i = 0; i < 3; i++) out[i] += rgb[i] * w;
   }
+  return out.map((c) => c / sum);
+}
+
+/**
+ * #2796: POOL's ink and paper from the palette, sRGB 0..1: its darkest swatch, and its lightest leaned to white. Mostly
+ * one swatch each. Two that are nearly as dark share, so when a voice MIX carries one past the other the colour glides
+ * across instead of jumping, live and in a take alike.
+ */
+export function poolColors(palette) {
+  const sw = (Array.isArray(palette?.swatches) ? palette.swatches : []).filter((c) => Number.isFinite(hexLuminance(c)));
   return {
-    poolInk: hexRgb01(darkestSwatch(palette)),
-    poolPaper: hexRgb01(lightestSwatch(palette)).map((c) => c + (1 - c) * POOL_PAPER_WHITE),
+    poolInk: endColor(sw.length ? sw : ['#000000'], -1),
+    poolPaper: endColor(sw.length ? sw : ['#ffffff'], 1).map((c) => c + (1 - c) * POOL_PAPER_WHITE),
   };
 }
 

@@ -1223,7 +1223,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
     ...(() => {
       if (!doc.light) return {};
       const pal = doc.palette || resolvePalette(doc.paletteId || 'praystation', doc.paletteOverrides || null);
-      const sun = contractLight(doc.light, pal, doc.film === true ? poolColors(pal, doc.voiceMix) : null); // #2796
+      const sun = contractLight(doc.light, pal, doc.film === true ? poolColors(pal) : null); // #2796
       if (!sun) return {};
       // #2104 Q2 — the standing style's MATERIAL answers this sun, through light only
       // (ruled 2026-11-13): while a world stands, the contract sun is the response's
