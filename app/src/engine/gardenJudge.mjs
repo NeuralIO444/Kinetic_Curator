@@ -14,7 +14,8 @@
 // TASTE's reading is analytic: each mark's peak travel from the phrase's own deal (no sampling, so no frame rate).
 //   clutter    more than half the marks travel at least CLUTTER_TRAVEL
 //   hierarchy  the ground's mean travel is over the lead's
-import { dealFor, familyFor, speedScale, ROLE_AMP } from './gardenOscillate.mjs';
+import { dealFor, familyFor, speedHeadroom, stackShown, ROLE_AMP } from './gardenOscillate.mjs';
+import { stackDeal } from './gardenStack.mjs';
 import { FOLLOW_REACH } from './gardenFollow.mjs';
 import { cultureDampStep, cultureDampTarget } from './cultureGait.mjs'; // the gait M6 damp shape (G24)
 import { gardenDraw, stylePoolId, PHRASE_BEATS } from './garden.js';
@@ -77,7 +78,7 @@ export function scoreGardenMotion(marks) {
 }
 
 /** One mark's peak travel in phrase `ph` under a pool shape, from the deal DAVIS dealt it. */
-function travelOf(m, ph, shape, ctx) {
+export function travelOf(m, ph, shape, ctx) {
   const poolId = stylePoolId(m.style);
   const deal = dealFor(ctx.seed, poolId, ph, m.rec);
   const a = m.amp * shape.amp * deal.amp;
@@ -88,8 +89,15 @@ function travelOf(m, ph, shape, ctx) {
     return FOLLOW_REACH * a * (m.lead ? 1 : 1 - f.homeSpring) * (PATH_EXTENT[f.leaderPath] ?? 1);
   }
   const t = m.rec.targets;
-  const cap = speedScale(m.rec, deal.periodBeats, ctx.unitPx, ctx.secPerBeat, ctx.law);
-  return a * cap * (Math.hypot(t.x || 0, t.y || 0) + TURN_WEIGHT * ((t.rot || 0) / 180 + (t.scale || 0)));
+  const stack = stackShown({ seed: ctx.seed, poolId, style: m.style, gardenLaw: ctx.stackLaw }, ph); // #2980
+  const { periodBeats } = stackDeal(deal, stack);
+  const cap = Math.min(1, speedHeadroom(m.rec, periodBeats, ctx.unitPx, ctx.secPerBeat, ctx.law, stack));
+  return (
+    a *
+    cap *
+    (stack?.peak || 1) *
+    (Math.hypot(t.x || 0, t.y || 0) + TURN_WEIGHT * ((t.rot || 0) / 180 + (t.scale || 0)))
+  );
 }
 
 /** The pools that stand in a sparse (early) phrase: all but the seeded share that moves (never fewer than one moves). */

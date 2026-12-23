@@ -211,6 +211,12 @@ export function gardenOscillatePose(t, o) {
 
 /** What the pool's oscillator wears in one phrase (#2980), or null. */
 const stackOf = (o, ph) => (o.stack ? stackFor((o.seed >>> 0) ^ hashStr(o.poolId), ph, o.stack) : null);
+/** The stack a style may wear under a garden law, or null (#2980). */
+const styleStack = (style, gardenLaw) =>
+  (gardenLaw | 0) >= STACK_GARDEN_LAW && CANON_STACKS[style] ? CANON_STACKS[style] : null;
+/** The stack the stage shows on a style's pool in one phrase, for a reader of the motion (the judge). */
+export const stackShown = ({ seed, poolId, style, gardenLaw }, ph) =>
+  stackOf({ seed, poolId, stack: styleStack(style, gardenLaw) }, ph);
 
 /** A mark's amplitude in one phrase: its own, times the phrase shape's factor (GD7; no shape = its own). */
 function shapedAmp(o, ph) {
@@ -323,6 +329,7 @@ export function applyGarden(items, o) {
         secPerBeat: o.secPerBeat,
         law: o.law,
         gardenLaw,
+        stackLaw: o.gardenLaw | 0, // the whole law: `gardenLaw` here only tells oscillators from families
         marks: () => judgeMarks(items, o.styleOf, leaders, gardenLaw),
       })
     : null;
@@ -375,7 +382,8 @@ export function applyGarden(items, o) {
       swell: swellAt ? swellAt(it, style) : 0, // GD4 (#2840): the QUEEN's tap envelope at this mark
       swellSecPerBeat: o.taps ? o.taps.secPerBeat : 0,
     };
-    if ((o.gardenLaw | 0) >= STACK_GARDEN_LAW && CANON_STACKS[style]) base.stack = CANON_STACKS[style]; // #2980
+    const stack = styleStack(style, o.gardenLaw); // #2980
+    if (stack) base.stack = stack;
     if (shapeAt) base.shape = (ph) => shapeAt(style, ph); // GD7 (#2843)
     // GD5 (#2841): the couplings wrap whichever pose the mark runs (oscillate, or the law-2+ family pose)
     const poseFn = followOpts ? (tt, a) => gardenMarkPose(tt, { ...a, ...followOpts }) : gardenOscillatePose;

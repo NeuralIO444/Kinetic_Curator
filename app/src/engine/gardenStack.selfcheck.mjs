@@ -2,8 +2,9 @@
 // GARDEN, stacked waves (#2980): a slow wave swells an oscillator, or its top is cut flat; older takes move as they did.
 import assert from 'node:assert/strict';
 import { stackDeal, stackFor, stackSlope, stackWave, STACK_SHARE } from './gardenStack.mjs';
-import { applyGarden, waveAt, waveSlope } from './gardenOscillate.mjs';
-import { LIVE_GARDEN_LAW, PHRASE_BEATS, STACK_GARDEN_LAW, WATER_GARDEN_LAW } from './garden.js';
+import { applyGarden, gardenOscillatePose, stackShown, waveAt, waveSlope } from './gardenOscillate.mjs';
+import { travelOf, TURN_WEIGHT } from './gardenJudge.mjs';
+import { LIVE_GARDEN_LAW, PHRASE_BEATS, stylePoolId, STACK_GARDEN_LAW, WATER_GARDEN_LAW } from './garden.js';
 import { CANON_STACKS, canonBehavesFor } from '../data/canon/garden.js';
 import { CANON_STYLE_IDS } from '../data/canon/styles.js';
 import { LIVE_MOTION_LAW, lawFor } from './motionLaw.mjs';
@@ -76,6 +77,51 @@ ok('a cut wave runs slower instead of shrinking: it keeps most of its travel und
     const speed = (P, st) => stackSlope(waveSlope(rec.wave, rec.edgeBeats / P), P, st) / P;
     assert.ok(speed(slow.periodBeats, stack) < 1.25 * speed(deal.periodBeats, null), style);
   }
+});
+ok('the judge reads the wave the stage shows, and the plain one for an older take', () => {
+  const seen = {};
+  for (const law of [WATER_GARDEN_LAW, STACK_GARDEN_LAW]) {
+    applyGarden(items, {
+      t: 20,
+      seed: 7,
+      W: 1600,
+      H: 1131,
+      styleOf: (it) => it.style,
+      secPerBeat: 0.5,
+      law: LAW,
+      gardenLaw: law,
+      judge: (ctx) => {
+        seen[law] = ctx;
+        return () => ({ amp: 1, families: ['oscillate'] });
+      },
+    });
+  }
+  const shape = { amp: 1, families: ['oscillate'] };
+  let worn = 0;
+  for (const style of ['japanese', 'organic', 'op', 'memphis']) {
+    const rec = waveOf(style);
+    const poolId = stylePoolId(style);
+    for (let ph = 1; ph < 8; ph++) {
+      const read = (law) => travelOf({ style, rec, amp: 1 }, ph, shape, seen[law]);
+      const stack = stackShown({ seed: 7, poolId, style, gardenLaw: STACK_GARDEN_LAW }, ph);
+      if (!stack) assert.equal(read(STACK_GARDEN_LAW), read(WATER_GARDEN_LAW));
+      else {
+        worn++;
+        let peak = 0;
+        const o = { rec, poolId, seed: 7, amp: 1, spread01: 0, secPerBeat: 0.5, law: LAW, stack: CANON_STACKS[style] };
+        const { unitPx } = seen[STACK_GARDEN_LAW];
+        for (let t = ph * PHRASE_BEATS + 1; t < (ph + 1) * PHRASE_BEATS; t += 0.02) {
+          const p = gardenOscillatePose(t, { ...o, unitPx });
+          const turn = TURN_WEIGHT * (Math.abs(p.dRot) / 180 + Math.abs(p.sx - 1));
+          peak = Math.max(peak, Math.hypot(p.dx, p.dy) / unitPx + turn);
+        }
+        const says = read(STACK_GARDEN_LAW);
+        // never under the stage; a little over on a wave as long as the phrase, whose top misses the swell's
+        assert.ok(peak <= says * 1.001 && peak > says * 0.65, `${style} ${ph}: stage ${peak}, judge ${says}`);
+      }
+    }
+  }
+  assert.ok(worn > 8);
 });
 ok('DAVIS deals it: seeded, about two phrases of three, the rest plain', () => {
   let worn = 0;

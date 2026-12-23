@@ -12,4 +12,4 @@ DAVIS deals it, seeded: two phrases of three wear the stack, the third runs plai
 
 **Choice for Matt.** Which styles wear which wave, how far each goes, and how often (two phrases of three). All of it is data in `data/canon/garden.js` (`CANON_STACKS`) and `STACK_SHARE`.
 
-**Checks.** `engine/gardenStack.selfcheck.mjs` (5), the garden suites, and a before and after film from the running app.
+**Checks.** `engine/gardenStack.selfcheck.mjs` (6; TASTE reads the stacked wave too), the garden suites, and a before and after film from the running app.
