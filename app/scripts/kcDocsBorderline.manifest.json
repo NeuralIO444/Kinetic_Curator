@@ -337,6 +337,10 @@
             "title": "The dish as source of truth: architecture sketch (#1183, dish spine step 5)"
           },
           {
+            "file": "docs/design/escher-interlock-persona-spec-2026-12-22.md",
+            "title": "ESCHER / INTERLOCK: persona draft and scope (Matt session, 2026-12-22)"
+          },
+          {
             "file": "docs/design/field-eval-loop-2026-10-31.md",
             "title": "FIELD Eval Loop (pure functional core)"
           },
@@ -509,7 +513,7 @@
             "title": "DESIGN (deferred) — Worker-thread kernel"
           }
         ],
-        "docCount": 58,
+        "docCount": 59,
         "subdirectoryFiles": [
           "docs/design/assets-rebuild/score-complex.json"
         ],

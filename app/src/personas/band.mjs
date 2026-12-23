@@ -56,6 +56,9 @@ export const BAND_SEATS = deepFreeze({
   carson: { role: 'horn', solos: true, answers: true },
   greiman: { role: 'horn', solos: true, answers: true },
   ashworth: { role: 'horn', solos: true, answers: true },
+  // INTERLOCK (#3023): he will answer and never solo. Until his measures exist the seat answers nothing. Last in cast
+  // order, so turning him on moves nobody else's draw.
+  escher: { role: 'second', solos: false, answers: false },
 });
 
 const idsWhere = (pred) => Object.freeze(Object.keys(BAND_SEATS).filter((id) => pred(BAND_SEATS[id])));
