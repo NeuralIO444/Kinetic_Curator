@@ -8,6 +8,7 @@ checked: 2026-11-19
 # Chris Ashworth — inspiration
 
 ## Works and methods, in our own words
+tags: layout, material, marks
 
 - **The Ray Gun years (from 1997):** the interview the record cites is his own account of art
   directing Ray Gun — the method this doctrine keeps is the order of operations: a strict Swiss
