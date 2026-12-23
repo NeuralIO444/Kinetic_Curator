@@ -60,6 +60,12 @@ ok('outlines: paths with holes, circles, polygons and groups are read; a line ha
   for (const junk of [null, {}, { svg: '' }, { svg: '<path d="M"/>' }, { svg: '<circle r="1e999"/>' }])
     assert.equal(outlineOf(junk), null);
   assert.deepEqual(svgOutlines(undefined), []);
+  assert.ok(
+    outlineOf({ id: 'z', svg: '<path fill="#000" d="M10 10L90 10L90 90z100"/>' }),
+    'a number after a Z is skipped, not read for ever',
+  );
+  const hair = '<path fill-rule="evenodd" d="M0 0H100V100H0ZM0.3 0.3H99.7V99.7H0.3Z"/>';
+  assert.equal(outlineOf({ id: 'h', svg: hair }), null, 'a hairline ring has no room for marks');
 });
 ok('every inner mark is inside the shape, every third walks its edge, all of them on the stage', () => {
   for (const a of [LETTER, byId('geo_star5_01'), byId('geo_star4_01'), byId('org_petal_02'), byId('org_blob_01')]) {
@@ -93,7 +99,8 @@ ok('which shape: the chosen mark, else the newest upload even when it is switche
   const lab = { ...other, id: 'user:lab', source: 'wetlab' };
   const pool = [byId('geo_star4_01'), byId('geo_star5_01')];
   const pick = (o) => pickFillOutline({ pool, seed: 3, ...o });
-  assert.equal(pick({ uploaded: [LETTER, other, lab] }), outlineOf(other));
+  const construct = { ...lab, id: 'user:cn-1', source: 'construct' };
+  assert.equal(pick({ uploaded: [LETTER, other, lab, construct] }), outlineOf(other), 'one the player brought in');
   assert.equal(pick({ uploaded: [LETTER, other], chosen: 'user:letter' }), outlineOf(LETTER));
   assert.equal(pick({ uploaded: [], chosen: 'geo_star5_01' }), outlineOf(pool[1]));
   assert.equal(
@@ -107,6 +114,21 @@ ok('which shape: the chosen mark, else the newest upload even when it is switche
     fillChoices([LETTER, other, lab], pool).map((a) => a.id),
     ['user:other', 'user:letter', 'geo_star4_01', 'geo_star5_01'],
   );
+});
+ok('a big pool: the pick stops at the first mark that will do, and the picker reads only what it shows', () => {
+  let read = 0;
+  const big = Array.from({ length: 3000 }, (_, i) => ({
+    id: `big_${i}`,
+    get svg() {
+      read++;
+      return `<circle cx="50" cy="50" r="${20 + i / 100}"/>`;
+    },
+  }));
+  for (let i = 0; i < 50; i++) assert.ok(pickFillOutline({ pool: big, seed: 9 }));
+  assert.ok(read <= 100, `${read} reads for 50 frames`);
+  read = 0;
+  assert.equal(fillChoices([], big, 23).length, 23);
+  assert.ok(read <= 46, `${read} reads for 23 cells`);
 });
 ok('on the stage: the marks sit in the shape at a size that fits, and no other layout changes', () => {
   const run = (over, uploads = [LETTER], cache = undefined) =>

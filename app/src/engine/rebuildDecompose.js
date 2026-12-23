@@ -160,6 +160,7 @@ function flattenPath(d, arcStep = ARC_STEP_FIT) {
       y = sy;
       cur = null;
       lcx = lqx = null;
+      cmd = null; // a number straight after a Z belongs to no command: skipped above, never read as another Z for ever
     } else if (C === 'C' || C === 'S') {
       let x1, y1;
       if (C === 'C') {

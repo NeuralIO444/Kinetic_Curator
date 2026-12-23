@@ -86,16 +86,20 @@ const segDist2 = (x, y, [ax, ay, bx, by, len]) => {
   return (x - ax - t * (bx - ax)) ** 2 + (y - ay - t * (by - ay)) ** 2;
 };
 
-/** The whole layout for one shape, count and stage: `{ edge, inner, gap }`, places in stage px. Built once, then dealt. */
-export function fillPlan({ fillShape, count, w, h, seed, seedOffsets }) {
-  const shape = fillShape || CIRCLE;
-  const n = Math.max(1, Math.round(count) || 1);
-  const key = `${shape.key}|${n}|${w}x${h}|${seed >>> 0}|${seedOffsets?.spatial || 0}`;
-  const hit = cache.get(key);
+const laidCache = new Map();
+const keepIn = (map, key, value) => {
+  if (map.size >= CACHE_MAX) map.delete(map.keys().next().value);
+  map.set(key, value);
+  return value;
+};
+
+/** The shape laid on the stage: its parts, edges and area in stage px. The slow half, and the count does not change it. */
+function laid(shape, w, h) {
+  const key = `${shape.key}|${w}x${h}`;
+  const hit = laidCache.get(key);
   if (hit) return hit;
   const k = Math.min((FILL_SPAN * h) / shape.h, (FILL_SPAN * w) / shape.w);
   const [bw, bh] = [shape.w * k, shape.h * k];
-  const [ox, oy] = [(w - bw) / 2, (h - bh) / 2];
   const parts = shape.parts.map((p) => ({
     evenOdd: p.evenOdd,
     rings: p.rings.map((r) => r.map(([x, y]) => [(x - shape.x) * k, (y - shape.y) * k])),
@@ -106,12 +110,23 @@ export function fillPlan({ fillShape, count, w, h, seed, seedOffsets }) {
   for (let a = 0; a < NET; a++)
     for (let b = 0; b < NET; b++) if (insideShape(parts, ((a + 0.5) / NET) * bw, ((b + 0.5) / NET) * bh)) cells++;
   const area = Math.max(1, (cells / (NET * NET)) * bw * bh);
+  const edges = edgesOf(parts);
+  const around = edges.reduce((s, e) => s + e[4], 0);
+  return keepIn(laidCache, key, { bw, bh, ox: (w - bw) / 2, oy: (h - bh) / 2, parts, area, edges, around });
+}
+
+/** The whole layout for one shape, count and stage: `{ edge, inner, gap }`, places in stage px. Built once, then dealt. */
+export function fillPlan({ fillShape, count, w, h, seed, seedOffsets }) {
+  const shape = fillShape || CIRCLE;
+  const n = Math.max(1, Math.round(count) || 1);
+  const key = `${shape.key}|${n}|${w}x${h}|${seed >>> 0}|${seedOffsets?.spatial || 0}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const { bw, bh, ox, oy, parts, area, edges, around } = laid(shape, w, h);
   const nEdge = Math.ceil(n / EDGE_EVERY);
   const nInner = Math.max(1, n - nEdge);
   const gap = Math.sqrt(area / nInner);
 
-  const edges = edgesOf(parts);
-  const around = edges.reduce((s, e) => s + e[4], 0);
   const edge = [];
   const start = rngForChannel(seed, 'fill', seedOffsets)();
   for (let i = 0, e = 0, passed = 0; around > 0 && i < nEdge; i++) {
@@ -133,10 +148,7 @@ export function fillPlan({ fillShape, count, w, h, seed, seedOffsets }) {
     if (edges.some((e) => segDist2(p.x, p.y, e) < keep)) near.push({ x: ox + p.x, y: oy + p.y });
     else inner.push({ x: ox + p.x, y: oy + p.y });
   }
-  const plan = { edge, inner: inner.length >= nInner ? inner : [...inner, ...near], gap };
-  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
-  cache.set(key, plan);
-  return plan;
+  return keepIn(cache, key, { edge, inner: inner.length >= nInner ? inner : [...inner, ...near], gap });
 }
 
 /** How much smaller marks are drawn so they fit their gaps: 1 = as they are. `base` is the scale range [lo, hi]. */

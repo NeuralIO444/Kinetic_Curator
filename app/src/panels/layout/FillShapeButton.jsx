@@ -29,9 +29,9 @@ function Picker({ value }) {
   const customAssets = useStore((s) => s.customAssets);
   const enabled = useStore((s) => s.enabledAssets);
   const pool = mergePool(ASSETS, customAssets || []).filter((a) => enabled?.[a.id]);
-  const all = fillChoices(customAssets, pool);
-  const shown = all.slice(0, SHOWN);
-  const chosen = value && !shown.some((a) => a.id === value) ? all.find((a) => a.id === value) : null;
+  const shown = fillChoices(customAssets, pool, SHOWN);
+  const picked = value && !shown.some((a) => a.id === value) ? pool.find((a) => a.id === value) : null;
+  const chosen = picked && outlineOf(picked) ? picked : null;
   const options = [
     { id: AUTO, label: 'newest', glyph: 'AUTO', title: 'Your newest uploaded mark, or one the seed deals' },
     ...(chosen ? [chosen, ...shown.slice(0, -1)] : shown).map((a) => ({
