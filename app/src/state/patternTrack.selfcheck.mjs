@@ -288,6 +288,22 @@ ok('removing: a PATTERN track goes freely, the LAST KC track stays even if a pat
   assert.equal(S().activeLayerId, 'kc-b', 'the next active layer is a KC track, never the pattern track');
 });
 
+ok('two layers made in the same millisecond never share an id, whatever the dice say', () => {
+  seed();
+  const [now, random] = [Date.now, Math.random];
+  Date.now = () => 1766500000000;
+  Math.random = () => 0.5;
+  try {
+    S().addPatternLayer('GLYPH');
+    S().duplicateLayer(pt().id);
+    S().duplicateLayer(pt().id);
+  } finally {
+    [Date.now, Math.random] = [now, random];
+  }
+  const ids = S().layers.map((l) => l.id);
+  assert.equal(new Set(ids).size, ids.length, ids.join(' '));
+});
+
 ok('duplicate: a copy of a PATTERN track is the same pattern, no snapshot; solo treats it as content', () => {
   seed();
   S().addPatternLayer('GLYPH');
