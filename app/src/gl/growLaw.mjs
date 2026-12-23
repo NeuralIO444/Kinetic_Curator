@@ -122,7 +122,7 @@ export function growWords(it, seed, frame, cell, geo) {
 
 /** Where an asset's map sits in the growth texture: columns, rows, and its cell [u, v, du, dv]. Under the maps stand the
  *  characters the stamps count with, `CHARS_HIGH` texels of them. */
-export const GROW_COLS = 8; // both sides stay under 4096, which every WebGL2 device takes
+export const GROW_COLS = 8; // both sides stay under 4096, which practically every device takes
 export const CHARS_HIGH = 384;
 export const GROW_ROWS = Math.ceil(GROW_IDS.length / GROW_COLS);
 /** The marks' share of the texture's height. */
