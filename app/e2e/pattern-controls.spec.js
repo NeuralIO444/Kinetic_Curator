@@ -193,7 +193,7 @@ test('DROP: the toggle writes through, an armed SHUFFLE shows it and lands later
   // The tap and both readings share one trip to the page: on a slow runner the bar can land between two trips.
   const tapped = await shuffle.evaluate(async (el) => {
     el.click();
-    await new Promise((done) => setTimeout(done, 0));
+    await new Promise((done) => requestAnimationFrame(done)); // the gate ticks per frame: one tick must not land it
     const { layers } = window.__kcStore.getState();
     return { armed: el.getAttribute('data-armed'), seed: layers.find((l) => l.type === 'pattern').pattern.seed };
   });
