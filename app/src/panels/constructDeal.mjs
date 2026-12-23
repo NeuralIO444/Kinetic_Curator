@@ -3,6 +3,7 @@
 // What the CONSTRUCT strip reads and does, apart from React and the store: the KIN press and the CUR funnel over the
 // construct adapter (deal/constructAdapter.mjs), which recipe CUR narrows from, and a candidate's record. Pure: no
 // clock, no Math.random, no store.
+import { dealtShapeId } from '../engine/constructRules.js';
 import { press as kineticPress, nextScope, sanitizeScope } from '../deal/kineticEngine.mjs';
 import { funnel } from '../deal/curatorEngine.mjs';
 import {
@@ -65,11 +66,12 @@ export const nextConstructScope = (scope) => nextScope(constructAdapter, scope);
 
 /**
  * The recipe a banked record was built from, as near as the record can say: its style, seed, and the shapes it
- * actually used. Null for a record that is not a construct or uses fewer than CONSTRUCT_FLOOR distinct shapes.
+ * actually used, under the names they are dealt by today. Null for a record that is not a construct or uses fewer than CONSTRUCT_FLOOR distinct shapes.
  */
 export function recipeOfRecord(record) {
   if (!record || typeof record.style !== 'string' || !Array.isArray(record.parts)) return null;
-  const vocabulary = [...new Set(record.parts.map((p) => p && p.asset).filter((a) => typeof a === 'string'))].sort();
+  const used = record.parts.map((p) => p && p.asset).filter((a) => typeof a === 'string');
+  const vocabulary = [...new Set(used.map(dealtShapeId))].sort();
   const c = { style: record.style, vocabulary, seed: Number(record.seed) >>> 0 };
   return vocabulary.length >= CONSTRUCT_FLOOR && constructKey(c) ? c : null;
 }

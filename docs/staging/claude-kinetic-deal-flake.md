@@ -1,6 +1,6 @@
 # Every Look deals constructs again
 
-The redraws of 2026-12-23 (#3059) took 47 old marks out of the deals. Six Canon styles still named some of them for their
+The redraws of 2026-12-23 (#3059) took 44 old marks out of the deals. Six Canon styles still named some of them for their
 constructs, so those styles dealt from fewer shapes, and MARKS, left with one, dealt none on its six Looks. It showed as a
 check that failed at random.
 
