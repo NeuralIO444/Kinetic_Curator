@@ -1071,9 +1071,10 @@ export function createLiveLoop(
         ? beatStep(ballisticsState, { size: routes.scaleMul, breath: routes.breathAudio, dtMs: dtSec * 1000 })
         : { size: routes.scaleMul, breath: 0 };
     const scaleMul = shareOfSize(beat.size, gains.beat);
-    // a take carries the breath it was drawn with; one from before that follows its routes, a little late, as it did
+    // a take carries the breath it was drawn with; one from before garden law 13 follows its routes, a little late, as it did
     const lift = s.markLaw === undefined ? beat.breath * gains.beat : (s.choreo?.lift ?? 0);
-    const followed = s.markLaw === undefined || lift ? 0 : routes.breathAudio * gains.beat;
+    const carries = s.markLaw === undefined || (s.gardenLaw ?? 0) >= IDLE_GARDEN_LAW;
+    const followed = carries ? 0 : routes.breathAudio * gains.beat;
 
     // LIFE is the breeze's dial (CHOREO #3060, garden law 13). The whole picture still sways in a take from before it, and
     // on a stage of nothing but swarms, which no wind reaches yet: never on top of the breeze.

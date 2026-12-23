@@ -392,6 +392,7 @@ ok('wired: hits, breath, squash, PULSE and the gaits take their size from it, li
     '(s.gardenLaw ?? 0) >= IDLE_GARDEN_LAW ? s.choreo : undefined',
     'beat.breath * gains.beat',
     'withLift(choreoNow, lift)',
+    'const followed = carries ? 0 : routes.breathAudio * gains.beat;',
     '(routes.squash ?? 0) * gains.beat',
     'contract.kinemes = gaitsAt(contract.kinemes, gains.breeze)',
   ])
