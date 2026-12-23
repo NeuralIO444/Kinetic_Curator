@@ -82,8 +82,18 @@ export const POOL_PAPER = Object.freeze([0.94, 0.86, 0.72]);
 /** How far the paper leans from the palette's lightest swatch toward white (Matt, 2026-12-23). */
 export const POOL_PAPER_WHITE = 0.25;
 
-/** #2796: POOL's ink and paper from the palette, sRGB 0..1. The ink is the contact shadow's, so the two agree. */
-export function poolColors(palette) {
+/**
+ * #2796: POOL's ink and paper from the palette, sRGB 0..1. The ink is the contact shadow's, so the two agree.
+ * `mix` ({ from, to, t }, voice states) is a voice MIX in flight: its swatches blend by place, so which one is darkest
+ * can change between two frames. The two ends' colours blend instead, and nothing jumps.
+ */
+export function poolColors(palette, mix = null) {
+  if (mix?.from && mix.to) {
+    const [a, b] = [mix.from, mix.to].map((v) => poolColors(v.palette ?? palette));
+    const t = clamp01(mix.t ?? 0);
+    const blend = (k) => a[k].map((c, i) => c + (b[k][i] - c) * t);
+    return { poolInk: blend('poolInk'), poolPaper: blend('poolPaper') };
+  }
   return {
     poolInk: hexRgb01(darkestSwatch(palette)),
     poolPaper: hexRgb01(lightestSwatch(palette)).map((c) => c + (1 - c) * POOL_PAPER_WHITE),

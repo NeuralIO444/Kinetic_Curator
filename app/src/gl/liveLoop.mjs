@@ -1785,6 +1785,7 @@ export function createLiveLoop(
         layers: drawnLayers,
         light: drawnLight,
         film: s.film === true, // #2794 — the render law rides the contract doc
+        voiceMix: s.voiceMix, // #2796: POOL's two colours blend end to end through a MIX
         dither: s.dither === 'stbn' ? 'stbn' : 'bayer', // #2795 — the dither rides the contract doc
         drawLaw: s.drawLaw, // WEAVE DO3 (#2897): a replayed take's draw law, laid over the view; live: absent = the live law
         world: worldNow, // #2104: the standing world (the contract omits the key when none stands)

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sanitizeLight, contractLight, LIGHT_DEFAULT } from './light.js';
 import { resolvePalette } from './palettes.js';
+import { mixVoiceState } from './voices.js';
 import { buildSceneContract } from '../gl/sceneContract.js';
 import { linToOklab } from '../fx/bloomMath.mjs';
 import { srgb2lin3 } from '../gl/filmCurve.mjs';
@@ -49,5 +50,30 @@ test('#2796 a pooled pixel lands nearer the palette than the fixed pair did', ()
     // hair further: it only has to stay close.
     const near = id === 'v01d' ? 0.03 : dist(POOL_PAPER, light);
     assert.ok(dist(poolPaper, light) <= near, `${id}: the highlight`);
+  }
+});
+
+test('#2796 a voice MIX carries the pair across without a jump', () => {
+  const at = (id) => ({ params: {}, palette: resolvePalette(id) });
+  for (const [a, b] of [
+    ['praystation', 'hydra'],
+    ['hydra', 'v01d'],
+  ]) {
+    const mix = { from: at(a), to: at(b) };
+    const pair = (t) => poolColors(mixVoiceState(mix.from, mix.to, t).palette, { ...mix, t });
+    assert.deepEqual(pair(0), poolColors(mix.from.palette), 'it starts on the first palette');
+    assert.deepEqual(
+      Object.values(pair(1))
+        .flat()
+        .map((c) => c.toFixed(9)),
+      Object.values(poolColors(mix.to.palette))
+        .flat()
+        .map((c) => c.toFixed(9)),
+      'and lands on the second',
+    );
+    for (let i = 0; i < 200; i++) {
+      const [p, q] = [pair(i / 200), pair((i + 1) / 200)].map((v) => Object.values(v).flat());
+      assert.ok(Math.max(...p.map((c, k) => Math.abs(c - q[k]))) <= 1 / 200 + 1e-9, `${a} to ${b}: no jump at ${i}`);
+    }
   }
 });

@@ -15,4 +15,4 @@ FILM off is unchanged to the bit, and so is any stage with POOL at 0. The scene 
 
 - No new take field, as the issue rules: a take recorded with FILM on and POOL up replays with its palette's colors, not the old brown.
 - The resolve's `u_fake` wrap (issue step 4) is left alone. Nothing in the app turns it on and its highlight half is already retired under FILM; it would add two uniforms to every frame for a path nobody sees.
-- Palettes change through the existing dissolve, so the new colors arrive with it and never snap.
+- Picking a palette goes through the existing dissolve. A voice MIX blends swatches one by one, where the darkest one can change between two frames, so POOL's pair blends from the first palette's to the second's instead.
