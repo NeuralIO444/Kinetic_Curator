@@ -131,6 +131,10 @@ import { wireEventBus } from './composition/wireEventBus.js';
 import { subscribeDispatch } from './composition/dispatchPipe.js';
 import { leadOf, stillLeads } from './gl/soundHush.mjs';
 import { startSceneMoves } from './curator/sceneMovesLive.js';
+import { startSpecialty } from './curator/specialtyLive.js'; // the persona he picked, in its own area
+import { pickedPersonas } from './curator/pickedPersonas.js';
+import { isLiveSwarmMode } from './data/layout-modes.js';
+import { scanoKnobsFromLayout } from './gl/scanography.mjs';
 import { PALETTES } from './data/palettes.js';
 import { takeBigMove } from './engine/choreo/score.mjs';
 import { startLoisCut } from './curator/loisCutLive.js';
@@ -533,6 +537,37 @@ function AppInner() {
       getSeed: () => useStore.getState().seed,
       isReplaying: isPlaybackActive,
     });
+    // Matt, 2026-12-23: the persona he picked works in its own area, touch and shaders.
+    const specialty = startSpecialty({
+      getWho: pickedPersonas,
+      getStage: () => {
+        const st = useStore.getState();
+        if (st.voiceMix) return null; // a crossfade writes these dials itself
+        const lp = st.layoutParams;
+        return {
+          params: lp,
+          locked: st.lockedParams,
+          layerId: st.activeLayerId,
+          swarm: isLiveSwarmMode(lp.mode),
+          // LEAVE holds its stamps, so an effect there would never leave
+          shaders: !st.perfTier1 && lp.trail !== 'leave' && !scanoKnobsFromLayout(lp).armed,
+        };
+      },
+      setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true, keepVoice: true }),
+      mendLayer: (id, fix) =>
+        useStore.setState((st) => {
+          const snap = st.layerSnapshots[id];
+          if (!snap?.layoutParams) return {};
+          return {
+            layerSnapshots: { ...st.layerSnapshots, [id]: { ...snap, layoutParams: fix(snap.layoutParams) } },
+          };
+        }),
+      getWhy: (persona, tags) => ensureArchiveRetriever().entryForMove(persona, tags),
+      getSeed: () => useStore.getState().seed,
+      getBpm: () => useStore.getState().beatBpm,
+      isReplaying: isPlaybackActive,
+      every: glideTimer,
+    });
     // #2049 — the Canon binder: wires each Canon record's own declared bus binding (what it listens to, what it
     // announces) and keeps the Canon state the minds are handed each bar. It only watches and announces — it
     // asks the stage for nothing — and is muted while a take plays back.
@@ -673,6 +708,7 @@ function AppInner() {
       trio.stop();
       loisCut.stop();
       sceneMoves.stop();
+      specialty.stop();
       stopFaces();
       stopFeed();
       stopStory();

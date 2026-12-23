@@ -8,6 +8,7 @@ checked: 2026-11-19
 # David Bowie — inspiration
 
 ## Works and methods, in our own words
+tags: fresh, stuck
 
 - **Low (1977):** made at Hansa Studio in West Berlin with Brian Eno. For the record, Bowie and
   Eno worked with Eno's *Oblique Strategies* — a deck of cryptic cards turned over to push the

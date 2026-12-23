@@ -8,6 +8,7 @@ checked: 2026-11-19
 # David Carson — inspiration
 
 ## Works and methods, in our own words
+tags: type, marks, material
 
 - **The ray-gun register:** the design doc that sources his identity is the ray-gun headroom study
   — type treated as texture and impact first, legibility argued with rather than obeyed. His two

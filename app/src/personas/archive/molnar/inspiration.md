@@ -8,6 +8,7 @@ checked: 2026-11-19
 # Vera Molnár — inspiration
 
 ## The method, in our own words
+tags: layout, marks, quiet
 
 The voice's whole method is its distillation, stated in the record as: "Organized structure with ~1% disorder: vast seas of tiny marks, near-zero chaos, pared-down vocabulary." The
 record's taste weights are the same sentence as numbers — the features it leans toward and the
