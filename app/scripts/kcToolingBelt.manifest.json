@@ -946,6 +946,16 @@
             "testCount": 2
           },
           {
+            "file": "app/e2e/pool-shelf.spec.js",
+            "describes": [],
+            "tests": [
+              "it opens on your marks, honestly counted; STARTERS brings the premade ones and their categories back",
+              "IMPORT: the mark lands on USER, switched on and selected",
+              "BUILD opens the wet lab on SHAPE; START FROM THIS ONE copies a starter and opens it there"
+            ],
+            "testCount": 3
+          },
+          {
             "file": "app/e2e/raygun-wear.spec.js",
             "describes": [],
             "tests": [
@@ -1245,8 +1255,8 @@
             "testCount": 2
           }
         ],
-        "specCount": 67,
-        "testCount": 160,
+        "specCount": 68,
+        "testCount": 163,
         "support": [
           {
             "file": "app/e2e/agent-stress.baseline.json",

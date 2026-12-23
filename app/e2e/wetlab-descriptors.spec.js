@@ -52,9 +52,10 @@ async function seedCreatures(page) {
 }
 
 async function openLab(page, id) {
+  await page.getByTestId('pool-starters').click(); // the pool opens on the player's own marks
   await page.getByPlaceholder(/filter/i).fill(id);
   await page.getByRole('button', { name: `Inspect ${id}` }).click();
-  await page.getByRole('button', { name: 'wet lab' }).click();
+  await page.getByRole('button', { name: 'wet lab', exact: true }).click();
   await expect(page.getByTestId('wet-lab')).toBeVisible();
 }
 

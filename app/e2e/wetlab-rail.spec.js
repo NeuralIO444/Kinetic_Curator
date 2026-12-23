@@ -86,7 +86,10 @@ test('an artist with a creature banked starts with every rung open; one strip sh
   await openEmptyLab(page);
   for (const id of ['shape', 'construct', 'creature', 'rig'])
     await expect(page.getByTestId(`rung-${id}`)).toBeEnabled();
-  await expect(page.getByTestId('rung-rig')).toHaveAttribute('aria-pressed', 'true'); // the highest open rung first
+  // BUILD IN WET LAB always starts at the beginning (Matt's asset library plan, 2026-12-22); every rung is one tap away
+  await expect(page.getByTestId('rung-shape')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('rung-rig').click();
+  await expect(page.getByTestId('rung-rig')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('beast-strip')).toBeVisible();
   await expect(page.getByTestId('kin-strip')).toHaveCount(0);
   await shot(page, 'r2-existing-open-rig');

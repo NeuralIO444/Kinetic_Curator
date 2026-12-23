@@ -295,13 +295,23 @@ export function AssetInspector({ rec, asset, on, still, weight, attachEdited, is
         >
           still
         </button>
-        <button
-          type="button"
-          title="Duplicate as an overlay copy"
-          onClick={() => emit(Events.ASSETS_DUPLICATE, { id })}
-        >
-          dup
-        </button>
+        {isUser ? (
+          <button
+            type="button"
+            title="Duplicate as an overlay copy"
+            onClick={() => emit(Events.ASSETS_DUPLICATE, { id })}
+          >
+            dup
+          </button>
+        ) : (
+          <button
+            type="button"
+            title="Make a copy of your own and open it in the wet lab. The starter stays as it is"
+            onClick={() => actions.startFrom(id)}
+          >
+            start from this one
+          </button>
+        )}
         <button
           type="button"
           className={attachEdited ? 'on' : ''}
