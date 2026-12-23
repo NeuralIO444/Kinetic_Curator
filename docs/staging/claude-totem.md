@@ -1,6 +1,6 @@
 # Staging: claude/totem. TOTEM, a drifting field with a shape in it
 
-Issue: #3022, first part. The issue stays open for the picture slot, the built-in outlines, the poem letters and CORAL's rough edges.
+Issue: #3022, first part. The issue stays open for the picture slot, the built-in outlines, the poem letters, CORAL's rough edges and a Look on TOTEM, without which KINETIC does not deal it.
 
 ## What it does
 
@@ -22,7 +22,7 @@ Issue: #3022, first part. The issue stays open for the picture slot, the built-i
 ## Choices for Matt
 
 - LITERAL starts at 20%. A double tap rolls it between 12% and 40%.
-- 640 marks (pressed or dealt), drawn at 30 to 100%, at 45 to 90% opacity.
+- 640 marks (from the tile or its voice), drawn at 30 to 100%, at 45 to 90% opacity.
 - Drift 5 to 8 px a second on a 700 px stage. One breath is 23 s and takes away up to 22% of LITERAL.
 - The three sheets are offset by 1 to 2% of the stage's height.
 - LICHEN, the only dealt voice on BLOOM, now stands on CORAL. EDEN GARDEN became CLOUD FACE. The organic baseline in Canon stands on CORAL too.

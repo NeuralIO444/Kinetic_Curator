@@ -21,9 +21,12 @@ const lay = (over, values, locked) => {
   return next;
 };
 
-/** What a press starts from: the layout on its way in, when TOTEM is one of the two (a tile's MIX takes 2 s to land). */
+/**
+ * What a press starts from: the layout on its way in, when TOTEM is one of the two (a tile's MIX takes 2 s to land). A MIX
+ * toward a whole voice, or one held by hand, has not arrived, and a press starts from what stands.
+ */
 export function standingLayout(params, mix) {
-  const to = mix?.to?.params;
+  const to = mix?.auto && mix.to?.paletteId === null ? mix.to.params : null; // a layout-only MIX names no palette
   return to && (to.mode === 'totem' || params.mode === 'totem') ? to : params;
 }
 

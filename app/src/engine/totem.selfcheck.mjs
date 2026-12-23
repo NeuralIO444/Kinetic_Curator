@@ -266,6 +266,19 @@ ok('for a minute no mark jumps or blinks, and one that comes round does it out o
   );
   press('totem');
   assert.equal(S().layoutParams.count, 640, 'nor does it spoil the setup');
+  fresh();
+  press('totem', false);
+  const mix = S().voiceMix;
+  for (const other of [
+    { ...mix, auto: false },
+    { ...mix, to: { ...mix.to, paletteId: 'bone' } },
+  ]) {
+    fresh();
+    useStore.setState({ voiceMix: other });
+    press('rails');
+    asStarted('rails', 'a MIX held by hand, or toward a whole voice, has not arrived');
+  }
+  fresh();
   S().rerollStubMode('totem');
   assert.ok(S().layoutParams.mode === 'totem' && S().layoutParams.count >= 480);
   S().rerollStubMode('grid');
