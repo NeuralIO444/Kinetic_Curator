@@ -1,7 +1,7 @@
 // node src/data/growthTiles.selfcheck.mjs
 //
-// #834 — DLA / Eden growth modes are directly reachable from the mode picker.
-// The two stub-voice tiles ride loadStubMode (MIX road) to set layout mode, and
+// #834 — the DLA growth mode is directly reachable from the mode picker (#3022 gave Eden's tile to TOTEM).
+// The stub-voice tile rides loadStubMode (MIX road) to set layout mode, and
 // the LIVING REEF look showcases the DLA organism. No engine changes here:
 // the sampler, hooks, and mode-gated sliders all ship in #833.
 import assert from 'node:assert';
@@ -9,23 +9,20 @@ import { STUB_VOICES } from './voices.js';
 import { getPreset, COMPOSITION_PRESETS } from './presets.js';
 import { validateLayoutParams } from './layout-modes.js';
 
-// ── the two tiles exist, with the coral/bloom glyphs from layout-modes.js ──
+// ── the tile exists, with the coral glyph from layout-modes.js ──
 const dla = STUB_VOICES.find((v) => v.id === 'dla');
-const eden = STUB_VOICES.find((v) => v.id === 'eden');
 assert.ok(dla, 'DLA growth tile is registered');
-assert.ok(eden, 'Eden growth tile is registered');
+assert.ok(!STUB_VOICES.some((v) => v.id === 'eden'), '#3022: Eden has no tile any more');
 assert.strictEqual(dla.glyph, 'coral', 'DLA tile uses the coral glyph');
-assert.strictEqual(eden.glyph, 'bloom', 'Eden tile uses the bloom glyph');
 assert.strictEqual(dla.name, 'DLA growth');
-assert.strictEqual(eden.name, 'Eden growth');
 
 // ── tiles are layout-axis only: no motion block, like every other stub ─────
-for (const t of [dla, eden]) {
+for (const t of [dla]) {
   assert.ok(!('motion' in t), `${t.id} tile carries no motion block`);
   assert.ok(Array.isArray(t.assets) && t.assets.length === 4, `${t.id} tile has a 4-asset pool`);
 }
 
-// ── clicking a tile sets layout mode to dla/eden (what loadStubMode does) ───
+// ── both modes still validate: the tile sets dla, an old take names eden ───
 for (const id of ['dla', 'eden']) {
   const { params, rejected } = validateLayoutParams({ mode: id });
   assert.deepStrictEqual(rejected, [], `${id} mode validates clean`);
@@ -43,4 +40,4 @@ assert.ok(pv.params.growthRate > 0, 'LIVING REEF carries a growthRate (sliders w
 const ids = COMPOSITION_PRESETS.map((p) => p.id);
 assert.strictEqual(new Set(ids).size, ids.length, 'look ids stay unique');
 
-console.log('growthTiles.selfcheck: 2 tiles + LIVING REEF look OK');
+console.log('growthTiles.selfcheck: the DLA tile + LIVING REEF look OK');

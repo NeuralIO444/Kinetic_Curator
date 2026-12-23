@@ -834,10 +834,11 @@
               "app/src/panels/layout/StructureToggles.jsx",
               "app/src/panels/layout/SunControls.jsx",
               "app/src/panels/layout/SwarmSliders.jsx",
+              "app/src/panels/layout/TotemButton.jsx",
               "app/src/panels/layout/UnlockTreeSection.jsx",
               "app/src/panels/layout/VoicesShelf.jsx"
             ],
-            "fileCount": 27
+            "fileCount": 28
           },
           {
             "dir": "app/src/panels/pipeline",
@@ -877,8 +878,8 @@
             "fileCount": 9
           }
         ],
-        "subdirectoryFileCount": 77,
-        "totalJsx": 112,
+        "subdirectoryFileCount": 78,
+        "totalJsx": 113,
         "verify": {
           "selfchecks": [
             "app/src/panels/assetPool.selfcheck.mjs",

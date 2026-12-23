@@ -378,8 +378,8 @@ export const CANON_BASELINES = deepFreeze([
     },
     basis:
       'Partly measured: organic has no Looks, so the motion, density, scale, alpha, jitter and rotation are taken ' +
-      'from its one voice, EDEN GARDEN (data/voiceDeck.js), which already runs on her palette. The marks pairing, ' +
-      'displacement and the choice of grid-free eden layout are authored from her render profile ' +
+      'from the voice EDEN GARDEN, which ran on her palette until #3022 gave its layout tile to TOTEM. The marks pairing, ' +
+      'displacement and the choice of the grid-free coral layout are authored from her render profile ' +
       '(curator/renderProfiles.js): matte, bilateral-leaning, displacement low, no bleed.',
     settings: {
       marks: { categories: ['organic', 'biosynthetic'], styles: ['organic'] },
@@ -387,7 +387,7 @@ export const CANON_BASELINES = deepFreeze([
       motion: { behave: 'mold', lifeDrift: 0.15, noiseSpeed: 0.2, wind: 0.5, flap: 0.2, breath: 0.5 },
       density: { count: 200, density: 72, scale: [0.3, 1.3], alpha: [55, 100], zTiers: 3 },
       rules: {
-        mode: 'eden',
+        mode: 'dla', // eden until #3022 retired it
         mirror: 'off',
         overlap: true,
         bleed: false,

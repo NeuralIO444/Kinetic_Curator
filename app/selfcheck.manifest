@@ -79,6 +79,8 @@ node src/engine/kernel/sample/poisson.selfcheck.mjs
 node src/engine/kernel/sample/circlepack.selfcheck.mjs
 node src/engine/kernel/sample/gaussian.selfcheck.mjs
 node src/engine/kernel/sample/fill.selfcheck.mjs
+node src/engine/totem.selfcheck.mjs
+node src/engine/totemPicture.selfcheck.mjs
 node src/engine/kernel/sample/colonize.selfcheck.mjs
 node src/engine/kernel/sample/streamline.selfcheck.mjs
 node src/engine/kernel/sample/quadtree.selfcheck.mjs
