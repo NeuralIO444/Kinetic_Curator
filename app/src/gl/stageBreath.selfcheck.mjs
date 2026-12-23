@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  beatStep,
+  metroStep,
+  SECOND_SHARE,
   calmPattern,
   calmStep,
   windStep,
@@ -14,6 +17,7 @@ import {
 } from './stageBreath.mjs';
 import { LIVE_BALLISTICS, processBallistics, resetBallistics } from './audioBallistics.mjs';
 import { createFrameClock } from './frameClock.mjs';
+import { withLift } from '../engine/choreo/score.mjs';
 import { bigMoveOn, noteBigMove } from '../curator/stageDoorway.mjs';
 
 let n = 0;
@@ -62,6 +66,45 @@ ok('S3 silence is exactly 1, a held swell is left alone, and a long loud one cut
   assert.ok(low > 1 - 0.6 * 0.24, `low ${low}`);
   assert.equal(settleHit(s, 1, 60000), 1);
   assert.equal(settleHit({}, NaN, 16), 1);
+});
+
+ok('one beat response: the marks and the picture land and settle on the same frame, and share the hit', () => {
+  const [follow, state] = [{}, {}];
+  const [size, breath] = [[], []];
+  for (let t = 0; t < 3000; t += 1000 / 60) {
+    const e = processBallistics(follow, { b: Math.max(0, 1 - t / 500) }, 1000 / 60, LIVE_BALLISTICS).b;
+    const b = beatStep(state, { size: 1 + 0.29 * e, breath: 0.035 * e, dtMs: 1000 / 60 });
+    size.push(b.size - 1);
+    breath.push(b.breath);
+  }
+  const peak = (xs) => xs.indexOf(Math.max(...xs));
+  const low = (xs) => xs.indexOf(Math.min(...xs));
+  assert.equal(peak(size), peak(breath));
+  assert.ok(Math.abs(low(size) - low(breath)) <= 2, `${low(size)} and ${low(breath)}`);
+  assert.ok(Math.min(...breath) < 0, 'the picture swings back too');
+  assert.ok(Math.abs(breath.at(-1)) < 1e-4);
+  // sharing: the bigger in full, half of the other
+  const both = beatStep({}, { size: 1.3, breath: 0.1, dtMs: 16 });
+  assert.ok(Math.abs(both.size - 1 + both.breath - (0.3 + SECOND_SHARE * 0.1)) < 1e-9);
+  // one alone is as asked, and silence is silence
+  assert.deepEqual(beatStep({}, { size: 1.3, breath: 0, dtMs: 16 }), { size: 1.3, breath: 0 });
+  assert.ok(Math.abs(beatStep({}, { size: 1, breath: 0.1, dtMs: 16 }).breath - 0.1) < 1e-12);
+  assert.deepEqual(beatStep({}, { size: 1, breath: 0, dtMs: 16 }), { size: 1, breath: 0 });
+});
+ok("the metro's pulse has no step, and a take carries the breath as drawn", () => {
+  const state = {};
+  let last = 0;
+  let most = 0;
+  for (let f = 0; f < 240; f++) {
+    const v = metroStep(state, 0.035 * 0.55 * 0.9 ** (f % 30), 1000 / 60);
+    most = Math.max(most, Math.abs(v - last));
+    last = v;
+  }
+  assert.ok(most < 0.035 * 0.55 * 0.35, `a frame's step ${most}`);
+  assert.equal(metroStep(state, 0.02, Infinity), 0.02);
+  const none = {};
+  assert.equal(withLift(none, 0), none, 'nothing to say, nothing recorded');
+  assert.deepEqual(withLift({ choreo: { loud: 1 } }, 0.01), { choreo: { loud: 1, lift: 0.01 } });
 });
 
 const DT = 1000 / 60;
