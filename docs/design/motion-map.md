@@ -35,6 +35,8 @@ texture is #2821.
   kineme periods snap to note values; `clockLaw` stamp. Answers question 1's two-clock finding.
 - **GARDEN** (epic #2846, `docs/design/garden-spec.md`): teamLab × Joshua Davis motion, `kc-behave/1` families
   (oscillate, follow, layout morph, weave), on by default.
+  Since garden law 12 (2026-12-23) the stage runs one gentle breeze in place of the oscillators, the follow and the
+  layout morph (`engine/gardenBreeze.mjs`); they replay for older takes.
 - **WEAVE** (epic #2903, `docs/design/weave-spec.md`): the draw-order bands (`engine/drawBands.mjs`, DO0 landed) and
   the live depth weave over `engine/kernel/depthKey.mjs` (WV0 landed).
 - **Motion Core is law for new movers** (#2822); existing movers migrate one per PR (#2825).

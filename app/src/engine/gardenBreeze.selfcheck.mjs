@@ -1,0 +1,202 @@
+// gardenBreeze.selfcheck.mjs — garden law 12: GARDEN as one gentle breeze (engine/gardenBreeze.mjs).
+import assert from 'node:assert/strict';
+import { applyGarden } from './gardenOscillate.mjs';
+import { BREEZE_GARDEN_LAW, LIVE_GARDEN_LAW, PHRASE_BEATS, STACK_GARDEN_LAW } from './garden.js';
+import {
+  gardenBreezePose,
+  waveGust,
+  weightOf,
+  windOf,
+  windHeading,
+  BREEZE_SHIFT,
+  BREEZE_LEAN,
+} from './gardenBreeze.mjs';
+import { createGardenCouplingState, gardenCouplingFrame } from './gardenCouplings.mjs';
+import { createGardenJudge, scoreGardenMotion, travelOf } from './gardenJudge.mjs';
+import { tagGardenMotion } from './gardenTrails.mjs';
+import { lawFor, LIVE_MOTION_LAW } from './motionLaw.mjs';
+import { CANON_BREEZE } from '../data/canon/garden.js';
+import { CANON_STYLE_IDS } from '../data/canon/styles.js';
+
+let n = 0;
+const ok = (name, fn) => {
+  fn();
+  n++;
+  console.log(`ok ${name}`);
+};
+const W = 1000;
+const H = 700;
+const SPB = 0.5; // 120
+const marks = Array.from({ length: 66 }, (_, i) => ({
+  key: `m${i}`,
+  style: CANON_STYLE_IDS[i % CANON_STYLE_IDS.length],
+  x: 60 + ((i % 11) / 10) * 880,
+  y: 60 + (Math.floor(i / 11) / 5) * 580,
+  scale: 0.25 + (i % 5) * 0.3,
+  rotation: 10,
+  alpha: 80,
+}));
+const opts = (over = {}) => ({
+  seed: 77,
+  W,
+  H,
+  styleOf: (it) => it.style,
+  secPerBeat: SPB,
+  law: lawFor(LIVE_MOTION_LAW),
+  gardenLaw: BREEZE_GARDEN_LAW,
+  ...over,
+});
+const at = (t, over) => applyGarden(marks, opts({ t, ...over }));
+const off = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+ok('the stage runs it, and it starts from the placed picture', () => {
+  assert.ok(LIVE_GARDEN_LAW >= BREEZE_GARDEN_LAW);
+  assert.equal(at(0), marks);
+  assert.ok(at(0.05).every((m, i) => off(m, marks[i]) < 0.01));
+  assert.deepEqual(at(100), at(100));
+});
+
+ok(
+  'gentle: a few pixels and a few degrees, slowly, at any tempo; the size, the shape and the opacity are left alone',
+  () => {
+    for (const spb of [1, 0.5, 0.25]) {
+      const step = 1 / 30 / spb; // a thirtieth of a second in beats
+      let before = null;
+      let far = 0;
+      let fast = 0;
+      let turn = 0;
+      for (let t = 0; t < 12 * PHRASE_BEATS; t += step) {
+        const now = at(t, { secPerBeat: spb });
+        now.forEach((m, i) => {
+          far = Math.max(far, off(m, marks[i]));
+          turn = Math.max(turn, Math.abs(m.rotation - 10));
+          if (before) fast = Math.max(fast, off(m, before[i]) * 30);
+          assert.equal(m.scale, marks[i].scale);
+          assert.equal(m.alpha, marks[i].alpha);
+        });
+        before = now;
+      }
+      assert.ok(far > 3 && far < 0.015 * H, `travel ${far}`);
+      assert.ok(turn > 2 && turn < 6, `turn ${turn}`);
+      assert.ok(fast < 8 / spb / 2, `speed ${fast} px/s at ${60 / spb}`); // under 8 px/s at 120
+    }
+  },
+);
+
+ok('no layout is left behind: over ten minutes no mark is ever carried off its place', () => {
+  for (let t = 0; t < 1200; t += 3.7) at(t).forEach((m, i) => assert.ok(off(m, marks[i]) < 12));
+  // the same stage under law 11 carries marks hundreds of pixels off
+  let far = 0;
+  for (let t = 0; t < 400; t += 1.3)
+    at(t, { gardenLaw: STACK_GARDEN_LAW }).forEach((m, i) => (far = Math.max(far, off(m, marks[i]))));
+  assert.ok(far > 200, `law 11 is untouched: ${far}`);
+});
+
+ok('one wind: neighbours lean together, far marks at another moment', () => {
+  const lean = (px, t) =>
+    gardenBreezePose(t, { wind: windOf(5), px, py: 0, weight: 0, key: 'k', amp: 1, unitPx: H }).dRot;
+  let near = 0;
+  let far = 0;
+  for (let t = 20; t < 400; t += 1) {
+    near += Math.abs(lean(0, t) - lean(0.05, t));
+    far += Math.abs(lean(0, t) - lean(0.8, t));
+  }
+  assert.ok(far > near * 5, `${near} ${far}`);
+});
+
+ok('the wind keeps blowing mostly sideways, turns slowly, and differs by seed', () => {
+  for (const seed of [1, 2, 77]) {
+    const w = windOf(seed);
+    for (let t = 0; t < 3000; t += 5) {
+      assert.ok(Math.abs(Math.cos(windHeading(w, t))) > 0.7);
+      assert.ok(Math.abs(windHeading(w, t + 1) - windHeading(w, t)) < 0.02);
+    }
+  }
+  assert.notDeepEqual(windOf(1), windOf(2));
+});
+
+ok('size is weight: a big mark answers later and leans less', () => {
+  assert.ok(weightOf(0.2) < 0.05 && weightOf(1.6) > 0.95);
+  const o = { wind: windOf(9), px: 0.1, py: 0.1, key: 'k', amp: 1, unitPx: H };
+  let small = 0;
+  let big = 0;
+  for (let t = 20; t < 600; t++) {
+    small = Math.max(small, Math.abs(gardenBreezePose(t, { ...o, weight: 0 }).dRot));
+    big = Math.max(big, Math.abs(gardenBreezePose(t, { ...o, weight: 1 }).dRot));
+  }
+  assert.ok(small <= BREEZE_LEAN && big < small * 0.6);
+});
+
+ok('a style sways a little more or less, never faster; a mark of no style feels the wind too', () => {
+  for (const s of CANON_STYLE_IDS) assert.ok(CANON_BREEZE[s] >= 0.8 && CANON_BREEZE[s] <= 1.2);
+  const [m] = applyGarden([{ ...marks[0], style: null }], opts({ t: 60 }));
+  assert.ok(m !== marks[0] && Number.isFinite(m.x) && m.rotation !== 10);
+});
+
+ok('a tap is a soft gust, a passing centre wave too, and both die away', () => {
+  const o = { wind: windOf(9), px: 0, py: 0, weight: 0, key: 'k', amp: 1, unitPx: H };
+  const plain = gardenBreezePose(50, o);
+  const tapped = gardenBreezePose(50, { ...o, swell: 1 });
+  assert.ok(Math.abs(tapped.dRot / plain.dRot - 1.8) < 1e-9);
+  assert.equal(waveGust(0), 0);
+  assert.equal(waveGust(2), 1);
+  assert.equal(waveGust(11), 0);
+  assert.deepEqual(gardenBreezePose(50, { ...o, shiftBeats: 30 }), plain);
+});
+
+ok('under the couplings: a centre wave never jumps a mark, and the wind alone draws no trail and no bloom', () => {
+  const state = createGardenCouplingState();
+  const waves = [{ at: 40.5, spanBeats: 4 }];
+  let before = null;
+  for (let t = 30; t < 70; t += 1 / 15) {
+    const couplings = gardenCouplingFrame(state, {
+      t,
+      layerId: 'L',
+      items: marks,
+      W,
+      H,
+      law: lawFor(LIVE_MOTION_LAW),
+      secPerBeat: SPB,
+      waves: t >= 40.5 ? waves : [],
+      lookBack: true,
+    });
+    const o = opts({ t, couplings });
+    const now = applyGarden(marks, o);
+    if (before) now.forEach((m, i) => assert.ok(off(m, before[i]) < 1, `${off(m, before[i])} at ${t}`));
+    before = now;
+    assert.ok(tagGardenMotion(marks, now, { ...o, trailsLaw: 6 }).every((m) => !m.gardenTrail && !m.gardenBloom));
+  }
+});
+
+ok('the judge reads the breeze, not the waves it replaced: it is never clutter', () => {
+  const ctx = {
+    seed: 77,
+    gardenLaw: 2,
+    stackLaw: BREEZE_GARDEN_LAW,
+    unitPx: H,
+    secPerBeat: SPB,
+    law: lawFor(LIVE_MOTION_LAW),
+  };
+  const shape = { amp: 1, families: ['oscillate'] };
+  const read = marks.map((m) => ({
+    style: m.style,
+    role: 'ground',
+    travel: travelOf({ style: m.style, amp: 1 }, 3, shape, ctx),
+  }));
+  assert.ok(read[0].travel > BREEZE_SHIFT && scoreGardenMotion(read).pass);
+});
+
+ok('a phrase the room stands down eases to rest and back, with no step', () => {
+  const judge = createGardenJudge();
+  let before = null;
+  let still = 0;
+  for (let t = 1; t < 5 * PHRASE_BEATS; t += 1 / 15) {
+    const now = at(t, { judge: judge.frame({ t, still: [2] }).layer('L') });
+    if (before) now.forEach((m, i) => assert.ok(off(m, before[i]) < 1));
+    if (now.every((m, i) => off(m, marks[i]) === 0)) still++;
+    before = now;
+  }
+  assert.ok(still > 100, `${still}`);
+});
+
+console.log(`gardenBreeze.selfcheck: ${n} groups ok`);
