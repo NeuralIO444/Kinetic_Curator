@@ -57,7 +57,7 @@
       },
       {
         "id": "src/curator",
-        "suites": 146
+        "suites": 147
       },
       {
         "id": "src/styles",
@@ -6632,6 +6632,12 @@
         "command": "node src/engine/phylloDrift.selfcheck.mjs",
         "file": "src/engine/phylloDrift.selfcheck.mjs",
         "family": "src/engine"
+      },
+      {
+        "order": 1083,
+        "command": "node src/curator/stageMeasures.selfcheck.mjs",
+        "file": "src/curator/stageMeasures.selfcheck.mjs",
+        "family": "src/curator"
       }
     ]
   },
@@ -7805,7 +7811,8 @@
               "src/engine/calmFlight.selfcheck.mjs",
               "src/engine/wideRoam.selfcheck.mjs",
               "src/gl/stillTransitions.selfcheck.mjs",
-              "src/engine/phylloDrift.selfcheck.mjs"
+              "src/engine/phylloDrift.selfcheck.mjs",
+              "src/curator/stageMeasures.selfcheck.mjs"
             ],
             "description": "the suite's file, exactly as the manifest lists it"
           },
