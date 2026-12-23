@@ -102,7 +102,7 @@ assert.match(readFileSync(join(here, 'light.js'), 'utf8'), /ONE sun, never three
   state = { ...createLayoutSlice(set), activeLayerId: 'layer-1' };
   assert.strictEqual(state.light, null, 'starts off');
   state.setLight(true);
-  assert.deepStrictEqual(state.light, fresh, 'on at the default sun');
+  assert.deepStrictEqual(state.light, LIGHT_DEFAULT, 'on at the default sun');
   state.setLight({ x: 800, slot: 'swatch2' });
   assert.strictEqual(state.light.x, 800);
   assert.strictEqual(state.light.y, LIGHT_DEFAULT.y, 'patch keeps the rest');
