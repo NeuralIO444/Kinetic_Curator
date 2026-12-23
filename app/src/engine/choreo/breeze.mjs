@@ -40,9 +40,12 @@ export const breezeMover = registerMover({
         })
       : null;
     const poolOf = (it) => (it && fin(it.x) && fin(it.y) ? { style: styleAt(it) } : null);
+    // law 13: DRIFT, BREATH and LIFE are the wind's own dials, and the loudness as heard lifts it
+    const idle = o.idle ? { ...o.idle, loud: o.choreo?.loud ?? 0 } : null;
     const swellAt = tapSwell(items, o, poolOf, Math.hypot(W, H), tapGust);
     return {
       pose(it) {
+        if (idle?.still?.has(it.assetId)) return POSE_IDENTITY; // told to hold still
         const style = styleAt(it);
         const mark = {
           wind,
@@ -54,6 +57,7 @@ export const breezeMover = registerMover({
           amp: markAmp(it),
           gain: CANON_BREEZE[style],
           swell: swellAt ? swellAt(it, style) : 0,
+          ...(idle ? { idle: idle.breathAt ? { ...idle, breath: idle.breath * idle.breathAt(it) } : idle } : {}),
           ...(shapeAt ? { shape: (phrase) => shapeAt(style, phrase) } : {}),
         };
         const p = o.couplings ? o.couplings.pose(it, style, o.t, mark, gardenBreezePose) : gardenBreezePose(o.t, mark);

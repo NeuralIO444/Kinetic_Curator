@@ -54,6 +54,9 @@ export function snapRateStep(rate) {
 /** Time that goes back by less than this is a held tick taken again, not a restart (the loop rolls a held tick's time back). */
 const HELD_BACK_MS = 250;
 
+/** The musical clock rounds a frame that lands a hair short of a bar line up to the new bar; the step changes there too. */
+const ON_THE_LINE = 1e-6;
+
 /**
  * The v1 integrator: motionBeats counts the musical clock's beats times the step in force. A new step waits for the
  * next bar (C3: never mid-beat — the first frame whose bar index differs takes it) and the count carries on from where
@@ -94,7 +97,7 @@ function createMotionBeats() {
       const before = mb;
       // the beats since last frame, split at the first bar line crossed: before it at the old step, after it at the new
       const lineAt = (lastBar + 1) * BEATS_PER_BAR;
-      if (pending !== step && m.bar !== lastBar && m.pos >= lineAt) {
+      if (pending !== step && m.bar !== lastBar && m.pos >= lineAt - ON_THE_LINE) {
         mb += (lineAt - lastPos) * step + (m.pos - lineAt) * pending;
         step = pending;
       } else mb += (m.pos - lastPos) * step;
@@ -123,11 +126,14 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
   // never touches what a law 0–2 tick returns.
   const tempoMusic = createTempoClock();
   const tempoMotion = createMotionBeats();
+  // CHOREO (#3060): the wind's own count, at the dial's rate, whatever a sound route does to the movers' clock
+  const windMotion = createMotionBeats();
+  const windTempoMotion = createMotionBeats();
   let last = null;
   let coastLost = 0;
   return {
     /** The frame's record (also kept as `last()`). */
-    tick({ loopTimeMs, bpm, kinemeRate, law: tickLaw, tempo, coast = 1 }) {
+    tick({ loopTimeMs, bpm, kinemeRate, windRate = kinemeRate, law: tickLaw, tempo, coast = 1 }) {
       const lawNow = tickLaw === undefined || tickLaw === null ? law : tickLaw;
       if (!isClockLawVersion(lawNow)) throw new Error(`clockLaw ${String(lawNow)} is not a known clock law`);
       const loopMs = loopTimeMs;
@@ -137,9 +143,12 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
       const plainMv = motion(plain, kinemeRate, plain.restarted, loopTimeMs, coast);
       const bent = tempoMusic.advance(loopTimeMs, bpm, tempo);
       const bentMv = tempoMotion(bent, kinemeRate, bent.restarted, loopTimeMs, coast);
+      const plainWind = windMotion(plain, windRate, plain.restarted, loopTimeMs, coast);
+      const bentWind = windTempoMotion(bent, windRate, bent.restarted, loopTimeMs, coast);
       const authority = lawNow >= TEMPO_LAW;
       const m = authority ? bent : plain;
       const mv = authority ? bentMv : plainMv;
+      const wind = authority ? bentWind : plainWind;
       const v1 = lawNow >= 1 ? mv : null; // v0: today's record, byte for byte
       last = {
         law: lawNow,
@@ -158,6 +167,10 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
         kinemeTime: v1 ? v1.motionBeats * MOTION_SEC_PER_BEAT : kinemeTime,
         ticks: m.ticks,
         restarted: m.restarted,
+        // only where the two have parted, so a record without such a route is what it always was
+        ...(v1 && wind.motionBeats !== mv.motionBeats
+          ? { wind: { motionBeats: wind.motionBeats, step: wind.step } }
+          : {}),
         // BC4: what a law-3 tick was fed, so the record alone says why the beat bent (`bpm` above is the tempo in force)
         ...(authority && tempo
           ? { tempo: { bpm, by: tempo.by === 'queen' ? 'queen' : 'hand', tap: tempo.tap ? { ...tempo.tap } : null } }
@@ -201,18 +214,45 @@ export function loopedRecord(rec, loop) {
   // the lead-in runs before 0: what has no beat to close on (a beast on its walk) goes on over the cut, and dissolves
   const { p } = loop;
   const motionBeats = anchor.from + p * anchor.beats;
+  // the wind goes round over its own count, chosen on the first frame: a route that parts the two later moves neither line
+  anchor.wind ??= rec.wind
+    ? { from: rec.wind.motionBeats, beats: (anchor.beats * rec.wind.step) / rec.rateStep }
+    : { from: anchor.from, beats: anchor.beats };
+  anchor.parted ||= !!rec.wind;
+  const round = (from, beats) => from + (beats * Math.sin(2 * Math.PI * p)) / (2 * Math.PI);
   return {
     ...rec,
     motionBeats,
     kinemeTime: motionBeats * MOTION_SEC_PER_BEAT,
+    ...(anchor.parted
+      ? {
+          wind: {
+            motionBeats: anchor.wind.from + p * anchor.wind.beats,
+            step: rec.wind?.step ?? rec.rateStep,
+            beats: round(anchor.wind.from, anchor.wind.beats),
+          },
+        }
+      : {}),
     loop: {
       from: anchor.from * MOTION_SEC_PER_BEAT,
       sec: anchor.beats * MOTION_SEC_PER_BEAT,
       p,
-      beats: anchor.from + (anchor.beats * Math.sin(2 * Math.PI * p)) / (2 * Math.PI),
+      beats: round(anchor.from, anchor.beats),
       ms: anchor.ms + (loop.seconds * 1000 * Math.sin(2 * Math.PI * p)) / (2 * Math.PI),
       anchor,
     },
+  };
+}
+
+/** The record as CHOREO reads it: the wind's own count in place of the movers', where the two have parted. */
+export function windRecord(rec) {
+  if (!rec?.wind) return rec;
+  const { motionBeats, step, beats } = rec.wind;
+  return {
+    ...rec,
+    motionBeats,
+    rateStep: step,
+    ...(rec.loop ? { loop: { ...rec.loop, beats } } : {}),
   };
 }
 

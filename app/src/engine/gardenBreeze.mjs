@@ -8,6 +8,10 @@
 //   - A LEAN, MOSTLY: a mark tips and drifts a few pixels downwind, and comes back. No layout is left.
 //   - SIZE IS WEIGHT: a small mark answers first, a big one later and less.
 //   - THE STYLE colours it: a loud style sways a little more than a quiet one. It never sets the pace.
+// Law 13 (#3060) makes it the ONE idle motion. Three dials that each ran a wave of their own are now its dials:
+//   - DRIFT is how far the wind carries a mark; BREATH is how much a mark swells as it comes back from a lean;
+//     LIFE is how much each mark goes its own way (at 0 they all lean together).
+//   - LOUDNESS LIFTS THE WIND: louder is further, never faster.
 // Every wave is a sine and every one of them is slow, so nothing here can snap. The anchor law holds (the wind rises
 // over the first bars, so the first frame is the placed picture). Time is motion beats. No clock, no random.
 import { gardenDraw, PHRASE_BEATS } from './garden.js';
@@ -41,6 +45,17 @@ export const TAP_LIFT = 0.35;
 export const WAVE_LIFT = 0.8;
 const WAVE_UP_BEATS = 2;
 const WAVE_DOWN_BEATS = 8;
+
+/**
+ * Law 13: where the dials stood in the clip Matt approved, so there the breeze is that breeze. A fresh stage has DRIFT at
+ * 0.5: the wind carries twice as far, in place of the wander it used to run on top.
+ */
+export const DRIFT_HOME = 0.25;
+export const LIFE_HOME = 0.35;
+/** The most a mark swells with BREATH all the way up, a share of its size. */
+export const BREATH_SWELL = 0.2;
+/** How much further the loudest music carries everything. */
+export const LOUD_LIFT = 0.8;
 
 const TAU = Math.PI * 2;
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -107,11 +122,12 @@ export const waveGust = (age) =>
  * One mark's pose in the breeze at motion beat t. POSE_IDENTITY at t ≤ 0.
  * @param o { wind (windOf), px, py (the mark's place from the stage centre, in short sides), weight 0..1, key, amp,
  *            unitPx, gain? (the style's), swell? (a tap at this mark, 0..1), shiftBeats? (when a centre wave reached it),
- *            shape? (phrase → { amp }, engine/gardenJudge.mjs) }
+ *            shape? (phrase → { amp }, engine/gardenJudge.mjs),
+ *            idle? (law 13: { drift, breath, life, share, loud }, each 0..1) }
  */
 export function gardenBreezePose(t, o) {
   if (!(t > 0) || !o || !o.wind) return POSE_IDENTITY;
-  const { wind } = o;
+  const { wind, idle } = o;
   let amp = o.amp * (o.gain ?? 1);
   if (o.shape) {
     const phrase = Math.floor(t / PHRASE_BEATS);
@@ -127,15 +143,26 @@ export function gardenBreezePose(t, o) {
   const wy = Math.sin(heading);
   const along = (o.px || 0) * wx + (o.py || 0) * wy;
   const across = (o.py || 0) * wx - (o.px || 0) * wy;
-  const phase = wind.sway - along / SWAY_SPAN + across * 0.16 + (own - 0.5) * 0.16;
+  const ways = idle ? idle.life / LIFE_HOME : 1; // how much of its own way a mark goes
+  const phase = wind.sway - along / SWAY_SPAN + across * 0.16 + (own - 0.5) * 0.16 * ways;
   const sway =
     0.68 * Math.sin(TAU * (late / SWAY_BEATS + phase)) +
-    0.32 * Math.sin(TAU * (late / UNDER_BEATS + wind.under + phase * 0.7 + own * 0.2));
+    0.32 * Math.sin(TAU * (late / UNDER_BEATS + wind.under + phase * 0.7 + own * 0.2 * ways));
   const gust = 0.66 + 0.34 * Math.sin(TAU * (late / GUST_BEATS + wind.gust - along / GUST_SPAN));
   const wave = fin(o.shiftBeats) ? waveGust(t - o.shiftBeats) : 0;
   const lift = 1 + Math.max(TAP_LIFT * (o.swell || 0), WAVE_LIFT * wave);
   const keeps = 1 - (1 - WEIGHT_KEEPS) * (o.weight || 0);
-  const s = (BIAS + (1 - BIAS) * sway) * gust * lift * keeps * amp * smooth(t / BREEZE_RISE_BEATS);
+  const lean = BIAS + (1 - BIAS) * sway;
+  const rise = smooth(t / BREEZE_RISE_BEATS);
+  if (idle) {
+    const strength = gust * lift * keeps * amp * rise * (1 + LOUD_LIFT * idle.loud) * idle.share;
+    const s = lean * strength;
+    // the swell runs a quarter behind the lean: a mark fills as it comes back up
+    const swell = 1 + idle.breath * BREATH_SWELL * strength * Math.sin(TAU * (late / SWAY_BEATS + phase - 0.25));
+    const far = (idle.drift / DRIFT_HOME) * BREEZE_SHIFT * o.unitPx;
+    return { ...POSE_IDENTITY, dx: s * wx * far, dy: s * wy * far, dRot: s * wx * BREEZE_LEAN, sx: swell, sy: swell };
+  }
+  const s = lean * gust * lift * keeps * amp * rise; // in this order: a law 12 take is verified to the last bit
   return {
     ...POSE_IDENTITY,
     dx: s * wx * BREEZE_SHIFT * o.unitPx,

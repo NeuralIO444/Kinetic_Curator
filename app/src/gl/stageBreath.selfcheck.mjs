@@ -2,8 +2,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  beatStep,
+  metroStep,
+  SECOND_SHARE,
   calmPattern,
   calmStep,
+  windStep,
   clearHitAndCoast,
   coastStep,
   settleHit,
@@ -13,6 +17,7 @@ import {
 } from './stageBreath.mjs';
 import { LIVE_BALLISTICS, processBallistics, resetBallistics } from './audioBallistics.mjs';
 import { createFrameClock } from './frameClock.mjs';
+import { withLift } from '../engine/choreo/score.mjs';
 import { bigMoveOn, noteBigMove } from '../curator/stageDoorway.mjs';
 
 let n = 0;
@@ -61,6 +66,45 @@ ok('S3 silence is exactly 1, a held swell is left alone, and a long loud one cut
   assert.ok(low > 1 - 0.6 * 0.24, `low ${low}`);
   assert.equal(settleHit(s, 1, 60000), 1);
   assert.equal(settleHit({}, NaN, 16), 1);
+});
+
+ok('one beat response: the marks and the picture land and settle on the same frame, and share the hit', () => {
+  const [follow, state] = [{}, {}];
+  const [size, breath] = [[], []];
+  for (let t = 0; t < 3000; t += 1000 / 60) {
+    const e = processBallistics(follow, { b: Math.max(0, 1 - t / 500) }, 1000 / 60, LIVE_BALLISTICS).b;
+    const b = beatStep(state, { size: 1 + 0.29 * e, breath: 0.035 * e, dtMs: 1000 / 60 });
+    size.push(b.size - 1);
+    breath.push(b.breath);
+  }
+  const peak = (xs) => xs.indexOf(Math.max(...xs));
+  const low = (xs) => xs.indexOf(Math.min(...xs));
+  assert.equal(peak(size), peak(breath));
+  assert.ok(Math.abs(low(size) - low(breath)) <= 2, `${low(size)} and ${low(breath)}`);
+  assert.ok(Math.min(...breath) < 0, 'the picture swings back too');
+  assert.ok(Math.abs(breath.at(-1)) < 1e-4);
+  // sharing: the bigger in full, half of the other
+  const both = beatStep({}, { size: 1.3, breath: 0.1, dtMs: 16 });
+  assert.ok(Math.abs(both.size - 1 + both.breath - (0.3 + SECOND_SHARE * 0.1)) < 1e-9);
+  // one alone is as asked, and silence is silence
+  assert.deepEqual(beatStep({}, { size: 1.3, breath: 0, dtMs: 16 }), { size: 1.3, breath: 0 });
+  assert.ok(Math.abs(beatStep({}, { size: 1, breath: 0.1, dtMs: 16 }).breath - 0.1) < 1e-12);
+  assert.deepEqual(beatStep({}, { size: 1, breath: 0, dtMs: 16 }), { size: 1, breath: 0 });
+});
+ok("the metro's pulse has no step, and a take carries the breath as drawn", () => {
+  const state = {};
+  let last = 0;
+  let most = 0;
+  for (let f = 0; f < 240; f++) {
+    const v = metroStep(state, 0.035 * 0.55 * 0.9 ** (f % 30), 1000 / 60);
+    most = Math.max(most, Math.abs(v - last));
+    last = v;
+  }
+  assert.ok(most < 0.035 * 0.55 * 0.35, `a frame's step ${most}`);
+  assert.equal(metroStep(state, 0.02, Infinity), 0.02);
+  const none = {};
+  assert.equal(withLift(none, 0), none, 'nothing to say, nothing recorded');
+  assert.deepEqual(withLift({ choreo: { loud: 1 } }, 0.01), { choreo: { loud: 1, lift: 0.01 } });
 });
 
 const DT = 1000 / 60;
@@ -247,6 +291,39 @@ ok('W1 a reset forgets it all, the loop records what it drew, and a take plays i
   assert.deepEqual(played, { hitTail: 0, hitPeak: 0, coastDepth: 0, coastQuietMs: 0, calm: 0, dropMs: 0, bass: 0.4 });
   const back = src('./playback.mjs');
   assert.ok(back.includes('out.coast = rec.coast ?? 1;') && back.includes('out.calm = rec.calm ?? 0;'));
+});
+
+ok('loudness lifts the wind: slowly up, more slowly down, no step on a beat, and nothing without sound', () => {
+  const s = {};
+  const run = (ms, audioOn, level) => {
+    let most = 0;
+    for (let t = 0; t < ms; t += DT) {
+      const was = s.windLift || 0;
+      most = Math.max(most, Math.abs(windStep(s, { audioOn, level: level(t), dtMs: DT }) - was));
+    }
+    return most;
+  };
+  run(2000, false, () => 1);
+  assert.equal(s.windLift, 0);
+  assert.ok(run(500, true, () => 0.6) < 0.01);
+  assert.ok(s.windLift < 0.15, 'half a second in, it has hardly begun');
+  run(6000, true, () => 0.6);
+  assert.ok(s.windLift > 0.95 && s.windLift <= 1);
+  const beats = (t) => (t % 500 < 90 ? 0.6 : 0.1);
+  run(12000, true, beats);
+  let low = 1;
+  let high = 0;
+  for (let t = 0; t < 2000; t += DT) {
+    const v = windStep(s, { audioOn: true, level: beats(t), dtMs: DT });
+    low = Math.min(low, v);
+    high = Math.max(high, v);
+  }
+  assert.ok(high - low < 0.04, `it does not bounce with the beat (${(high - low).toFixed(3)})`);
+  run(40000, false, () => 0);
+  assert.equal(s.windLift, 0, 'and it is exactly gone');
+  windStep(s, { audioOn: true, level: 1, dtMs: 500 });
+  clearHitAndCoast(s);
+  assert.ok(!s.windLoud && !s.windLift);
 });
 
 console.log(`stageBreath.selfcheck: ${n} checks passed`);
