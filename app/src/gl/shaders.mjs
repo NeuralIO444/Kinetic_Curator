@@ -390,6 +390,8 @@ uniform vec4 u_sunLight;   // #594: shared, rgb colour + intensity
 uniform float u_ambient;   // #594: shared
 uniform vec2 u_sunMat;     // #594 PR2: x = bevel strength (0 = flat per-instance light), y = specular
 uniform float u_pool;      // #594: 0 = today's sun. Ink in the shadow, paper on the highlight.
+uniform vec3 u_poolInk;    // #2796: the shadow's ink and the highlight's paper: the palette's under FILM, else the
+uniform vec3 u_poolPaper;  // first POOL's fixed pair. Uploaded in the buffer's own light (linear under FILM).
 uniform vec2 u_hands;      // y = Open Hand. 0 returns the current sample.
 uniform float u_distHeat;  // #2010 P3: shared with the vertex stage — the heat scales melt and tear, never gates them
 uniform float u_film;      // #2794: 1 = decode palette/atlas colour to linear light. 0 = pre-FILM, byte-identical
@@ -706,11 +708,9 @@ void main() {
       // alpha and the resolve curve rolls them off. Off: same min().
       if (u_film < 0.5) o.rgb = min(o.rgb, vec3(o.a));
       if (u_pool > 0.0) {
-        vec3 poolInk = u_film > 0.5 ? kc_srgb2lin(vec3(0.07, 0.04, 0.03)) : vec3(0.07, 0.04, 0.03);
-        vec3 paper = u_film > 0.5 ? kc_srgb2lin(vec3(0.94, 0.86, 0.72)) : vec3(0.94, 0.86, 0.72);
         float night = 1.0 - wrap;
-        o.rgb = mix(o.rgb, poolInk * o.a, u_pool * night * 0.7);
-        o.rgb = mix(o.rgb, paper * o.a, u_pool * wrap * spec);
+        o.rgb = mix(o.rgb, u_poolInk * o.a, u_pool * night * 0.7);
+        o.rgb = mix(o.rgb, u_poolPaper * o.a, u_pool * wrap * spec);
         if (u_film < 0.5) o.rgb = min(o.rgb, vec3(o.a));
       }
     } else {
@@ -775,7 +775,7 @@ const QUAD_FEATURE_TESTS = Object.freeze({
 });
 // #2794: FILM's token tests — [test, constant it reads with the bit clear, exact count in QUAD_FS].
 export const QUAD_FILM_TESTS = Object.freeze([
-  ['u_film > 0.5', 'false', 3], // atlas texel decode, pool ink, pool paper
+  ['u_film > 0.5', 'false', 1], // atlas texel decode
   ['u_film < 0.5', 'true', 3], // the encoded pipeline's alpha caps (lit, pool, plain light)
 ]);
 /** QUAD_FS with every branch whose feature bit is clear in `mask` compiled out. */

@@ -77,7 +77,7 @@ import {
   REGION_TAG_CAP,
 } from '../data/regionKinemes.js';
 import { resolvePalette } from '../data/palettes.js';
-import { darkestSwatch } from './contactShadow.mjs'; // #1183 contact shadow colour
+import { darkestSwatch, poolColors } from './contactShadow.mjs'; // #1183 contact shadow colour, #2796 POOL's
 import { COALESCE_MAX_FIELDS } from '../engine/dishCoalesce.mjs'; // #1411 coalescence field cap
 import { sanitizePattern } from '../state/patternTrack.js';
 import { patternPalette } from '../pattern/patternSource.js';
@@ -1223,7 +1223,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
     ...(() => {
       if (!doc.light) return {};
       const pal = doc.palette || resolvePalette(doc.paletteId || 'praystation', doc.paletteOverrides || null);
-      const sun = contractLight(doc.light, pal);
+      const sun = contractLight(doc.light, pal, doc.film === true ? poolColors(pal) : null); // #2796
       if (!sun) return {};
       // #2104 Q2 — the standing style's MATERIAL answers this sun, through light only
       // (ruled 2026-11-13): while a world stands, the contract sun is the response's
