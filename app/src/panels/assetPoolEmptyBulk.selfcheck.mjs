@@ -140,6 +140,7 @@ for (const r of someShown) assert.equal(S().enabledAssets[r.id], true, `shown as
 
 // the un-narrowed contrast from the filing: "Unfiltered ALL ON worked"
 S().setAssetsEnabled(allIds, false);
+S().setCatFilter('all'); // the pool opens on the player's own marks; this is the view with the starters in it
 S().toggleAllAssets(true);
 assert.equal(
   enabledCount(),

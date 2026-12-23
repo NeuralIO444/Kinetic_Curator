@@ -649,7 +649,7 @@ export const createGlobalSlice = (set, get) => ({
   // session only. MasterBar renders it beside the persistStatus pill.
   tuningSessionOnly: false,
   search: '',
-  catFilter: 'all',
+  catFilter: 'user', // the pool opens on the player's own marks (Matt, 2026-12-22); 'all' brings the starters in
   poolView: readPoolView(),
   // #762 — the imported taste (kept per machine in curator/tasteStore.js). The
   // store mirrors a status line + a revision so the curator bar re-renders.
@@ -1110,11 +1110,13 @@ export const createGlobalSlice = (set, get) => ({
       const userOnly = state.catFilter === 'user';
       // On the USER chip, ALL ON lights only what the artist made (it must not switch the whole library on), but ALL OFF
       // clears the stage of everything — the library too — so the artist can then turn on just their own and view them.
+      // With nothing of their own yet, ALL ON is the way back from ALL OFF: it lights the starters.
+      const own = sanitizeOverlay(state.customAssets);
       ASSETS.forEach((a) => {
-        if (userOnly && enabled) return;
+        if (userOnly && enabled && own.length) return;
         if (userOnly || state.catFilter === 'all' || a.category === state.catFilter) next[a.id] = enabled;
       });
-      sanitizeOverlay(state.customAssets).forEach((a) => {
+      own.forEach((a) => {
         if (state.catFilter === 'all' || state.catFilter === 'user' || a.category === state.catFilter)
           next[a.id] = enabled;
       });

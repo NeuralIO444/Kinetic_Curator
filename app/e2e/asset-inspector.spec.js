@@ -20,6 +20,7 @@ async function boot(page, size) {
   await bootFactory(page);
   await page.getByRole('tab', { name: /assets/i }).click();
   await expect(page.locator('.panel-pool')).toBeVisible();
+  await page.getByTestId('pool-starters').click(); // the pool opens on the player's own marks
   return errors;
 }
 
@@ -79,6 +80,7 @@ test('tag one asset, filter to it, bulk-tag three, reload: all still there', asy
   expect(saved).toBe(4);
   await reloadFactory(page);
   await page.getByRole('tab', { name: /assets/i }).click();
+  await page.getByTestId('pool-starters').click();
   expect(await page.evaluate(() => Object.keys(window.__kcStore.getState().assetTags).length)).toBe(4);
   await page.getByPlaceholder(/filter/i).fill('zebra');
   await expect(page.locator('.tile')).toHaveCount(3);
