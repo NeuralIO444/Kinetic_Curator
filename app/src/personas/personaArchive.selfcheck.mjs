@@ -429,7 +429,7 @@ await ok('H4: every tag is used, the three who are asked have entries, and no ta
   const names = PERSONAS.filter((p) => ['davis', 'lois', 'queen', 'escher'].includes(p.id)).flatMap((p) => [p.identity.name, p.identity.name.split(' ')[0]]);
   names.push('Escher');
   names.push('Matt'); // the artist: the shared voice forbids addressing them by name
-  assert.deepEqual([...new Set(tagged.map((c) => c.persona))].sort(), ['davis', 'escher', 'lois', 'queen'], 'a new shelf brings its own name to this list');
+  assert.deepEqual([...new Set(tagged.map((c) => c.persona))].sort(), ['anadol', 'ashworth', 'benjamin', 'carson', 'davis', 'escher', 'governor', 'greiman', 'haeckel', 'lois', 'menkman', 'mohr', 'molnar', 'oxman', 'queen', 'reas', 'stock', 'taste', 'te'], 'a new shelf brings its own name to this list');
   for (const c of tagged) for (const name of names) assert.ok(!`${c.cite} ${c.text}`.includes(name), `${c.id} says ${name}`);
 });
 

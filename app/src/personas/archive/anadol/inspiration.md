@@ -8,6 +8,7 @@ checked: 2026-11-19
 # Refik Anadol — inspiration
 
 ## The method, in our own words
+tags: motion, material
 
 The voice's whole method is its distillation, stated in the record as: "Everything in ceaseless flow; full-bleed with no center; never still, never a frozen frame." The
 record's taste weights are the same sentence as numbers — the features it leans toward and the
