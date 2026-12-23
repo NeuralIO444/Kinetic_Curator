@@ -13,6 +13,8 @@ const SORTED = 0.6;
 const THIRDS = 3;
 /** The dial's share a mark takes to shrink away, and again to grow back. */
 const TURN = 0.07;
+/** How far from a third it does so: the stops are thirds to two decimals. */
+const CLEAR = 0.075;
 
 /** Layouts whose marks travel or keep growing: there is no place to arrange by. */
 const NO_ARRANGE = new Set(['swarm', 'hype', 'murmuration', 'flow', 'totem', 'dla', 'eden', 'ca']);
@@ -70,7 +72,7 @@ export function arrangeMarks({ x, y, index, dealt, n, w, h, seed, seedOffsets = 
   for (let k = 0; k < n; k++) {
     // inside its third, far enough from the stops to be whole there
     const third = Math.floor(dice(k, 2) * THIRDS);
-    at[k] = (third + TURN * THIRDS + dice(k, 1) * (1 - 2 * TURN * THIRDS)) / THIRDS;
+    at[k] = (third + CLEAR * THIRDS + dice(k, 1) * (1 - 2 * CLEAR * THIRDS)) / THIRDS;
   }
   return { to, at, n };
 }
