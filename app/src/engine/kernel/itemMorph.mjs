@@ -74,6 +74,7 @@
 import { choreoPlan, choreoWindow, transitionPlan, waveWindow } from './beatChoreo.mjs';
 // WEAVE WV0 (#2898) — sleight's depth key and wavefront, shared with the live weave.
 import { depthKey, depthWeight, sortByDepthKey, wavefront } from './depthKey.mjs';
+import { throughStops, tourArrival, tourDeparture, tourEase, tourProgress } from './waypoints.mjs'; // #2980: a timeline glide may pass through a list of points
 
 function dist2(a, b) {
   const dx = a.x - b.x,
@@ -605,7 +606,9 @@ export function leaveMoveFor(i, seed) {
  */
 // ORDER_SETTLE, the key and its stable sort: engine/kernel/depthKey.mjs (WEAVE WV0, #2898).
 
-export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0) {
+// `via` ({ stops, w, h, raw }, waypoints.mjs; raw = the glide's plain clock) sends the matched marks through a list of points; null = straight there, as ever.
+export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0, via = null) {
+  const touring = !!via?.stops?.length;
   const ownHand = markLaw >= 1;
   const arcs = markLaw >= 2;
   if (t <= 0) return fromItems;
@@ -651,10 +654,11 @@ export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0) {
     const to = toList[i];
     const f = partner[i];
     const toRank = i / toLen;
-    const u = planNodeT(t, resolved, i, seed);
+    const tours = touring && !!f;
+    const u = tours ? tourProgress(via.raw, winFor(resolved, i, seed).delay) : planNodeT(t, resolved, i, seed);
     if (f) {
       const fromRank = (idxFrom.get(f) ?? i) / fromLen;
-      const g = ease(u); // travel progress — eased so the node's own move has no jerk
+      const g = tours ? tourEase(u) : ease(u); // travel progress — eased so the node's own move has no jerk
       // #623: the node's move, picked seeded per index. The costume still
       // swaps at u=0.5 — each move's lowest-visibility moment — never a
       // blend of the two sides, so a node is never a third thing that
@@ -666,7 +670,7 @@ export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0) {
       const dx = ttx - ffx,
         dy = tty - ffy;
       const travel = Math.hypot(dx, dy);
-      const move = moveFor(i, seed, travel, toList.length >= DENSE_COUNT);
+      const move = touring ? MOVE_SMEAR : moveFor(i, seed, travel, toList.length >= DENSE_COUNT);
       const o = {
         ...(u < 0.5 ? f : to),
         x: lerp(f.x, to.x, g),
@@ -686,7 +690,10 @@ export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0) {
       }
       // the bow: across the trip, 0 at both ends, and the stretch below follows the curve
       let [hx, hy] = [dx, dy];
-      if (arcs && travel > 0) {
+      if (touring) {
+        const p = throughStops(ffx, ffy, ttx, tty, g, via.stops, via.w, via.h);
+        [o.x, o.y, hx, hy] = [p.x, p.y, p.hx, p.hy];
+      } else if (arcs && travel > 0) {
         const bow = (arcBow(travel) / travel) * (hash01(0x5eed, seed) < 0.5 ? -1 : 1) * (to._mirrored ? -1 : 1);
         const lift = 4 * g * (1 - g) * bow;
         o.x -= dy * lift;
@@ -699,7 +706,8 @@ export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0) {
         // velocitySmear carrier (QUAD_VS stretches a_inst2.zw; toInstance
         // passes vx/vy through). Synthetic and seeded: the same seed
         // replays the same stretch, independent of frame rate.
-        const vAmt = (SMEAR_VEL * Math.sin(Math.PI * u)) / (travel || 1);
+        const reach = touring ? Math.max(Math.hypot(hx, hy), 0.25 * Math.max(via.w, via.h)) : travel || 1;
+        const vAmt = (SMEAR_VEL * Math.sin(Math.PI * u)) / reach;
         o.vx = hx * vAmt;
         o.vy = hy * vAmt;
       }
@@ -714,7 +722,7 @@ export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0) {
       // be seen. (#444: raw position.)
       const jm = joinMoveFor(i, seed);
       const { delay: jd, dur: jdur } = joinWindow(i);
-      const ju = windowU(t, jd, jdur);
+      const ju = touring ? tourArrival(via.raw, jd) : windowU(t, jd, jdur);
       const baseScale = Number(to.scale) || 1;
       const baseAlpha = numOr(to.alpha, 100);
       out.push({
@@ -741,7 +749,7 @@ export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0) {
     const { delay: ld, dur: ldur } = joinerIdx.length
       ? joinWindow(joinerIdx[li++ % joinerIdx.length])
       : nodeWindow(wi, seed);
-    const lu = windowU(t, ld, ldur);
+    const lu = touring ? tourDeparture(via.raw, ld) : windowU(t, ld, ldur);
     const baseScale = Number(f.scale) || 1;
     const baseAlpha = numOr(f.alpha, 100);
     out.push({

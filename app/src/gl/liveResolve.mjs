@@ -89,6 +89,7 @@ import { coalescenceFields } from '../engine/dishCoalesce.mjs'; // #1411: the la
 import { publishDishDensity, EMPTY_DISH_DENSITY } from '../engine/dishDensity.mjs'; // #1412: the shared grid's density field, published per frame
 import { tickDishTrails, clearDishTrails } from '../engine/dishTrails.mjs'; // #1415: the trail substrate's tick + seed-change wipe (the law lives in the module)
 import { dishPigmentShed } from './sceneContract.js'; // #1412: the tier-2 shed predicate (the governor's rule, one home)
+import { dealStops, STOP_TIME } from '../engine/kernel/waypoints.mjs'; // #2980
 import { blendItems, planMorph, planMorphByKey, matchItems } from '../engine/kernel/itemMorph.mjs';
 import { MARK_MOTION_LAW } from './markSeed.mjs';
 import { calmKeeps, calmPattern } from './stageBreath.mjs';
@@ -2545,6 +2546,7 @@ export function createLiveResolver({
     // #2868 — a played take glides at the play timeline's one MIX (gl/playback.mjs sets it on the frames it plays, and only
     // for takes recorded since). The live stage, a verify and every older take run at the MIX the frame was recorded with.
     const mixSeconds = lawMixSeconds(law, input.playbackMorph?.mixSeconds ?? input.mixSeconds, input.beatMs);
+    const stopCount = input.playbackMorph?.stops || 0; // #2980: only a played take's glides have stops
     for (const e of content) {
       const prevShown = lastShown.get(e.id);
       if (prevShown && prevShown.sig !== e.morphSig && mixSeconds > 0) {
@@ -2566,7 +2568,7 @@ export function createLiveResolver({
         morphState.set(e.id, {
           fromItems: prevShown.items,
           startMs: nowMs,
-          dur: lawSqueezedSeconds(law, mixSeconds, squeeze, input.beatMs),
+          dur: lawSqueezedSeconds(law, mixSeconds * (1 + STOP_TIME * stopCount), squeeze, input.beatMs),
           squeeze,
           // #564 — the director's stagger is seeded off the layer seed, so a
           // given seed always replays the same wave across the canvas.
@@ -2576,6 +2578,21 @@ export function createLiveResolver({
             e.morphSeed,
             input.stateWave === true ? { law, from: prevShown.sig, to: e.morphSig } : null,
           ),
+          ...(stopCount > 0
+            ? {
+                via: {
+                  stops: dealStops(
+                    stopCount,
+                    e.morphSeed,
+                    W,
+                    H,
+                    (e.items || []).some((it) => it._mirrored),
+                  ),
+                  w: W,
+                  h: H,
+                },
+              }
+            : {}),
         });
         // GARDEN GD5 (#2841) — a STATE wave from the stage centre re-phases the pools as it passes (one front: wave.mjs)
         if (gardenCoupled && input.stateWave === true && gardenSecPerBeat > 0)
@@ -2592,7 +2609,14 @@ export function createLiveResolver({
         if (raw >= 1) {
           morphState.delete(e.id);
         } else {
-          shown = blendItems(tr.fromItems, e.items, morphEase(Math.max(0, raw)), tr.plan, input.markLaw);
+          shown = blendItems(
+            tr.fromItems,
+            e.items,
+            morphEase(Math.max(0, raw)),
+            tr.plan,
+            input.markLaw,
+            tr.via ? { ...tr.via, raw } : null,
+          );
         }
       }
       // #2006 slice 3 — the review channel below starts its settle from

@@ -22,6 +22,7 @@ import { checkRouteRecord, routesAt } from './routeRecord.mjs';
 import { checkGestureRecord, frozenAt } from './gestureRecord.mjs';
 import { emit, Events } from '../composition/eventBus.js';
 import { COLOR_MODES } from '../engine/colorMode.mjs'; // #2868: the set-level colour override
+import { sanitizeStops } from '../engine/kernel/waypoints.mjs'; // #2980
 import { MIX_DEFAULT, sanitizeMixSeconds } from './paletteMix.mjs'; // #2868: the timeline MIX's range
 
 /** #2868 — the play timeline's MIX until someone sets one: 2 s (Matt, 2026-12-22). */
@@ -30,9 +31,10 @@ export const PLAYBACK_MIX_DEFAULT = MIX_DEFAULT;
 /**
  * #2868 — the play timeline's own settings, for every take played on it (never saved with a take):
  *   mixSeconds  the one MIX its transitions run at (0–8 s, as the MIX control; the motion law's floor still binds)
+ *   stops       how many points the marks pass through on each glide (0–3, waypoints.mjs; #2980)
  *   colorMode   null = each take plays its own stamped mode; 'FADE' | 'WASH' | 'INJECT' = that one for all of them
  */
-const timeline = { mixSeconds: PLAYBACK_MIX_DEFAULT, colorMode: null };
+const timeline = { mixSeconds: PLAYBACK_MIX_DEFAULT, stops: 0, colorMode: null };
 
 /** The scene-defining fields of a recorded input that the loop's store view takes from the take while it plays. */
 export const SCENE_KEYS = Object.freeze([
@@ -85,6 +87,13 @@ export function setPlaybackMix(seconds) {
   return timeline.mixSeconds;
 }
 
+/** #2980 — how many points the marks pass through on each glide of the timeline. The next glide takes it. */
+export function setPlaybackStops(n) {
+  timeline.stops = sanitizeStops(n);
+  notify();
+  return timeline.stops;
+}
+
 /** #2868 — one colour mode for the whole play timeline, or null to let each take play its own. */
 export function setPlaybackColorMode(mode) {
   timeline.colorMode = COLOR_MODES.includes(mode) ? mode : null;
@@ -92,7 +101,7 @@ export function setPlaybackColorMode(mode) {
   return timeline.colorMode;
 }
 
-/** #2868 — { mixSeconds, colorMode }: the play timeline's settings. */
+/** #2868 — { mixSeconds, stops, colorMode }: the play timeline's settings. */
 export const getPlaybackTimeline = () => ({ ...timeline });
 
 /**
@@ -103,7 +112,7 @@ export const getPlaybackTimeline = () => ({ ...timeline });
 function asPlayed(frame, a) {
   const out = { ...frame, motionLaw: a.motionLaw, drawLaw: a.drawLaw, garden: a.garden }; // TL1.2, DO1, GD1
   if (frame.sleight !== 1) return out;
-  out.playbackMorph = { mixSeconds: timeline.mixSeconds };
+  out.playbackMorph = { mixSeconds: timeline.mixSeconds, ...(timeline.stops ? { stops: timeline.stops } : {}) };
   if (timeline.colorMode === 'WASH') out.stateWave = true;
   else if (timeline.colorMode !== null) delete out.stateWave;
   return out;

@@ -21,6 +21,7 @@ import {
   overlayScene,
   setPlaybackMix,
   setPlaybackColorMode,
+  setPlaybackStops,
   getPlaybackTimeline,
   PLAYBACK_MIX_DEFAULT,
 } from './playback.mjs';
@@ -148,7 +149,7 @@ await ok('S4 the same take at the same MIX is the same frames: again, and after 
 });
 
 await ok('S5 the settings: 2 s until set, the MIX range, one colour mode over the take or its own', () => {
-  assert.deepEqual(getPlaybackTimeline(), { mixSeconds: 2, colorMode: null });
+  assert.deepEqual(getPlaybackTimeline(), { mixSeconds: 2, stops: 0, colorMode: null });
   assert.equal(setPlaybackMix(99), 8);
   assert.equal(setPlaybackMix('x'), 2);
   assert.equal(setPlaybackColorMode('nope'), null);
@@ -171,6 +172,28 @@ await ok('S5 the settings: 2 s until set, the MIX range, one colour mode over th
   assert.equal(overlayScene(state), state, 'not playing: identity');
 });
 
+await ok(
+  'S7 STOPS (#2980): 0 is the glide as it was; with stops it is longer, repeats and seeks the same, old takes ignore it',
+  () => {
+    const plain = play(now.take);
+    assert.equal(setPlaybackStops(9), 3);
+    assert.equal(setPlaybackStops('x'), 0);
+    assert.deepEqual(play(now.take), plain);
+    for (const stops of [1, 2, 3]) {
+      setPlaybackStops(stops);
+      const a = play(now.take);
+      assert.deepEqual(a.slice(0, CHANGE), plain.slice(0, CHANGE), 'before the change: the same picture');
+      const frames = glides(a, cut);
+      const want = Math.min(2 * (1 + 0.5 * stops) * 60, now.take.frames - CHANGE);
+      assert.ok(Math.abs(frames - want) <= 2, `${stops} stops: ${frames} frames, ~${want}`);
+      const at = CHANGE + 60;
+      assert.deepEqual(play(now.take, { seekTo: at }).slice(at), a.slice(at), 'a seek lands on the same frames');
+      assert.deepEqual(play(before.take), before.hashes, 'an older take plays as recorded');
+    }
+    setPlaybackStops(0);
+  },
+);
+
 await ok('S6 wired: the loop stamps the take, and the strip sets the timeline', () => {
   const loop = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');
   assert.match(loop, /resolver\.resolveLayers\(\{\s*sleight: 1,/);
@@ -178,6 +201,7 @@ await ok('S6 wired: the loop stamps the take, and the strip sets the timeline', 
   assert.match(strip, /\{pb\.onTimeline && <TimelineMix \/>\}/);
   assert.match(strip, /setPlaybackMix\(v\)/);
   assert.match(strip, /setPlaybackColorMode\(next\)/);
+  assert.match(strip, /setPlaybackStops\(/);
 });
 
 console.log(`playback.sleight.selfcheck: ${n} checks passed`);
