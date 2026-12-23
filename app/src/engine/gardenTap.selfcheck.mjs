@@ -357,7 +357,7 @@ ok('wired: garden 4 taps through the resolver, garden 3 never does; the hook rid
     'a downbeat tap swells a pool under garden 4',
   );
   const lr = readFileSync(new URL('../gl/liveResolve.mjs', import.meta.url), 'utf8');
-  assert.ok(/frameGarden >= TAP_GARDEN_LAW\s*\?\s*gardenTapper\.frame\(input\.frameClock, input\.beatDrive\)/.test(lr));
+  assert.ok(/frameGarden >= TAP_GARDEN_LAW\s*\?\s*gardenTapper\.frame\(gardenClock, input\.beatDrive\)/.test(lr));
   assert.ok(lr.includes('taps: gardenTaps,') && lr.includes('gardenTapper.restoreState(snap.gardenTaps);'));
 });
 

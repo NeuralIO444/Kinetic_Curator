@@ -418,6 +418,7 @@ node src/engine/garden.selfcheck.mjs
 node src/engine/gardenOscillate.selfcheck.mjs
 node src/engine/gardenStack.selfcheck.mjs
 node src/engine/gardenBreeze.selfcheck.mjs
+node src/gl/gardenIdle.selfcheck.mjs
 node src/engine/choreo/choreo.selfcheck.mjs
 node src/engine/gardenFollow.selfcheck.mjs
 node src/engine/gardenMorph.selfcheck.mjs

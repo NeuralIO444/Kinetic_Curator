@@ -183,18 +183,21 @@ import {
   fieldMean,
   fieldLevelGrid,
   culturePatternDriftFactor,
+  cultureBreathFactor,
 } from '../engine/dishLifeCouple.mjs'; // #1923 Phase 2: the coupling seam — sample the field stage's publication, fold the governor's hold
 import { CALM_RATE, fliesCalm } from '../engine/calmFlight.mjs'; // #2925
 import { roamsWide } from '../engine/wideRoam.mjs'; // #2926
 import { SWARM_STEP_SEC, createSwarmClock, isSwarmClockSnapshot, swarmOnFixedStep } from '../engine/swarmClock.mjs'; // Beat clock BC5 (#2817)
+import { windRecord } from './frameClock.mjs'; // CHOREO (#3060): the wind's own count
 import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs'; // Beat clock BC2a (#2814): what the beat-reading movers count
-import { LIVE_GARDEN_LAW, isGardenLawVersion, TRAILS_GARDEN_LAW } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
+import { IDLE_GARDEN_LAW, LIVE_GARDEN_LAW, isGardenLawVersion, TRAILS_GARDEN_LAW } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
 import { createGardenJudge, JUDGE_GARDEN_LAW } from '../engine/gardenJudge.mjs'; // GARDEN GD7 (#2843)
 import { gardenRelax, gardenRelaxStep } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844)
 import { SHED_GARDEN_LAW, WATER_GARDEN_LAW, WEAVE_GARDEN_LAW } from '../engine/garden.js';
 import { createWeave, weaveOrder } from '../engine/weave.mjs'; // WEAVE (#2903)
 import { createGardenTrailStage, tagGardenMotion } from '../engine/gardenTrails.mjs'; // GARDEN GD6 (#2842): trails + bloom tags
 import { holdFitItems } from '../engine/interlock.mjs'; // FIT (#3023)
+import { choreoGains } from '../engine/choreo/gains.mjs'; // and what it leaves of a pulse
 import { moveStage } from '../engine/choreo/stage.mjs'; // CHOREO (#3060): every plug-in motion, in one sum
 import { createGardenTapper, TAP_GARDEN_LAW } from '../engine/gardenTap.mjs'; // GARDEN GD4 (#2840): the QUEEN's taps
 import {
@@ -261,6 +264,48 @@ function hash01(n) {
   return h / 4294967296;
 }
 
+/** The layer's own living motion as asked for: its dials, the style's pull on them, then the Director's pattern. */
+function motionAmounts(layoutParams, beatDrive, styleResponse) {
+  return patternAmounts(
+    // #2104 Q1 — the dealt amounts first blend toward the standing style's measured
+    // response (breath/drift only, by the one pull in data/canon/response.js), THEN the
+    // Director pattern re-weights what the look brings, exactly as it always has — the
+    // pattern's and the beat's say still comes last. A null response is the identity:
+    // this literal reaches patternAmounts untouched, bit-for-bit the pre-blend path.
+    blendResponseAmounts(
+      { breath: layoutParams.kinemeBreath, drift: layoutParams.kinemeDrift, pulse: layoutParams.kinemePulse },
+      styleResponse,
+    ),
+    layoutParams.kinemePattern,
+    beatDrive,
+  );
+}
+
+/**
+ * CHOREO (#3060), garden law 13: the breeze's dials for one layer. Read from the layer itself, not from the kinemes: a paused
+ * or frozen stage has none, and its marks must stay where they were. `share` is the calm, taken once, by the breeze.
+ */
+function idleDials(layoutParams, input, layerId, styleResponse) {
+  const { breath, drift } = motionAmounts(layoutParams, input.beatDrive, styleResponse);
+  const pinned = input.assetStill && typeof input.assetStill === 'object' ? Object.keys(input.assetStill) : [];
+  return {
+    breath: breath || 0,
+    drift: drift || 0,
+    life: layoutParams.lifeDrift ?? 0.35,
+    share: calmShare(input, layerId),
+    ...(pinned.length ? { still: new Set(pinned) } : {}),
+  };
+}
+
+/** #1923: a living FIELD under a mark deepens or shallows its breath, as it always has. */
+function fieldBreathAt(fb) {
+  if (typeof fb?.sampler?.sample !== 'function') return {};
+  const cell = { level: 0, activity: 0 };
+  return {
+    breathAt: (it) => (fb.sampler.sample(it.x, it.y, cell) ? cultureBreathFactor(cell.activity, fb.coupling) : 1),
+  };
+}
+
 function applyLifeDrift(lp, locked, loopTimeMs) {
   const depth = lp.lifeDrift ?? 0.35;
   if (depth <= 0.01) return;
@@ -323,19 +368,7 @@ function livingMotion(
   loop = null, // a loop capture: the slow drivers go round and come back (engine/kineme.js slowSec)
 ) {
   if (slowRender) return null;
-  const amounts = patternAmounts(
-    // #2104 Q1 — the dealt amounts first blend toward the standing style's measured
-    // response (breath/drift only, by the one pull in data/canon/response.js), THEN the
-    // Director pattern re-weights what the look brings, exactly as it always has — the
-    // pattern's and the beat's say still comes last. A null response is the identity:
-    // this literal reaches patternAmounts untouched, bit-for-bit the pre-blend path.
-    blendResponseAmounts(
-      { breath: layoutParams.kinemeBreath, drift: layoutParams.kinemeDrift, pulse: layoutParams.kinemePulse },
-      styleResponse,
-    ),
-    layoutParams.kinemePattern,
-    beatDrive,
-  );
+  const amounts = motionAmounts(layoutParams, beatDrive, styleResponse);
   if (share < 1) for (const k of ['breath', 'drift', 'pulse']) amounts[k] *= share;
   amounts.paletteBreath = reducedMotion ? 0 : layoutParams.kinemePaletteBreath;
   // #1516 — brushWobble is assigned beside paletteBreath, for the same
@@ -1178,12 +1211,14 @@ export function createLiveResolver({
     const frameDrawLaw = isDrawLawVersion(input.drawLaw) ? input.drawLaw : drawLaw; // WEAVE DO1: a played take's own
     const frameGarden = isGardenLawVersion(input.garden) ? input.garden : garden; // GARDEN GD1: a played take's own
     // GARDEN GD1 (#2837) — the oscillators count the frame clock's motionBeats (clock law v1); no v1 record = no garden.
-    const stageBeats = frameGarden >= 1 ? motionBeatsOf(input.frameClock) : null;
+    // CHOREO (#3060): from law 13 the garden counts the wind's own beats, which no sound route hurries
+    const gardenClock = frameGarden >= IDLE_GARDEN_LAW ? windRecord(input.frameClock) : input.frameClock;
+    const stageBeats = frameGarden >= 1 ? motionBeatsOf(gardenClock) : null;
     // a pool's own cycle is many bars long: in a loop capture it goes round and comes back
-    const gardenBeats = stageBeats === null ? null : (input.frameClock.loop?.beats ?? stageBeats);
+    const gardenBeats = stageBeats === null ? null : (gardenClock.loop?.beats ?? stageBeats);
     const gardenSecPerBeat =
-      gardenBeats !== null && input.frameClock.bpm > 0 && input.frameClock.rateStep > 0
-        ? 60 / (input.frameClock.bpm * input.frameClock.rateStep)
+      gardenBeats !== null && gardenClock.bpm > 0 && gardenClock.rateStep > 0
+        ? 60 / (gardenClock.bpm * gardenClock.rateStep)
         : 0;
     let gardenStyleOf = null; // built once per resolve, when a layer first needs it
     const gardenJudged =
@@ -1210,9 +1245,7 @@ export function createLiveResolver({
     const gardenCoupled = gardenBeats !== null && frameGarden >= COUPLE_GARDEN_LAW;
     // GARDEN GD4 (#2840) — the QUEEN's taps this frame (garden law 4+): one per accent, one pool at a time in rotation
     const gardenTaps =
-      gardenBeats !== null && frameGarden >= TAP_GARDEN_LAW
-        ? gardenTapper.frame(input.frameClock, input.beatDrive)
-        : null;
+      gardenBeats !== null && frameGarden >= TAP_GARDEN_LAW ? gardenTapper.frame(gardenClock, input.beatDrive) : null;
     // WEAVE (#2903) — garden law 9+, on the bands (draw law 1): the strands cross in paint order, home by the phrase's end
     const weaving = gardenBeats !== null && frameGarden >= WEAVE_GARDEN_LAW && frameDrawLaw === 1;
     if (weaving) weave.frame({ t: gardenBeats, taps: gardenTaps, off: input.gardenShed?.weave === true });
@@ -1840,6 +1873,11 @@ export function createLiveResolver({
         seedOffsets,
       } = basis;
 
+      // CHOREO (#3060), garden law 13: on the stage BREATH, DRIFT and LIFE are the breeze's dials, not three more waves
+      const idle =
+        frameGarden >= IDLE_GARDEN_LAW && gardenBeats !== null && !isLiveSwarmMode(layoutParams.mode)
+          ? idleDials(layoutParams, input, layer.id, frameStyleResponse)
+          : null;
       let items;
       if (isLiveSwarmMode(layoutParams.mode)) {
         items = swarmItems(layer.id, {
@@ -1928,6 +1966,13 @@ export function createLiveResolver({
           calmShare(input, layer.id),
           input.frameClock?.loop,
         );
+        if (idle) {
+          if (kineme) {
+            kineme.folded = true;
+            if (frameGarden >= IDLE_GARDEN_LAW) kineme.amounts.pulse *= choreoGains(input.choreo, stageBeats).beat; // PULSE is the beat's: it gives way with the hits
+          }
+          Object.assign(idle, fieldBreathAt(cultureScale));
+        }
         if (frameWind === null && Number.isFinite(layoutParams.wind)) frameWind = layoutParams.wind;
         if (frameKineme === null && kineme !== null) frameKineme = kineme;
         // Casting C4 (#2599) — CAST on: the layer's stage-A points → castStage → the cast buildPlacements deals around.
@@ -2154,7 +2199,7 @@ export function createLiveResolver({
           // The base jitter/displacement/noiseSpeed in layoutParams stay
           // stable (geometry cache holds); the drift wobble is continuous.
           const drift = layoutParams.lifeDriftOffset;
-          if (drift && (drift.j || drift.d)) {
+          if (!idle && drift && (drift.j || drift.d)) {
             items = items.map((it, k) => {
               let dx = 0,
                 dy = 0;
@@ -2211,6 +2256,7 @@ export function createLiveResolver({
           couplings: gardenCouplings, // GARDEN GD5 (#2841)
           layerKey: layer.id,
           choreo: input.choreo, // #3060: what was asked for (choreo/score.mjs)
+          ...(idle ? { idle } : {}),
         };
         const gardenPlaced = items;
         const gardenPosed = moveStage(gardenPlaced, gardenOpts);
