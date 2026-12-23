@@ -10,10 +10,11 @@ import { applyTotem, totemInk } from './totem.mjs';
 import { COLUMN, layoutShape } from './fillShape.mjs';
 import { totem, TOTEM_MARGIN } from './kernel/sample/totem.js';
 import { insideShape } from './kernel/sample/fill.js';
-import { DEFAULT_LAYOUT_PARAMS, MODE_IDS, normalizeLayoutParams } from '../data/layout-modes.js';
+import { DEFAULT_LAYOUT_PARAMS, MODE_IDS, TOTEM_SETUP, normalizeLayoutParams } from '../data/layout-modes.js';
 import { STUB_VOICES } from '../data/voices.js';
+import { VOICE_DECK } from '../data/voiceDeck.js';
 import { MORE_MODES } from '../panels/layout/moreModes.mjs';
-import { TOTEM_SETUP, landLayout } from '../state/layoutKeep.mjs';
+import { landLayout } from '../state/layoutKeep.mjs';
 import { useStore } from '../state/store.js';
 
 let n = 0;
@@ -177,25 +178,109 @@ ok('for a minute no mark jumps or blinks, and one that comes round does it out o
   assert.equal(on.params.count, TOTEM_SETUP.count);
   assert.ok(!('fillShape' in on.params), "FILL's shape is not TOTEM's");
   const tuned = { ...on.params, mode: 'totem', count: 500, totemLiteral: 0.7 };
-  const off = landLayout(tuned, 'grid', on.kept);
+  const off = landLayout(tuned, 'grid', on.own);
   assert.deepEqual({ ...off.params, mode: 'grid' }, grid, 'away again: everything as it stood');
-  const back = landLayout({ ...off.params, mode: 'grid' }, 'totem', off.kept);
+  const back = landLayout({ ...off.params, mode: 'grid' }, 'totem', off.own);
   assert.deepEqual([back.params.count, back.params.totemLiteral], [500, 0.7], 'and back: as it was left');
   assert.equal(landLayout(grid, 'totem', null, { count: true }).params.count, 90, 'a locked dial stays');
-  assert.equal(landLayout(grid, 'rails').params, grid, 'other tiles are untouched');
-
-  const S = () => useStore.getState();
-  useStore.setState({ layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'grid', count: 90 }, layoutKept: null });
-  S().loadStubMode('totem');
-  assert.deepEqual(
-    [S().voiceMix.to.params.mode, S().voiceMix.to.params.count],
-    ['totem', 640],
-    'one press, the whole setup',
+  assert.equal(
+    landLayout({ ...grid, totemSense: 'hole' }, 'totem', null, { totemLiteral: true }).params.totemSense,
+    'hole',
+    "LITERAL's lock holds the shape's kind too",
   );
+  assert.equal(landLayout(grid, 'rails').params, grid, 'other tiles are untouched');
+  const came = { ...grid, mode: 'totem' };
+  assert.deepEqual(
+    landLayout(came, 'rails', { count: 500 }),
+    { params: came, own: { count: 500 } },
+    'no tile, no trade',
+  );
+
+  // the store: the ways a player and an undo really go
+  const S = () => useStore.getState();
+  const KEYS = ['count', 'scale', 'alpha', 'overlap', 'fillShape'];
+  const four = (p) => KEYS.map((k) => p[k]);
+  const start = { ...DEFAULT_LAYOUT_PARAMS, mode: 'grid', count: 90, overlap: false, fillShape: 'geo_square_01' };
+  const land = () => S().commitVoiceMix();
+  const fresh = (mode = 'grid') => {
+    useStore.setState({
+      layoutParams: { ...start, mode },
+      totemOwn: null,
+      voiceMix: null,
+      undoStack: [],
+      redoStack: [],
+    });
+  };
+  const press = (id, wait = true) => (S().loadStubMode(id), wait && land());
+  const asStarted = (mode, why) => {
+    const { layoutBefore, ...p } = S().layoutParams;
+    assert.deepEqual([p.mode, layoutBefore, ...four(p)], [mode, undefined, ...four(start)], why);
+  };
+  fresh();
+  press('totem');
+  assert.deepEqual([S().layoutParams.mode, S().layoutParams.count], ['totem', 640], 'one press, the whole setup');
+  press('rails');
+  asStarted('rails', 'away gives everything back');
+  fresh();
+  press('totem');
+  press('grid', false);
+  press('rails');
+  asStarted('rails', 'a second press before the first has landed');
+  fresh();
+  press('totem', false);
+  press('rails');
+  asStarted('rails', 'away before TOTEM has even landed');
+  fresh();
+  press('totem');
+  press('grid', false);
+  S().rerollStubMode('grid');
+  assert.deepEqual(
+    [S().layoutParams.scale, S().layoutParams.alpha, S().layoutParams.overlap],
+    [start.scale, start.alpha, false],
+    'a double tap on another tile',
+  );
+  fresh();
+  press('totem');
+  press('grid', false);
+  press('totem');
+  assert.deepEqual([S().layoutParams.mode, S().layoutParams.count], ['totem', 640], 'back before it had left');
+  press('rails');
+  asStarted('rails', 'and away still gives back the first settings');
+  fresh();
+  press('totem');
+  press('grid');
+  S().undo();
+  assert.equal(S().layoutParams.mode, 'totem', 'the undo stands on TOTEM again');
+  press('rails');
+  asStarted('rails', 'an undo carries what stood before');
+  fresh();
+  press('totem');
+  S().undo();
+  assert.equal(S().layoutParams.mode, 'grid');
+  useStore.setState({ layoutParams: { ...S().layoutParams, mode: 'totem', count: 333 } });
+  press('rails');
+  assert.deepEqual(
+    [S().layoutParams.count, S().layoutParams.fillShape],
+    [333, 'geo_square_01'],
+    'a TOTEM that came another way gives nothing back',
+  );
+  press('totem');
+  assert.equal(S().layoutParams.count, 640, 'nor does it spoil the setup');
   S().rerollStubMode('totem');
   assert.ok(S().layoutParams.mode === 'totem' && S().layoutParams.count >= 480);
   S().rerollStubMode('grid');
   assert.deepEqual(S().layoutParams.scale, DEFAULT_LAYOUT_PARAMS.scale);
+  assert.ok(!('layoutBefore' in S().layoutParams) && !('layoutBefore' in DEFAULT_LAYOUT_PARAMS));
+  assert.ok(!('layoutBefore' in normalizeLayoutParams({ mode: 'grid', layoutBefore: { count: 1 } })));
+  assert.deepEqual(normalizeLayoutParams({ mode: 'totem', layoutBefore: { count: 9, x: 1 } }).layoutBefore, {
+    count: 9,
+  });
+  const dealt = VOICE_DECK.find((v) => v.id === 'totem').def.params;
+  assert.deepEqual(
+    [dealt.count, dealt.scale],
+    [TOTEM_SETUP.count, TOTEM_SETUP.scale],
+    'dealt or pressed, the same field',
+  );
   ok("the tile stands in BLOOM's place, brings its own settings and takes them away again");
 }
 assert.ok(TOTEM_MARGIN > 0.05);

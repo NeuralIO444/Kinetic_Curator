@@ -90,7 +90,7 @@ import {
 import { kitsById } from '../../data/kits.js';
 import { seasonDealLean } from '../../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750): the content lean
 import { rollTile } from '../tileRoll.mjs'; // #2927: a double-click on a layout tile
-import { landLayout } from '../layoutKeep.mjs'; // #3022
+import { landLayout, standingLayout } from '../layoutKeep.mjs'; // #3022
 import { lookPass, voicePass, curatorPass, ACCUM_KEYS } from '../kineticSweep.mjs'; // #1772: look → voice → curator
 import { swapPass, swapLedger, crossInOneBeat } from '../effectSwap.mjs'; // #2707: a tap may swap an effect
 import { getMusicalTime } from '../../composition/clockLive.js';
@@ -1096,8 +1096,8 @@ export const createLayoutSlice = (set) => ({
    * authored count regardless of what the live canvas is drawing.
    */
   perfClampOverride: null,
-  /** #3022 — what a layout with settings of its own left standing aside (state/layoutKeep.mjs). Session only. */
-  layoutKept: null,
+  /** #3022 — TOTEM's settings as the player left them (state/layoutKeep.mjs). Session only. */
+  totemOwn: null,
   /** #594 — the ONE scene sun (never per layer, never a list). null = off. */
   light: null,
   /**
@@ -1543,11 +1543,12 @@ export const createLayoutSlice = (set) => ({
       const stub = STUB_VOICES.find((v) => v.id === id) || LAYOUT_MODES.find((m) => m.id === id);
       if (!stub) return {};
       if (state.lockedParams.mode) return {};
-      const landed = landLayout(state.layoutParams, stub.id, state.layoutKept, state.lockedParams); // #3022
+      const from = standingLayout(state.layoutParams, state.voiceMix); // #3022
+      const landed = landLayout(from, stub.id, state.totemOwn, state.lockedParams);
       const merged = withLayoutLaw({ ...landed.params, mode: stub.id });
       // Pressing the standing mode does nothing, unless the scene was made under an older layout law (#2924).
-      if (merged.mode === state.layoutParams.mode && merged.layoutLaw === state.layoutParams.layoutLaw) return {};
-      return { ...openParamsMix(state, merged, { name: stub.name }), layoutKept: landed.kept };
+      if (merged.mode === from.mode && merged.layoutLaw === from.layoutLaw) return {};
+      return { ...openParamsMix(state, merged, { name: stub.name }), totemOwn: landed.own };
     }),
 
   /**
@@ -1561,7 +1562,8 @@ export const createLayoutSlice = (set) => ({
       const known = STUB_VOICES.some((v) => v.id === id) || LAYOUT_MODES.some((m) => m.id === id);
       if (!known || (state.lockedParams.mode && id !== state.layoutParams.mode)) return {};
       const seed = freshSeed(state.seed);
-      const landed = landLayout(state.layoutParams, id, state.layoutKept, state.lockedParams); // #3022
+      const from = standingLayout(state.layoutParams, state.voiceMix); // #3022
+      const landed = landLayout(from, id, state.totemOwn, state.lockedParams);
       const rolled = withLayoutLaw(rollTile(id, landed.params, state.lockedParams, mkRng(seed)), state.lockedParams);
       return {
         ...pushToUndo(state, true),
@@ -1570,7 +1572,7 @@ export const createLayoutSlice = (set) => ({
         ...(id === 'ca' ? { caGrid: createGrid(40, 28, seed) } : null),
         voiceMix: null,
         activeVoiceId: null,
-        layoutKept: landed.kept,
+        totemOwn: landed.own,
       };
     }),
 

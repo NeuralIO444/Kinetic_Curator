@@ -307,7 +307,7 @@ ok('chip wiring: pressed ⟺ committed layoutParams.mode, and the press path is 
   );
   const slice = read('./slices/layoutSlice.js');
   assert.ok(
-    slice.includes('return { ...openParamsMix(state, merged, { name: stub.name }), layoutKept: landed.kept };'),
+    slice.includes('return { ...openParamsMix(state, merged, { name: stub.name }), totemOwn: landed.own };'),
     'loadStubMode opens the MIX road (it does not switch the mode)',
   );
 });

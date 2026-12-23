@@ -119,6 +119,20 @@ export const OVERLAP_MODES = ['alpha', 'overprint'];
 export const TOTEM_LITERAL = 0.2;
 /** What the shape is made of: more marks where it is, fewer, or a line round it. */
 export const TOTEM_SENSES = Object.freeze(['shape', 'hole', 'outline']);
+/** What its field needs: many small marks that overlap. The tile sets it in one press (state/layoutKeep.mjs). Choice for Matt. */
+export const TOTEM_SETUP = Object.freeze({
+  count: 640,
+  scale: Object.freeze({ x: Object.freeze([0.3, 1]), y: Object.freeze([0.3, 1]) }),
+  alpha: Object.freeze([45, 90]),
+  overlap: true,
+});
+/** The settings that stand aside in `layoutBefore` while TOTEM is up. */
+export const LAYOUT_BEFORE_KEYS = Object.freeze([
+  ...Object.keys(TOTEM_SETUP),
+  'totemLiteral',
+  'totemSense',
+  'fillShape',
+]);
 
 export const DEFAULT_LAYOUT_PARAMS = {
   composition: 'praystation',
@@ -477,6 +491,7 @@ export const STAMP_KEYS = Object.freeze([
   'fillShape',
   'totemLiteral',
   'totemSense',
+  'layoutBefore',
 ]);
 
 /** `standing` without the stamps that `target` does not carry. */
@@ -497,6 +512,7 @@ export const POLES_KEYS = Object.freeze([
   'fillShape',
   'totemLiteral',
   'totemSense',
+  'layoutBefore',
   'clearing',
   'feel',
   'markGrow',
@@ -1100,6 +1116,15 @@ export function normalizeLayoutParams(partial) {
     delete next.phylloForm;
   if (Object.hasOwn(next, 'totemSense') && pickEnum(next.totemSense, TOTEM_SENSES, 'shape') === 'shape')
     delete next.totemSense;
+  // #3022 — what stood before TOTEM: only while TOTEM is up, and only the settings it sets aside
+  if (Object.hasOwn(next, 'layoutBefore')) {
+    const b = next.layoutBefore;
+    if (next.mode === 'totem' && b && typeof b === 'object' && !Array.isArray(b))
+      next.layoutBefore = Object.fromEntries(
+        LAYOUT_BEFORE_KEYS.filter((k) => Object.hasOwn(b, k)).map((k) => [k, b[k]]),
+      );
+    else delete next.layoutBefore;
+  }
   // #2980 — a mark's id; absent = the newest uploaded mark
   if (Object.hasOwn(next, 'fillShape') && !(typeof next.fillShape === 'string' && FILL_SHAPE_ID.test(next.fillShape)))
     delete next.fillShape;
