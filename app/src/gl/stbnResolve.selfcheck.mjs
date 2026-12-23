@@ -120,6 +120,19 @@ try {
   ok('FILM selects STBN: the FILM render == the explicit stbn override', eq(filmAuto, filmStbn));
   ok('FILM render != the bayer override (the FILM-on pair)', !eq(filmAuto, filmBayer));
 
+  // FXAA under FILM draws the curve once and smooths that: the same picture as the curve in every tap, to one step of 255
+  const off = (a, b) => a.reduce((m, v, i) => Math.max(m, Math.abs(v - b[i])), 0);
+  const smooth = await px(filmC, { resolveOpts: { fxaa: 1 } });
+  const whole = await px(filmC, { resolveOpts: { fxaa: 1, whole: true } });
+  ok('FILM with FXAA smooths the edges', off(smooth, filmAuto) > 8);
+  ok(
+    `FILM with FXAA in two passes is the one-pass picture (off by at most ${off(smooth, whole)})`,
+    off(smooth, whole) <= 1,
+  );
+  const bright = await px(filmC, { resolveOpts: { fxaa: 1, exposureStops: 1 } });
+  const brightWhole = await px(filmC, { resolveOpts: { fxaa: 1, exposureStops: 1, whole: true } });
+  ok('and it takes the exposure once', off(bright, brightWhole) <= 1 && off(bright, smooth) > 4);
+
   const plainC = contract({});
   const plainAuto = await px(plainC);
   const plainBayer = await px(plainC, { resolveOpts: { ditherMode: 'bayer' } });

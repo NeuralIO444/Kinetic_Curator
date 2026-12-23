@@ -48,9 +48,9 @@ import {
   UPSCALE_FS,
   blendIdFor,
 } from './shaders.mjs';
-import { RESOLVE_FS, RESOLVE_FS_LEAN } from './resolveFs.mjs'; // #2794 FILM: RESOLVE_FS_LEAN is the FILM-off resolve
+import { FILM_DISPLAY_FS, RESOLVE_FS, RESOLVE_FS_LEAN } from './resolveFs.mjs'; // #2794 FILM: RESOLVE_FS_LEAN is the FILM-off resolve
 import { WET_LOOK, WET_LOOK_FS } from './wetLook.mjs';
-import { bindResolveProbe } from './resolveBind.mjs';
+import { bindResolveProbe, resolveGain } from './resolveBind.mjs';
 import { createStbnTexture } from './stbn.mjs'; // #2795: the STBN mask atlas, uploaded once at init
 import { srgb2lin3 } from './filmCurve.mjs'; // #2794 FILM: authored sRGB -> linear at upload
 import { createUniformLocator } from './uniformLocations.mjs';
@@ -980,6 +980,7 @@ const effectiveInk = (it, frameInk) => (frameInk && isStrokeOnlyInkAsset(it.asse
  *   eng     v_engP.x > 1.5          ← some a_engP.x not <= 1
  *   dist    v_dist.y + v_dist.z > 0 ← some a_dist.y or a_dist.z not <= 0
  *   film    u_film > 0.5            ← the frame's filmOn (#2794)
+ *   texel   the baked path's decode ← filmOn, and not a live tint atlas (u_liveTint)
  * A clear bit is a proof that no fragment of the draw enters that branch
  * (NaN and any doubt set the bit), so the variant without it renders the
  * full shader's output bit for bit. The test-only `__KC_QUAD_LEAN_OFF`
@@ -987,11 +988,12 @@ const effectiveInk = (it, frameInk) => (frameInk && isStrokeOnlyInkAsset(it.asse
  */
 export const QUAD_LEAN_OFFSETS = Object.freeze({ plate: 24, engCount: 41, melt: 46, tear: 47 });
 const QBIT = Object.fromEntries(QUAD_FEATURES.map((f, i) => [f, 1 << i]));
-export function quadFeatureMask(data, sun, hands, film = false) {
+export function quadFeatureMask(data, sun, hands, film = false, liveTint = false) {
   if (typeof globalThis !== 'undefined' && globalThis.__KC_QUAD_LEAN_OFF === true) return QUAD_FEATURE_ALL;
   let m = 0;
   if (sun) m |= QBIT.sun;
   if (film) m |= QBIT.film; // #2794: u_film = filmOn ? 1 : 0 — off compiles FILM out
+  if (film && !liveTint) m |= QBIT.texel;
   const open = (hands && hands.open) || 0; // the uniform's own reading (u_hands.y = hands.open || 0)
   if (!(open <= 0)) m |= QBIT.hands;
   const { plate, engCount, melt, tear } = QUAD_LEAN_OFFSETS;
@@ -1289,6 +1291,33 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   };
   const compLean = buildFilmLean('composite', COMPOSITE_FS_LEAN) || compFull;
   const resLean = buildFilmLean('resolve', RESOLVE_FS_LEAN) || resFull;
+  // FILM's curve on its own, for a frame that FXAA smooths afterwards (resolveFs.mjs FILM_DISPLAY_FS).
+  const filmDispProg = buildFilmLean('resolve', FILM_DISPLAY_FS);
+  let filmDispT = null; // its target, made on the first such frame
+  function freeFilmDisplay() {
+    if (!filmDispT) return;
+    gl.deleteTexture(filmDispT.tex);
+    gl.deleteFramebuffer(filmDispT.fb);
+    filmDispT = null;
+  }
+  /** The frame as the viewer sees it, encoded, when that is worth a pass of its own; null = resolve it whole. */
+  function filmDisplay(tex, w, h, opts) {
+    const faked = (opts.fake || []).some((v) => v > 0);
+    // `whole`: how stbnResolve.selfcheck.mjs asks for the one-pass resolve, to compare the two
+    if (!filmOn || !opts.fxaa || faked || opts.whole || !filmDispProg || resLean === resFull) return null;
+    if (!filmDispT || filmDispT.w !== w || filmDispT.h !== h) {
+      freeFilmDisplay();
+      filmDispT = makeTarget(gl, w, h, true);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, filmDispT.fb);
+    gl.viewport(0, 0, w, h);
+    gl.disable(gl.BLEND);
+    gl.useProgram(filmDispProg);
+    gl.uniform1i(U(filmDispProg, 'u_src'), bindTex(0, tex));
+    gl.uniform1f(U(filmDispProg, 'u_exposure'), resolveGain(opts));
+    drawFullscreen(filmDispProg);
+    return filmDispT;
+  }
   let compProg = compLean;
   let resProg = resLean;
   progs.composite = compProg;
@@ -1427,6 +1456,12 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     soak = false,
     srcFilm = false, // #2794: src still holds encoded bytes (pattern texture)
   ) {
+    // FILM converts in here only around a blend mode, a hue turn, a luma matte and an encoded source. Without any of them
+    // the two programs draw the same pixels, and the lean one does not pay for the conversions.
+    if (prog === compFull && !blend && !Number(hueRotate) && !srcFilm && mask?.mode !== 'luma') {
+      prog = compLean;
+      u = compULean;
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, dstWrite.fb);
     gl.viewport(0, 0, dstWrite.w, dstWrite.h);
     gl.disable(gl.BLEND);
@@ -2011,7 +2046,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     uploadMeterNoteUpload(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)); // #533 PR1: measure-only
     // #2645 — the variant without the branches this draw cannot enter (the
     // full quad shader when it may enter all of them).
-    const quadProg = quadProgFor(quadFeatureMask(data, sun, hands, filmOn));
+    const quadProg = quadProgFor(quadFeatureMask(data, sun, hands, filmOn, isLive));
     gl.useProgram(quadProg);
     gl.uniform2f(U(quadProg, 'u_canvas'), sceneW, sceneH);
     gl.uniform3f(U(quadProg, 'u_smear'), SMEAR_K, SMEAR_MAX, squash); // #594 PR3: z = squash
@@ -2912,12 +2947,14 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
 
   /** Resolve a 16F premultiplied target to RGBA8 bytes (top-first rows). */
   function resolveTargetToBytes(mRead, T, w, h) {
+    const shown = filmDisplay(mRead.tex, w, h, resolveOpts);
+    const prog = shown ? resLean : resProg;
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.outT.fb);
     gl.viewport(0, 0, w, h);
     gl.disable(gl.BLEND);
-    gl.useProgram(resProg);
-    gl.uniform1i(U(resProg, 'u_src'), bindTex(0, mRead.tex));
-    gl.uniform1i(U(resProg, 'u_stbn'), bindTex(1, stbnTex)); // #2795: the mask rides unit 1
+    gl.useProgram(prog);
+    gl.uniform1i(U(prog, 'u_src'), bindTex(0, (shown || mRead).tex));
+    gl.uniform1i(U(prog, 'u_stbn'), bindTex(1, stbnTex)); // #2795: the mask rides unit 1
     // #741: stills/exports never take the weave offset — they stay exact.
     // #2794: the resolve's film gate follows the frame's contract
     // unless a caller explicitly armed it in the options bag.
@@ -2926,14 +2963,19 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     // override seam (it can ask for Bayer under FILM), and the bag's frame
     // names the recorded frame a still stands for (default 0).
     const effStbn = resolveOpts.ditherMode ? resolveOpts.ditherMode === 'stbn' : stbnOn;
-    bindResolveProbe(gl, (n) => U(resProg, n), {
-      film: filmOn ? 1 : 0,
-      stbn: effStbn ? 1 : 0,
-      frame: Number.isFinite(resolveOpts.frame) ? resolveOpts.frame : 0,
-      ...resolveOpts,
-      weave: null,
-    });
-    drawFullscreen(resProg);
+    bindResolveProbe(
+      gl,
+      (n) => U(prog, n),
+      {
+        film: filmOn ? 1 : 0,
+        stbn: effStbn ? 1 : 0,
+        frame: Number.isFinite(resolveOpts.frame) ? resolveOpts.frame : 0,
+        ...resolveOpts,
+        weave: null,
+      },
+      !!shown,
+    );
+    drawFullscreen(prog);
     // #1932 — nothing rides the readback any more: #1928's type plate was composited here (and on the
     // present) because it was not part of the frame; the poem is instances now, already in the frame.
     const pixels = new Uint8Array(w * h * 4);
@@ -2943,6 +2985,8 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
 
   function disposeBase() {
     gl.deleteTexture(stbnTex); // #2795
+    freeFilmDisplay();
+    if (filmDispProg) gl.deleteProgram(filmDispProg);
     contactShadow.dispose(); // #1183
     dishCoalesce.dispose(); // #1411
     bridge.dispose();
@@ -3037,6 +3081,8 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     freeFrameTargets,
     renderFrameInto,
     resolveTargetToBytes,
+    filmDisplay,
+    resolveLean: resLean,
     applyFinishChains,
     rotateCopy,
     disposeBase,
@@ -3499,13 +3545,15 @@ export function createLiveRenderer(canvas) {
     // the live frame without re-rendering the scene.
     presented = target;
     presentedCount += 1;
+    const ro = b.getResolveOptions();
+    const shown = b.filmDisplay(target.tex, target.w ?? TW, target.h ?? TH, ro);
+    const prog = shown ? b.resolveLean : b.progs.resolve;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.disable(gl.BLEND);
-    gl.useProgram(b.progs.resolve);
-    gl.uniform1i(b.U(b.progs.resolve, 'u_src'), b.bindTex(0, target.tex));
-    gl.uniform1i(b.U(b.progs.resolve, 'u_stbn'), b.bindTex(1, b.stbnTex)); // #2795: the mask rides unit 1
-    const ro = b.getResolveOptions();
+    gl.useProgram(prog);
+    gl.uniform1i(b.U(prog, 'u_src'), b.bindTex(0, (shown || target).tex));
+    gl.uniform1i(b.U(prog, 'u_stbn'), b.bindTex(1, b.stbnTex)); // #2795: the mask rides unit 1
     // #741: targets are NEAREST; a sub-pixel weave needs bilinear, so filter LINEAR for
     // this one draw (RGBA16F linear is core WebGL2) and restore NEAREST straight after.
     if (ro.weave) {
@@ -3518,14 +3566,19 @@ export function createLiveRenderer(canvas) {
     // presented frame; the loop's options bag may name the frame (the
     // take/performance counter) or override the mode via ditherMode.
     const effStbn = ro.ditherMode ? ro.ditherMode === 'stbn' : b.stbnOn;
-    bindResolveProbe(gl, (n) => b.U(b.progs.resolve, n), {
-      film: b.filmOn ? 1 : 0,
-      stbn: effStbn ? 1 : 0,
-      frame: Math.max(0, presentedCount - 1),
-      ...ro,
-      present: true,
-    });
-    b.drawFullscreen(b.progs.resolve);
+    bindResolveProbe(
+      gl,
+      (n) => b.U(prog, n),
+      {
+        film: b.filmOn ? 1 : 0,
+        stbn: effStbn ? 1 : 0,
+        frame: Math.max(0, presentedCount - 1),
+        ...ro,
+        present: true,
+      },
+      !!shown,
+    );
+    b.drawFullscreen(prog);
     if (ro.weave) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);

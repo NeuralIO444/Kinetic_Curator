@@ -86,6 +86,7 @@ layout(location=12) in vec4 a_engC;    // Phase 2 S4: engraving spine joints 4-5
 layout(location=13) in vec4 a_engP;    // Phase 2 S4: engraving params — x joint count (0 = no finish), y spacing, z width, w strength
 layout(location=15) in vec2 a_brk;     // #2116 break-up: a scatter region's home-to-centroid vector (scene units, unit direction x mark box side); an orbit region's (mark box side, 0); 0 = neither
 layout(location=14) in vec4 a_dist;    // #2010 P3 distortion channel: (shear, melt, tear, seed) — all 0 = the old quad (gl/itemDistort.mjs)
+uniform float u_film;                  // 1 = the frame holds linear light
 uniform vec2 u_canvas;
 uniform float u_distHeat; // #2010 P3: the distortion channel's heat — 1 full, lowered (never 0) by the tier-2 shed
 uniform vec3 u_smear;   // #309 velocity smear: x = stretch per scene-unit of
@@ -344,6 +345,10 @@ void main() {
   v_ink = a_inst3.xyz;
   v_accent = vec3(a_inst3.w, a_inst4.xy);
   if (specColour > 0.0) v_ink = mix(v_ink, v_accent, min(specColour, 1.0));   // #1482 P3: ink moves toward its accent
+  if (u_film > 0.5) {   // #2794 FILM: one colour a mark, decoded here and not at every pixel it covers
+    v_ink = kc_srgb2lin(v_ink);
+    v_accent = kc_srgb2lin(v_accent);
+  }
   v_world = world;
   // Mirror = scale sign × atlas uv direction, so a sprite-space normal maps to
   // scene space however the instance was flipped or the cell was stored.
@@ -489,17 +494,13 @@ void main() {
     }
   }
   // #2794 FILM: palette colours arrive as authored sRGB varyings and
-  // decode to linear on read, so the material ramps below interpolate
-  // in linear light. The mask channels (t.r/t.g/t.b) are coverage, not
+  // decode to linear in the vertex stage, once a mark and not once a
+  // pixel, so the material ramps below interpolate in linear light. The mask channels (t.r/t.g/t.b) are coverage, not
   // colour, and stay as sampled — the base grey is coverage-weighted
   // hardcoded white/black, exact in both spaces. FILM off: ink/accent
   // are the varyings themselves, byte-identical.
   vec3 ink = v_ink;
   vec3 accent = v_accent;
-  if (u_film > 0.5) {
-    ink = kc_srgb2lin(v_ink);
-    accent = kc_srgb2lin(v_accent);
-  }
   if (u_liveTint > 0.5) {
     // Spine D: t.r is premultiplied ink mask, t.g is premultiplied accent mask,
     // t.b is the base grayscale mask (for hardcoded whites/blacks).
@@ -572,7 +573,9 @@ void main() {
     }
     // #2794 FILM: the baked atlas texel carries authored sRGB colour;
     // decode the straight colour to linear, keep the coverage.
-    if (u_film > 0.5 && st.a > 1e-6) st.rgb = kc_srgb2lin(st.rgb / st.a) * st.a;
+    if (st.a > 1e-6) {
+      if (u_film > 0.5) st.rgb = kc_srgb2lin(st.rgb / st.a) * st.a;
+    }
     o = vec4(st.rgb * v_opacity, st.a * v_opacity);
   }
   // Phase 2 S4 — the ENGRAVING finish (engine/engraveBody.mjs): body-space
@@ -708,7 +711,17 @@ export const QUAD_FS = injectCommon(QUAD_FS_SRC);
 // so with the bit clear each `u_film > 0.5` reads `false` and each `u_film < 0.5` reads `true`: exactly what the uniform
 // reads at 0, so the variant is QUAD_FS with u_film = 0, bit for bit, and software GL stops paying for FILM while it is
 // off (every e2e frame: e2e-smoke ran 13.7 min vs main's 7.1 with FILM off before this bit).
-export const QUAD_FEATURES = Object.freeze(['dist', 'hands', 'plate', 'wash', 'stipple', 'eng', 'sun', 'film']);
+export const QUAD_FEATURES = Object.freeze([
+  'dist',
+  'hands',
+  'plate',
+  'wash',
+  'stipple',
+  'eng',
+  'sun',
+  'texel',
+  'film',
+]);
 export const QUAD_FEATURE_ALL = (1 << QUAD_FEATURES.length) - 1;
 const QUAD_FEATURE_TESTS = Object.freeze({
   dist: ['if (v_dist.y + v_dist.z > 0.0) {'], // melt / tear (a_dist.y, a_dist.z)
@@ -718,10 +731,11 @@ const QUAD_FEATURE_TESTS = Object.freeze({
   stipple: ['else if (v_stipple > 0.5) {', 'if (v_stipple > 0.5) {'], // stipple, live-tint path then baked path (a_plate == 3)
   eng: ['if (v_engP.x > 1.5) {'], // engraving (a_engP.x)
   sun: ['if (u_sun.w > 0.5) {'], // the sun (u_sun.w)
+  texel: ['if (st.a > 1e-6) {'], // FILM's decode of a baked texel: never on the live tint path, never with FILM off
 });
 // #2794: FILM's token tests — [test, constant it reads with the bit clear, exact count in QUAD_FS].
 export const QUAD_FILM_TESTS = Object.freeze([
-  ['u_film > 0.5', 'false', 4], // ink/accent decode, atlas texel decode, pool ink, pool paper
+  ['u_film > 0.5', 'false', 3], // atlas texel decode, pool ink, pool paper
   ['u_film < 0.5', 'true', 3], // the encoded pipeline's alpha caps (lit, pool, plain light)
 ]);
 /** QUAD_FS with every branch whose feature bit is clear in `mask` compiled out. */
@@ -764,6 +778,7 @@ export function quadFsVariant(mask) {
 // model and this shader agree exactly.
 const FIELD_VS_SRC = `#version 300 es
 layout(location=0) in vec2 a_corner;   // 0..1 quad corner (the renderer's unit quad)
+uniform float u_film;                  // 1 = the frame holds linear light
 uniform vec2 u_canvas;                 // scene px
 uniform sampler2D u_density;           // RG8: R = density byte, G = bedrock flag
 uniform sampler2D u_vocab;             // RGBA32F: row 0 = atlas cell, row 1 = effective ink rgb
@@ -884,6 +899,10 @@ void main() {
   v_opacity = d * u_opacity;
   v_ink = effInk;
   v_accent = u_accent;
+  if (u_film > 0.5) {   // #2794 FILM: one colour a mark, decoded here and not at every pixel it covers
+    v_ink = kc_srgb2lin(v_ink);
+    v_accent = kc_srgb2lin(v_accent);
+  }
   if (u_sun.w > 0.5) {
     vec3 L = normalize(vec3(u_sun.xy - pos, u_sun.z));
     v_light = vec3(u_ambient) + u_sunLight.rgb * (u_sunLight.a * L.z);
@@ -929,6 +948,7 @@ layout(location=4) in vec4 a_item;     // x, y = item centre (scene), z = rotati
 layout(location=5) in vec4 a_rot;      // cos, sin of the item rotation; x/y mirror signs (as QUAD_VS v_rot)
 layout(location=6) in vec4 a_cell;     // the item's atlas cell (u0, v0, u1, v1)
 layout(location=7) in float a_opacity;
+uniform float u_film;                  // 1 = the frame holds linear light
 uniform vec2 u_canvas;
 uniform vec4 u_sun;       // x, y (scene units), height above the plane, w = on (0/1)
 uniform vec4 u_sunLight;  // rgb = palette-slot colour, a = intensity
@@ -986,6 +1006,10 @@ void main() {
   v_ink = a_ink;
   v_accent = a_accent;
   if (specColour > 0.0) v_ink = mix(v_ink, v_accent, min(specColour, 1.0));
+  if (u_film > 0.5) {   // #2794 FILM: one colour a mark, decoded here and not at every pixel it covers
+    v_ink = kc_srgb2lin(v_ink);
+    v_accent = kc_srgb2lin(v_accent);
+  }
   v_world = world;
   v_rot = a_rot;
   v_cell = a_cell;
