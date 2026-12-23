@@ -518,7 +518,7 @@ export function startTrio({
     if (typeof getParams !== 'function' || typeof setParam !== 'function') return null;
     try {
       const s = getParams();
-      return s && s.params ? { params: withRests(s.params), locked: s.locked || {} } : null;
+      return s && s.params ? { params: withRests(s.params), locked: s.locked || {}, idle: s.idle || [] } : null;
     } catch {
       return null;
     }
@@ -527,6 +527,8 @@ export function startTrio({
   const keepHomes = (params) => {
     for (const [key, h] of homes) if (params[key] !== h.mine) homes.delete(key);
   };
+  /** Nothing on the stage would show it, and it is home: not worth a move. One he has moved he may always bring home. */
+  const idles = (s, key) => s.idle.includes(key) && !homes.has(key);
   /**
    * Persona plan step 5: once every 16 bars his library may move one BUILD or colour control. The entry comes first; the
    * control is one of the systems it speaks to. Sound is not needed. It walks the same door as everything else he does.
@@ -555,7 +557,7 @@ export function startTrio({
     } catch {
       return;
     }
-    const open = (key) => !s.locked[key] && !conductor.isOwned(paramTarget(key), now);
+    const open = (key) => !s.locked[key] && !idles(s, key) && !conductor.isOwned(paramTarget(key), now);
     // never the same control twice running, unless it is the only one he may touch
     const fresh = (key) => key !== lastStage && open(key);
     const free = entriesWithMove(entries, fresh).length ? fresh : open;
@@ -586,10 +588,14 @@ export function startTrio({
     }
     const before = s ? s.params[key] : undefined;
     if (s) keepHomes(s.params);
+    if (s && idles(s, key)) {
+      drop('stale');
+      return;
+    }
     const home = homes.get(key)?.home ?? before;
     const aim = c && Number.isFinite(before) ? leash(c, home, p.op.value) : null;
     const value = aim === null ? before : capStage(c, before, aim, gate.intensity());
-    if (value === before) {
+    if (value === before || (c?.say && value !== home && c.say(value) === c.say(before))) {
       drop('stale');
       return;
     }

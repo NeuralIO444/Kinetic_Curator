@@ -87,6 +87,7 @@ export function capRetarget(res, intensity) {
 
 /** Trim a stage move: a whole notch at the peak, less when the room is quieter. */
 export function capStage(c, from, to, intensity) {
+  if (c.say) return to; // a choice between named paces, not a size
   const way = wayTo(c, from, to);
   const cut = capMove(0, way, c.notch * 2, intensity);
   return cut === way ? to : onStep(alongWay(c, from, cut, 1), c.step);

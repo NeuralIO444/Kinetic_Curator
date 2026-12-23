@@ -434,12 +434,10 @@ function AppInner() {
         const moved = (st.layoutParams.feel ?? 1) !== 1; // he may always bring it home
         const feels = moved || (st.constructLead === true && gaitInputStamp(st.gaitAssignments) !== null);
         // GROW, WAVE and COUNT the same: only with marks on that draw themselves, swing or count
-        const idle = [...(feels ? [] : ['feel']), ...idleDials(st.enabledAssets, st.layoutParams)];
         return {
           params: st.layoutParams,
-          locked: idle.length
-            ? { ...st.lockedParams, ...Object.fromEntries(idle.map((k) => [k, true])) }
-            : st.lockedParams,
+          locked: feels ? st.lockedParams : { ...st.lockedParams, feel: true },
+          idle: idleDials(st.enabledAssets),
         };
       },
       setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true, keepVoice: true }),

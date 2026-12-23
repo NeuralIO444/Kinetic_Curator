@@ -77,8 +77,8 @@ export const STAGE_CONTROLS = Object.freeze(
       tags: ['marks', 'motion', 'layout'],
     },
     {
-      // the counter counts beats for a while, or every second bar, and goes back to bars. A notch crosses to the next
-      // pace whatever the room's size.
+      // the counter counts beats for a while, or every second bar, and goes back. A pace is a choice, not a size: the notch
+      // always reaches the next one, and a move that would keep the pace is not made (`say` names it).
       key: 'markCount',
       top: 2,
       label: 'count',
@@ -104,9 +104,8 @@ export const STAGE_CONTROLS = Object.freeze(
   ].map((c) => Object.freeze({ ...c, tags: Object.freeze(c.tags) })),
 );
 const BY_KEY = new Map(STAGE_CONTROLS.map((c) => [c.key, c]));
-/** The marks' dials that would move nothing: none of their marks is on. `enabled` null = the whole library is. One
- *  he has moved is never idle: he may always bring it home. */
-export function idleDials(enabled, params = {}) {
+/** The marks' dials that would move nothing: none of their marks is on. `enabled` null = the whole library is. */
+export function idleDials(enabled) {
   if (!enabled) return [];
   const on = Object.keys(enabled).filter((id) => enabled[id]);
   const grow = on.map((id) => GROW_MARKS[id]).filter(Boolean);
@@ -115,7 +114,7 @@ export function idleDials(enabled, params = {}) {
     markWave: grow.some((m) => m.wave || m.swell || m.rock),
     markCount: on.some((id) => isCountMark(id)),
   };
-  return Object.keys(works).filter((k) => !works[k] && (params[k] ?? 1) === 1);
+  return Object.keys(works).filter((k) => !works[k]);
 }
 /** The stage's parameters with every absent control at its rest (FEEL has no key until someone moves it). */
 export const withRests = (params) => {
@@ -191,6 +190,7 @@ export function nextStageMove({ tags, params, homes, free, seed, bar }) {
   // at an end of the range the other way is the only way; an artist's value past the range is left alone
   if (now < c.min || now > c.max) return null;
   const value = turn(up ? 1 : -1);
-  const to = value === now ? turn(up ? -1 : 1) : value;
-  return to === now ? null : { op: 'param', key: c.key, value: to };
+  const stays = (v) => v === now || (!!c.say && c.say(v) === c.say(now));
+  const to = stays(value) ? turn(up ? -1 : 1) : value;
+  return stays(to) ? null : { op: 'param', key: c.key, value: to };
 }

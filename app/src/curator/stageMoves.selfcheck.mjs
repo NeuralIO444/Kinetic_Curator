@@ -131,17 +131,21 @@ ok('B1c GROW, WAVE and COUNT: only with marks on that do it, and COUNT always cr
   assert.deepEqual(idleDials({ geo_circle_01: true, line_squiggle_01: false }), ['markGrow', 'markWave', 'markCount']);
   assert.deepEqual(idleDials({ line_squiggle_01: true }), ['markCount']);
   assert.deepEqual(idleDials({ stamp_num_01: true }), ['markGrow', 'markWave']);
-  assert.deepEqual(
-    idleDials({ geo_circle_01: true }, { markWave: 1.4 }),
-    ['markGrow', 'markCount'],
-    'he may bring it home',
-  );
   const c = stageControl('markCount');
-  for (const room of ['low', 'mid', 'peak']) {
-    assert.equal(countBeats(capStage(c, 1, leash(c, 1, 2), room)), 1, room);
-    assert.equal(countBeats(capStage(c, 1, leash(c, 1, 0), room)), 8, room);
-    assert.equal(capStage(c, 1.87, 1, 'peak'), 1);
-  }
+  for (let home = 0.25; home <= 2; home += 0.05)
+    for (let bar = 9; bar < 400; bar += 16) {
+      const params = { ...withRests(DEFAULT_LAYOUT_PARAMS), markCount: home };
+      const op = nextStageMove({
+        tags: ['beat'],
+        params,
+        homes: new Map(),
+        free: (k) => k === 'markCount',
+        seed: 3,
+        bar,
+      });
+      const at = capStage(c, home, leash(c, home, op.value), 'low');
+      assert.notEqual(countBeats(at), countBeats(home), `from ${home} he reaches another pace, however quiet the room`);
+    }
   assert.equal(moveWords({ op: 'param', key: 'markCount', value: 1.87 }), 'count every beat');
   assert.equal(moveWords({ op: 'param', key: 'markWave', value: 1.5 }), 'wave to 1.5');
 });
@@ -178,7 +182,7 @@ function rig({ tier = 't4', seed = 11 } = {}) {
     getBpm: () => 120,
     getSeed: () => seed,
     getEntries: (context, turn) => entriesForRoom(SHELF, 'davis', context, STAGE_TAGS, turn),
-    getParams: () => (ctl.mixing ? null : { params: st.params, locked: st.locked }),
+    getParams: () => (ctl.mixing ? null : { params: st.params, locked: st.locked, idle: st.idle }),
     setParam: (key, value) => {
       writes.push([key, value]);
       st.params = { ...st.params, [key]: value };
@@ -263,6 +267,21 @@ ok('C3 a locked control is never touched, and a hand on one makes it theirs for 
   assert.ok(r.out.length > from);
   for (const e of r.out) assert.ok(['crooked', 'squash'].includes(e.op.key));
   for (const e of r.out.slice(from)) assert.equal(e.op.key, 'squash');
+  r.done();
+});
+ok('C3b a dial nothing on the stage shows is not moved, whatever its value; one he has moved comes home', () => {
+  const r = rig();
+  for (const c of STAGE_CONTROLS) if (c.key !== 'markWave') r.st.locked[c.key] = true;
+  r.st.params = { ...r.st.params, markWave: 1.4 };
+  r.st.idle = ['markWave'];
+  r.to(100);
+  assert.equal(r.writes.length, 0);
+  r.st.idle = [];
+  r.to(109);
+  assert.notEqual(r.st.params.markWave, 1.4);
+  r.st.idle = ['markWave'];
+  r.to(400);
+  assert.equal(r.st.params.markWave, 1.4);
   r.done();
 });
 ok('C4 a disengaged DAVIS, a playing take and a missing library leave the stage alone', () => {
@@ -354,7 +373,8 @@ ok('D1 the app wires it: the active layer’s parameters, its locks, and no step
   );
   assert.ok(app.includes('if (st.voiceMix) return null;'));
   // FEEL is his to move only while a construct wears a moving gait (#2827)
-  assert.ok(app.includes("...(feels ? [] : ['feel']), ...idleDials(st.enabledAssets, st.layoutParams)"));
+  assert.ok(app.includes('locked: feels ? st.lockedParams : { ...st.lockedParams, feel: true }'));
+  assert.ok(app.includes('idle: idleDials(st.enabledAssets)'));
   assert.equal(asksAt(9) && asksAt(25) && !asksAt(12), true);
 });
 
