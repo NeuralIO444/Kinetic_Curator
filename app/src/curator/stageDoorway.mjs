@@ -99,6 +99,15 @@ export function capMark(key, from, to, intensity) {
 
 const onStep = (v, step) => Math.round(Math.round(v / step) * step * 1e6) / 1e6;
 
+// Who is making a move you can see right now. The loop calms the other layers while one runs (gl/stageBreath.mjs).
+const moving = new Set();
+/** A persona's visible move starts (true) or is over (false). */
+export function noteBigMove(who, on) {
+  if (on) moving.add(who);
+  else moving.delete(who);
+}
+export const bigMoveOn = () => moving.size > 0;
+
 /** The Director's word on the moment, from its own `director:room` event. */
 export function createRoomGate() {
   let intensity = 'mid';

@@ -51,6 +51,9 @@ export function snapRateStep(rate) {
   return best;
 }
 
+/** Time that goes back by less than this is a held tick taken again, not a restart (the loop rolls a held tick's time back). */
+const HELD_BACK_MS = 250;
+
 /**
  * The v1 integrator: motionBeats counts the musical clock's beats times the step in force. A new step waits for the
  * next bar (C3: never mid-beat — the first frame whose bar index differs takes it) and the count carries on from where
@@ -65,23 +68,46 @@ function createMotionBeats() {
   let lastPos = null;
   let lastBar = null;
   let mb = 0;
-  return (m, dial, restarted, loopMs) => {
+  let lastMs = null;
+  let lost = 0; // motion beats a coast has cost (gl/stageBreath.mjs): the way back to the bar
+  return (m, dial, restarted, loopMs, coast = 1) => {
     pending = snapRateStep(dial);
-    if (step === null || restarted || lastPos === null || !(m.pos >= lastPos)) {
+    const back = lastMs !== null && Number.isFinite(loopMs) ? lastMs - loopMs : 0;
+    if (
+      (lost !== 0 || coast !== 1) &&
+      step !== null &&
+      lastPos !== null &&
+      back > 0 &&
+      back < HELD_BACK_MS &&
+      loopMs > 0
+    ) {
+      // a coast has been here, so the count is no longer the loop time's: undo the held tick's own beats, and keep the rest
+      const beats = (back / 1000) * (m.bpm / 60) * step;
+      mb -= beats * coast;
+      lost -= beats * (1 - coast);
+    } else if (step === null || restarted || lastPos === null || !(m.pos >= lastPos)) {
       step = step === null || restarted || lastPos === null ? pending : step;
       const loopBeats = Number.isFinite(loopMs) ? (Math.max(0, loopMs) / 1000) * (m.bpm / 60) : m.pos;
       mb = loopBeats * step;
+      lost = 0;
     } else {
+      const before = mb;
       // the beats since last frame, split at the first bar line crossed: before it at the old step, after it at the new
       const lineAt = (lastBar + 1) * BEATS_PER_BAR;
       if (pending !== step && m.bar !== lastBar && m.pos >= lineAt) {
         mb += (lineAt - lastPos) * step + (m.pos - lineAt) * pending;
         step = pending;
       } else mb += (m.pos - lastPos) * step;
+      if (coast !== 1) {
+        const full = mb - before;
+        mb = before + full * coast;
+        lost += full - full * coast;
+      }
     }
     lastPos = m.pos;
     lastBar = m.bar;
-    return { step, motionBeats: mb };
+    if (Number.isFinite(loopMs)) lastMs = loopMs;
+    return { step, motionBeats: mb, lost };
   };
 }
 
@@ -98,18 +124,19 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
   const tempoMusic = createTempoClock();
   const tempoMotion = createMotionBeats();
   let last = null;
+  let coastLost = 0;
   return {
     /** The frame's record (also kept as `last()`). */
-    tick({ loopTimeMs, bpm, kinemeRate, law: tickLaw, tempo }) {
+    tick({ loopTimeMs, bpm, kinemeRate, law: tickLaw, tempo, coast = 1 }) {
       const lawNow = tickLaw === undefined || tickLaw === null ? law : tickLaw;
       if (!isClockLawVersion(lawNow)) throw new Error(`clockLaw ${String(lawNow)} is not a known clock law`);
       const loopMs = loopTimeMs;
       const loopSec = loopTimeMs / 1000;
       const kinemeTime = kineme.at(loopSec, kinemeRate);
       const plain = music.advance(loopTimeMs, bpm);
-      const plainMv = motion(plain, kinemeRate, plain.restarted, loopTimeMs);
+      const plainMv = motion(plain, kinemeRate, plain.restarted, loopTimeMs, coast);
       const bent = tempoMusic.advance(loopTimeMs, bpm, tempo);
-      const bentMv = tempoMotion(bent, kinemeRate, bent.restarted, loopTimeMs);
+      const bentMv = tempoMotion(bent, kinemeRate, bent.restarted, loopTimeMs, coast);
       const authority = lawNow >= TEMPO_LAW;
       const m = authority ? bent : plain;
       const mv = authority ? bentMv : plainMv;
@@ -136,9 +163,12 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
           ? { tempo: { bpm, by: tempo.by === 'queen' ? 'queen' : 'hand', tap: tempo.tap ? { ...tempo.tap } : null } }
           : {}),
       };
+      coastLost = mv.lost;
       return last;
     },
     last: () => last,
+    /** Motion beats the coasts have cost since the clock started (gl/stageBreath.mjs reads it to land back on the bar). */
+    coastLost: () => coastLost,
   };
 }
 

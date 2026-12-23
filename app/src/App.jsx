@@ -128,7 +128,8 @@ const COLUMN_FRACTIONS = [0.62, 0.38];
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || '0.9.0';
 import { wireEventBus } from './composition/wireEventBus.js';
 import { subscribeDispatch } from './composition/dispatchPipe.js';
-import { CUT_TAGS, startLoisCut } from './curator/loisCutLive.js';
+import { leadOf, stillLeads } from './gl/soundHush.mjs';
+import { startLoisCut } from './curator/loisCutLive.js';
 import { loisActivity, LOIS_VIBE_DWELL_MS } from './curator/loisActivity.js';
 
 function AppInner() {
@@ -444,7 +445,18 @@ function AppInner() {
         return st.layoutParams.clearing > 0 || !!st.lockedParams.clearing;
       },
       setClear: (v) => useStore.getState().setStageClear(v),
-      getEntries: (context, turn) => ensureArchiveRetriever().entriesForRoom('lois', context, CUT_TAGS, turn),
+      getEntries: (context, turn, tags) => ensureArchiveRetriever().entriesForRoom('lois', context, tags, turn),
+      // step 7: one part of the music leads for a phrase. Only with the artist's sound on, and two parts moving the stage
+      getHush: () => useStore.getState().soundHush,
+      setHush: (v, lead) => useStore.getState().setSoundHush(v, lead),
+      getLead: () => {
+        const st = useStore.getState();
+        return st.audioEnabled ? leadOf(st.audioRoutes) : null;
+      },
+      isLeading: () => {
+        const st = useStore.getState();
+        return st.audioEnabled && stillLeads(st.audioRoutes, st.soundLead);
+      },
       getSeed: () => useStore.getState().seed,
       getBpm: () => useStore.getState().beatBpm,
       isReplaying: isPlaybackActive,

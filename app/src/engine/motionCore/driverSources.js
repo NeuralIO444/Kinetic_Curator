@@ -8,6 +8,9 @@
 // palette slot, which the Pose has no field for, so they are not sources. The rhythm patterns (ORGANIC, CADENCE) fold through
 // the same composeChannels but have no clock at all: they are placement, not motion, and are not sources either.
 //
+// The pose is the drivers' own, before mark law 2 shapes a PULSE for the stage's marks (engine/kineme.js `weight`): the gaits,
+// which add their own squash and stretch, use it as it is here.
+//
 // ANCHOR LAW: the drivers are evaluated ANCHORED (#1128), so every delta is exactly 0 at driver time 0 for every phase.
 import { registerCostTier } from '../kernel/costRegistry.mjs';
 import { KINEME_DRIVERS, evaluateKineme } from '../kineme.js';

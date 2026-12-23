@@ -99,6 +99,8 @@ import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
+import { calmKeeps, calmStep, coastStep, clearHitAndCoast, settleHit } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest
+import { bigMoveOn } from '../curator/stageDoorway.mjs';
 import { createLayerEase } from './layerEase.mjs';
 import { crossSeconds } from '../state/effectSwap.mjs';
 import { createSwitchEase } from './switchEase.mjs';
@@ -119,6 +121,7 @@ import { bakeLiveAtlas, comboKey } from './liveAtlas.mjs';
 import { buildSceneContract } from './sceneContract.js';
 import { regionBudgetForDevice } from '../data/quality.js'; // #1433: the device-class region budget ceiling
 import { applyParallax } from './parallax.mjs';
+import { hushRoutes } from './soundHush.mjs';
 import { CLEAR_FOLLOW, createStageClearing } from './stageClearing.mjs'; // persona plan step 6: LOIS's cut
 import { resolvePalette } from '../data/palettes.js';
 import { resolveLiveRenderState } from '../data/voices.js';
@@ -275,6 +278,7 @@ export function createLiveLoop(
   let lastModRms = 0;
   const bandFeed = createBandFeed(); // #790 PR3
   let loopLifeT = 0;
+  const lastHush = {}; // the hushed table in use (gl/soundHush.mjs)
   let breathScaleSmoothed = 1;
   let breathRotSmoothed = 0;
   // Spine E: loop-clock slider springs (exp damp)
@@ -885,11 +889,17 @@ export function createLiveLoop(
     if (riding) stageClear = dialWeight.step('stageClear', clearNow, dtSec, CLEAR_FOLLOW, -1);
     else if (s.markLaw === undefined) stageClear = dialWeight.still('stageClear', clearNow, -1);
     else if (s.running !== false) dialWeight.hold('stageClear', clearNow);
+    // Step 7: his hush on the sound, followed the same way.
+    const hushNow = Number(s.soundHush) || 0;
+    let soundHush = hushNow;
+    if (riding) soundHush = dialWeight.step('soundHush', hushNow, dtSec, CLEAR_FOLLOW, -1);
+    else if (s.markLaw === undefined) soundHush = dialWeight.still('soundHush', hushNow, -1);
+    else if (s.running !== false) dialWeight.hold('soundHush', hushNow);
+    if (s.batchPaused) soundHush = 0;
     if (s.batchPaused) stageClear = 0; // a batch edition is the scene as it was rolled, never LOIS's phrase
     const stageKept = s.stageKept ?? clearStage.held(); // a played take's own
 
     // Spine C (#389): Advance life clock and audio ballistics on the GL loop clock
-    loopLifeT += dtSec;
 
     // Process raw audio bands + beatPulse through audioBallistics
     const audioReal = !!s.audioEnabled;
@@ -934,7 +944,7 @@ export function createLiveLoop(
     // #790: the scene's route table (null = default) and, only if a route reads one, the 7 meter bands.
     // #1477 — a fresh project has no routes ([]). Her set (#1475) would then drive nothing, so while it plays and the
     // artist has no routes of their own it uses the default routing; real audio never does (AUTO builds the table).
-    const effRoutes = effectiveRoutes(s.audioRoutes, !!synth);
+    const effRoutes = hushRoutes(effectiveRoutes(s.audioRoutes, !!synth), soundHush, s.soundLead, lastHush);
     const shapedBands = bandFeed.read({
       routes: effRoutes,
       enabled: audioOn,
@@ -951,6 +961,24 @@ export function createLiveLoop(
       effRoutes,
       shapedBands,
     );
+    // The music stopped: the movers coast to a slow breath, and wake with the sound (gl/stageBreath.mjs). A played take
+    // carries its own; a test still has no sound to miss.
+    const coast =
+      s.coast ??
+      (stillRun
+        ? 1
+        : coastStep(ballisticsState, {
+            audioOn,
+            level: Math.max(rawAudio.rms, rawAudio.bass, rawAudio.mid, rawAudio.treble, rawAudio.beatPulse),
+            lost: frameClock.coastLost(),
+            dtMs: dtSec * 1000,
+          }));
+    loopLifeT += dtSec * coast;
+    const calm =
+      s.calm ??
+      (stillRun || s.markLaw !== undefined
+        ? 0
+        : calmStep(ballisticsState, { move: bigMoveOn(), audioOn, level: rawAudio.rms, dtMs: dtSec * 1000 }));
     // Beat clock BC1 (#2813) — the frame's clock record: the same (loop time, kinemeRate after its audio route, BEAT)
     // the contract's kineme clock and phrase clock read, once per built frame.
     const clockRec = frameClock.tick({
@@ -959,6 +987,7 @@ export function createLiveLoop(
       kinemeRate: applyKinemeRateAudio(layoutParams.kinemeRate ?? 1, routes.kinemeRate),
       law: s.clockLaw, // Beat clock BC2c (#2814): a replayed take's law, laid over the view; live: undefined = the live law
       tempo: { by: s.beatBpmBy, tap: s.beatTap }, // Beat clock BC4 (#2816): who set the tempo, and the last tap
+      coast,
     });
     // #1477 — the metro's own breath: an empty table is not inert. With no audio and no set, the BEAT's pulse (the
     // dialed BPM) breathes the stage a little, exactly while the artist has no routes. Routing the beat anywhere, or
@@ -969,14 +998,18 @@ export function createLiveLoop(
       (routes.breathAudio || 0) +
         metroBreath({ routes: s.audioRoutes, audioOn, metro: s.beatMetro, beatPulse: stillRun ? 0 : s.beatPulse }),
     );
-    const { scaleMul, alphaBoost } = routes;
+    const { alphaBoost } = routes;
+    if (s.markLaw !== undefined) clearHitAndCoast(ballisticsState);
+    const scaleMul =
+      s.markLaw === undefined ? settleHit(ballisticsState, routes.scaleMul, dtSec * 1000) : routes.scaleMul;
 
     // Layered life LFO (incommensurate sines) from the GL loop
     const t = loopLifeT;
     const rawBreath = 0.55 * Math.sin(t * 0.73) + 0.3 * Math.sin(t * 1.19 + 1.7) + 0.15 * Math.sin(t * 0.29 + 4.1);
 
-    const targetBreathScale = 1 + rawBreath * 0.012 * lifeDrift + routes.breathAudio;
-    const targetBreathRot = rawBreath * 0.6 * lifeDrift;
+    const sway = rawBreath * calmKeeps(calm); // the whole picture's own idle sway quiets under a big moment
+    const targetBreathScale = 1 + sway * 0.012 * lifeDrift + routes.breathAudio;
+    const targetBreathRot = sway * 0.6 * lifeDrift;
 
     // Critically damp breathScale / breathRot (omega ≈ 8)
     const dampFactor = 1 - Math.exp(-8 * dtSec);
@@ -1332,11 +1365,14 @@ export function createLiveLoop(
     let resolved = resolver.resolveLayers({
       sleight: 1, // #2868: the play timeline may re-time this take's glides (an older take lacks it and plays as recorded)
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
+      ...(calm > 0 ? { calm } : {}), // how far a big moment calms the layers not in hand; recorded
+      ...(coast !== 1 ? { coast } : {}), // recorded, so a take slows where the stage did; absent = full speed
       ...(crookedLate !== undefined ? { crookedLate } : {}), // only while the big marks are still on their way
       markLaw: s.markLaw ?? LIVE_MARK_LAW, // recorded, so the take is drawn under the law it was painted under
       ...culture, // Beat clock BC6 (#2818): the dish's frame stamp; gate off or an older law adds no key
       ...(worldNow ? { world: worldNow } : {}),
       ...(stageClear !== 0 ? { stageClear } : {}), // LOIS's cut, as it was drawn: recorded, so a take replays it; the resolver ignores it
+      ...(soundHush > 0 && s.soundLead ? { soundHush, soundLead: s.soundLead } : {}), // step 7: recorded too, the resolver ignores it
       ...(stageKept.length ? { stageKept } : {}), // and the marks that stay, so a take joined halfway keeps the same ones
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
       ...(dishFieldStamp
