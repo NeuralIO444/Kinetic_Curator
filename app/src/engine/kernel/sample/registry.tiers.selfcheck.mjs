@@ -52,6 +52,8 @@ const TIER_0 = [
   'stratified',
   'noise',
   'gaussian',
+  'totem', // #3022: an even scatter by formula
+  'living', // the same scatter; engine/living.mjs draws the lines
 ];
 const TIER_1 = ['swarm', 'flow', 'hype', 'murmuration'];
 const TIER_2 = [
@@ -75,7 +77,7 @@ ok('every built-in sampler declares its true tier', () => {
     ...TIER_1.map((id) => [id, 1]),
     ...TIER_2.map((id) => [id, 2]),
   ]);
-  assert.strictEqual(expect.size, 29, 'the registry owns exactly the 29 built-ins'); // #2980 fill + #1196 voronoi-cells + #1197 colonize + #1794 streamline
+  assert.strictEqual(expect.size, 31, 'the registry owns exactly the 31 built-ins'); // living + #2980 fill + #1196 voronoi-cells + #1197 colonize + #1794 streamline
   for (const id of listSamplers()) {
     const d = getSamplerDecl(id);
     assert.ok(d, `missing declaration for ${id}`);

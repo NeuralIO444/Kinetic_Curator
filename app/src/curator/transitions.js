@@ -41,11 +41,12 @@ const FAMILIES = {
       'circlepack',
       'voronoi-cells',
       'fill',
+      'totem', // #3022
     ], // #1193, #1194, #1195, #1196, #2980
     // #720 — growth organisms. Without a family, a new mode's row can never
     // reach another un-familied mode (far excludes null-family values), so
     // every mode must belong to one — the "every value reachable" invariant.
-    growth: ['dla', 'eden', 'colonize', 'streamline'], // #1197, #1794 (streamline grows traces from the node graph, like colonize grows toward attractors)
+    growth: ['dla', 'eden', 'colonize', 'streamline', 'living'], // #1197, #1794 (streamline grows traces from the node graph, like colonize grows toward attractors)
   },
   behave: {
     calm: ['cruise', 'orbit'],

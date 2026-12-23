@@ -28,6 +28,7 @@ import { LAW_1_SAMPLERS } from './law1.js'; // #2924 — layout law 1, by mode
 import { poisson } from './poisson.js'; // #1193 — Poisson-disc blue noise
 import { gaussian } from './gaussian.js'; // #1194 — Gaussian cluster mixture
 import { circlepack } from './circlepack.js'; // #1195 — circle packing
+import { totem } from './totem.js'; // #3022 — a drifting field with a shape in it
 import { fill } from './fill.js'; // #2980 — marks fill the outline of a shape
 import { colonize } from './colonize.js'; // #1197 — space-colonization growth
 import { streamline } from './streamline.js'; // #1794 — streamline trace over the node field
@@ -828,6 +829,22 @@ registerSampler({
   fn: circlepack,
 });
 registerSampler({
+  // #3022 — tier 0: arithmetic per index; engine/totem.mjs does the rest once a frame.
+  id: 'totem',
+  reads: ['i', 'w', 'h', 'seed', 'seedOffsets'],
+  writes: ['points'],
+  costTier: 0,
+  fn: totem,
+});
+registerSampler({
+  // LIVING's homes are the same even scatter; engine/living.mjs stands each mark on its line once a frame.
+  id: 'living',
+  reads: ['i', 'w', 'h', 'seed', 'seedOffsets'],
+  writes: ['points'],
+  costTier: 0,
+  fn: totem,
+});
+registerSampler({
   // #2980 — tier 2: the shape's plan is built once per (shape, seed, plate, count) and cached; a lookup per index.
   id: 'fill',
   reads: ['i', 'count', 'w', 'h', 'seed', 'seedOffsets', 'fillShape'],
@@ -901,6 +918,7 @@ export {
   gaussian, // #1194
   circlepack, // #1195
   fill, // #2980
+  totem, // #3022
   colonize, // #1197
   streamline, // #1794
 };

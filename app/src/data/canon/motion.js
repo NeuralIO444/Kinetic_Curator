@@ -71,6 +71,8 @@ const LAYOUT = {
   gaussian: T('Gaussian (normal) distribution', 'Carl Friedrich Gauss, 1809'),
   circlepack: T('Circle packing', 'Apollonian gasket, after Apollonius of Perga'),
   fill: T('Points inside a shape', 'HShapeLayout, HYPE framework'),
+  living: T('Nodal lines of a random wave field', 'Michael Berry, 1977'),
+  totem: T('Pareidolia: a face in a cloud', 'after Dali and Halsman, In Voluptas Mors, 1951'),
   colonize: T('Space colonization', 'Runions, Lane and Prusinkiewicz, 2007'),
   'voronoi-cells': T('Voronoi cells', 'Georgy Voronoi, 1908'),
   streamline: T('Evenly-spaced streamlines', 'Jobard and Lefer, 1997'),

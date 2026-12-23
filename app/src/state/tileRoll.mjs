@@ -29,6 +29,8 @@ const OWN = {
     wobbleFreq: { lo: 0.1, hi: 0.8, dec: 2 },
   },
   lsystem: { lsysDepth: { lo: 3, hi: 5, int: true }, lsysAngle: { lo: 16, hi: 42, int: true } },
+  totem: { count: { lo: 480, hi: 800, int: true }, totemLiteral: { lo: 0.12, hi: 0.4, dec: 2 } }, // it needs its marks
+  living: { count: { lo: 520, hi: 800, int: true }, density: { lo: 82, hi: 100, int: true } }, // how full the lines are
   dla: GROWTH,
   eden: GROWTH,
   colonize: {

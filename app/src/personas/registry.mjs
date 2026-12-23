@@ -26,6 +26,7 @@ import { record as oxman } from './oxman.mjs';
 import { record as stock } from './stock.mjs';
 import { record as anadol } from './anadol.mjs';
 import { record as menkman } from './menkman.mjs';
+import { record as escher } from './escher.mjs';
 
 export const PERSONA_SCHEMA = 'kc-persona/1';
 
@@ -171,6 +172,7 @@ const RECORDS = [
   stock,
   anadol,
   menkman,
+  escher,
 ];
 
 /** Every persona record, in cast order, deep-frozen. */
