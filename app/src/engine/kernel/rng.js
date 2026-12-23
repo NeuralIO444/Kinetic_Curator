@@ -178,6 +178,8 @@ export const STRING_CHANNEL_GROUPS = Object.freeze({
   gaussian: 'spatial',
   // #1195 — circle packing places points on the spatial stream.
   circlepack: 'spatial',
+  // #2980 — where the first mark stands on the shape's outline (FILL) is placement: the spatial stream.
+  fill: 'spatial',
   // #1196 — true Voronoi cells place points, so they ride the spatial stream.
   'voronoi-cells': 'spatial',
   // #720 — the DLA/Eden aggregate places points, so it rides the spatial

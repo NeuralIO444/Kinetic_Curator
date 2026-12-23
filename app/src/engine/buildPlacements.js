@@ -16,6 +16,8 @@
 // Omit `cache` and nothing is retained: the function computes everything,
 // exactly as before. Selfchecks and studio/render.mjs take that path.
 
+import { pickFillOutline } from './fillShape.mjs'; // #2980
+import { fillScale } from './kernel/sample/fill.js'; // #2980
 import { computeGeometrySoA, applyAttributes, geometrySignature } from './placement.js';
 import { makeHeroInfo, applyHeroes } from './kernel/field/attractors.js';
 import { dealPoles, applyPoles } from './kernel/field/poleField.js';
@@ -317,6 +319,10 @@ function spectrumColor(swatches, [a, b, t]) {
 /**
  * Build fully attributed items for the canvas (or offline render).
  */
+/** A scale range (or a linked { x, y } pair of them) times k. */
+const shrink = (r, k) =>
+  Array.isArray(r) ? r.map((v) => v * k) : r?.x ? { x: shrink(r.x, k), y: shrink(r.y ?? r.x, k) } : r;
+
 export function buildPlacements({
   // WEAVE DO1 (#2895) — the draw law (engine/drawBands.mjs). 0 / absent = today's order, byte-identical; 1 = the bands
   // FLOOR → MARKS → TYPE → HEROES → LEAD: mirror copies right after their originals, the small-first and glass sorts
@@ -408,6 +414,8 @@ export function buildPlacements({
   // One force seam slice 1 (docs/design/one-force-seam.md) — the ferrofluid's lean on the marks: { density, magnets,
   // pull, aspectHW, W, H } from the live resolver while a fluid runs. Ephemeral per-frame input, NEVER in
   // geometrySignature; null — every other caller — never runs the pass.
+  uploads = null, // #2980 — the player's own marks, on or off: FILL fills the newest one
+  library = null, // #2980 — every mark there is, on or off: the SHAPE the player chose is looked up here
   phylloSec = null, // #2931 — the seconds PHYLLO's drift counts (null: it stands)
   fluidDrift = null,
   // #2008 — the Riso field Look's breath channel. Ephemeral per-frame
@@ -477,6 +485,10 @@ export function buildPlacements({
     caGrid: layoutParams.mode === 'ca' ? caGrid : null,
     phylloDivergence: layoutParams.phylloDivergence,
     phylloForm: layoutParams.phylloForm, // #2931
+    fillShape:
+      layoutParams.mode === 'fill'
+        ? pickFillOutline({ chosen: layoutParams.fillShape, uploaded: uploads, library, pool: activeAssets, seed })
+        : null, // #2980
     lsysDepth: layoutParams.lsysDepth,
     lsysAngle: layoutParams.lsysAngle,
     // #720 — DLA / Eden growth. Rate/branch knobs come from layoutParams
@@ -566,7 +578,11 @@ export function buildPlacements({
   // they still break from the field. No poles: one call, exactly as before.
   const poles = dealPoles({ seed, count: layoutParams.poles ?? 0, w: canvasW, h: canvasH, seedOffsets });
   const heroesLast = poles.length > 0;
-  applyAttributes(soa, { scale, rotate: layoutParams.rotate, alpha, heroes: heroesLast ? null : heroInfo });
+  // #2980 — FILL draws its marks small enough for the gaps, whatever moves the scale above it
+  const fit =
+    layoutParams.mode === 'fill' ? fillScale({ ...geoParams, w: canvasW, h: canvasH }, [xBase[0], xBase[1]]) : 1;
+  const drawn = fit < 1 ? { x: shrink(xRange, fit), y: shrink(yRange, fit) } : scale;
+  applyAttributes(soa, { scale: drawn, rotate: layoutParams.rotate, alpha, heroes: heroesLast ? null : heroInfo });
   if (heroesLast) applyHeroes(applyPoles(soa, poles), heroInfo);
   // Spine E: float count fades the spawning/dying point's alpha
   if (countFrac > 0.001 && soa.n > 0) {

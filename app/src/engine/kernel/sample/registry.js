@@ -28,6 +28,7 @@ import { LAW_1_SAMPLERS } from './law1.js'; // #2924 — layout law 1, by mode
 import { poisson } from './poisson.js'; // #1193 — Poisson-disc blue noise
 import { gaussian } from './gaussian.js'; // #1194 — Gaussian cluster mixture
 import { circlepack } from './circlepack.js'; // #1195 — circle packing
+import { fill } from './fill.js'; // #2980 — marks fill the outline of a shape
 import { colonize } from './colonize.js'; // #1197 — space-colonization growth
 import { streamline } from './streamline.js'; // #1794 — streamline trace over the node field
 import { voronoiCells } from './voronoiCells.js'; // #1196 — true Voronoi cells
@@ -827,6 +828,14 @@ registerSampler({
   fn: circlepack,
 });
 registerSampler({
+  // #2980 — tier 2: the shape's plan is built once per (shape, seed, plate, count) and cached; a lookup per index.
+  id: 'fill',
+  reads: ['i', 'count', 'w', 'h', 'seed', 'seedOffsets', 'fillShape'],
+  writes: ['points', 'points.rot01'],
+  costTier: 2,
+  fn: fill,
+});
+registerSampler({
   // #1197 — tier 2: the vein network is grown once per (seed, plate, count,
   // knobs) and cached; sampling deals points off the network. No jitter —
   // jitter would break the vein structure.
@@ -891,6 +900,7 @@ export {
   poisson, // #1193
   gaussian, // #1194
   circlepack, // #1195
+  fill, // #2980
   colonize, // #1197
   streamline, // #1794
 };

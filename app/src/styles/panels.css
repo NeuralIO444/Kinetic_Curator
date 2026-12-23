@@ -3465,6 +3465,12 @@ details.ds-dev > summary:hover {
 .te-cell-label {
   line-height: 1.2;
 }
+/* #2980 — the SHAPE picker draws each mark in the cell's own ink */
+.fill-shape-thumb {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
 .te-pips {
   display: flex;
   gap: 2px;

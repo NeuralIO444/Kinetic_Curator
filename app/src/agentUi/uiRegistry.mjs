@@ -1167,6 +1167,7 @@ export const UI_CONTROLS_3 = Object.freeze([
         'poisson',
         'gaussian',
         'circlepack',
+        'fill',
         'colonize',
         'streamline',
         'murmuration',
@@ -1355,6 +1356,18 @@ export const UI_CONTROLS_3 = Object.freeze([
       options: PHYLLO_FORMS,
       reads: R('layoutParams.phylloForm'),
       source: 'panels/layout/LayoutSliders.jsx',
+    },
+  ),
+  ctl(
+    'build.fill-shape',
+    'build',
+    'SHAPE',
+    'dialog',
+    'The mark the FILL layout fills (fill a shape mode only): a mark id, the player\u2019s own uploads first; absent is the newest upload.',
+    {
+      channel: lp('fillShape'),
+      reads: R('layoutParams.fillShape'),
+      source: 'panels/layout/FillShapeButton.jsx',
     },
   ),
   ctl(

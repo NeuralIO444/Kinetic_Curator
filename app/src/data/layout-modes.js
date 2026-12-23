@@ -41,6 +41,7 @@ export const LAYOUT_MODES = [
   { id: 'poisson', name: 'poisson', glyph: 'pois' }, // #1193
   { id: 'gaussian', name: 'gaussian', glyph: 'gaus' }, // #1194
   { id: 'circlepack', name: 'circle pack', glyph: 'pack' }, // #1195
+  { id: 'fill', name: 'fill a shape', glyph: 'fill' }, // #2980
   { id: 'colonize', name: 'colonize', glyph: 'branch' }, // #1197
   { id: 'voronoi-cells', name: 'voronoi cells', glyph: 'cell' }, // #1196
   { id: 'streamline', name: 'streamlines', glyph: 'stream' }, // #1794
@@ -459,7 +460,7 @@ export function withLayoutLaw(params, locked = null) {
  * #2924 — keys whose absence is a value: an old scene has no `layoutLaw`, and that says "drawn as it always was"; no `gaussianSigma` is the old spread of GAUS (#2930). A road that
  * lays a kept scene over the standing one (morphToFavorite, the voice MIX) must drop them when the kept scene has none.
  */
-export const STAMP_KEYS = Object.freeze(['layoutLaw', 'gaussianSigma', 'phylloForm', 'phylloDrift']);
+export const STAMP_KEYS = Object.freeze(['layoutLaw', 'gaussianSigma', 'phylloForm', 'phylloDrift', 'fillShape']);
 
 /** `standing` without the stamps that `target` does not carry. */
 export function dropAbsentStamps(standing, target) {
@@ -473,7 +474,7 @@ export function dropAbsentStamps(standing, target) {
  * POLES never leaves its magnets standing under the next one. PHYLLO's preset goes the same way (#2931),
  * and so do CLEAR (gl/stageClearing.mjs) and FEEL (#2827): a new Look arrives with every mark, at its style's own feel.
  */
-export const POLES_KEYS = Object.freeze(['poles', 'phylloForm', 'clearing', 'feel']);
+export const POLES_KEYS = Object.freeze(['poles', 'phylloForm', 'fillShape', 'clearing', 'feel']);
 
 export const PARAM_SPEC = {
   count: { min: 10, max: 800, int: true },
@@ -845,6 +846,9 @@ function pickEnum(value, allowed, fallback) {
   return typeof value === 'string' && allowed.includes(value) ? value : fallback;
 }
 
+/** #2980 — a mark's id, as the libraries and the upload door write them. */
+const FILL_SHAPE_ID = /^[\w:.-]{1,96}$/;
+
 const ENUM_SPEC = {
   mode: MODE_IDS,
   phylloForm: PHYLLO_FORMS, // #2931 — absent = the head the seed deals
@@ -1052,6 +1056,9 @@ export function normalizeLayoutParams(partial) {
   // #2931 — the same door: SEED is the absent key
   if (Object.hasOwn(next, 'phylloForm') && pickEnum(next.phylloForm, PHYLLO_FORMS, 'seed') === 'seed')
     delete next.phylloForm;
+  // #2980 — a mark's id; absent = the newest uploaded mark
+  if (Object.hasOwn(next, 'fillShape') && !(typeof next.fillShape === 'string' && FILL_SHAPE_ID.test(next.fillShape)))
+    delete next.fillShape;
   if (Object.hasOwn(next, 'overlapMode')) {
     if (pickEnum(next.overlapMode, OVERLAP_MODES, 'alpha') === 'overprint') next.overlapMode = 'overprint';
     else delete next.overlapMode;

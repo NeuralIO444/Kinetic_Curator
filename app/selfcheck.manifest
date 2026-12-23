@@ -78,6 +78,7 @@ node src/engine/kernel/sample/growth.nullaudio.selfcheck.mjs
 node src/engine/kernel/sample/poisson.selfcheck.mjs
 node src/engine/kernel/sample/circlepack.selfcheck.mjs
 node src/engine/kernel/sample/gaussian.selfcheck.mjs
+node src/engine/kernel/sample/fill.selfcheck.mjs
 node src/engine/kernel/sample/colonize.selfcheck.mjs
 node src/engine/kernel/sample/streamline.selfcheck.mjs
 node src/engine/kernel/sample/quadtree.selfcheck.mjs
@@ -112,6 +113,7 @@ node src/engine/kernel/tracks/neighborWasm.selfcheck.mjs
 node src/engine/kernel/field/fieldsWasm.selfcheck.mjs
 node src/engine/kernel/evalContext.selfcheck.mjs
 node src/engine/kernel/itemMorph.selfcheck.mjs
+node src/engine/kernel/waypoints.selfcheck.mjs
 node src/engine/kernel/depthKey.selfcheck.mjs
 node src/engine/kernel/costRegistry.selfcheck.mjs
 node src/engine/kernel/glBoundary.selfcheck.mjs

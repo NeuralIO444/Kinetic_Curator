@@ -113,6 +113,7 @@
       "layoutParams.fieldMapAmount",
       "layoutParams.fieldMapChannel",
       "layoutParams.fieldMapField",
+      "layoutParams.fillShape",
       "layoutParams.flowFade",
       "layoutParams.gaussianSigma",
       "layoutParams.gravityWells",
@@ -315,6 +316,7 @@
       "build.math",
       "build.divergence",
       "build.phyllo-head",
+      "build.fill-shape",
       "build.phyllo-drift",
       "build.spread",
       "build.mirror",
@@ -547,7 +549,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 112
+        "controls": 113
       },
       {
         "id": "play",
@@ -2006,6 +2008,19 @@
           "layoutParams.phylloForm"
         ],
         "source": "panels/layout/LayoutSliders.jsx"
+      },
+      {
+        "id": "build.fill-shape",
+        "panel": "build",
+        "label": "SHAPE",
+        "kind": "dialog",
+        "does": "The mark the FILL layout fills (fill a shape mode only): a mark id, the player’s own uploads first; absent is the newest upload.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.fillShape"
+        ],
+        "source": "panels/layout/FillShapeButton.jsx"
       },
       {
         "id": "build.phyllo-drift",
@@ -6105,6 +6120,19 @@
       }
     },
     {
+      "id": "build.fill-shape",
+      "source": "panels/layout/FillShapeButton.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.fillShape": {
+            "description": "the live value at layoutParams.fillShape"
+          }
+        }
+      }
+    },
+    {
       "id": "build.phyllo-drift",
       "source": "panels/layout/LayoutSliders.jsx",
       "output": {
@@ -8529,6 +8557,9 @@
           },
           "layoutParams.fieldMapField": {
             "description": "the live value at layoutParams.fieldMapField"
+          },
+          "layoutParams.fillShape": {
+            "description": "the live value at layoutParams.fillShape"
           },
           "layoutParams.flowFade": {
             "description": "the live value at layoutParams.flowFade"
@@ -13981,6 +14012,7 @@
               "poisson",
               "gaussian",
               "circlepack",
+              "fill",
               "colonize",
               "streamline",
               "murmuration"
@@ -15525,6 +15557,72 @@
               "pinwheel",
               "spokes"
             ],
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.fill-shape",
+      "panel": "build",
+      "kind": "dialog",
+      "description": "The mark the FILL layout fills (fill a shape mode only): a mark id, the player’s own uploads first; absent is the newest upload.",
+      "source": "panels/layout/FillShapeButton.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "fillShape",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
             "description": "the actuation value, in the units the control's channel emits"
           }
         },

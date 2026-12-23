@@ -20,6 +20,7 @@ import { stopsFor } from '../build/te/modeStops.mjs';
 import { GAUSS_SIGMA_FRAC } from '../../engine/kernel/sample/gaussian.js';
 import { SliderEditor, DualEditor } from '../build/te/editors.jsx';
 import { TeaMatrix } from '../build/te/TeaMatrix.jsx';
+import { FillShapeButton } from './FillShapeButton.jsx';
 import { PHYLLO_FORMS, PHYLLO_LABELS } from '../../engine/phylloDrift.mjs';
 
 const pct = (v) => `${Math.round(v * 100)}%`;
@@ -284,6 +285,9 @@ export function LayoutSliders({ layoutParams, lockedParams }) {
           </div>
         )}
       />
+
+      {/* #2980: the shape the FILL layout fills. Gated like DIVERGENCE. */}
+      <FillShapeButton mode={mode} value={layoutParams.fillShape} locked={lockedParams.fillShape} />
 
       {/* #2930: GAUS spread, from tight knots to a wide nebula. Gated like DIVERGENCE. */}
       <ValueButton

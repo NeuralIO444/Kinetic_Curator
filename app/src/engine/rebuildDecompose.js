@@ -160,6 +160,7 @@ function flattenPath(d, arcStep = ARC_STEP_FIT) {
       y = sy;
       cur = null;
       lcx = lqx = null;
+      cmd = null; // a number straight after a Z belongs to no command: skipped above, never read as another Z for ever
     } else if (C === 'C' || C === 'S') {
       let x1, y1;
       if (C === 'C') {
@@ -834,6 +835,48 @@ function solidOpaqueStroke(st) {
     opaqueColour(st.stroke) &&
     [st.opacity, st['fill-opacity'], st['stroke-opacity']].every((v) => alphaOf(v) === 1)
   );
+}
+/** Regular points round a circle or an ellipse, enough that the chord is out by under a third of a unit. */
+const ROUND_POINTS = 48;
+/**
+ * #2980 — the outlines of a mark: one entry per drawn element, `{ filled, evenOdd, rings: [[[x, y], …], …] }`, in the mark's
+ * own 100-unit box. Lines and open strokes have no inside and are left out. Pure; junk markup gives [].
+ */
+export function svgOutlines(svg) {
+  if (typeof svg !== 'string') return [];
+  const out = [];
+  for (const { tag, a, st, m } of elements(svg)) {
+    const filled = !!paintOf(st.fill);
+    if (!filled && !paintOf(st.stroke)) continue;
+    let rings = [];
+    if (tag === 'circle' || tag === 'ellipse') {
+      const rx = num(tag === 'circle' ? a.r : a.rx);
+      const ry = num(tag === 'circle' ? a.r : a.ry);
+      const ring = Array.from({ length: ROUND_POINTS }, (_, i) => {
+        const t = (i / ROUND_POINTS) * Math.PI * 2;
+        return ap(m, num(a.cx) + rx * Math.cos(t), num(a.cy) + ry * Math.sin(t));
+      });
+      rings = [ring];
+    } else if (tag === 'rect') {
+      const [x, y, w, h] = [num(a.x), num(a.y), num(a.width), num(a.height)];
+      rings = [[ap(m, x, y), ap(m, x + w, y), ap(m, x + w, y + h), ap(m, x, y + h)]];
+    } else if (tag === 'path') {
+      rings = flattenPath(a.d || '')
+        .filter((s) => filled || s.closed)
+        .map((s) => s.pts.map(([x, y]) => ap(m, x, y)));
+    } else if (tag === 'polygon' || (tag === 'polyline' && filled)) {
+      const n = (a.points || '')
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map(Number);
+      const pts = [];
+      for (let i = 0; i + 1 < n.length; i += 2) pts.push(ap(m, n[i], n[i + 1]));
+      rings = [pts];
+    }
+    rings = rings.filter((r) => r.length >= 3 && r.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)));
+    if (rings.length) out.push({ filled, evenOdd: (a['fill-rule'] || '') === 'evenodd', rings });
+  }
+  return out;
 }
 export function decomposeSvg(svg, { tol = 0.6 } = {}) {
   const pieces = [];
