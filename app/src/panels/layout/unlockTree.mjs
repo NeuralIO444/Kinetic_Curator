@@ -210,6 +210,7 @@ export function buildUnlockTree(input = {}) {
     ),
     gate('gate-divergence', 'DIVERGENCE', mode === 'phyllotaxis', 'Live in this mode.', 'Lights in phyllotaxis mode.'),
     gate('gate-head', 'HEAD', mode === 'phyllotaxis', 'Live in this mode.', 'Lights in phyllotaxis mode.'),
+    gate('gate-literal', 'LITERAL', mode === 'totem', 'Live in this mode.', 'Lights in totem mode.'),
     gate('gate-spread', 'SPREAD', mode === 'gaussian', 'Live in this mode.', 'Lights in gaussian mode.'),
   ];
 

@@ -2341,6 +2341,7 @@ export function createLiveResolver({
         // #2931 — another PHYLLO head, or its drift switched on or off, is another set of places: the marks glide there
         ...(layoutParams.phylloForm ? [layoutParams.phylloForm] : []),
         ...(layoutParams.mode === 'fill' && layoutParams.fillShape ? [layoutParams.fillShape] : []), // #2980: another shape, another set of places
+        ...(layoutParams.mode === 'totem' ? [layoutParams.fillShape ?? '', layoutParams.totemSense ?? ''] : []), // #3022: and so does TOTEM
         ...(layoutParams.phylloDrift > 0 ? ['drift'] : []),
         // a Look dealt at once (gl/lookDeal.mjs): the same mode with other marks glides too. Older takes carry no number.
         ...(input.lookDeal?.[layer.id] ? [`look${input.lookDeal[layer.id]}`] : []),

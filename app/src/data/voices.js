@@ -437,10 +437,10 @@ export const STUB_VOICES = [
     wardrobe: ['hae_diatom_02_r', 'org_blob_04', 'org_lobe_01', 'org_blob_05'],
   },
   {
-    id: 'eden',
-    name: 'Eden growth',
-    glyph: 'bloom',
-    vibe: 'Eden Garden: cells divide outward from a seed — a compact blob breathes into being. Soft biology.', // #834
+    id: 'totem',
+    name: 'totem',
+    glyph: 'totem',
+    vibe: 'Cloud Face: a drifting field, and a shape in it you are not sure you saw. LITERAL turns it up.', // #3022
     assets: ['org_blob_01', 'org_blob_02', 'hae_sponge_01_r', 'dot_field_01'],
     wardrobe: ['bio06', 'bio05', 'org_blob_dotted_01', 'org_blob_outline_01'],
   },
@@ -541,7 +541,7 @@ export const VOICE_STYLES = Object.freeze({
   orbit: Object.freeze(['op']),
   abacus: Object.freeze(['pixel', 'swiss']),
   dla: Object.freeze(['engraved', 'organic']),
-  eden: Object.freeze(['organic']),
+  totem: Object.freeze(['organic']),
   'voronoi-cells': Object.freeze(['memphis', 'op', 'organic']),
 });
 

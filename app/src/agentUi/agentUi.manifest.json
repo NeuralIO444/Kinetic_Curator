@@ -151,6 +151,8 @@
       "layoutParams.squash",
       "layoutParams.swarmCohesion",
       "layoutParams.symmetry",
+      "layoutParams.totemLiteral",
+      "layoutParams.totemSense",
       "layoutParams.trail",
       "layoutParams.trails",
       "layoutParams.transport",
@@ -320,6 +322,8 @@
       "build.divergence",
       "build.phyllo-head",
       "build.fill-shape",
+      "build.totem-literal",
+      "build.totem-sense",
       "build.phyllo-drift",
       "build.spread",
       "build.mirror",
@@ -555,7 +559,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 116
+        "controls": 118
       },
       {
         "id": "play",
@@ -2020,13 +2024,39 @@
         "panel": "build",
         "label": "SHAPE",
         "kind": "dialog",
-        "does": "The mark the FILL layout fills (fill a shape mode only): a mark id, the player’s own uploads first; absent is the newest upload.",
+        "does": "The mark the FILL layout fills, or the one that shows through TOTEM (those two modes only): a mark id, the player’s own uploads first; absent is the newest upload. In TOTEM it may also be an image’s net, `px:<cols>x<rows>:<base64>`, four bits a place.",
         "stress": "walk",
         "channelKind": "bus",
         "reads": [
           "layoutParams.fillShape"
         ],
         "source": "panels/layout/FillShapeButton.jsx"
+      },
+      {
+        "id": "build.totem-literal",
+        "panel": "build",
+        "label": "LITERAL",
+        "kind": "dialog",
+        "does": "How plainly the shape shows in the TOTEM field (totem mode only): 0 is only the field, 1 is a poster.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.totemLiteral"
+        ],
+        "source": "panels/layout/TotemButton.jsx"
+      },
+      {
+        "id": "build.totem-sense",
+        "panel": "build",
+        "label": "LITERAL made of",
+        "kind": "dialog",
+        "does": "What makes the TOTEM shape: SHAPE (more marks where it is), HOLE (fewer) or OUTLINE (a line of them round it).",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.totemSense"
+        ],
+        "source": "panels/layout/TotemButton.jsx"
       },
       {
         "id": "build.phyllo-drift",
@@ -6178,6 +6208,32 @@
       }
     },
     {
+      "id": "build.totem-literal",
+      "source": "panels/layout/TotemButton.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.totemLiteral": {
+            "description": "the live value at layoutParams.totemLiteral"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.totem-sense",
+      "source": "panels/layout/TotemButton.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.totemSense": {
+            "description": "the live value at layoutParams.totemSense"
+          }
+        }
+      }
+    },
+    {
       "id": "build.phyllo-drift",
       "source": "panels/layout/LayoutSliders.jsx",
       "output": {
@@ -8755,6 +8811,12 @@
           },
           "layoutParams.symmetry": {
             "description": "the live value at layoutParams.symmetry"
+          },
+          "layoutParams.totemLiteral": {
+            "description": "the live value at layoutParams.totemLiteral"
+          },
+          "layoutParams.totemSense": {
+            "description": "the live value at layoutParams.totemSense"
           },
           "layoutParams.trail": {
             "description": "the live value at layoutParams.trail"
@@ -14025,7 +14087,7 @@
               "orbit",
               "abacus",
               "dla",
-              "eden",
+              "totem",
               "voronoi-cells"
             ],
             "description": "the actuation value, in the units the control's channel emits"
@@ -15702,7 +15764,7 @@
       "id": "build.fill-shape",
       "panel": "build",
       "kind": "dialog",
-      "description": "The mark the FILL layout fills (fill a shape mode only): a mark id, the player’s own uploads first; absent is the newest upload.",
+      "description": "The mark the FILL layout fills, or the one that shows through TOTEM (those two modes only): a mark id, the player’s own uploads first; absent is the newest upload. In TOTEM it may also be an image’s net, `px:<cols>x<rows>:<base64>`, four bits a place.",
       "source": "panels/layout/FillShapeButton.jsx",
       "channel": {
         "kind": "bus",
@@ -15716,6 +15778,146 @@
         "type": "object",
         "properties": {
           "value": {
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.totem-literal",
+      "panel": "build",
+      "kind": "dialog",
+      "description": "How plainly the shape shows in the TOTEM field (totem mode only): 0 is only the field, 1 is a poster.",
+      "source": "panels/layout/TotemButton.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "totemLiteral",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.totem-sense",
+      "panel": "build",
+      "kind": "dialog",
+      "description": "What makes the TOTEM shape: SHAPE (more marks where it is), HOLE (fewer) or OUTLINE (a line of them round it).",
+      "source": "panels/layout/TotemButton.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "totemSense",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "enum": [
+              "shape",
+              "hole",
+              "outline"
+            ],
             "description": "the actuation value, in the units the control's channel emits"
           }
         },

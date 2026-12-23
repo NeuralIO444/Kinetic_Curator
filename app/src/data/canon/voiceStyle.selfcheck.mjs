@@ -91,7 +91,7 @@ assert.deepEqual(probed, JSON.parse(JSON.stringify(voiceStyleReport())), 'the pr
   assert.equal(VOICE_DECK.length, 91); // #2107: + 19 family voices
   assert.equal(
     sha(byOldNames(VOICE_DECK)),
-    '598906ab25e64b27', // #2107 re-pin: + 19 family voices appended, the first 72 unchanged (556e0e2b3e55fe04)
+    '18f39e25f060cf8c', // #3022 re-pin: the eden voice became totem and Lichen moved to dla, the other 89 unchanged (verified per-voice) · #2107 re-pin: + 19 family voices appended, the first 72 unchanged (556e0e2b3e55fe04)
     'the 72 deck voices are byte-identical (hash taken on main @ 6d37f9b; #2150 re-pin: glyph losses + wardrobe re-draws, verified per-voice)',
   );
   for (const v of VOICE_DECK) {

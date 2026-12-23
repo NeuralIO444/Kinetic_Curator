@@ -41,6 +41,7 @@ const FAMILIES = {
       'circlepack',
       'voronoi-cells',
       'fill',
+      'totem', // #3022
     ], // #1193, #1194, #1195, #1196, #2980
     // #720 — growth organisms. Without a family, a new mode's row can never
     // reach another un-familied mode (far excludes null-family values), so
