@@ -21,7 +21,7 @@ Each gets a clip for his yes before it merges.
 - The phrase does not touch the PHRASE sequencer's settings, and evolving does not touch EVOLVE's.
 
 ## Checks
-- `curator/sceneMovesLive.selfcheck.mjs` (18): E1 dials, reach, locks, same bar same move; E2 one at a time and home; E3 the phrase, its
+- `curator/sceneMovesLive.selfcheck.mjs` (17): E1 dials, reach, locks, same bar same move; E2 one at a time and home; E3 the phrase, its
   undo, a roll and REC; E4 a keep, its undo, and the store's own write.
 
 ## Choice for Matt
