@@ -911,6 +911,7 @@ node src/data/canon/response.selfcheck.mjs
 node src/data/canon/materials.selfcheck.mjs
 node src/curator/canonBus.selfcheck.mjs
 node src/state/kineticSweep.selfcheck.mjs
+node src/state/effectSwap.selfcheck.mjs
 node src/state/kineticScope.selfcheck.mjs
 node src/state/chapterWalk.selfcheck.mjs
 node src/state/roundTable.selfcheck.mjs

@@ -99,6 +99,7 @@ import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
 import { createLayerEase } from './layerEase.mjs';
+import { crossSeconds } from '../state/effectSwap.mjs';
 import { createSwitchEase } from './switchEase.mjs';
 import { createGlowWeight, comeOn } from './glowWeight.mjs';
 import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
@@ -769,7 +770,12 @@ export function createLiveLoop(
     const aside = chosen && takeFrame() === null && !layerEase.atRest(s.layers);
     const drawnLayers = chosen
       ? s.layers
-      : layerEase.view(s.layers, asIs || (s.running === false && !layerEase.knows(s.layers)), s.soloStash?.id ?? null);
+      : layerEase.view(
+          s.layers,
+          asIs || (s.running === false && !layerEase.knows(s.layers)),
+          s.soloStash?.id ?? null,
+          crossSeconds(s.layers), // a CURATE swap crosses in one beat
+        );
     // The scene's own switches do the same (gl/switchEase.mjs). FILM has no half-way: the old picture melts into the new.
     const drawnLight = chosen
       ? s.light
