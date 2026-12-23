@@ -6,6 +6,7 @@
 //   4. every record carries an art-history identity; the names policy holds (figures never reach a label)
 //   5. a kept take's ledger row carries its style id, and keeps aggregate by style
 import assert from 'node:assert/strict';
+import { byOldNames } from '../assets/assets-redrawn.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -138,7 +139,7 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   // #2443 re-pin: the hashes moved on the gradient-map recipe field — verified per-record
   // against e0a8ab77: 3 of 82 records differ (chiaroscuro, neon-brood, bio-plate-sepia),
   // each gaining ONLY a `gradientMap` field; no field changed or removed anywhere.
-  const before2107 = [...COMPOSITION_PRESETS.slice(0, 69), COMPOSITION_PRESETS.at(-1)];
+  const before2107 = byOldNames([...COMPOSITION_PRESETS.slice(0, 69), COMPOSITION_PRESETS.at(-1)]); // the redraws moved names only
   // #2416 re-pin (both hashes): RASTER gained ONLY a `colorTargets` recipe field —
   // stripping it reproduces 'd22a58ccd0031d29' and '0c561903476d3d3f' exactly.
   assert.equal(sha(before2107), 'f3ef0d81c552f325', 'the 70 looks are byte-identical');
@@ -151,7 +152,7 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   // Verified per-record: removing it reproduces '794ccedb3a9804ea' exactly; no existing
   // record changed, order preserved, and the 70-look reconstruction above is untouched.
   assert.equal(
-    sha(COMPOSITION_PRESETS),
+    sha(byOldNames(COMPOSITION_PRESETS)),
     'dc045094aedfdbae', // + 6 HYPE Looks at the tail: removing them reproduces 'df302fca5bd2cd26' exactly
     '#2107: + 12 looks (techno, pixel, organic); #2252: + SLIT SCAN; #2771: + NEO BRUTALISM',
   );
@@ -162,11 +163,20 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   // #2150 re-pin: the deck hash moved on the type-exclusivity ruling — verified per-voice:
   // 17 of 72 voices differ (the 4 layout tiles lost only their glyph ids; 13 family
   // wardrobes re-drew over the glyph-narrowed pool) and no voice wears a glyph now.
-  // #3022 re-pin: the eden voice became totem and Lichen moved to dla, the other 89 unchanged (verified per-voice).
-  assert.equal(sha(VOICE_DECK.slice(0, 72)), '59b91b1c06ec8949', 'the 72 deck voices before #2107 are byte-identical');
-  assert.equal(sha(VOICE_DECK), '18f39e25f060cf8c', '#2107: + 19 family voices appended');
   assert.equal(
-    sha(CHAPTERS.map((c) => [c.id, chapterDeck(c)])),
+    sha(byOldNames(VOICE_DECK.slice(0, 72))),
+    '59b91b1c06ec8949',
+    'the 72 deck voices before #2107 are byte-identical',
+  );
+  assert.equal(sha(byOldNames(VOICE_DECK)), '18f39e25f060cf8c', '#2107: + 19 family voices appended');
+  assert.equal(
+    sha(
+      byOldNames(CHAPTERS.map((c) => [c.id, chapterDeck(c)])).map(([id, d]) => [
+        id,
+        // the redraws moved names only; the two spirals and the hatch that came with them are the one addition
+        { ...d, assets: d.assets.filter((a) => !/^line_(spiral_0[23]|hatch_03)$/.test(a)) },
+      ]),
+    ),
     'db7676fc91fb816e', // #3022 re-pin: Now's voices name totem where they named eden, no other chapter moves · + 6 HYPE Looks (bauhaus gains one, now all six): removing them reproduces '5cd0c0f7f220535f' exactly · #2107 re-pin: the Now deck gains the 12 looks and 19 voices; no other chapter moves · #2150 re-pin: chapter decks differ by exactly the glyph membership (swiss −36, grunge −3, now −47) · #2252 re-pin: the Now deck gains SLIT SCAN only — verified per-chapter in chapters.selfcheck (only `now` moves, 82→83 looks; voices/assets unchanged everywhere) · #2771 re-pin: NEO BRUTALISM joins its own chapter and Now — verified per-chapter in chapters.selfcheck (only `bauhaus` 4→5 and `now` 83→84 looks move; voices/assets unchanged everywhere)
     'every chapter deck is byte-identical',
   );
@@ -183,7 +193,7 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   // the chapter records gained exactly one field (`style`); everything they carried before is unchanged
   const withoutStyle = CHAPTERS.map(({ style: _style, settings: _settings, ...rest }) => rest); // #2046 added `settings`
   assert.equal(
-    sha(withoutStyle),
+    sha(byOldNames(withoutStyle)),
     'ee481e359f163487', // #2107 re-pin: Now's lookGroups gain techno, pixel, organic (the only field that moved, verified against main) · #2105 re-pin: engraving, swiss and grunge gain their families (haeckel, letterforms, riso); every chapter deck is unchanged · #2773 re-pin: Now's assetFamilies gain scene and figure (FM1 registers both families empty — the only field that moved, verified field-by-field against main; every chapter deck is unchanged)
     'chapter records are the old records plus `style` (#2044), `settings` (#2046) and the #2105/#2773 families',
   );

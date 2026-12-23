@@ -22,6 +22,7 @@
 // Math.random: the stub IS the recorded dice — every draw the scenario makes is logged,
 // and the voice pass at the cut is recomputed from the log for the cross-check.
 import assert from 'node:assert/strict';
+import { byOldNames } from '../data/assets/assets-redrawn.js';
 import { useStore } from './store.js';
 import { chapterScopeDeck } from './chapterWalk.mjs';
 import { voicePass } from './kineticSweep.mjs';
@@ -245,7 +246,7 @@ ok('law 1 — gate shut, the cut is the pre-slice single pick, byte for byte (go
   assert.equal(shut.killed, GOLDEN.killed);
   assert.deepEqual(shut.pool, GOLDEN.pool);
   assert.equal(shut.chosen, GOLDEN.chosen, 'the same look is dealt');
-  assert.deepEqual(shut.enabledAssets, GOLDEN.enabledAssets, 'the same asset pool is dealt');
+  assert.deepEqual(byOldNames(shut.enabledAssets), GOLDEN.enabledAssets, 'the same asset pool is dealt');
   assert.equal(shut.cutJson, GOLDEN.cutJson, 'the cut record is identical');
   assert.equal(shut.layoutParamsJson, GOLDEN.layoutParamsJson, 'the landed params are identical, byte for byte');
 });

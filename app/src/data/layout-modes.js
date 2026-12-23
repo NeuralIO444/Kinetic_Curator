@@ -525,9 +525,12 @@ export const POLES_KEYS = Object.freeze([
   'totemSense',
   'layoutBefore',
   'clearing',
+  'interlock',
+  'arrange',
   'feel',
   'markGrow',
   'markWave',
+  'markCount',
 ]);
 
 export const PARAM_SPEC = {
@@ -597,9 +600,12 @@ export const PARAM_SPEC = {
   trails: { min: 0, max: 1 },
   crooked: { min: 0, max: 1 },
   totemLiteral: { min: 0, max: 1 }, // LITERAL (#3022); absent = TOTEM_LITERAL
+  interlock: { min: 0, max: 1 }, // FIT (#3023) — how far neighbours come together until they meet; absent = as laid out
+  arrange: { min: 0, max: 1 }, // ARRANGE (#3023) — one family of marks gives way to another across the stage; absent = as dealt
   clearing: { min: 0, max: 1 }, // CLEAR — how far the small marks fade; absent = every mark. LOIS's own cut is the store's stageClear
   markGrow: { min: 0, max: 2 }, // GROW — line marks draw themselves (gl/growLaw.mjs); absent = 1
   markWave: { min: 0, max: 2 }, // WAVE — the slow wave they carry; absent = 1
+  markCount: { min: 0, max: 2 }, // COUNT — the stamps count bars (gl/countLaw.mjs); absent = 1
   feel: { min: 0, max: 2 }, // FEEL (#2827) — the 12 principles on the gaits; absent = 1 = the style's own (engine/feel.mjs)
   spectrumMap: { min: 0, max: 3, int: true },
   spectrumScale: { min: 0, max: 1 },
@@ -816,9 +822,12 @@ export const PARAM_STOPS = {
   // ── ④ APPEARANCE ──
   crooked: { stops: [0, 0.25, 0.55, 1] },
   clearing: { stops: [0, 0.4, 0.7, 1] },
+  interlock: { stops: [0, 0.3, 0.65, 1] },
+  arrange: { stops: [0, 0.33, 0.67, 1] }, // whole marks at a stop, changing ones between (engine/arrange.mjs)
   feel: { stops: [0, 0.5, 1, 2] },
   markGrow: { stops: [0, 0.5, 1, 2] },
   markWave: { stops: [0, 0.5, 1, 2] },
+  markCount: { stops: [0, 0.5, 1, 2] },
   squash: { stops: [0, 0.3, 0.65, 1] },
   trails: { stops: [0, 0.25, 0.55, 1] },
   growthRate: { stops: [0, 3, 6, 12] },
@@ -888,6 +897,7 @@ export const PARAM_REST = Object.freeze({
   feel: 1,
   markGrow: 1,
   markWave: 1,
+  markCount: 1,
   totemLiteral: TOTEM_LITERAL,
 });
 

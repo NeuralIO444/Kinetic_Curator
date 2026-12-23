@@ -10,6 +10,7 @@
 //   kits        pileOnly narrows the pile to stage ∩ kit pool; no overlap → the stage pile; nothing changes without it
 //   shed        frozen holds the rest pose and collapsed drops the parts, with role weighting on
 import assert from 'node:assert/strict';
+import { ASSETS_REDRAWN } from '../data/assets/assets-redrawn.js';
 import { createHash } from 'node:crypto';
 import { ASSETS } from '../data/assets/index.js';
 import { libraryTraits } from '../data/assetDescriptor.js';
@@ -20,7 +21,8 @@ import { buildSceneContract } from '../gl/sceneContract.js';
 import * as now from './creatureRig.js';
 
 const { dealPart, partFit, partWeight, expandCreatureInstances, ROLE_DEAL_K, ROLE_FIT_FLOOR } = now;
-const ids = ASSETS.map((a) => a.id).filter((id) => libraryTraits(id));
+const redrawn = new Set(ASSETS_REDRAWN.map((a) => a.id)); // the pinned piles are of the library before the redraws
+const ids = ASSETS.map((a) => a.id).filter((id) => libraryTraits(id) && !redrawn.has(id));
 const fitOf = (id) => partFit(libraryTraits(id));
 const bones = [
   { id: 'h', role: 'head', chain: 0, len: 14 },

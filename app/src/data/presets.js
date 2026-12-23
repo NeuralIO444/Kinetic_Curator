@@ -1001,7 +1001,7 @@ export const COMPOSITION_PRESETS = [
     styles: ['memphis', 'bauhaus'], // #1770 — the S3 styles it pairs with
     paletteShift: 'band',
     paletteId: 'solar-max',
-    assetIds: ['geo_star5_01', 'geo_tri_01', 'stamp_glyph_01'],
+    assetIds: ['geo_star5_01_r', 'geo_tri_01', 'stamp_glyph_01'],
     params: {
       mode: 'grid',
       count: 180,

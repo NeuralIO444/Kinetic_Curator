@@ -122,6 +122,7 @@ import { ASSETS_PLATE } from '../data/assets/assets-plate.js'; // #2005: the poe
 import { ASSETS_WEAR } from '../data/assets/assets-wear.js'; // #2010 P1: the poem-only worn letters (torn / xerox)
 import { ASSETS_BITMAP } from '../data/assets/assets-bitmap.js'; // #2385 P5: HYBRID's poem-only bitmap letters
 import { ASSETS_RISO } from '../data/assets/assets-riso.js'; // #2008: the grammar-composed riso icons
+import { ASSETS_REDRAWN } from '../data/assets/assets-redrawn.js';
 import { ASSETS_CONSTRUCTS, HOUSE_CONSTRUCT_RECORDS } from '../data/assets/index.js'; // #2108: the house constructs (catalogue-only until the gate); #2327: and their records
 import { constructPieceItems } from '../engine/constructStage.js'; // #2327: a construct tile dealt as its live pieces
 import { gaitStageOptionsFor } from '../engine/gaitStage.js'; // #2329: a construct's assigned gait moves its pieces
@@ -165,7 +166,8 @@ const POEM_ONLY_IDS = new Set(
 // #2108 — the house constructs are placeable ONLY when a pool names them (an explicit enabledAssets entry, which only
 // the CONSTRUCTS gate's deal writes). An 'all'-era project (enabledAssets null) never places them, and with the gate
 // off no pool names one, so every frame is as it was.
-const CONSTRUCT_IDS = new Set(ASSETS_CONSTRUCTS.map((a) => a.id));
+// The redraws are the same: a project from before them keeps its drawings, frame for frame.
+const NAMED_ONLY_IDS = new Set([...ASSETS_CONSTRUCTS, ...ASSETS_REDRAWN].map((a) => a.id));
 import { isCultureCells, unpackCultureCells } from '../engine/dishCultureCells.mjs';
 import { createDishLifeStage, isTerrain } from '../engine/dishLifeStage.mjs'; // #1923: the idle-pickup culture, driven by input.dishLife (absent = no work)
 import { isContactStamps } from '../engine/dishContactStamps.mjs'; // K3 slice 2c: the GPU contact list as a recorded input (consumed by the dish pass)
@@ -192,6 +194,7 @@ import { gardenRelax, gardenRelaxStep } from '../engine/gardenShed.mjs'; // GARD
 import { SHED_GARDEN_LAW, WATER_GARDEN_LAW, WEAVE_GARDEN_LAW } from '../engine/garden.js';
 import { createWeave, weaveOrder } from '../engine/weave.mjs'; // WEAVE (#2903)
 import { createGardenTrailStage, tagGardenMotion } from '../engine/gardenTrails.mjs'; // GARDEN GD6 (#2842): trails + bloom tags
+import { holdFitItems } from '../engine/interlock.mjs'; // FIT (#3023)
 import { applyGarden } from '../engine/gardenOscillate.mjs'; // GARDEN GD1 (#2837): oscillators on stage
 import { createGardenTapper, TAP_GARDEN_LAW } from '../engine/gardenTap.mjs'; // GARDEN GD4 (#2840): the QUEEN's taps
 import {
@@ -1636,7 +1639,7 @@ export function createLiveResolver({
           (a) =>
             a.id !== CREATURE_ASSET_ID &&
             !POEM_ONLY_IDS.has(a.id) &&
-            (CONSTRUCT_IDS.has(a.id)
+            (NAMED_ONLY_IDS.has(a.id)
               ? !!(src.enabledAssets && src.enabledAssets[a.id])
               : !src.enabledAssets || src.enabledAssets[a.id]),
         )
@@ -2210,11 +2213,13 @@ export function createLiveResolver({
         };
         const gardenPlaced = items;
         const gardenPosed = applyGarden(gardenPlaced, gardenOpts);
+        // #3023: where FIT has brought marks together, the garden moves them less, or they would part again
+        const gardenHeld = holdFitItems(gardenPlaced, gardenPosed, cacheFor(layer.id).fitted);
         if (gardenPosed !== gardenPlaced) gardenMoved = true; // GARDEN GD8
         if (frameGarden >= WATER_GARDEN_LAW && gardenCoupled && gardenPosed !== gardenPlaced) {
           // where the layer's own ROTATE (below) will stand it, and how far it turned: the push is turned back by it
           const turn = stratumRotationOf(layer);
-          for (const it of gardenPosed) {
+          for (const it of gardenHeld) {
             const style = it.key === undefined || it.key === null ? null : gardenStyleOf(it);
             if (!style) continue;
             const at = turn ? rotatePoint(it.x, it.y, W / 2, H / 2, turn) : it;
@@ -2222,7 +2227,7 @@ export function createLiveResolver({
           }
         }
         // GARDEN GD6 (#2842): tag the moving marks (a trail, and bloom for the glow pass)
-        items = tagGardenMotion(gardenPlaced, gardenPosed, {
+        items = tagGardenMotion(gardenPlaced, gardenHeld, {
           ...gardenOpts,
           trailsLaw: TRAILS_GARDEN_LAW,
           bloom: input.gardenShed?.bloom !== true,

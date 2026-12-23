@@ -14,6 +14,7 @@
 // population read and no breeding at all.
 
 import { ASSETS } from '../data/assets/index.js';
+import { REDRAWN } from '../data/assets/assets-redrawn.js';
 import { NEVER_DEALT } from '../state/rollPool.mjs';
 import { autoAttachPoints } from '../engine/autoAttach.js';
 import { creatureTileId, isWetlabTile } from '../engine/creatureTileId.js';
@@ -52,8 +53,9 @@ export function birthPopulation(state) {
   const voiceId = (state && state.kineticVoiceId) || null;
   if (lookId && voiceId) {
     const attach = (state && state.assetAttach) || {};
+    // a mark a redraw stands in for is never dealt, but a project that has it on still grows its births from it
     const poolAssets = [...assetsById.values()]
-      .filter((a) => enabled[a.id] && !isWetlabTile(a) && !NEVER_DEALT.includes(a.id))
+      .filter((a) => enabled[a.id] && !isWetlabTile(a) && (!NEVER_DEALT.includes(a.id) || Object.hasOwn(REDRAWN, a.id)))
       .sort(byIdAsc);
     for (const a of poolAssets) {
       const edited = attach[a.id];

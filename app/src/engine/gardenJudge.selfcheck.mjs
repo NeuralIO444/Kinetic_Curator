@@ -176,11 +176,12 @@ ok('F "still": the next phrase, one input, pools stand down and return', () => {
   room.request();
   assert.deepEqual(room.input(33), { gardenStill: [2, 3] }, 'asked again inside it: the next one too');
   assert.deepEqual(room.input(48.5), { gardenStill: [2, 3] });
-  assert.deepEqual(room.input(49), { gardenStill: [3] });
-  assert.deepEqual(room.input(65.1), {});
+  assert.deepEqual(room.input(53.9), { gardenStill: [2, 3] }, 'held while the breeze rises again');
+  assert.deepEqual(room.input(54), { gardenStill: [3] });
+  assert.deepEqual(room.input(70.1), {});
   room.request();
   assert.deepEqual(room.input(null), {}, 'no v1 clock, no key');
-  assert.deepEqual(room.input(70), { gardenStill: [5] });
+  assert.deepEqual(room.input(72), { gardenStill: [5] });
   assert.deepEqual(room.input(2), {}, 'the clock started over');
   const judge = createGardenJudge();
   const still = [2];

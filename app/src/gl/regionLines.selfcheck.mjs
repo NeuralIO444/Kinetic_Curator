@@ -27,6 +27,7 @@
 // while the centre dot — a non-stroke in the same quad — stays
 // byte-still.
 import assert from 'node:assert';
+import { ASSETS_REDRAWN } from '../data/assets/assets-redrawn.js';
 import { Resvg } from '@resvg/resvg-js';
 import { ASSETS, ASSETS_AUTHORED } from '../data/assets/index.js';
 import { LINE_STRIPS } from '../data/assets/assets-line-strips.js';
@@ -183,7 +184,8 @@ console.log('regionLines node (strip bake): OK');
   let bend = 0,
     bob = 0,
     bendOutsideLine = 0;
-  for (const a of ASSETS) {
+  for (const a of ASSETS.filter((x) => !ASSETS_REDRAWN.some((r) => r.id === x.id))) {
+    // the redraws carry their own parts; the counts are of the drawings they were measured on
     for (const kid of Object.values(a.regionKinemes || {})) {
       if (kid === 'bend') {
         bend++;

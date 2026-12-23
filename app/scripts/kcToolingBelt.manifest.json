@@ -211,6 +211,7 @@
           "role": "studio/render.mjs — project JSON -> standalone SVG, offline.",
           "status": "dev-only parity reference: the SVG export role is retired (shipped output is raster via the GPU readback path); resolveLayers in this module remains shared plumbing the GL path uses",
           "consumers": [
+            "app/src/data/assets/assets-redrawn.selfcheck.mjs",
             "app/src/engine/glassBody.selfcheck.mjs",
             "app/src/engine/plateBody.selfcheck.mjs",
             "app/src/engine/stippleBody.selfcheck.mjs",

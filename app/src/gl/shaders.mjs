@@ -14,11 +14,14 @@
  */
 
 import { injectCommon } from './effects/chunks.mjs';
+import { BEVEL_GLSL, BEVEL_REACH } from './bevelField.mjs'; // #2797
 import { filmFold } from './filmFold.mjs'; // #2794 FILM: the lean (FILM-off) stages
 import { PLATE_GLSL } from '../engine/plateBody.mjs';
 import { WASH_GLSL } from '../engine/washBody.mjs'; // #1549 — material:'wash'
 import { STIPPLE_GLSL } from '../engine/stippleBody.mjs'; // #1549 — material:'stipple'
 import { GROW_MAP_SIZE } from './growMap.mjs';
+import { CHARS_HIGH, GROW_COLS } from './growLaw.mjs';
+import { COUNT_CAP, COUNT_CELL, COUNT_COLS } from './countLaw.mjs';
 import { ENGRAVE_GLSL } from '../engine/engraveBody.mjs'; // Phase 2 S4 — creature engraving finish
 import { GLASS_BEVEL } from './glassBevel.mjs';
 import { GLASS_CAUSTIC } from './glassCaustic.mjs';
@@ -393,7 +396,7 @@ uniform float u_pool;      // #594: 0 = today's sun. Ink in the shadow, paper on
 uniform vec3 u_poolInk;    // #2796: the shadow's ink and the highlight's paper: the palette's under FILM, else the
 uniform vec3 u_poolPaper;  // first POOL's fixed pair. Uploaded in the buffer's own light (linear under FILM).
 uniform vec2 u_hands;      // y = Open Hand. 0 returns the current sample.
-uniform float u_distHeat;  // #2010 P3: shared with the vertex stage — the heat scales melt and tear, never gates them
+${BEVEL_GLSL}uniform float u_distHeat;  // #2010 P3: shared with the vertex stage — the heat scales melt and tear, never gates them
 uniform float u_film;      // #2794: 1 = decode palette/atlas colour to linear light. 0 = pre-FILM, byte-identical
 in float v_seed;
 in vec2 v_world;
@@ -423,6 +426,14 @@ ${ENGRAVE_GLSL}
 vec2 growAt(vec2 p) {
   vec2 inset = vec2(${(0.5 / GROW_MAP_SIZE).toFixed(8)});
   return textureLod(u_growMap, v_engA.xy + clamp(p / 100.0, inset, 1.0 - inset) * v_engA.zw, 0.0).rg;
+}
+// COUNT (gl/countLaw.mjs): how far inside character c this point is, both in the character's own 100-unit box
+float countAt(float c, vec2 p) {
+  c = floor(c + 0.5);
+  if (c < 0.0 || abs(p.x - 50.0) > 49.0 || abs(p.y - 50.0) > 49.0) return -50.0;
+  vec2 at = (vec2(mod(c, ${COUNT_COLS}.0), floor(c / ${COUNT_COLS}.0)) + p / 100.0) * ${COUNT_CELL}.0;
+  at.y += float(textureSize(u_growMap, 0).y - ${CHARS_HIGH});
+  return textureLod(u_growMap, at / vec2(textureSize(u_growMap, 0)), 0.0).r;
 }
 out vec4 o;
 void main() {
@@ -469,15 +480,44 @@ void main() {
   // GROW and WAVE (gl/growLaw.mjs): a line mark draws itself along its own length and carries a slow wave. The engraving
   // block holds its numbers (a line mark is never engraved), marked by a count of -1: engA = the cell of its map in
   // u_growMap, engB = which piece of the mark this quad shows, engC = (wave height, wave length, phase, rock), engP = (-1
-  // less the swell, how much is drawn, breath, 1 = the wave grows from the root). The map (gl/growMap.mjs) holds when a point is drawn (0..1)
+  // less the swell, how much is drawn, breath, 1 = the wave grows from the root, 2 more = it goes sideways). The map (gl/growMap.mjs) holds when a point is drawn (0..1)
   // and how far it is to the free end of its line.
   if (v_engP.x < -0.5) {
+   if (v_engP.x < -2.5) {
+    // COUNT (gl/countLaw.mjs): the field inside the stamp is wiped and its writing rolls through it. engA = (middle, height,
+    // step), engB = the characters now, engC = the ones before, engP = (-(3 + field ink + 3 x writing ink), roll, half window)
+    vec2 cspan = v_cell.zw - v_cell.xy;
+    vec2 cp = (suv - v_cell.xy) / cspan * 199.5 - 49.75 - v_engA.xy;
+    float cpx = 199.5 * max(length(gdx / cspan), length(gdy / cspan)); // the mark's units in a pixel
+    float ccode = floor(-v_engP.x - 2.5);
+    vec2 cin = clamp((v_engP.zw - abs(cp)) / max(cpx, 1e-4) + 0.5, 0.0, 1.0);
+    float cfield = cin.x * cin.y;
+    float cn = v_engB.y < -0.5 ? 1.0 : v_engB.z < -0.5 ? 2.0 : v_engB.w < -0.5 ? 3.0 : 4.0;
+    float cx = cp.x / v_engA.w + 0.5 * cn;
+    int ci = int(clamp(floor(cx), 0.0, cn - 1.0));
+    float csize = ${COUNT_CAP}.0 / v_engA.z;
+    vec2 cq = vec2((cx - float(ci) - 0.5) * v_engA.w, cp.y);
+    float cnow = v_engB[ci];
+    float cwas = v_engC[ci];
+    float croll = abs(cnow - cwas) < 0.5 ? 1.0 : v_engP.y;
+    float ctravel = v_engP.w + 0.5 * v_engA.z;
+    float cd = countAt(cnow, 50.0 + csize * (cq - vec2(0.0, (1.0 - croll) * ctravel)));
+    if (croll < 1.0) cd = max(cd, countAt(cwas, 50.0 + csize * (cq + vec2(0.0, croll * ctravel))));
+    float cink = clamp(cd / csize / max(cpx, 1e-4) + 0.5, 0.0, 1.0);
+    float cwrite = floor(ccode / 3.0);
+    float cbase = ccode - 3.0 * cwrite;
+    vec4 cfill = cbase < 0.5 ? vec4(0.0) : cbase < 1.5 ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(0.0, 1.0, 0.0, 1.0);
+    vec4 ctext = cwrite < 1.5 ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(0.0, 1.0, 0.0, 1.0);
+    t = mix(t, mix(cfill, ctext, cink), cfield) * dkeep;
+    growKeep = -1.0; // the cell holds the old writing: nothing may strike it a second time
+   } else {
     vec2 gspan = v_cell.zw - v_cell.xy;
     vec2 gau = (suv - v_cell.xy) / gspan * 199.5 - 49.75;
     vec2 gp = v_engB.xy + (gau - 50.0) * v_engB.zw;   // the point in the mark's own 100-unit box
-    float greach = mix(1.0, growAt(gp).x, v_engP.w);
-    float goff = v_engC.x * greach * sin(6.28318530718 * (gp.x / v_engC.y + v_engC.z - u_growTurn));
-    gp.y += goff;
+    float gside = step(1.5, v_engP.w);
+    float greach = mix(1.0, growAt(gp).x, v_engP.w - 2.0 * gside);
+    float goff = v_engC.x * greach * sin(6.28318530718 * (mix(gp.x, gp.y, gside) / v_engC.y + v_engC.z - u_growTurn));
+    gp += goff * vec2(gside, 1.0 - gside);
     // the whole mark swings (engC.w) and breathes (engP.x below -1) around its middle
     float gsway = sin(6.28318530718 * (u_growTurn + v_engC.z));
     float grock = v_engC.w * gsway;
@@ -494,6 +534,7 @@ void main() {
     gkeep *= smoothstep(gebb - 1.0, gebb, gm.y);
     t = textureGrad(u_atlas, suv, gdx, gdy) * gkeep;
     growKeep = gkeep;
+   }
   }
   // Open Hand. Amount 0 never enters. The seed picks the ink: stroke, hollow, double, crop.
   if (u_hands.y > 0.0) {
@@ -518,7 +559,7 @@ void main() {
       float dang = dstr * 6.28318530718;
       vec2 ddir = vec2(cos(dang), sin(dang));
       vec2 uv2 = clamp(v_cell.xy + (local + ddir * u_hands.y * 0.015) * span, v_cell.xy, v_cell.zw);
-      vec4 t2 = texture(u_atlas, uv2) * growKeep;
+      vec4 t2 = growKeep < 0.0 ? t : texture(u_atlas, uv2) * growKeep;
       t = mix(t, t2, u_hands.y * 0.35);
     } else {
       // crop: seeded window holds part of the mark back. Edge sits at
@@ -656,6 +697,8 @@ void main() {
       // values: mix(x, y, 0.0) is bit-identical to x, so the enamel path below
       // is untouched.
       vec2 st = mix(2.0, ${GLASS_BEVEL.tapTexels.toFixed(1)}, v_glass) * tx;
+      vec2 lean = vec2(0.0);
+      if (u_bevelMix.x > 0.0) {
       float aL = texture(u_atlas, clamp(suv - vec2(st.x, 0.0), lo, hi)).a;
       float aR = texture(u_atlas, clamp(suv + vec2(st.x, 0.0), lo, hi)).a;
       float aU = texture(u_atlas, clamp(suv - vec2(0.0, st.y), lo, hi)).a;
@@ -668,7 +711,13 @@ void main() {
       vec2 g = vec2(aL - aR, aU - aD);
       g = sign(g) * max(abs(g) - 2.0 / 255.0, 0.0);
       float k = u_sunMat.x * 6.0 * mix(1.0, ${GLASS_BEVEL.bevelScale.toFixed(2)}, v_glass);
-      vec3 n = normalize(vec3(g * k, 1.0));
+      lean = g * k * u_bevelMix.x;
+      }
+      // #2797: the other edges read the mark's distance field. BEVEL is their width; the glass variant is gentler.
+      if (u_bevelMix.x < 1.0) {
+        lean += bevelLean(suv, lo, hi, tx, ${BEVEL_REACH.toFixed(1)} * u_sunMat.x) * mix(1.0, ${GLASS_BEVEL.bevelScale.toFixed(2)}, v_glass);
+      }
+      vec3 n = normalize(vec3(lean, 1.0));
       n.xy *= v_rot.zw;                                               // mirror
       n.xy = vec2(n.x * v_rot.x - n.y * v_rot.y, n.x * v_rot.y + n.y * v_rot.x); // rotate
       vec3 L = normalize(vec3(u_sun.xy - v_world, u_sun.z));

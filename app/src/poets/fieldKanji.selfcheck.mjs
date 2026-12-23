@@ -20,6 +20,7 @@
 //    the pack in their never-dealt registries, and the dice chokepoint's
 //    seeded stream is untouched by the pack's presence.
 import assert from 'node:assert';
+import { ASSETS_REDRAWN } from '../data/assets/assets-redrawn.js';
 import { Resvg } from '@resvg/resvg-js';
 import { ASSETS, ASSETS_AUTHORED } from '../data/assets/index.js';
 import { ASSETS_KANJI } from '../data/assets/assets-kanji.js';
@@ -191,15 +192,16 @@ assert.ok(!ASSETS_AUTHORED.some((a) => KANJI_STAMP_IDS.has(a.id)), 'no kanji in 
 // the set; the riso suites own their containment pins.
 assert.strictEqual(
   ASSETS.length,
-  312 + 1 + 163 + 126 + 43 + 52 + 4 + 52 + 24 + 208 + 66 + 104, // #2108 RE-PIN: +66 house constructs, same road; #2385 RE-PIN: +104 bitmap letters, same road
+  312 + 1 + 163 + 126 + 43 + 52 + 4 + 52 + 24 + 208 + 66 + 104 + ASSETS_REDRAWN.length, // #2108 RE-PIN: +66 house constructs, same road; #2385 RE-PIN: +104 bitmap letters, same road
   'the catalogue is authored + citizen + kana + kanji + latin + serif + ornaments + plate + riso + wear + constructs + bitmap',
 );
 assert.ok(ASSETS_KANJI.every((a) => ASSETS.some((x) => x.id === a.id)), 'every kanji stamp resolves in the catalogue');
 const recs = poolDescriptors(ASSETS);
 // #2150 RE-PIN (cause: type exclusivity): 313 − 47 glyphs (36 typ_* + 3 solo text stamps + 8 letter-anatomy emblems).
-assert.strictEqual(recs.length, 266, "the pool's records are the pre-pack records minus the #2150 glyph set");
+// + 3: the open and double spirals and the crossed hatch; every other redraw takes the seat of the mark it stands in for
+assert.strictEqual(recs.length, 266 + 3, "the pool's records are the pre-pack records minus the #2150 glyph set");
 assert.ok(!recs.some((r) => KANJI_STAMP_IDS.has(r.id)), 'no kanji record reaches the panel');
-assert.strictEqual(categoryCounts(recs).all, 266, "the pool's headline count drops by exactly the glyph set");
+assert.strictEqual(categoryCounts(recs).all, 266 + 3, "the pool's headline count drops by exactly the glyph set");
 for (const a of ASSETS_KANJI) {
   assert.ok(CHAPTER_UNDEALT.includes(a.id), `${a.id}: chapter-undealt`);
   assert.ok(NEVER_DEALT.includes(a.id), `${a.id}: roll-undealt`);

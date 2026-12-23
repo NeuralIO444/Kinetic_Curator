@@ -12,13 +12,17 @@
 // Math.random internally and accepts no stream, so that section asserts
 // only per-draw properties (true of every single draw), never
 // distribution claims.
-import { ASSETS } from '../data/assets/index.js';
+import { ASSETS as CATALOGUE } from '../data/assets/index.js';
+import { RETIRED_IDS } from '../data/assets/assets-redrawn.js';
 import { STUB_VOICES } from '../data/voices.js';
 import { PALETTES } from '../data/palettes.js';
 import { rollDice } from './dice.js';
 import { createPersonaScorer } from './diceScorer.js';
 import { RANDOMIZABLE_KEYS, randomizeKey, generateLayoutTargets } from '../state/paramUtils.js';
 import { REFINE_RANGES } from './refineMutate.js';
+
+/** What can be dealt or drawn at all: a mark a redraw stands in for is out of the count. */
+const ASSETS = CATALOGUE.filter((a) => !RETIRED_IDS.includes(a.id));
 
 /** The seeded stream every selfcheck in this area uses (see dice.selfcheck). */
 export function mulberry32(seed) {
@@ -32,7 +36,7 @@ export function mulberry32(seed) {
   };
 }
 
-const byId = new Map(ASSETS.map((a) => [a.id, a]));
+const byId = new Map(CATALOGUE.map((a) => [a.id, a]));
 
 /** Packs the audit names separately from categories (spec §0: the Haeckel pack). */
 const PACKS = [{ id: 'haeckel', test: (a) => a.id.startsWith('hae') }];

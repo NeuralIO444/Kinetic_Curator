@@ -16,6 +16,7 @@
 //            press's own funnel leaves the count at 6; a non-empty narrowed press acts on exactly the
 //            shown set; the un-narrowed toggle-all still lights the whole library
 import assert from 'node:assert/strict';
+import { RETIRED_IDS } from '../data/assets/assets-redrawn.js';
 import { readFileSync } from 'node:fs';
 import { ASSETS } from '../data/assets/index.js';
 import * as logic from './assetPoolLogic.mjs';
@@ -144,7 +145,7 @@ S().setCatFilter('all'); // the pool opens on the player's own marks; this is th
 S().toggleAllAssets(true);
 assert.equal(
   enabledCount(),
-  ASSETS.length,
+  ASSETS.length - RETIRED_IDS.length, // a mark with a redraw stays off: its redraw is lit
   `un-narrowed ALL ON lights the whole library (measured ${enabledCount()} of ${ASSETS.length})`,
 );
 
