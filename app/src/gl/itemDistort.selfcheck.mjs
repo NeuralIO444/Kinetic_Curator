@@ -158,7 +158,7 @@ ok('D1 gated branches, the shear in the item frame, the undistorted LOD, the mes
     'derivatives before any branch',
   );
   assert.ok(
-    QUAD_FS.includes('t = textureGrad(u_atlas, suv, gdx, gdy) * keep;'),
+    QUAD_FS.includes('t = textureGrad(u_atlas, suv, gdx, gdy) * dkeep;'),
     'the moved sample keeps the plain LOD, masked',
   );
   const after = main.slice(main.indexOf('t = texture(u_atlas, v_uv);') + 30);

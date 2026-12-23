@@ -58,7 +58,8 @@ test('bands are vertical (local-y modulation), noise-warped, alpha-masked, seed-
 test('warp comes from the shared chunk library, not an inline duplicate or texture', () => {
   assert.ok(QUAD_FS.includes('float kc_vnoise(vec2 p)'), 'kc_vnoise is defined via injectCommon (shared chunks #196)');
   const samplers = [...QUAD_FS.matchAll(/uniform\s+sampler2D\s+(\w+)\s*;/g)].map((m) => m[1]);
-  assert.deepStrictEqual(samplers, ['u_atlas'], `no new texture samplers (found: ${samplers})`);
+  // u_growMap is GROW's (gl/growMap.mjs), uploaded once per mark, no noise
+  assert.deepStrictEqual(samplers, ['u_atlas', 'u_growMap'], `no new texture samplers (found: ${samplers})`);
   // Audit the shader body (past the injected chunk preamble — the library's
   // own comments name the banned idioms, which is fine; the ban is on code).
   // The sin-hash check is built from parts: the tree-wide chunk audit greps

@@ -92,6 +92,7 @@ import { dishPigmentShed } from './sceneContract.js'; // #1412: the tier-2 shed 
 import { dealStops, glideSeed, onStage, STOP_TIME } from '../engine/kernel/waypoints.mjs'; // #2980
 import { blendItems, planMorph, planMorphByKey, matchItems } from '../engine/kernel/itemMorph.mjs';
 import { MARK_MOTION_LAW } from './markSeed.mjs';
+import { GROW_LAW } from './growLaw.mjs';
 import { calmKeeps, calmPattern } from './stageBreath.mjs';
 import { sanitizeFieldForm, fieldFormInkBBox, reviewAdjustedForm } from '../poets/fieldForm.js'; // #2006 slice 3 — the review morph's janky pose; slice 4 — the adjusted form's room zone
 import { morphEase } from './paletteMix.mjs';
@@ -285,6 +286,9 @@ export function nodePhase(base, it) {
   return base * (Number.isFinite(speed) && speed > 0 ? speed : 1) + (Number.isFinite(phase) ? phase : 0);
 }
 
+/** GROW: do line marks draw themselves in and out here? The law, the dial, and no reduced motion. */
+const growsIn = (input) =>
+  input.markLaw >= GROW_LAW && (input.layoutParams?.markGrow ?? 1) > 0 && input.reducedMotion !== true;
 /** How much of its own motion a layer keeps while a big moment calms the ones not in hand (gl/stageBreath.mjs). */
 const calmShare = (input, id) => (id !== input.activeLayerId ? calmKeeps(input.calm) : 1);
 
@@ -2622,6 +2626,7 @@ export function createLiveResolver({
             tr.plan,
             input.markLaw,
             tr.via ? { ...tr.via, raw } : null,
+            growsIn(input),
           );
         }
       }
@@ -2730,7 +2735,7 @@ export function createLiveResolver({
               });
             }
           }
-          e.items = blendItems(st.fromItems, target, eased, st.plan, input.markLaw);
+          e.items = blendItems(st.fromItems, target, eased, st.plan, input.markLaw, null, growsIn(input));
         }
       }
     } else if (reviewMorphState.size || reviewMorphPlayed.size || reviewMorphPrev.size) {

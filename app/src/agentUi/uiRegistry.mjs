@@ -1949,6 +1949,16 @@ export const UI_CONTROLS_3 = Object.freeze([
     range: rng(0, 2, 0.01),
     source: 'panels/layout/AppearanceSliders.jsx',
   }),
+  lpRow('markGrow', 'GROW', 'markGrow', 'How much line marks draw themselves on arrival and on big musical moments.', {
+    stops: Object.freeze([0, 0.5, 1, 2]),
+    range: rng(0, 2, 0.01),
+    source: 'panels/layout/AppearanceSliders.jsx',
+  }),
+  lpRow('markWave', 'WAVE', 'markWave', 'How far the slow wave through soft line marks swings.', {
+    stops: Object.freeze([0, 0.5, 1, 2]),
+    range: rng(0, 2, 0.01),
+    source: 'panels/layout/AppearanceSliders.jsx',
+  }),
   lpRow('squash', 'SQUASH', 'squash', 'How squashed the marks are.', {
     stops: Object.freeze([0, 0.3, 0.65, 1]),
     range: rng(0, 1, 0.05),

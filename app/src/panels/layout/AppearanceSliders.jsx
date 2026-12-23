@@ -93,6 +93,42 @@ export function AppearanceSliders({ layoutParams, lockedParams }) {
           },
         )}
         {btn(
+          'GROW',
+          `${Math.round((layoutParams.markGrow ?? 1) * 100)}%`,
+          'markGrow',
+          <SliderEditor
+            ariaLabel="Grow"
+            value={layoutParams.markGrow ?? 1}
+            min={0}
+            max={2}
+            step={0.01}
+            format={(v) => `${Math.round(v * 100)}%`}
+            defaultValue={1}
+            onChange={(v) => set('markGrow', v)}
+          />,
+          {
+            hint: 'Line marks draw themselves when they arrive and on the big musical moments, and breathe at the ends in between. Zero is off.',
+          },
+        )}
+        {btn(
+          'WAVE',
+          `${Math.round((layoutParams.markWave ?? 1) * 100)}%`,
+          'markWave',
+          <SliderEditor
+            ariaLabel="Wave"
+            value={layoutParams.markWave ?? 1}
+            min={0}
+            max={2}
+            step={0.01}
+            format={(v) => `${Math.round(v * 100)}%`}
+            defaultValue={1}
+            onChange={(v) => set('markWave', v)}
+          />,
+          {
+            hint: 'The slow wave squiggles and stems carry. 100% is gentle, zero is still.',
+          },
+        )}
+        {btn(
           'SQUASH',
           `${Math.round((layoutParams.squash ?? 0) * 100)}%`,
           'squash',

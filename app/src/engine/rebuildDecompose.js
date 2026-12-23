@@ -878,6 +878,56 @@ export function svgOutlines(svg) {
   }
   return out;
 }
+/**
+ * The lines of a mark in the order they are drawn, for GROW (gl/growMap.mjs): one entry per element,
+ * `{ filled, stroked, closed, lines: [[[x, y], …], …] }`, in the mark's own 100-unit box. Open strokes are kept, unlike in
+ * svgOutlines. Pure; junk markup gives [].
+ */
+export function svgStrokes(svg) {
+  if (typeof svg !== 'string') return [];
+  const out = [];
+  for (const { tag, a, st, m } of elements(svg)) {
+    const filled = tag !== 'line' && !!paintOf(st.fill);
+    const stroked = !!paintOf(st.stroke);
+    if (!filled && !stroked) continue;
+    let lines = [];
+    let closed = false;
+    if (tag === 'circle' || tag === 'ellipse') {
+      const rx = num(tag === 'circle' ? a.r : a.rx);
+      const ry = num(tag === 'circle' ? a.r : a.ry);
+      closed = true;
+      lines = [
+        Array.from({ length: ROUND_POINTS + 1 }, (_, i) => {
+          const t = (i / ROUND_POINTS) * Math.PI * 2;
+          return ap(m, num(a.cx) + rx * Math.cos(t), num(a.cy) + ry * Math.sin(t));
+        }),
+      ];
+    } else if (tag === 'rect') {
+      const [x, y, w, h] = [num(a.x), num(a.y), num(a.width), num(a.height)];
+      closed = true;
+      lines = [[ap(m, x, y), ap(m, x + w, y), ap(m, x + w, y + h), ap(m, x, y + h), ap(m, x, y)]];
+    } else if (tag === 'line') {
+      lines = [[ap(m, num(a.x1), num(a.y1)), ap(m, num(a.x2), num(a.y2))]];
+    } else if (tag === 'path') {
+      const subs = flattenPath(a.d || '');
+      closed = subs.length > 0 && subs.every((s) => s.closed);
+      lines = subs.map((s) => s.pts.map(([x, y]) => ap(m, x, y)));
+    } else if (tag === 'polygon' || tag === 'polyline') {
+      const n = (a.points || '')
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map(Number);
+      const pts = [];
+      for (let i = 0; i + 1 < n.length; i += 2) pts.push(ap(m, n[i], n[i + 1]));
+      closed = tag === 'polygon';
+      if (closed && pts.length) pts.push(pts[0]);
+      lines = [pts];
+    }
+    lines = lines.filter((l) => l.length >= 2 && l.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)));
+    if (lines.length) out.push({ filled, stroked, closed, lines });
+  }
+  return out;
+}
 export function decomposeSvg(svg, { tol = 0.6 } = {}) {
   const pieces = [];
   if (typeof svg !== 'string') return pieces;

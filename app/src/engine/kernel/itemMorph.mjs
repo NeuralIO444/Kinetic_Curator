@@ -74,6 +74,7 @@
 import { choreoPlan, choreoWindow, transitionPlan, waveWindow } from './beatChoreo.mjs';
 // WEAVE WV0 (#2898) — sleight's depth key and wavefront, shared with the live weave.
 import { depthKey, depthWeight, sortByDepthKey, wavefront } from './depthKey.mjs';
+import { isGrowMark } from '../../data/growMarks.mjs'; // GROW: the marks that draw themselves
 import { throughStops, tourArrival, tourDeparture, tourEase, tourProgress } from './waypoints.mjs'; // #2980: a timeline glide may pass through a list of points
 
 function dist2(a, b) {
@@ -459,6 +460,9 @@ const shrinkEnv = (u) => 1 - ease(u * 2); // 1 -> 0 across the window's first ha
 // shrinkEnv survives as the leaver's quiet exit envelope: the same first-half
 // 1 -> 0 shape carries alpha for LEAVE_FADE and scale for LEAVE_SHRINK.)
 
+/** GROW: a line draws in quickly and settles into its end. */
+const drawIn = (u) => ease(1 - (1 - u) ** 1.8);
+
 /** #626 pop: the legible arrival — 0 at u=0, punches ~16% past full size, settles at 1. */
 function popEnv(u) {
   if (u <= 0) return 0;
@@ -607,7 +611,8 @@ export function leaveMoveFor(i, seed) {
 // ORDER_SETTLE, the key and its stable sort: engine/kernel/depthKey.mjs (WEAVE WV0, #2898).
 
 // `via` ({ stops, w, h, raw }, waypoints.mjs; raw = the glide's plain clock) sends the matched marks through a list of points; null = straight there, as ever.
-export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0, via = null) {
+// `growIn` (GROW, gl/growLaw.mjs): a line mark that arrives draws itself in, and one that leaves is pulled back.
+export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0, via = null, growIn = false) {
   const touring = !!via?.stops?.length;
   const ownHand = markLaw >= 1;
   const arcs = markLaw >= 2;
@@ -728,9 +733,11 @@ export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0, via 
       out.push({
         k: toRank,
         o:
-          jm === JOIN_POP
-            ? { ...to, scale: baseScale * popEnv(ju), alpha: baseAlpha }
-            : { ...to, scale: baseScale, alpha: baseAlpha * ease(ju) },
+          growIn && isGrowMark(to.assetId)
+            ? { ...to, grow: Math.min(to.grow ?? 1, drawIn(ju)) }
+            : jm === JOIN_POP
+              ? { ...to, scale: baseScale * popEnv(ju), alpha: baseAlpha }
+              : { ...to, scale: baseScale, alpha: baseAlpha * ease(ju) },
       });
     }
   }
@@ -754,7 +761,12 @@ export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0, via 
     const baseAlpha = numOr(f.alpha, 100);
     out.push({
       k: depthKey(fromRank, 2, w),
-      o: lm === LEAVE_FADE ? { ...f, alpha: baseAlpha * shrinkEnv(lu) } : { ...f, scale: baseScale * shrinkEnv(lu) },
+      o:
+        growIn && isGrowMark(f.assetId)
+          ? { ...f, grow: Math.min(f.grow ?? 1, shrinkEnv(lu)) }
+          : lm === LEAVE_FADE
+            ? { ...f, alpha: baseAlpha * shrinkEnv(lu) }
+            : { ...f, scale: baseScale * shrinkEnv(lu) },
     });
     wi++;
   }
