@@ -95,7 +95,7 @@ function meltedColor(slot, was, palette) {
  * The scene contract's form: numbers + a resolved colour, or null when off.
  * The contract omits its `light` key when this is null (hash stability).
  */
-export function contractLight(raw, palette) {
+export function contractLight(raw, palette, poolColors = null) {
   const l = sanitizeLight(raw);
   if (!l) return null;
   return {
@@ -108,6 +108,7 @@ export function contractLight(raw, palette) {
     spec: l.spec,
     pool: l.pool,
     color: meltedColor(l.slot, raw.slotFrom, palette),
+    ...(poolColors && l.pool > 0 ? poolColors : {}), // #2796: POOL's ink and paper from the palette, given while FILM is on
     ...(raw.rise < 1 ? { rise: clamp(raw.rise, [0, 1], 1) } : {}), // coming on or going out: the shadow's throw grows with it
   };
 }
