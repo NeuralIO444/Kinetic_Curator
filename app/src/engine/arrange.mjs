@@ -17,7 +17,7 @@ const TURN = 0.07;
 const CLEAR = 0.075;
 
 /** Layouts whose marks travel or keep growing: there is no place to arrange by. */
-const NO_ARRANGE = new Set(['swarm', 'hype', 'murmuration', 'flow', 'totem', 'dla', 'eden', 'ca']);
+const NO_ARRANGE = new Set(['swarm', 'hype', 'murmuration', 'flow', 'totem', 'dla', 'eden', 'ca', 'living']);
 export const canArrange = (mode) => !NO_ARRANGE.has(mode);
 
 /** Across, down, either way corner to corner, or out from the middle. */

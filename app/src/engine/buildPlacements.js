@@ -699,14 +699,16 @@ export function buildPlacements({
       if (cache) cache.arranged = arranged;
     }
     if (arranged) {
-      [assetIds, colors, accents, keys] = [assetIds, colors, accents, keys].map((a) => a.slice());
+      [assetIds, colors, accents] = [assetIds, colors, accents].map((a) => a.slice());
+      const held = kineme?.stillAssets;
       for (let k = 0; k < soa.n; k++) {
+        // a pinned drawing keeps its place, and is dealt to no other
+        if (held?.size && (held.has(assetIds[k]) || held.has(arranged.to[k]?.id))) continue;
         const size = arrangeSize(arranged, k, layoutParams.arrange);
         soa.scale[k] *= size;
         soa.scaleY[k] *= size;
         if (!hasTurned(arranged, k, layoutParams.arrange)) continue;
-        assetIds[k] = arranged.to[k].id;
-        keys[k] = `p${soa.index[k]}-${assetIds[k]}`;
+        assetIds[k] = arranged.to[k].id; // the key stays: it is the same mark, so LIFECYCLE sees no one leave or arrive
         if (arranged.ink) [colors[k], accents[k]] = [arranged.ink[k].color, arranged.ink[k].accent];
       }
     }

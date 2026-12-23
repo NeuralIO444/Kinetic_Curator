@@ -7,9 +7,11 @@ Issue: #3023, one part. The issue stays open. Matt's answer of 2026-12-23 on how
 - **ARRANGE**, a dial beside CLEAR in BUILD ▸ APPEARANCE. 0 is the stage as it was dealt, and is the default.
 - Turned up, the marks that were dealt are dealt again among the same places: one family gathers at one end, another at the other, smaller ones in between, and they mingle where they meet. **No mark moves, and nothing new is drawn.**
 - **The seed chooses which way it runs**: across, down, corner to corner either way, or out from the middle.
-- **It goes in thirds.** On the way each mark shrinks, changes and grows back in its own moment, and at a stop every mark is whole. A full turn of the dial takes about twice as long as the other dials with weight.
+- **It goes in thirds.** On the way each mark shrinks, changes and grows back in its own moment, and at a stop every mark is whole. A full turn of the dial takes about 1.3 s to arrive and settles over about 4.5 s.
 - **Places keep their colours**, except under a Look that colours by drawing.
 - A hand with one family parts by drawing instead. A hand with one drawing has nothing to change.
+- **A pinned drawing keeps its place**, and a mark keeps its identity while it changes, so LIFECYCLE sees no one leave or arrive.
+- Riding COUNT with the dial up deals the hand again, so some marks change drawing as the count moves.
 - It stands aside on layouts whose marks travel or keep growing (swarm, hype, murmuration, wave, TOTEM, coral, Eden, cellular) and under a cast.
 
 ## Where

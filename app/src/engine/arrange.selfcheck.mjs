@@ -2,7 +2,7 @@
 //   A the deal   off is untouched to the byte; turned up, families part; every third parts them further; nothing moves
 //   B the change a mark shrinks away before it changes and is whole at a stop; no mark changes twice; back is the same way
 //   C the seed   chooses which way it runs; the same seed finds the same deal, cached or not
-//   D standing aside  layouts whose marks travel, a hand of one drawing, a cast
+//   D standing aside  layouts whose marks travel, a hand of one drawing, a pinned drawing, a cast
 import assert from 'node:assert/strict';
 import { arrangeMarks, arrangeSize, canArrange, hasTurned } from './arrange.mjs';
 import { buildPlacements } from './buildPlacements.js';
@@ -18,7 +18,7 @@ const ok = (name) => {
 const [W, H] = [1600, 1000];
 const pick = (...cats) => cats.flatMap((c) => ASSETS.filter((a) => a.category === c).slice(0, 4));
 const HAND = pick('radial', 'linework');
-const stage = (arrange, { mode = 'poisson', seed = 3, pool = HAND, cache } = {}) =>
+const stage = (arrange, { mode = 'poisson', seed = 3, pool = HAND, cache, kineme } = {}) =>
   buildPlacements({
     layoutParams: normalizeLayoutParams({
       ...DEFAULT_LAYOUT_PARAMS,
@@ -32,6 +32,7 @@ const stage = (arrange, { mode = 'poisson', seed = 3, pool = HAND, cache } = {})
     canvasW: W,
     canvasH: H,
     cache,
+    kineme,
   }).items;
 const spots = (items) => items.map((p) => [p.x, p.y, p.rotation]);
 const STOPS = PARAM_STOPS.arrange.stops;
@@ -49,6 +50,11 @@ const STOPS = PARAM_STOPS.arrange.stops;
     `each stop parts them further: ${morph.map((m) => m.toFixed(2))}`,
   );
   assert.ok(morph[0] < 0.1 && morph.at(-1) > 0.6, `from mixed to parted: ${morph.map((m) => m.toFixed(2))}`);
+  assert.deepEqual(
+    stage(1).map((p) => p.key),
+    stage(0).map((p) => p.key),
+    'a mark keeps its identity as it changes',
+  );
   const dealt = (items) =>
     items
       .map((p) => p.assetId)
@@ -124,6 +130,13 @@ const STOPS = PARAM_STOPS.arrange.stops;
   assert.deepEqual(stage(1, { pool: one }), stage(0, { pool: one }), 'one drawing has nothing to give way to');
   const drawings = HAND.filter((a) => a.category === 'radial').slice(0, 2);
   assert.notDeepEqual(stage(1, { pool: drawings }), stage(0, { pool: drawings }), 'one family parts by drawing');
+  // a pinned drawing keeps its places, whole, and gains none
+  const held = HAND[0].id;
+  const pins = { stillAssets: new Set([held]) };
+  const placed = (amount) => stage(amount, { kineme: pins }).filter((p) => p.assetId === held);
+  const at0 = placed(0);
+  assert.ok(at0.length > 5);
+  for (const amount of [0.4, 1]) assert.deepEqual(placed(amount), at0, `pinned at ${amount}`);
   ok('it stands aside where there is no place to arrange by');
 }
 
