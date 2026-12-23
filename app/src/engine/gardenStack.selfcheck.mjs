@@ -1,7 +1,7 @@
 // node src/engine/gardenStack.selfcheck.mjs
 // GARDEN, stacked waves (#2980): a slow wave swells an oscillator, or its top is cut flat; older takes move as they did.
 import assert from 'node:assert/strict';
-import { stackFor, stackSlope, stackWave, STACK_SHARE } from './gardenStack.mjs';
+import { stackDeal, stackFor, stackSlope, stackWave, STACK_SHARE } from './gardenStack.mjs';
 import { applyGarden, waveAt, waveSlope } from './gardenOscillate.mjs';
 import { LIVE_GARDEN_LAW, PHRASE_BEATS, STACK_GARDEN_LAW, WATER_GARDEN_LAW } from './garden.js';
 import { CANON_STACKS, canonBehavesFor } from '../data/canon/garden.js';
@@ -30,7 +30,7 @@ const items = CANON_STYLE_IDS.flatMap((style, s) =>
 const at = (t, gardenLaw) =>
   applyGarden(items, { t, seed: 7, W: 1600, H: 1131, styleOf: (it) => it.style, secPerBeat: 0.5, law: LAW, gardenLaw });
 
-ok('never past the plain wave, still at its start, and the peak slope it reports is the one it has', () => {
+ok('never past its own peak, still at its start, and the peak slope it reports is the one it has', () => {
   for (const style of styles) {
     const stack = CANON_STACKS[style];
     const rec = waveOf(style);
@@ -40,7 +40,7 @@ ok('never past the plain wave, still at its start, and the peak slope it reports
       let steep = 0;
       const h = P / 4000;
       for (let t = 0; t < PHRASE_BEATS; t += h) {
-        assert.ok(Math.abs(f(t)) <= 1 + 1e-12);
+        assert.ok(Math.abs(f(t)) <= (stack.peak || 1) + 1e-12);
         steep = Math.max(steep, (Math.abs(f(t + h) - f(t)) / h) * P);
       }
       const says = stackSlope(waveSlope(rec.wave, edge), P, stack);
@@ -64,6 +64,18 @@ ok('swell: quiet between phrases, full in the middle; flat: a rest at the top', 
   for (let i = 0; i < 1000; i++)
     if (Math.abs(stackWave(waveAt('triangle', i / 1000), 0, { flat: 0.5 })) > 0.999) rest++;
   assert.ok(rest > 450, `${rest} of 1000 at the top`);
+});
+ok('a cut wave runs slower instead of shrinking: it keeps most of its travel under the speed ceiling', () => {
+  for (const style of styles.filter((s) => CANON_STACKS[s].flat)) {
+    const rec = waveOf(style);
+    const stack = CANON_STACKS[style];
+    const deal = { periodBeats: rec.periodBeats, amp: 1 };
+    const slow = stackDeal(deal, stack);
+    assert.equal(slow.periodBeats, rec.periodBeats * stack.slow);
+    assert.equal(stackDeal(deal, null), deal);
+    const speed = (P, st) => stackSlope(waveSlope(rec.wave, rec.edgeBeats / P), P, st) / P;
+    assert.ok(speed(slow.periodBeats, stack) < 1.25 * speed(deal.periodBeats, null), style);
+  }
 });
 ok('DAVIS deals it: seeded, about two phrases of three, the rest plain', () => {
   let worn = 0;

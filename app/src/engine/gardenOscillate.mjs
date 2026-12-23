@@ -22,7 +22,7 @@
 import { gardenDraw, castRoleOf, PHRASE_BEATS, MIN_PERIOD_BEATS, STACK_GARDEN_LAW } from './garden.js';
 import { followDelta, wanderPhases } from './gardenFollow.mjs'; // GARDEN GD2 (#2838)
 import { applyMorph } from './gardenMorph.mjs'; // GARDEN GD3 (#2839)
-import { stackFor, stackSlope, stackWave } from './gardenStack.mjs'; // #2980: one wave shapes another
+import { stackDeal, stackFor, stackSlope, stackWave } from './gardenStack.mjs'; // #2980: one wave shapes another
 import { canonBehavesFor, CANON_STACKS } from '../data/canon/garden.js';
 import { CANON_STYLE_IDS } from '../data/canon/styles.js';
 import { tapEnvelope, swellGain, RIPPLE_BEATS } from './gardenTap.mjs';
@@ -187,7 +187,7 @@ function oscillatorAmp(rec, deal, o, own, stack) {
  * @param o { rec, poolId, seed, amp, spread01, unitPx, secPerBeat, law, swell?, swellSecPerBeat? }
  *   swell           the QUEEN's tap envelope at this mark, 0..1 (absent or 0 = no tap)
  *   swellSecPerBeat the beat the envelope counts (the music's, whatever the motion rate step)
- *   stack           #2980: what the style's wave may wear, { swell } or { flat } (data/canon/garden.js); absent = plain
+ *   stack           #2980: what the style's wave may wear, { swell, peak } or { flat, slow } (data/canon/garden.js); absent = plain
  *   shape           GD7: (phrase) → { amp, families } — the phrase's season × LOIS damp factor (0 stands it down)
  *                   and the families it may run (engine/gardenJudge.mjs). Absent = no judge.
  */
@@ -198,8 +198,8 @@ export function gardenOscillatePose(t, o) {
   // GD5: a passed centre wave adds its arrival time to the pool's spread (engine/gardenCouplings.mjs)
   const phaseBeats = (o.spread01 || 0) * (rec.spread ? rec.spread.beats : 0) + (o.shiftBeats || 0);
   const poseOf = (ph) => {
-    const deal = dealFor(o.seed, o.poolId, ph, rec);
     const stack = stackOf(o, ph);
+    const deal = stackDeal(dealFor(o.seed, o.poolId, ph, rec), stack);
     return dealPose(rec, deal, t, phaseBeats, oscillatorAmp(rec, deal, o, shapedAmp(o, ph), stack), o.unitPx, stack);
   };
   let pose = poseOf(phrase);
@@ -247,12 +247,12 @@ export function gardenMarkPose(t, o) {
     let fam = familyFor(o.seed, o.poolId, ph, o.gardenLaw);
     if (o.shape && !o.shape(ph).families.includes(fam)) fam = 'oscillate'; // GD7: the season's palette (G22)
     const amp = shapedAmp(o, ph);
-    const deal = dealFor(o.seed, o.poolId, ph, rec);
+    const plain = dealFor(o.seed, o.poolId, ph, rec);
     if (fam === 'follow') {
       const d = followDelta(t, {
         rec: o.followRec,
         ph: o.ph,
-        amp: amp * deal.amp,
+        amp: amp * plain.amp,
         lead: !!o.lead,
         lead01: o.lead01,
         unitPx: o.unitPx,
@@ -262,6 +262,7 @@ export function gardenMarkPose(t, o) {
       return { ...POSE_IDENTITY, dx: d.dx, dy: d.dy };
     }
     const stack = stackOf(o, ph);
+    const deal = stackDeal(plain, stack);
     return dealPose(rec, deal, t, phaseBeats, oscillatorAmp(rec, deal, o, amp, stack), o.unitPx, stack);
   };
   const phrase = Math.floor(t / PHRASE_BEATS);
