@@ -104,6 +104,7 @@ import { bigMoveOn } from '../curator/stageDoorway.mjs';
 import { createLayerEase } from './layerEase.mjs';
 import { crossSeconds } from '../state/effectSwap.mjs';
 import { createSwitchEase } from './switchEase.mjs';
+import { createLookDeal } from './lookDeal.mjs';
 import { createGlowWeight, comeOn } from './glowWeight.mjs';
 import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
 import { motionBeatsOf } from '../engine/clockLaw.mjs';
@@ -286,6 +287,7 @@ export function createLiveLoop(
   const dialWeight = createDialWeight();
   const layerEase = createLayerEase();
   const switchEase = createSwitchEase(); // the light, and FILM
+  const lookDeal = createLookDeal(); // a Look's marks are dealt once
   const glowWeight = createGlowWeight();
   /** The audio envelopes and the breath, back to rest: a new GPU session, or a test still (#2976). */
   function restBreath() {
@@ -850,6 +852,11 @@ export function createLiveLoop(
       }
     }
 
+    // A Look is dealt once and the marks glide there (gl/lookDeal.mjs): these dials do not travel through a MIX.
+    const easy = s.markLaw === undefined && s.motionSmoothing !== false;
+    const dealt = easy ? lookDeal.step(s.voiceMix, rawParams, s.activeLayerId) : null;
+    if (dealt) for (const [k, val] of Object.entries(dealt)) smoothedLayoutParams[k] = layoutParams[k] = val;
+
     // FEEL has no default either (#2827): absent is the style's own, 1, and the dial travels there and back like any other.
     let feelDial = layoutParams.feel ?? 1;
     if (typeof rawParams.feel !== 'number') {
@@ -1367,6 +1374,7 @@ export function createLiveLoop(
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
       ...(calm > 0 ? { calm } : {}), // how far a big moment calms the layers not in hand; recorded
       ...(coast !== 1 ? { coast } : {}), // recorded, so a take slows where the stage did; absent = full speed
+      ...(lookDeal.ids() ? { lookDeal: lookDeal.ids() } : {}), // a layer's number goes up when a Look is dealt to it
       ...(crookedLate !== undefined ? { crookedLate } : {}), // only while the big marks are still on their way
       markLaw: s.markLaw ?? LIVE_MARK_LAW, // recorded, so the take is drawn under the law it was painted under
       ...culture, // Beat clock BC6 (#2818): the dish's frame stamp; gate off or an older law adds no key
