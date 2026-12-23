@@ -3628,6 +3628,7 @@ export function createLiveRenderer(canvas) {
     // #741: targets are NEAREST; a sub-pixel weave needs bilinear, so filter LINEAR for
     // this one draw (RGBA16F linear is core WebGL2) and restore NEAREST straight after.
     if (ro.weave) {
+      gl.activeTexture(gl.TEXTURE0); // the frame's unit: the mask was bound last, on unit 1
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     }
