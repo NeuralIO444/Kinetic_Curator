@@ -35,6 +35,7 @@ export const DISTURB_VERB = Object.freeze({
   TIDES: 'shrink',
   PICTURE: 'shrink',
   FIELD: 'yield',
+  LIVING: 'yield', // the plain drawing only; the GPU's tissue takes no dents yet
 });
 
 /** A ledger's levels as the drawing descriptor; null when nothing is dented (the hard gate). */

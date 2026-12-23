@@ -43,10 +43,10 @@ ok('every kind on each shared list has exactly one record, in list order — no 
     );
   assert.deepEqual(
     Object.values(lists).map((l) => l.length),
-    [7, 3, 20, 1, 12, 1], // #2736: bloom joined the effect kinds (19 -> 20); TL4.4: the one trail kind
+    [8, 3, 20, 1, 12, 1] /* 7 patterns when it was ruled; LIVING joined 2026-12-23 */, // #2736: bloom joined the effect kinds (19 -> 20); TL4.4: the one trail kind
     'the counts the ruling names',
   );
-  assert.equal(CANON_CONTENT.length, 44); // #2736: +bloom; TL4.4: +trail:line
+  assert.equal(CANON_CONTENT.length, 45); // #2736: +bloom; TL4.4: +trail:line; +pattern:LIVING
   assert.equal(new Set(CANON_CONTENT.map((r) => r.id)).size, CANON_CONTENT.length, 'ids are unique');
 });
 
@@ -97,9 +97,9 @@ ok('an effect record carries whether KINETIC deals it, from the deal list itself
     assert.ok(!('dealt' in r), `${r.id}: its list carries no deal flag`);
 });
 
-ok('lineage only where the code names a source: four in all, every other one null', () => {
+ok('lineage only where the code names a source: five in all, every other one null', () => {
   const withTradition = CANON_CONTENT.filter((r) => r.tradition).map((r) => r.id);
-  assert.deepEqual(withTradition, ['pattern:REWRITE', 'fx:dither', 'fx:riso', 'beast:strandbeest']);
+  assert.deepEqual(withTradition, ['pattern:REWRITE', 'pattern:LIVING', 'fx:dither', 'fx:riso', 'beast:strandbeest']);
   assert.ok(canonContentOfFamily('math').every((r) => r.tradition === null && r.reference === null));
   assert.equal(canonContent('math:gain').name, 'Gain');
 });

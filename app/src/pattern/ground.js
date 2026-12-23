@@ -18,6 +18,7 @@ import { sanitizePattern } from '../state/patternTrack.js';
 import { assignTides, tidesCols, tidesCellAt } from './tides.js';
 import { assignRewrite, rewriteCols, rewriteCellAt } from './rewrite.js';
 import { assignBlocks, blocksCols, blocksCellAt } from './blocks.js';
+import { assignLiving, livingCellAt } from './living.mjs';
 import { assignPicture, pictureCols, pictureCellAt } from './picture.js';
 
 /** The nearest visible PATTERN layer below `layerId` (bottom -> top order), or null. */
@@ -116,6 +117,19 @@ function mainColor(tile, grid) {
 export function patternGround(pattern, palette, w, h) {
   const p = sanitizePattern(pattern);
   const pal = patternPalette(palette);
+  if (p.mode === 'LIVING') {
+    // the cord colour of the place; the cords themselves live on the GPU, and are finer than a mark
+    const grid = assignLiving(p.seed, p.density, p.mix, pal);
+    const cellAt = (x, y, t) => livingCellAt(grid, w, h, x, y, p.drift, Number(t) || 0);
+    return {
+      at: (x, y, t = 0) => cellAt(x, y, t).main,
+      roles: (x, y, t = 0) => cellAt(x, y, t).colors,
+      cell(x, y, t = 0) {
+        const c = cellAt(x, y, t);
+        return { u: c.u, v: c.v, size: c.size };
+      },
+    };
+  }
   const { tileW, grid } = gridFor(p, pal, w, h);
   if (grid.kind === 'rewrite') {
     // #1823 REWRITE: the grid never moves, but the growth does — a cell's colour is its state at the

@@ -150,7 +150,7 @@ import { clearWetMode, publishWetMode } from './wetLive.mjs'; // #1841: the wet 
 import { applyHueAudio } from './hueAudio.mjs'; // #790: color.hue route → layer hueRotate
 import { applyKinemeRateAudio } from './kinemeRateAudio.mjs'; // #790: clock.kinemeRate route → kineme clock rate
 import { readRoomCodes, roomContractFields } from '../curator/roomCodes.js'; // #1949
-import { applyPatternAudio } from './patternAudio.mjs'; // #1110: pattern.* routes → pattern track params
+import { applyPatternAudio, createLivingBeat } from './patternAudio.mjs'; // #1110: pattern.* routes → pattern track params
 import { applyLightAudio } from './lightAudio.mjs'; // #790: light.intensity route → sun intensity
 import { squashWithAudio } from './squashAudio.mjs'; // #790: render.squash route → scene squash
 import { attachVelocities } from './velocitySmear.mjs';
@@ -289,6 +289,7 @@ export function createLiveLoop(
   const dialWeight = createDialWeight();
   const layerEase = createLayerEase();
   const switchEase = createSwitchEase(); // the light, and FILM
+  const livingBeat = createLivingBeat(); // the LIVING pattern's cords swell with the beat
   const growHits = createGrowHits(); // GROW: the beat of the last big moment
   const lookDeal = createLookDeal(); // a Look's marks are dealt once
   const glowWeight = createGlowWeight();
@@ -1744,6 +1745,7 @@ export function createLiveLoop(
     // field body's density: they ride the payload, never the contract or the take hash. Null (no key) when TRAILS is off.
     const trailData = trailInstances(resolved);
     applyPatternAudio(resolved, routes.pattern); // #1110: audio moves a pattern track's params, per frame, never the stored block
+    livingBeat.update(resolved, audioOn ? shapedAudio.beatPulse : s.beatMetro ? metroPulse : 0, dtSec);
 
     // #2178 — the ferrofluid's channel facts, published by the resolver with this frame
     // (getLastDishFluidPlan, the getLastDishWet pattern): the body's descriptor rides the

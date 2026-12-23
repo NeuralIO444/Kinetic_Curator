@@ -36,6 +36,8 @@ const MODE_HINT = {
     'Merged-cell blocks: neighbours fuse first, then one flat colour per block. A still deal — SHUFFLE re-deals it.',
   PICTURE:
     "A picture in marks: the seed photo sampled into a grid of GLYPH marks — each cell's tone sets its mark's size, turn and palette colour.",
+  LIVING:
+    'A tissue: cords in the palette’s colours that grow, split and creep across the whole stage, lit from the side.',
 };
 const pct = (v) => Math.round(v * 100);
 // #1137 — the KINEME motion the pattern's individual elements take while DRIFT is up.
@@ -62,6 +64,7 @@ export function PatternEditor({ layer, ordinal }) {
   const pending = useSyncExternalStore(subscribePending, pendingSnapshot).has(layer.id);
   const p = sanitizePattern(layer.pattern);
   const quilt = p.mode === 'QUILT';
+  const living = p.mode === 'LIVING';
   const blocks = p.mode === 'BLOCKS'; // #1798: a deal is a still — DRIFT has no clock in this mode yet
   const fieldLike = PATTERN_FIELD_LIKE.includes(p.mode); // FIELD, TIDES and BLOCKS have no separate elements to move
   const id = layer.id;
@@ -147,7 +150,7 @@ export function PatternEditor({ layer, ordinal }) {
       {pctRow(
         'mix',
         'mix',
-        "Motif entropy. Low repeats a two-motif rhythm; high draws freely from the whole vocabulary. TIDES: the field's grain, broad patches to fine speckle. REWRITE: how freely the growth buds new tips, and how many tips it opens with. BLOCKS: the merge appetite — low is the plain grid, high fuses at every chance. PICTURE: how freely each cell draws its own mark — low keeps one hero mark across the picture, high draws per cell.",
+        "Motif entropy. Low repeats a two-motif rhythm; high draws freely from the whole vocabulary. TIDES: the field's grain, broad patches to fine speckle. REWRITE: how freely the growth buds new tips, and how many tips it opens with. BLOCKS: the merge appetite — low is the plain grid, high fuses at every chance. PICTURE: how freely each cell draws its own mark — low keeps one hero mark across the picture, high draws per cell. LIVING: how thick the cords are.",
         'Pattern mix',
       )}
       {pctRow('grout', 'grout', 'The dark seam between tiles, as a fraction of a tile.', 'Pattern grout', {
@@ -161,20 +164,22 @@ export function PatternEditor({ layer, ordinal }) {
       })}
       {pctRow(
         'hero',
-        'hero',
-        'How often a 2×2 hero tile (cube, medallion) is placed, capped and never touching.',
-        'Pattern hero',
+        living ? 'relief' : 'hero',
+        living
+          ? 'How high the cords stand: low is nearly flat, high is deep and glossy.'
+          : 'How often a 2×2 hero tile (cube, medallion) is placed, capped and never touching.',
+        living ? 'Pattern relief' : 'Pattern hero',
         {
-          disabled: !quilt,
+          disabled: !quilt && !living,
           disabledLabel: 'Quilt only',
           disabledReason: 'only QUILT has hero tiles',
-          display: quilt ? `${pct(p.hero)}%` : '—',
+          display: quilt || living ? `${pct(p.hero)}%` : '—',
         },
       )}
       {pctRow(
         'drift',
         'drift',
-        'Motion. QUILT turns pinwheels and medallions, GLYPH pulses the marks, FIELD pans, TIDES runs the field under the grid, REWRITE replays the growth and regrows it, PICTURE pulses the marks like GLYPH. Zero holds still.',
+        'Motion. QUILT turns pinwheels and medallions, GLYPH pulses the marks, FIELD pans, TIDES runs the field under the grid, REWRITE replays the growth and regrows it, PICTURE pulses the marks like GLYPH, LIVING grows and its current pulls harder. Zero holds still.',
         'Pattern drift',
         {
           disabled: blocks,

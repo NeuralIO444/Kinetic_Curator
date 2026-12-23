@@ -20,7 +20,7 @@ import {
   liveScene,
 } from './contentFeatures.mjs';
 import { FX_KIND_VOCAB } from '../fx/fxKinds.mjs';
-import { PATTERN_KIND_VOCAB } from '../pattern/patternKinds.mjs';
+import { PATTERN_TASTE_KINDS } from '../pattern/patternKinds.mjs';
 import { CREATURE_KIND_VOCAB } from '../engine/creatureKinds.mjs';
 import { BEAST_KIND_VOCAB } from '../engine/beastKinds.mjs';
 import { MATH_KIND_VOCAB } from '../fx/mathKinds.mjs';
@@ -54,7 +54,7 @@ ok('one bump: v5, and the key set is read from the six shared lists in order', (
   assert.equal(FEATURES_VERSION, 5);
   const want = [
     ...FX_KIND_VOCAB.map((k) => `fx_${k}`),
-    ...PATTERN_KIND_VOCAB.map((k) => `pt_${k}`),
+    ...PATTERN_TASTE_KINDS.map((k) => `pt_${k}`),
     ...CREATURE_KIND_VOCAB.map((k) => `cr_${k}`),
     ...BEAST_KIND_VOCAB.map((k) => `beast_${k}`),
     BEAST_LEGS_KEY,

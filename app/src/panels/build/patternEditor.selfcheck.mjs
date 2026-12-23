@@ -20,7 +20,7 @@ ok(
   'the editor offers every mode and the signed range; the six params are mode rows (#1608), never a native input',
   () => {
     for (const m of PATTERN_MODES)
-      assert.ok(['QUILT', 'GLYPH', 'FIELD', 'TIDES', 'REWRITE', 'BLOCKS', 'PICTURE'].includes(m)); // #1797 TIDES · #1798 BLOCKS · #1823 REWRITE · #1795 PICTURE (re-pin cause: the new modes join the offered list)
+      assert.ok(['QUILT', 'GLYPH', 'FIELD', 'TIDES', 'REWRITE', 'BLOCKS', 'PICTURE', 'LIVING'].includes(m)); // #1797 TIDES · #1798 BLOCKS · #1823 REWRITE · #1795 PICTURE (re-pin cause: the new modes join the offered list)
     assert.match(ed, /PATTERN_MODES\.map\(\(m\) => \(/);
     assert.match(flat(ed), fre(/min=\{PATTERN_DENSITY_MIN\} max=\{PATTERN_DENSITY_MAX\}/));
     assert.equal(PATTERN_DENSITY_MIN, 4);
@@ -48,7 +48,7 @@ ok('honest UI: what a mode ignores is disabled WITH a reason, never hidden and n
   assert.match(
     flat(ed),
     fre(
-      /'Pattern hero', \{ disabled: !quilt, disabledLabel: 'Quilt only', disabledReason: 'only QUILT has hero tiles'/,
+      /'Pattern hero', \{ disabled: !quilt && !living, disabledLabel: 'Quilt only', disabledReason: 'only QUILT has hero tiles'/,
     ),
   );
   assert.match(

@@ -16,12 +16,13 @@
 //     (the v5 batch, #2709). DAVIS's pull still never learns from a pattern keep (curator/director.js).
 import {
   PATTERN_KIND_VOCAB,
+  PATTERN_TASTE_KINDS,
   PATTERN_DEAL_MODES,
   PATTERN_HAND_ONLY_MODES,
   sanitizePattern,
 } from '../state/patternTrack.js';
 
-export { PATTERN_KIND_VOCAB, PATTERN_DEAL_MODES, PATTERN_HAND_ONLY_MODES };
+export { PATTERN_KIND_VOCAB, PATTERN_TASTE_KINDS, PATTERN_DEAL_MODES, PATTERN_HAND_ONLY_MODES };
 
 const KNOWN = new Set(PATTERN_KIND_VOCAB);
 const DEALT = new Set(PATTERN_DEAL_MODES);

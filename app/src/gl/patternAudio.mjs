@@ -20,3 +20,29 @@ export function applyPatternAudio(resolved, offsets) {
   }
   return resolved;
 }
+
+/** How far a beat raises a LIVING track's cords at its top, on top of their RELIEF. */
+export const LIVING_BEAT_LIFT = 0.35;
+/** Seconds the cords take to rise with a beat and to sink after it: quick in, slow settle. */
+const LIVING_RISE = 0.05;
+const LIVING_SINK = 0.35;
+
+/**
+ * The cords of every LIVING track swell with the beat. Per frame and on the resolved block, like the routes above, so the
+ * stored track and any still of it are untouched. `update(resolved, pulse, dt)`; pulse is 0..1, or 0 with no beat.
+ */
+export function createLivingBeat() {
+  let level = 0;
+  return {
+    update(resolved, pulse, dt) {
+      const to = Math.min(1, Math.max(0, Number(pulse) || 0));
+      level += (to - level) * (1 - Math.exp(-Math.max(0, dt) / (to > level ? LIVING_RISE : LIVING_SINK)));
+      if (level < 0.002) return resolved;
+      for (const rl of resolved ?? []) {
+        if (!rl?.isPattern || rl.pattern?.mode !== 'LIVING') continue;
+        rl.pattern = sanitizePattern({ ...rl.pattern, hero: rl.pattern.hero + LIVING_BEAT_LIFT * level });
+      }
+      return resolved;
+    },
+  };
+}

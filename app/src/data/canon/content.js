@@ -42,6 +42,7 @@ const PATTERN_DESCRIBE = Object.freeze({
   REWRITE: { name: 'Rewrite', tradition: ['MarkovJunior rewrite rules', 'Maxim Gumin, 2022'], reference: null },
   BLOCKS: { name: 'Blocks', tradition: null, reference: 'Sai Karlen, "Colour Block" (2023)' },
   PICTURE: { name: 'Picture', tradition: null, reference: "Tim Wingert's image-to-shape-grid reel" },
+  LIVING: { name: 'Living', tradition: ['Reaction-diffusion', 'P. Gray and S. K. Scott, 1983'], reference: null },
 });
 const CREATURE_DESCRIBE = Object.freeze({
   moth: { name: 'Moth', tradition: null, reference: null },

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { PATTERN_MODES, PATTERN_DEAL_MODES } from '../state/patternTrack.js';
 import {
   PATTERN_KIND_VOCAB,
+  PATTERN_TASTE_KINDS,
   PATTERN_HAND_ONLY_MODES,
   isPatternKind,
   isDealtPatternMode,
@@ -22,9 +23,12 @@ const ok = (name, fn) => {
 };
 
 // Adding or removing a mode changes this pin: update it only with the vocabulary itself.
-ok('the shared list is exactly the 7 modes, and it IS the canonical PATTERN_MODES list (not a copy)', () => {
-  assert.deepEqual([...PATTERN_KIND_VOCAB], ['QUILT', 'GLYPH', 'FIELD', 'TIDES', 'REWRITE', 'BLOCKS', 'PICTURE']);
-  assert.equal(PATTERN_KIND_VOCAB.length, 7);
+ok('the shared list is exactly the 8 modes, and it IS the canonical PATTERN_MODES list (not a copy)', () => {
+  assert.deepEqual(
+    [...PATTERN_KIND_VOCAB],
+    ['QUILT', 'GLYPH', 'FIELD', 'TIDES', 'REWRITE', 'BLOCKS', 'PICTURE', 'LIVING'],
+  );
+  assert.equal(PATTERN_KIND_VOCAB.length, 8);
   assert.equal(PATTERN_KIND_VOCAB, PATTERN_MODES);
   assert.ok(Object.isFrozen(PATTERN_KIND_VOCAB));
   for (const m of PATTERN_KIND_VOCAB) assert.ok(isPatternKind(m), m);
@@ -42,8 +46,8 @@ ok('the dealt subset is exactly the modes dealt today, and every dealt mode is o
   }
 });
 
-ok('the 4 hand-only modes are on the list but flagged out-of-deal, in vocabulary order', () => {
-  assert.deepEqual([...PATTERN_HAND_ONLY_MODES], ['TIDES', 'REWRITE', 'BLOCKS', 'PICTURE']);
+ok('the 5 hand-only modes are on the list but flagged out-of-deal, in vocabulary order', () => {
+  assert.deepEqual([...PATTERN_HAND_ONLY_MODES], ['TIDES', 'REWRITE', 'BLOCKS', 'PICTURE', 'LIVING']);
   assert.ok(Object.isFrozen(PATTERN_HAND_ONLY_MODES));
   for (const m of PATTERN_HAND_ONLY_MODES) {
     assert.ok(isPatternKind(m), m);
@@ -93,7 +97,13 @@ ok('TASTE reads this list (the v5 batch, #2709): one pt_<MODE> per mode, present
   assert.equal(FEATURES_VERSION, 5, 'the batch joined v5: one bump for one retrain');
   const layers = [{ id: 'pt-1', type: 'pattern', visible: true, pattern: { mode: 'QUILT', seed: 7 } }];
   const { num } = recipeFeatures({ layers });
-  for (const m of PATTERN_KIND_VOCAB) assert.equal(num[`pt_${m}`], m === 'QUILT' ? 1 : 0, m);
+  for (const m of PATTERN_TASTE_KINDS) assert.equal(num[`pt_${m}`], m === 'QUILT' ? 1 : 0, m);
+  // a later kind waits for the next feature version, or every trained taste file would stop fitting
+  assert.deepEqual(
+    PATTERN_KIND_VOCAB.filter((m) => !PATTERN_TASTE_KINDS.includes(m)),
+    ['LIVING'],
+  );
+  assert.ok(!('pt_LIVING' in num));
 });
 
 console.log(`patternKinds selfcheck: ${n} passed`);

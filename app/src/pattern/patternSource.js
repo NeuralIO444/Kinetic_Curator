@@ -28,6 +28,7 @@ import { isStrokeOnlyOps, motifRoles } from './glyph.js';
 import { assignTides, rasterTides, tidesCols } from './tides.js';
 import { assignRewrite, rasterRewrite, rewriteCols } from './rewrite.js';
 import { assignBlocks, rasterBlocks, blocksCols } from './blocks.js';
+import { assignLiving, rasterLiving } from './living.mjs';
 import { assignPicture, rasterPicture, pictureCols, pictureMoverMap, normalizePictureImage } from './picture.js';
 import { sanitizePattern, PATTERN_FIELD_LIKE } from '../state/patternTrack.js';
 import { cultureLevelAt, cultureTidesShift } from '../engine/dishLifeCouple.mjs';
@@ -194,6 +195,7 @@ function buildGrid(p, pal, bw, bh, image = null) {
     const cell = bw / blocksCols(p.density);
     return { tileW: cell, grid: assignBlocks(p.seed, p.density, p.mix, pal, Math.max(1, Math.ceil(bh / cell))) };
   }
+  if (p.mode === 'LIVING') return { tileW, grid: assignLiving(p.seed, p.density, p.mix, pal) };
   if (p.mode === 'PICTURE') {
     // #1795: the frame's image (patternSource's optional argument), or the bundled seed picture
     const cell = bw / pictureCols(p.density);
@@ -237,6 +239,7 @@ function applyGlyphInk(grid, inkHex) {
  *   TIDES the grid is fixed but every cell re-reads the moving field, so each frame is a full (span-filled) raster
  *   REWRITE the growth runs once per plan (hard-bounded); each frame re-rasters the state at its step
  *   BLOCKS a deal is a still whatever DRIFT says, so it always takes the drawn-once path
+ *   LIVING grows on the GPU (gl/livingGround.mjs); here it is its colours over slow noise, for code with no GPU
  *   PICTURE the picture is sampled into a grid of marks once per plan; each frame redraws the (culled) marks, like GLYPH
  * Every frame is pixel-identical to the reference rasterizers (rasterFast.selfcheck proves it).
  * The pixels it returns belong to the source and are overwritten by the next frame: upload, do not keep.
@@ -347,6 +350,7 @@ export function createPatternFrames() {
           else if (p.mode === 'TIDES') still = rasterTides(new Uint32Array(bw * bh), bw, bh, plan.grid, 0, 0);
           else if (p.mode === 'REWRITE') still = rasterRewrite(new Uint32Array(bw * bh), bw, bh, plan.grid, 0, 0);
           else if (p.mode === 'BLOCKS') still = rasterBlocks(new Uint32Array(bw * bh), bw, bh, plan.grid);
+          else if (p.mode === 'LIVING') still = rasterLiving(new Uint32Array(bw * bh), bw, bh, plan.grid, 0, 0);
           else if (p.mode === 'PICTURE') still = rasterPicture(new Uint32Array(bw * bh), bw, bh, plan.grid, 0, 0);
           else still = rasterField(new Uint32Array(bw * bh), bw, bh, plan.grid, plan.tileW, panOffset(p.seed, 0, 0));
         }
@@ -356,6 +360,7 @@ export function createPatternFrames() {
       else if (p.mode === 'GLYPH') rasterGlyph(out, bw, bh, plan.grid, p.drift, t, plan.movers, kinT);
       else if (p.mode === 'TIDES') rasterTides(out, bw, bh, plan.grid, p.drift, t, tidesBias);
       else if (p.mode === 'REWRITE') rasterRewrite(out, bw, bh, plan.grid, p.drift, t);
+      else if (p.mode === 'LIVING') rasterLiving(out, bw, bh, plan.grid, p.drift, t);
       else if (p.mode === 'PICTURE') rasterPicture(out, bw, bh, plan.grid, p.drift, t, plan.movers, kinT);
       else rasterField(out, bw, bh, plan.grid, plan.tileW, panOffset(p.seed, p.drift, t));
       return { pixels: answer(out), w: bw, h: bh, key };

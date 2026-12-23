@@ -242,6 +242,9 @@ export const createLayersSlice = (set) => ({
       if (next.mode === prev.mode) return {};
       // A density the user never touched follows the new mode's own default (QUILT 8, GLYPH 4, FIELD 6).
       if (prev.density === PATTERN_DEFAULT_DENSITY[prev.mode]) next.density = PATTERN_DEFAULT_DENSITY[next.mode];
+      // So do DRIFT and HERO, which only LIVING opens on other values: it is moving when it arrives.
+      const [was, fresh] = [defaultPattern(prev.mode), defaultPattern(next.mode)];
+      for (const key of ['drift', 'hero']) if (prev[key] === was[key]) next[key] = fresh[key];
       return {
         ...pushToUndo(state, true, UNDO_KIND_LAYERS),
         layers: state.layers.map((l) => (l.id === id ? { ...l, pattern: next } : l)),

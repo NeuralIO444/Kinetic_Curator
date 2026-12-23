@@ -14,7 +14,7 @@
 // Persona and cost heads do not weigh content: withoutContentNumerics() is their side of that line.
 // Type is never a content numeric — the poem system owns it.
 import { fxNumerics, sceneFxLayers, FX_KIND_VOCAB } from '../fx/fxKinds.mjs';
-import { PATTERN_KIND_VOCAB, scenePatternModes, scenePatternLayers } from '../pattern/patternKinds.mjs';
+import { PATTERN_TASTE_KINDS, scenePatternModes, scenePatternLayers } from '../pattern/patternKinds.mjs';
 import { CREATURE_KIND_VOCAB, sceneCreatureKinds } from '../engine/creatureKinds.mjs';
 import { BEAST_KIND_VOCAB, sceneBeastKinds, sceneBeastLegCounts } from '../engine/beastKinds.mjs';
 import { MATH_KIND_VOCAB, sceneMathKinds, sceneMathLayers } from '../fx/mathKinds.mjs';
@@ -30,7 +30,7 @@ const LEGS = MEASURE_RANGES.legCount;
 // prefix → family, and the kinds that prefix may name
 const FAMILIES = Object.freeze([
   { prefix: 'fx_', family: 'fx', vocab: FX_KIND_VOCAB },
-  { prefix: 'pt_', family: 'pattern', vocab: PATTERN_KIND_VOCAB },
+  { prefix: 'pt_', family: 'pattern', vocab: PATTERN_TASTE_KINDS },
   { prefix: 'cr_', family: 'creature', vocab: CREATURE_KIND_VOCAB },
   { prefix: 'beast_', family: 'beast', vocab: BEAST_KIND_VOCAB },
   { prefix: 'math_', family: 'math', vocab: MATH_KIND_VOCAB },
@@ -78,7 +78,7 @@ export function contentNumerics(scene = {}) {
   };
   const out = { ...fxNumerics(layers) };
   const put = (prefix, vocab, have) => on(vocab, have).forEach((v, i) => (out[prefix + vocab[i]] = v));
-  put('pt_', PATTERN_KIND_VOCAB, scenePatternModes(layers));
+  put('pt_', PATTERN_TASTE_KINDS, scenePatternModes(layers));
   put('cr_', CREATURE_KIND_VOCAB, pool ? sceneCreatureKinds(pool) : []);
   put('beast_', BEAST_KIND_VOCAB, pool ? sceneBeastKinds(pool) : []);
   const legs = Array.isArray(scene.beastLegs)

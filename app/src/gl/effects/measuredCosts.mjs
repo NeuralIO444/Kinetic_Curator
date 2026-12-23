@@ -134,6 +134,8 @@ export const MEASURED_COSTS = {
   // (SwiftShader, wall clock, worst case "sun + matte") put all four shadow passes at 12.0x that run's median; 12.0
   // x this file's median (0.3 ms) = 3.6 ms. Conservative: the three half-size passes run at full lab size here.
   // Tier 2 carries no cost band, so the number is informational. Re-bless on hardware (gpu timer).
+  // added by hand, an estimate: a dozen half-screen-or-smaller passes and one at full size.
+  'gl/living-ground': { ms: 5, method: 'estimate', draws: 90 },
   'gl/contact-shadow': { ms: 3.6, method: 'estimate', draws: 90 },
   // #1482 — an ESTIMATE, not a sweep: spectrum marks are three texelFetch per instance in the existing quad vertex
   // stage (no extra pass, no extra draw), so there is no pass to sweep. 0.05 ms is that work at the lab's 90 draws,

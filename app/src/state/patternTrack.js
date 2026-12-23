@@ -5,7 +5,7 @@
 // FX fold and the MATH grade above it). It is NOT a KC track: it never owns BUILD's
 // sliders, the seed or a snapshot. Its parameters live ON the layer, in `layer.pattern`.
 //
-//   { mode: 'QUILT'|'GLYPH'|'FIELD'|'TIDES'|'REWRITE'|'BLOCKS'|'PICTURE', seed: uint32, density, mix, grout, hero, drift, drop }
+//   { mode: 'QUILT'|'GLYPH'|'FIELD'|'TIDES'|'REWRITE'|'BLOCKS'|'PICTURE'|'LIVING', seed: uint32, density, mix, grout, hero, drift, drop }
 //
 // Fractions, not percents (the engine's units). SEED is a stored integer; SHUFFLE writes
 // a new one. Pure: no store, no DOM. `sanitizePattern` is the one gate: the slice, the
@@ -25,8 +25,23 @@ import { TIDES_DEFAULT_DENSITY, TIDES_DEFAULT_MIX } from '../pattern/tides.js';
 import { REWRITE_DEFAULT_DENSITY, REWRITE_DEFAULT_MIX } from '../pattern/rewrite.js';
 import { BLOCKS_DEFAULT_DENSITY, BLOCKS_DEFAULT_MIX } from '../pattern/blocks.js';
 import { PICTURE_DEFAULT_DENSITY, PICTURE_DEFAULT_MIX } from '../pattern/picture.js';
+import {
+  LIVING_DEFAULT_DENSITY,
+  LIVING_DEFAULT_DRIFT,
+  LIVING_DEFAULT_HERO,
+  LIVING_DEFAULT_MIX,
+} from '../pattern/living.mjs';
 
-export const PATTERN_MODES = Object.freeze(['QUILT', 'GLYPH', 'FIELD', 'TIDES', 'REWRITE', 'BLOCKS', 'PICTURE']);
+export const PATTERN_MODES = Object.freeze([
+  'QUILT',
+  'GLYPH',
+  'FIELD',
+  'TIDES',
+  'REWRITE',
+  'BLOCKS',
+  'PICTURE',
+  'LIVING',
+]);
 /**
  * #2709: the one pattern-kind vocabulary every system reads (pattern/patternKinds.mjs is the shared
  * surface built on it), in the same style as the FX vocabulary (fx/fxKinds.mjs FX_KIND_VOCAB). It is
@@ -35,6 +50,11 @@ export const PATTERN_MODES = Object.freeze(['QUILT', 'GLYPH', 'FIELD', 'TIDES', 
  * frozen list as PATTERN_MODES, not a copy.
  */
 export const PATTERN_KIND_VOCAB = PATTERN_MODES;
+/**
+ * The kinds TASTE's features name (curator/contentFeatures.mjs). A trained taste file fits one list of features, so a new
+ * kind joins this one only with the next feature version, never on its own.
+ */
+export const PATTERN_TASTE_KINDS = Object.freeze(PATTERN_MODES.filter((m) => m !== 'LIVING'));
 /**
  * The modes KIN and CURATOR deal from (patternRoll). TIDES (#1797), BLOCKS (#1798), REWRITE (#1823) and PICTURE (#1795) are picked by hand only
  * for now: they are parked library work, and leaving them out of the deal keeps every existing seeded deal
@@ -49,8 +69,8 @@ export const PATTERN_DEAL_MODES = Object.freeze(['QUILT', 'GLYPH', 'FIELD']);
  * that the default deal does not carry, in vocabulary order.
  */
 export const PATTERN_HAND_ONLY_MODES = Object.freeze(PATTERN_MODES.filter((m) => !PATTERN_DEAL_MODES.includes(m)));
-/** Modes with no separate elements to move: one continuous field (FIELD), a fixed display of one (TIDES), a grid that grows as one picture (REWRITE), or one merged deal (BLOCKS). */
-export const PATTERN_FIELD_LIKE = Object.freeze(['FIELD', 'TIDES', 'REWRITE', 'BLOCKS']);
+/** Modes with no separate elements to move: one continuous field (FIELD), a fixed display of one (TIDES), a grid that grows as one picture (REWRITE), one merged deal (BLOCKS), or a tissue (LIVING). */
+export const PATTERN_FIELD_LIKE = Object.freeze(['FIELD', 'TIDES', 'REWRITE', 'BLOCKS', 'LIVING']);
 /**
  * #1137 — which KINEME motion the pattern's individual elements carry while DRIFT is above 0. OFF is every track that
  * predates the field (and today's picture, exactly); MIX gives each moving element its own, from a seeded pick. Only a
@@ -70,6 +90,7 @@ export const PATTERN_DEFAULT_DENSITY = Object.freeze({
   REWRITE: REWRITE_DEFAULT_DENSITY,
   BLOCKS: BLOCKS_DEFAULT_DENSITY,
   PICTURE: PICTURE_DEFAULT_DENSITY,
+  LIVING: LIVING_DEFAULT_DENSITY,
 });
 
 const MIX_DEFAULT = Object.freeze({
@@ -80,6 +101,7 @@ const MIX_DEFAULT = Object.freeze({
   REWRITE: REWRITE_DEFAULT_MIX,
   BLOCKS: BLOCKS_DEFAULT_MIX,
   PICTURE: PICTURE_DEFAULT_MIX,
+  LIVING: LIVING_DEFAULT_MIX,
 });
 
 const num = (v, lo, hi, fallback) => {
@@ -96,8 +118,8 @@ export function defaultPattern(mode = 'QUILT', seed = 1) {
     density: PATTERN_DEFAULT_DENSITY[m],
     mix: MIX_DEFAULT[m],
     grout: QUILT_DEFAULT_GROUT,
-    hero: QUILT_DEFAULT_HERO,
-    drift: 0,
+    hero: m === 'LIVING' ? LIVING_DEFAULT_HERO : QUILT_DEFAULT_HERO,
+    drift: m === 'LIVING' ? LIVING_DEFAULT_DRIFT : 0, // a tissue that holds still is not the point of one
     drop: false,
     kin: 'MIX', // a NEW track has moving accents once DRIFT is up; a stored one without the field stays OFF (sanitizePattern)
     movers: PATTERN_MOVERS_DEFAULT,

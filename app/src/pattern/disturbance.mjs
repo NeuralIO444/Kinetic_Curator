@@ -37,6 +37,7 @@ export const RECOVERY_PER_S = Object.freeze({
   REWRITE: 0.2,
   BLOCKS: 0.15,
   PICTURE: 0.25,
+  LIVING: 0.35,
 });
 
 /** The recovery rate for a mode the table does not name. */

@@ -92,6 +92,7 @@ import { isGrowMark } from '../data/growMarks.mjs';
 import { NOTE_PERIOD_LAW } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
 import { isStrokeOnlyInkAsset } from '../data/inkPaint.js'; // #2104 Q2: the paint-structure predicate — line work takes the ink
 import { kinemePhase, KINEME_KINDS, KINEME_TABLE_MAX } from '../data/kinemes.js'; // #1433 R2: per-region phase = the house seed hash of (asset id, region id); #2116: the scatter kind
+import { createLivingGround, LIVING_COST } from './livingGround.mjs';
 import { createContactShadow, CONTACT_SHADOW_COST, POOL_INK, POOL_PAPER } from './contactShadow.mjs'; // #1183 contact shadow, #2796
 import { PLATE_GEO_DEFAULTS } from '../engine/plateBody.mjs'; // #1585 (Materials M4): packer defaults for the param attribute
 import { WASH_PARAM_DEFAULTS } from '../engine/washBody.mjs'; // #1585
@@ -665,6 +666,7 @@ for (const def of RENDERER_PROGRAMS) {
 // carries `shadow` in the contract only when its knob is up, a pattern is below, and it is not shed). Tier 2 per
 // Matt (2026-10-12): shed after the tier-1 extras, as one piece — sceneContract.js applies the shed.
 registerCostTier('gl/contact-shadow', CONTACT_SHADOW_COST);
+registerCostTier('gl/living-ground', LIVING_COST);
 // #1482 P3: spectrum marks — three texelFetch per instance and a 4 KB texture, only while a dial is up. Shed with the
 // contact shadow's rung (sceneContract.spectrumMarksShed: perfTier1 AND PERF quality), before body counts.
 registerCostTier('gl/spectrum-marks', {
@@ -1600,6 +1602,23 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     },
     drawFullscreen,
     bindTex,
+  });
+
+  // LIVING: the pattern kind that grows on the GPU (livingGround.mjs). Built when a track first shows it.
+  const livingGround = createLivingGround(gl, {
+    buildProgram: (def) => {
+      const p = buildProgramChecked(gl, FULL_VS, def.fs, {
+        name: def.name,
+        vsFile: 'shaders.mjs:FULL_VS',
+        fsFile: def.fsFile,
+      });
+      auditProgramChecked(gl, p, def.uniforms, { name: def.name, file: 'livingGround.mjs' });
+      return p;
+    },
+    drawFullscreen,
+    bindTex,
+    mixInto,
+    live: isLive,
   });
 
   // #1411 — the coalescence finish's program goes through the same checked build + audit.
@@ -2557,6 +2576,10 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   let patternSeen = new Set();
   function patternTexture(layer, w, h) {
     patternSeen.add(layer.id);
+    if (layer.pattern.mode === 'LIVING') {
+      return livingGround.draw(layer.id, { pattern: layer.pattern, palette: layer.palette, sun, sceneW, sceneH, w, h });
+    }
+    livingGround.free(layer.id); // the track may have changed kind
     let e = patternTex.get(layer.id);
     if (!e) {
       const tex = gl.createTexture();
@@ -2607,6 +2630,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     return e.tex;
   }
   function sweepPatternTextures() {
+    livingGround.keepOnly(patternSeen);
     for (const [id, e] of patternTex) {
       if (!patternSeen.has(id)) {
         gl.deleteTexture(e.tex);
@@ -3096,6 +3120,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     freeFilmDisplay();
     if (filmDispProg) gl.deleteProgram(filmDispProg);
     contactShadow.dispose(); // #1183
+    livingGround.dispose();
     dishCoalesce.dispose(); // #1411
     bridge.dispose();
     for (const e of patternTex.values()) gl.deleteTexture(e.tex);

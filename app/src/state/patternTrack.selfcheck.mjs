@@ -48,13 +48,14 @@ ok('defaults per mode: density 8 / 4 / 6, seed a stored uint32, DRIFT 0, DROP of
     REWRITE: 10,
     BLOCKS: 10,
     PICTURE: 10,
+    LIVING: 10,
   }); // TIDES #1797: 10 → 20 cells across · REWRITE #1823 · BLOCKS #1798 · PICTURE #1795 (re-pin cause: the new modes' defaults join the table)
   for (const m of PATTERN_MODES) {
     const p = defaultPattern(m, 0xdeadbeef);
     assert.equal(p.mode, m);
     assert.equal(p.seed, 0xdeadbeef);
     assert.equal(p.density, PATTERN_DEFAULT_DENSITY[m]);
-    assert.equal(p.drift, 0);
+    assert.equal(p.drift, m === 'LIVING' ? 0.55 : 0); // a tissue opens moving
     assert.equal(p.drop, false);
     assert.deepEqual(sanitizePattern(p), p, 'a default is a fixed point of the sanitizer');
   }

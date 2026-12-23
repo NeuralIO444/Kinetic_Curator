@@ -19,7 +19,7 @@
 // the same votes, so a take replayed from its record leans the same way.
 // Type is never a content kind — the poem system owns it.
 import { contentNumerics, contentKindOfNumeric } from './contentFeatures.mjs';
-import { PATTERN_KIND_VOCAB } from '../pattern/patternKinds.mjs';
+import { PATTERN_TASTE_KINDS } from '../pattern/patternKinds.mjs';
 import { CREATURE_KIND_VOCAB } from '../engine/creatureKinds.mjs';
 import { BEAST_KIND_VOCAB } from '../engine/beastKinds.mjs';
 import { MATH_KIND_VOCAB } from '../fx/mathKinds.mjs';
@@ -99,7 +99,7 @@ export const LEAN_FAMILY_VOCABS = Object.freeze({
   creature: CREATURE_KIND_VOCAB,
   beast: BEAST_KIND_VOCAB,
   trail: TRAIL_KIND_VOCAB,
-  pattern: PATTERN_KIND_VOCAB,
+  pattern: PATTERN_TASTE_KINDS, // the stage is read through TASTE's features, so a kind they do not name cannot vote
   math: MATH_KIND_VOCAB,
   fx: FX_KIND_VOCAB,
 });

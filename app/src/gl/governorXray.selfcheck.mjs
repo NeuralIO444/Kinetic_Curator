@@ -119,6 +119,7 @@ const HAND_ADDED = [
   'math/channelMix',
   'math/hueRotate',
   'math/levelsFixed',
+  'gl/living-ground',
   'gl/contact-shadow',
   'gl/spectrum-marks',
   'beast/trails',
