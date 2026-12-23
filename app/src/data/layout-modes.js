@@ -36,6 +36,7 @@ export const LAYOUT_MODES = [
   { id: 'lsystem', name: 'l-system', glyph: 'frond' },
   { id: 'dla', name: 'DLA growth', glyph: 'coral' }, // #720
   { id: 'eden', name: 'Eden growth', glyph: 'bloom' }, // #720
+  { id: 'totem', name: 'totem', glyph: 'totem' }, // #3022
   { id: 'orbit', name: 'orbit', glyph: 'orbit' },
   { id: 'abacus', name: 'abacus', glyph: 'abacus' },
   { id: 'poisson', name: 'poisson', glyph: 'pois' }, // #1193
@@ -51,6 +52,9 @@ export const LAYOUT_MODES = [
   // sampler.
   { id: 'murmuration', name: 'murmuration', glyph: 'deep' },
 ];
+
+/** Modes no menu offers and nothing deals any more; an old take, project or link that names one still plays. #3022: BLOOM gave its tile to TOTEM. */
+export const RETIRED_MODES = Object.freeze(['eden']);
 
 export function isLiveSwarmMode(mode) {
   return mode === 'swarm' || mode === 'hype' || mode === 'murmuration';
@@ -110,6 +114,11 @@ export const BLEND_MODES = ['normal', 'screen', 'multiply', 'overlay', 'differen
 // default key diverges every recorded take's hash) — it exists only once a
 // Look or the performer sets it, and every reader treats absent as 'alpha'.
 export const OVERLAP_MODES = ['alpha', 'overprint'];
+
+/** TOTEM (#3022): how plainly its shape shows. Low on purpose: "a haunting, not a picture". Choice for Matt. */
+export const TOTEM_LITERAL = 0.2;
+/** What the shape is made of: more marks where it is, fewer, or a line round it. */
+export const TOTEM_SENSES = Object.freeze(['shape', 'hole', 'outline']);
 
 export const DEFAULT_LAYOUT_PARAMS = {
   composition: 'praystation',
@@ -460,7 +469,15 @@ export function withLayoutLaw(params, locked = null) {
  * #2924 — keys whose absence is a value: an old scene has no `layoutLaw`, and that says "drawn as it always was"; no `gaussianSigma` is the old spread of GAUS (#2930). A road that
  * lays a kept scene over the standing one (morphToFavorite, the voice MIX) must drop them when the kept scene has none.
  */
-export const STAMP_KEYS = Object.freeze(['layoutLaw', 'gaussianSigma', 'phylloForm', 'phylloDrift', 'fillShape']);
+export const STAMP_KEYS = Object.freeze([
+  'layoutLaw',
+  'gaussianSigma',
+  'phylloForm',
+  'phylloDrift',
+  'fillShape',
+  'totemLiteral',
+  'totemSense',
+]);
 
 /** `standing` without the stamps that `target` does not carry. */
 export function dropAbsentStamps(standing, target) {
@@ -478,6 +495,8 @@ export const POLES_KEYS = Object.freeze([
   'poles',
   'phylloForm',
   'fillShape',
+  'totemLiteral',
+  'totemSense',
   'clearing',
   'feel',
   'markGrow',
@@ -550,6 +569,7 @@ export const PARAM_SPEC = {
   // NO DEFAULT (the scanography precedent: absence = 0 = off, so the epoch-1 recipe defaults and every old link decode as before)
   trails: { min: 0, max: 1 },
   crooked: { min: 0, max: 1 },
+  totemLiteral: { min: 0, max: 1 }, // LITERAL (#3022); absent = TOTEM_LITERAL
   clearing: { min: 0, max: 1 }, // CLEAR — how far the small marks fade; absent = every mark. LOIS's own cut is the store's stageClear
   markGrow: { min: 0, max: 2 }, // GROW — line marks draw themselves (gl/growLaw.mjs); absent = 1
   markWave: { min: 0, max: 2 }, // WAVE — the slow wave they carry; absent = 1
@@ -841,6 +861,7 @@ export const PARAM_REST = Object.freeze({
   feel: 1,
   markGrow: 1,
   markWave: 1,
+  totemLiteral: TOTEM_LITERAL,
 });
 
 const RANGE_KEYS = Object.keys(RANGE_SPEC);
@@ -872,6 +893,7 @@ const FILL_SHAPE_ID = /^[\w:.-]{1,96}$/;
 const ENUM_SPEC = {
   mode: MODE_IDS,
   phylloForm: PHYLLO_FORMS, // #2931 — absent = the head the seed deals
+  totemSense: TOTEM_SENSES, // #3022 — absent = 'shape'
   composition: COMPOSITION_IDS,
   blendMode: BLEND_MODES,
   overlapMode: OVERLAP_MODES, // #2770 OV1 — structural validation only; no default (see OVERLAP_MODES)
@@ -1076,6 +1098,8 @@ export function normalizeLayoutParams(partial) {
   // #2931 — the same door: SEED is the absent key
   if (Object.hasOwn(next, 'phylloForm') && pickEnum(next.phylloForm, PHYLLO_FORMS, 'seed') === 'seed')
     delete next.phylloForm;
+  if (Object.hasOwn(next, 'totemSense') && pickEnum(next.totemSense, TOTEM_SENSES, 'shape') === 'shape')
+    delete next.totemSense;
   // #2980 — a mark's id; absent = the newest uploaded mark
   if (Object.hasOwn(next, 'fillShape') && !(typeof next.fillShape === 'string' && FILL_SHAPE_ID.test(next.fillShape)))
     delete next.fillShape;

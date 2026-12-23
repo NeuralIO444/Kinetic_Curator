@@ -25,7 +25,7 @@ function Silhouette({ outline }) {
   );
 }
 
-function Picker({ value }) {
+function Picker({ value, orElse }) {
   const customAssets = useStore((s) => s.customAssets);
   const enabled = useStore((s) => s.enabledAssets);
   const library = mergePool(ASSETS, customAssets || []);
@@ -34,7 +34,7 @@ function Picker({ value }) {
   const picked = value && !shown.some((a) => a.id === value) ? library.find((a) => a.id === value) : null;
   const chosen = picked && outlineOf(picked) ? picked : null;
   const options = [
-    { id: AUTO, label: 'newest', glyph: 'AUTO', title: 'Your newest uploaded mark, or one the seed deals' },
+    { id: AUTO, label: 'newest', glyph: 'AUTO', title: `Your newest uploaded mark, or ${orElse}` },
     ...(chosen ? [chosen, ...shown.slice(0, -1)] : shown).map((a) => ({
       id: a.id,
       label: nameOf(a.id),
@@ -45,7 +45,7 @@ function Picker({ value }) {
   return (
     <div className="te-editor">
       <TeaMatrix
-        ariaLabel="Shape to fill"
+        ariaLabel="Shape"
         columns={4}
         options={options}
         value={value ?? AUTO}
@@ -63,9 +63,9 @@ export function FillShapeButton({ mode, value, locked }) {
       display={value ? nameOf(value) : 'newest'}
       locked={locked}
       onToggleLock={() => emit(Events.LAYOUT_LOCK, { key: 'fillShape' })}
-      disabled={mode !== 'fill'}
-      disabledReason="Fill a shape mode only"
-      onOpen={() => <Picker value={value} />}
+      disabled={mode !== 'fill' && mode !== 'totem'}
+      disabledReason="Fill a shape and totem modes only"
+      onOpen={() => <Picker value={value} orElse={mode === 'totem' ? 'a plain column' : 'one the seed deals'} />}
     />
   );
 }

@@ -52,7 +52,14 @@
 // the source pin), or panel-offered subsets of a module list, noted on the entry.
 
 import { PHYLLO_FORMS } from '../engine/phylloDrift.mjs';
-import { LAYOUT_MODES, SYMMETRY_MODES, BEHAVE_MODES, MIRROR_STATES, BLEND_MODES } from '../data/layout-modes.js';
+import {
+  LAYOUT_MODES,
+  SYMMETRY_MODES,
+  BEHAVE_MODES,
+  MIRROR_STATES,
+  BLEND_MODES,
+  TOTEM_SENSES,
+} from '../data/layout-modes.js';
 import { MOTION_MODES } from '../data/voices.js';
 import { CANVAS_PRESETS, CANVAS_FPS, STAGE_MODES } from '../data/canvasPresets.js';
 import { ALL_CATEGORIES } from '../data/categories.js';
@@ -1140,7 +1147,7 @@ export const UI_CONTROLS_3 = Object.freeze([
         'orbit',
         'abacus',
         'dla',
-        'eden',
+        'totem',
         'voronoi-cells',
       ]),
       reads: R('layoutParams.mode'),
@@ -1363,11 +1370,37 @@ export const UI_CONTROLS_3 = Object.freeze([
     'build',
     'SHAPE',
     'dialog',
-    'The mark the FILL layout fills (fill a shape mode only): a mark id, the player\u2019s own uploads first; absent is the newest upload.',
+    'The mark the FILL layout fills, or the one that shows through TOTEM (those two modes only): a mark id, the player\u2019s own uploads first; absent is the newest upload.',
     {
       channel: lp('fillShape'),
       reads: R('layoutParams.fillShape'),
       source: 'panels/layout/FillShapeButton.jsx',
+    },
+  ),
+  ctl(
+    'build.totem-literal',
+    'build',
+    'LITERAL',
+    'dialog',
+    'How plainly the shape shows in the TOTEM field (totem mode only): 0 is only the field, 1 is a poster.',
+    {
+      channel: lp('totemLiteral'),
+      range: rng(0, 1, 0.01),
+      reads: R('layoutParams.totemLiteral'),
+      source: 'panels/layout/TotemButton.jsx',
+    },
+  ),
+  ctl(
+    'build.totem-sense',
+    'build',
+    'LITERAL made of',
+    'dialog',
+    'What makes the TOTEM shape: SHAPE (more marks where it is), HOLE (fewer) or OUTLINE (a line of them round it).',
+    {
+      channel: lp('totemSense'),
+      options: TOTEM_SENSES,
+      reads: R('layoutParams.totemSense'),
+      source: 'panels/layout/TotemButton.jsx',
     },
   ),
   ctl(

@@ -2,7 +2,7 @@
 // law reaches the kernel. STAMP_KEYS are the keys whose absence means "as it always was".
 import assert from 'node:assert/strict';
 import { useStore } from './store.js';
-import { DEFAULT_LAYOUT_PARAMS, LAYOUT_LAW, PARAM_SPEC, STAMP_KEYS } from '../data/layout-modes.js';
+import { DEFAULT_LAYOUT_PARAMS, LAYOUT_LAW, PARAM_SPEC, STAMP_KEYS, TOTEM_SENSES } from '../data/layout-modes.js';
 import { PHYLLO_FORMS } from '../engine/phylloDrift.mjs';
 import { mixVoiceState } from '../data/voices.js';
 import { buildPlacements } from '../engine/buildPlacements.js';
@@ -22,7 +22,9 @@ const stampOf = (k) =>
       ? LAYOUT_LAW
       : k === 'phylloForm'
         ? PHYLLO_FORMS.at(-1)
-        : PARAM_SPEC[k].max;
+        : k === 'totemSense'
+          ? TOTEM_SENSES.at(-1)
+          : PARAM_SPEC[k].max;
 const stamps = Object.fromEntries(STAMP_KEYS.map((k) => [k, stampOf(k)]));
 const held = (p) => STAMP_KEYS.filter((k) => p[k] !== undefined);
 const stand = () => useStore.setState({ layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'eden', ...stamps } });

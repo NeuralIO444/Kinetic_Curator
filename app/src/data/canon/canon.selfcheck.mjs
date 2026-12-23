@@ -162,11 +162,12 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   // #2150 re-pin: the deck hash moved on the type-exclusivity ruling — verified per-voice:
   // 17 of 72 voices differ (the 4 layout tiles lost only their glyph ids; 13 family
   // wardrobes re-drew over the glyph-narrowed pool) and no voice wears a glyph now.
-  assert.equal(sha(VOICE_DECK.slice(0, 72)), '556e0e2b3e55fe04', 'the 72 deck voices before #2107 are byte-identical');
-  assert.equal(sha(VOICE_DECK), '598906ab25e64b27', '#2107: + 19 family voices appended');
+  // #3022 re-pin: the eden voice became totem and Lichen moved to dla, the other 89 unchanged (verified per-voice).
+  assert.equal(sha(VOICE_DECK.slice(0, 72)), 'df4a8afe867df319', 'the 72 deck voices before #2107 are byte-identical');
+  assert.equal(sha(VOICE_DECK), '3af2653b0ded7a3c', '#2107: + 19 family voices appended');
   assert.equal(
     sha(CHAPTERS.map((c) => [c.id, chapterDeck(c)])),
-    '412e55bec8ce6cb3', // + 6 HYPE Looks (bauhaus gains one, now all six): removing them reproduces '5cd0c0f7f220535f' exactly · #2107 re-pin: the Now deck gains the 12 looks and 19 voices; no other chapter moves · #2150 re-pin: chapter decks differ by exactly the glyph membership (swiss −36, grunge −3, now −47) · #2252 re-pin: the Now deck gains SLIT SCAN only — verified per-chapter in chapters.selfcheck (only `now` moves, 82→83 looks; voices/assets unchanged everywhere) · #2771 re-pin: NEO BRUTALISM joins its own chapter and Now — verified per-chapter in chapters.selfcheck (only `bauhaus` 4→5 and `now` 83→84 looks move; voices/assets unchanged everywhere)
+    'db7676fc91fb816e', // #3022 re-pin: Now's voices name totem where they named eden, no other chapter moves · + 6 HYPE Looks (bauhaus gains one, now all six): removing them reproduces '5cd0c0f7f220535f' exactly · #2107 re-pin: the Now deck gains the 12 looks and 19 voices; no other chapter moves · #2150 re-pin: chapter decks differ by exactly the glyph membership (swiss −36, grunge −3, now −47) · #2252 re-pin: the Now deck gains SLIT SCAN only — verified per-chapter in chapters.selfcheck (only `now` moves, 82→83 looks; voices/assets unchanged everywhere) · #2771 re-pin: NEO BRUTALISM joins its own chapter and Now — verified per-chapter in chapters.selfcheck (only `bauhaus` 4→5 and `now` 83→84 looks move; voices/assets unchanged everywhere)
     'every chapter deck is byte-identical',
   );
   assert.equal(sha(STYLES), '4f28f882a61c232f');
