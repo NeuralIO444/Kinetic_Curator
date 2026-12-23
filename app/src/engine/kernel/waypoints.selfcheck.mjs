@@ -1,6 +1,6 @@
 // node src/engine/kernel/waypoints.selfcheck.mjs — marks that travel through a list of points (#2980).
 import assert from 'node:assert/strict';
-import { dealStops, sanitizeStops, throughStops, tourProgress, STOPS_MAX } from './waypoints.mjs';
+import { dealStops, glideSeed, onStage, sanitizeStops, throughStops, tourProgress, STOPS_MAX } from './waypoints.mjs';
 import { blendItems, planMorph } from './itemMorph.mjs';
 
 let n = 0;
@@ -92,6 +92,19 @@ ok('marks without a partner: new ones open up near the end, leaving ones go at t
   assert.equal(shown(tour(few, to, 0.999)), N);
   assert.equal(shown(tour(from, to.slice(0, 10), 0.6)), 10, 'the leavers are gone');
   assert.equal(shown(tour(from, to.slice(0, 10), 0.001)), N);
+});
+ok('a tour that is interrupted: marks not on stage yet do not flash up, and each change has its own route', () => {
+  const few = from.slice(0, 10);
+  const plan = planMorph(few, to, 3);
+  const shown = blendItems(few, to, 0.4, plan, 2, { stops: dealStops(2, 3, W, H), w: W, h: H, raw: 0.4 });
+  assert.equal(onStage(shown).length, 10);
+  const next = from.map((p, i) => ({ ...p, key: `n${i}`, y: 900 }));
+  const first = blendItems(onStage(shown), next, 0.002, planMorph(onStage(shown), next, 4), 2);
+  assert.equal(first.filter((p) => p.alpha > 5 && p.scale > 0.05).length, 10, 'nobody jumps in');
+  const routes = Array.from({ length: 12 }, (_, i) =>
+    JSON.stringify(dealStops(2, glideSeed(7, `s${i}`, `s${i + 1}`), W, H)),
+  );
+  assert.ok(new Set(routes).size >= 4, 'one change after another goes another way');
 });
 ok('a mirror image stays one all the way', () => {
   const stops = dealStops(2, 3, W, H, true);

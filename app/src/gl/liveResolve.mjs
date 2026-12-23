@@ -89,7 +89,7 @@ import { coalescenceFields } from '../engine/dishCoalesce.mjs'; // #1411: the la
 import { publishDishDensity, EMPTY_DISH_DENSITY } from '../engine/dishDensity.mjs'; // #1412: the shared grid's density field, published per frame
 import { tickDishTrails, clearDishTrails } from '../engine/dishTrails.mjs'; // #1415: the trail substrate's tick + seed-change wipe (the law lives in the module)
 import { dishPigmentShed } from './sceneContract.js'; // #1412: the tier-2 shed predicate (the governor's rule, one home)
-import { dealStops, STOP_TIME } from '../engine/kernel/waypoints.mjs'; // #2980
+import { dealStops, glideSeed, onStage, STOP_TIME } from '../engine/kernel/waypoints.mjs'; // #2980
 import { blendItems, planMorph, planMorphByKey, matchItems } from '../engine/kernel/itemMorph.mjs';
 import { MARK_MOTION_LAW } from './markSeed.mjs';
 import { calmKeeps, calmPattern } from './stageBreath.mjs';
@@ -2565,15 +2565,16 @@ export function createLiveResolver({
         // v1 adds an absolute floor: a mashed transition never plays shorter than squeezeFloorBeats (one beat).
         const inFlight = morphState.get(e.id);
         const squeeze = inFlight ? Math.max(law.squeeze.floor, (inFlight.squeeze || 1) * law.squeeze.factor) : 1;
+        const leaving = inFlight?.via ? onStage(prevShown.items) : prevShown.items; // #2980
         morphState.set(e.id, {
-          fromItems: prevShown.items,
+          fromItems: leaving,
           startMs: nowMs,
           dur: lawSqueezedSeconds(law, mixSeconds * (1 + STOP_TIME * stopCount), squeeze, input.beatMs),
           squeeze,
           // #564 — the director's stagger is seeded off the layer seed, so a
           // given seed always replays the same wave across the canvas.
           plan: planMorph(
-            prevShown.items,
+            leaving,
             e.items,
             e.morphSeed,
             input.stateWave === true ? { law, from: prevShown.sig, to: e.morphSig } : null,
@@ -2583,7 +2584,7 @@ export function createLiveResolver({
                 via: {
                   stops: dealStops(
                     stopCount,
-                    e.morphSeed,
+                    glideSeed(e.morphSeed, prevShown.sig, e.morphSig),
                     W,
                     H,
                     (e.items || []).some((it) => it._mirrored),
