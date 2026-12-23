@@ -433,6 +433,7 @@ void main() {
   vec2 gdx = dFdx(v_uv);
   vec2 gdy = dFdy(v_uv);
   vec2 suv = v_uv;
+  float growKeep = 1.0; // GROW: what is drawn of this fragment
   float dkeep = 1.0; // what TEAR and MELT leave of this fragment
   vec4 t;   // premultiplied
   if (v_dist.y + v_dist.z > 0.0) {
@@ -486,6 +487,7 @@ void main() {
     float gebb = v_engP.z * (0.5 - 0.5 * cos(6.28318530718 * (u_growTurn + v_engC.z + gm.x)));
     gkeep *= smoothstep(gebb - 1.0, gebb, gm.y);
     t = textureGrad(u_atlas, suv, gdx, gdy) * gkeep;
+    growKeep = gkeep;
   }
   // Open Hand. Amount 0 never enters. The seed picks the ink: stroke, hollow, double, crop.
   if (u_hands.y > 0.0) {
@@ -510,7 +512,7 @@ void main() {
       float dang = dstr * 6.28318530718;
       vec2 ddir = vec2(cos(dang), sin(dang));
       vec2 uv2 = clamp(v_cell.xy + (local + ddir * u_hands.y * 0.015) * span, v_cell.xy, v_cell.zw);
-      vec4 t2 = texture(u_atlas, uv2);
+      vec4 t2 = texture(u_atlas, uv2) * growKeep;
       t = mix(t, t2, u_hands.y * 0.35);
     } else {
       // crop: seeded window holds part of the mark back. Edge sits at

@@ -14,6 +14,7 @@ import {
   GROW_ROWS,
   WAVE_BEATS,
   createGrowHits,
+  HIT_BEATS,
   growCell,
   growFrame,
   grownAt,
@@ -132,6 +133,18 @@ ok('nothing jumps: a frame at 60 a second and 180 BPM never moves the pen by mor
         most = Math.max(most, Math.abs(grownAt(b + step, s, a, 70) - grownAt(b, s, a, 70)));
   assert.ok(most < 0.16, `${most}`);
 });
+ok('both dials at zero hand the marks back as they were', () => {
+  assert.equal(growFrame({ kinemeTime: 40, grow: 0, wave: 0 }), null);
+  assert.ok(growFrame({ kinemeTime: 40, grow: 0, wave: 1 }) && growFrame({ kinemeTime: 40, grow: 1, wave: 0 }));
+});
+ok('a take entered in the middle of a big moment draws it as it played', () => {
+  const since = 1.5; // recorded with the frame, so no history is needed
+  for (const s of seeds) assert.equal(grownAt(41.5, s, 1, 41.5 - since), grownAt(41.5, s, 1, 40));
+  assert.ok(
+    seeds.every((s) => grownAt(40 + HIT_BEATS, s, 1, 40) === 1),
+    'over when it is no longer recorded',
+  );
+});
 ok('the dial at zero never draws or pulls back, and half goes half way', () => {
   for (const s of seeds) for (let b = 30; b < 45; b += 0.5) assert.equal(grownAt(b, s, 0, 40), 1);
   const low = Math.min(...Array.from({ length: 80 }, (_, i) => grownAt(40 + i * 0.05, 0.4, 0.5, 40)));
@@ -153,7 +166,8 @@ ok('a loop closes, with no redraw inside it; a still is whole', () => {
   assert.equal(loop(0).turn, loop(1).turn);
   assert.notEqual(loop(0.4).turn, loop(0).turn);
   assert.equal(loop(0.5).beats, undefined);
-  assert.equal(growFrame({ kinemeTime: 40, whole: true }).beats, undefined);
+  const still = growFrame({ kinemeTime: 40, whole: true });
+  assert.equal(still.beats, undefined);
   const turn = (b) => growFrame({ kinemeTime: b * MOTION_SEC_PER_BEAT }).turn;
   assert.equal(turn(3), turn(3 + WAVE_BEATS));
 });
@@ -249,6 +263,13 @@ ok('its built-in piece motions step aside, the ones the artist set stay', () => 
   assert.ok(doc({ selfDraw: true, regionKinemes: { line_hatch_01: { [id]: 'bob' } } }));
 });
 
+ok('a still is not caught mid-breath, a loop breathes', () => {
+  const words = (f) => growWords(inst('line_squiggle_01'), 0.4, f, growCell('line_squiggle_01'));
+  const still = words(growFrame({ kinemeTime: 40, whole: true }));
+  assert.deepEqual([still[13], still[14]], [1, 0]);
+  assert.ok(words(growFrame({ kinemeTime: 40, loop: { p: 0.3, sec: 4 } }))[14] > 0);
+});
+
 // ── the wiring ──────────────────────────────────────────────────────────────────────────────────────────────────────
 ok('the live law has it, the dials rest at 1 and have no default, and the loop and the resolver read them', () => {
   assert.ok(LIVE_MARK_LAW >= GROW_LAW);
@@ -260,6 +281,8 @@ ok('the live law has it, the dials rest at 1 and have no default, and the loop a
   assert.ok(loop.includes('(s.markLaw ?? LIVE_MARK_LAW) >= GROW_LAW && !stillRun'));
   assert.ok(loop.includes('if (growNow) contract.grow = growNow;'));
   assert.ok(src('./liveResolve.mjs').includes('growsIn(input)'));
+  assert.ok(loop.includes('whole: chosen && !clockRec.loop && takeFrame() === null'), 'a RENDER MOVIE loop breathes');
+  assert.ok(loop.includes('{ growSince }') && src('./playback.mjs').includes('out.growSince = rec.growSince;'));
   assert.ok(markSeed(inst('bio02')) > 0 && isGrowMark('bio02') && !isGrowMark('toString'));
   assert.equal(GROW_FAR, 100);
 });

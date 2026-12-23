@@ -18,5 +18,8 @@ unused by line marks, carries the numbers) and the branch is compiled out of dra
 
 Evidence: `gl/growLaw.selfcheck.mjs` (19 checks), `gl/quadLean.selfcheck.mjs` (two new pixel comparisons), the running app.
 
-**Choice for Matt.** Worlds used to step squiggle 1 through hand-drawn frames ("boil"). Its first frame is half as long as the
-others, so it jumped in length. With GROW it waves smoothly in every world; at GROW 0 and WAVE 0 the frames play as before.
+**Choice for Matt.** Squiggles 1 and 2 used to step through hand-drawn frames, squiggle 1 on the world's own choppy clock. Their
+first frame is about half as long as the others, so they jumped in length. Now they keep that first, shorter drawing and wave
+smoothly in every world. With GROW and WAVE both at 0 the old frames play as before.
+
+A big moment is recorded with the take as beats since it began (`growSince`), so a take entered in the middle draws the same.

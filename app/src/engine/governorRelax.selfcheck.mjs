@@ -495,8 +495,8 @@ ok(
     assert.ok(/const frozenOf = \(st\) => !!st\.slowRender && !relaxOn;/.test(src));
     assert.strictEqual(
       (src.match(/frozenOf\(/g) || []).length,
-      8,
-      'the eight freeze readers (the seventh holds the CULTURE dish, Beat clock BC6 #2818; the eighth stops GROW and WAVE)',
+      7,
+      'the seven freeze readers (the seventh holds the CULTURE dish, Beat clock BC6 #2818)',
     );
     // the store's slowRender is read raw in exactly the places that feed or define the relax
     const raw = src.split('\n').filter((l) => /\.slowRender\b/.test(l) && !/^\s*\/\//.test(l));

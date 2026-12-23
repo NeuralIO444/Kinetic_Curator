@@ -17,6 +17,8 @@ export const WAVE_BEATS = 8;
 const HIT_ON = 0.5;
 const HIT_OFF = 0.25;
 const HIT_GAP = 16;
+/** The redraw of a big moment, ripple and all, is over after this many beats. */
+export const HIT_BEATS = 4;
 
 const clamp01 = (v) => (v > 0 ? (v < 1 ? v : 1) : 0);
 const smooth = (u) => u * u * (3 - 2 * u);
@@ -74,14 +76,21 @@ export function createGrowHits() {
 /**
  * The frame's GROW block for the contract: { grow, wave, beats, turn, hit }. `loop` is a loop
  * capture's round (gl/frameClock.mjs loopedRecord): nothing redraws, and the wave closes with it. `whole` draws every mark in
- * full, for a still.
+ * full, for a still. Null with both dials at zero: the marks are drawn, cut up and stepped as they were before.
  */
 export function growFrame({ kinemeTime, grow = 1, wave = 1, hit = null, loop = null, whole = false }) {
+  if (!(grow > 0) && !(wave > 0)) return null;
   const beats = kinemeTime / MOTION_SEC_PER_BEAT;
   const turn = loop
     ? share(loop.p * Math.max(1, Math.round(loop.sec / MOTION_SEC_PER_BEAT / WAVE_BEATS)))
     : share(beats / WAVE_BEATS);
-  return { grow, wave, turn, ...(whole || loop ? {} : { beats, ...(hit !== null ? { hit } : {}) }) };
+  return {
+    grow,
+    wave,
+    turn,
+    ...(whole ? { still: true } : {}),
+    ...(whole || loop ? {} : { beats, ...(hit !== null ? { hit } : {}) }),
+  };
 }
 
 /**
@@ -104,7 +113,7 @@ export function growWords(it, seed, frame, cell, geo) {
     0,
     -1,
     grown,
-    (mark.ebb ?? 0) * Math.min(1.5, frame.grow),
+    frame.still ? 0 : (mark.ebb ?? 0) * Math.min(1.5, frame.grow),
     w?.root ? 1 : 0,
   ];
 }

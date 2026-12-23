@@ -99,7 +99,7 @@ import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
-import { createGrowHits, growFrame, GROW_LAW } from './growLaw.mjs'; // GROW and WAVE
+import { createGrowHits, growFrame, GROW_LAW, HIT_BEATS } from './growLaw.mjs'; // GROW and WAVE
 import { calmKeeps, calmStep, coastStep, clearHitAndCoast, settleHit } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest
 import { bigMoveOn } from '../curator/stageDoorway.mjs';
 import { createLayerEase } from './layerEase.mjs';
@@ -1397,9 +1397,16 @@ export function createLiveLoop(
       takeStarts: isRecordingPerformance() && performanceFrames() === 0, // #2959: a take casts its dish fresh
     });
     if (aside) resolveNextAside();
+    // GROW: beats since the last big moment, while its redraw lasts. Recorded: a take knows it wherever it is entered.
+    const growBeats = clockRec.kinemeTime / MOTION_SEC_PER_BEAT;
+    const growHit = s.markLaw === undefined && !stillRun && !chosen ? growHits.step(calm, growBeats) : null;
+    const liveSince =
+      growHit !== null && growBeats - growHit < HIT_BEATS ? Math.max(0, growBeats - growHit) : undefined;
+    const growSince = s.markLaw === undefined ? liveSince : s.growSince;
     let resolved = resolver.resolveLayers({
       sleight: 1, // #2868: the play timeline may re-time this take's glides (an older take lacks it and plays as recorded)
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
+      ...(growSince !== undefined ? { growSince } : {}),
       ...(calm > 0 ? { calm } : {}), // how far a big moment calms the layers not in hand; recorded
       ...(coast !== 1 ? { coast } : {}), // recorded, so a take slows where the stage did; absent = full speed
       ...(lookDeal.ids() ? { lookDeal: lookDeal.ids() } : {}), // a layer's number goes up when a Look is dealt to it
@@ -1758,15 +1765,14 @@ export function createLiveLoop(
     const kinemeNow = clockRec.kinemeTime; // Beat clock BC1 (#2813): the frame clock's (v0: the anchored kinemeRate clock)
     // GROW and WAVE: line marks draw themselves on the big moments and carry a slow wave. A still shows every mark whole.
     let growNow = null;
-    if ((s.markLaw ?? LIVE_MARK_LAW) >= GROW_LAW && !stillRun && !lastResolvedInput()?.reducedMotion && !frozenOf(s)) {
-      const whole = chosen && takeFrame() === null;
+    if ((s.markLaw ?? LIVE_MARK_LAW) >= GROW_LAW && !stillRun && !lastResolvedInput()?.reducedMotion) {
       growNow = growFrame({
         kinemeTime: kinemeNow,
         grow: markGrow,
         wave: markWave,
-        hit: whole || clockRec.loop ? null : growHits.step(calm, kinemeNow / MOTION_SEC_PER_BEAT),
+        hit: growSince === undefined ? null : growBeats - growSince,
         loop: clockRec.loop,
-        whole,
+        whole: chosen && !clockRec.loop && takeFrame() === null,
       });
     }
     const contract = buildSceneContract({
