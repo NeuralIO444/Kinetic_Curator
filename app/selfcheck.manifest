@@ -1090,5 +1090,6 @@ node src/engine/wideRoam.selfcheck.mjs
 node src/gl/stillTransitions.selfcheck.mjs
 node src/engine/phylloDrift.selfcheck.mjs
 node src/gl/bevelField.selfcheck.mjs
+node src/gl/wideColor.selfcheck.mjs
 node src/curator/stageMeasures.selfcheck.mjs
 node src/gl/sunField.selfcheck.mjs
