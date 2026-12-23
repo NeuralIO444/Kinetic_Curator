@@ -70,7 +70,7 @@ const LAYOUT = {
   poisson: T('Poisson-disc sampling', 'Robert Bridson, 2007'),
   gaussian: T('Gaussian (normal) distribution', 'Carl Friedrich Gauss, 1809'),
   circlepack: T('Circle packing', 'Apollonian gasket, after Apollonius of Perga'),
-  fill: T('Points inside a shape', 'HShapeLayout, HYPE framework (Joshua Davis)'),
+  fill: T('Points inside a shape', 'HShapeLayout, HYPE framework'),
   colonize: T('Space colonization', 'Runions, Lane and Prusinkiewicz, 2007'),
   'voronoi-cells': T('Voronoi cells', 'Georgy Voronoi, 1908'),
   streamline: T('Evenly-spaced streamlines', 'Jobard and Lefer, 1997'),
