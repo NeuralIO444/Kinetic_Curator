@@ -287,13 +287,7 @@ export function LayoutSliders({ layoutParams, lockedParams }) {
       />
 
       {/* #2980: the shape the FILL layout fills. Gated like DIVERGENCE. */}
-      <FillShapeButton
-        mode={mode}
-        value={layoutParams.fillShape}
-        locked={lockedParams.fillShape}
-        onToggleLock={() => lock('fillShape')}
-        onPick={(id) => set('fillShape', id)}
-      />
+      <FillShapeButton mode={mode} value={layoutParams.fillShape} locked={lockedParams.fillShape} />
 
       {/* #2930: GAUS spread, from tight knots to a wide nebula. Gated like DIVERGENCE. */}
       <ValueButton

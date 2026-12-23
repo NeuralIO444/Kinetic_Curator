@@ -3467,12 +3467,9 @@ details.ds-dev > summary:hover {
 }
 /* #2980 — the SHAPE picker draws each mark in the cell's own ink */
 .fill-shape-thumb {
-  --ink: currentColor;
-  --accent: currentColor;
   display: block;
   width: 28px;
   height: 28px;
-  overflow: hidden;
 }
 .te-pips {
   display: flex;

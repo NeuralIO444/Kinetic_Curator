@@ -319,6 +319,10 @@ function spectrumColor(swatches, [a, b, t]) {
 /**
  * Build fully attributed items for the canvas (or offline render).
  */
+/** A scale range (or a linked { x, y } pair of them) times k. */
+const shrink = (r, k) =>
+  Array.isArray(r) ? r.map((v) => v * k) : r?.x ? { x: shrink(r.x, k), y: shrink(r.y ?? r.x, k) } : r;
+
 export function buildPlacements({
   // WEAVE DO1 (#2895) — the draw law (engine/drawBands.mjs). 0 / absent = today's order, byte-identical; 1 = the bands
   // FLOOR → MARKS → TYPE → HEROES → LEAD: mirror copies right after their originals, the small-first and glass sorts
@@ -577,7 +581,7 @@ export function buildPlacements({
   // #2980 — FILL draws its marks small enough for the gaps, whatever moves the scale above it
   const fit =
     layoutParams.mode === 'fill' ? fillScale({ ...geoParams, w: canvasW, h: canvasH }, [xBase[0], xBase[1]]) : 1;
-  const drawn = fit < 1 ? { x: xRange.map((v) => v * fit), y: yRange.map((v) => v * fit) } : scale;
+  const drawn = fit < 1 ? { x: shrink(xRange, fit), y: shrink(yRange, fit) } : scale;
   applyAttributes(soa, { scale: drawn, rotate: layoutParams.rotate, alpha, heroes: heroesLast ? null : heroInfo });
   if (heroesLast) applyHeroes(applyPoles(soa, poles), heroInfo);
   // Spine E: float count fades the spawning/dying point's alpha

@@ -151,14 +151,15 @@ for (const key of MARKOV_KEYS) {
       'abacus',
       'lsystem',
       'voronoi',
-      'ca',
+      'voronoi',
       'random',
       'noise',
       'layers',
       'grid',
-      'abacus',
-      'fibonacci',
+      'poisson',
+      'truchet',
     ],
+    // Re-pinned 2026-12-23 for #2980, the same way: + fill (loose family), and nothing else in the domain moved.
     // Re-pinned 2026-10-30 for #1794: the mode domain grew by one value
     // (streamline, growth family), so every row's far/kin splits moved and
     // the cumulative-distribution walk legitimately diverges from step 3.

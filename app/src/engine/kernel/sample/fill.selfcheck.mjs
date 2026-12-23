@@ -2,7 +2,7 @@
 // The FILL layout (#2980): marks fill the outline of a shape, the player's own marks first.
 import assert from 'node:assert/strict';
 import { fill, fillPlan, fillScale, insideShape, EDGE_EVERY, FILL_SPAN } from './fill.js';
-import { fillChoices, outlineOf, pickFillOutline } from '../../fillShape.mjs';
+import { fillChoices, outlineOf, outlinePaths, pickFillOutline } from '../../fillShape.mjs';
 import { svgOutlines } from '../../rebuildDecompose.js';
 import { buildPlacements } from '../../buildPlacements.js';
 import { castForLayer } from '../../castLive.js';
@@ -49,6 +49,14 @@ ok('outlines: paths with holes, circles, polygons and groups are read; a line ha
     outlineOf({ id: 'r', svg: '<circle cx="50" cy="50" r="40" fill="none" stroke="var(--ink)"/>' }),
     'a ring is filled',
   );
+  const orbit = outlineOf({
+    id: 'o',
+    svg: '<circle cx="50" cy="50" r="40" fill="none" stroke="var(--ink)"/><circle cx="50" cy="50" r="6" fill="var(--ink)"/>',
+  });
+  assert.ok(Math.abs(orbit.w - 80) < 0.5, 'a ring round a dot fills the ring');
+  assert.equal(outlinePaths(o).length, 1);
+  assert.match(outlinePaths(o)[0].d, /^M38\.0 5\.0L.*Z.*Z$/);
+  assert.deepEqual(outlinePaths(null), []);
   for (const junk of [null, {}, { svg: '' }, { svg: '<path d="M"/>' }, { svg: '<circle r="1e999"/>' }])
     assert.equal(outlineOf(junk), null);
   assert.deepEqual(svgOutlines(undefined), []);

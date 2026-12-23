@@ -15,7 +15,14 @@ const ok = (m) => {
   checks++;
   console.log(`  ok ${m}`);
 };
-const stampOf = (k) => (k === 'layoutLaw' ? LAYOUT_LAW : k === 'phylloForm' ? PHYLLO_FORMS.at(-1) : PARAM_SPEC[k].max);
+const stampOf = (k) =>
+  k === 'fillShape'
+    ? 'user:mark'
+    : k === 'layoutLaw'
+      ? LAYOUT_LAW
+      : k === 'phylloForm'
+        ? PHYLLO_FORMS.at(-1)
+        : PARAM_SPEC[k].max;
 const stamps = Object.fromEntries(STAMP_KEYS.map((k) => [k, stampOf(k)]));
 const held = (p) => STAMP_KEYS.filter((k) => p[k] !== undefined);
 const stand = () => useStore.setState({ layoutParams: { ...DEFAULT_LAYOUT_PARAMS, mode: 'eden', ...stamps } });

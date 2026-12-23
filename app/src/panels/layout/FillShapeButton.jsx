@@ -3,7 +3,8 @@
 // the newest uploaded mark, or one the seed deals when nothing has been uploaded.
 import { ASSETS } from '../../data/assets/index.js';
 import { mergePool } from '../../assets/overlay.js';
-import { fillChoices } from '../../engine/fillShape.mjs';
+import { fillChoices, outlineOf, outlinePaths } from '../../engine/fillShape.mjs';
+import { emit, Events } from '../../composition/eventBus.js';
 import { useStore } from '../../state/store.js';
 import { ValueButton } from '../build/te/ValueButton.jsx';
 import { TeaMatrix } from '../build/te/TeaMatrix.jsx';
@@ -13,7 +14,18 @@ const SHOWN = 23;
 const AUTO = 'auto';
 const nameOf = (id) => id.replace(/^user:/, '').replace(/[_:.]+/g, ' ');
 
-function Picker({ value, onPick }) {
+/** The very outline that is filled, in the cell's own ink. */
+function Silhouette({ outline }) {
+  return (
+    <svg className="fill-shape-thumb" viewBox={`${outline.x} ${outline.y} ${outline.w} ${outline.h}`}>
+      {outlinePaths(outline).map((p, i) => (
+        <path key={i} d={p.d} fillRule={p.rule} fill="currentColor" />
+      ))}
+    </svg>
+  );
+}
+
+function Picker({ value }) {
   const customAssets = useStore((s) => s.customAssets);
   const enabled = useStore((s) => s.enabledAssets);
   const pool = mergePool(ASSETS, customAssets || []).filter((a) => enabled?.[a.id]);
@@ -26,7 +38,7 @@ function Picker({ value, onPick }) {
       id: a.id,
       label: nameOf(a.id),
       title: nameOf(a.id),
-      glyph: <svg className="fill-shape-thumb" viewBox="0 0 100 100" dangerouslySetInnerHTML={{ __html: a.svg }} />,
+      glyph: <Silhouette outline={outlineOf(a)} />,
     })),
   ];
   return (
@@ -36,23 +48,23 @@ function Picker({ value, onPick }) {
         columns={4}
         options={options}
         value={value ?? AUTO}
-        onChange={(id) => onPick(id === AUTO ? undefined : id)}
+        onChange={(id) => emit(Events.LAYOUT_PARAM, { key: 'fillShape', value: id === AUTO ? undefined : id })}
       />
       <div className="te-editor-hint">Your uploaded marks come first, then the marks you have switched on</div>
     </div>
   );
 }
 
-export function FillShapeButton({ mode, value, locked, onToggleLock, onPick }) {
+export function FillShapeButton({ mode, value, locked }) {
   return (
     <ValueButton
       label="SHAPE"
       display={value ? nameOf(value) : 'newest'}
       locked={locked}
-      onToggleLock={onToggleLock}
+      onToggleLock={() => emit(Events.LAYOUT_LOCK, { key: 'fillShape' })}
       disabled={mode !== 'fill'}
       disabledReason="Fill a shape mode only"
-      onOpen={() => <Picker value={value} onPick={onPick} />}
+      onOpen={() => <Picker value={value} />}
     />
   );
 }

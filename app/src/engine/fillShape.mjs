@@ -32,7 +32,9 @@ export function outlineOf(asset) {
   if (cache.has(svg)) return cache.get(svg);
   const all = svgOutlines(svg);
   const filled = all.filter((p) => p.filled);
-  const parts = filled.length ? filled : all; // a line drawing of a closed shape is filled inside its line
+  // a line drawing of a closed shape is filled inside its line, and so is a ring round smaller dots (an orbit)
+  const sizeOf = (list) => list.reduce((s, p) => Math.max(s, ...p.rings.map((r) => Math.abs(ringArea(r)))), 0);
+  const parts = filled.length && sizeOf(filled) >= sizeOf(all) ? filled : all;
   let out = null;
   const pts = parts.flatMap((p) => p.rings.flat());
   if (pts.length) {
@@ -42,14 +44,20 @@ export function outlineOf(asset) {
     const y = ys.reduce((a, b) => Math.min(a, b));
     const w = xs.reduce((a, b) => Math.max(a, b)) - x;
     const h = ys.reduce((a, b) => Math.max(a, b)) - y;
-    const biggest = Math.max(...parts.map((p) => Math.max(...p.rings.map((r) => Math.abs(ringArea(r))))));
-    if (Math.min(w, h) >= MIN_SPAN && biggest >= FILL_MIN_SHARE * w * h)
+    if (Math.min(w, h) >= MIN_SPAN && sizeOf(parts) >= FILL_MIN_SHARE * w * h)
       out = Object.freeze({ key: `${asset.id}:${hashStr(svg)}`, x, y, w, h, parts });
   }
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
   cache.set(svg, out);
   return out;
 }
+
+/** The outline as SVG path data, one entry per part, for a picture of it (the SHAPE picker). */
+export const outlinePaths = (o) =>
+  (o?.parts || []).map((p) => ({
+    d: p.rings.map((r) => `M${r.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`).join(''),
+    rule: p.evenOdd ? 'evenodd' : 'nonzero',
+  }));
 
 /** A mark the player brought in themselves (not one the WET LAB made). */
 export const isUploaded = (a) => typeof a?.id === 'string' && a.id.startsWith('user:') && a.source !== 'wetlab';
