@@ -5,6 +5,8 @@ import { emit, Events } from '../../composition/eventBus.js';
 import { lastMover } from '../../curator/lastMove.mjs';
 import { getCutView, subscribeCut } from '../../curator/loisCutLive.js';
 import { getSceneView, subscribeScene } from '../../curator/sceneMovesLive.js';
+import { getSpecialtyView, subscribeSpecialty } from '../../curator/specialtyLive.js';
+import { hornLabel } from '../../curator/hornFaces.js';
 import { getTrioView, subscribeTrio } from '../../curator/trioLive.js';
 
 /** The newest of the personas' last moves: the one the undo takes back. */
@@ -13,6 +15,10 @@ function newest() {
   if (lastMover() === 'scene') {
     const move = getSceneView();
     return move && { ...move, who: move.who === 'lois' ? 'cover' : 'overlap' };
+  }
+  if (lastMover() === 'specialist') {
+    const move = getSpecialtyView();
+    return move && { ...move, who: hornLabel(move.who) }; // the callsign, never the name
   }
   const last = getTrioView()?.last ?? null;
   return last && { who: 'overlap', ...last };
@@ -25,7 +31,7 @@ export function LastMove() {
       const next = newest();
       setLast((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
     };
-    const stops = [subscribeTrio(look), subscribeCut(look), subscribeScene(look)];
+    const stops = [subscribeTrio(look), subscribeCut(look), subscribeScene(look), subscribeSpecialty(look)];
     return () => {
       for (const stop of stops) stop();
     };
