@@ -121,6 +121,7 @@ import { bakeLiveAtlas, comboKey } from './liveAtlas.mjs';
 import { buildSceneContract } from './sceneContract.js';
 import { regionBudgetForDevice } from '../data/quality.js'; // #1433: the device-class region budget ceiling
 import { applyParallax } from './parallax.mjs';
+import { hushRoutes } from './soundHush.mjs';
 import { CLEAR_FOLLOW, createStageClearing } from './stageClearing.mjs'; // persona plan step 6: LOIS's cut
 import { resolvePalette } from '../data/palettes.js';
 import { resolveLiveRenderState } from '../data/voices.js';
@@ -277,6 +278,7 @@ export function createLiveLoop(
   let lastModRms = 0;
   const bandFeed = createBandFeed(); // #790 PR3
   let loopLifeT = 0;
+  const lastHush = {}; // the hushed table in use (gl/soundHush.mjs)
   let breathScaleSmoothed = 1;
   let breathRotSmoothed = 0;
   // Spine E: loop-clock slider springs (exp damp)
@@ -887,6 +889,13 @@ export function createLiveLoop(
     if (riding) stageClear = dialWeight.step('stageClear', clearNow, dtSec, CLEAR_FOLLOW, -1);
     else if (s.markLaw === undefined) stageClear = dialWeight.still('stageClear', clearNow, -1);
     else if (s.running !== false) dialWeight.hold('stageClear', clearNow);
+    // Step 7: his hush on the sound, followed the same way.
+    const hushNow = Number(s.soundHush) || 0;
+    let soundHush = hushNow;
+    if (riding) soundHush = dialWeight.step('soundHush', hushNow, dtSec, CLEAR_FOLLOW, -1);
+    else if (s.markLaw === undefined) soundHush = dialWeight.still('soundHush', hushNow, -1);
+    else if (s.running !== false) dialWeight.hold('soundHush', hushNow);
+    if (s.batchPaused) soundHush = 0;
     if (s.batchPaused) stageClear = 0; // a batch edition is the scene as it was rolled, never LOIS's phrase
     const stageKept = s.stageKept ?? clearStage.held(); // a played take's own
 
@@ -935,7 +944,7 @@ export function createLiveLoop(
     // #790: the scene's route table (null = default) and, only if a route reads one, the 7 meter bands.
     // #1477 — a fresh project has no routes ([]). Her set (#1475) would then drive nothing, so while it plays and the
     // artist has no routes of their own it uses the default routing; real audio never does (AUTO builds the table).
-    const effRoutes = effectiveRoutes(s.audioRoutes, !!synth);
+    const effRoutes = hushRoutes(effectiveRoutes(s.audioRoutes, !!synth), soundHush, s.soundLead, lastHush);
     const shapedBands = bandFeed.read({
       routes: effRoutes,
       enabled: audioOn,
@@ -1363,6 +1372,7 @@ export function createLiveLoop(
       ...culture, // Beat clock BC6 (#2818): the dish's frame stamp; gate off or an older law adds no key
       ...(worldNow ? { world: worldNow } : {}),
       ...(stageClear !== 0 ? { stageClear } : {}), // LOIS's cut, as it was drawn: recorded, so a take replays it; the resolver ignores it
+      ...(soundHush > 0 && s.soundLead ? { soundHush, soundLead: s.soundLead } : {}), // step 7: recorded too, the resolver ignores it
       ...(stageKept.length ? { stageKept } : {}), // and the marks that stay, so a take joined halfway keeps the same ones
       ...(dishLifeStamp ? { dishLife: dishLifeStamp, ...(dishCultureCells ? { dishCultureCells } : {}) } : {}),
       ...(dishFieldStamp
