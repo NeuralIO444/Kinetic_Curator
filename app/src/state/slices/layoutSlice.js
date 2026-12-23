@@ -4,6 +4,7 @@ import { hybridAxes } from '../../curator/hybrid.mjs'; // #2385 P5: HYBRID's cal
 import { layoutAxes } from '../../curator/doctrineLayout.mjs'; // #2386 P6: a doctrine's layout call (off by default)
 import { doctrineLayoutOn, layoutStanceNow } from '../../curator/doctrineLayoutLive.js';
 import {
+  dropAbsentStamps,
   DEFAULT_LAYOUT_PARAMS,
   validateLayoutParams,
   BLEND_MODES,
@@ -13,6 +14,7 @@ import {
   withLayoutLaw,
   POLES_KEYS,
 } from '../../data/layout-modes.js';
+import { withLiveRig } from '../audioRig.js';
 import { createGrid, stepGrid } from '../../engine/ca-engine.js';
 import {
   pushToUndo,
@@ -1513,6 +1515,21 @@ export const createLayoutSlice = (set) => ({
       for (const k of Object.keys(state.lockedParams))
         if (state.lockedParams[k] && k in state.layoutParams) merged[k] = state.layoutParams[k];
       return openParamsMix(state, merged, { name: 'your Look', skipUndo: true });
+    }),
+
+  /** Persona plan step 7: the picture a persona turns to (seed and stream offsets). Never the artist's undo step (#2095). */
+  wearPicture: ({ seed, seedOffsets }) =>
+    set(Number.isFinite(seed) ? { seed, seedOffsets: normalizeSeedOffsets(seedOffsets) } : {}),
+
+  /** Persona plan step 7: a keep's layout under the colours and marks on stage, by the MIX crossfade. The audio setup and
+   *  every locked dial stay as they are. */
+  wearKeepLayout: (layout) =>
+    set((state) => {
+      if (!layout || typeof layout !== 'object') return {};
+      const merged = { ...dropAbsentStamps(state.layoutParams, layout), ...withLiveRig(layout, state.layoutParams) };
+      for (const k of Object.keys(state.lockedParams))
+        if (state.lockedParams[k] && k in state.layoutParams) merged[k] = state.layoutParams[k];
+      return openParamsMix(state, merged, { name: 'your keep', skipUndo: true });
     }),
 
   /** #517 — a stub chip (a layout mode) rides the same MIX road as a preset. Layout axis only (#555): never touches motion, assets or palette.
