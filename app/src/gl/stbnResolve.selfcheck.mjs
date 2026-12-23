@@ -120,7 +120,8 @@ try {
   ok('FILM selects STBN: the FILM render == the explicit stbn override', eq(filmAuto, filmStbn));
   ok('FILM render != the bayer override (the FILM-on pair)', !eq(filmAuto, filmBayer));
 
-  // FXAA under FILM draws the curve once and smooths that: the same picture as the curve in every tap, to one step of 255
+  // FXAA under FILM draws the curve once and smooths that. On this plain scene it is the picture the curve in every tap
+  // gave, to one step of 255; on a busy one FXAA's threshold falls the other way on a few edge pixels (staging report).
   const off = (a, b) => a.reduce((m, v, i) => Math.max(m, Math.abs(v - b[i])), 0);
   const smooth = await px(filmC, { resolveOpts: { fxaa: 1 } });
   const whole = await px(filmC, { resolveOpts: { fxaa: 1, whole: true } });
