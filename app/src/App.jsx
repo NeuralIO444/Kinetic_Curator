@@ -477,9 +477,14 @@ function AppInner() {
         return p ? { id: p.id, name: p.name } : null;
       },
       setPalette: (id) => {
-        // a layout the artist is fading in lands first: setting a palette would drop it
-        if (useStore.getState().voiceMix) useStore.getState().commitVoiceMix();
-        useStore.getState().setPaletteId(id, { skipUndo: true });
+        const { voiceMix, paletteId, setPaletteId } = useStore.getState();
+        if (!voiceMix) return setPaletteId(id, { skipUndo: true });
+        // the artist is fading a layout in, and setting a palette would drop it: the undo of a recolor follows once it landed
+        const off = useStore.subscribe((s) => {
+          if (s.voiceMix) return;
+          off();
+          if (s.paletteId === paletteId && !s.paletteOverrides) setPaletteId(id, { skipUndo: true });
+        });
       },
       getLook: (landing) => {
         const st = useStore.getState();

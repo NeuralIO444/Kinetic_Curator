@@ -39,7 +39,8 @@ function rig(o = {}) {
   };
   const moves = startSceneMoves({
     getTier: () => st.tier,
-    getColours: () => (st.own ? null : { id: st.id, name: PALETTES.find((p) => p.id === st.id).name }),
+    getColours: (standing) =>
+      st.own || (st.mixing && !standing) ? null : { id: st.id, name: PALETTES.find((p) => p.id === st.id).name },
     setPalette: (id) => {
       st.id = id;
       st.writes++;
@@ -234,8 +235,11 @@ ok(
     const r = rig();
     r.to(PALETTE_LANDS_AT);
     assert.equal(getSceneView().undoable, true);
-    r.st.id = START.id;
+    r.st.mixing = true; // the artist fades a layout in: his palette still stands
     r.to(PALETTE_LANDS_AT + 1);
+    assert.equal(getSceneView().undoable, true);
+    r.st.id = START.id;
+    r.to(PALETTE_LANDS_AT + 2);
     assert.equal(getSceneView().undoable, false);
     r.done();
     useStore.setState({ activeVoiceId: 'v1' });
