@@ -18,6 +18,7 @@
 
 import { layoutShape } from './fillShape.mjs'; // #2980
 import { applyTotem, totemInk } from './totem.mjs'; // #3022
+import { arrangeMarks, arrangeSize, canArrange, hasTurned } from './arrange.mjs'; // #3023
 import { applyLiving } from './living.mjs';
 import { applyFit, canFit, fitHome, holdFit, solveFit } from './interlock.mjs'; // #3023
 import { fillScale } from './kernel/sample/fill.js'; // #2980
@@ -667,6 +668,52 @@ export function buildPlacements({
     cache.colors = colors;
     cache.accents = accents;
     cache.keys = keys;
+    if (!bindHit) cache.arranged = undefined;
+  }
+
+  let turning = null; // each mark's size while ARRANGE changes it
+  // #3023 — ARRANGE: the same marks, dealt again by place. Worked out once for the hand; a frame takes the dial's share. Never
+  // under a cast: the marks were dealt around the heroes.
+  if (layoutParams.arrange > 0 && !castRec && canArrange(layoutParams.mode)) {
+    let arranged = cache?.arranged;
+    if (arranged === undefined) {
+      const byId = new Map(markAssets.map((a) => [a.id, a]));
+      const dealt = assetIds.map((id) => byId.get(id));
+      arranged = arrangeMarks({
+        x: soa.x,
+        y: soa.y,
+        index: soa.index,
+        dealt,
+        n: soa.n,
+        w: canvasW,
+        h: canvasH,
+        seed,
+        seedOffsets,
+      });
+      if (arranged && colorTargets) {
+        // a Look that colours by drawing colours the new drawing
+        arranged.ink = arranged.to.map((asset, k) => {
+          if (!asset) return null;
+          const field = fieldAt(soa.x[k], soa.y[k]);
+          const own = assignColor({ seed, index: soa.index[k], t: soa.t[k], seedOffsets, field }, palette, strategy);
+          return targetColor(colorTargets, asset.id, palette.swatches, own);
+        });
+      }
+      if (cache) cache.arranged = arranged;
+    }
+    if (arranged) {
+      [assetIds, colors, accents] = [assetIds, colors, accents].map((a) => a.slice());
+      const held = kineme?.stillAssets;
+      turning = new Float32Array(soa.n).fill(1);
+      for (let k = 0; k < soa.n; k++) {
+        // a pinned drawing keeps its place, and is dealt to no other
+        if (held?.size && (held.has(assetIds[k]) || held.has(arranged.to[k]?.id))) continue;
+        turning[k] = arrangeSize(arranged, k, layoutParams.arrange);
+        if (!hasTurned(arranged, k, layoutParams.arrange)) continue;
+        assetIds[k] = arranged.to[k].id; // the key stays: it is the same mark, so LIFECYCLE sees no one leave or arrive
+        if (arranged.ink) [colors[k], accents[k]] = [arranged.ink[k].color, arranged.ink[k].accent];
+      }
+    }
   }
 
   let stillMarks = null;
@@ -706,6 +753,12 @@ export function buildPlacements({
     }
     undoFit = applyFit(soa, solved, layoutParams.interlock);
   }
+  // ARRANGE's marks shrink and grow after FIT has met them at their whole size
+  if (turning)
+    for (let k = 0; k < soa.n; k++) {
+      soa.scale[k] *= turning[k];
+      soa.scaleY[k] *= turning[k];
+    }
   if (cache) cache.fitted = undoFit ? layoutParams.interlock : 0; // the resolver's later motion holds back by it too
   // #3022 — TOTEM's sheets drift and its shape shows through. First of all, so everything below meets a mark where it stands.
   // Under a cast the sheets hold, as PHYLLO does: the marks were dealt around the heroes' room.
@@ -989,7 +1042,7 @@ export function buildPlacements({
   // (below sorts the array, see the pool guard for why that must stay
   // unpooled). On a full hit with overlap on, x/y/index/t/zTier/assetId/
   // color/accent/key are all still valid from the geo+bind cache — only
-  // scale/rotation/alpha (stage C) can have moved — so the pooled objects
+  // scale/rotation/alpha (stage C) and ARRANGE's marks can have moved — so the pooled objects
   // from last call are mutated in place instead of reallocated. That does
   // alias last frame's returned items (the old caution below no longer
   // fully holds for this path), but nothing downstream holds a reference
@@ -1005,6 +1058,8 @@ export function buildPlacements({
       const item = mapped[k];
       item.x = soa.x[k];
       item.y = soa.y[k];
+      item.assetId = assetIds[k]; // ARRANGE may have changed it since the last call
+      item.key = keys[k];
       item.scale = soa.scale[k];
       item.scaleY = soa.scaleY[k]; // #1202 — equals scale when X/Y linked
       item.rotation = soa.rotation[k];

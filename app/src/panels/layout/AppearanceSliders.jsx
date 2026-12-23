@@ -94,6 +94,24 @@ export function AppearanceSliders({ layoutParams, lockedParams }) {
           { hint: 'Neighbors come together until their edges meet. The layout keeps its form. Zero is as laid out.' },
         )}
         {btn(
+          'ARRANGE',
+          `${Math.round((layoutParams.arrange ?? 0) * 100)}%`,
+          'arrange',
+          <SliderEditor
+            ariaLabel="Arrange"
+            value={layoutParams.arrange ?? 0}
+            min={0}
+            max={1}
+            step={0.01}
+            format={(v) => `${Math.round(v * 100)}%`}
+            defaultValue={0}
+            onChange={(v) => set('arrange', Math.round(Math.round(v * 3) * 33.4) / 100)}
+          />,
+          {
+            hint: 'The same marks, dealt again by place: one family gives way to another across the stage. Goes in thirds.',
+          },
+        )}
+        {btn(
           'FEEL',
           `${Math.round((layoutParams.feel ?? 1) * 100)}%`,
           'feel',
