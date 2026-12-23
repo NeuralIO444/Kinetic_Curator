@@ -162,6 +162,8 @@ for (const k of KINEMES) {
   registerMotionSource({
     id: kinemeSourceId(k.id),
     family: 'kineme',
+    layer: 'breeze',
+    kind: 'free',
     timeBase: 'kineme',
     costTier: 'motionCore/kineme-adapter',
     anchorNodes: ANCHOR_NODES,
@@ -196,6 +198,8 @@ for (const st of KINEME_STACKS) {
   registerMotionSource({
     id: kinemeSourceId(st.id),
     family: 'kineme',
+    layer: 'breeze',
+    kind: 'free',
     timeBase: 'kineme',
     costTier: 'motionCore/kineme-stack',
     anchorNodes: ANCHOR_NODES,
@@ -271,6 +275,8 @@ for (const p of KINEME_PHRASES) {
   registerMotionSource({
     id: phraseSourceId(p.id),
     family: 'kineme',
+    layer: 'breeze',
+    kind: 'free',
     timeBase: 'bars',
     costTier: 'motionCore/kineme-phrase',
     anchorNodes: ANCHOR_NODES, // a phased mark starts at its offset bar by design: its rest is the phase-0 node at bar 0

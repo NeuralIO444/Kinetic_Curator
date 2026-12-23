@@ -16,6 +16,8 @@
 //                               every read path the registry names (plus the module reads),
 //                               nothing else. Unregistered keys are refused, never dumped —
 //                               the whole store is not a read surface (QA fix, issue 2509).
+//   __KC_UI__.choreo             motion, asked for in words: describe / level / move / calm / read / reset
+//                               (CHOREO, issue 3060: engine/choreo/api.mjs). The personas and dials use the same door.
 //
 // act() answers { ok, id, before, after } — the read paths snapshotted around the call,
 // so a caller can verify the change landed. Errors are reported, never thrown across
@@ -37,6 +39,7 @@ import { captureFavorite } from '../state/slices/davisSlice.js';
 import { nextRoute } from '../data/audioRoutes.js';
 import { getPresetsByGroup } from '../data/presets.js';
 import { treatments } from '../curator/treatmentsLive.mjs';
+import { choreoApi } from '../engine/choreo/api.mjs'; // CHOREO (#3060): motion, asked for in words
 import { AGENT_UI_SCHEMA, UI_CONTROLS, buildManifest, controlById } from './uiRegistry.mjs';
 
 // Module channels: keyed exactly as the registry names them ('<module>#<export>').
@@ -286,6 +289,7 @@ export function installAgentUi() {
     read,
     stage,
     state: stateSnapshot,
+    choreo: choreoApi,
   });
   window.__KC_UI__ = hook;
   return hook;

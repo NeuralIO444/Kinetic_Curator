@@ -29,6 +29,8 @@ registerCostTier('motionCore/test', { tier: 3, notes: 'selfcheck probe' });
 const good = (over = {}) => ({
   id: 'kineme:test-rock',
   family: 'kineme',
+  layer: 'breeze',
+  kind: 'free',
   timeBase: 'kineme',
   costTier: 'motionCore/test',
   // a rock: zero at t = 0, then a swing
@@ -63,6 +65,8 @@ ok('anchor law: a source that is not identity at t = 0 cannot register', () => {
 ok('duplicate id, unknown family, unknown time base, unregistered cost tier, malformed record all fail', () => {
   assert.throws(() => registerMotionSource(good()), /already registered/);
   assert.throws(() => registerMotionSource(good({ id: 'x:fam', family: 'mystery' })), /unknown family/);
+  assert.throws(() => registerMotionSource(good({ id: 'x:layer', layer: undefined })), /unknown layer/);
+  assert.throws(() => registerMotionSource(good({ id: 'x:kind', kind: 'push' })), /unknown kind/);
   assert.throws(() => registerMotionSource(good({ id: 'x:base', timeBase: 'weeks' })), /unknown time base/);
   assert.throws(() => registerMotionSource(good({ id: 'x:tier', costTier: 'never/registered' })), /cost tier/);
   assert.throws(() => registerMotionSource(good({ id: 'x:fn', evaluate: undefined })), /evaluate/);
