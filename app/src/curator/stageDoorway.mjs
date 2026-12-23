@@ -203,7 +203,10 @@ export function moveTags(op) {
 /** What a move did, in the words the DIRECTORS panel shows. */
 export function moveWords(op) {
   if (!op) return '';
-  if (op.op === 'param') return `${stageControl(op.key)?.label ?? op.key} to ${op.value}`;
+  if (op.op === 'param') {
+    const c = stageControl(op.key);
+    return `${c?.label ?? op.key} ${c?.say ? c.say(op.value) : `to ${op.value}`}`;
+  }
   const name = (id) => String(id).split('.').pop();
   if (op.op === 'add') return `${name(op.target)} follows ${name(op.input)}`;
   if (op.op === 'remove') return `${name(op.target)} lets go of ${name(op.input)}`;

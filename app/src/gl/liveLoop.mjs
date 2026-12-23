@@ -1774,7 +1774,8 @@ export function createLiveLoop(
         law: s.markLaw ?? LIVE_MARK_LAW,
         kinemeTime: markClock,
         grow: markGrow,
-        wave: markWave,
+        // LOIS's cut settles the few marks that stay, as it does FEEL
+        wave: waveNow(markWave, s.lockedParams?.markWave ? 0 : stageClear, s.markLaw ?? LIVE_MARK_LAW),
         hit: growSince === undefined ? null : growBeats - growSince,
         loop: clockRec.loop,
         whole: chosen && !clockRec.loop && takeFrame() === null,

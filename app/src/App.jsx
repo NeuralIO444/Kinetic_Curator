@@ -94,7 +94,7 @@ import { ASSETS_CONSTRUCTS } from './data/assets/index.js'; // #2329: the house 
 import { ASSETS } from './data/assets/index.js'; // #2475: a creature's body style is read from the catalogue
 import { creatureGaitTargets, creatureGaitStyleOf } from './engine/creatureGait.mjs'; // #2475: creatures and beasts wear gaits too
 import { poolWithBirths } from './engine/kineticBirths.mjs'; // #2475: the stage-born creatures are wearers like the banked ones
-import { STAGE_TAGS } from './curator/stageMoves.mjs';
+import { STAGE_TAGS, idleDials } from './curator/stageMoves.mjs';
 import { startTrio, getTrioView, glideTimer } from './curator/trioLive.js'; // #1483: Davis conducts the audio show
 import { startBand, bandOn } from './personas/bandLive.js'; // #2387: the band plays on the phrase clock (opt-in, off by default)
 import { getTaste } from './curator/tasteStore.js'; // #2394: the loaded taste carries the personas heads
@@ -433,7 +433,14 @@ function AppInner() {
         // FEEL shows on a construct that wears a moving gait and nowhere else, so he leaves it alone until one stands (#2827)
         const moved = (st.layoutParams.feel ?? 1) !== 1; // he may always bring it home
         const feels = moved || (st.constructLead === true && gaitInputStamp(st.gaitAssignments) !== null);
-        return { params: st.layoutParams, locked: feels ? st.lockedParams : { ...st.lockedParams, feel: true } };
+        // GROW, WAVE and COUNT the same: only with marks on that draw themselves, swing or count
+        const idle = [...(feels ? [] : ['feel']), ...idleDials(st.enabledAssets, st.layoutParams)];
+        return {
+          params: st.layoutParams,
+          locked: idle.length
+            ? { ...st.lockedParams, ...Object.fromEntries(idle.map((k) => [k, true])) }
+            : st.lockedParams,
+        };
       },
       setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true, keepVoice: true }),
       getEntries: (context, turn) => ensureArchiveRetriever().entriesForRoom('davis', context, STAGE_TAGS, turn),

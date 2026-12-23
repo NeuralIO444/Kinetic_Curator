@@ -5,6 +5,7 @@
 //   at the top of a phrase every 32 beats a third of the marks, a different third each time, pull back and draw again
 //   on a big moment        a drop or a persona's big move: all of them, in a ripple
 //   in between             the free ends breathe back a little and the soft marks carry a slow wave (the shader does both)
+import { COUNT_LAW } from '../data/countMarks.mjs';
 import { GROW_IDS, GROW_MARKS, isGrowMark } from '../data/growMarks.mjs';
 import { MOTION_SEC_PER_BEAT } from './frameClock.mjs';
 import { GROW_MAP_SIZE } from './growMap.mjs';
@@ -119,6 +120,11 @@ export function growWords(it, seed, frame, cell, geo) {
     w?.root ? 1 : 0,
   ];
 }
+
+/** WAVE while LOIS clears the stage (`cut` 0..1): the marks that stay swing a third as far. A take from before COUNT keeps its own. */
+export const WAVE_UNDER_CUT = 1 / 3;
+export const waveNow = (dial, cut, law) =>
+  law < COUNT_LAW || !(cut > 0) ? dial : dial * (1 - (1 - WAVE_UNDER_CUT) * Math.min(1, cut));
 
 /** Where an asset's map sits in the growth texture: columns, rows, and its cell [u, v, du, dv]. Under the maps stand the
  *  characters the stamps count with, `CHARS_HIGH` texels of them. */
