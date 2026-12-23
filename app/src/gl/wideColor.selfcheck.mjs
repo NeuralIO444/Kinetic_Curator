@@ -138,6 +138,13 @@ if (!skipped) {
       assert.ok(x < 0.02 && y < 0.02, `FILM ${film ? 'off' : 'on'}: neither end jumps (${x}, ${y})`);
     }
     ok('turning FILM on or off starts and ends on the picture itself, with no jump in colour');
+
+    assert.equal((await show('#ff2020', { p3Before: true })).space, 'srgb', 'a context found in P3 goes back');
+    const cut = await show('#ff2020', { ...push, melt: 0.5, p3Lost: true }, false);
+    const plain = await show('#ff2020', { resolveOpts: push.resolveOpts }, true);
+    assert.equal(cut.space, 'srgb');
+    assert.ok(far(toLinear(cut), toLinear(plain)) < 0.02, 'and none of the P3 picture is left in it');
+    ok('a restored context and a recording that begins in a melt both end in sRGB');
   } finally {
     await closeGlDriver();
   }

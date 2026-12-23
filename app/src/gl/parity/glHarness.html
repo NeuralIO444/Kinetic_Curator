@@ -104,6 +104,7 @@ window.__kcPresentProbe = async (payload) => {
   probeScreen.matches = payload.p3 === true;
   const pc = document.createElement('canvas');
   document.body.appendChild(pc);
+  if (payload.p3Before) pc.getContext('webgl2').drawingBufferColorSpace = 'display-p3'; // a restored context
   const live = createLiveRenderer(pc);
   const a = renderArgs(payload);
   live.setAtlas(a.atlas.pixels, a.atlas.width, a.atlas.height, a.atlas.mipmaps);
@@ -115,6 +116,7 @@ window.__kcPresentProbe = async (payload) => {
   if (payload.melt !== undefined) {
     live.holdPresented();
     live.setHeld(payload.melt);
+    if (payload.p3Lost) probeScreen.matches = false; // as when a recording begins
     const other = { ...a.contract, film: !a.contract.film };
     live.present(live.renderFrame({ width: a.width, height: a.height, bg: a.bg, contract: other, cells: a.cells }, { dprScale: 1 }));
   }

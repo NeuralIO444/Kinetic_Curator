@@ -3677,11 +3677,18 @@ export function createLiveRenderer(canvas) {
   let heldAmount = 0;
   // #2799: what the glass holds now, 'display-p3' or 'srgb'. P3 needs FILM (its curve is what makes the wider colour) or
   // the melt in or out of it: both pictures of a melt are written in the same numbers, so neither end of it jumps.
-  let glassWide = false;
+  // The context keeps its colour space when it is lost and restored, and a new renderer can find it in P3.
+  let glassWide = gl.drawingBufferColorSpace === 'display-p3';
   let heldWide = false;
+  /** P3 can be had now: the context has it, the screen shows it, nothing is recording, and every program is built. */
+  const canWide = () =>
+    'drawingBufferColorSpace' in gl && wideScreen() && ['curve', 'whole', 'flat'].every((key) => b.wideProg(key));
   function wantsWide() {
-    if (heldT && heldAmount > 0) return heldWide;
-    return b.filmOn && 'drawingBufferColorSpace' in gl && wideScreen() && !!b.wideProg('curve') && !!b.wideProg('flat');
+    if (heldT && heldAmount > 0) {
+      if (!heldWide || canWide()) return heldWide;
+      dropHeld(); // a recording began in the middle of a melt: its numbers are P3, and the file's must not be
+    }
+    return b.filmOn && canWide();
   }
   function setGlass(wide) {
     if (wide === glassWide) return;
@@ -3703,7 +3710,7 @@ export function createLiveRenderer(canvas) {
     }
     heldT ??= b.makeTarget(gl, canvas.width, canvas.height, false);
     // Kept for the melt between FILM on and off, so in P3 numbers wherever FILM is P3.
-    heldWide = 'drawingBufferColorSpace' in gl && wideScreen() && !!b.wideProg('curve') && !!b.wideProg('flat');
+    heldWide = canWide();
     resolveOnto(presented, heldT.fb, heldWide);
   }
   function dropHeld() {
@@ -3747,7 +3754,7 @@ export function createLiveRenderer(canvas) {
     }
     const ro = b.getResolveOptions();
     const shown = b.filmDisplay(target.tex, target.w ?? TW, target.h ?? TH, ro, wide ? b.wideProg('curve') : undefined);
-    const prog = shown ? b.resolveLean : (wide && b.wideProg('whole')) || b.progs.resolve;
+    const prog = shown ? b.resolveLean : wide ? b.wideProg('whole') : b.progs.resolve;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.disable(gl.BLEND);

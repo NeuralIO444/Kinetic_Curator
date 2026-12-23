@@ -461,7 +461,7 @@ export async function renderAccumViaGL(
 export async function presentProbeViaGL(contract, opts = {}) {
   const page = await ensurePage();
   const payload = buildRenderPayload(contract, opts);
-  for (const k of ['p3', 'melt', 'resolveOpts']) if (k in opts) payload[k] = opts[k]; // #2799
+  for (const k of ['p3', 'p3Before', 'p3Lost', 'melt', 'resolveOpts']) if (k in opts) payload[k] = opts[k]; // #2799
   const res = await evaluateChunked(page, '__kcPresentProbe', payload);
   return {
     shown: Buffer.from(res.shownB64, 'base64'),
