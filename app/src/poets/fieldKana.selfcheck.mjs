@@ -16,6 +16,7 @@
 //    and the pool's descriptor records (the panel's data) contain none of
 //    them — the pool's count is exactly what it was before the pack landed.
 import assert from 'node:assert';
+import { ASSETS_REDRAWN } from '../data/assets/assets-redrawn.js';
 import { Resvg } from '@resvg/resvg-js';
 import { ASSETS, ASSETS_AUTHORED } from '../data/assets/index.js';
 import { ASSETS_KANA } from '../data/assets/assets-kana.js';
@@ -222,13 +223,14 @@ assert.ok(!ASSETS_AUTHORED.some((a) => KANA_STAMP_IDS.has(a.id)), 'no kana in th
 // #2108 RE-PIN (cause: constructs slice 5b): the 66 house constructs join the catalogue on the same road.
 assert.strictEqual(
   ASSETS.length,
-  312 + 1 + 163 + 126 + 43 + 52 + 4 + 52 + 24 + 208 + 66 + 104, // #2385 RE-PIN: +104 HYBRID bitmap letters, same road
+  312 + 1 + 163 + 126 + 43 + 52 + 4 + 52 + 24 + 208 + 66 + 104 + ASSETS_REDRAWN.length, // #2385 RE-PIN: +104 HYBRID bitmap letters, same road
   'the catalogue is authored + citizen + kana + kanji + latin + serif + ornaments + plate + riso + wear + constructs + bitmap',
 );
 assert.ok(ASSETS_KANA.every((a) => ASSETS.some((x) => x.id === a.id)), 'every kana stamp resolves in the catalogue');
 const recs = poolDescriptors(ASSETS);
 // #2150 RE-PIN (cause: type exclusivity): 313 − 47 glyphs (36 typ_* + 3 solo text stamps + 8 letter-anatomy emblems).
-assert.strictEqual(recs.length, 266, "the pool's records are the pre-pack records minus the #2150 glyph set");
+// + 3: the open and double spirals and the crossed hatch; every other redraw takes the seat of the mark it stands in for
+assert.strictEqual(recs.length, 266 + 3, "the pool's records are the pre-pack records minus the #2150 glyph set");
 assert.ok(!recs.some((r) => KANA_STAMP_IDS.has(r.id)), 'no kana record reaches the panel');
 // …and no other dealing surface treats them as marks: chapter decks and the
 // KINETIC roll carry the pack in their never-dealt registries.
@@ -243,6 +245,6 @@ assert.ok(!dealableRecords(ASSETS).some((r) => KANA_STAMP_IDS.has(r.id)), 'a KIN
 // treatment IS what the ruling changes — typ_A is poem-only now and no
 // longer reaches the panel; type arrives only through FIELD.
 assert.ok(!recs.some((r) => r.id === 'typ_A'), 'the Latin letter stamps are poem-only now: no panel record (#2150)');
-assert.strictEqual(categoryCounts(recs).all, 266, "the pool's headline count drops by exactly the glyph set");
+assert.strictEqual(categoryCounts(recs).all, 266 + 3, "the pool's headline count drops by exactly the glyph set");
 
 console.log('fieldKana.selfcheck: all assertions passed');

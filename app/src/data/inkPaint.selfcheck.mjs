@@ -47,7 +47,7 @@ assert.strictEqual(
 // #2385 RE-PIN: HYBRID's 104 bitmap letters are catalogue members (fill-only, like the worn letters): 1051 → 1155, fill +104.
 assert.deepStrictEqual(
   INK_PAINT_CENSUS,
-  { total: 1155, stroke: 114, fill: 929, mixed: 87, none: 25 },
+  { total: 1202, stroke: 125, fill: 964, mixed: 88, none: 25 }, // + the 47 redraws, mostly solid
   'the library census: 107 stroke-only / 813 fill-only / 46 mixed / 19 no ink slot',
 );
 

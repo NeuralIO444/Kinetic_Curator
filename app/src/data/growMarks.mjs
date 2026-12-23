@@ -4,7 +4,7 @@
 //          the line reaches it)
 //   ebb    how far, in the mark's 100-unit box, the free ends breathe back between redraws
 //   wave   a slow wave across the mark: `amp` and `len` in the same units; `root` holds the start still and lets the far end
-//          swing
+//          swing; `side` swings it sideways, for a mark that stands or hangs
 //
 //   rock   the whole mark swings slowly to and fro around its middle, this many radians each way
 //   swell  the whole mark breathes around its middle by this share of its size
@@ -17,11 +17,14 @@
 //   bloom  shapes open from here outward, one after another around it: petals
 //   sweep  pieces come in from the left ('x'), from the top ('y') or from the middle ('r')
 //
+//   spread how far around a line its numbers reach, for a body thicker than a stroke (absent: 9 units)
 //   art    lines that stand in for a mark written in a font: where a pen would go to write it
 //
 //   law    the mark law it began under (gl/markSeed.mjs; absent: 3). An older take draws it as it did
 //
 // A mark that is not listed here is drawn exactly as before.
+import { REDRAWN_GROW } from './growRedrawn.mjs';
+
 const pen = (d) => `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="10"/>`;
 
 const FAMILIES = {
@@ -169,6 +172,7 @@ export const GROW_MARKS = Object.freeze({
   bio03: {},
   ...Object.fromEntries(Object.entries(FAMILIES).map(([id, mark]) => [id, { ...mark, law: 4 }])),
   ...Object.fromEntries(Object.entries(STAMPS).map(([id, mark]) => [id, { ...mark, law: 5 }])),
+  ...REDRAWN_GROW,
 });
 
 /** The assets, in a fixed order: a mark's place in the growth texture (gl/growMap.mjs). */

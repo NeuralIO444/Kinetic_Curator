@@ -12,6 +12,7 @@
 //   rolls       a standing triad drives the look pass and CHAOS; a Look's own kits are honoured; the triad beats them;
 //               START: OFF (curated sets) ignores kits; the store door, the document round trip
 import assert from 'node:assert/strict';
+import { byOldNames } from '../data/assets/assets-redrawn.js';
 import { createHash } from 'node:crypto';
 import { ASSETS } from '../data/assets/index.js';
 import { COMPOSITION_PRESETS } from '../data/presets.js';
@@ -37,6 +38,8 @@ import { lookPass } from './kineticSweep.mjs';
 
 globalThis.localStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const records = dealableRecords(ASSETS, []);
+// the golden deals below were taken before the two spirals and the hatch that came with the redraws
+const before = records.filter((r) => !/^line_(spiral_0[23]|hatch_03)$/.test(r.id));
 const desc = kitDescriptors(records, { assets: ASSETS });
 const kits3 = kitsById(['kanji', 'big-shapes', 'botanica']);
 const poolOf = (kit) => new Set(resolveKit(kit, desc).ids);
@@ -167,8 +170,8 @@ const hash = (list) => createHash('sha256').update(list.join('|')).digest('hex')
 const golden = [];
 for (const seed of [1, 2, 3, 7]) {
   const rng = mkRng(seed);
-  for (const look of COMPOSITION_PRESETS.slice(0, 6)) golden.push(dealPoolFor(records, rng, look).ids.join(','));
-  golden.push(dealMixedPool(records, rng).ids.join(','));
+  for (const look of COMPOSITION_PRESETS.slice(0, 6)) golden.push(dealPoolFor(before, rng, look).ids.join(','));
+  golden.push(dealMixedPool(before, rng).ids.join(','));
 }
 // #2150 RE-PIN: the golden hash re-based on the type-exclusivity ruling — verified
 // pool-by-pool against main: 11 of 28 pools differ, every one either held a glyph
@@ -176,7 +179,7 @@ for (const seed of [1, 2, 3, 7]) {
 // unchanged. The pin's meaning is unchanged: kit-less rolls move only when a ruled
 // deal change moves them.
 assert.equal(
-  hash(golden),
+  hash(byOldNames(golden.map((p) => p.split(','))).map((p) => p.join(','))),
   'e6d14665b3620e7385a85e278361f0c3598919958b0c27171e37cf1c52a5791f',
   'rolls without kits are byte-identical to the #2150 deal',
 );

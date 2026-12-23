@@ -1,0 +1,11 @@
+{"kind":"kc-rebuild/1","of":"line_hatch_01_r","iou":1,"pieces":[
+{"k":"bar","x1":14,"y1":14,"x2":14,"y2":86,"w":2.6,"cap":"round","ink":"ink"},
+{"k":"bar","x1":23,"y1":14,"x2":23,"y2":86,"w":2.6,"cap":"round","ink":"ink"},
+{"k":"bar","x1":32,"y1":14,"x2":32,"y2":86,"w":2.6,"cap":"round","ink":"ink"},
+{"k":"bar","x1":41,"y1":14,"x2":41,"y2":86,"w":2.6,"cap":"round","ink":"ink"},
+{"k":"bar","x1":50,"y1":14,"x2":50,"y2":86,"w":2.6,"cap":"round","ink":"ink"},
+{"k":"bar","x1":59,"y1":14,"x2":59,"y2":86,"w":2.6,"cap":"round","ink":"ink"},
+{"k":"bar","x1":68,"y1":14,"x2":68,"y2":86,"w":2.6,"cap":"round","ink":"ink"},
+{"k":"bar","x1":77,"y1":14,"x2":77,"y2":86,"w":2.6,"cap":"round","ink":"ink"},
+{"k":"bar","x1":86,"y1":14,"x2":86,"y2":86,"w":2.6,"cap":"round","ink":"ink"}
+]}

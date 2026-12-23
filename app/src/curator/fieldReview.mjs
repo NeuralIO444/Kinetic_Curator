@@ -64,6 +64,7 @@
 // pairwise intersections, capped at the glyph's own area, so every share
 // lands in [0, 1] without a union pass.
 import { buildPlacements, PLATE_ROOM_ALPHA, PLATE_ZONE_PAD_EM } from '../engine/buildPlacements.js';
+import { ASSETS_REDRAWN } from '../data/assets/assets-redrawn.js';
 import { createGrid } from '../engine/ca-engine.js';
 import { sanitizeFieldForm } from '../poets/fieldForm.js';
 import { stampWidthEm, POEM_ONLY_STAMP_IDS } from '../poets/placement.js';
@@ -344,7 +345,12 @@ function buildLandingItems(state, landingParams, seed, enabledAssets) {
   const mixW = shapeMixWeights(liveShapeLevels(state.shapeLevels, enabledAssets));
   const weightOverrides = state.assetWeightOverrides || {};
   const activeAssets = pool
-    .filter((a) => a.id !== CREATURE_ASSET_ID && !POEM_ONLY_IDS.has(a.id) && (!enabledAssets || enabledAssets[a.id]))
+    .filter(
+      (a) =>
+        a.id !== CREATURE_ASSET_ID &&
+        !POEM_ONLY_IDS.has(a.id) &&
+        (enabledAssets ? enabledAssets[a.id] : !ASSETS_REDRAWN.some((r) => r.id === a.id)),
+    )
     .map((a) => (weightOverrides[a.id] ? { ...a, weight: weightOverrides[a.id] } : a))
     .map((a) => (mixW && mixW[a.id] ? { ...a, mixWeight: mixW[a.id] } : a));
   const caGrid = state.caGrid ?? (layoutParams.mode === 'ca' ? createGrid(40, 28, seed) : null);

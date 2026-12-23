@@ -97,7 +97,7 @@ export function growFrame({ law = Infinity, kinemeTime, grow = 1, wave = 1, hit 
 
 /**
  * The sixteen floats a self-drawing mark packs in the engraving block (a line mark is never engraved): the map's cell, the piece
- * of the mark this quad shows, the wave, and rock, and [-1 less the swell, how much is drawn, breath, rooted]. null = this mark is drawn as ever.
+ * of the mark this quad shows, the wave, and rock, and [-1 less the swell, how much is drawn, breath, 1 rooted + 2 sideways]. null = this mark is drawn as ever.
  */
 export function growWords(it, seed, frame, cell, geo) {
   if (!cell) return null;
@@ -116,13 +116,13 @@ export function growWords(it, seed, frame, cell, geo) {
     -1 - (geo ? 0 : (mark.swell ?? 0) * frame.wave),
     grown,
     frame.still ? 0 : (mark.ebb ?? 0) * Math.min(1.5, frame.grow),
-    w?.root ? 1 : 0,
+    (w?.root ? 1 : 0) + (w?.side ? 2 : 0),
   ];
 }
 
 /** Where an asset's map sits in the growth texture: columns, rows, and its cell [u, v, du, dv]. Under the maps stand the
  *  characters the stamps count with, `CHARS_HIGH` texels of them. */
-export const GROW_COLS = 4;
+export const GROW_COLS = 8; // both sides stay under 4096, which practically every device takes
 export const CHARS_HIGH = 384;
 export const GROW_ROWS = Math.ceil(GROW_IDS.length / GROW_COLS);
 /** The marks' share of the texture's height. */

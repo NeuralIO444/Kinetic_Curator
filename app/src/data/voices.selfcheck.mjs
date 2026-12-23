@@ -1,5 +1,6 @@
 // node src/data/voices.selfcheck.mjs
 import assert from 'node:assert';
+import { byOldNames } from './assets/assets-redrawn.js';
 import {
   FLAGSHIP_VOICES,
   STUB_VOICES,
@@ -67,7 +68,7 @@ assert.strictEqual(hype.fx.edge, true);
 // #519 — HYPE four locked to the Tropism taste (Matt's call 2026-09-30):
 // bloom, stem, coil, petal. The fourth seat is org_petal_01, not the sprig.
 assert.deepStrictEqual(
-  Object.keys(hype.assets).sort(),
+  byOldNames(Object.keys(hype.assets)).sort(), // the same four seats, redrawn
   ['flora_flower_01', 'flora_vine_01', 'line_spiral_01', 'org_petal_01'].sort(),
   'HYPE four is the Tropism taste lock',
 );

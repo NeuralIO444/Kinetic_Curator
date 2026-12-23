@@ -347,6 +347,15 @@ ok('a symbol written in a font has lines that stand in for it, and begins under 
   assert.ok(at(arrow, 32, 57)[0] < at(arrow, 60, 48)[0], 'the shaft, then the head');
 });
 
+ok('a redrawn mark sways sideways from its root, and a thick body still fills', () => {
+  const vine = growWords(inst('flora_vine_01_r'), 0.3, grow, growCell('flora_vine_01_r'));
+  assert.equal(vine[15], 3, 'rooted and sideways');
+  assert.ok(src('./shaders.mjs').includes('float gside = step(1.5, v_engP.w);'));
+  const late = (id, x, y) => at(growMap(art(id), GROW_MARKS[id]), x, y)[0];
+  assert.ok(late('flora_vine_01_r', 12, 76) < late('flora_vine_01_r', 60, 40), 'from the root up');
+  assert.ok(late('mrk_moon_01_r', 60, 12) < late('mrk_moon_01_r', 80, 74), 'a crescent goes round, tip to tip');
+});
+
 // ── the wiring ──────────────────────────────────────────────────────────────────────────────────────────────────────
 ok('the live law has it, the dials rest at 1 and have no default, and the loop and the resolver read them', () => {
   assert.ok(LIVE_MARK_LAW >= GROW_LAW);
