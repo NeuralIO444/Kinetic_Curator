@@ -696,7 +696,6 @@ export function buildPlacements({
           seed,
           seedOffsets,
           sec: castRec ? 0 : phylloSec,
-          count: layoutParams.count,
           w: canvasW,
           h: canvasH,
           still: stillMarks,

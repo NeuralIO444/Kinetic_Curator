@@ -5,9 +5,10 @@ No issue. Matt, 2026-12-23, about the lines of the living ground (#3048): "I was
 ## What it does
 
 - **LIVING**, a layout behind MORE ▸ ("living lines"). Marks are strung along winding lines, turned along them, with an even space between the lines. The lines drift, break and join their neighbours, slowly.
-- **No mark jumps.** A mark stands at the nearest point of the nearest line. Where two lines are as near as each other, or a line is about to break, it has already shrunk away, so it is out of sight when it changes lines. Over ten seconds, 800 marks and four seeds, the largest move of a mark that can be seen is about 3 px in a thirtieth of a second on a stage 1,000 px high.
-- **COUNT sets how fine the lines are.** More marks do not crowd a line, they bring the lines closer together.
+- **No mark jumps.** A mark stands at the nearest point of the nearest line. Where two lines are as near as each other, or a line is about to break, it has already shrunk away, so it is out of sight when it changes lines. The largest move of a mark that can be seen is about 5 px in a thirtieth of a second on a stage 1,000 px high.
+- **COUNT sets how full the lines are**, never where they are, so riding it moves nothing. With fewer than 800 marks on stage each is up to 40% larger, so the lines stay full on the BALANCED quality tier, which stops at 420.
 - **Its own settings come with it**, as TOTEM's do: 800 small marks that overlap. Leaving gives back what stood before, and coming back finds what you left. Going straight from TOTEM to LIVING and away again works too.
+- **ROTATE's range does nothing here**: a mark is turned along its line.
 - **Reduced motion and a cast hold the lines still.** A pinned mark keeps its home.
 
 ## Where
@@ -27,10 +28,11 @@ About 5 ms a frame for 800 marks on this machine's processor, on the thread that
 
 ## Choices for Matt
 
+- The distance between the lines, 42% of the stage's height for a full wave.
 - 800 marks, 18 to 38% size, 75 to 100% opaque.
 - The speed: a wave takes one to two minutes to pass.
 - Whether it gets a tile of its own.
 
 ## Checks
 
-`engine/living.selfcheck.mjs`, four groups: marks stand in lines and turn along them; the lines drift without a jump; a frame is a function of its seconds and its seed; its settings come with it and go with it. Filmed in the built app in two palettes: `living-ground/living-layout-marks.mp4` in the project files.
+`engine/living.selfcheck.mjs`, four groups: marks stand in lines and turn along them; the lines drift without a jump; a frame is a function of its seconds and its seed; its settings come with it and go with it. Filmed in the built app in two palettes: `living-ground/living-layout-marks-2.mp4` in the project files.

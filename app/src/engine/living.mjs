@@ -11,13 +11,13 @@ import { rngForChannel } from './kernel/rng.js';
 import { TOTEM_MARGIN } from './kernel/sample/totem.js';
 
 const WAVES = 11;
-/** Marks sit this far apart along a line, in stage heights. More marks do not crowd a line, they make the lines finer. */
-const STEP = 0.019;
-/** Marks nearer than this along a line push apart: wider than STEP, for the marks that are out of sight leave room. */
+/** The length of a wave, in stage heights: how far the lines keep from each other. Never by COUNT, or a ride of it would drag every line along. */
+export const LIVING_WAVE = 0.42;
+/** Marks nearer than this along a line push apart, in stage heights. */
 const ROOM = 0.03;
-/** The distance between waves, in stage heights, for any COUNT. */
-const FINEST = 0.15;
-const WIDEST = 0.75;
+/** With fewer marks than this each is larger, so the lines stay full; at the most by this much. */
+const FULL = 800;
+const LARGER = 1.4;
 /** How fast a wave slides, radians a second: the slowest and the spread. */
 const SLIDE = [0.05, 0.07];
 /** A mark whose line is further from home than this share of a wave is on its way to another line, and is not seen. */
@@ -61,23 +61,16 @@ function wavesOf(seed, seedOffsets) {
   return at;
 }
 
-/** The wave length, px, that lets `count` marks fill the lines of a w × h stage. */
-export function livingWave(count, w, h) {
-  const area = (1 + 2 * TOTEM_MARGIN) ** 2 * w * h;
-  // the zero lines of such a field measure k / (2√2) for each px² of stage
-  const k = (2 * Math.SQRT2 * Math.max(1, count) * STEP * h) / area;
-  return clamp((2 * Math.PI) / k, FINEST * h, WIDEST * h);
-}
-
 /**
  * Stand every mark on its line. Writes x, y, rotation and scale for this frame; `undo` puts the cached places back.
  * A mark in `still` keeps its home.
  */
-export function applyLiving(soa, { seed, seedOffsets, sec, count, w, h, still = null }) {
+export function applyLiving(soa, { seed, seedOffsets, sec, w, h, still = null }) {
   const n = soa.n;
   const x0 = soa.x.slice(0, n);
   const y0 = soa.y.slice(0, n);
-  const wave = livingWave(count, w, h);
+  const wave = LIVING_WAVE * h;
+  const larger = Math.min(LARGER, Math.sqrt(FULL / Math.max(1, Math.min(FULL, n))));
   const k = (2 * Math.PI) / wave;
   const waves = wavesOf(seed, seedOffsets);
   const t = Number.isFinite(sec) ? sec : 0;
@@ -123,6 +116,7 @@ export function applyLiving(soa, { seed, seedOffsets, sec, count, w, h, still = 
     return g;
   };
   for (let i = 0; i < n; i++) {
+    if (still?.[i]) continue; // it is not on a line, and pushes nobody
     read(X[i], Y[i]);
     const sure = ease((Math.hypot(at[1], at[2]) - 0.18) / 0.35); // flat ground: which line is nearest is anyone's guess
     const f0 = at[0];
@@ -152,8 +146,8 @@ export function applyLiving(soa, { seed, seedOffsets, sec, count, w, h, still = 
     soa.x[i] = X[i];
     soa.y[i] = Y[i];
     soa.rotation[i] = (Math.atan2(ty[i], tx[i]) * 180) / Math.PI;
-    soa.scale[i] *= size[i];
-    soa.scaleY[i] *= size[i];
+    soa.scale[i] *= size[i] * larger;
+    soa.scaleY[i] *= size[i] * larger;
   }
   return {
     undo: () => {

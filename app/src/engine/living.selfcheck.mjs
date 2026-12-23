@@ -1,10 +1,10 @@
 // living.selfcheck.mjs — LIVING: marks strung along lines that drift and reconnect.
-//   A lines    what is seen stands on a line, turned along it, with room between the lines; more marks make finer lines
+//   A lines    what is seen stands on a line, turned along it, with room between the lines
 //   B motion   no mark jumps or spins from one frame to the next where it can be seen, also while lines break and join
 //   C a frame  the same seconds give the same frame, another seed gives another; the cached places are never changed
 //   D tile     its settings come with it and go with it, also when TOTEM is the one it changes with; a stored one plays
 import assert from 'node:assert/strict';
-import { applyLiving, livingWave } from './living.mjs';
+import { applyLiving } from './living.mjs';
 import { buildPlacements } from './buildPlacements.js';
 import { totem } from './kernel/sample/totem.js';
 import { DEFAULT_LAYOUT_PARAMS, LIVING_SETUP, TOTEM_SETUP, normalizeLayoutParams } from '../data/layout-modes.js';
@@ -29,7 +29,7 @@ const homes = (count, seed) => {
 };
 const at = (sec, { count = 800, seed = 7, still = null } = {}) => {
   const soa = homes(count, seed);
-  return Object.assign(soa, applyLiving(soa, { seed, sec, count, w: W, h: H, still }));
+  return Object.assign(soa, applyLiving(soa, { seed, sec, w: W, h: H, still }));
 };
 const turn = (a, b) => {
   const d = Math.abs(a - b) % 180;
@@ -57,8 +57,6 @@ const turn = (a, b) => {
     }
     assert.ok(along > 0.93 * beside, `the nearest mark is along the line, not beside it: ${along} of ${beside}`);
   }
-  assert.ok(livingWave(800, W, H) < livingWave(400, W, H), 'more marks, finer lines');
-  assert.ok(livingWave(10, W, H) <= H, 'a handful of marks still has lines on the stage');
   ok('marks stand in lines and turn along them');
 }
 
@@ -87,6 +85,14 @@ const turn = (a, b) => {
   const [a, b] = [at(0), at(20)];
   const gone = [...a.index].filter((i) => Math.hypot(a.x[i] - b.x[i], a.y[i] - b.y[i]) > 15).length;
   assert.ok(gone > 0.4 * a.n, 'and the lines do change');
+  // a ride of COUNT adds and takes marks, and leaves the lines where they are
+  const [many, fewer] = [at(9, { count: 800 }), at(9, { count: 790 })];
+  let moved = 0;
+  for (let i = 0; i < 790; i++) {
+    const seen = Math.min(1, many.scale[i], fewer.scale[i]);
+    moved = Math.max(moved, seen * Math.hypot(many.x[i] - fewer.x[i], many.y[i] - fewer.y[i]));
+  }
+  assert.ok(moved < 0.012 * H, `COUNT moves no line: ${moved.toFixed(1)} px`);
   ok('the lines drift without a jump');
 }
 
@@ -101,6 +107,7 @@ const turn = (a, b) => {
   assert.deepEqual([[...one.x], [...one.y]], [[...home.x], [...home.y]], 'the cached places are given back');
   const held = at(9, { still: Uint8Array.from({ length: 800 }, (_, i) => (i === 3 ? 1 : 0)) });
   assert.deepEqual([held.x[3], held.y[3], held.scale[3]], [home.x[3], home.y[3], 1], 'a pinned mark keeps its home');
+  assert.ok(at(9, { count: 332 }).scale.reduce((m, v) => Math.max(m, v)) > 1.3, 'fewer marks are larger');
   const none = at(1, { count: 0 });
   assert.equal(none.n, 0);
 
