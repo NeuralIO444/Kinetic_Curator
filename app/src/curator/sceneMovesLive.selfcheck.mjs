@@ -234,7 +234,7 @@ ok(
     const r = rig();
     r.to(PALETTE_LANDS_AT);
     assert.equal(getSceneView().undoable, true);
-    r.st.id = 'elsewhere';
+    r.st.id = START.id;
     r.to(PALETTE_LANDS_AT + 1);
     assert.equal(getSceneView().undoable, false);
     r.done();
