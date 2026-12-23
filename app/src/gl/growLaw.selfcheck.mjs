@@ -92,7 +92,7 @@ ok('bio 3 draws its three traces from one corner, each box when its trace gets t
 ok('junk has no map, and every mark has its own place in the texture', () => {
   assert.equal(growMap('<svg></svg>'), null);
   assert.equal(growMap(null), null);
-  assert.equal(growCell('dot_field_01'), null);
+  assert.equal(growCell('org_blob_01'), null);
   assert.equal(new Set(GROW_IDS.map((i) => growCell(i).join())).size, GROW_IDS.length);
   for (const i of GROW_IDS) assert.ok(growCell(i)[1] < 1 && GROW_ROWS >= 1);
 });
@@ -224,7 +224,7 @@ ok('a listed mark packs its words in the engraving block; without the frame bloc
   assert.equal(d[o + 15], 1, 'rooted');
   const plain = packInstanceData([inst('flora_vine_01')], cells, 1, frame());
   assert.ok(plain.slice(o, o + 16).every((v) => v === 0));
-  const dot = packInstanceData([inst('dot_field_01')], cells, 1, frame({ grow }));
+  const dot = packInstanceData([inst('org_blob_01')], cells, 1, frame({ grow }));
   assert.ok(dot.slice(o, o + 16).every((v) => v === 0));
   const eng = Array.from({ length: 16 }, () => 2);
   assert.equal(
@@ -258,9 +258,9 @@ ok('its built-in piece motions step aside, the ones the artist set stay', () => 
       ],
     }).regionAnim?.assets?.line_hatch_01;
   assert.ok(doc({}));
-  assert.equal(doc({ selfDraw: true }), undefined);
+  assert.equal(doc({ selfDraw: GROW_LAW }), undefined);
   const [id] = Object.keys(doc({}));
-  assert.ok(doc({ selfDraw: true, regionKinemes: { line_hatch_01: { [id]: 'bob' } } }));
+  assert.ok(doc({ selfDraw: GROW_LAW, regionKinemes: { line_hatch_01: { [id]: 'bob' } } }));
 });
 
 ok('a still is not caught mid-breath, a loop breathes', () => {
@@ -268,6 +268,45 @@ ok('a still is not caught mid-breath, a loop breathes', () => {
   const still = words(growFrame({ kinemeTime: 40, whole: true }));
   assert.deepEqual([still[13], still[14]], [1, 0]);
   assert.ok(words(growFrame({ kinemeTime: 40, loop: { p: 0.3, sec: 4 } }))[14] > 0);
+});
+
+ok('the other families begin under mark law 4: an older take draws them as it did', () => {
+  assert.ok(isGrowMark('bio02', 3) && !isGrowMark('flora_palm_01', 3) && isGrowMark('flora_palm_01', 4));
+  const words = (law) => growWords(inst('rad_rings_02'), 0.3, { ...grow, law }, growCell('rad_rings_02'));
+  assert.equal(words(3), null);
+  assert.ok(words(4)[11] > 0, 'dashed rings swing');
+  assert.equal(words(4)[12], -1);
+  assert.ok(
+    growWords(inst('rad_target_01'), 0.3, { ...grow, law: 4 }, growCell('rad_target_01'))[12] < -1,
+    'a target breathes',
+  );
+  assert.equal(growWords(inst('rad_rings_02'), 0.3, { ...grow, law: 4, wave: 0 }, growCell('rad_rings_02'))[11], 0);
+  const palm = [item('flora_palm_01', 1)];
+  assert.equal(blendItems([], palm, 0.3, null, 3, null, true)[0].grow, undefined);
+  assert.ok(blendItems([], palm, 0.3, null, 4, null, true)[0].grow < 1);
+  assert.ok(src('./liveLoop.mjs').includes('selfDraw: growNow ? growNow.law : 0,'));
+});
+ok('plants grow from the root, petals open around the middle, rings and dots come one by one', () => {
+  const map = (id) => growMap(art(id), GROW_MARKS[id]);
+  const palm = map('flora_palm_01');
+  assert.ok(at(palm, 50, 88)[0] < 0.05 && at(palm, 50, 16)[0] > at(palm, 50, 60)[0], 'the trunk rises');
+  assert.ok(at(palm, 32, 22)[0] > at(palm, 22, 58)[0], 'the top leaves come last');
+  const flower = map('flora_flower_02');
+  assert.ok(at(flower, 50, 50)[0] < 0.2, 'the middle first');
+  assert.ok(at(flower, 50, 38)[0] < at(flower, 50, 6)[0], 'a petal opens from the middle outward');
+  assert.ok(at(flower, 74, 36)[0] < at(flower, 26, 36)[0], 'clockwise');
+  const rings = growPieces(art('rad_rings_01'), GROW_MARKS.rad_rings_01).filter((p) => !p.ring);
+  assert.deepEqual(
+    rings.map((p) => Math.round(p.dur / 2 / Math.PI)),
+    [14, 24, 34, 44],
+    'from the middle out',
+  );
+  const dots = growPieces(art('dot_field_01'), GROW_MARKS.dot_field_01).map((p) => p.mid[0]);
+  assert.deepEqual(
+    dots,
+    [...dots].sort((a, b) => a - b),
+    'left to right',
+  );
 });
 
 // ── the wiring ──────────────────────────────────────────────────────────────────────────────────────────────────────

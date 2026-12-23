@@ -733,7 +733,7 @@ export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0, via 
       out.push({
         k: toRank,
         o:
-          growIn && isGrowMark(to.assetId)
+          growIn && isGrowMark(to.assetId, markLaw)
             ? { ...to, grow: Math.min(to.grow ?? 1, drawIn(ju)) }
             : jm === JOIN_POP
               ? { ...to, scale: baseScale * popEnv(ju), alpha: baseAlpha }
@@ -762,7 +762,7 @@ export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0, via 
     out.push({
       k: depthKey(fromRank, 2, w),
       o:
-        growIn && isGrowMark(f.assetId)
+        growIn && isGrowMark(f.assetId, markLaw)
           ? { ...f, grow: Math.min(f.grow ?? 1, shrinkEnv(lu)) }
           : lm === LEAVE_FADE
             ? { ...f, alpha: baseAlpha * shrinkEnv(lu) }
