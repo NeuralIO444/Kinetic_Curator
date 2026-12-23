@@ -14,6 +14,9 @@ const NEAR = 0.7;
 const ROUNDS = 40;
 /** The last rounds only push apart, so that nothing is left lying on its neighbour. */
 const PART_ROUNDS = 16;
+/** A crowded stage gets fewer rounds, by its pairs and never by the clock, so that a take solves as it was played. */
+const PAIR_VISITS = 200_000;
+const MIN_ROUNDS = 5;
 /** The furthest a mark goes: this share of its own and its neighbour's size, and never more than this share of the stage's height. */
 const REACH = 0.9;
 const REACH_STAGE = 0.075;
@@ -75,24 +78,35 @@ export function solveFit({ x, y, scale, scaleY = scale, rotation, n, h, pinned =
   const mx = new Float64Array(n);
   const my = new Float64Array(n);
   const count = new Float64Array(n);
-  for (let round = 0; round < ROUNDS; round++) {
+  const rounds = Math.max(MIN_ROUNDS, Math.min(ROUNDS, Math.floor(PAIR_VISITS / Math.max(1, pairs.length / 2))));
+  const parting = rounds - Math.round((rounds * PART_ROUNDS) / ROUNDS);
+  for (let round = 0; round < rounds; round++) {
     mx.fill(0);
     my.fill(0);
     count.fill(0);
     for (let p = 0; p < pairs.length; p += 2) {
-      const [i, j] = [pairs[p], pairs[p + 1]];
-      let [ux, uy] = [px[j] - px[i], py[j] - py[i]];
-      let d = Math.hypot(ux, uy);
-      if (d < 1e-6) [ux, uy, d] = [Math.cos(i * 2.4), Math.sin(i * 2.4), 1]; // one on top of the other: any way apart
+      const i = pairs[p];
+      const j = pairs[p + 1];
+      let ux = px[j] - px[i];
+      let uy = py[j] - py[i];
       const touch = r[i] + r[j];
+      const d2 = ux * ux + uy * uy;
+      if (round >= parting && d2 >= touch * touch) continue;
+      let d = Math.sqrt(d2);
+      if (d < 1e-6) {
+        ux = Math.cos(i * 2.4); // one on top of the other: any way apart
+        uy = Math.sin(i * 2.4);
+        d = 1;
+      }
       const off = d - touch;
       // apart is firm, together is soft and lets go of the ones further off
-      if (off >= 0 && round >= ROUNDS - PART_ROUNDS) continue;
       const pull = off < 0 ? off : off * 0.35 * (1 - clamp(off / (NEAR * touch), 0, 1)) ** 2;
-      const [wi, wj] = [pinned?.[i] ? 0 : r[j] * r[j], pinned?.[j] ? 0 : r[i] * r[i]]; // the bigger one moves less
+      const wi = pinned?.[i] ? 0 : r[j] * r[j]; // the bigger one moves less
+      const wj = pinned?.[j] ? 0 : r[i] * r[i];
       const w = wi + wj;
       if (!(w > 0)) continue;
-      const [kx, ky] = [(ux / d) * pull, (uy / d) * pull];
+      const kx = (ux / d) * pull;
+      const ky = (uy / d) * pull;
       mx[i] += (kx * wi) / w;
       my[i] += (ky * wi) / w;
       mx[j] -= (kx * wj) / w;

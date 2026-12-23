@@ -103,6 +103,16 @@ ok('A overlaps come apart, gaps close, and the layout keeps its form');
     build('random', { interlock: 1 }, { seed: 9 }).map((i) => i.x),
     'the fit of an older deal is never laid over a new one',
   );
+  // only SCALE Y moves, on the road the stage takes (it always passes both ranges)
+  const live = (y, c) =>
+    build('random', { interlock: 1, scale: { x: [0.4, 0.8], y } }, { cache: c, scale: [0.4, 0.8], scaleY: y });
+  const shared = {};
+  live([0.4, 0.8], shared);
+  assert.deepEqual(
+    live([1.6, 2.4], shared).map((i) => i.x),
+    live([1.6, 2.4], {}).map((i) => i.x),
+    'SCALE Y alone is another fit',
+  );
 }
 ok('B the dial goes from the layout as it was to the fit, and back');
 
@@ -113,6 +123,20 @@ ok('B the dial goes from the layout as it was to the fit, and back');
   pinned[3] = pinned[8] = 1;
   const fit = solveFit({ ...soa, h: H, pinned });
   for (const k of [3, 8]) assert.deepEqual([fit.dx[k], fit.dy[k], fit.size[k], fit.turn[k]], [0, 0, 1, 0]);
+  // another pool binds the marks anew: the ones that are held now are the ones that stay
+  const kineme = () => ({ stillAssets: new Set(['geo_hex_01']) });
+  const cache = {};
+  build('random', { interlock: 1 }, { cache, kineme: kineme() });
+  const other = { activeAssets: [ASSETS.find((a) => a.id === 'geo_tri_01'), ...pool].reverse() };
+  assert.deepEqual(
+    build('random', { interlock: 1 }, { cache, kineme: kineme(), ...other }).map((i) => i.x),
+    build('random', { interlock: 1 }, { cache: {}, kineme: kineme(), ...other }).map((i) => i.x),
+  );
+  // a crowded stage gets fewer rounds, and the same ones every time
+  const crowd = asSoa(build('random', { count: 600, scale: [2, 3] }));
+  const fit = solveFit({ ...crowd, h: H });
+  assert.ok(fit.dx.every(Number.isFinite) && fit.size.every((v) => v >= 0.78 - 1e-6));
+  assert.deepEqual(solveFit({ ...crowd, h: H }), fit);
 }
 ok('C a pinned mark stays as it is');
 

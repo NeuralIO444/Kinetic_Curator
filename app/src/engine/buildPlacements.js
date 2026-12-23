@@ -679,9 +679,9 @@ export function buildPlacements({
   if (cache && !geoHit) cache.fit = null; // laid out again, maybe while the dial was at 0
   if (layoutParams.interlock > 0 && !castRec && canFit(layoutParams.mode)) {
     const fitSig = JSON.stringify([
-      scaleOverride ? xBase : [scale.x ?? scale, scale.y ?? null],
+      [xBase, (Array.isArray(sc) ? sc : sc?.y) ?? xBase, scaleOverride ? 0 : xRange],
       [layoutParams.rotate, layoutParams.heroes, layoutParams.poles, layoutParams.zTiers, canvasH, soa.n],
-      stillMarks ? [...kineme.stillAssets] : 0,
+      stillMarks ? stillMarks.join('') : 0, // which marks are held, not which assets: another pool binds them anew
     ]);
     let solved = cache?.fit && cache.fitSig === fitSig ? cache.fit : null;
     if (!solved) {
@@ -830,8 +830,8 @@ export function buildPlacements({
           stillMarks,
         )
       : null;
-  const metAt = undoFit && kineme ? fitHome(soa) : null;
   const undoRhythm = kineme ? applyRhythm(soa, kineme, stillMarks) : null;
+  const metAt = undoFit && kineme ? fitHome(soa) : null; // after RHYTHM: that is where a mark stands, not how it sways
   const undoKineme = kineme ? applyKinemeDrivers(soa, kineme, stillMarks) : null;
   if (metAt) holdFit(soa, metAt, layoutParams.interlock); // #3023 — marks that have met sway less, or they would part again
   // #1183 tile-edge nudge — after the motion drivers, so the PRESENTED position feels the (possibly drifting)
