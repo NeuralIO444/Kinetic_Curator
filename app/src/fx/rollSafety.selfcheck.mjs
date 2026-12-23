@@ -5,11 +5,11 @@
 // INVERT, and a default-strength HAZE. Node side drives the real store; the browser side renders the
 // frames and measures them.
 import assert from 'node:assert';
-import { ROLL_EXCLUDED_FX, rollFxKinds, rollFxParams, rollBlend, rollScale } from './rollSafety.js';
+import { ROLL_EXCLUDED_FX, rollFxKinds, rollFxParams, rollMathParams, rollBlend, rollScale } from './rollSafety.js';
 import { FX_MENU_KINDS, defaultFxParams, isFxLayer } from './fxFilters.js';
 import { BLEND_MODES, DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { useStore } from '../state/store.js';
-import { isMathLayer } from './mathFilters.js';
+import { MATH_OP_KINDS, defaultMathParams, isMathLayer } from './mathFilters.js';
 import { frameHealth, isDeadFrame } from './frameHealth.js';
 
 let n = 0;
@@ -56,6 +56,10 @@ ok('pure helpers: INVERT is excluded, HAZE is gentle, everything else is untouch
   assert.deepEqual(rollScale([0.4, 1.5]), [0.4, 1.5]);
   for (const k of kinds.filter((x) => x !== 'haze' && x !== 'bloom'))
     assert.deepEqual(rollFxParams(k), defaultFxParams(k), `${k} keeps its defaults`);
+  // Cause 5: a hard cut at half brightness blacks out a dark scene; a rolled one is low and soft.
+  assert.deepEqual(rollMathParams('threshold'), { ...defaultMathParams('threshold'), level: 0.3, softness: 0.5 });
+  for (const k of MATH_OP_KINDS.filter((x) => x !== 'threshold'))
+    assert.deepEqual(rollMathParams(k), defaultMathParams(k), `${k} keeps its defaults`);
   assert.equal(
     rollBlend(true, () => 'screen'),
     'normal',

@@ -17,10 +17,14 @@
 //      same scene at [0.2, 0.5] renders 0.12.
 //      -> a roll lifts a tiny dealt scale to [0.2, 0.5]. (Matt's ruling, 2026-12-15: keep the
 //      0.05 floor, guard the roll.)
+//   5. A THRESHOLD on a math track at its default is a hard cut at half brightness: a dark scene has almost nothing above
+//      it and goes black (GLITCH and MEGACITY: coverage 0.21-0.29 -> 0.01-0.04).
+//      -> a rolled threshold is a soft, low one.
 //
 // These are limits on what a ROLL deals. Anything the player chooses by hand is untouched.
 
 import { defaultFxParams } from './fxFilters.js';
+import { defaultMathParams } from './mathFilters.js';
 
 /** FX kinds a roll never deals. */
 export const ROLL_EXCLUDED_FX = Object.freeze(['invert']);
@@ -38,6 +42,13 @@ export const rollFxKinds = (menuKinds) => menuKinds.filter((k) => !ROLL_EXCLUDED
 
 /** Default params for a rolled effect: the usual defaults, softened where they would wash the picture out. */
 export const rollFxParams = (kind) => ({ ...defaultFxParams(kind), ...(ROLL_FX_PARAMS[kind] || null) });
+
+const ROLL_MATH_PARAMS = Object.freeze({
+  threshold: Object.freeze({ level: 0.3, softness: 0.5 }),
+});
+
+/** Default params for a rolled math op, softened the same way. */
+export const rollMathParams = (kind) => ({ ...defaultMathParams(kind), ...(ROLL_MATH_PARAMS[kind] || null) });
 
 /**
  * Blend mode a roll gives a content layer. The lowest content layer is always 'normal'.

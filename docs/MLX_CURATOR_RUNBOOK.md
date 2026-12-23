@@ -198,6 +198,7 @@ One copy-paste block, from the repo root on the Mac Studio (`base.project.json`
 ```bash
 # 1. a VARIED pool, rolled with the same dice CURATE uses (~200 is plenty)
 node studio/pool_recipes.mjs base.project.json --count 200 --seed 1 --out pool-recipes/
+#    since #2707 each recipe also deals its own effects (0-3), patterns and math tracks; --layout-only for the old pool
 python3 studio/hits_bridge.py pool --recipes pool-recipes/ --pool pool/      # resumable
 
 # 2. your keeps: in the app keep with ★ / F, then Pipeline → ↓ HITS  (saves hits.json)

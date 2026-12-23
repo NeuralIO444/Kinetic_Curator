@@ -13,6 +13,7 @@ import {
 } from './mathFilters.js';
 import { MATH_KIND_VOCAB } from './mathKinds.mjs';
 import { mkRng } from '../engine/prng.js';
+import { rollMathParams } from './rollSafety.js';
 import { useStore } from '../state/store.js';
 
 let n = 0;
@@ -59,7 +60,11 @@ ok('a dealt chain is 1–3 ops from the shared vocabulary, unique kinds, default
     assert.strictEqual(new Set(chain.map((f) => f.kind)).size, chain.length, 'kinds unique');
     for (const fx of chain) {
       assert.ok(MATH_KIND_VOCAB.includes(fx.kind), `${fx.kind} is on the shared list`);
-      assert.deepStrictEqual(fx.params, defaultMathParams(fx.kind), 'a roll deals default params');
+      assert.deepStrictEqual(
+        fx.params,
+        rollMathParams(fx.kind),
+        'a roll deals default params, softened where they would blank the picture',
+      );
       assert.deepStrictEqual(fx.mod, {});
     }
   }
