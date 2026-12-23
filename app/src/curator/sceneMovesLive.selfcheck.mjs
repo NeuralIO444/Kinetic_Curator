@@ -357,7 +357,7 @@ ok('E2d taking an evolve back leaves no loan behind, and a restart of the bars c
   r.to(EVOLVE_LANDS_AT);
   emit(Events.PERSONA_UNDO);
   assert.deepEqual(r.st.params, mine);
-  r.to(KEEP_LANDS_AT + SCENE_EVERY_BARS);
+  r.to(KEEP_LANDS_AT);
   assert.equal(r.st.pic.seed, 900, 'LOIS still has a turn');
   r.st.offDuty = 'lois';
   emit(Events.CLOCK_BAR, { bar: 1 });
