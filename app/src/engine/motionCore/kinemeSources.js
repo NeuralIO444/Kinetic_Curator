@@ -34,7 +34,7 @@
 import { KINEMES, KINEME_STACKS, KINEME_KINDS, kinemeForLaw, SCATTER_WINDOW, SCATTER_RIPPLE, ASSEMBLE_RIPPLE, ASSEMBLE_KICK, getKinemePhrase, KINEME_PHRASES } from '../../data/kinemes.js';
 import { musicalView, resolvePhrase, phraseCycleAt, phrasePairFades, PHRASE_BEATS_PER_BAR } from '../../data/kinemePhrases.js';
 import { registerCostTier } from '../kernel/costRegistry.mjs';
-import { registerMotionSource, composePose, POSE_IDENTITY } from './index.js';
+import { registerMotionSource, getMotionSource, composePose, POSE_IDENTITY } from './index.js';
 
 const TAU = 6.28318530718; // the shader's literal, kept so the CPU reference matches it to the digit
 const fract = (x) => x - Math.floor(x);
@@ -205,6 +205,25 @@ for (const st of KINEME_STACKS) {
       return stackPose(kinemeForLaw(a, law), kinemeForLaw(b, law), t, phase01);
     },
   });
+}
+
+// #2826 — the scene contract's side of the same records. The shader evaluates a kineme from its table slot; which members a
+// slot holds, and that a stack plays both at one phase, is this file's rule, read here instead of written again there.
+const slotEntry = (kineme, law) => {
+  const { kind, period, amp } = kinemeForLaw(kineme, law);
+  return { kind: KINEME_KINDS[kind], period, amp };
+};
+/**
+ * The contract's table entry for what a mark or region wears: a library kineme, a stack of two (its second member rides as
+ * `b`), or the layer's ROTATE spin (a record made per rate, #2821, so it has no id of its own in the library). `law` is the
+ * clock law the frame plays. Throws for a library record with no registered source: such a mover would reach the shader
+ * with no CPU pose behind it.
+ */
+export function kinemeSlotEntry(kineme, law) {
+  if (kineme.kind !== 'rotateSpin' && !getMotionSource(kinemeSourceId(kineme.id)))
+    throw new Error(`[kinemeSources] "${kineme.id}" has no registered motion source`);
+  const [a, b] = kineme.kind === 'stack' ? kineme.stack : [kineme];
+  return b ? { ...slotEntry(a, law), b: slotEntry(b, law) } : slotEntry(a, law);
 }
 
 // #2118 — phrases: motion sequenced on the bar (docs/design/kineme-phrases-spec.md). The pose of a phrase mark is its active

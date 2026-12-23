@@ -43,7 +43,9 @@ import { recordKinemeDrops } from '../engine/kernel/tracks/patchDiag.mjs'; // #2
 import { LIVE_DRAW_LAW, isDrawLawVersion } from '../engine/drawBands.mjs'; // WEAVE DO3 (#2897): the shared FLOOR
 import { spinFigures } from '../engine/figureSpin.mjs'; // #2831 — ROTATE spin carries a rig's parts with its body
 import { poseFigure } from '../engine/motionCore/rigSources.js'; // #2119 step 3.3 — the figure poser the expansion is re-piped through
-import '../engine/motionCore/kinemeSources.js'; // #2119 step 3.3 — registration is the consuming seam's job (step 3.1's note): the kineme sources poseFigure resolves bone sources through
+// #2119 step 3.3 — registration is the consuming seam's job (step 3.1's note): the kineme sources poseFigure resolves bone
+// sources through. #2826: the table's slots are filled from the same sources.
+import { kinemeSlotEntry } from '../engine/motionCore/kinemeSources.js';
 import { contractLight } from '../data/light.js';
 import { sanitizeWorld } from '../data/world.js'; // #2104: the Canon world record
 import { chapterStyleResponse, applyMaterialLight } from '../data/canon/response.js'; // #2104 Q2: the standing style's material answers the sun
@@ -57,7 +59,6 @@ import {
   getKinemePhrase,
   getAssetKineme,
   kinemePhase,
-  kinemeForLaw, // Beat clock BC3 (#2815)
   sanitizeAssetKineme,
   rotateSpinKineme,
   spinSignedPeriod,
@@ -1045,13 +1046,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         slot.set(k.id, table.length + 1);
         // #2117: a stack takes ONE slot; its second member rides the entry as `b` (the renderer's parallel table). A
         // single kineme's entry has no `b`, so a scene without a stack builds exactly the pre-stacking table.
-        const a = kinemeForLaw(k.kind === 'stack' ? k.stack[0] : k, clockLaw);
-        const entry = { kind: KINEME_KINDS[a.kind], period: a.period, amp: a.amp };
-        if (k.kind === 'stack') {
-          const b = kinemeForLaw(k.stack[1], clockLaw);
-          entry.b = { kind: KINEME_KINDS[b.kind], period: b.period, amp: b.amp };
-        }
-        table.push(entry);
+        table.push(kinemeSlotEntry(k, clockLaw));
       }
       inst.kineme = slot.get(k.id);
       inst.kinemePhase = own
@@ -1129,8 +1124,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
               continue;
             } // 16-slot cap, shared with instance kinemes
             slot.set(k.id, table.length + 1);
-            const { period, amp } = kinemeForLaw(k, clockLaw);
-            table.push({ kind: KINEME_KINDS[k.kind], period, amp });
+            table.push(kinemeSlotEntry(k, clockLaw));
           }
           entry[regionId] = slot.get(k.id);
           // #1435 (R4) — a SELECTED region riding the bend kineme whose

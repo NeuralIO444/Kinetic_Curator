@@ -5,10 +5,11 @@
 // kind must carry the whole chain: a CPU pose in engine/motionCore/kinemeSources.js, a branch in the shader
 // (gl/shaders.mjs QUAD_VS `kind == N`), and a parity case on the real renderer (gl/kinemeParity.selfcheck.mjs). A new
 // kind or a new library entry that skips any link fails here, by name. CPU drivers joined with #2823 and the
-// transports with #2824, the Canon gaits with #2825; the contract's slots join with #2826.
+// transports with #2824, the Canon gaits with #2825; the contract fills its slots from
+// the registered sources since #2826.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KINEMES, KINEME_STACKS, KINEME_PHRASES, KINEME_KINDS } from '../../data/kinemes.js';
+import { getAssetKineme, KINEMES, KINEME_STACKS, KINEME_PHRASES, KINEME_KINDS, kinemeForLaw, rotateSpinKineme } from '../../data/kinemes.js';
 import { composeChannels, composeJoint, composePose, listMotionSources, POSE_IDENTITY } from './index.js';
 import { KINEME_DRIVERS, applyKinemeDrivers, applyRhythm, evaluateKineme, evaluateRhythm } from '../kineme.js';
 import { applyTransport, createTravelStore, pathAnchor, PATH_FAMILIES, TRANSPORT_MODES, TRAVEL_STEP_SEC } from '../kineme.js';
@@ -17,8 +18,9 @@ import { evaluateGait } from '../gait.js';
 import { poseConstruct } from '../gaitStage.js';
 import { CANON_GAITS, CANON_GAIT_KINDS } from '../../data/canon/gaits.js';
 import { gaitStageSourceId } from './gaitSources.js';
+import { LIVE_CLOCK_LAW } from '../clockLaw.mjs';
 import { driverSourceId, POSE_DRIVERS } from './driverSources.js';
-import { kinemePose, kinemeSourceId, phraseSourceId } from './kinemeSources.js';
+import { kinemePose, kinemeSlotEntry, kinemeSourceId, phraseSourceId, stackPose } from './kinemeSources.js';
 import { QUAD_VS } from '../../gl/shaders.mjs';
 
 let n = 0;
@@ -281,6 +283,33 @@ ok('every Canon gait is a registered source, on the bar clock', () => {
     }
   const p = registered.get(gaitStageSourceId('organic', 'performing')).evaluate({ key: 'k', seedOffset: 3, phase01: 0.2 }, 1.1, {});
   assert.ok(p.dx !== 0 || p.sx !== 1, 'it moves');
+});
+
+// ── #2826: the contract's slots ─────────────────────────────────────────────────────────────────────────────────────
+ok('a slot holds exactly what the registered source plays, under both clock laws', () => {
+  const name = Object.fromEntries(Object.entries(KINEME_KINDS).map(([k, code]) => [code, k]));
+  const back = (e) => ({ kind: name[e.kind], period: e.period, amp: e.amp });
+  for (const law of [undefined, LIVE_CLOCK_LAW]) {
+    for (const { id } of [...KINEMES, ...KINEME_STACKS]) {
+      const k = getAssetKineme(id);
+      const e = kinemeSlotEntry(k, law);
+      // the entry the contract built by hand before #2826, key order included
+      const by = (m) => ({ kind: KINEME_KINDS[m.kind], period: m.period, amp: m.amp });
+      const [a, b] = (k.kind === 'stack' ? k.stack : [k]).map((m) => by(kinemeForLaw(m, law)));
+      assert.equal(JSON.stringify(e), JSON.stringify(b ? { ...a, b } : a), id);
+      // and the pose the source answers with is the slot's own
+      const node = { key: 'k', seedOffset: 1, phase01: 0.3, law, brk: [12, -7], trig: [-1e30, 0.2] };
+      const p = registered.get(kinemeSourceId(id)).evaluate(node, 1.37);
+      const q = e.b ? stackPose(back(e), back(e.b), 1.37, 0.3) : kinemePose(back(e), 1.37, 0.3, node.brk, node.trig);
+      assert.deepStrictEqual({ ...POSE_IDENTITY, ...p }, { ...POSE_IDENTITY, ...q }, id);
+    }
+  }
+  assert.deepEqual(kinemeSlotEntry(rotateSpinKineme(0.5)), { kind: KINEME_KINDS.rotateSpin, period: 2, amp: 0 });
+});
+ok('an unregistered mover cannot take a slot, and the contract writes no entry of its own', () => {
+  assert.throws(() => kinemeSlotEntry({ id: 'nobody', kind: 'spin', period: 1, amp: 1 }), /no registered motion source/);
+  const src = readFileSync(new URL('../../gl/sceneContract.js', import.meta.url), 'utf8');
+  assert.ok(!/kind: KINEME_KINDS\[/.test(src), 'sceneContract builds a kineme entry by hand');
 });
 
 console.log(`moverLaw.selfcheck: ok (${n} checks)`);
