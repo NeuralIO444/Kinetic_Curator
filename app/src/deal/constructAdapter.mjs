@@ -20,7 +20,7 @@
 //   ctx.findAsset    (assetId) => the library asset ({ id, svg }) or nothing
 //   ctx.assetAttach  the artist's own ATTACH points by asset id (a missing entry means the shape's AUTO points)
 import { assembleConstruct } from '../engine/constructAssembler.js';
-import { CONSTRUCT_STYLE_IDS, constructRule, constructVocabularyIds } from '../engine/constructRules.js';
+import { CONSTRUCT_STYLE_IDS, constructRule, constructVocabularyIds, dealtShapeId } from '../engine/constructRules.js';
 import { hash32, pickIndex } from './dealKey.mjs';
 
 export const CONSTRUCT_ANY = 'any';
@@ -41,9 +41,10 @@ function keptByStyle(shelf) {
   const out = new Map();
   for (const s of list(shelf)) {
     if (!s || !isStyle(s.style) || typeof s.asset !== 'string') continue;
-    if (!constructVocabularyIds(s.style).includes(s.asset)) continue;
+    const asset = dealtShapeId(s.asset); // a shape kept before its redraw is the redraw now
+    if (!constructVocabularyIds(s.style).includes(asset)) continue;
     const ids = out.get(s.style) || [];
-    if (!ids.includes(s.asset)) ids.push(s.asset);
+    if (!ids.includes(asset)) ids.push(asset);
     out.set(s.style, ids);
   }
   for (const ids of out.values()) ids.sort();
@@ -73,7 +74,7 @@ export function constructKey(candidate) {
 export function assembleCandidate(candidate, ctx = {}) {
   if (!constructKey(candidate)) return null;
   const findAsset = typeof ctx.findAsset === 'function' ? ctx.findAsset : () => null;
-  const rule = constructRule(candidate.style, findAsset, ctx.assetAttach || null);
+  const rule = constructRule(candidate.style, findAsset, ctx.assetAttach || null, { dealt: true });
   if (!rule) return null;
   const want = new Set(candidate.vocabulary);
   const vocabulary = rule.vocabulary.filter((v) => want.has(v.id));

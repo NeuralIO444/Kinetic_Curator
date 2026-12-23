@@ -9,6 +9,8 @@ import assert from 'node:assert/strict';
 import {
   constructRule,
   constructVocabularyIds,
+  dealtShapeId,
+  knownVocabularyIds,
   CONSTRUCT_STYLE_IDS,
   QUARTER_TURNS,
   FREE_TURNS,
@@ -17,6 +19,7 @@ import { assembleConstruct, constructTile, CONSTRUCT_MIN_PARTS, CONSTRUCT_MAX_PA
 import { autoAttachPoints } from './autoAttach.js';
 import { CANON_STYLES, CANON_STYLE_IDS } from '../data/canon/styles.js';
 import { ASSETS } from '../data/assets/index.js';
+import { dealLibrary } from '../panels/wetLabDeal.mjs';
 import { sanitizeOverlay } from '../assets/overlay.js';
 import { COST_WARNING_THRESHOLD } from '../assets/ingest.js';
 
@@ -30,6 +33,7 @@ const find = (id) => byId.get(id);
 
 // 1 — every style names a small vocabulary of real pool assets.
 {
+  const dealt = new Set(dealLibrary(ASSETS, []).map((a) => a.id));
   assert.deepEqual([...CONSTRUCT_STYLE_IDS], [...CANON_STYLE_IDS], 'all eleven styles carry a vocabulary');
   const all = new Set();
   for (const s of CANON_STYLES) {
@@ -38,11 +42,14 @@ const find = (id) => byId.get(id);
     assert.equal(new Set(ids).size, ids.length, `${s.id}: no primitive named twice`);
     for (const id of ids) {
       assert.ok(byId.has(id), `${s.id}: ${id} is a real pool asset`);
+      assert.ok(dealt.has(dealtShapeId(id)), `${s.id}: ${id} is dealt, as itself or as its redraw`);
       all.add(id);
     }
     assert.ok(Object.isFrozen(ids));
     assert.ok(s.assets.turns === 'quarter' || s.assets.turns === 'free');
-    assert.deepEqual(constructVocabularyIds(s.id), [...ids]);
+    assert.deepEqual(constructVocabularyIds(s.id), ids.map(dealtShapeId));
+    // a construct made before a redraw names the old mark, and is still a construct of the style
+    for (const id of [...ids, ...ids.map(dealtShapeId)]) assert.ok(knownVocabularyIds(s.id).includes(id), id);
   }
   assert.ok(all.size <= 60, `the dealt set stays small (${all.size} primitives across eleven styles)`);
   ok(`eleven styles, ${all.size} primitives in all, every one a real pool asset`);
@@ -97,7 +104,7 @@ const find = (id) => byId.get(id);
   let worstCost = 0;
   for (const id of CANON_STYLE_IDS) {
     const rule = constructRule(id, find);
-    const allowed = new Set(constructVocabularyIds(id));
+    const allowed = new Set(knownVocabularyIds(id));
     for (let i = 0; i < 40; i++) {
       const rec = assembleConstruct({ ...rule, seed: (i * 2246822519 + 7) >>> 0 });
       assert.ok(rec && rec.style === id);

@@ -286,6 +286,11 @@ const shelf = VOCAB.slice(0, 2).map((asset) => ({ style: STYLE, asset }));
     o.constructs.every((rec) => rec.style === other.styles[0]),
     `another Look, its own first style (${other.styles[0]})`,
   );
+  // every Look with a style deals constructs: a style whose shapes were redrawn deals the redraws
+  for (const p of COMPOSITION_PRESETS.filter((x) => x.styles?.length)) {
+    const dealt = resolveStageDeal(fresh(p), 1, commit).constructs;
+    assert.equal(dealt.length, 6, `${p.id} (${p.styles[0]}) deals ${dealt.length} constructs`);
+  }
   // (b) a filled shelf still wins: its style, not the Look's, and byte-identical to the same deal with no Look
   const filled = resolveStageDeal(base({ ...fresh(other), shapeShelf: shelf }), 1, commit);
   assert.ok(
