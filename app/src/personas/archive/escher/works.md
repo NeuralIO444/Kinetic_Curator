@@ -19,10 +19,10 @@ over. Take from it: a small cast can fill a stage if each one is cut to fit the 
 
 ## Day and Night (1938)
 tags: looks, color, keep
-source: https://escherinhetpaleis.nl/en/escher-today/experimenting-fishes-birds; https://escherinhetpaleis.nl/en/about-escher/the-life-of-escher
+source: https://escherinhetpaleis.nl/en/escher-today/experimenting-fishes-birds; https://escherinhetpaleis.nl/en/about-escher/the-life-of-escher; https://www.nga.gov/features/slideshows/mc-escher-life-and-work.html
 
-A woodcut from February 1938. White birds fly one way over a day landscape, black birds the other way over its mirror at
-night; each flock is the other's sky. He printed it himself more than six hundred times. Take from it: two families, two
+A woodcut from February 1938. A day landscape and its mirror image at night: the white birds melt into the daylight sky,
+the black birds make the night. He printed it himself more than six hundred times. Take from it: two families, two
 directions, one set of edges.
 
 ## Sky and Water I (June 1938)

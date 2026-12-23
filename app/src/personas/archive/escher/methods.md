@@ -41,8 +41,7 @@ close that one first, by moving what is already there.
 tags: marks, fresh
 source: https://escherinhetpaleis.nl/en/escher-today/experimenting-fishes-birds
 
-He started from a plain repeating shape and bent its sides until they read as a fish, a bird, a lizard. What is pushed out
-on one side is taken from the other. Move: start with the simplest marks in the pool as the bridge between two others.
+He started from a plain repeating shape and bent its sides until they read as a fish, a bird, a lizard. Move: start with the simplest marks in the pool as the bridge between two others.
 
 ## Copy the wall first
 tags: stuck, looks

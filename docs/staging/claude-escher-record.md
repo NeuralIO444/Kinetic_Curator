@@ -12,7 +12,7 @@ Issue: #3023, phase P1 of the spec. The issue stays open for the measures, his a
 
 ## What changes on stage
 
-Nothing. The three personas that are asked are named in `mindContract.js`, which is untouched, and the seats that solo or answer are the same lists as before. The DEV tuning panel shows one more seat.
+Nothing. The three personas that are asked are named in `mindContract.js`, which is untouched, and the seats that solo or answer are the same lists as before. The DEV tuning panel shows one more seat. Where a local embeddings model is set up, his 17 tagged entries are indexed at idle with everyone else's (105 in all, 88 before); no other persona can read them.
 
 ## Choices for Matt
 

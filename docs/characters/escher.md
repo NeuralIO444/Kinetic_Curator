@@ -52,7 +52,10 @@ Checked 2026-12-23. The dates, his teacher and the Alhambra visits:
 [Sky and Water I](https://escherinhetpaleis.nl/en/about-escher/masterpieces/sky-and-water-i), [fish and birds](https://escherinhetpaleis.nl/en/escher-today/experimenting-fishes-birds), [Metamorphosis II](https://www.nga.gov/artworks/61278-metamorphosis-ii). His words on the
 shared border are quoted in Doris Schattschneider,
 ["The Mathematical Side of M. C. Escher"](https://macosa.dima.unige.it/om/voci/triango/escher/escher.pdf), Notices of the AMS, June/July 2010. The two biographies disagree on the
-town where he died, so it is left out.
+town where he died, so it is left out, and on when he came to Haarlem: 1919 is Escher in Het Paleis's date, MacTutor has 1920.
+
+The size of his moves, how often he works without TOTEM, what a passed motif is, and that in-between shapes come later are
+Matt's answers of 2026-12-23, given on cards in the project thread.
 
 This persona is KC-1's homage. It does not speak for M.C. Escher, and neither his estate nor the M.C. Escher Company has
 endorsed it. No image of his work is in this repo.

@@ -1,7 +1,7 @@
 ---
 persona: escher
 file: rulings
-source: docs/design/escher-interlock-persona-spec-2026-12-22.md; #3023; docs/design/persona-kernel-spec.md §3
+source: docs/design/escher-interlock-persona-spec-2026-12-22.md; #3023; Matt’s answers on decision cards in the KC1 project thread, 2026-12-23; docs/design/persona-kernel-spec.md §3
 checked: 2026-12-23
 ---
 
@@ -11,9 +11,9 @@ checked: 2026-12-23
 
 - **Name on every surface:** INTERLOCK. The real name stays in code and docs. No likeness.
 - **Morph (2026-12-23):** arrange marks he already has. True in-between shapes come later.
-- **Move size:** half of LOIS and Davis, one small eased move a phrase.
-- **No TOTEM on stage:** he keeps fitting neighbours, about half as often.
-- **A motif passed in the jam is the gesture:** the kind of move, its direction and its timing. Not the material.
+- **Move size (2026-12-23):** half of LOIS and Davis, one small eased move a phrase.
+- **No TOTEM on stage (2026-12-23):** he keeps fitting neighbours, about half as often.
+- **A motif passed in the jam is the gesture (2026-12-23):** the kind of move, its direction and its timing. Not the material.
 - **Lines:** Matt signs every one before it is used.
 
 ## Standing laws that touch every persona
