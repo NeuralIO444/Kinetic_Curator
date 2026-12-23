@@ -19,6 +19,8 @@ import { PLATE_GLSL } from '../engine/plateBody.mjs';
 import { WASH_GLSL } from '../engine/washBody.mjs'; // #1549 — material:'wash'
 import { STIPPLE_GLSL } from '../engine/stippleBody.mjs'; // #1549 — material:'stipple'
 import { GROW_MAP_SIZE } from './growMap.mjs';
+import { CHARS_HIGH, GROW_COLS } from './growLaw.mjs';
+import { COUNT_CAP, COUNT_CELL, COUNT_COLS } from './countLaw.mjs';
 import { ENGRAVE_GLSL } from '../engine/engraveBody.mjs'; // Phase 2 S4 — creature engraving finish
 import { GLASS_BEVEL } from './glassBevel.mjs';
 import { GLASS_CAUSTIC } from './glassCaustic.mjs';
@@ -422,6 +424,13 @@ vec2 growAt(vec2 p) {
   vec2 inset = vec2(${(0.5 / GROW_MAP_SIZE).toFixed(8)});
   return textureLod(u_growMap, v_engA.xy + clamp(p / 100.0, inset, 1.0 - inset) * v_engA.zw, 0.0).rg;
 }
+// COUNT (gl/countLaw.mjs): how far inside character c this point is, both in the character's own 100-unit box
+float countAt(float c, vec2 p) {
+  if (c < 0.0 || abs(p.x - 50.0) > 49.0 || abs(p.y - 50.0) > 49.0) return -50.0;
+  vec2 at = (vec2(mod(c, ${COUNT_COLS}.0), floor(c / ${COUNT_COLS}.0)) + p / 100.0) * ${COUNT_CELL}.0;
+  at.y += float(textureSize(u_growMap, 0).y - ${CHARS_HIGH});
+  return textureLod(u_growMap, at / vec2(textureSize(u_growMap, 0)), 0.0).r;
+}
 out vec4 o;
 void main() {
   // #2010 P3 — the distortion channel. The screen-space derivatives are taken FIRST, in uniform control flow (GLSL ES
@@ -470,6 +479,33 @@ void main() {
   // less the swell, how much is drawn, breath, 1 = the wave grows from the root). The map (gl/growMap.mjs) holds when a point is drawn (0..1)
   // and how far it is to the free end of its line.
   if (v_engP.x < -0.5) {
+   if (v_engP.x < -2.5) {
+    // COUNT (gl/countLaw.mjs): the field inside the stamp is wiped and its writing rolls through it. engA = (middle, height,
+    // step), engB = the characters now, engC = the ones before, engP = (-(3 + field ink + 3 x writing ink), roll, half window)
+    vec2 cspan = v_cell.zw - v_cell.xy;
+    vec2 cp = (suv - v_cell.xy) / cspan * 199.5 - 49.75 - v_engA.xy;
+    float cpx = 199.5 * max(length(gdx / cspan), length(gdy / cspan)); // the mark's units in a pixel
+    float ccode = floor(-v_engP.x - 2.5);
+    vec2 cin = clamp((v_engP.zw - abs(cp)) / max(cpx, 1e-4) + 0.5, 0.0, 1.0);
+    float cfield = cin.x * cin.y;
+    float cn = v_engB.y < -0.5 ? 1.0 : v_engB.z < -0.5 ? 2.0 : v_engB.w < -0.5 ? 3.0 : 4.0;
+    float cx = cp.x / v_engA.w + 0.5 * cn;
+    int ci = int(clamp(floor(cx), 0.0, cn - 1.0));
+    float csize = ${COUNT_CAP}.0 / v_engA.z;
+    vec2 cq = vec2((cx - float(ci) - 0.5) * v_engA.w, cp.y);
+    float cnow = v_engB[ci];
+    float cwas = v_engC[ci];
+    float croll = abs(cnow - cwas) < 0.5 ? 1.0 : v_engP.y;
+    float ctravel = v_engP.w + 0.5 * v_engA.z;
+    float cd = countAt(cnow, 50.0 + csize * (cq - vec2(0.0, (1.0 - croll) * ctravel)));
+    if (croll < 1.0) cd = max(cd, countAt(cwas, 50.0 + csize * (cq + vec2(0.0, croll * ctravel))));
+    float cink = clamp(cd / csize / max(cpx, 1e-4) + 0.5, 0.0, 1.0);
+    float cwrite = floor(ccode / 3.0);
+    float cbase = ccode - 3.0 * cwrite;
+    vec4 cfill = cbase < 0.5 ? vec4(0.0) : cbase < 1.5 ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(0.0, 1.0, 0.0, 1.0);
+    vec4 ctext = cwrite < 1.5 ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(0.0, 1.0, 0.0, 1.0);
+    t = mix(t, mix(cfill, ctext, cink), cfield);
+   } else {
     vec2 gspan = v_cell.zw - v_cell.xy;
     vec2 gau = (suv - v_cell.xy) / gspan * 199.5 - 49.75;
     vec2 gp = v_engB.xy + (gau - 50.0) * v_engB.zw;   // the point in the mark's own 100-unit box
@@ -492,6 +528,7 @@ void main() {
     gkeep *= smoothstep(gebb - 1.0, gebb, gm.y);
     t = textureGrad(u_atlas, suv, gdx, gdy) * gkeep;
     growKeep = gkeep;
+   }
   }
   // Open Hand. Amount 0 never enters. The seed picks the ink: stroke, hollow, double, crop.
   if (u_hands.y > 0.0) {

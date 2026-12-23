@@ -78,6 +78,7 @@ const SHELF_CENSUS = [
   'feel', // #2827: no default, absence is PARAM_REST (1 = the style's own)
   'markGrow', // GROW and WAVE: no default, absence is PARAM_REST (1)
   'markWave',
+  'markCount',
   'squash',
   'trails', // teamLab TL4.2 (#2743): the TRAILS shelf row (no default — absence is off, the scanography precedent)
   'growthRate',

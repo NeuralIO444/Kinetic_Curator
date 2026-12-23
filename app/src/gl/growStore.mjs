@@ -3,6 +3,8 @@
 // on when the browser was idle.
 import { ASSETS } from '../data/assets/index.js';
 import { GROW_IDS, GROW_MARKS } from '../data/growMarks.mjs';
+import { COUNT_CHARS } from '../data/countMarks.mjs';
+import { charMap } from './countLaw.mjs';
 import { growMap } from './growMap.mjs';
 
 const made = new Map(); // asset -> its map, or null when its drawing holds no line
@@ -13,6 +15,13 @@ export function growMapOf(asset) {
     made.set(asset, art ? growMap(art.svg, GROW_MARKS[asset]) : null);
   }
   return made.get(asset);
+}
+
+/** The map of a character a stamp can show (COUNT), by its place in COUNT_CHARS. */
+const chars = new Map();
+export function charMapOf(i) {
+  if (!chars.has(i)) chars.set(i, charMap(ASSETS.find((a) => a.id === `typ_${COUNT_CHARS[i]}`).svg));
+  return chars.get(i);
 }
 
 let warming = false;

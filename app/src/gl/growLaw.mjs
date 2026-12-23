@@ -7,6 +7,7 @@
 //   in between             the free ends breathe back a little and the soft marks carry a slow wave (the shader does both)
 import { GROW_IDS, GROW_MARKS, isGrowMark } from '../data/growMarks.mjs';
 import { MOTION_SEC_PER_BEAT } from './frameClock.mjs';
+import { GROW_MAP_SIZE } from './growMap.mjs';
 
 /** The first mark law whose marks draw themselves (gl/markSeed.mjs LIVE_MARK_LAW); older takes keep their picture. */
 export const GROW_LAW = 3;
@@ -119,12 +120,16 @@ export function growWords(it, seed, frame, cell, geo) {
   ];
 }
 
-/** Where an asset's map sits in the growth texture: columns, rows, and its cell [u, v, du, dv]. */
+/** Where an asset's map sits in the growth texture: columns, rows, and its cell [u, v, du, dv]. Under the maps stand the
+ *  characters the stamps count with, `CHARS_HIGH` texels of them. */
 export const GROW_COLS = 4;
+export const CHARS_HIGH = 384;
 export const GROW_ROWS = Math.ceil(GROW_IDS.length / GROW_COLS);
+/** The marks' share of the texture's height. */
+const MAPS = (GROW_ROWS * GROW_MAP_SIZE) / (GROW_ROWS * GROW_MAP_SIZE + CHARS_HIGH);
 export function growCell(asset) {
   const i = GROW_IDS.indexOf(asset);
   return i < 0
     ? null
-    : [(i % GROW_COLS) / GROW_COLS, Math.floor(i / GROW_COLS) / GROW_ROWS, 1 / GROW_COLS, 1 / GROW_ROWS];
+    : [(i % GROW_COLS) / GROW_COLS, (Math.floor(i / GROW_COLS) / GROW_ROWS) * MAPS, 1 / GROW_COLS, MAPS / GROW_ROWS];
 }

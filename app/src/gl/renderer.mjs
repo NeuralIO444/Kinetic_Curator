@@ -85,9 +85,11 @@ import {
   stripFramesFor,
 } from '../data/cellKinemes.js'; // #1431 KINEME C
 import { LIVE_MARK_LAW, markSeed, markWord } from './markSeed.mjs';
-import { growWords, growCell, GROW_COLS, GROW_ROWS } from './growLaw.mjs'; // GROW and WAVE
+import { growWords, growCell, CHARS_HIGH, GROW_COLS, GROW_ROWS } from './growLaw.mjs'; // GROW and WAVE
 import { GROW_MAP_SIZE } from './growMap.mjs';
-import { growMapOf, warmGrowMaps } from './growStore.mjs';
+import { charMapOf, growMapOf, warmGrowMaps } from './growStore.mjs';
+import { countWords, COUNT_CELL, COUNT_COLS } from './countLaw.mjs'; // COUNT
+import { isCountMark } from '../data/countMarks.mjs';
 import { isGrowMark } from '../data/growMarks.mjs';
 import { NOTE_PERIOD_LAW } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
 import { isStrokeOnlyInkAsset } from '../data/inkPaint.js'; // #2104 Q2: the paint-structure predicate — line work takes the ink
@@ -1094,7 +1096,9 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
     const own =
       cellFrame && cellFrame.grow && !it.engrave && isGrowMark(it.asset, cellFrame.grow.law)
         ? growWords(it, markSeed(it), cellFrame.grow, cellFrame.growCell(it.asset), it._cell?.geo)
-        : null;
+        : cellFrame && cellFrame.count && !it.engrave && !it._cell?.geo && isCountMark(it.asset, cellFrame.count.law)
+          ? cellFrame.countChars(countWords(it.asset, cellFrame.count))
+          : null;
     const stripK = cellFrame && stripFramesFor(it.asset) ? getCellKineme(ASSET_CELL_KINEME[it.asset]) : null;
     if (stripK) {
       // #2104 step 4 (§10 ruling 4) — the cell library's LINE-BOIL runs on the standing
@@ -1731,24 +1735,45 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     const map = cell && growMapOf(asset);
     if (map) {
       const N = GROW_MAP_SIZE;
-      gl.activeTexture(gl.TEXTURE0 + GROW_UNIT);
-      if (!growTex) {
-        growTex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, growTex);
-        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, GROW_COLS * N, GROW_ROWS * N);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      }
-      gl.bindTexture(gl.TEXTURE_2D, growTex);
+      growTexture();
       const x = Math.round(cell[0] * GROW_COLS) * N;
-      const y = Math.round(cell[1] * GROW_ROWS) * N;
+      const y = Math.round(cell[1] / cell[3]) * N;
       gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, N, N, gl.RG, gl.FLOAT, map);
       gl.activeTexture(gl.TEXTURE0);
     }
     growMade.set(asset, map ? cell : null);
     return growMade.get(asset);
+  }
+  /** The texture of the maps, on its unit: the marks' maps, and the stamps' characters under them. */
+  function growTexture() {
+    gl.activeTexture(gl.TEXTURE0 + GROW_UNIT);
+    if (!growTex) {
+      growTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, growTex);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, GROW_COLS * GROW_MAP_SIZE, CHARS_TOP + CHARS_HIGH);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, growTex);
+  }
+  // COUNT (gl/countLaw.mjs): the frame's block, and the characters that are up already.
+  let count = null;
+  const CHARS_TOP = GROW_ROWS * GROW_MAP_SIZE;
+  const charsUp = new Set();
+  function countChars(words) {
+    for (let k = 4; k < 12; k++) {
+      const i = words[k];
+      if (i < 0 || charsUp.has(i)) continue;
+      const N = COUNT_CELL;
+      growTexture();
+      const y = CHARS_TOP + Math.floor(i / COUNT_COLS) * N;
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, (i % COUNT_COLS) * N, y, N, N, gl.RG, gl.FLOAT, charMapOf(i));
+      gl.activeTexture(gl.TEXTURE0);
+      charsUp.add(i);
+    }
+    return words;
   }
   function growUniforms(p) {
     gl.uniform1i(U(p, 'u_growMap'), bindTex(GROW_UNIT, growTex));
@@ -2422,6 +2447,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       kinemes: kinemeTable,
       ...(ownSeeds ? { ownSeeds } : {}),
       ...(grow ? { grow, growCell: growCellReady } : {}),
+      ...(count ? { count, countChars } : {}),
       // #2104 step 4 — the standing world's boil rides the frame clock only while a world
       // stands, so a world-less frame's cellFrame is exactly the pre-world shape.
       ...(worldBoilFps > 0 ? { boilFps: worldBoilFps } : {}),
@@ -2640,6 +2666,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     ownSeeds = (contract.markLaw ?? LIVE_MARK_LAW) !== 0;
     if (contract.grow && !grow) warmGrowMaps();
     grow = contract.grow || null; // GROW and WAVE: absent = every mark as it is drawn
+    count = contract.count || null; // COUNT: absent = every stamp as it is drawn
     spec = contract.spectrum || null; // #1482 P3
     specUploaded = false;
     squash = contract.squash || 0; // #594 PR3
