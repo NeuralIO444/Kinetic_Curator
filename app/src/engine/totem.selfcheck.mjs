@@ -205,7 +205,7 @@ ok('for a minute no mark jumps or blinks, and one that comes round does it out o
   const fresh = (mode = 'grid') => {
     useStore.setState({
       layoutParams: { ...start, mode },
-      totemOwn: null,
+      layoutOwn: null,
       voiceMix: null,
       undoStack: [],
       redoStack: [],

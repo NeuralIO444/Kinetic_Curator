@@ -1,19 +1,23 @@
 // layoutKeep.mjs — a layout that comes with settings of its own (#3022). Pure.
 //
-// TOTEM needs many small marks that overlap. A press on its tile sets them in one go, and a press on another tile gives back
-// what stood before. What stood travels in the params themselves (`layoutBefore`, only while TOTEM is up), so an undo, a
-// favorite, a take and a saved project each carry their own, and a TOTEM that came another way has none and gives nothing back.
-// What the player changed while on TOTEM is kept for the session (`own`), so coming back finds it (Matt's law of Dec 20,
+// TOTEM and LIVING need many small marks that overlap. A press on such a tile sets them in one go, and a press on another tile gives back
+// what stood before. What stood travels in the params themselves (`layoutBefore`, only while it is up), so an undo, a
+// favorite, a take and a saved project each carry their own, and one that came another way has none and gives nothing back.
+// What the player changed while there is kept for the session (`own`), so coming back finds it (Matt's law of Dec 20,
 // 2026: settings stick per layout). A locked dial is never touched.
-import { LAYOUT_BEFORE_KEYS, TOTEM_SETUP } from '../data/layout-modes.js';
+import { LAYOUT_SETUPS, layoutBeforeKeys } from '../data/layout-modes.js';
 
-const take = (from) =>
-  Object.fromEntries(LAYOUT_BEFORE_KEYS.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]));
+const take = (from, mode) =>
+  Object.fromEntries(
+    layoutBeforeKeys(mode)
+      .filter((k) => from[k] !== undefined)
+      .map((k) => [k, from[k]]),
+  );
 // LITERAL's lock holds what its panel holds: how much, and what of
 const held = (locked, k) => locked?.[k] || (k === 'totemSense' && locked?.totemLiteral);
-const lay = (over, values, locked) => {
+const lay = (over, values, locked, mode) => {
   const next = { ...over };
-  for (const k of LAYOUT_BEFORE_KEYS) {
+  for (const k of layoutBeforeKeys(mode)) {
     if (held(locked, k)) continue;
     if (values[k] === undefined) delete next[k];
     else next[k] = values[k];
@@ -21,20 +25,30 @@ const lay = (over, values, locked) => {
   return next;
 };
 
+const setupOf = (mode) => (Object.hasOwn(LAYOUT_SETUPS, mode) ? LAYOUT_SETUPS[mode] : null);
+
 /**
- * What a press starts from: the layout on its way in, when TOTEM is one of the two (a tile's MIX takes 2 s to land). A MIX
- * toward a whole voice, or one held by hand, has not arrived, and a press starts from what stands.
+ * What a press starts from: the layout on its way in, when one of the two has settings of its own (a tile's MIX takes 2 s to
+ * land). A MIX toward a whole voice, or one held by hand, has not arrived, and a press starts from what stands.
  */
 export function standingLayout(params, mix) {
   const to = mix?.auto && mix.to?.paletteId === null ? mix.to.params : null; // a layout-only MIX names no palette
-  return to && (to.mode === 'totem' || params.mode === 'totem') ? to : params;
+  return to && (setupOf(to.mode) || setupOf(params.mode)) ? to : params;
 }
 
-/** The params a press on tile `mode` starts from, and TOTEM's own settings to remember. The mode itself is the caller's to set. */
+/**
+ * The params a press on tile `mode` starts from, and what to remember of the layouts with settings of their own, by mode.
+ * The mode itself is the caller's to set.
+ */
 export function landLayout(params, mode, own = null, locked = null) {
-  const [from, to] = [params.mode === 'totem', mode === 'totem'];
-  if (from === to) return { params, own };
-  if (to) return { params: { ...lay(params, { ...TOTEM_SETUP, ...own }, locked), layoutBefore: take(params) }, own };
-  const { layoutBefore, ...rest } = params;
-  return layoutBefore ? { params: lay(rest, layoutBefore, locked), own: take(params) } : { params: rest, own };
+  if (params.mode === mode) return { params, own };
+  let [at, kept] = [params, own];
+  if (setupOf(params.mode)) {
+    const { layoutBefore, ...rest } = params;
+    at = layoutBefore ? lay(rest, layoutBefore, locked, params.mode) : rest;
+    if (layoutBefore) kept = { ...own, [params.mode]: take(params, params.mode) };
+  }
+  const setup = setupOf(mode);
+  if (setup) at = { ...lay(at, { ...setup, ...kept?.[mode] }, locked, mode), layoutBefore: take(at, mode) };
+  return { params: at, own: kept };
 }
