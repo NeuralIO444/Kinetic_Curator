@@ -14,10 +14,10 @@
 | `?dev=0` or `?dev=off` | turns it off again |
 
 - It writes the same saved preference as the Settings switch, so the DEV tab stays after the link is closed. The switch is unchanged, and Dev mode is still off by default.
-- The panel opens after the first picture is up so its own download is not counted in the times it shows.
+- The panel opens after the first picture is up, so its own download is not counted in the times it shows.
 
 - A stage that shows nothing for a minute keeps the tab you are on.
-- The DEV panel lost a request for a tab when it was already open (`DevPanel.jsx` used it up inside a state updater). Fixed, because the link meets that case every second visit.
+- The DEV panel lost a request for a tab when it was already open or still loading (`DevPanel.jsx` used it up while rendering, and React can throw a render away). Fixed, because the link meets that case every second visit.
 
 **Checked.** `devPanel.selfcheck` (address cases, read before the first render). In the built app at 1376 × 894 with touch: `?dev=startup` shows "Startup: first picture after …", a plain reload keeps DEV, `?dev=0` removes it.
 
