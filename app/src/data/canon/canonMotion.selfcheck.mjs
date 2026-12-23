@@ -249,7 +249,7 @@ const ids = (rs) => rs.map((r) => r.id);
 // ── 5. dealt behaviour byte-identical (hashes taken on main @ 6d37f9b, before the Canon) ─────────────────────
 {
   const pins = {
-    layouts: [LAYOUT_MODES, '1f8817adf5d8bb49'], // #3022 re-pin: + totem only, and #2980 re-pin: + fill only (checked below)
+    layouts: [LAYOUT_MODES, '89f2613f1666f5ba'], // re-pin: + living only (checked below), #3022 re-pin: + totem only, and #2980 re-pin: + fill only (checked below)
     behaveIds: [BEHAVE_IDS, '3e6414f0ec366196'],
     behave: [BEHAVE, '91d27a8073e94f12'],
     chips: [MOTION_MODES, 'aa29e3d08723ec0a'],
@@ -270,7 +270,7 @@ const ids = (rs) => rs.map((r) => r.id);
     deck: [VOICE_DECK, '18f39e25f060cf8c'], // #3022 re-pin: the eden voice became totem and Lichen moved to dla, the other 89 unchanged (verified per-voice) · #2107 re-pin: + 19 family voices appended, the first 72 unchanged · #2150 re-pin: glyph losses + wardrobe re-draws over the narrowed pool (17 of 72 voices, verified per-voice)
   };
   assert.equal(
-    sha(LAYOUT_MODES.filter((m) => m.id !== 'fill' && m.id !== 'totem')),
+    sha(LAYOUT_MODES.filter((m) => m.id !== 'fill' && m.id !== 'totem' && m.id !== 'living')),
     '2f2c2e591436f2e2',
     'every earlier layout is unchanged',
   );

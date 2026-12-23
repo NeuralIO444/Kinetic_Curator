@@ -43,6 +43,7 @@ export const LAYOUT_MODES = [
   { id: 'gaussian', name: 'gaussian', glyph: 'gaus' }, // #1194
   { id: 'circlepack', name: 'circle pack', glyph: 'pack' }, // #1195
   { id: 'fill', name: 'fill a shape', glyph: 'fill' }, // #2980
+  { id: 'living', name: 'living lines', glyph: 'living' }, // marks strung along lines that drift and reconnect
   { id: 'colonize', name: 'colonize', glyph: 'branch' }, // #1197
   { id: 'voronoi-cells', name: 'voronoi cells', glyph: 'cell' }, // #1196
   { id: 'streamline', name: 'streamlines', glyph: 'stream' }, // #1794
@@ -126,7 +127,16 @@ export const TOTEM_SETUP = Object.freeze({
   alpha: Object.freeze([45, 90]),
   overlap: true,
 });
-/** The settings that stand aside in `layoutBefore` while TOTEM is up. */
+/** What LIVING's lines need: many small marks, close enough to read as a line. Choice for Matt. */
+export const LIVING_SETUP = Object.freeze({
+  count: 800,
+  scale: Object.freeze({ x: Object.freeze([0.18, 0.38]), y: Object.freeze([0.18, 0.38]) }),
+  alpha: Object.freeze([75, 100]),
+  overlap: true,
+});
+/** The layouts that come with settings of their own (state/layoutKeep.mjs). */
+export const LAYOUT_SETUPS = Object.freeze({ totem: TOTEM_SETUP, living: LIVING_SETUP });
+/** The settings that stand aside in `layoutBefore` while one of those is up. */
 export const LAYOUT_BEFORE_KEYS = Object.freeze([
   ...Object.keys(TOTEM_SETUP),
   'totemLiteral',
@@ -1119,10 +1129,10 @@ export function normalizeLayoutParams(partial) {
     delete next.phylloForm;
   if (Object.hasOwn(next, 'totemSense') && pickEnum(next.totemSense, TOTEM_SENSES, 'shape') === 'shape')
     delete next.totemSense;
-  // #3022 — what stood before TOTEM: only while TOTEM is up, and only the settings it sets aside
+  // #3022 — what stood before a layout with settings of its own: only while it is up, and only the settings it sets aside
   if (Object.hasOwn(next, 'layoutBefore')) {
     const b = next.layoutBefore;
-    if (next.mode === 'totem' && b && typeof b === 'object' && !Array.isArray(b))
+    if (Object.hasOwn(LAYOUT_SETUPS, next.mode) && b && typeof b === 'object' && !Array.isArray(b))
       next.layoutBefore = Object.fromEntries(
         LAYOUT_BEFORE_KEYS.filter((k) => Object.hasOwn(b, k)).map((k) => [k, b[k]]),
       );

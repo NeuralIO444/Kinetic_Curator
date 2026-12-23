@@ -1096,8 +1096,8 @@ export const createLayoutSlice = (set) => ({
    * authored count regardless of what the live canvas is drawing.
    */
   perfClampOverride: null,
-  /** #3022 — TOTEM's settings as the player left them (state/layoutKeep.mjs). Session only. */
-  totemOwn: null,
+  /** #3022 — the settings of TOTEM and LIVING as the player left them, by mode (state/layoutKeep.mjs). Session only. */
+  layoutOwn: null,
   /** #594 — the ONE scene sun (never per layer, never a list). null = off. */
   light: null,
   /**
@@ -1544,11 +1544,11 @@ export const createLayoutSlice = (set) => ({
       if (!stub) return {};
       if (state.lockedParams.mode) return {};
       const from = standingLayout(state.layoutParams, state.voiceMix); // #3022
-      const landed = landLayout(from, stub.id, state.totemOwn, state.lockedParams);
+      const landed = landLayout(from, stub.id, state.layoutOwn, state.lockedParams);
       const merged = withLayoutLaw({ ...landed.params, mode: stub.id });
       // Pressing the standing mode does nothing, unless the scene was made under an older layout law (#2924).
       if (merged.mode === from.mode && merged.layoutLaw === from.layoutLaw) return {};
-      return { ...openParamsMix(state, merged, { name: stub.name }), totemOwn: landed.own };
+      return { ...openParamsMix(state, merged, { name: stub.name }), layoutOwn: landed.own };
     }),
 
   /**
@@ -1563,7 +1563,7 @@ export const createLayoutSlice = (set) => ({
       if (!known || (state.lockedParams.mode && id !== state.layoutParams.mode)) return {};
       const seed = freshSeed(state.seed);
       const from = standingLayout(state.layoutParams, state.voiceMix); // #3022
-      const landed = landLayout(from, id, state.totemOwn, state.lockedParams);
+      const landed = landLayout(from, id, state.layoutOwn, state.lockedParams);
       const rolled = withLayoutLaw(rollTile(id, landed.params, state.lockedParams, mkRng(seed)), state.lockedParams);
       return {
         ...pushToUndo(state, true),
@@ -1572,7 +1572,7 @@ export const createLayoutSlice = (set) => ({
         ...(id === 'ca' ? { caGrid: createGrid(40, 28, seed) } : null),
         voiceMix: null,
         activeVoiceId: null,
-        totemOwn: landed.own,
+        layoutOwn: landed.own,
       };
     }),
 
