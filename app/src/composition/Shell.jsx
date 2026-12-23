@@ -1,7 +1,8 @@
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { panelsByZone } from './PanelRegistry.js';
-import { devModeOn, onDevModeChange } from './devMode.mjs';
-import { onDevPanelRequest } from '../panels/devTabs.mjs';
+import { devLink, devModeOn, onDevModeChange } from './devMode.mjs';
+import { onDevPanelRequest, requestDevPanel } from '../panels/devTabs.mjs';
+import { STOP_LOOKING_MS, startupTimer } from '../dev/startupTimer.mjs';
 import { ErrorBoundary } from '../components/ErrorBoundary.jsx';
 import { DrawerOverlay } from '../components/DrawerOverlay.jsx';
 import { useStore } from '../state/store.js';
@@ -9,6 +10,7 @@ import { shouldExportOnKey, exportSavedMessage } from '../panels/pipeline/pipeli
 import { buildExportBundle, downloadJsonFile, exportEnvelopeFilename } from '../panels/pipeline/bundleFile.js';
 
 const TAB_STORAGE_KEY = 'kc:active-panel-tab';
+const LINK_LOOK_MS = 250;
 
 /**
  * Composition root — zero business logic.
@@ -68,6 +70,21 @@ export function Shell({ dispatchPipe, containerRef, gridTemplate, dividerProps }
       }),
     [],
   );
+
+  // `?dev=<tab>` opens the DEV panel there once the first picture is up: opening it sooner would add its own download to the launch
+  // it reports on. No picture within a minute: leave the player on the tab they are using.
+  useEffect(() => {
+    const tab = devLink()?.tab;
+    if (!tab) return undefined;
+    let looks = STOP_LOOKING_MS / LINK_LOOK_MS;
+    let timer = 0;
+    const look = () => {
+      if (startupTimer.report()) requestDevPanel(tab);
+      else if (--looks > 0) timer = setTimeout(look, LINK_LOOK_MS);
+    };
+    look();
+    return () => clearTimeout(timer);
+  }, []);
 
   // #2077: activeTab can name a panel that just left the strip (Dev mode
   // switched off while the DEV tab is open). The shown panel is derived,

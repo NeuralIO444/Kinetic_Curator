@@ -1,6 +1,7 @@
 /* ─── App Layout ─── */
 .app {
   height: 100vh;
+  height: 100dvh;
   display: grid;
   /* one column that may shrink to the window: without minmax(0, 1fr) the column grows to its widest child's minimum, and a
      long HITS row (12 pills) pushed the whole page 700px wider than the window, hiding the top bar and clipping the panels */
@@ -24,6 +25,7 @@
   min-height: 0;
   min-width: 0;
   max-height: calc(100vh - 136px);
+  max-height: calc(100dvh - 136px);
   overflow-y: auto;
   padding: 0 2px;
 }
@@ -79,6 +81,7 @@
   padding: 0;
   gap: 0;
   height: 100vh;
+  height: 100dvh;
 }
 .app-fullscreen .grid > .col:not(:first-child) {
   display: none;
@@ -88,12 +91,16 @@
 }
 .app-fullscreen .grid > .col:first-child {
   max-height: 100vh;
+  max-height: 100dvh;
   padding: 0;
 }
 .app-fullscreen .panel-canvas {
   height: 100vh;
+  height: 100dvh;
   min-height: 100vh;
+  min-height: 100dvh;
   max-height: 100vh;
+  max-height: 100dvh;
   border: none;
   margin: 0;
 }
@@ -101,6 +108,7 @@
   margin: 0;
   border: none;
   height: 100vh !important;
+  height: 100dvh !important;
 }
 
 .master-bar {
@@ -1187,6 +1195,7 @@
   .app {
     height: auto;
     min-height: 100vh;
+    min-height: 100dvh;
     grid-template-rows: auto 1fr auto auto;
   }
   .palette-strip {
@@ -1273,6 +1282,7 @@
   gap: 0;
   overflow: hidden;
   max-height: calc(100vh - 72px - 36px - 26px);
+  max-height: calc(100dvh - 72px - 36px - 26px);
 }
 
 /* Palette wing (#953) — slide-out lab anchored to the palette strip. */
@@ -1282,6 +1292,7 @@
   right: 0;
   width: 300px;
   max-height: calc(100vh - 140px);
+  max-height: calc(100dvh - 140px);
   overflow-y: auto;
   z-index: 60;
   background: var(--panel, #101014);
