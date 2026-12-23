@@ -10,6 +10,9 @@ BREATH, DRIFT and PULSE are now registered sources (`driver:breath` and so on), 
 Brush wobble and palette breath do not move the pose, so they are not sources; the check names them, so a new driver has to be
 one or the other. ORGANIC and CADENCE have no clock: they are placement, and fold through the rule without being sources.
 
+**Not wired:** the running app does not load these source records. The stage runs the same functions directly; the records are
+read by the mover law's check, which holds them equal to the stage.
+
 **Checks** (`moverLaw.selfcheck`, 10): the in-place rule equals `composePose` bit for bit; both passes equal the loops they
 replace bit for bit, with and without pinned marks; each source equals the stage's evaluator.
 

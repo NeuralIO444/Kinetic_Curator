@@ -10,6 +10,9 @@ piece's own pose and hangs it on its parent with `composeJoint`. A creature's ga
 Every Canon gait is a registered source on the bar clock (`gait-stage:organic-performing` and so on), answering through the
 same `gaitNodePose`. The assembled creature's own walk was already registered (`rigSources.js`).
 
+**Not wired:** the running app does not load these source records. The stage runs the same functions directly; the records are
+read by the mover law's check, which holds them equal to the stage.
+
 The style feel of #2827 swings a piece about its parent's joint, which is a rotation about a pivot. It keeps its own few lines
 in `gaitStage.js`: nothing else needs that rule yet.
 

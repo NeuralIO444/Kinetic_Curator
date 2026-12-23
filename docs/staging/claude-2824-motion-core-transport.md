@@ -8,7 +8,12 @@ mover, for both FLOW and PATH. FLOW and the four path families are registered so
 from home.
 
 **Fixed on the way:** on a PATH layer, a mark the artist pinned (or a heavy solid its family holds still) was shown at whatever
-offset was last left in a scratch array, which could be another layer's. It now stays home, as it already did under FLOW.
+offset was last left in a scratch array, which could be another layer's. It now stays home, as it already did under FLOW. A take
+where a mark was pinned part way through a PATH plays differently there: the mark goes home instead of freezing where it was.
+A mark pinned from the start of a fresh session is unchanged.
+
+**Not wired:** the running app does not load these source records. The stage runs the same functions directly; the records are
+read by the mover law's check, which holds them equal to the stage.
 
 **Checks** (`moverLaw.selfcheck`, 14): each source equals the offset the stage shows, bit for bit; the pinned mark stays home;
 the undo restores the cached positions. `travel.selfcheck` passes unchanged (741).

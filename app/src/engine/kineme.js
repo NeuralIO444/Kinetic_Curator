@@ -1347,7 +1347,7 @@ export function travelStretchAmount(speedPxSec) {
  *   speed, radius,   // #1575: PATH rate multiplier / px amplitude (recipe data)
  *   deform,          // #1575: optional stretch scratch { amt, ax, ay } sized to n
  *   store,           // createTravelStore() — caller-owned, required
- *   delta,           // #2824: optional object, handed the offsets shown ({ dx, dy }, good until the next call)
+ *   delta,           // #2824: optional object, handed PATH's offsets ({ dx, dy }; a pinned mark's entry is not set; good until the next call)
  *   sceneId,         // the scene identity half of the state key
  *   frameMs,         // spine-A frame time to accumulate (0 on a held frame)
  *   shed,            // governor travel shed: settle home, no drive
