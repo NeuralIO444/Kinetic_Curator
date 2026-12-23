@@ -22,7 +22,7 @@ import shipped from './tuning.json' with { type: 'json' };
 export const TUNING_SCHEMA = 'kc-persona-tuning/1';
 
 /** The band seats, in cast order — the personas the tuning table addresses. */
-export const TUNING_SEATS = Object.freeze(['lois', 'davis', 'queen', 'governor', 'carson', 'greiman', 'ashworth']);
+export const TUNING_SEATS = Object.freeze(['lois', 'davis', 'queen', 'governor', 'carson', 'greiman', 'ashworth', 'escher']);
 
 /** Each seat's band role (spec §3b), with its surface callsign where it has one — how a surface may
  * refer to a seat, in display case (casing is data here, per the casing-in-CSS rule). The rhythm
@@ -35,6 +35,7 @@ export const TUNING_SEAT_ROLES = Object.freeze({
   carson: 'HORN · BLAST',
   greiman: 'HORN · HYBRID',
   ashworth: 'HORN · SWISS GRIT',
+  escher: 'SECOND HAND · INTERLOCK',
 });
 
 const deepFreeze = (o) => {

@@ -34,7 +34,7 @@ const ok = (name, fn) => {
 
 ok('the pair keys are exactly the tuning table\u2019s relation keys', () => {
   assert.deepEqual([...RELATION_PAIR_KEYS].sort(), Object.keys(TUNING_DEFAULTS.relations).sort());
-  assert.equal(RELATION_PAIR_KEYS.length, 42);
+  assert.equal(RELATION_PAIR_KEYS.length, 56);
 });
 
 ok('strict validation: clean sections pass rebuilt; anything off neutralizes the section', () => {
