@@ -50,6 +50,14 @@ export default defineConfig([
     },
   },
   {
+    // A name nobody defined stops the stage at run time, and the .mjs files (most of the engine) were linted for determinism
+    // only, so a forgotten import passed every check.
+    files: ['src/**/*.mjs', 'scripts/**/*.mjs', 'e2e/**/*.mjs'],
+    // Some of them run in Node too (the kernel, the checks), so both sets of names are known.
+    languageOptions: { globals: { ...globals.browser, ...globals.worker, ...globals.node } },
+    rules: { 'no-undef': 'error' },
+  },
+  {
     // Selfchecks are the harness, not the instrument: they stub dice and
     // clocks precisely to prove the production code deterministic. The
     // #553 guard excluded them from its scan; the exclusion carries over.

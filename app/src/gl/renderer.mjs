@@ -94,7 +94,7 @@ import { isGrowMark } from '../data/growMarks.mjs';
 import { NOTE_PERIOD_LAW } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
 import { isStrokeOnlyInkAsset } from '../data/inkPaint.js'; // #2104 Q2: the paint-structure predicate — line work takes the ink
 import { kinemePhase, KINEME_KINDS, KINEME_TABLE_MAX } from '../data/kinemes.js'; // #1433 R2: per-region phase = the house seed hash of (asset id, region id); #2116: the scatter kind
-import { createContactShadow, CONTACT_SHADOW_COST } from './contactShadow.mjs'; // #1183 contact shadow
+import { createContactShadow, CONTACT_SHADOW_COST, POOL_INK, POOL_PAPER } from './contactShadow.mjs'; // #1183 contact shadow, #2796
 import { PLATE_GEO_DEFAULTS } from '../engine/plateBody.mjs'; // #1585 (Materials M4): packer defaults for the param attribute
 import { WASH_PARAM_DEFAULTS } from '../engine/washBody.mjs'; // #1585
 import { STIPPLE_DOT_SCALE } from '../engine/stippleBody.mjs'; // #1585
@@ -346,6 +346,8 @@ export const RENDERER_PROGRAMS = [
       'u_ambient',
       'u_sunMat',
       'u_pool',
+      'u_poolInk', // #2796
+      'u_poolPaper',
       'u_kinemeTab', // #2821: the 256-slot kineme table texture
       'u_kinemeTime',
       'u_break',
@@ -385,6 +387,8 @@ export const RENDERER_PROGRAMS = [
       'u_ambient',
       'u_sunMat',
       'u_pool',
+      'u_poolInk', // #2796
+      'u_poolPaper',
       'u_hands',
       'u_spec',
       'u_specA',
@@ -432,6 +436,8 @@ export const RENDERER_PROGRAMS = [
       'u_ambient',
       'u_sunMat',
       'u_pool',
+      'u_poolInk', // #2796
+      'u_poolPaper',
       'u_hands',
       'u_film', // #2794: the shared QUAD_FS declares it
       'u_growMap', // GROW: the same
@@ -1633,6 +1639,14 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     if (!sun) return [1, 1, 1];
     return filmOn ? srgb2lin3(sun.color) : sun.color;
   };
+  /** POOL (#594): its strength and the two colours it pools. #2796: under FILM the contract carries the palette's. */
+  const poolUniforms = (p) => {
+    const ink = sun?.poolInk ?? POOL_INK;
+    const paper = sun?.poolPaper ?? POOL_PAPER;
+    gl.uniform1f(U(p, 'u_pool'), sun ? sun.pool || 0 : 0);
+    gl.uniform3fv(U(p, 'u_poolInk'), filmOn ? srgb2lin3(ink) : ink);
+    gl.uniform3fv(U(p, 'u_poolPaper'), filmOn ? srgb2lin3(paper) : paper);
+  };
   let hands = { crooked: 0, open: 0 };
   let ownSeeds = true; // mark law 1 (gl/markSeed.mjs); a take recorded before it draws under law 0
   let kinemeTable = null; // #781: the frame's kineme table (null = nothing moves)
@@ -2009,7 +2023,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     growUniforms(p);
     gl.uniform1f(U(p, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(p, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0);
-    gl.uniform1f(U(p, 'u_pool'), sun ? sun.pool || 0 : 0);
+    poolUniforms(p);
     gl.uniform2f(U(p, 'u_hands'), hands.crooked || 0, hands.open || 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, cornerVbo);
     gl.enableVertexAttribArray(0);
@@ -2156,7 +2170,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     growUniforms(quadProg);
     gl.uniform1f(U(quadProg, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(quadProg, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0); // #594 PR2
-    gl.uniform1f(U(quadProg, 'u_pool'), sun ? sun.pool || 0 : 0);
+    poolUniforms(quadProg);
     // #781 KINEME / #2821: the table texture (kind, period, amp, fade; stack row) per slot; untouched slots stay 0.
     uploadKinemeTable(kinemeTable);
     uploadKinemeOrigins();
@@ -2373,7 +2387,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     growUniforms(p);
     gl.uniform1f(U(p, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(p, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0);
-    gl.uniform1f(U(p, 'u_pool'), sun ? sun.pool || 0 : 0);
+    poolUniforms(p);
     gl.uniform2f(U(p, 'u_hands'), hands.crooked || 0, hands.open || 0);
     gl.uniform1i(U(p, 'u_atlas'), bindTex(0, atlasTex));
     // #1482 P3: off uploads nothing and sends zeros, so the shader's branch never enters.
