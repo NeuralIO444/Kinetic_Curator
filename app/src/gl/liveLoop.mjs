@@ -1745,7 +1745,7 @@ export function createLiveLoop(
     // field body's density: they ride the payload, never the contract or the take hash. Null (no key) when TRAILS is off.
     const trailData = trailInstances(resolved);
     applyPatternAudio(resolved, routes.pattern); // #1110: audio moves a pattern track's params, per frame, never the stored block
-    livingBeat.update(resolved, audioOn ? shapedAudio.beatPulse : s.beatMetro ? metroPulse : 0, dtSec);
+    if (!chosen) livingBeat.update(resolved, audioOn ? shapedAudio.beatPulse : s.beatMetro ? metroPulse : 0, dtSec);
 
     // #2178 — the ferrofluid's channel facts, published by the resolver with this frame
     // (getLastDishFluidPlan, the getLastDishWet pattern): the body's descriptor rides the

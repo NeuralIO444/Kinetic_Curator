@@ -2574,10 +2574,12 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   // more than the scene's own width and scaled up by the GPU, and the upload flips the rows on the GPU.
   const patternTex = new Map(); // layerId -> { tex, key, frames }
   let patternSeen = new Set();
+  let livingFor = {}; // which picture this render is: the stage's, a still beside it, or the stage's again
   function patternTexture(layer, w, h) {
     patternSeen.add(layer.id);
     if (layer.pattern.mode === 'LIVING') {
-      return livingGround.draw(layer.id, { pattern: layer.pattern, palette: layer.palette, sun, sceneW, sceneH, w, h });
+      const { pattern, palette } = layer;
+      return livingGround.draw(layer.id, { pattern, palette, sun, sceneW, sceneH, w, h, ...livingFor });
     }
     livingGround.free(layer.id); // the track may have changed kind
     let e = patternTex.get(layer.id);
@@ -2663,7 +2665,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
    * frame instead — only the selected strata, pre-FX, over transparent.
    * @returns the 16F target holding the frame (one of T.mainA/mainB)
    */
-  function renderFrameInto(payload, T, uploaded, { transparent = false, accumInput = null } = {}) {
+  function renderFrameInto(payload, T, uploaded, { transparent = false, accumInput = null, still = false } = {}) {
     uploadMeterBeginFrame(); // #533 PR1: measure-only — resets call-slot indexing for this frame
     streamCursor = 0; // #2183 WS4: the frame's draw ordinals restart
     const { width: w, height: h, contract, cells, bg } = payload;
@@ -2724,6 +2726,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     // full render; a subset-only session merely holds textures longer,
     // which costs memory, never correctness.
     patternSeen = accumInput ? new Set(patternSeen) : new Set();
+    livingFor = { still, again: !!accumInput };
 
     const byLayer = new Map();
     for (const it of contract.instances) {
@@ -4082,7 +4085,12 @@ export function createLiveRenderer(canvas) {
     try {
       // u_canvas stays 1000×700 (scene layout units) — the extra pixels are
       // pure sharpness, same trick governor renderScale uses below 1x.
-      const mRead = b.renderFrameInto({ ...payload, width: w, height: h }, OT, { atlasTex }, { transparent });
+      const mRead = b.renderFrameInto(
+        { ...payload, width: w, height: h },
+        OT,
+        { atlasTex },
+        { transparent, still: true },
+      );
       // #1069 — captures (PNG stills, batch, Print Desk) get their grain too.
       if (!payload.wet || !payload.wet.display) return b.resolveTargetToBytes(b.applyFinishChains(mRead), OT, w, h);
       // #1815 — the capture frame's field was served (payload.wet is

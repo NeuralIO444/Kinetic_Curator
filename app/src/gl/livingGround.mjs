@@ -7,9 +7,11 @@
 //   HEIGHT  the tissues joined behind their front, smoothed up from the half-screen grid they grow on.
 //   SHOW    full size: colour from the palette, light from the side, a short shadow behind each cord.
 //
-// A still grows its tissue from the start, so it is the same picture whoever asks. The live stage grows with the clock and
-// catches up at most LIVE_BUDGET steps a frame; when it has to begin again (another seed, a jump in time), the last picture
-// stays and melts away over the new growth.
+// The live stage grows with the clock and catches up at most LIVE_BUDGET steps a frame; when it has to begin again (another
+// seed, a jump in time), the last picture stays and melts away over the new growth. A still is always grown in full, on
+// tissues of its own, so it never waits for the stage or disturbs it. It starts from a copy of the stage's tissue when that
+// is on the way to the same moment: the same picture, sooner, and what DRIFT did on stage is in it. Frame after frame of a
+// movie carries on from the one before.
 import {
   LIVING_DEFAULT_DENSITY,
   LIVING_DEFAULT_DRIFT,
@@ -27,6 +29,7 @@ const MAP_EVERY = 30;
 const CARRY_EVERY = 10;
 const LIVE_BUDGET = 120;
 const MELT_FRAMES = 60;
+const STILL_KEEP = 600; // stage frames after the last still before its tissues are let go
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -220,14 +223,21 @@ export function livingLight(sun, sceneW, sceneH) {
 export function createLivingGround(gl, { buildProgram, drawFullscreen, bindTex, mixInto, live = false }) {
   let progs = null;
   const tracks = new Map(); // layerId -> track
+  const stills = new Map(); // the same, for pictures taken while a stage is running
 
   function start() {
     if (progs) return;
-    progs = {};
-    for (const def of LIVING_PROGRAMS) {
-      const p = buildProgram(def);
-      progs[def.key] = { p, u: Object.fromEntries(def.uniforms.map((n) => [n, gl.getUniformLocation(p, n)])) };
+    const built = {};
+    try {
+      for (const def of LIVING_PROGRAMS) {
+        const p = buildProgram(def);
+        built[def.key] = { p, u: Object.fromEntries(def.uniforms.map((n) => [n, gl.getUniformLocation(p, n)])) };
+      }
+    } catch (e) {
+      for (const { p } of Object.values(built)) gl.deleteProgram(p);
+      throw e;
     }
+    progs = built;
   }
   function target(w, h, format, filter) {
     const tex = gl.createTexture();
@@ -268,21 +278,45 @@ export function createLivingGround(gl, { buildProgram, drawFullscreen, bindTex, 
       map: target(MAP_W, Math.max(4, Math.round(MAP_W / aspect)), gl.RGBA16F, gl.LINEAR),
       run: null,
       steps: 0,
+      pull: 1, // the DRIFT it last grew with
+      even: true, // it never knew another
     };
   }
   const freeTissue = (s) => free(...s.state, s.map);
 
+  const onTheWay = (tissue, run) => !!tissue?.run && tissue.run.seed === run.seed && tissue.steps <= run.steps;
+
+  /** Before a still grows: carry on from the still before it, or start from the stage's tissue. */
+  function catchUp(tissue, stage, run, pull) {
+    const near = run.steps - tissue.steps <= LIVING_RATE;
+    if (onTheWay(tissue, run) && tissue.pull === pull && (near || tissue.even)) return;
+    if (!onTheWay(stage, run)) {
+      tissue.run = null;
+      return;
+    }
+    for (const [from, to] of [
+      [stage.state[0], tissue.state[0]],
+      [stage.map, tissue.map],
+    ]) {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.fb);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fb);
+      gl.blitFramebuffer(0, 0, from.w, from.h, 0, 0, to.w, to.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    }
+    Object.assign(tissue, { run: stage.run, steps: stage.steps, pull: stage.pull, even: stage.even });
+  }
+
   /** Bring a tissue to its age. True when it had to begin again. */
   function grow(tissue, run, aspect, budget, pull) {
     let fresh = false;
-    if (!tissue.run || tissue.run.seed !== run.seed || tissue.steps > run.steps) {
+    if (!onTheWay(tissue, run)) {
       const u = pass('seed', tissue.state[0]);
       gl.uniform1f(u.u_aspect, aspect);
       gl.uniform1i(u.u_seed, smallSeed(run.seed));
       drawFullscreen(progs.seed.p);
-      tissue.steps = 0;
+      Object.assign(tissue, { steps: 0, pull, even: true });
       fresh = true;
     }
+    if (tissue.pull !== pull) Object.assign(tissue, { pull, even: false });
     tissue.run = run;
     const flip = () => tissue.state.reverse();
     const end = Math.min(run.steps, tissue.steps + budget);
@@ -306,14 +340,27 @@ export function createLivingGround(gl, { buildProgram, drawFullscreen, bindTex, 
     return fresh;
   }
 
+  function drop(from, id) {
+    const track = from.get(id);
+    if (!track) return;
+    track.tissues.forEach(freeTissue);
+    free(track.height, track.out, track.last);
+    from.delete(id);
+  }
+
   return {
-    /** Draw a LIVING track. Returns its picture, a texture in sRGB numbers as every pattern's is. */
-    draw(id, { pattern: p, palette, sun, sceneW, sceneH, w, h }) {
+    /**
+     * Draw a LIVING track. Returns its picture, a texture in sRGB numbers as every pattern's is. `still`: a picture taken
+     * while the stage runs. `again`: the frame just drawn, asked for a second time (the selective trails feed).
+     */
+    draw(id, { pattern: p, palette, sun, sceneW, sceneH, w, h, still = false, again = false }) {
       start();
       const aspect = sceneW / sceneH;
-      let track = tracks.get(id);
+      const own = still ? stills : tracks;
+      let track = own.get(id);
+      if (again && track?.out) return track.out.tex;
       if (track && track.aspect !== aspect) {
-        this.free(id);
+        drop(own, id);
         track = null;
       }
       if (!track) {
@@ -324,14 +371,23 @@ export function createLivingGround(gl, { buildProgram, drawFullscreen, bindTex, 
           out: null,
           last: null,
           melt: 0,
+          idle: 0,
         };
-        tracks.set(id, track);
+        own.set(id, track);
       }
+      track.idle = 0;
       const t = p.drift > 0 ? Number(p.t) || 0 : 0;
       const { under, over, cover } = livingAt(p.seed, t);
-      const budget = live ? LIVE_BUDGET : Infinity;
+      const running = live && !still;
+      const budget = running ? LIVE_BUDGET : Infinity;
       const pull = p.drift / LIVING_DEFAULT_DRIFT;
       const of = (run) => track.tissues[run.n & 1];
+      if (still) {
+        const stage = tracks.get(id);
+        for (const run of over ? [under, over] : [under]) {
+          catchUp(of(run), stage?.aspect === aspect ? stage.tissues[run.n & 1] : null, run, pull);
+        }
+      }
       const fresh = grow(of(under), under, aspect, budget, pull);
       if (over) grow(of(over), over, aspect, budget, pull);
 
@@ -346,7 +402,7 @@ export function createLivingGround(gl, { buildProgram, drawFullscreen, bindTex, 
         track.last = null;
         track.melt = 0;
         track.out = target(w, h, gl.RGBA16F, gl.LINEAR);
-      } else if (live && fresh) {
+      } else if (running && fresh) {
         free(track.last);
         track.last = track.out;
         track.melt = 1;
@@ -387,17 +443,16 @@ export function createLivingGround(gl, { buildProgram, drawFullscreen, bindTex, 
       return track.out.tex;
     },
     free(id) {
-      const track = tracks.get(id);
-      if (!track) return;
-      track.tissues.forEach(freeTissue);
-      free(track.height, track.out, track.last);
-      tracks.delete(id);
+      drop(tracks, id);
+      drop(stills, id);
     },
+    /** Once a render: let go of tracks that are gone, and of a still's tissues a while after the last still. */
     keepOnly(ids) {
-      for (const id of [...tracks.keys()]) if (!ids.has(id)) this.free(id);
+      for (const id of [...tracks.keys(), ...stills.keys()]) if (!ids.has(id)) this.free(id);
+      for (const [id, track] of [...stills]) if (++track.idle > STILL_KEEP) drop(stills, id);
     },
     dispose() {
-      for (const id of [...tracks.keys()]) this.free(id);
+      for (const id of [...tracks.keys(), ...stills.keys()]) this.free(id);
       if (progs) for (const { p } of Object.values(progs)) gl.deleteProgram(p);
       progs = null;
     },

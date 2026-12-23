@@ -15,7 +15,9 @@ export function applyPatternAudio(resolved, offsets) {
   for (const rl of resolved) {
     if (!rl || !rl.isPattern) continue;
     const next = { ...rl.pattern };
-    for (const k of keys) next[k] = (Number(next[k]) || 0) + offsets[k];
+    // DRIFT is in how a LIVING track has grown, not in one frame of it: a route on it would restart the tissue at every zero
+    const mine = next.mode === 'LIVING' ? keys.filter((k) => k !== 'drift') : keys;
+    for (const k of mine) next[k] = (Number(next[k]) || 0) + offsets[k];
     rl.pattern = sanitizePattern(next);
   }
   return resolved;
@@ -29,7 +31,7 @@ const LIVING_SINK = 0.35;
 
 /**
  * The cords of every LIVING track swell with the beat. Per frame and on the resolved block, like the routes above, so the
- * stored track and any still of it are untouched. `update(resolved, pulse, dt)`; pulse is 0..1, or 0 with no beat.
+ * stored track is untouched. `update(resolved, pulse, dt)`; pulse is 0..1, or 0 with no beat.
  */
 export function createLivingBeat() {
   let level = 0;

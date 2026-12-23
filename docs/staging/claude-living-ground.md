@@ -10,6 +10,8 @@ Its dials are the track's own: **density** (how fine), **mix** (how thick the co
 
 - `pattern/living.mjs` is the pure half: which tissues are alive when, their colors, the noise. `gl/livingGround.mjs` grows them on the GPU.
 - A growth has a history, and a still must not depend on how the stage got there. So a new tissue starts every 12 seconds from the seed and its own number and creeps over the last one behind a soft front. Any moment is the work of at most two short lives, so a still is the same picture whoever asks.
+- A still or a movie frame taken in the app grows on tissues of its own, in full. It starts from a copy of the stage's tissue when that is on the way to the same moment, so it shows what the stage shows and is quick. Movie frames carry on from each other.
+- An audio route on DRIFT is ignored for LIVING: drift is in how the tissue has grown, not in one frame. The beat swell stays on the stage; stills and movies leave it out.
 - The live stage grows with the clock, five steps a frame, and never spends more than 120 steps on one frame when it has to catch up. After a jump in time or a new seed it is still growing when a still would be grown.
 
 ## Choices for Matt
@@ -21,4 +23,4 @@ Its dials are the track's own: **density** (how fine), **mix** (how thick the co
 
 - Steps 2 and 3 of the plan: marks bending and shading on the tissue, and importing AI-made maps.
 - Marks do not dent it (#1796), and it does not follow the DISH culture. A mark that leans to its ground takes the cord color of the place.
-- Its cost on the stage Mac and an iPad is an estimate (5 ms) until the speed pass; this container has no graphics card. A still late in a tissue's life grows it from the start, up to about 7,000 small steps.
+- Its cost on the stage Mac and an iPad is an estimate (5 ms) until the speed pass; this container has no graphics card. A picture of a moment the stage is not at (the first frame of a movie from another time) grows from the start, up to about 11,000 small steps: nearly a minute on this container's software graphics, not measured on a real card.

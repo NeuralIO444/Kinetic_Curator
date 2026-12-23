@@ -3,7 +3,7 @@
 //   B block    LIVING is on the list and hand-only, opens moving, TASTE's features do not change
 //   C beat     the cords swell with a beat and settle; the stored track is untouched
 //   D browser  (skipped with no Playwright browser) a still is the same picture whoever asks and however they got there;
-//              it wears the palette; DRIFT 0 holds still; the light follows the sun; RELIEF and MIX show
+//              one taken beside a running stage is grown in full, and is the stage's picture; it wears the palette; DRIFT 0 holds still; the light follows the sun; RELIEF and MIX show
 import assert from 'node:assert/strict';
 import {
   LIVING_COVER,
@@ -15,7 +15,7 @@ import {
   livingRegion,
 } from '../pattern/living.mjs';
 import { livingLight } from './livingGround.mjs';
-import { LIVING_BEAT_LIFT, createLivingBeat } from './patternAudio.mjs';
+import { LIVING_BEAT_LIFT, applyPatternAudio, createLivingBeat } from './patternAudio.mjs';
 import {
   PATTERN_HAND_ONLY_MODES,
   PATTERN_KIND_VOCAB,
@@ -99,6 +99,11 @@ const PALETTE = { swatches: ['#14213d', '#e63946', '#f1a208', '#f1faee'], bg: '#
     'no frame snaps',
   );
   assert.equal(stored.hero, defaultPattern('LIVING', 5).hero);
+  const routed = applyPatternAudio([{ isPattern: true, pattern: stored }], { drift: -1, mix: 0.2 })[0].pattern;
+  assert.ok(
+    routed.drift === stored.drift && routed.mix > stored.mix,
+    'a route moves how it looks, not how it has grown',
+  );
   ok('the cords swell with a beat and settle, and the stored track is untouched');
 
   const at = (x, y) => livingLight({ x, y, height: 200 }, 1000, 700);
@@ -117,15 +122,17 @@ try {
   skipped = true;
 }
 if (!skipped) {
-  const { renderViaGL, closeGlDriver } = await import('./parity/glDriver.mjs');
-  const shot = async (over = {}, t = 0.4, light = undefined, palette = PALETTE) => {
+  const { renderViaGL, openHarnessPage, closeGlDriver } = await import('./parity/glDriver.mjs');
+  const scene = (over = {}, t = 0.4, light = undefined, palette = PALETTE) => {
     const pattern = { ...defaultPattern('LIVING', 5), ...over };
     const layer = { id: 'P', type: 'pattern', visible: true, layerBlendMode: 'normal', layerOpacity: 1, pattern };
-    const contract = buildSceneContract({
+    return buildSceneContract({
       doc: { seed: 1, palette, light, layers: [layer] },
       resolvedLayers: [{ id: 'P', layer, isPattern: true, pattern, palette, t, items: [], layerOpacity: 1 }],
     });
-    const { pixels } = await renderViaGL(contract, { width: 200, height: 140, bg: PALETTE.bg, rawResolve: true });
+  };
+  const shot = async (...args) => {
+    const { pixels } = await renderViaGL(scene(...args), { width: 200, height: 140, bg: PALETTE.bg, rawResolve: true });
     return Buffer.from(pixels);
   };
   const apart = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
@@ -149,6 +156,49 @@ if (!skipped) {
     ])
       assert.ok(apart(first, other) > 2, `${what} shows (${apart(first, other)})`);
     ok('DRIFT 0 holds still; seed, RELIEF, MIX, density, palette and the sun all show');
+
+    const { page } = await openHarnessPage('/parity/glHarness.html');
+    const beside = await page.evaluate(
+      async ({ a, b, slow, fast, bg }) => {
+        const { createLiveRenderer } = await import('../renderer.mjs');
+        const live = createLiveRenderer(document.body.appendChild(document.createElement('canvas')));
+        live.setAtlas(new Uint8Array(4), 1, 1, []);
+        const pay = (contract) => ({ width: 200, height: 140, bg, contract, cells: {} });
+        const stage = (c, n) => {
+          for (let i = 0; i < n; i++) live.renderFrame(pay(c), { dprScale: 1 });
+        };
+        const still = (c) => live.renderFrameOffscreen(pay(c));
+        const far = (x, y) => x.reduce((s, v, i) => s + Math.abs(v - y[i]), 0) / x.length;
+        stage(a, 1); // one frame in, the stage has hardly begun to grow
+        const early = still(a);
+        stage(a, 14);
+        const settled = still(a);
+        const shuffled = still(b); // a seed the stage has not seen
+        const stageKept = far(still(a), settled);
+        stage(b, 15);
+        const grown = still(b);
+        stage(slow, 15);
+        const turned = still(fast); // DRIFT moved just now: the still shows the stage, not a tissue that always had it
+        const stageThen = still(slow);
+        return {
+          early: far(early, settled),
+          shuffled: far(shuffled, grown),
+          stageKept,
+          other: far(settled, grown),
+          turned: far(turned, stageThen),
+        };
+      },
+      {
+        a: scene({}, 1.2),
+        b: scene({ seed: 9 }, 1.2),
+        slow: scene({ seed: 11, drift: 0.2 }, 1.2),
+        fast: scene({ seed: 11, drift: 1 }, 1.2),
+        bg: PALETTE.bg,
+      },
+    );
+    assert.ok(beside.other > 5, `two seeds are two pictures (${beside.other})`);
+    assert.deepEqual([beside.early, beside.shuffled, beside.stageKept, beside.turned], [0, 0, 0, 0]);
+    ok('a still taken beside the running stage is grown in full, is what the stage shows, and leaves the stage alone');
   } finally {
     await closeGlDriver();
   }
