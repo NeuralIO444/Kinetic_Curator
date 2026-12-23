@@ -43,6 +43,7 @@ import { stratumRotationOf, rotateItems } from '../app/src/state/stratumRotation
 import { blend, BLEND_FALLBACK } from './blendFallback.mjs';
 import { KERNEL_VERSION } from '../app/src/engine/kernel/version.js';
 import { fxFilterStringForLayer, fxFilterId, isFxLayer } from '../app/src/fx/fxFilters.js';
+import { isMathLayer } from '../app/src/fx/mathFilters.js'; // #1010 / #2707
 import { recipeFeatures } from '../app/src/curator/recipeFeatures.js';
 import { createResolverDish, groundArgs } from '../app/src/gl/dishGround.mjs'; // #1183: the still leans on the ground exactly as the live frame does
 import { weatherArgs } from '../app/src/gl/dishWeather.mjs'; // #1183 weather: the still breathes the same air as the live frame
@@ -205,6 +206,10 @@ export function resolveLayers(doc, { caps, ramp = null, motion = null, progress 
       // a filter group. Resolved here as a marker; renderSvg folds them in.
       if (isFxLayer(layer)) {
         return { id: layer.id, isFx: true, layer, rotation: stratumRotationOf(layer), layerOpacity: layer.layerOpacity ?? 1 };
+      }
+      // #1010 — a MATH track is a grade on what is below it, the marker gl/liveResolve.mjs returns, never a layer of marks.
+      if (isMathLayer(layer)) {
+        return { id: layer.id, isFx: true, isMath: true, layer, rotation: stratumRotationOf(layer), layerOpacity: layer.layerOpacity ?? 1 };
       }
       // #1098 — a PATTERN track draws from its own block and the ACTIVE palette, not a snapshot.
       if (layer.type === 'pattern') {

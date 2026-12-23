@@ -20,8 +20,9 @@
 // (same ops, the air changes). Only chaos adds. Pure: it takes an rng (a () => [0,1) function) and
 // returns the new layer list; the caller owns the undo entry.
 import { MATH_KIND_VOCAB } from './mathKinds.mjs';
-import { MATH_EFFECT_DEFS, MAX_MATH_OPS, defaultMathParams, isMathLayer, sanitizeMathEffects } from './mathFilters.js';
+import { MATH_EFFECT_DEFS, MAX_MATH_OPS, isMathLayer, sanitizeMathEffects } from './mathFilters.js';
 import { MAX_LAYERS } from '../state/projectNormalize.js';
+import { rollMathParams } from './rollSafety.js';
 import { fxBeforeMath } from '../state/layerOrder.js';
 
 /** The chance a chaos roll with no math track standing adds one. A modest default, Matt's to tune. */
@@ -42,14 +43,14 @@ function withMovedParams(fx, move) {
   return { ...fx, params };
 }
 
-/** A fresh chain: 1–3 ops drawn without replacement from the shared vocabulary, default params. */
+/** A fresh chain: 1–3 ops drawn without replacement from the shared vocabulary, default params (a rolled THRESHOLD is a soft one). */
 export function dealMathChain(rng) {
   const pool = [...MATH_KIND_VOCAB];
   const n = Math.min(pool.length, MAX_MATH_OPS, 1 + Math.floor(rng() * 3));
   const out = [];
   for (let i = 0; i < n; i++) {
     const kind = pool.splice(Math.floor(rng() * pool.length), 1)[0];
-    out.push({ kind, params: defaultMathParams(kind), mod: {} });
+    out.push({ kind, params: rollMathParams(kind), mod: {} });
   }
   return out;
 }
