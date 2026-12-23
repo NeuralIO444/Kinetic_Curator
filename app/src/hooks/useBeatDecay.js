@@ -2,8 +2,9 @@
 
 import { useEffect, useRef } from 'react';
 import { useStore } from '../state/store.js';
+import { BEAT_DECAY } from '../gl/frameClock.mjs';
 
-const DECAY = 0.9; // per frame at ~60fps → ~100ms half-life feel
+const DECAY = BEAT_DECAY; // per frame at ~60fps → ~100ms half-life feel
 
 export function useBeatDecay() {
   const setBeatPulse = useStore((s) => s.setBeatPulse);

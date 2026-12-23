@@ -312,6 +312,7 @@ function livingMotion(
   styleResponse = null,
   weight = false, // mark law 2: an even breath, a pulse with squash (engine/kineme.js)
   share = 1, // of its own motion: under 1 while a big moment calms this layer (gl/stageBreath.mjs)
+  loop = null, // a loop capture: the slow drivers go round and come back (engine/kineme.js slowSec)
 ) {
   if (slowRender) return null;
   const amounts = patternAmounts(
@@ -355,6 +356,7 @@ function livingMotion(
   return {
     seed,
     driverSec,
+    ...(loop ? { loop } : {}),
     // #2104 step 4 (§10 ruling 4) — the standing world's boil clock binds the mark clock: the
     // ctx's boil channel advances on the world's grid instead of standing at 0 (its pre-world
     // value since #1128 — production never advanced it). No world standing → 0, exactly as
@@ -1168,7 +1170,9 @@ export function createLiveResolver({
     const frameDrawLaw = isDrawLawVersion(input.drawLaw) ? input.drawLaw : drawLaw; // WEAVE DO1: a played take's own
     const frameGarden = isGardenLawVersion(input.garden) ? input.garden : garden; // GARDEN GD1: a played take's own
     // GARDEN GD1 (#2837) — the oscillators count the frame clock's motionBeats (clock law v1); no v1 record = no garden.
-    const gardenBeats = frameGarden >= 1 ? motionBeatsOf(input.frameClock) : null;
+    const stageBeats = frameGarden >= 1 ? motionBeatsOf(input.frameClock) : null;
+    // a pool's own cycle is many bars long: in a loop capture it goes round and comes back
+    const gardenBeats = stageBeats === null ? null : (input.frameClock.loop?.beats ?? stageBeats);
     const gardenSecPerBeat =
       gardenBeats !== null && input.frameClock.bpm > 0 && input.frameClock.rateStep > 0
         ? 60 / (input.frameClock.bpm * input.frameClock.rateStep)
@@ -1233,6 +1237,9 @@ export function createLiveResolver({
     // Beat clock BC2a (#2814): under clock law v1 the CPU drivers, rhythm patterns and gaits count the frame clock's
     // motionBeats (the record rides the input, so a take replays it); v0 / no record: driverSec, exactly as before.
     const motionSec = motionSecOf(input.frameClock) ?? driverSec;
+    // What drifts by the seconds (life drift, the warp, PHYLLO, air, washes) goes round and comes back in a loop capture.
+    const round = input.frameClock?.loop ?? null;
+    const slowMs = round ? round.ms : (input.loopTimeMs ?? 0);
     // #2104 step 4 — the frame's standing world, through the door once per resolve (the input
     // is recorded data on replay: an unrecorded or malformed world fails closed to none).
     // Only the boil binds here; the ground, finish and pattern/cell clocks read the world
@@ -1609,7 +1616,7 @@ export function createLiveResolver({
       // (which folds !running) and batch exports.
       if (!input.slowRender && !input.batchPaused) {
         const locks = isActive ? input.lockedParams || {} : snap ? snap.lockedParams || {} : input.lockedParams || {};
-        applyLifeDrift(layoutParams, locks, input.loopTimeMs ?? 0);
+        applyLifeDrift(layoutParams, locks, slowMs);
       }
       const palette = resolvePalette(src.paletteId, src.paletteOverrides, input.userPalettes);
       // #733 — shape mixer: normalized per-asset pick weights, live only
@@ -1911,6 +1918,7 @@ export function createLiveResolver({
           frameStyleResponse, // #2104 Q1: the standing style pulls the dealt amounts
           input.markLaw >= MARK_MOTION_LAW,
           calmShare(input, layer.id),
+          input.frameClock?.loop,
         );
         if (frameWind === null && Number.isFinite(layoutParams.wind)) frameWind = layoutParams.wind;
         if (frameKineme === null && kineme !== null) frameKineme = kineme;
@@ -1947,7 +1955,7 @@ export function createLiveResolver({
         items = buildPlacements({
           drawLaw: frameDrawLaw, // WEAVE DO1 (#2895)
           easedTiers: input.markLaw >= MARK_MOTION_LAW, // sizes stay whole while the tier count travels
-          phylloSec: input.reducedMotion ? null : (input.loopTimeMs ?? 0) / 1000, // #2931: PHYLLO's slow drift, in minutes and not in beats
+          phylloSec: input.reducedMotion ? null : slowMs / 1000, // #2931: PHYLLO's slow drift, in minutes and not in beats
           cast: stageCast,
           layoutParams,
           seed,
@@ -2007,7 +2015,7 @@ export function createLiveResolver({
             H,
             seed,
             getPalette: () => resolvePalette(input.paletteId, input.paletteOverrides, input.userPalettes),
-            tSec: (input.loopTimeMs ?? 0) / 1000,
+            tSec: slowMs / 1000,
           }),
           // #1183 weather — the air: { dish, air, airVeil } when an FX layer above carries haze and this
           // layer's WEATHER dial is up, else nothing (byte-identical). Same dish, same frame time.
@@ -2020,7 +2028,7 @@ export function createLiveResolver({
             H,
             seed,
             seedOffsets,
-            tSec: (input.loopTimeMs ?? 0) / 1000,
+            tSec: slowMs / 1000,
           }),
           // #1183 rift — { rift } when an FX layer above carries a tear and this layer's RIFT dial is up, else nothing.
           ...riftArgs({ layers: input.layers, layerId: layer.id, rift: layoutParams[RIFT_KEY], W, H }),
@@ -2085,6 +2093,11 @@ export function createLiveResolver({
             // tick the jitter dips below the high point -- a slow leak, not
             // a one-time bounded error.
             wp.lastMs = Math.max(wp.lastMs, nowMs);
+            // A loop capture: the warp leaves from where it stood on the first frame, and comes back there.
+            if (round) {
+              const from = ((round.anchor.warp ??= {})[layer.id] ??= wp.base);
+              wp.base = from + ((slowMs - round.anchor.ms) / 1000) * ((layoutParams.noiseSpeed ?? 0.5) + driftNs);
+            }
             const noiseFreq = layoutParams.noiseFreq ?? 0.005;
             const displacement = layoutParams.displacement;
             const domainOffsetX = (seedOffsets?.noise || 0) * 100;
@@ -2881,6 +2894,7 @@ export function createLiveResolver({
             frameStyleResponse, // #2104 Q1: the standing style pulls the creature floors' amounts too
             false, // the body swells whole already (engine/creature.js hoverPose)
             calmShare(input, e.id),
+            input.frameClock?.loop,
           ),
         // and on the dials and ground it rests on: the same GROUND / EDGE / SNAP the marks obey (null when none)
         (e) =>
@@ -2892,7 +2906,7 @@ export function createLiveResolver({
             getPalette: () => resolvePalette(input.paletteId, input.paletteOverrides, input.userPalettes),
             W,
             H,
-            tSec: (input.loopTimeMs ?? 0) / 1000,
+            tSec: slowMs / 1000,
             seed: e.morphSeed,
           }),
       );
@@ -2921,6 +2935,7 @@ export function createLiveResolver({
             frameStyleResponse, // #2104 Q1: the standing style pulls the creature floors' amounts too
             false, // the body swells whole already (engine/creature.js hoverPose)
             calmShare(input, e.id),
+            input.frameClock?.loop,
           ),
         (e) =>
           creatureGround({
@@ -2931,7 +2946,7 @@ export function createLiveResolver({
             getPalette: () => resolvePalette(input.paletteId, input.paletteOverrides, input.userPalettes),
             W,
             H,
-            tSec: (input.loopTimeMs ?? 0) / 1000,
+            tSec: slowMs / 1000,
             seed: e.morphSeed,
           }),
       );

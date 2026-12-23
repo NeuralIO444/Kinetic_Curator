@@ -141,7 +141,10 @@ ok('S7 wired: held before the frame is drawn, time moves only for a frame that w
   const loop = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');
   assert.ok(loop.includes('live.holdPresented();') && loop.includes('live.setHeld(switchEase.held());'));
   assert.ok(loop.includes('light: drawnLight,'));
-  assert.ok(loop.includes('buildFrame(0, loopTimeMs, { chosen: true })'), 'an export is what was chosen');
+  assert.ok(
+    loop.includes('buildFrame(0, loopTimeMs, { chosen: true, round: opts.loop ?? null })'),
+    'an export is what was chosen',
+  );
   assert.ok(loop.includes('if (!paused) switchEase.advance(dtSec);'));
 });
 console.log(`switchEase.selfcheck: ${n} checks passed`);

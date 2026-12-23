@@ -376,9 +376,20 @@ export const KINEME_TARGET_CHANNELS = Object.freeze({
  */
 export const KINEME_COST_LABELS = Object.freeze(['cpu-cheap']);
 
+/**
+ * The time a slow driver reads. In a loop capture it walks round a circle: it leaves at its own speed and comes back
+ * exactly to where it started, so a 25 s colour breath closes in a 4 s loop without hurrying (HYPE's HNoiseLoop, #2980).
+ * ctx.loop = { from, sec, p }: the loop's first second, its length in driver seconds, and how far through it is (0..1).
+ */
+export function slowSec(ctx) {
+  const { loop } = ctx;
+  if (!loop) return Number(ctx.driverSec);
+  return loop.from + (loop.sec / TAU) * Math.sin(TAU * loop.p);
+}
+
 function evaluateBreath(out, soa, ctx) {
   const n = soa.n | 0;
-  const t = Number(ctx.driverSec);
+  const t = slowSec(ctx);
   const seed = ctx.seed | 0;
   const anchored = !!ctx.anchored;
   const amounts = ctx.amounts || {};
@@ -407,7 +418,7 @@ function evaluateBreath(out, soa, ctx) {
 
 function evaluateDrift(out, soa, ctx) {
   const n = soa.n | 0;
-  const t = Number(ctx.driverSec);
+  const t = slowSec(ctx);
   const seed = ctx.seed | 0;
   const anchored = !!ctx.anchored;
   const amounts = ctx.amounts || {};
@@ -486,7 +497,7 @@ function evaluateBrushWobble(out, soa, ctx) {
 // the offset is relative and the phase is continuous.
 function evaluatePaletteBreath(out, soa, ctx) {
   const n = soa.n | 0;
-  const t = Number(ctx.driverSec);
+  const t = slowSec(ctx);
   const seed = ctx.seed | 0;
   const anchored = !!ctx.anchored;
   const amounts = ctx.amounts || {};

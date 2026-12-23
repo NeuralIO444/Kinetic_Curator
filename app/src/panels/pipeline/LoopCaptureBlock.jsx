@@ -82,7 +82,7 @@ export function LoopCaptureBlock({ glLoopRef, seed, rendering, setRendering }) {
             else start();
           }}
           disabled={rendering}
-          title="Record a fixed-length take of the live canvas and export it as a seamless looping WebM — the tail dissolves into the head so there is no visible cut. What plays is what loops."
+          title="Record a fixed-length take of the live canvas and export it as a seamless looping WebM — the marks move round their loop and end where they began, in the nearest whole bars. The tail dissolves into the head for the rest, such as trails and sound."
           style={
             capturing
               ? {
@@ -131,7 +131,7 @@ export function LoopCaptureBlock({ glLoopRef, seed, rendering, setRendering }) {
         </div>
       )}
       <div className="pipeline-hint" style={{ marginTop: 6 }}>
-        1s lead-in, then the loop body — total record time is length + 1s.
+        1s lead-in, then the loop body — total record time is length + 1s. The movement closes in whole bars.
       </div>
     </div>
   );
