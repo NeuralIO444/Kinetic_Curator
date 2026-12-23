@@ -129,6 +129,10 @@ export function poolEmptyNote({ narrowed = false } = {}) {
     : 'nothing matches — remove a filter above';
 }
 
+/** The USER view with nothing in it yet (AssetPoolPanel draws the two make-your-own tiles above it). */
+export const OWN_EMPTY_NOTE =
+  'nothing of yours yet: build a mark, import one, or tap starters and start from one of those';
+
 /** Toggle a facet term in a filter map (immutable). */
 export function toggleFacet(facets, facet, term) {
   const cur = facets[facet] || [];

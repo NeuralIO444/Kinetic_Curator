@@ -343,6 +343,36 @@
   gap: 4px;
   padding: 4px 0;
 }
+/* a black import is drawn as it is, so its picture gets a hairline of light on the dark tile */
+.tile.own .tile-svg {
+  filter: drop-shadow(0 0 0.6px #fff) drop-shadow(0 0 0.6px #fff);
+}
+.tile-make {
+  min-height: 78px;
+  padding: 6px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-style: dashed;
+  color: var(--ink);
+  font: inherit;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  cursor: pointer;
+}
+.tile-make:hover {
+  border-color: var(--line-2);
+  background: rgba(255, 255, 255, 0.05);
+}
+.tile-make-mark {
+  font-size: 18px;
+  line-height: 1;
+}
+.pool-more {
+  margin: 0 10px 8px;
+}
 .pool-empty {
   padding: 14px 10px;
   color: var(--dim);

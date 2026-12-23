@@ -140,7 +140,7 @@ function RailIcon({ kind }) {
   );
 }
 
-export function WetLab({ assetId, onClose }) {
+export function WetLab({ assetId, rung = null, onClose }) {
   const { assets: appAssets } = useApp();
   // #2304 — the lab's pool: the app's assets plus the constructs the artist banked, drawn from their records (never
   // saved as tiles). Every body and part lookup below reads this one list, so a construct body draws everywhere.
@@ -211,7 +211,7 @@ export function WetLab({ assetId, onClose }) {
     creatures: (allRecords || []).length,
     beasts: poolBeasts(customAssets).length,
   });
-  const [rungPick, setRungPick] = useState(null);
+  const [rungPick, setRungPick] = useState(rung); // `rung`: the one it was opened on (the pool's build tile opens SHAPE)
   const rungOnScreen = rungPick && isOpen(ladder, rungPick) ? rungPick : topOpenRung(ladder);
   // a keep pins the rung it was made on: the third keep opens the next rung on the rail, but the screen stays where the
   // artist is working (spec §4: the rail lights the new rung, and nothing else happens)
