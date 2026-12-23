@@ -129,6 +129,8 @@ const APP_VERSION = import.meta.env.VITE_APP_VERSION || '0.9.0';
 import { wireEventBus } from './composition/wireEventBus.js';
 import { subscribeDispatch } from './composition/dispatchPipe.js';
 import { leadOf, stillLeads } from './gl/soundHush.mjs';
+import { startSceneMoves } from './curator/sceneMovesLive.js';
+import { PALETTES } from './data/palettes.js';
 import { startLoisCut } from './curator/loisCutLive.js';
 import { loisActivity, LOIS_VIBE_DWELL_MS } from './curator/loisActivity.js';
 
@@ -462,6 +464,29 @@ function AppInner() {
       isReplaying: isPlaybackActive,
       every: glideTimer,
     });
+    // persona plan step 7: DAVIS recolors and LOIS plays a cover of the Look, each once in 64 bars, by the MIX crossfade
+    const sceneMoves = startSceneMoves({
+      getTier: (persona) => presence.contextFor(persona).tier,
+      getColours: () => {
+        const st = useStore.getState();
+        const own = st.paletteOverrides || Object.values(st.paletteLocks).some(Boolean);
+        if (st.voiceMix || own || !(st.paletteMixSeconds > 0)) return null; // MIX at 0 is a cut, and he never cuts
+        const p = PALETTES.find((x) => x.id === st.paletteId);
+        return p ? { id: p.id, name: p.name } : null;
+      },
+      setPalette: (id) => useStore.getState().setPaletteId(id, { skipUndo: true }),
+      getLook: () => {
+        const st = useStore.getState();
+        if (st.voiceMix || st.lockedParams.mode || st.lockedParams.composition) return null;
+        return { composition: st.layoutParams.composition, params: st.layoutParams };
+      },
+      wearLook: (preset) => useStore.getState().applyPreset(preset, { skipUndo: true }),
+      putBack: (params) => useStore.getState().returnToLook(params),
+      getEntries: (persona, context, turn, tags) =>
+        ensureArchiveRetriever().entriesForRoom(persona, context, tags, turn),
+      getSeed: () => useStore.getState().seed,
+      isReplaying: isPlaybackActive,
+    });
     // #2049 — the Canon binder: wires each Canon record's own declared bus binding (what it listens to, what it
     // announces) and keeps the Canon state the minds are handed each bar. It only watches and announces — it
     // asks the stage for nothing — and is muted while a take plays back.
@@ -601,6 +626,7 @@ function AppInner() {
       stopTreatments();
       trio.stop();
       loisCut.stop();
+      sceneMoves.stop();
       stopFaces();
       stopFeed();
       stopStory();

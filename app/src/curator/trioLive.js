@@ -671,7 +671,7 @@ export function startTrio({
   );
   stops.push(
     on(Events.PERSONA_UNDO, () => {
-      if (lastMover() !== 'lois') undoLast(); // the newer move is the one on screen (curator/lastMove.mjs)
+      if (lastMover() === 'davis') undoLast(); // the newer move is the one on screen (curator/lastMove.mjs)
     }),
   );
   stops.push(

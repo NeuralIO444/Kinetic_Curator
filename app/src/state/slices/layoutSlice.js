@@ -844,7 +844,7 @@ function pick(arr) {
  * stays untouched until commitVoiceMix lands it in one undo step. Shared by
  * applyPreset and loadStubMode (#517).
  */
-function openParamsMix(state, merged, { name }) {
+function openParamsMix(state, merged, { name, skipUndo = false }) {
   // Layout chips are single-axis: they morph layout params only. The current
   // palette and asset pool ride along untouched (`to.paletteId === null` makes
   // commitVoiceMix leave color state alone), so a layout chip can never swap
@@ -877,6 +877,7 @@ function openParamsMix(state, merged, { name }) {
       presentedAt: loopClock.presentedMs,
       targetVoiceId: null,
       targetName: name,
+      ...(skipUndo ? { skipUndo: true } : {}),
     },
   };
 }
@@ -1199,9 +1200,9 @@ export const createLayoutSlice = (set) => ({
   /** #1365 — the artist picked or edited the palette (called on the artist's dispatch path only). */
   markPaletteChosen: () => set((state) => (state.paletteChosen ? {} : { paletteChosen: true })),
   // Switching catalog id clears overrides (AC6)
-  setPaletteId: (id) =>
+  setPaletteId: (id, opts = null) =>
     set((state) => ({
-      ...pushToUndo(state, true),
+      ...(opts?.skipUndo ? {} : pushToUndo(state, true)), // a persona's recolor: never the artist's undo step (#2095)
       paletteId: id,
       voiceMix: null,
       activeVoiceId: null,
@@ -1456,7 +1457,7 @@ export const createLayoutSlice = (set) => ({
     })),
   resetCaGrid: () => set((state) => ({ caGrid: createGrid(40, 28, state.seed) })),
 
-  applyPreset: (preset) =>
+  applyPreset: (preset, opts = null) =>
     set((state) => {
       // #2102: a Look resets the trail — ACCUM_KEYS it does not declare return to defaults.
       // Locked dials still win below (the same lock check as every other key).
@@ -1495,7 +1496,20 @@ export const createLayoutSlice = (set) => ({
       // Presets are layout-only: their palette / asset pairings (#284) are ignored
       // so color and shapes stay on their own chip axes.
       if (!changed && state.layoutParams.composition === preset.id) return {};
-      return openParamsMix(state, withLayoutLaw(merged, state.lockedParams), { name: preset.name || preset.id });
+      return openParamsMix(state, withLayoutLaw(merged, state.lockedParams), {
+        name: preset.name || preset.id,
+        skipUndo: opts?.skipUndo === true,
+      });
+    }),
+
+  /** Persona plan step 7: the artist's own layout again after a persona's cover of it, by the same crossfade. Locked dials stay. */
+  returnToLook: (params) =>
+    set((state) => {
+      if (!params || typeof params !== 'object') return {};
+      const merged = { ...params };
+      for (const k of Object.keys(state.lockedParams))
+        if (state.lockedParams[k] && k in state.layoutParams) merged[k] = state.layoutParams[k];
+      return openParamsMix(state, merged, { name: 'your Look', skipUndo: true });
     }),
 
   /** #517 — a stub chip (a layout mode) rides the same MIX road as a preset. Layout axis only (#555): never touches motion, assets or palette.

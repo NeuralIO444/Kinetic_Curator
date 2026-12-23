@@ -170,7 +170,8 @@ export function landMixPartial(state) {
   const mix = state.voiceMix;
   if (!mix || !mix.to) return {};
   const to = mix.to;
-  const next = { ...pushToUndo(state, true) };
+  // a persona's Look lands outside the artist's undo list (#2095); taking it back is the undo beside its move
+  const next = mix.skipUndo ? { voiceMix: null } : { ...pushToUndo(state, true) };
   next.layoutParams = { ...to.params };
   // #1153 — an earned voice brings its tracks (PATTERN, FX, extra KC) back with it, as one whole-document undo
   const ex = to.stack ? expandStack(to.stack) : null;
