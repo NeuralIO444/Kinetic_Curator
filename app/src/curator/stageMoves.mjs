@@ -81,7 +81,7 @@ export const STAGE_CONTROLS = Object.freeze(
       // always reaches the next one, and a move that would keep the pace is not made (`say` names it).
       key: 'markCount',
       top: 2,
-      label: 'count',
+      label: 'numbers',
       notch: 0.87,
       min: 0.25,
       max: 2,

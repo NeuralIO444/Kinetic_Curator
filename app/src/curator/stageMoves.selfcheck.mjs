@@ -146,7 +146,7 @@ ok('B1c GROW, WAVE and COUNT: only with marks on that do it, and COUNT always cr
       const at = capStage(c, home, leash(c, home, op.value), 'low');
       assert.notEqual(countBeats(at), countBeats(home), `from ${home} he reaches another pace, however quiet the room`);
     }
-  assert.equal(moveWords({ op: 'param', key: 'markCount', value: 1.87 }), 'count every beat');
+  assert.equal(moveWords({ op: 'param', key: 'markCount', value: 1.87 }), 'numbers every beat');
   assert.equal(moveWords({ op: 'param', key: 'markWave', value: 1.5 }), 'wave to 1.5');
 });
 ok('B2 his library has an entry for every room, and what it picks depends on the room', () => {
