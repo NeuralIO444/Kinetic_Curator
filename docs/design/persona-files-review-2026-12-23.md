@@ -5,6 +5,13 @@ Scope: the three persona specs, all 19 `kc-persona/1` records in `app/src/person
 chemistry / archive / tuning machinery, every Archive folder under `app/src/personas/archive/`, and the two
 scripts that consume the text (`personaVoices.mjs`, `personaMcpServer.mjs`).
 
+> **Since this review.** It describes `main` at `0d8cb409`. #3065 has acted on the "A" additions and most of the writing:
+> every archive is tagged (14 to 42 entries each, so all 19 can be retrieved), the horns, the Governor, TASTE, TE and the
+> nine voices have works, methods and taste shelves, and the QUEEN's voice is longer and has a methods shelf. Still open
+> from section 4: the briefs are unsigned, the band's numbers in `tuning.json` are not ruled, the three horns and ESCHER
+> have no voice file until lines are signed, and the missing record slots (LOIS's taste, the QUEEN's lens and states, the
+> GOVERNOR's and the horns' lenses) are not filled.
+
 ## The headline findings
 
 1. **Two personas are real; seventeen are scaffolding.** DAVIS and LOIS have deep, working files. ESCHER is a
