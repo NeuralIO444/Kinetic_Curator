@@ -11,9 +11,9 @@ there (`gl/lookDeal.mjs`). Colours, effects and all other dials still blend over
 to where the stage stands now.
 
 **Unchanged.** A hand on the MIX slider, swarms, and Looks that differ only in smooth dials blend as before. The frame's
-input carries a number (`lookDeal`); a take recorded without it plays exactly as it did.
+input carries a number for each layer that was dealt a Look (`lookDeal`); a take recorded without it plays exactly as it did.
 
-**Proof.** `gl/lookDeal.selfcheck.mjs` (5): through the real resolver, PRAYSTATION to DESSAU, the biggest hop of any
+**Proof.** `gl/lookDeal.selfcheck.mjs` (7): through the real resolver, PRAYSTATION to DESSAU, the biggest hop of any
 mark in one frame was 251 px and is now 2 px.
 
 **Choice for Matt:** none. It follows his rule "Everything smooth".
