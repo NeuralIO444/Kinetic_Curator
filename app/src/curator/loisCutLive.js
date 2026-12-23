@@ -15,7 +15,7 @@
 // THE ARTIST WINS. A hand on any stage control, a roll, or the undo brings the marks back at once, and he keeps off the
 // stage for 32 bars.
 import { on, Events } from '../composition/eventBus.js';
-import { GLIDE_BEATS, GLIDE_STEP_MS, createRoomGate, easeWithWeight } from './stageDoorway.mjs';
+import { GLIDE_BEATS, GLIDE_STEP_MS, createRoomGate, easeWithWeight, noteBigMove } from './stageDoorway.mjs';
 import { lastMover, noteLastMove } from './lastMove.mjs';
 import { pickEntry } from './stageMoves.mjs';
 import { leadName } from '../gl/soundHush.mjs';
@@ -83,6 +83,7 @@ export function startLoisCut({
     {
       at: CUT_LANDS_AT,
       tags: CUT_TAGS,
+      big: true,
       amount: CUT_AMOUNT,
       get: getClear,
       set: setClear,
@@ -120,8 +121,9 @@ export function startLoisCut({
   const stopEase = () => {
     if (cancel) cancel();
     cancel = null;
+    noteBigMove('lois', false);
   };
-  const easeTo = ({ get, set }, to) => {
+  const easeTo = ({ get, set, big }, to) => {
     stopEase();
     const from = Number(get()) || 0;
     if (from === to) return;
@@ -132,9 +134,15 @@ export function startLoisCut({
     const bpm = Number(getBpm && getBpm());
     const steps = Math.max(1, Math.round((GLIDE_BEATS * 60000) / (bpm > 0 ? bpm : 120) / GLIDE_STEP_MS));
     let k = 0;
+    noteBigMove('lois', big === true); // the cut is a big move the rest makes room for; the hush is quiet already
     cancel = every(() => {
       k++;
-      set(k >= steps ? to : from + (to - from) * easeWithWeight(k / steps));
+      try {
+        set(k >= steps ? to : from + (to - from) * easeWithWeight(k / steps));
+      } catch (e) {
+        stopEase(); // a move that broke is over: nothing stays calmed for it
+        throw e;
+      }
       if (k >= steps) stopEase();
     }, GLIDE_STEP_MS);
   };

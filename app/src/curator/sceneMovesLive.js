@@ -301,7 +301,7 @@ export function startSceneMoves({
    *  goes home on the first bar it can, so it never keeps the others waiting. */
   const settleLoans = () => {
     const late = [cover, evolve, keep].find((m) => m.home && bar - m.home.since > SCENE_EVERY_BARS);
-    if (!late || gate.resting(bar)) return;
+    if (!late || run || gate.resting(bar)) return; // a phrase holds the picture: it goes home first
     try {
       const step = late.plan(Number(getSeed()) >>> 0);
       if (!step || late.home === null) return; // the stage has moved on: there was nothing left to bring home
