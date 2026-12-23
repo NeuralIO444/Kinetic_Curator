@@ -1946,6 +1946,7 @@ export function createLiveResolver({
           : null;
         items = buildPlacements({
           drawLaw: frameDrawLaw, // WEAVE DO1 (#2895)
+          easedTiers: input.markLaw >= MARK_MOTION_LAW, // sizes stay whole while the tier count travels
           phylloSec: input.reducedMotion ? null : (input.loopTimeMs ?? 0) / 1000, // #2931: PHYLLO's slow drift, in minutes and not in beats
           cast: stageCast,
           layoutParams,
