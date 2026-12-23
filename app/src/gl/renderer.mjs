@@ -48,6 +48,7 @@ import {
   UPSCALE_FS,
   blendIdFor,
 } from './shaders.mjs';
+import { TO_P3_FS, wideFold, wideScreen } from './wideColor.mjs'; // #2799
 import { FILM_DISPLAY_FS, RESOLVE_FS, RESOLVE_FS_LEAN } from './resolveFs.mjs'; // #2794 FILM: RESOLVE_FS_LEAN is the FILM-off resolve
 import { WET_LOOK, WET_LOOK_FS } from './wetLook.mjs';
 import { bindResolveProbe, resolveGain } from './resolveBind.mjs';
@@ -1297,11 +1298,11 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   // the full program, exactly as before.
   const compFull = progs.composite;
   const resFull = progs.resolve;
-  const buildFilmLean = (key, fs) => {
+  const buildFilmLean = (key, fs, kind = 'lean') => {
     const def = RENDERER_PROGRAMS.find((d) => d.key === key);
     let p = null;
     try {
-      p = buildProgramChecked(gl, def.vs, fs, { name: `${def.name}~lean`, vsFile: def.vsFile, fsFile: def.fsFile });
+      p = buildProgramChecked(gl, def.vs, fs, { name: `${def.name}~${kind}`, vsFile: def.vsFile, fsFile: def.fsFile });
       auditProgramChecked(
         gl,
         p,
@@ -1319,6 +1320,23 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   const resLean = buildFilmLean('resolve', RESOLVE_FS_LEAN) || resFull;
   // FILM's curve on its own, for a frame that FXAA smooths afterwards (resolveFs.mjs FILM_DISPLAY_FS).
   const filmDispProg = buildFilmLean('resolve', FILM_DISPLAY_FS);
+  // #2799: the same two FILM programs for a P3 canvas, and an sRGB picture written in P3 numbers. Built when a frame first
+  // asks, so a screen without P3 never compiles them. null = not to be had, and the stage stays in sRGB.
+  const wideProgs = {};
+  function wideProg(key) {
+    if (!(key in wideProgs)) {
+      wideProgs[key] = buildFilmLean(
+        'resolve',
+        key === 'curve'
+          ? wideFold(FILM_DISPLAY_FS, 'FILM_DISPLAY_FS')
+          : key === 'whole'
+            ? wideFold(RESOLVE_FS, 'RESOLVE_FS')
+            : TO_P3_FS,
+        `p3-${key}`,
+      );
+    }
+    return wideProgs[key];
+  }
   let filmDispT = null; // its target, made on the first such frame
   function freeFilmDisplay() {
     if (!filmDispT) return;
@@ -1327,10 +1345,10 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     filmDispT = null;
   }
   /** The frame as the viewer sees it, encoded, when that is worth a pass of its own; null = resolve it whole. */
-  function filmDisplay(tex, w, h, opts) {
+  function filmDisplay(tex, w, h, opts, prog = filmDispProg) {
     const faked = (opts.fake || []).some((v) => v > 0);
     // `whole`: how stbnResolve.selfcheck.mjs asks for the one-pass resolve, to compare the two
-    if (!filmOn || !opts.fxaa || faked || opts.whole || !filmDispProg || resLean === resFull) return null;
+    if (!filmOn || !opts.fxaa || faked || opts.whole || !prog || resLean === resFull) return null;
     if (!filmDispT || filmDispT.w !== w || filmDispT.h !== h) {
       freeFilmDisplay();
       filmDispT = makeTarget(gl, w, h, true);
@@ -1338,10 +1356,10 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, filmDispT.fb);
     gl.viewport(0, 0, w, h);
     gl.disable(gl.BLEND);
-    gl.useProgram(filmDispProg);
-    gl.uniform1i(U(filmDispProg, 'u_src'), bindTex(0, tex));
-    gl.uniform1f(U(filmDispProg, 'u_exposure'), resolveGain(opts));
-    drawFullscreen(filmDispProg);
+    gl.useProgram(prog);
+    gl.uniform1i(U(prog, 'u_src'), bindTex(0, tex));
+    gl.uniform1f(U(prog, 'u_exposure'), resolveGain(opts));
+    drawFullscreen(prog);
     return filmDispT;
   }
   let compProg = compLean;
@@ -3095,6 +3113,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.deleteTexture(stbnTex); // #2795
     freeFilmDisplay();
     if (filmDispProg) gl.deleteProgram(filmDispProg);
+    for (const p of Object.values(wideProgs)) if (p) gl.deleteProgram(p);
     contactShadow.dispose(); // #1183
     dishCoalesce.dispose(); // #1411
     bridge.dispose();
@@ -3194,6 +3213,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     renderFrameInto,
     resolveTargetToBytes,
     filmDisplay,
+    wideProg,
     resolveLean: resLean,
     applyFinishChains,
     rotateCopy,
@@ -3655,6 +3675,19 @@ export function createLiveRenderer(canvas) {
   // two ways of working have no space in common before that.
   let heldT = null;
   let heldAmount = 0;
+  // #2799: what the glass holds now, 'display-p3' or 'srgb'. P3 needs FILM (its curve is what makes the wider colour) or
+  // the melt in or out of it: both pictures of a melt are written in the same numbers, so neither end of it jumps.
+  let glassWide = false;
+  let heldWide = false;
+  function wantsWide() {
+    if (heldT && heldAmount > 0) return heldWide;
+    return b.filmOn && 'drawingBufferColorSpace' in gl && wideScreen() && !!b.wideProg('curve') && !!b.wideProg('flat');
+  }
+  function setGlass(wide) {
+    if (wide === glassWide) return;
+    gl.drawingBufferColorSpace = wide ? 'display-p3' : 'srgb';
+    glassWide = wide;
+  }
   /** Keep the picture last presented. Call it before the next frame is drawn: that frame reuses its target. */
   function holdPresented() {
     if (!presented?.tex) return;
@@ -3662,14 +3695,16 @@ export function createLiveRenderer(canvas) {
     if (heldT && heldAmount > 0) {
       // changed back before the last one was gone: what is on the glass is the two together, so that is what is kept
       const now = b.makeTarget(gl, canvas.width, canvas.height, false);
-      resolveOnto(presented, now.fb);
+      resolveOnto(presented, now.fb, heldWide);
       b.mixInto(now.tex, heldT, 1 - Math.min(1, heldAmount));
       gl.deleteTexture(now.tex);
       gl.deleteFramebuffer(now.fb);
       return;
     }
     heldT ??= b.makeTarget(gl, canvas.width, canvas.height, false);
-    resolveOnto(presented, heldT.fb);
+    // Kept for the melt between FILM on and off, so in P3 numbers wherever FILM is P3.
+    heldWide = 'drawingBufferColorSpace' in gl && wideScreen() && !!b.wideProg('curve') && !!b.wideProg('flat');
+    resolveOnto(presented, heldT.fb, heldWide);
   }
   function dropHeld() {
     if (!heldT) return;
@@ -3689,15 +3724,30 @@ export function createLiveRenderer(canvas) {
     // the live frame without re-rendering the scene.
     presented = target;
     presentedCount += 1;
-    resolveOnto(target, null);
+    const wide = wantsWide();
+    setGlass(wide);
+    resolveOnto(target, null, wide);
     if (heldT && heldAmount > 0)
       b.mixInto(heldT.tex, { fb: null, w: canvas.width, h: canvas.height }, Math.min(1, heldAmount));
   }
 
-  function resolveOnto(target, fb) {
+  function resolveOnto(target, fb, wide = false) {
+    if (wide && !b.filmOn) {
+      // FILM off, sharing the glass with a FILM picture for the length of a melt
+      const flat = b.makeTarget(gl, canvas.width, canvas.height, false);
+      resolveOnto(target, flat.fb);
+      const p = b.wideProg('flat');
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.useProgram(p);
+      gl.uniform1i(b.U(p, 'u_src'), b.bindTex(0, flat.tex));
+      b.drawFullscreen(p);
+      gl.deleteTexture(flat.tex);
+      gl.deleteFramebuffer(flat.fb);
+      return;
+    }
     const ro = b.getResolveOptions();
-    const shown = b.filmDisplay(target.tex, target.w ?? TW, target.h ?? TH, ro);
-    const prog = shown ? b.resolveLean : b.progs.resolve;
+    const shown = b.filmDisplay(target.tex, target.w ?? TW, target.h ?? TH, ro, wide ? b.wideProg('curve') : undefined);
+    const prog = shown ? b.resolveLean : (wide && b.wideProg('whole')) || b.progs.resolve;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.disable(gl.BLEND);
@@ -4126,6 +4176,9 @@ export function createLiveRenderer(canvas) {
     setWetLook,
     holdPresented,
     setHeld,
+    get wide() {
+      return glassWide; // #2799: the canvas is in Display P3
+    },
     hasAtlas: () => !!atlasTex,
     renderFrame,
     renderAccumInputFrame,

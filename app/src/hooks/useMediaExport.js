@@ -7,6 +7,7 @@
  */
 
 import { useEffect, useRef } from 'react';
+import { holdStandardColor } from '../gl/wideColor.mjs';
 
 function loopOrThrow(loopRef) {
   const loop = loopRef?.current;
@@ -217,6 +218,8 @@ export async function renderBatch({
 export function useVideoRecorder({ canvasRef, isRecording, seedStr, fps = 15, onDone, onError }) {
   const recRef = useRef(null);
   const chunksRef = useRef([]);
+
+  useEffect(() => (isRecording ? holdStandardColor() : undefined), [isRecording]); // #2799: a video file is sRGB
 
   useEffect(() => {
     if (!isRecording) {
