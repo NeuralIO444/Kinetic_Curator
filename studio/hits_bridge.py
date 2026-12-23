@@ -48,6 +48,19 @@ def missing_hit_seeds(hit_seeds: set[int], pool_sidecars: dict[str, int]) -> lis
     return sorted(s for s in hit_seeds if s not in have)
 
 
+def read_hits_export(doc) -> dict:
+    """The hits feed {project, hits, keeps} out of whatever the app saved.
+
+    Since #1216 the app writes one file, ↓ EXPORT: a kc-bundle whose `hits` section IS the old ↓ HITS file.
+    Older ↓ HITS files are that section on their own. Anything else has no feed.
+    """
+    if not isinstance(doc, dict):
+        return {}
+    if doc.get("kind") == "kc-bundle":
+        doc = doc.get("hits")
+    return doc if isinstance(doc, dict) else {}
+
+
 # ── #1173 keep/pass ledgers (the app's keeps.jsonl / passes.jsonl) ──────────
 
 LEDGER_FILES = {"keeps": "keeps.jsonl", "passes": "passes.jsonl"}
@@ -305,10 +318,10 @@ def cmd_pool(a) -> None:
 
 
 def cmd_build(a) -> None:
-    hits_export = json.loads(Path(a.hits).read_text())
+    hits_export = read_hits_export(json.loads(Path(a.hits).read_text()))
     hits = hits_export.get("hits") or []
     if not hits:
-        sys.exit(f"{a.hits}: no hits found (export ↓ HITS from the app first, or pass --demo data)")
+        sys.exit(f"{a.hits}: no favorites found (in the app press F on the ones you like, then PIPELINE → ↓ EXPORT)")
     hit_by_seed = {int(h["seed"]) & 0xFFFFFFFF: h for h in hits}
     hit_seeds = set(hit_by_seed)
 
@@ -356,6 +369,11 @@ def cmd_selfcheck(_a=None) -> None:
     assert build_bold_from_keeps([{"seed": 2, "favorite": False}], sidecars) == {"001-b.png": 0}
     assert build_bold_from_keeps([{"nope": 1}], sidecars) == {}, "junk rows skipped, never throw"
     assert build_labels(set(), sidecars) == {"000-a.png": 0, "001-b.png": 0, "002-c.png": 0}
+    # #1216 — the one EXPORT file (kc-bundle) nests the feed; an old ↓ HITS file is the feed itself
+    feed = {"version": 1, "project": {"seed": 1}, "hits": [{"seed": 2}], "keeps": []}
+    assert read_hits_export({"kind": "kc-bundle", "parts": {}, "hits": feed}) == feed
+    assert read_hits_export(feed) == feed
+    assert read_hits_export({"kind": "kc-bundle", "parts": {}}) == {} and read_hits_export([]) == {}
     assert missing_hit_seeds({2, 9}, sidecars) == [9]
     assert missing_hit_seeds(set(), sidecars) == []
     assert missing_hit_seeds({1, 2, 3}, sidecars) == []
@@ -436,7 +454,7 @@ def cmd_selfcheck(_a=None) -> None:
 
 
 def cmd_bold(a) -> None:
-    hits_export = json.loads(Path(a.hits).read_text())
+    hits_export = read_hits_export(json.loads(Path(a.hits).read_text()))
     keeps = hits_export.get("keeps") or []
     pool = Path(a.pool)
     pool.mkdir(parents=True, exist_ok=True)

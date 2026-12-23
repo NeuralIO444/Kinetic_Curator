@@ -28,9 +28,9 @@ Phase 2 (taste.json → the app, #762):
 
 ```bash
 python3 studio/mlx_run.py --phase 2 --pool pool --recipes pool-recipes \
-    --hits export.json --base base.project.json
+    --hits export.json --base export.json
 python3 studio/mlx_verify.py --taste taste.json
-# then: app → Pipeline → PROJECT → IMPORT → taste.json (IMPORT sniffs the kind)
+# then: app → PIPELINE → ↑ IMPORT → taste.json (IMPORT sniffs the kind)
 ```
 
 The human parts that stay human: labeling (unless HITS covers it) and the final

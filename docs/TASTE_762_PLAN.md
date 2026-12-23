@@ -14,7 +14,7 @@
 - [ ] Python 3.11+ with `pip`; a venv is fine — the repo root is `Kinetic_Curator/`
 - [ ] `cd Kinetic_Curator/studio && pip install -e ".[curator]"` (installs mlx-embeddings + pillow + numpy + scikit-learn)
 - [ ] First `embed` downloads ~2 GB of SigLIP weights from Hugging Face into `~/.cache/huggingface` — needs network + ~3 GB free disk
-- [ ] A `base.project.json` exported from the app (↓ PROJECT from any project he likes — this seeds the Phase 2 pool)
+- [ ] An `export.json` from the app (PIPELINE → ↓ EXPORT: it seeds the Phase 2 pool and carries the favorites)
 - [ ] The app open in a browser, logged into nothing special — keeps happen with ★ / F as usual
 
 **Assistant support:** I can prep the exact command block for his machine, verify `curator.py selfcheck` output he pastes back ("curator selfcheck OK"), and troubleshoot install errors from pasted tracebacks. I cannot run any of this for him — the Mac Studio is his.
@@ -41,11 +41,11 @@ One copy-paste block from the repo root:
 
 ```bash
 # 1. VARIED pool, same dice CURATE uses
-node studio/pool_recipes.mjs base.project.json --count 200 --seed 1 --out pool-recipes/
+node studio/pool_recipes.mjs export.json --count 200 --seed 1 --out pool-recipes/
 python3 studio/hits_bridge.py pool --recipes pool-recipes/ --pool pool/      # resumable
 
-# 2. keeps: ★ / F in the app, then Pipeline → ↓ HITS (saves hits.json)
-python3 studio/hits_bridge.py build --hits hits.json --pool pool/ --out labels.json
+# 2. favorites: F in the app (before the EXPORT above)
+python3 studio/hits_bridge.py build --hits export.json --pool pool/ --out labels.json
 #    -> labels.json + features.json (renders kept seeds missing from the pool)
 
 # 3. embed + train
@@ -56,8 +56,8 @@ python3 studio/curator.py train --index pool/curator-index.npz --labels labels.j
 # 4. read it in words — DECISION POINT: "does this sound like you?"
 python3 studio/curator.py inspect taste.json
 
-# 5. app: Pipeline → IN → IMPORT TASTE → taste.json
-#    curator bar reads "curated pick · mlx"
+# 5. app: PIPELINE → ↑ IMPORT → taste.json
+#    the CURATOR tooltip reads "curated pick · mlx"
 ```
 
 **What good looks like:** AUC > 0.6 AND head fidelity ≥ 0.3; `inspect` reads like him ("leans sparse, large marks, trails on; avoids screen blend"). Import refuses loudly if `featuresVersion` doesn't match the app's — that's the expiry mechanism, not a bug.
@@ -134,7 +134,7 @@ fidelity < 0.3 — work the tree IN ORDER, re-train after each:
 | `tasteHead.js` — `validateTaste()`, `makeMlxCurator()`, `HEAD_MIN_FIDELITY = 0.3`, `FEATURES_VERSION`, `feature_terms` | ✅ exists |
 | `makeMlxCurator()` returns null when no taste OR fidelity < 0.3 | ✅ exists (line 79) |
 | `curatorHint()` → "curated pick · mlx"; `tasteSummary()` with the fidelity-too-low path | ✅ exists |
-| IMPORT TASTE in `DataExportRow.jsx` (Pipeline → IN), validated before persist | ✅ exists |
+| ↑ IMPORT in `DataExportRow.jsx` (PIPELINE), validated before persist | ✅ exists |
 | `studio/curator.py` — embed/label/sheet/apply-sheet/train/inspect/rank/similar/selfcheck | ✅ exists |
 | `studio/pool_recipes.mjs` — varied pool, same dice as CURATE | ✅ exists |
 | `studio/hits_bridge.py` — pool render + HITS→labels build | ✅ exists |

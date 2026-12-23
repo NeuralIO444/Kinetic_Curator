@@ -126,8 +126,6 @@
       "layoutParams.kinemePattern",
       "layoutParams.leaveFade",
       "layoutParams.lifeDrift",
-      "layoutParams.markGrow",
-      "layoutParams.markWave",
       "layoutParams.mirror",
       "layoutParams.mode",
       "layoutParams.noiseSpeed",
@@ -384,8 +382,6 @@
       "build.crooked",
       "build.clearing",
       "build.feel",
-      "build.markGrow",
-      "build.markWave",
       "build.squash",
       "build.trails",
       "build.sun",
@@ -553,7 +549,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 115
+        "controls": 113
       },
       {
         "id": "play",
@@ -1297,7 +1293,7 @@
         "panel": "assets",
         "label": "ALL ON",
         "kind": "button",
-        "does": "Enables every asset (in the narrowed filter, the panel enables exactly the shown set).",
+        "does": "Enables your own marks on USER (the starters when you have none), every asset on STARTERS, one category on its chip; in the narrowed filter, exactly the shown set.",
         "stress": "probe",
         "channelKind": "bus",
         "reads": [
@@ -1311,7 +1307,7 @@
         "panel": "assets",
         "label": "ALL OFF",
         "kind": "button",
-        "does": "Disables every asset (in the narrowed filter, exactly the shown set).",
+        "does": "Disables every asset on USER and STARTERS, one category on its chip; in the narrowed filter, exactly the shown set.",
         "stress": "probe",
         "channelKind": "bus",
         "reads": [
@@ -2880,32 +2876,6 @@
         "channelKind": "bus",
         "reads": [
           "layoutParams.feel"
-        ],
-        "source": "panels/layout/AppearanceSliders.jsx"
-      },
-      {
-        "id": "build.markGrow",
-        "panel": "build",
-        "label": "GROW",
-        "kind": "segmented",
-        "does": "How much line marks draw themselves on arrival and on big musical moments.",
-        "stress": "walk",
-        "channelKind": "bus",
-        "reads": [
-          "layoutParams.markGrow"
-        ],
-        "source": "panels/layout/AppearanceSliders.jsx"
-      },
-      {
-        "id": "build.markWave",
-        "panel": "build",
-        "label": "WAVE",
-        "kind": "segmented",
-        "does": "How far the slow wave through soft line marks swings.",
-        "stress": "walk",
-        "channelKind": "bus",
-        "reads": [
-          "layoutParams.markWave"
         ],
         "source": "panels/layout/AppearanceSliders.jsx"
       },
@@ -6861,32 +6831,6 @@
       }
     },
     {
-      "id": "build.markGrow",
-      "source": "panels/layout/AppearanceSliders.jsx",
-      "output": {
-        "type": "object",
-        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
-        "properties": {
-          "layoutParams.markGrow": {
-            "description": "the live value at layoutParams.markGrow"
-          }
-        }
-      }
-    },
-    {
-      "id": "build.markWave",
-      "source": "panels/layout/AppearanceSliders.jsx",
-      "output": {
-        "type": "object",
-        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
-        "properties": {
-          "layoutParams.markWave": {
-            "description": "the live value at layoutParams.markWave"
-          }
-        }
-      }
-    },
-    {
       "id": "build.squash",
       "source": "panels/layout/AppearanceSliders.jsx",
       "output": {
@@ -8652,12 +8596,6 @@
           },
           "layoutParams.lifeDrift": {
             "description": "the live value at layoutParams.lifeDrift"
-          },
-          "layoutParams.markGrow": {
-            "description": "the live value at layoutParams.markGrow"
-          },
-          "layoutParams.markWave": {
-            "description": "the live value at layoutParams.markWave"
           },
           "layoutParams.mirror": {
             "description": "the live value at layoutParams.mirror"
@@ -12102,7 +12040,7 @@
       "id": "assets.all-on",
       "panel": "assets",
       "kind": "button",
-      "description": "Enables every asset (in the narrowed filter, the panel enables exactly the shown set).",
+      "description": "Enables your own marks on USER (the starters when you have none), every asset on STARTERS, one category on its chip; in the narrowed filter, exactly the shown set.",
       "source": "panels/AssetPoolPanel.jsx",
       "channel": {
         "kind": "bus",
@@ -12166,7 +12104,7 @@
       "id": "assets.all-off",
       "panel": "assets",
       "kind": "button",
-      "description": "Disables every asset (in the narrowed filter, exactly the shown set).",
+      "description": "Disables every asset on USER and STARTERS, one category on its chip; in the narrowed filter, exactly the shown set.",
       "source": "panels/AssetPoolPanel.jsx",
       "channel": {
         "kind": "bus",
@@ -20553,168 +20491,6 @@
         "event": "LAYOUT_PARAM",
         "payload": {
           "key": "feel",
-          "value": "$value"
-        }
-      },
-      "input": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "description": "the actuation value, in the units the control's channel emits: a segment stop, or an exact value inside the range (the exact editor)",
-            "anyOf": [
-              {
-                "enum": [
-                  0,
-                  0.5,
-                  1,
-                  2
-                ]
-              },
-              {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 2
-              }
-            ]
-          }
-        },
-        "required": []
-      },
-      "output": {
-        "type": "object",
-        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
-        "properties": {
-          "ok": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "before": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "description": "the control's registered reads before the actuation (null when it registers no reads)"
-          },
-          "after": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "description": "the control's registered reads after the actuation"
-          },
-          "error": {
-            "type": "string",
-            "description": "present when ok is false: why the channel could not be performed"
-          },
-          "noop": {
-            "type": "boolean",
-            "description": "present on a toggle actuated with the state it already holds: a no-op success"
-          }
-        },
-        "required": [
-          "ok",
-          "id"
-        ]
-      },
-      "failureModes": [
-        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
-      ],
-      "stress": "walk"
-    },
-    {
-      "id": "build.markGrow",
-      "panel": "build",
-      "kind": "segmented",
-      "description": "How much line marks draw themselves on arrival and on big musical moments.",
-      "source": "panels/layout/AppearanceSliders.jsx",
-      "channel": {
-        "kind": "bus",
-        "event": "LAYOUT_PARAM",
-        "payload": {
-          "key": "markGrow",
-          "value": "$value"
-        }
-      },
-      "input": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "description": "the actuation value, in the units the control's channel emits: a segment stop, or an exact value inside the range (the exact editor)",
-            "anyOf": [
-              {
-                "enum": [
-                  0,
-                  0.5,
-                  1,
-                  2
-                ]
-              },
-              {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 2
-              }
-            ]
-          }
-        },
-        "required": []
-      },
-      "output": {
-        "type": "object",
-        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
-        "properties": {
-          "ok": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "before": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "description": "the control's registered reads before the actuation (null when it registers no reads)"
-          },
-          "after": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "description": "the control's registered reads after the actuation"
-          },
-          "error": {
-            "type": "string",
-            "description": "present when ok is false: why the channel could not be performed"
-          },
-          "noop": {
-            "type": "boolean",
-            "description": "present on a toggle actuated with the state it already holds: a no-op success"
-          }
-        },
-        "required": [
-          "ok",
-          "id"
-        ]
-      },
-      "failureModes": [
-        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
-      ],
-      "stress": "walk"
-    },
-    {
-      "id": "build.markWave",
-      "panel": "build",
-      "kind": "segmented",
-      "description": "How far the slow wave through soft line marks swings.",
-      "source": "panels/layout/AppearanceSliders.jsx",
-      "channel": {
-        "kind": "bus",
-        "event": "LAYOUT_PARAM",
-        "payload": {
-          "key": "markWave",
           "value": "$value"
         }
       },

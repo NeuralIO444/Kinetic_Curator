@@ -1,6 +1,6 @@
 // pool_recipes.selfcheck.mjs — #2707: the training pool varies what a scene carries, not only its layout.
 import assert from 'node:assert/strict';
-import { MAX_POOL_FX, poolRecipes } from './pool_recipes.mjs';
+import { MAX_POOL_FX, baseProject, poolRecipes } from './pool_recipes.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../app/src/data/layout-modes.js';
 import { FX_MENU_KINDS } from '../app/src/fx/fxFilters.js';
 import { rollFxKinds } from '../app/src/fx/rollSafety.js';
@@ -122,5 +122,12 @@ ok('a base with no effect track gets one; a full project keeps its tracks; nothi
   for (const r of poolRecipes({ ...base, layers: full }, { count: 40 })) assert.equal(r.layers.length, MAX_LAYERS);
   assert.equal(base.layers[1].effects[0].kind, 'invert');
   assert.equal(poolRecipes({ seed: 1, layoutParams: {} }, { count: 2 })[0].layers, undefined);
+});
+ok('the app writes one file (EXPORT, #1216): its project is the base; a bare project still is; a file without one says so', () => {
+  const bundle = { kind: 'kc-bundle', version: 2, parts: { project: base }, hits: { project: base, hits: [] } };
+  assert.equal(baseProject(bundle), base);
+  assert.equal(baseProject(base), base);
+  assert.throws(() => baseProject({ kind: 'kc-bundle', version: 2, parts: {} }), /EXPORT/);
+  assert.throws(() => baseProject({ hits: [] }), /EXPORT/);
 });
 console.log(`pool_recipes.selfcheck: ${n} checks passed`);

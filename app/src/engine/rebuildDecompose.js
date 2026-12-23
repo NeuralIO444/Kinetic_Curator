@@ -878,6 +878,7 @@ export function svgOutlines(svg) {
   }
   return out;
 }
+<<<<<<< HEAD
 /**
  * The lines of a mark in the order they are drawn, for GROW (gl/growMap.mjs): one entry per element,
  * `{ filled, stroked, closed, lines: [[[x, y], …], …] }`, in the mark's own 100-unit box. Open strokes are kept, unlike in
@@ -928,6 +929,8 @@ export function svgStrokes(svg) {
   }
   return out;
 }
+=======
+>>>>>>> origin/main
 export function decomposeSvg(svg, { tol = 0.6 } = {}) {
   const pieces = [];
   if (typeof svg !== 'string') return pieces;

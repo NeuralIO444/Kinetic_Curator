@@ -474,6 +474,7 @@ export function dropAbsentStamps(standing, target) {
  * POLES never leaves its magnets standing under the next one. PHYLLO's preset goes the same way (#2931),
  * and so do CLEAR (gl/stageClearing.mjs) and FEEL (#2827): a new Look arrives with every mark, at its style's own feel.
  */
+<<<<<<< HEAD
 export const POLES_KEYS = Object.freeze([
   'poles',
   'phylloForm',
@@ -483,6 +484,9 @@ export const POLES_KEYS = Object.freeze([
   'markGrow',
   'markWave',
 ]);
+=======
+export const POLES_KEYS = Object.freeze(['poles', 'phylloForm', 'fillShape', 'clearing', 'feel']);
+>>>>>>> origin/main
 
 export const PARAM_SPEC = {
   count: { min: 10, max: 800, int: true },
