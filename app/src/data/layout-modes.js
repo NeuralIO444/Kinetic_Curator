@@ -133,16 +133,17 @@ export const LIVING_SETUP = Object.freeze({
   scale: Object.freeze({ x: Object.freeze([0.18, 0.38]), y: Object.freeze([0.18, 0.38]) }),
   alpha: Object.freeze([75, 100]),
   overlap: true,
+  density: 100,
 });
 /** The layouts that come with settings of their own (state/layoutKeep.mjs). */
 export const LAYOUT_SETUPS = Object.freeze({ totem: TOTEM_SETUP, living: LIVING_SETUP });
-/** The settings that stand aside in `layoutBefore` while one of those is up. */
-export const LAYOUT_BEFORE_KEYS = Object.freeze([
-  ...Object.keys(TOTEM_SETUP),
+/** The settings that stand aside in `layoutBefore` while layout `mode` is up: the ones it brings, and what only TOTEM and FILL read. */
+export const layoutBeforeKeys = (mode) => [
+  ...Object.keys(LAYOUT_SETUPS[mode]),
   'totemLiteral',
   'totemSense',
   'fillShape',
-]);
+];
 
 export const DEFAULT_LAYOUT_PARAMS = {
   composition: 'praystation',
@@ -1134,7 +1135,9 @@ export function normalizeLayoutParams(partial) {
     const b = next.layoutBefore;
     if (Object.hasOwn(LAYOUT_SETUPS, next.mode) && b && typeof b === 'object' && !Array.isArray(b))
       next.layoutBefore = Object.fromEntries(
-        LAYOUT_BEFORE_KEYS.filter((k) => Object.hasOwn(b, k)).map((k) => [k, b[k]]),
+        layoutBeforeKeys(next.mode)
+          .filter((k) => Object.hasOwn(b, k))
+          .map((k) => [k, b[k]]),
       );
     else delete next.layoutBefore;
   }

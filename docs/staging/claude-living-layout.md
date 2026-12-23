@@ -5,9 +5,9 @@ No issue. Matt, 2026-12-23, about the lines of the living ground (#3048): "I was
 ## What it does
 
 - **LIVING**, a layout behind MORE ▸ ("living lines"). Marks are strung along winding lines, turned along them, with an even space between the lines. The lines drift, break and join their neighbours, slowly.
-- **No mark jumps.** A mark stands at the nearest point of the nearest line. Where two lines are as near as each other, or a line is about to break, it has already shrunk away, so it is out of sight when it changes lines. The largest move of a mark that can be seen is about 5 px in a thirtieth of a second on a stage 1,000 px high.
-- **COUNT sets how full the lines are**, never where they are, so riding it moves nothing. With fewer than 800 marks on stage each is up to 40% larger, so the lines stay full on the BALANCED quality tier, which stops at 420.
-- **Its own settings come with it**, as TOTEM's do: 800 small marks that overlap. Leaving gives back what stood before, and coming back finds what you left. Going straight from TOTEM to LIVING and away again works too.
+- **No mark jumps.** A mark stands at the nearest point of the nearest line. Where two lines are as near as each other, or a line is about to break, it has already shrunk away, so it is out of sight when it changes lines. The largest move of a mark that can be seen is under 10 px in a thirtieth of a second on a stage 1,000 px high.
+- **COUNT sets how full the lines are**, never where they are, so riding it moves no line. With fewer than 800 marks on stage each is up to 40% larger, so the lines are fuller than they would be on the BALANCED quality tier, which stops at 420. They are still gappier there than on HIGH.
+- **Its own settings come with it**, as TOTEM's do: 800 small marks that overlap, at full density. Leaving gives back what stood before, and coming back finds what you left. Going straight from TOTEM to LIVING and away again works too.
 - **ROTATE's range does nothing here**: a mark is turned along its line.
 - **Reduced motion and a cast hold the lines still.** A pinned mark keeps its home.
 

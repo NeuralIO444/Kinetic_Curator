@@ -5,15 +5,19 @@
 // favorite, a take and a saved project each carry their own, and one that came another way has none and gives nothing back.
 // What the player changed while there is kept for the session (`own`), so coming back finds it (Matt's law of Dec 20,
 // 2026: settings stick per layout). A locked dial is never touched.
-import { LAYOUT_BEFORE_KEYS, LAYOUT_SETUPS } from '../data/layout-modes.js';
+import { LAYOUT_SETUPS, layoutBeforeKeys } from '../data/layout-modes.js';
 
-const take = (from) =>
-  Object.fromEntries(LAYOUT_BEFORE_KEYS.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]));
+const take = (from, mode) =>
+  Object.fromEntries(
+    layoutBeforeKeys(mode)
+      .filter((k) => from[k] !== undefined)
+      .map((k) => [k, from[k]]),
+  );
 // LITERAL's lock holds what its panel holds: how much, and what of
 const held = (locked, k) => locked?.[k] || (k === 'totemSense' && locked?.totemLiteral);
-const lay = (over, values, locked) => {
+const lay = (over, values, locked, mode) => {
   const next = { ...over };
-  for (const k of LAYOUT_BEFORE_KEYS) {
+  for (const k of layoutBeforeKeys(mode)) {
     if (held(locked, k)) continue;
     if (values[k] === undefined) delete next[k];
     else next[k] = values[k];
@@ -41,10 +45,10 @@ export function landLayout(params, mode, own = null, locked = null) {
   let [at, kept] = [params, own];
   if (setupOf(params.mode)) {
     const { layoutBefore, ...rest } = params;
-    at = layoutBefore ? lay(rest, layoutBefore, locked) : rest;
-    if (layoutBefore) kept = { ...own, [params.mode]: take(params) };
+    at = layoutBefore ? lay(rest, layoutBefore, locked, params.mode) : rest;
+    if (layoutBefore) kept = { ...own, [params.mode]: take(params, params.mode) };
   }
   const setup = setupOf(mode);
-  if (setup) at = { ...lay(at, { ...setup, ...kept?.[mode] }, locked), layoutBefore: take(at) };
+  if (setup) at = { ...lay(at, { ...setup, ...kept?.[mode] }, locked, mode), layoutBefore: take(at, mode) };
   return { params: at, own: kept };
 }

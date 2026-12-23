@@ -128,12 +128,13 @@ const turn = (a, b) => {
 // ---- D
 {
   assert.ok(MORE_MODES.some((m) => m.id === 'living'));
-  const grid = { ...DEFAULT_LAYOUT_PARAMS, mode: 'grid', count: 90 };
+  const grid = { ...DEFAULT_LAYOUT_PARAMS, mode: 'grid', count: 90, density: 60 };
   const on = landLayout(grid, 'living');
-  assert.deepEqual([on.params.count, on.params.overlap], [LIVING_SETUP.count, true]);
+  assert.deepEqual([on.params.count, on.params.density], [LIVING_SETUP.count, 100]);
   const tuned = { ...on.params, mode: 'living', count: 600 };
   const cloud = landLayout(tuned, 'totem', on.own);
   assert.equal(cloud.params.count, TOTEM_SETUP.count, 'TOTEM gets its own settings');
+  assert.equal(cloud.params.density, 60, 'and does not touch what it does not bring');
   assert.equal(cloud.params.layoutBefore.count, 90, 'and still knows what stood before both');
   const back = landLayout({ ...cloud.params, mode: 'totem' }, 'living', cloud.own);
   assert.equal(back.params.count, 600, 'back on LIVING: as it was left');
