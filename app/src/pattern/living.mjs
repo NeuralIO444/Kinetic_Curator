@@ -15,6 +15,14 @@ export const LIVING_DEFAULT_MIX = 0.55;
 export const LIVING_DEFAULT_DRIFT = 0.55;
 export const LIVING_DEFAULT_HERO = 0.25;
 
+/**
+ * How fast its own clock runs against the stage's. Matt, 2026-12-23, on the first clip in the app: "Slower and calmer", so
+ * growth, currents, colours and the front all run at half. Every time below this line is on the tissue's clock.
+ */
+export const LIVING_PACE = 0.5;
+/** The tissue's clock for a track's: drift at 0 holds it still. */
+export const livingTime = (drift, t) => (drift > 0 ? (Number(t) || 0) * LIVING_PACE : 0);
+
 /** Reaction steps a second. */
 export const LIVING_RATE = 300;
 /** A tissue is born this long before it shows, starts to show every so often, and takes this long to cover the last one. */
@@ -139,7 +147,7 @@ export function assignLiving(seed, density, mix, palette) {
 }
 /** What lies under a scene point: the cord colour there. `size` is about one cord's spacing. */
 export function livingCellAt(grid, w, h, x, y, drift, t) {
-  const time = drift > 0 ? t : 0;
+  const time = livingTime(drift, t);
   const { midA, midB } = grid.colors;
   const near = livingRegion(grid.seed, x / h, y / h, time) > 0.5;
   const main = toHex(near ? midB : midA);
@@ -148,7 +156,7 @@ export function livingCellAt(grid, w, h, x, y, drift, t) {
 }
 /** The tissue without a GPU: its colours over the same slow noise, no cords. Uint32 RGBA pixels, top row first. */
 export function rasterLiving(out, bw, bh, grid, drift, t) {
-  const time = drift > 0 ? t : 0;
+  const time = livingTime(drift, t);
   const { low, midA, midB, high } = grid.colors;
   const CELL = 4;
   for (let cy = 0; cy < bh; cy += CELL) {

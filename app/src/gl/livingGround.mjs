@@ -21,6 +21,7 @@ import {
   livingAt,
   livingColors,
   livingRegionSeed,
+  livingTime,
 } from '../pattern/living.mjs';
 
 export const LIVING_W = 480;
@@ -378,7 +379,7 @@ export function createLivingGround(gl, { buildProgram, drawFullscreen, bindTex, 
         own.set(id, track);
       }
       track.idle = 0;
-      const t = p.drift > 0 ? Number(p.t) || 0 : 0;
+      const t = livingTime(p.drift, p.t);
       const { under, over, cover } = livingAt(p.seed, t);
       const running = live && !still;
       const budget = running ? LIVE_BUDGET : Infinity;

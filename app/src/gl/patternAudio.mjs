@@ -24,10 +24,10 @@ export function applyPatternAudio(resolved, offsets) {
 }
 
 /** How far a beat raises a LIVING track's cords at its top, on top of their RELIEF. */
-export const LIVING_BEAT_LIFT = 0.35;
+export const LIVING_BEAT_LIFT = 0.2;
 /** Seconds the cords take to rise with a beat and to sink after it: quick in, slow settle. */
-const LIVING_RISE = 0.05;
-const LIVING_SINK = 0.35;
+const LIVING_RISE = 0.12;
+const LIVING_SINK = 0.7;
 
 /**
  * The cords of every LIVING track swell with the beat. Per frame and on the resolved block, like the routes above, so the

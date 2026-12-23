@@ -9,10 +9,12 @@ import {
   LIVING_COVER,
   LIVING_EVERY,
   LIVING_LEAD,
+  LIVING_PACE,
   LIVING_RATE,
   livingAt,
   livingColors,
   livingRegion,
+  livingTime,
 } from '../pattern/living.mjs';
 import { livingLight } from './livingGround.mjs';
 import { LIVING_BEAT_LIFT, applyPatternAudio, createLivingBeat } from './patternAudio.mjs';
@@ -54,6 +56,10 @@ const PALETTE = { swatches: ['#14213d', '#e63946', '#f1a208', '#f1faee'], bg: '#
     assert.ok(at.under.steps < (LIVING_LEAD + LIVING_EVERY + LIVING_COVER + 0.1) * LIVING_RATE, 'no long lives');
   }
   assert.deepEqual(livingAt(7, 100.5), livingAt(7, 100.5));
+  assert.ok(
+    livingTime(0.5, 10) === 10 * LIVING_PACE && livingTime(0, 10) === 0,
+    'its own slower clock; drift 0 holds it',
+  );
   assert.notEqual(livingAt(7, 0).under.seed, livingAt(8, 0).under.seed);
   ok('at most two tissues at a time, each growing evenly behind a front that never jumps');
 }
@@ -70,7 +76,7 @@ const PALETTE = { swatches: ['#14213d', '#e63946', '#f1a208', '#f1faee'], bg: '#
   assert.ok(livingColors({ swatches: [] }).high.length === 3, 'an empty palette still draws');
   const g = patternGround(p, PALETTE, 1000, 700);
   const seen = new Set();
-  for (let x = 20; x < 1000; x += 40) for (let y = 20; y < 700; y += 40) seen.add(g.at(x, y, 3));
+  for (let x = 20; x < 1000; x += 40) for (let y = 20; y < 700; y += 40) seen.add(g.at(x, y, 6));
   assert.ok(
     [...seen].every((h) => ['#e63946', '#f1a208'].includes(h)) && seen.size === 2,
     `cord colours (${[...seen]})`,
@@ -92,7 +98,7 @@ const PALETTE = { swatches: ['#14213d', '#e63946', '#f1a208', '#f1faee'], bg: '#
   const lifts = [];
   for (let i = 0; i < 120; i++) lifts.push(frame(i < 6 ? 1 : 0));
   const top = Math.max(...lifts);
-  assert.ok(top > LIVING_BEAT_LIFT * 0.7, `up with the beat (${top})`);
+  assert.ok(top > LIVING_BEAT_LIFT * 0.5, `up with the beat (${top})`);
   assert.ok(lifts.indexOf(top) < 8 && lifts[30] > 0.02 && lifts[119] < 0.01, 'quick in, slow settle');
   assert.ok(
     lifts.every((v, i) => i === 0 || v - lifts[i - 1] < LIVING_BEAT_LIFT * 0.35),
