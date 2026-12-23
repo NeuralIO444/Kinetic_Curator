@@ -15,11 +15,16 @@ checked: 2026-12-23
 > - https://layer.com/articles/casey-reas-process-series
 > - https://landmarks.utexas.edu/artwork/mathematical-theory-communication
 
+> **Not yet checked** (kept out of the entries, so no model reads it as fact)
+
+> - {Software} Structures: some secondary sources date the commission 2004, not 2001.
+> - Process 13: that the Centre Pompidou holds it is said by a secondary guide, not checked in the museum's own catalogue.
+
 ## {Software} Structures (2001)
 tags: fresh, layout
 source: https://www.reas.com/process (the commission, LeWitt, Structure 1–3)
 
-A commission for the Whitney Museum's online portal Artport, invited by curator Christiane Paul. [verify: some secondary sources date the commission 2004.] Answering Sol LeWitt's instruction-based wall drawings, Reas wrote three short texts — Structure 1, 2, 3 — that translate LeWitt's logic of the written score into software: the text is stated, the machine enacts it. Take from it: a KC-1 stage can begin as a sentence. Write the rule in plain words first; the deal is one reading of it.
+A commission for the Whitney Museum's online portal Artport, invited by curator Christiane Paul. Answering Sol LeWitt's instruction-based wall drawings, Reas wrote three short texts — Structure 1, 2, 3 — that translate LeWitt's logic of the written score into software: the text is stated, the machine enacts it. Take from it: a KC-1 stage can begin as a sentence. Write the rule in plain words first; the deal is one reading of it.
 
 ## Process 4 (2005)
 tags: marks, motion, layout
@@ -31,12 +36,12 @@ The representative early Process. Its instruction, in his words: "A rectangular 
 tags: marks, motion, keep
 source: https://www.reas.com/process (Forms, Behaviors, Elements; Process 4–18; the Compendium); https://layer.com/articles/casey-reas-process-series (Compendium contents)
 
-Each Process is a short English text built from a small grammar: a Form (a line, a circle), Behaviors (rules for action), and Elements (a Form carrying one or more Behaviors — a simple machine). The text defines an environment and leaves decisions open; software written from it runs with, in his words, "a beginning but no defined end." The Compendium (2010) preserves Process 4–18 as paired prints and a catalog. Process 13 is held by the Centre Pompidou; the V&A holds Process 18's code and documentation.
+Each Process is a short English text built from a small grammar: a Form (a line, a circle), Behaviors (rules for action), and Elements (a Form carrying one or more Behaviors — a simple machine). The text defines an environment and leaves decisions open; software written from it runs with, in his words, "a beginning but no defined end." The Compendium (2010) preserves Process 4–18 as paired prints and a catalog. The V&A holds Process 18's code and documentation.
 ## The Process series and Process Compendium (2004–2010) (cont. 2)
 tags: marks, motion, keep
 source: https://www.reas.com/process (Forms, Behaviors, Elements; Process 4–18; the Compendium); https://layer.com/articles/casey-reas-process-series (Compendium contents)
 
-[verify: Pompidou holding is stated by a secondary guide, not checked against the museum's own catalogue.] Take from it: the text outranks any single run. A keep is one interpretation; the Process stays open for the next one.
+Take from it: the text outranks any single run. A keep is one interpretation; the Process stays open for the next one.
 ## Processing (2001, with Ben Fry)
 tags: fresh, marks
 source: https://landmarks.utexas.edu/artwork/mathematical-theory-communication (Processing's founding and reach)

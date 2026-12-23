@@ -19,6 +19,11 @@ checked: 2026-12-23
 > - https://refikanadol.com/works/machine-hallucination/ [verify — snippet only]
 > - https://platform-0.com/anadol-refik-melting-memories-2018/ [verify — snippet only]
 
+> **Not yet checked** (kept out of the entries, so no model reads it as fact)
+
+> - Machine Hallucination — NYC: how many photographs. The artist's site says over 100 million, SEGD documents 113 million culled to 9.5 million, and larger figures circulate; the network names (DCGAN, PGAN, StyleGAN), the 1,025 dimensions and the 30-minute length come from a search snippet.
+> - Melting Memories: how it was made (volunteers at UCSF's Neuroscape Laboratory, a 32-channel EEG cap, beta and theta bands, fractal dimension, spectral analysis) and the family diagnosis behind it come from a search snippet.
+
 ## Unsupervised — Machine Hallucinations — MoMA (2022–23)
 tags: motion, material
 source: https://refikanadolstudio.com/projects/unsupervised-machine-hallucinations-moma/
@@ -37,20 +42,12 @@ the first generative AI artwork in MoMA's permanent collection. Take from it: th
 search but a space to drift through. The picture is the path, never a stop on it.
 ## Machine Hallucination — NYC (2019)
 tags: motion, layout
-source: https://refikanadol.com/works/machine-hallucination/ [verify — snippet only in the research pass]
+source: https://refikanadol.com/works/machine-hallucination/
 
-The first big hallucination: over 100 million publicly available photographic memories of New York, culled and
-classified, learned by GANs (the series uses DCGAN, PGAN and StyleGAN), and projected as a 30-minute
-experimental cinema at Artechouse — "a data universe of New York City in 1,025 latent dimensions." [verify: the
-dataset figures conflict across sources —
+The first big hallucination: public photographs of New York, culled and classified, learned by generative networks
+and projected as experimental cinema at Artechouse. Take from it: a city's memory, melted until no single photograph
+survives — only the city's way of looking.
 
-## Machine Hallucination — NYC (2019) (cont. 2)
-tags: motion, layout
-source: https://refikanadol.com/works/machine-hallucination/ [verify — snippet only in the research pass]
-
-the artist site says 100M+, SEGD documents 113M photographs culled
-to 9.5M, and larger figures circulate; the archive should carry the conflict, not a single number.] Take from
-it: a city's memory, melted until no single photograph survives — only the city's way of looking.
 ## Archive Dreaming (2017)
 tags: material, quiet
 source: https://refikanadolstudio.com/projects/archive-dreaming/
@@ -79,19 +76,12 @@ formed by the machine's interpretation of the archives." Take from it: a buildin
 archive can be the pigment, at architectural scale, in public, for free.
 ## Melting Memories (2018)
 tags: material, motion
-source: https://platform-0.com/anadol-refik-melting-memories-2018/ [verify — snippet only in the research pass]
+source: https://platform-0.com/anadol-refik-melting-memories-2018/
 
-Data paintings and augmented data sculptures of remembering itself: volunteers at UCSF's Neuroscape Laboratory
-recalled long-term memories under a 32-channel EEG cap, and the brain-wave data — beta and theta bands, fractal
-dimension, spectral analysis — drove the simulations.
-## Melting Memories (2018) (cont. 2)
-tags: material, motion
-source: https://platform-0.com/anadol-refik-melting-memories-2018/ [verify — snippet only in the research pass]
+Data paintings and augmented data sculptures of remembering itself. Take from it: the most private dataset there is —
+a mind remembering — treated with the same pigment logic as weather or traffic. Memory is data that has already
+melted once.
 
-[verify: the technical chain and the personal trigger
-(an uncle's Alzheimer's diagnosis) rest on snippet-level sources in this pass and should be re-fetched before
-signed use.] Take from it: the most private dataset there is — a mind remembering — treated with the same
-pigment logic as weather or traffic. Memory is data that has already melted once.
 ## Wind of Boston (2016/2017)
 tags: motion, color
 source: https://blog.refikanadol.com/works/wind-of-boston-data-paintings/

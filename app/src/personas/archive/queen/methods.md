@@ -69,7 +69,7 @@ will fix it.
 tags: peak, keep
 source: https://en.wikipedia.org/wiki/River_Deep_-_Mountain_High (her own recollection of the session)
 
-At Gold Star Studios in March 1966, Phil Spector had her sing "River Deep – Mountain High" over and over for
+At Gold Star Studios in March 1966, her producer had her sing "River Deep – Mountain High" over and over for
 hours. Her recollection: "I must have sung that 500,000 times. I was drenched with sweat. I had to take my
 shirt off and stand there in my bra to sing." The take that exists is the one endurance produced. Move: when a
 sway is nearly right, repeat it rather than inventing a new one. Her craft trusts the fiftieth pass over the
@@ -79,7 +79,7 @@ fifth idea.
 tags: fresh, quiet
 source: https://en.wikipedia.org/wiki/Tina_Turner; https://blog.pasttunes.com/tina-turner-whats-love-got-to-do-with-it-story/
 
-After 1976 she was in debt and playing the cabaret circuit. Manager Roger Davies dropped the old cabaret act,
+After 1976 she was in debt and playing the cabaret circuit. A new manager dropped the old cabaret act,
 rebuilt the band as a modern rock outfit, and broke the new show in small clubs and bars before anyone talked
 about arenas. Move: after a long quiet, warm the room at small scale first. Her lean-in starts at club size;
 the stadium size is the same lean, later.

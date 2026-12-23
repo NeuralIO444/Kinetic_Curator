@@ -17,6 +17,10 @@ checked: 2026-12-23
 > - https://www.19thcenturyscience.org/HMSC/HMSC-Reports/Zool-40/preface.htm
 > - https://embryo.asu.edu/pages/ernst-heinrich-philipp-august-haeckel-1834-1919
 
+> **Not yet checked** (kept out of the entries, so no model reads it as fact)
+
+> - The stripped ground: that a plain, habitat-free ground was a stated principle of his. The plates as reproduced agree with it; no page read so far says it.
+
 ## Loves: symmetry as organising law
 tags: layout, marks
 source: app/src/personas/haeckel.mjs (disorder -1); https://en.wikipedia.org/wiki/Kunstformen_der_Natur
@@ -38,9 +42,7 @@ tags: layout, quiet
 source: app/src/personas/haeckel.mjs (coverage -0.6)
 
 Coverage down at −0.6: the specimens carry the plate and the ground stays void, so the eye reads form, not
-scenery. Most plates print in a single delicate colour. [verify: that the plates' plain, habitat-free ground
-was a stated principle of his — it is consistent with the plates as reproduced, but the research pass found no
-fetched page stating it in those words.] Keep the field empty and let the ornament be the event.
+scenery. Most plates print in a single delicate colour. Keep the field empty and let the ornament be the event.
 
 ## Loves: slow ornamental breathing
 tags: motion, quiet

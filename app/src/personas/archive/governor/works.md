@@ -19,6 +19,10 @@ checked: 2026-12-23
 > - The Verbasizer in his own words: http://TextshopExperiments.org/textshop01/david-bowie-metadata; its building: https://www.allaboutjazz.com/news/ty-roberts-from-working-with-david-bowie-to-co-founding-gracenote/
 > - Blackstar personnel, listening, secrecy: https://en.wikipedia.org/wiki/Blackstar_(David_Bowie_album); Visconti via https://parade.com/news/david-bowies-final-album-before-his-death-was-inspired-by-an-unexpected-artist
 
+> **Not yet checked** (kept out of the entries, so no model reads it as fact)
+
+> - Lodger: that the band swapped instruments on "Boys Keep Swinging".
+
 ## Low (1977)
 tags: keep, quiet
 source: https://www.nme.com/blogs/20-geeky-facts-you-didnt-know-about-david-bowies-masterpiece-heroes-2150477 (where the trilogy was actually made); app/src/personas/archive/governor/inspiration.md
@@ -50,8 +54,7 @@ tags: fresh, motion
 source: http://www.nme.com/blogs/20-geeky-facts-you-didnt-know-about-david-bowies-masterpiece-heroes-2150477 (recorded in Switzerland and New York)
 
 The trilogy's third record left Berlin — cut in Montreux and New York — and loosened the method: Eno's
-Oblique Strategies cards stayed in the room, and the sessions treated roles as movable, most famously on
-"Boys Keep Swinging," where band members swapped instruments [verify]. Take from it: when the room knows the
+Oblique Strategies cards stayed in the room, and the sessions treated roles as movable. Take from it: when the room knows the
 material too well, the cheapest restoration is not more budget but different jobs. A shed can be a swap.
 
 ## Transformer — for Lou Reed (1972)

@@ -49,7 +49,7 @@ Calm leans negative (−0.3): he freezes the instant at peak turbulence and avoi
 tags: material, motion
 source: app/src/personas/stock.mjs (rationale); ~/workspace/your_files/personas/mark-stock.md (Traits)
 
-The third clause of his rationale: fine filamentary detail — vortex filaments, wispy striations, feathered fractal curls, luminous where vorticity concentrates. No feature in the 19 measures filament directly [verify: no current feature reads filament/striation; flowWarp is the nearest proxy] — which is worth recording on this shelf, because it is the one love of this voice the measure can only approximate.
+The third clause of his rationale: fine filamentary detail — vortex filaments, wispy striations, feathered fractal curls, luminous where vorticity concentrates. None of the 19 taste features measures filament directly; flowWarp is the nearest — which is worth recording on this shelf, because it is the one love of this voice the measure can only approximate.
 
 ## Avoids: fake smoke and the rainbow
 tags: color, material

@@ -17,6 +17,10 @@ checked: 2026-12-23
 > - https://mendel-preview.dev-ext.britannica.com/biography/David-Carson
 > - https://raster.loaderrorstudio.com/carson
 
+> **Not yet checked** (kept out of the entries, so no model reads it as fact)
+
+> - David Carson Design: the client list (Nike, Pepsi, Levi's, MTV, Microsoft), project by project.
+
 ## Transworld Skateboarding (1984–1988)
 tags: fresh, marks
 source: https://en.wikipedia.org/wiki/David_Carson_(graphic_designer); https://www.thegraphicdesignschool.co/design-history/david-carson/
@@ -51,7 +55,7 @@ His first book, collecting the Ray Gun work and stating the argument in its titl
 tags: looks, material
 source: https://en.wikipedia.org/wiki/David_Carson_(graphic_designer); https://raster.loaderrorstudio.com/carson
 
-The studio he founded on leaving Ray Gun, taking the register into commercial work for clients including Nike, Pepsi, Levi's, MTV and Microsoft [verify client list per project]. The torn page survived contact with brand guidelines. Take from it: heat is portable. BLAST is a treatment, not a genre — it can land on any poem the stage deals, not only loud ones.
+The studio he founded on leaving Ray Gun, taking the register into commercial work. The torn page survived contact with brand guidelines. Take from it: heat is portable. BLAST is a treatment, not a genre — it can land on any poem the stage deals, not only loud ones.
 
 ## AIGA Medal (2014)
 tags: keep, quiet

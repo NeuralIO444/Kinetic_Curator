@@ -6640,7 +6640,7 @@
         "family": "src/engine"
       },
       {
-        "order": 1083,
+        "order": 1084,
         "command": "node src/curator/stageMeasures.selfcheck.mjs",
         "file": "src/curator/stageMeasures.selfcheck.mjs",
         "family": "src/curator"

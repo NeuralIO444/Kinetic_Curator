@@ -17,6 +17,10 @@ checked: 2026-12-23
 > - https://raster.loaderrorstudio.com/greiman
 > - https://grapheine.com/en/magazine/april-greiman-beyond-digital-graphic-design/
 
+> **Not yet checked** (kept out of the entries, so no model reads it as fact)
+
+> - Made in Space: the date of the mural *Hand Holding a Bowl of Rice* (given as 2007) and of the other projects.
+
 ## WET magazine (1976–1981)
 tags: fresh, looks, color
 source: https://www.edgepedia.org/april-greiman; https://www.thegraphicdesignschool.co/design-history/april-greiman/
@@ -49,7 +53,7 @@ Her monograph (Watson-Guptill, 1990), documenting project by project how hand, p
 tags: layout, material, color
 source: https://www.thegraphicdesignschool.co/design-history/april-greiman/; https://raster.loaderrorstudio.com/greiman
 
-From 1985 her studio Made in Space moved into environmental graphics, architectural typography and public art — graphic design practised at building scale, including the Wilshire/Vermont station in Los Angeles and the mural *Hand Holding a Bowl of Rice* (2007) [verify dates per project]. Take from it: colour and type are spatial for her, not surface decoration. Her spectrum play crosses a word the way her station work crosses a wall — as something you move through.
+From 1985 her studio Made in Space moved into environmental graphics, architectural typography and public art — graphic design practised at building scale, including work for the Wilshire/Vermont station in Los Angeles. Take from it: colour and type are spatial for her, not surface decoration. Her spectrum play crosses a word the way her station work crosses a wall — as something you move through.
 
 ## AIGA Medal (1998)
 tags: keep, quiet
