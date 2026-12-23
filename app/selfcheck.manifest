@@ -972,6 +972,7 @@ node src/fx/bloomLootLaw.selfcheck.mjs
 node src/engine/motionLaw.selfcheck.mjs
 node src/engine/drawBands.selfcheck.mjs
 node src/engine/drawLawPlacements.selfcheck.mjs
+node src/engine/depthTiers.selfcheck.mjs
 node src/engine/colorMode.selfcheck.mjs
 node src/engine/lifecycle.selfcheck.mjs
 node src/engine/lifecycleStage.selfcheck.mjs
