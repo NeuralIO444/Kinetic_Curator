@@ -14,6 +14,7 @@ async function boot(page) {
   await expect(page.locator('.app')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('tab', { name: /assets/i }).click();
   await expect(page.locator('.panel-pool')).toBeVisible();
+  await page.getByTestId('pool-starters').click(); // the pool opens on the player's own marks
 }
 
 test('only assets in use have a STILL toggle; it is 44px tall and flips the project', async ({ page }) => {

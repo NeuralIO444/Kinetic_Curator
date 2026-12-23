@@ -649,7 +649,7 @@ export const createGlobalSlice = (set, get) => ({
   // session only. MasterBar renders it beside the persistStatus pill.
   tuningSessionOnly: false,
   search: '',
-  catFilter: 'all',
+  catFilter: 'user', // the pool opens on the player's own marks (Matt, 2026-12-22); 'all' brings the starters in
   poolView: readPoolView(),
   // #762 — the imported taste (kept per machine in curator/tasteStore.js). The
   // store mirrors a status line + a revision so the curator bar re-renders.

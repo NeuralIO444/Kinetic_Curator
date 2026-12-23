@@ -133,6 +133,7 @@ test('the width pill steps OFF → WEAK → MED → KOZ and the hand follows it'
 
 test('a lab opened on a shape keeps hand-picking and gains the strip', async ({ page }) => {
   const errors = await boot(page, { width: 1280, height: 900 });
+  await page.getByTestId('pool-starters').click(); // the pool opens on the player's own marks
   await expect(page.getByRole('button', { name: /in the wet lab/i }).first()).toBeAttached();
   await page
     .getByRole('button', { name: /in the wet lab/i })

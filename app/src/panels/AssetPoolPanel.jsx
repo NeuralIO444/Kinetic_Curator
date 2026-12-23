@@ -20,6 +20,7 @@ import {
   toggleFacet,
   nextSelection,
   poolEmptyNote,
+  OWN_EMPTY_NOTE,
 } from './assetPoolLogic.mjs';
 
 const ROLE_STEPS = [0.6, 0.8]; // a role chip cycles: off → ≥ .6 → ≥ .8 → off
@@ -32,9 +33,38 @@ const WEIGHT_CHOICES = [
 const WEIGHT_LABEL = { heavy: 'H', medium: 'M', light: 'L' };
 const WEIGHT_TITLE = { heavy: 'heavy (×4)', medium: 'medium (×2)', light: 'light (×1)' };
 
-function ingestMarkup(svg, hint) {
-  if (!svg || !String(svg).includes('<')) return;
-  emit(Events.ASSETS_INGEST, { svg: String(svg), hint: hint || 'ingest' });
+const ownIds = () => new Set((useStore.getState().customAssets || []).map((a) => a.id));
+
+/** The two ways to a mark of your own: the first tiles of the grid on USER. */
+function MakeTiles({ onBuild, onImport }) {
+  return (
+    <>
+      <button
+        type="button"
+        className="tile tile-make"
+        data-testid="open-wetlab-empty"
+        title="Open the wet lab on its first rung, SHAPE: deal shapes, keep the ones you like, then build them up"
+        onClick={onBuild}
+      >
+        <span className="tile-make-mark" aria-hidden="true">
+          +
+        </span>
+        build in wet lab
+      </button>
+      <button
+        type="button"
+        className="tile tile-make"
+        data-testid="pool-import-tile"
+        title="Import an SVG file. You can also drop one here, or paste the code from any vector app"
+        onClick={onImport}
+      >
+        <span className="tile-make-mark" aria-hidden="true">
+          ↓
+        </span>
+        import a mark
+      </button>
+    </>
+  );
 }
 
 // #1355 — the asset's attach points, drawn on its preview as small structure-red squares: filled when the artist
@@ -78,8 +108,30 @@ export function AssetPoolPanel() {
   const [selection, setSelection] = useState([]);
   const anchor = useRef(null);
 
+  /** Run something that adds a mark of the player's own: the new one lands on USER, selected and switched on. */
+  const arrive = (add, before = ownIds()) => {
+    add();
+    const s = useStore.getState();
+    const made = (s.customAssets || []).find((a) => !before.has(a.id));
+    if (!made) return null;
+    if (!s.enabledAssets[made.id]) emit(Events.ASSETS_TOGGLE, { id: made.id });
+    if (s.catFilter !== 'user') emit(Events.ASSETS_CAT_FILTER, 'user');
+    if (String(s.search).trim()) emit(Events.ASSETS_SEARCH, ''); // an old search must not hide it
+    setFacets({});
+    setRole({});
+    anchor.current = made.id;
+    setSelection([made.id]);
+    return made.id;
+  };
+  const ingestMarkup = (svg, hint) => {
+    if (!svg || !String(svg).includes('<')) return;
+    arrive(() => emit(Events.ASSETS_INGEST, { svg: String(svg), hint: hint || 'ingest' }));
+  };
+  const studioBefore = useRef(null); // what was in the pool when the studio opened
+
   const openStudio = async (seed) => {
     setStudioError(null);
+    studioBefore.current = ownIds();
     try {
       const mod = await import('./AssetStudioModal.jsx');
       setStudio(() => mod.AssetStudioModal);
@@ -92,7 +144,7 @@ export function AssetPoolPanel() {
   const closeStudio = (saved) => {
     setStudio(null);
     setStudioSeed(null);
-    if (saved) emit(Events.ASSETS_CAT_FILTER, 'user');
+    if (saved && !arrive(() => {}, studioBefore.current)) emit(Events.ASSETS_CAT_FILTER, 'user');
   };
 
   // #725 region mattes — dynamic import like the studio (keeps the picker
@@ -103,9 +155,11 @@ export function AssetPoolPanel() {
   const [labId, setLabId] = useState(null);
   const [Lab, setLab] = useState(null);
   const attach = useStore((s) => s.assetAttach);
-  const openLab = async (id) => {
+  const [labRung, setLabRung] = useState(null);
+  const openLab = async (id, rung = null) => {
     const mod = await import('./WetLab.jsx');
     setLab(() => mod.WetLab);
+    setLabRung(rung);
     setLabId(id);
   };
   const openPicker = async (id) => {
@@ -149,6 +203,10 @@ export function AssetPoolPanel() {
     narrowed ? emit(Events.ASSETS_BULK, { ids: order, enabled: on }) : emit(Events.ASSETS_TOGGLE_ALL, on);
   const actions = {
     openLab: (id) => openLab(id),
+    startFrom: (id) => {
+      const made = arrive(() => emit(Events.ASSETS_DUPLICATE, { id }));
+      if (made) openLab(made);
+    },
     openStudio: (seed) => openStudio(seed),
     openPicker: (id) => openPicker(id),
     swap: (id) => {
@@ -157,7 +215,14 @@ export function AssetPoolPanel() {
     },
   };
 
-  const overlayCount = assets.filter((a) => String(a.id).startsWith('user:')).length;
+  // the player's own marks; the constructs KC1 ships also have `user:` ids, and are not among the pool's records
+  const overlayCount = catCounts.user;
+  const starterCount = recs.length - overlayCount;
+  const starters = catFilter !== 'user'; // the premade marks are in the grid too
+  const starterMatches = useMemo(
+    () => (starters || !narrowed ? 0 : filterRecords(recs, { ...filters, cat: 'all' }).length),
+    [recs, filters, starters, narrowed],
+  );
   const enabledCount = Object.values(enabled).filter(Boolean).length;
   const effectiveWeight = (a) => weightOverrides[a.id] || a.weight || 'medium';
 
@@ -210,11 +275,7 @@ export function AssetPoolPanel() {
           swapId.current = null;
         }}
       />
-      <PanelHeader
-        tag="P02"
-        title="ASSET POOL"
-        subtitle={`${enabledCount}/${assets.length} active${overlayCount ? ` · ${overlayCount} user` : ''}`}
-      >
+      <PanelHeader tag="P02" title="ASSET POOL" subtitle={`${enabledCount} on · ${overlayCount} yours`}>
         <div className="header-tools">
           <button className="chip-btn act" title="Motif kit — overlay only" onClick={() => openStudio(null)}>
             new
@@ -242,26 +303,31 @@ export function AssetPoolPanel() {
         <div className="pool-controls">
           <div className="cat-filter">
             <button
-              className={`cat-chip ${catFilter === 'all' ? 'active' : ''}`}
-              onClick={() => emit(Events.ASSETS_CAT_FILTER, 'all')}
-            >
-              ALL <span className="cat-chip-count">{assets.length}</span>
-            </button>
-            <button
               className={`cat-chip ${catFilter === 'user' ? 'active' : ''}`}
+              title="The marks you made or imported"
               onClick={() => emit(Events.ASSETS_CAT_FILTER, 'user')}
             >
               USER <span className="cat-chip-count">{overlayCount}</span>
             </button>
-            {ALL_CATEGORIES.filter((c) => (c !== 'construct' && c !== 'beast') || catCounts[c]).map((c) => (
-              <button
-                key={c}
-                className={`cat-chip ${catFilter === c ? 'active' : ''}`}
-                onClick={() => emit(Events.ASSETS_CAT_FILTER, c)}
-              >
-                {c} <span className="cat-chip-count">{catCounts[c] || 0}</span>
-              </button>
-            ))}
+            <button
+              className={`cat-chip ${catFilter === 'all' ? 'active' : ''}`}
+              data-testid="pool-starters"
+              title="Bring the marks that come with KC1 into the grid. KINETIC, CURATE and ROLL play them either way"
+              onClick={() => emit(Events.ASSETS_CAT_FILTER, 'all')}
+            >
+              STARTERS <span className="cat-chip-count">{starterCount}</span>
+            </button>
+            {(starters ? ALL_CATEGORIES : [])
+              .filter((c) => (c !== 'construct' && c !== 'beast') || catCounts[c])
+              .map((c) => (
+                <button
+                  key={c}
+                  className={`cat-chip ${catFilter === c ? 'active' : ''}`}
+                  onClick={() => emit(Events.ASSETS_CAT_FILTER, c)}
+                >
+                  {c} <span className="cat-chip-count">{catCounts[c] || 0}</span>
+                </button>
+              ))}
             <span style={{ marginLeft: 'auto', display: 'flex', gap: '4px' }}>
               <button className="chip-btn act" onClick={() => allOnOff(true)}>
                 {narrowed ? 'shown on' : 'all on'}
@@ -285,20 +351,6 @@ export function AssetPoolPanel() {
                   {label}
                 </button>
               ))}
-            </div>
-          )}
-          {catFilter === 'user' && (
-            <div className="cat-weight" role="group" aria-label="wet lab">
-              <span className="insp-facet-name">wet lab</span>
-              <button
-                type="button"
-                className="chip-btn act"
-                data-testid="open-wetlab-empty"
-                title="Open the wet lab with no shape chosen: press KIN to deal creatures, tap one to bank it, then modify it"
-                onClick={() => openLab('')}
-              >
-                WETLAB · make creatures
-              </button>
             </div>
           )}
           <KitBar
@@ -326,16 +378,18 @@ export function AssetPoolPanel() {
             >
               tags &amp; roles {facetsOpen ? '▴' : '▾'}
             </button>
-            {chips.map((c) => (
-              <span key={c.key} className="insp-chip confirmed filter-chip">
-                {c.label}
-                <button type="button" aria-label={`Remove filter ${c.label}`} onClick={() => clearFilter(c)}>
-                  ✕
-                </button>
-              </span>
-            ))}
+            {chips
+              .filter((c) => c.key !== 'cat:user') // the pool's own view, not a filter on it
+              .map((c) => (
+                <span key={c.key} className="insp-chip confirmed filter-chip">
+                  {c.label}
+                  <button type="button" aria-label={`Remove filter ${c.label}`} onClick={() => clearFilter(c)}>
+                    ✕
+                  </button>
+                </span>
+              ))}
             <span className="pool-shown" aria-live="polite">
-              {filtered.length}/{assets.length}
+              {filtered.length}/{starters ? recs.length : overlayCount}
             </span>
           </div>
           {facetsOpen && (
@@ -408,8 +462,22 @@ export function AssetPoolPanel() {
         )}
       </div>
       <div className={`pool-body ${poolView}`}>
-        {filtered.length === 0 && <div className="pool-empty">{poolEmptyNote({ narrowed })}</div>}
+        {filtered.length === 0 && (starters || narrowed) && (
+          <div className="pool-empty">{poolEmptyNote({ narrowed })}</div>
+        )}
+        {starterMatches > 0 && (
+          <button
+            type="button"
+            className="chip-btn act pool-more"
+            onClick={() => emit(Events.ASSETS_CAT_FILTER, 'all')}
+          >
+            show {starterMatches} with starters
+          </button>
+        )}
         <div className="asset-grid">
+          {!starters && !narrowed && (
+            <MakeTiles onBuild={() => openLab('', 'shape')} onImport={() => fileRef.current?.click()} />
+          )}
           {filtered.map((a) => {
             const w = effectiveWeight(a);
             const isUser = String(a.id).startsWith('user:');
@@ -417,7 +485,7 @@ export function AssetPoolPanel() {
             return (
               <div
                 key={a.id}
-                className={`tile ${enabled[a.id] ? 'tile-on' : ''}${enabled[a.id] && still[a.id] ? ' pinned' : ''}${picked ? ' picked' : ''}`}
+                className={`tile ${enabled[a.id] ? 'tile-on' : ''}${enabled[a.id] && still[a.id] ? ' pinned' : ''}${picked ? ' picked' : ''}${isUser ? ' own' : ''}`}
                 style={isUser ? { outline: '1px dashed var(--accent)' } : undefined}
               >
                 <button
@@ -564,6 +632,7 @@ export function AssetPoolPanel() {
             );
           })}
         </div>
+        {!starters && !narrowed && overlayCount === 0 && <div className="pool-empty">{OWN_EMPTY_NOTE}</div>}
       </div>
       {/* #1589 — the keeps shelf: stage + collection, explorable (spec §2.2) */}
       <ShelfView />
@@ -580,6 +649,7 @@ export function AssetPoolPanel() {
       {Lab && labId !== null && (
         <Lab
           assetId={labId}
+          rung={labRung}
           onClose={() => {
             setLab(null);
             setLabId(null);

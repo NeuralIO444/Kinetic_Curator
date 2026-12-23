@@ -55,6 +55,7 @@ test('save the active filters as a kit, then it is in the slots list; phone widt
   const errors = await boot(page, { width: 390, height: 800 });
   const save = page.getByRole('button', { name: 'save filters as kit' });
   await expect(save).toBeDisabled();
+  await page.getByTestId('pool-starters').click(); // the categories come with the starters
   await page.locator('.cat-chip', { hasText: /^radial/ }).click();
   await expect(save).toBeEnabled();
   await save.click();
