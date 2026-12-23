@@ -9,8 +9,10 @@ import {
   seekPlayback,
   setPlaybackColorMode,
   setPlaybackMix,
+  setPlaybackStops,
   subscribePlayback,
 } from '../gl/playback.mjs';
+import { STOPS_MAX } from '../engine/kernel/waypoints.mjs';
 import { COLOR_MODES } from '../engine/colorMode.mjs';
 import { takeStripModel } from '../curator/takeStrip.mjs';
 import { checkRecapRecord } from '../curator/megamindRecap.mjs';
@@ -41,7 +43,7 @@ function RecapBlock({ title, recap }) {
 // mode the take was played in). A take from before this plays as it was recorded, so it shows neither.
 const COLOUR_STEPS = [null, ...COLOR_MODES];
 function TimelineMix() {
-  const { mixSeconds, colorMode } = getPlaybackTimeline();
+  const { mixSeconds, stops, colorMode } = getPlaybackTimeline();
   const next = COLOUR_STEPS[(COLOUR_STEPS.indexOf(colorMode) + 1) % COLOUR_STEPS.length];
   return (
     <>
@@ -56,6 +58,15 @@ function TimelineMix() {
         ariaLabel="Timeline mix, seconds"
         onChange={(v) => setPlaybackMix(v)}
       />
+      <button
+        type="button"
+        className="micro-btn"
+        aria-label={`Stops on each glide: ${stops}`}
+        title="How many points of the stage the marks gather at on the way to their next places. Each stop makes the glide longer."
+        onClick={() => setPlaybackStops((stops + 1) % (STOPS_MAX + 1))}
+      >
+        STOPS {stops}
+      </button>
       <button
         type="button"
         className="micro-btn"

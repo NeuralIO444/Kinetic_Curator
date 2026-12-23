@@ -1970,6 +1970,10 @@
   color: var(--dim);
   white-space: nowrap;
 }
+.take-strip > .micro-btn {
+  flex: none;
+  white-space: nowrap;
+}
 .take-strip-mix {
   flex: 0 1 72px;
   min-width: 48px;
