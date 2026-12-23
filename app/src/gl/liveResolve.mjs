@@ -2626,10 +2626,7 @@ export function createLiveResolver({
             tr.plan,
             input.markLaw,
             tr.via ? { ...tr.via, raw } : null,
-<<<<<<< HEAD
             growsIn(input),
-=======
->>>>>>> origin/main
           );
         }
       }

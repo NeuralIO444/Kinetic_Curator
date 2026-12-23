@@ -74,10 +74,7 @@
 import { choreoPlan, choreoWindow, transitionPlan, waveWindow } from './beatChoreo.mjs';
 // WEAVE WV0 (#2898) — sleight's depth key and wavefront, shared with the live weave.
 import { depthKey, depthWeight, sortByDepthKey, wavefront } from './depthKey.mjs';
-<<<<<<< HEAD
 import { isGrowMark } from '../../data/growMarks.mjs'; // GROW: the marks that draw themselves
-=======
->>>>>>> origin/main
 import { throughStops, tourArrival, tourDeparture, tourEase, tourProgress } from './waypoints.mjs'; // #2980: a timeline glide may pass through a list of points
 
 function dist2(a, b) {
@@ -614,12 +611,8 @@ export function leaveMoveFor(i, seed) {
 // ORDER_SETTLE, the key and its stable sort: engine/kernel/depthKey.mjs (WEAVE WV0, #2898).
 
 // `via` ({ stops, w, h, raw }, waypoints.mjs; raw = the glide's plain clock) sends the matched marks through a list of points; null = straight there, as ever.
-<<<<<<< HEAD
 // `growIn` (GROW, gl/growLaw.mjs): a line mark that arrives draws itself in, and one that leaves is pulled back.
 export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0, via = null, growIn = false) {
-=======
-export function blendItems(fromItems, toItems, t, plan = null, markLaw = 0, via = null) {
->>>>>>> origin/main
   const touring = !!via?.stops?.length;
   const ownHand = markLaw >= 1;
   const arcs = markLaw >= 2;
