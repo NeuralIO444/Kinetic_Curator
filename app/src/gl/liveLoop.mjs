@@ -756,15 +756,6 @@ export function createLiveLoop(
    */
   function buildFrame(dtSec = 1 / 60, loopTimeMs = 0, { chosen = false, round = null } = {}) {
     const s = getState();
-    // A loop capture goes round only where the picture is a reading of the clock: not a playing take (its own recorded
-    // frames), a paused stage (it holds still), a running MIX (it ends elsewhere), or a swarm (it remembers where it was).
-    // Decided on the first frame and kept, so the file has no cut in it; a swarm that comes up meanwhile still ends it.
-    if (round) round.anchor.goes ??= takeFrame() === null && s.running !== false && !s.voiceMix;
-    const swarming =
-      isLiveSwarmMode(rawParams.mode) ||
-      isLiveSwarmMode(s.layoutParams?.mode) ||
-      (s.layers || []).some((l) => isLiveSwarmMode(s.layerSnapshots?.[l.id]?.layoutParams?.mode));
-    const looped = round?.anchor.goes && takeFrame() === null && !swarming ? round : null;
     // #2037 — the births' pre-made hand tracks the standing parent population: noted here, where
     // the frame's state is read; the derivation itself is fingerprint-gated, so a steady stage
     // costs one population read and no breeding.
@@ -776,6 +767,15 @@ export function createLiveLoop(
     // not the raw committed state — no hard jumps on voice switches.
     const voiceState = resolveLiveRenderState(s);
     const rawParams = voiceState.layoutParams || {};
+    // A loop capture goes round only where the picture is a reading of the clock: not a playing take (its own recorded
+    // frames), a paused stage (it holds still), a running MIX (it ends elsewhere), or a swarm (it remembers where it was).
+    // Decided on the first frame and kept, so the file has no cut in it; a swarm that comes up meanwhile still ends it.
+    if (round) round.anchor.goes ??= takeFrame() === null && s.running !== false && !s.voiceMix;
+    const swarming =
+      isLiveSwarmMode(rawParams.mode) ||
+      isLiveSwarmMode(s.layoutParams?.mode) ||
+      (s.layers || []).some((l) => isLiveSwarmMode(s.layerSnapshots?.[l.id]?.layoutParams?.mode));
+    const looped = round?.anchor.goes && takeFrame() === null && !swarming ? round : null;
     const layoutParams = { ...rawParams };
     // Layers and effects come on and leave smoothly (gl/layerEase.mjs). As they are: a played take (it holds the drawn
     // ones), a test still, smoothing off, and a paused stage once its list has changed.

@@ -23,7 +23,7 @@ The recorder's wait between frames now leaves out the time a frame cost the stag
 **Untouched.** The live stage, stills, takes, and a take that plays while it is recorded. The stage's clock is only read.
 
 **Proof.** `gl/loopedClock.selfcheck.mjs` (9). In the running app, a 4 second loop on GRID with drift, breath, pulse and
-life on: the lead-in and the tail differed by 12 to 16 levels of 255 before, and by 0.3 to 0.5 now, which is the film grain.
+life on: the lead-in and the tail differed by 12 to 16 levels of 255 before, and by 0.3 now on every frame, which is the film grain.
 If sound starts on stage during the recording, the metro's pulse stops and that part is left to the dissolve.
 
 **Choice for Matt:** at a tempo where the length is not whole bars, the loop's movement is a little faster or slower than
