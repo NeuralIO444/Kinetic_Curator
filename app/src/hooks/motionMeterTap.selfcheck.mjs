@@ -245,9 +245,9 @@ ok("LIFE rides the loop's note: the publisher folds the noted reading in verbati
   assert.match(
     flat(loop),
     fre(
-      /noteLifeBreath\(\(?frozenOf\(s\) \|\| !s\.running\)? \? 0 : Math\.abs\(breathScaleSmoothed - 1\) \/ LIFE_FULL\)/,
+      /noteLifeBreath\( ?\(?frozenOf\(s\) \|\| !s\.running\)? \? 0 : Math\.max\(lifeDrift - lifeSway, Math\.abs\(breathScaleSmoothed - 1\) \/ LIFE_FULL\),? ?\)/,
     ),
-    'the loop notes |breathScale − 1| over the span, zeroed while frozen',
+    'the loop notes |breathScale − 1| over the span, or the dial where the breeze carries LIFE; zeroed while frozen',
   );
   assert.ok(
     !/publishMotion|from '\.\/motionTap|from '\.\/motionReadout/.test(loop),

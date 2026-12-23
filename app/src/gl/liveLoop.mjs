@@ -242,6 +242,14 @@ function castLeanOf(s) {
   return Object.keys(w).length ? w : null;
 }
 
+/** Is every layer of marks on stage a swarm? `active` = the drawn dials of the layer in hand. */
+function swarmsOnly(s, active) {
+  const modes = (s.layers || [])
+    .filter((l) => l.type === 'content' && l.visible !== false)
+    .map((l) => (l.id === s.activeLayerId ? active : s.layerSnapshots?.[l.id]?.layoutParams)?.mode);
+  return modes.length ? modes.every((m) => isLiveSwarmMode(m)) : isLiveSwarmMode(active.mode);
+}
+
 export function createLiveLoop(
   canvas,
   { getState, viewRef, wrapEl = null, wantSkeletons = false, wantEngraving = true } = {},
@@ -1047,9 +1055,10 @@ export function createLiveLoop(
         ? 0 // a played take carries its own (input.choreo.loud)
         : windStep(ballisticsState, { audioOn, level: rawAudio.rms, dtMs: dtSec * 1000 });
 
-    // LIFE is the breeze's dial (CHOREO #3060, garden law 13); a swarm, and a take from before it, still sway as one picture
+    // LIFE is the breeze's dial (CHOREO #3060, garden law 13). The whole picture still sways in a take from before it, and
+    // on a stage of nothing but swarms, which no wind reaches yet: never on top of the breeze.
     const lifeSway =
-      (s.gardenLaw ?? LIVE_GARDEN_LAW) >= IDLE_GARDEN_LAW && !isLiveSwarmMode(layoutParams.mode) ? 0 : lifeDrift;
+      (s.gardenLaw ?? LIVE_GARDEN_LAW) >= IDLE_GARDEN_LAW && !swarmsOnly(s, layoutParams) ? 0 : lifeDrift;
     // Layered life LFO (incommensurate sines) from the GL loop
     const t = clockRec.loop ? loopedLife(loopLifeT, looped) : loopLifeT;
     const rawBreath = 0.55 * Math.sin(t * 0.73) + 0.3 * Math.sin(t * 1.19 + 1.7) + 0.15 * Math.sin(t * 0.29 + 4.1);

@@ -262,25 +262,45 @@ function hash01(n) {
   return h / 4294967296;
 }
 
+/** The layer's own living motion as asked for: its dials, the style's pull on them, then the Director's pattern. */
+function motionAmounts(layoutParams, beatDrive, styleResponse) {
+  return patternAmounts(
+    // #2104 Q1 — the dealt amounts first blend toward the standing style's measured
+    // response (breath/drift only, by the one pull in data/canon/response.js), THEN the
+    // Director pattern re-weights what the look brings, exactly as it always has — the
+    // pattern's and the beat's say still comes last. A null response is the identity:
+    // this literal reaches patternAmounts untouched, bit-for-bit the pre-blend path.
+    blendResponseAmounts(
+      { breath: layoutParams.kinemeBreath, drift: layoutParams.kinemeDrift, pulse: layoutParams.kinemePulse },
+      styleResponse,
+    ),
+    layoutParams.kinemePattern,
+    beatDrive,
+  );
+}
+
 /**
- * CHOREO (#3060), garden law 13: the breeze's dials for one layer. BREATH and DRIFT come from the layer's living-motion read,
- * so the style's pull, the Director's pattern and the calm have had their say; none of it moving = both 0.
+ * CHOREO (#3060), garden law 13: the breeze's dials for one layer. Read from the layer itself, not from the kinemes: a paused
+ * or frozen stage has none, and its marks must stay where they were. `share` is the calm, taken once, by the breeze.
  */
-function idleOf(kineme, life, share) {
-  const fb = kineme?.fieldBreath;
+function idleDials(layoutParams, input, layerId, styleResponse) {
+  const { breath, drift } = motionAmounts(layoutParams, input.beatDrive, styleResponse);
+  const pinned = input.assetStill && typeof input.assetStill === 'object' ? Object.keys(input.assetStill) : [];
+  return {
+    breath: breath || 0,
+    drift: drift || 0,
+    life: layoutParams.lifeDrift ?? 0.35,
+    share: calmShare(input, layerId),
+    ...(pinned.length ? { still: new Set(pinned) } : {}),
+  };
+}
+
+/** #1923: a living FIELD under a mark deepens or shallows its breath, as it always has. */
+function fieldBreathAt(fb) {
+  if (typeof fb?.sampler?.sample !== 'function') return {};
   const cell = { level: 0, activity: 0 };
   return {
-    breath: kineme?.amounts.breath ?? 0,
-    drift: kineme?.amounts.drift ?? 0,
-    life,
-    share,
-    ...(kineme?.stillAssets ? { still: kineme.stillAssets } : {}),
-    // #1923: a living FIELD under a mark deepens or shallows its breath, as it always has
-    ...(typeof fb?.sampler?.sample === 'function'
-      ? {
-          breathAt: (it) => (fb.sampler.sample(it.x, it.y, cell) ? cultureBreathFactor(cell.activity, fb.coupling) : 1),
-        }
-      : {}),
+    breathAt: (it) => (fb.sampler.sample(it.x, it.y, cell) ? cultureBreathFactor(cell.activity, fb.coupling) : 1),
   };
 }
 
@@ -346,19 +366,7 @@ function livingMotion(
   loop = null, // a loop capture: the slow drivers go round and come back (engine/kineme.js slowSec)
 ) {
   if (slowRender) return null;
-  const amounts = patternAmounts(
-    // #2104 Q1 — the dealt amounts first blend toward the standing style's measured
-    // response (breath/drift only, by the one pull in data/canon/response.js), THEN the
-    // Director pattern re-weights what the look brings, exactly as it always has — the
-    // pattern's and the beat's say still comes last. A null response is the identity:
-    // this literal reaches patternAmounts untouched, bit-for-bit the pre-blend path.
-    blendResponseAmounts(
-      { breath: layoutParams.kinemeBreath, drift: layoutParams.kinemeDrift, pulse: layoutParams.kinemePulse },
-      styleResponse,
-    ),
-    layoutParams.kinemePattern,
-    beatDrive,
-  );
+  const amounts = motionAmounts(layoutParams, beatDrive, styleResponse);
   if (share < 1) for (const k of ['breath', 'drift', 'pulse']) amounts[k] *= share;
   amounts.paletteBreath = reducedMotion ? 0 : layoutParams.kinemePaletteBreath;
   // #1516 — brushWobble is assigned beside paletteBreath, for the same
@@ -1864,14 +1872,9 @@ export function createLiveResolver({
       } = basis;
 
       // CHOREO (#3060), garden law 13: on the stage BREATH, DRIFT and LIFE are the breeze's dials, not three more waves
-      let idle =
+      const idle =
         frameGarden >= IDLE_GARDEN_LAW && gardenBeats !== null && !isLiveSwarmMode(layoutParams.mode)
-          ? {
-              breath: 0,
-              drift: layoutParams.kinemeDrift ?? 0.5,
-              life: layoutParams.lifeDrift ?? 0.35,
-              share: calmShare(input, layer.id),
-            }
+          ? idleDials(layoutParams, input, layer.id, frameStyleResponse)
           : null;
       let items;
       if (isLiveSwarmMode(layoutParams.mode)) {
@@ -1963,7 +1966,7 @@ export function createLiveResolver({
         );
         if (idle) {
           if (kineme) kineme.folded = true;
-          idle = idleOf(kineme, layoutParams.lifeDrift ?? 0.35, calmShare(input, layer.id));
+          Object.assign(idle, fieldBreathAt(cultureScale));
         }
         if (frameWind === null && Number.isFinite(layoutParams.wind)) frameWind = layoutParams.wind;
         if (frameKineme === null && kineme !== null) frameKineme = kineme;

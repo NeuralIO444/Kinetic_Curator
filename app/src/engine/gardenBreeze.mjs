@@ -152,15 +152,17 @@ export function gardenBreezePose(t, o) {
   const wave = fin(o.shiftBeats) ? waveGust(t - o.shiftBeats) : 0;
   const lift = 1 + Math.max(TAP_LIFT * (o.swell || 0), WAVE_LIFT * wave);
   const keeps = 1 - (1 - WEIGHT_KEEPS) * (o.weight || 0);
-  let strength = gust * lift * keeps * amp * smooth(t / BREEZE_RISE_BEATS);
-  if (idle) strength *= 1 + LOUD_LIFT * idle.loud;
-  const s = (BIAS + (1 - BIAS) * sway) * strength * (idle ? idle.share : 1);
+  const lean = BIAS + (1 - BIAS) * sway;
+  const rise = smooth(t / BREEZE_RISE_BEATS);
   if (idle) {
+    const strength = gust * lift * keeps * amp * rise * (1 + LOUD_LIFT * idle.loud) * idle.share;
+    const s = lean * strength;
     // the swell runs a quarter behind the lean: a mark fills as it comes back up
     const swell = 1 + idle.breath * BREATH_SWELL * strength * Math.sin(TAU * (late / SWAY_BEATS + phase - 0.25));
     const far = (idle.drift / DRIFT_HOME) * BREEZE_SHIFT * o.unitPx;
     return { ...POSE_IDENTITY, dx: s * wx * far, dy: s * wy * far, dRot: s * wx * BREEZE_LEAN, sx: swell, sy: swell };
   }
+  const s = lean * gust * lift * keeps * amp * rise; // in this order: a law 12 take is verified to the last bit
   return {
     ...POSE_IDENTITY,
     dx: s * wx * BREEZE_SHIFT * o.unitPx,

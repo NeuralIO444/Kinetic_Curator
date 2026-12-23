@@ -283,6 +283,8 @@ ok('loudness lifts the wind: further, never faster; a calmed layer leans less; a
     idleAt(t, {}, loud).forEach((m, i) => near(m.x - marks[i].x, (quiet[i].x - marks[i].x) * (1 + LOUD_LIFT), 1e-6));
   }
   near(reach(turnOf, { share: 0.5 }) / reach(turnOf), 0.5, 1e-6);
+  near(reach(off, { share: 0.5 }) / reach(off), 0.5, 1e-6);
+  near(reach(swellOf, { share: 0.5 }) / reach(swellOf), 0.5, 1e-6);
   const held = marks.map((m, i) => ({ ...m, assetId: i % 2 ? 'x' : 'y' }));
   const now = moveStage(held, opts({ t: 33, gardenLaw: IDLE_GARDEN_LAW, idle: { ...HOME, still: new Set(['x']) } }));
   now.forEach((m, i) => assert.equal(m === held[i], i % 2 === 1));

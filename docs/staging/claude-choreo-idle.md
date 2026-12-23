@@ -13,7 +13,8 @@ Refs #3060. Garden law 13.
 - A hit keeps two thirds of its size while a persona's move plays (Matt, 2026-12-23). No beat runs through CHOREO yet.
 
 ## What does not
-- A take from before law 13 replays with its own motions. A swarm keeps its own sway until flocks feel the wind (step 6).
+- A take from before law 13 replays with its own motions. A stage of
+  nothing but swarms keeps the old sway until flocks feel the wind (step 6).
 - No dial, default, saved Look or TASTE feature changes.
 
 ## QA on the live canvas
