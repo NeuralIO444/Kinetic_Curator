@@ -18,6 +18,7 @@
 
 import { layoutShape } from './fillShape.mjs'; // #2980
 import { applyTotem, totemInk } from './totem.mjs'; // #3022
+import { arrangeMarks, arrangeSize, canArrange, hasTurned } from './arrange.mjs'; // #3023
 import { fillScale } from './kernel/sample/fill.js'; // #2980
 import { computeGeometrySoA, applyAttributes, geometrySignature } from './placement.js';
 import { makeHeroInfo, applyHeroes } from './kernel/field/attractors.js';
@@ -665,6 +666,50 @@ export function buildPlacements({
     cache.colors = colors;
     cache.accents = accents;
     cache.keys = keys;
+    if (!bindHit) cache.arranged = undefined;
+  }
+
+  // #3023 — ARRANGE: the same marks, dealt again by place. Worked out once for the hand; a frame takes the dial's share. Never
+  // under a cast: the marks were dealt around the heroes.
+  if (layoutParams.arrange > 0 && !castRec && canArrange(layoutParams.mode)) {
+    let arranged = cache?.arranged;
+    if (arranged === undefined) {
+      const byId = new Map(markAssets.map((a) => [a.id, a]));
+      const dealt = assetIds.map((id) => byId.get(id));
+      arranged = arrangeMarks({
+        x: soa.x,
+        y: soa.y,
+        index: soa.index,
+        dealt,
+        n: soa.n,
+        w: canvasW,
+        h: canvasH,
+        seed,
+        seedOffsets,
+      });
+      if (arranged && colorTargets) {
+        // a Look that colours by drawing colours the new drawing
+        arranged.ink = arranged.to.map((asset, k) => {
+          if (!asset) return null;
+          const field = fieldAt(soa.x[k], soa.y[k]);
+          const own = assignColor({ seed, index: soa.index[k], t: soa.t[k], seedOffsets, field }, palette, strategy);
+          return targetColor(colorTargets, asset.id, palette.swatches, own);
+        });
+      }
+      if (cache) cache.arranged = arranged;
+    }
+    if (arranged) {
+      [assetIds, colors, accents, keys] = [assetIds, colors, accents, keys].map((a) => a.slice());
+      for (let k = 0; k < soa.n; k++) {
+        const size = arrangeSize(arranged, k, layoutParams.arrange);
+        soa.scale[k] *= size;
+        soa.scaleY[k] *= size;
+        if (!hasTurned(arranged, k, layoutParams.arrange)) continue;
+        assetIds[k] = arranged.to[k].id;
+        keys[k] = `p${soa.index[k]}-${assetIds[k]}`;
+        if (arranged.ink) [colors[k], accents[k]] = [arranged.ink[k].color, arranged.ink[k].accent];
+      }
+    }
   }
 
   let stillMarks = null;
@@ -940,7 +985,7 @@ export function buildPlacements({
   // (below sorts the array, see the pool guard for why that must stay
   // unpooled). On a full hit with overlap on, x/y/index/t/zTier/assetId/
   // color/accent/key are all still valid from the geo+bind cache — only
-  // scale/rotation/alpha (stage C) can have moved — so the pooled objects
+  // scale/rotation/alpha (stage C) and ARRANGE's marks can have moved — so the pooled objects
   // from last call are mutated in place instead of reallocated. That does
   // alias last frame's returned items (the old caution below no longer
   // fully holds for this path), but nothing downstream holds a reference
@@ -956,6 +1001,8 @@ export function buildPlacements({
       const item = mapped[k];
       item.x = soa.x[k];
       item.y = soa.y[k];
+      item.assetId = assetIds[k]; // ARRANGE may have changed it since the last call
+      item.key = keys[k];
       item.scale = soa.scale[k];
       item.scaleY = soa.scaleY[k]; // #1202 — equals scale when X/Y linked
       item.rotation = soa.rotation[k];

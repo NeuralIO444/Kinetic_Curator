@@ -890,12 +890,14 @@ export function createLiveLoop(
     const markGrow = restDial('markGrow');
     const markWave = restDial('markWave');
 
-    // CLEAR has no default: a document without it is at 0, and gets there with the same weight.
-    if (riding && s.motionSmoothing !== false && typeof rawParams.clearing !== 'number') {
-      const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
-      const left = dialWeight.step('clearing', 0, dtSec * pace);
-      if (left > 0) layoutParams.clearing = left;
-    }
+    // CLEAR and ARRANGE have no default: a document without one is at 0, and gets there with the same weight.
+    if (riding && s.motionSmoothing !== false)
+      for (const k of ['clearing', 'arrange']) {
+        if (typeof rawParams[k] === 'number') continue;
+        const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
+        const left = dialWeight.step(k, 0, dtSec * pace);
+        if (left > 0) layoutParams[k] = left;
+      }
 
     // Size is weight: the big marks ride the same dial slower. Absent once both have settled.
     let crookedLate = s.crookedLate; // a played take's own

@@ -514,6 +514,7 @@ export const POLES_KEYS = Object.freeze([
   'totemSense',
   'layoutBefore',
   'clearing',
+  'arrange',
   'feel',
   'markGrow',
   'markWave',
@@ -586,6 +587,7 @@ export const PARAM_SPEC = {
   trails: { min: 0, max: 1 },
   crooked: { min: 0, max: 1 },
   totemLiteral: { min: 0, max: 1 }, // LITERAL (#3022); absent = TOTEM_LITERAL
+  arrange: { min: 0, max: 1 }, // ARRANGE (#3023) — one family of marks gives way to another across the stage; absent = as dealt
   clearing: { min: 0, max: 1 }, // CLEAR — how far the small marks fade; absent = every mark. LOIS's own cut is the store's stageClear
   markGrow: { min: 0, max: 2 }, // GROW — line marks draw themselves (gl/growLaw.mjs); absent = 1
   markWave: { min: 0, max: 2 }, // WAVE — the slow wave they carry; absent = 1
@@ -805,6 +807,7 @@ export const PARAM_STOPS = {
   // ── ④ APPEARANCE ──
   crooked: { stops: [0, 0.25, 0.55, 1] },
   clearing: { stops: [0, 0.4, 0.7, 1] },
+  arrange: { stops: [0, 0.33, 0.67, 1] }, // whole marks at a stop, changing ones between (engine/arrange.mjs)
   feel: { stops: [0, 0.5, 1, 2] },
   markGrow: { stops: [0, 0.5, 1, 2] },
   markWave: { stops: [0, 0.5, 1, 2] },

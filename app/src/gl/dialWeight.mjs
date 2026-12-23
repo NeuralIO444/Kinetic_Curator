@@ -6,13 +6,15 @@
 // The loop runs it where the other dials are damped, so every hand gets it: the artist's tap, KINETIC, a Look, a persona,
 // an undo. The document always holds the value that was chosen; only the picture travels. A take records what was drawn.
 
-/** The dials with weight. Each reads straight into the shader, so easing one never places the marks again. */
-export const WEIGHTED_DIALS = Object.freeze(['crooked', 'squash', 'clearing']);
+/** The dials with weight. All but `arrange` read straight into the shader; that one takes a share of a deal worked out once. */
+export const WEIGHTED_DIALS = Object.freeze(['crooked', 'squash', 'clearing', 'arrange']);
 
 /** How quickly a dial gets there (radians a second) and how much of the swing it keeps: about 9% past, then home. */
 export const WEIGHT_SPEED = 7;
 /** Size is weight (Matt): the ride the biggest marks take, so small ones go first and big ones settle last. */
 export const WEIGHT_SPEED_BIG = 4.2;
+/** ARRANGE changes the whole stage mark by mark: slow enough that each one is seen to shrink, change and grow back. */
+const OWN_SPEED = { arrange: 2 };
 export const WEIGHT_DAMPING = 0.6;
 const STEP = 1 / 240;
 const MAX_DT = 0.1;
@@ -22,7 +24,7 @@ const REST = 1e-3;
 export function createDialWeight() {
   const held = new Map(); // key -> { x, v }
   return {
-    step(key, target, dt, speed = WEIGHT_SPEED, floor = 0) {
+    step(key, target, dt, speed = OWN_SPEED[key] ?? WEIGHT_SPEED, floor = 0) {
       let d = held.get(key);
       if (!d) held.set(key, (d = { x: target, v: 0, to: target }));
       d.to = target;
