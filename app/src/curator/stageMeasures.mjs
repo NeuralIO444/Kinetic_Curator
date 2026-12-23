@@ -90,13 +90,20 @@ function fitOf(all) {
 const STRIPS = 6;
 /** With fewer marks than this a slow change and a lucky mix look the same. */
 const MORPH_MIN = 40;
-/** The directions a change can run in: eight ways across the stage, and out from the middle. */
+/**
+ * The directions a change can run in: eight ways across the stage, and out from the middle. `at` is how far along a mark is,
+ * `border` how long a clean border square to it would be, as a share of the root of the stage's area.
+ */
 const AXES = [
   ...Array.from({ length: 8 }, (_, k) => {
     const [ux, uy] = [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)];
-    return (m) => m.x * ux + m.y * uy;
+    return {
+      at: (m) => m.x * ux + m.y * uy,
+      // a slanted one runs in steps from mark to mark
+      border: (w, h) => ((Math.abs(ux) + uy) * Math.sqrt(w * h)) / (Math.abs(ux) * w + uy * h),
+    };
   }),
-  (m, w, h) => Math.hypot(m.x / w - 0.5, m.y / h - 0.5),
+  { at: (m, w, h) => Math.hypot(m.x / w - 0.5, m.y / h - 0.5), border: () => 2.3 },
 ];
 
 /** One direction: the marks in strips of equal count, families in the order they appear, how clearly the strips climb, and how evenly. */
@@ -137,7 +144,7 @@ function climb(marks, at) {
   return { clear: whole * steady, even: ramp(whole, 0.3, 0.8) * steady * even, cast: cast.length };
 }
 
-/** The share of marks with a stranger among their four nearest: where two families have grown into each other. */
+/** How many of a mark's four nearest are strangers to it, on average, 0..1: how far families have grown into each other. */
 function mingled(marks) {
   let mixed = 0;
   for (const m of marks) {
@@ -154,7 +161,7 @@ function mingled(marks) {
           [who[k], f] = [f, who[k]];
         }
     }
-    if (who.some((f, k) => near[k] < Infinity && f !== m.family)) mixed++;
+    mixed += who.reduce((n, f, k) => n + (near[k] < Infinity && f !== m.family ? 1 : 0), 0) / who.length;
   }
   return mixed / marks.length;
 }
@@ -163,13 +170,16 @@ function mingled(marks) {
 function morphOf(marks, w, h) {
   if (marks.length < MORPH_MIN) return 0;
   // read it along the direction it runs in: seen from the side, a hard border would look like a slow change
-  const best = AXES.map((axis) => climb(marks, (m) => axis(m, w, h))).reduce((a, b) =>
-    b.clear > a.clear + 1e-9 ? b : a,
-  );
+  let best = { clear: 0, even: 0, cast: 0 };
+  let long = 0;
+  for (const axis of AXES) {
+    const c = climb(marks, (m) => axis.at(m, w, h));
+    if (c.clear > best.clear + 1e-9) [best, long] = [c, axis.border(w, h)];
+  }
   if (!(best.even > 0)) return 0;
-  // clean borders have a row of marks on each side that see strangers, one more border with each family; a change has more
-  const border = Math.min(0.7, (1.6 * best.cast) / Math.sqrt(marks.length));
-  return best.even * ramp(mingled(marks), border, border + 0.25);
+  // at a clean border the row on each side sees about one stranger in four, one more border with each family; a change sees more
+  const border = (0.2 + 0.68 * long * (best.cast - 1)) / Math.sqrt(marks.length);
+  return best.even * ramp(mingled(marks), border, border + 0.12);
 }
 
 // ── ground ───────────────────────────────────────────────────────────────────────────────────────────────

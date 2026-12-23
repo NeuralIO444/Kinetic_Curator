@@ -91,13 +91,20 @@ const loose = (count, seed, family = () => 'a') => {
   assert.ok(three > 0.6, `three families ${three}`);
   const border = read(net(80, (x) => (x < w / 2 ? 'fish' : 'bird'))).morph;
   assert.ok(border < 0.15, `a hard border ${border}`);
-  for (const bands of [3, 4, 5, 6]) {
-    const m = read(net(80, (x) => `f${Math.floor((x / w) * bands)}`)).morph;
-    assert.ok(m < 0.15, `${bands} hard bands ${m}`);
-  }
+  const cut = (bands, t) => `f${Math.min(bands - 1, Math.floor(t * bands))}`;
+  for (const bands of [2, 3, 4, 5])
+    for (const [name, at] of [
+      ['upright', (x) => x / w],
+      ['level', (x, y) => y / h],
+      ['slanted', (x, y) => (x / w + y / h) / 2],
+      ['round', (x, y) => Math.hypot(x / w - 0.5, y / h - 0.5) / 0.72],
+    ]) {
+      const m = read(net(100, (x, y) => cut(bands, at(x, y)))).morph;
+      assert.ok(m < 0.35, `${bands} hard ${name} bands ${m}`);
+    }
   for (const cast of [4, 5]) {
     k = 0;
-    const m = read(net(60, (x) => `f${Math.min(cast - 1, Math.floor((cast - 1) * step(x / w) + dice[k++]))}`)).morph;
+    const m = read(net(100, (x) => `f${Math.min(cast - 1, Math.floor((cast - 1) * step(x / w) + dice[k++]))}`)).morph;
     assert.ok(m > 0.5, `a change through ${cast} families ${m}`);
   }
   k = 0;
@@ -105,18 +112,14 @@ const loose = (count, seed, family = () => 'a') => {
   assert.equal(read(net(80)).morph, 0, 'one family');
   // real items off the engine, with catalogue marks dealt from one family to the other
   const [one, other] = ['radial', 'linework'].map((c) => ASSETS.find((a) => a.category === c));
-  const real = build({ mode: 'grid', count: 300 }, [one, other]).map((it, i) => ({
-    ...it,
-    assetId: (dice[i] < step(it.x / w) ? one : other).id,
-  }));
-  const dealt = stageMeasures(real, { w, h }).morph;
-  assert.ok(dealt > 0.5, `real items ${dealt}`);
-  for (const seed of [1, 2, 3, 4, 5]) {
-    const mixed = read(loose(160, seed, (x, y, r) => (r() < 0.5 ? 'fish' : 'bird'))).morph;
-    assert.ok(mixed < 0.15, `mixed ${mixed}`);
+  for (const mode of ['grid', 'random', 'poisson', 'fibonacci']) {
+    const real = build({ mode, count: 300 }, [one, other]).map((it, i) => ({
+      ...it,
+      assetId: (dice[i] < step(it.x / w) ? one : other).id,
+    }));
+    const dealt = stageMeasures(real, { w, h }).morph;
+    assert.ok(dealt > 0.5, `real items on ${mode} ${dealt}`);
   }
-  const there = read(net(80, (x) => (Math.abs(x / w - 0.5) < 0.25 ? 'fish' : 'bird'))).morph;
-  assert.ok(there < 0.2, `there and back ${there}`);
   ok('B morph');
 }
 

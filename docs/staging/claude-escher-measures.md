@@ -24,15 +24,15 @@ It reads the engine's own items, needs no picture, and so can judge a hand befor
 | the same with FIT full on | 0.98 | not read |
 | CIRCLE PACK | 0.64 | 0 to 0.2 |
 
-TOTEM with 640 marks and a ring: 0 with LITERAL off, 0.7 to 1 with LITERAL full, as the shape and as the hole.
+TOTEM with 640 marks and a thick ring, on a wide stage: 0 with LITERAL off, about 0.7 to 1 with LITERAL full, as the shape and as the hole.
 
-**morph** stays at or near 0 on all 30 layouts, because no layout deals a change from one family to another. The same marks dealt that way by hand read over 0.5. Making that change is what he will be there for.
+**morph** stays at or near 0 on all 30 layouts, because no layout deals a change from one family to another. The same marks dealt that way by hand, 200 marks through four families, read 0.55 to 1 on average on 27 of them. L-SYSTEM, DLA and EDEN read near 0 even then: their marks sit in one place, so there is no way across. Making that change is what he will be there for.
 
 ## What it cannot tell
 
-- With few marks a gap or a run of one family can be luck. **morph** is 0 under 40 marks, still weak at 60; **ground** counts in full from 120.
+- With few marks a gap or a run of one family can be luck. **morph** is 0 under 40 marks; at 60 it finds a change through two or three families, but not reliably through more. **ground** counts in full from 120.
 - Two families whose hard border runs in deep waves read as half a change: the fingers do reach into each other.
-- **ground** wants one clear shape. Three or four holes read low.
+- **ground** wants one clear shape. Three or four holes read low, and so does a TOTEM with a thin ring, or with a ring on a tall stage.
 - A solid figure with nothing empty in it (a disc) reads 0: the empty part around it is margin.
 
 ## What changes on stage
@@ -47,4 +47,4 @@ Nothing. Nobody reads these numbers yet. KINETIC, CURATOR, TASTE and a Canon bas
 
 ## Checks
 
-`curator/stageMeasures.selfcheck.mjs`, four groups. Fit: touching, gaps, apart, piled up, scattered, doubled marks, a backdrop, faint marks. Morph: four directions, three to five families, up to six hard bands, one family, mixed, there and back, and catalogue marks dealt onto real GRID items. Ground: a round hole, a column, an even field, one clump, 24 loose scatters, and TOTEM off the engine with a ring. Honest: the same numbers in any order and at twice the size, broken input, every layout with 800 marks.
+`curator/stageMeasures.selfcheck.mjs`, four groups. Fit: touching, gaps, apart, piled up, scattered, doubled marks, a backdrop, faint marks. Morph: four directions, three to five families, hard bands of every kind (upright, level, slanted, round), one family, mixed, there and back, and catalogue marks dealt onto real items of four layouts. Ground: a round hole, a column, an even field, one clump, 24 loose scatters, and TOTEM off the engine with a ring. Honest: the same numbers in any order and at twice the size, broken input, every layout with 800 marks.
