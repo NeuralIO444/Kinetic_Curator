@@ -48,7 +48,16 @@ export function countWords(assetId, frame) {
   const now = countReads(mark, frame.n);
   const was = countReads(mark, Math.max(1, frame.n - 1));
   const four = (list) => [0, 1, 2, 3].map((i) => list[i] ?? -1);
-  return [...mark.at, mark.high, mark.step, ...four(now), ...four(was), -(CODE + mark.on + 3 * mark.ink), frame.roll, ...mark.window];
+  return [
+    ...mark.at,
+    mark.high,
+    mark.step,
+    ...four(now),
+    ...four(was),
+    -(CODE + mark.on + 3 * mark.ink),
+    frame.roll,
+    ...mark.window,
+  ];
 }
 
 // ── the characters ──────────────────────────────────────────────────────────────────────────────────────────────────

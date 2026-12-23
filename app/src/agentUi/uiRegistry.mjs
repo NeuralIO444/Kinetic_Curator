@@ -1959,11 +1959,17 @@ export const UI_CONTROLS_3 = Object.freeze([
     range: rng(0, 2, 0.01),
     source: 'panels/layout/AppearanceSliders.jsx',
   }),
-  lpRow('markCount', 'COUNT', 'markCount', 'How often the numbers and letters inside stamps step: off, every two bars, every bar, every beat.', {
-    stops: Object.freeze([0, 0.5, 1, 2]),
-    range: rng(0, 2, 0.01),
-    source: 'panels/layout/AppearanceSliders.jsx',
-  }),
+  lpRow(
+    'markCount',
+    'COUNT',
+    'markCount',
+    'How often the numbers and letters inside stamps step: off, every two bars, every bar, every beat.',
+    {
+      stops: Object.freeze([0, 0.5, 1, 2]),
+      range: rng(0, 2, 0.01),
+      source: 'panels/layout/AppearanceSliders.jsx',
+    },
+  ),
   lpRow('squash', 'SQUASH', 'squash', 'How squashed the marks are.', {
     stops: Object.freeze([0, 0.3, 0.65, 1]),
     range: rng(0, 1, 0.05),
