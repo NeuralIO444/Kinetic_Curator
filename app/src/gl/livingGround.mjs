@@ -3,7 +3,7 @@
 // Passes, per LIVING track and frame:
 //   MAP     a small texture, ten times a second of tissue time: how fast each place feeds and starves, and the current.
 //   CARRY   every ten steps: the dyes move with the current.
-//   REACT   one reaction step (Gray-Scott, nine reads). Five a frame for each tissue alive.
+//   REACT   one reaction step (Gray-Scott, nine reads). Two or three a frame for each tissue alive.
 //   HEIGHT  the tissues joined behind their front, smoothed up from the half-screen grid they grow on.
 //   SHOW    full size: colour from the palette, light from the side, a short shadow behind each cord.
 //
