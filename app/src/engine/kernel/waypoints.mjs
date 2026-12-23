@@ -30,6 +30,15 @@ const THIRDS = [
   [1 / 3, 2 / 3],
 ];
 
+/** A glide's own seed: the layer's, and which picture it leaves for which, so one change after another takes another route. */
+export const glideSeed = (seed, from, to) => {
+  let h = (seed >>> 0) ^ 2166136261;
+  for (const c of `${from}>${to}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return h >>> 0;
+};
+/** The marks a glide that interrupts a tour starts from: one still waiting to appear, or already gone, is not among them. */
+export const onStage = (items) => (items || []).filter((it) => Number(it.scale) !== 0 && Number(it.alpha) !== 0);
+
 /**
  * The stops of one glide: `[[x, y], ...]` in stage px. They go round the stage from a corner and in a direction the seed
  * picks, so the marks sweep and never double back. A mirrored picture (`mirrored`) keeps to its middle axis, so it stays
@@ -52,17 +61,19 @@ const smooth = (x) => x * x * (3 - 2 * x);
 
 /** A mark on a tour is under way for this share of the glide; the rest is how far apart they set off. */
 const TOUR_SHARE = 0.76;
+/** The latest a mark sets off on a straight glide (0.55, on a WASH wave) still leaves in its turn on a tour. */
+const TOUR_LAG = (1 - TOUR_SHARE) / 0.55;
 /**
  * A mark's own progress on a tour: `raw` is the glide's plain clock (0..1) and `delay` when the mark would set off on a
- * straight glide (0 to about 0.4). A tour needs most of the glide to travel in, so the marks leave closer together.
+ * straight glide (0 to 0.55). A tour needs most of the glide to travel in, so the marks leave closer together.
  */
 export function tourProgress(raw, delay) {
-  const from = Math.min(1 - TOUR_SHARE, Math.max(0, delay) * 0.6);
+  const from = Math.min(1 - TOUR_SHARE, Math.max(0, delay) * TOUR_LAG);
   return Math.max(0, Math.min(1, (raw - from) / TOUR_SHARE));
 }
 /** On a tour new marks open up as the travellers come home, and marks that leave go while the rest set off. */
 export const tourArrival = (raw, delay) =>
-  Math.max(0, Math.min(1, (raw - 0.66 - Math.min(0.1, Math.max(0, delay) * 0.25)) / 0.24));
+  Math.max(0, Math.min(1, (raw - 0.66 - Math.min(0.1, Math.max(0, delay) * 0.18)) / 0.24));
 export const tourDeparture = (raw, delay) => Math.max(0, Math.min(1, (raw - Math.min(0.1, Math.max(0, delay))) / 0.4));
 /** How far along its path a mark is at its own progress u: leaves softly, arrives softly. */
 export const tourEase = smooth;
