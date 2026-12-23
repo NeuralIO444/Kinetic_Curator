@@ -8,6 +8,7 @@ checked: 2026-11-19
 # Karl Benjamin — inspiration
 
 ## The method, in our own words
+tags: layout, color
 
 The voice's whole method is its distillation, stated in the record as: "Tight ordered structure as the setting for invention; flat, calm, full fields; no gestural chaos." The
 record's taste weights are the same sentence as numbers — the features it leans toward and the

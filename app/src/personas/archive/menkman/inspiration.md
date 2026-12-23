@@ -8,6 +8,7 @@ checked: 2026-11-19
 # Rosa Menkman — inspiration
 
 ## The method, in our own words
+tags: material, motion, fresh
 
 The voice's whole method is its distillation, stated in the record as: "Rupture as material: the accident legible, feedback in the loop, seamless polish is the enemy." The
 record's taste weights are the same sentence as numbers — the features it leans toward and the
