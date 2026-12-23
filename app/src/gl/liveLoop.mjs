@@ -93,7 +93,7 @@ import { quietStamp, DEFAULT_STRENGTH } from '../engine/dishLifeQuiet.mjs'; // #
 import { fieldStamp, clampCycleGens } from '../engine/dishLifeField.mjs'; // #1923 Phase 2: the field culture's cycle stamp (produced while the coupling dial is up); Phase 4: the re-seed interval's detent clamp
 import { installDishLifeTouch } from './dishLifeTouchDom.mjs';
 import { createPhraseClock } from '../data/kinemePhrases.js'; // #2118: kineme phrases read the musical position
-import { createBreakTrigger } from '../engine/motionCore/breakTrigger.js'; // #2116: the assemble trigger fold
+import { createBreakTrigger, shiftBreak } from '../engine/motionCore/breakTrigger.js'; // #2116: the assemble trigger fold
 import { WATER_SAMPLE_MS, gardenWakePools, gardenWaterStamp } from '../engine/gardenCouplings.mjs'; // #2986
 import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
@@ -757,11 +757,14 @@ export function createLiveLoop(
   function buildFrame(dtSec = 1 / 60, loopTimeMs = 0, { chosen = false, round = null } = {}) {
     const s = getState();
     // A loop capture goes round only where the picture is a reading of the clock: not a playing take (its own recorded
-    // frames), a paused stage (it holds still), or a swarm (it remembers where it was).
+    // frames), a paused stage (it holds still), a running MIX (it ends elsewhere), or a swarm (it remembers where it was).
+    // Decided on the first frame and kept, so the file has no cut in it; a swarm that comes up meanwhile still ends it.
+    if (round) round.anchor.goes ??= takeFrame() === null && s.running !== false && !s.voiceMix;
     const swarming =
+      isLiveSwarmMode(rawParams.mode) ||
       isLiveSwarmMode(s.layoutParams?.mode) ||
       (s.layers || []).some((l) => isLiveSwarmMode(s.layerSnapshots?.[l.id]?.layoutParams?.mode));
-    const looped = round && takeFrame() === null && s.running !== false && !swarming ? round : null;
+    const looped = round?.anchor.goes && takeFrame() === null && !swarming ? round : null;
     // #2037 — the births' pre-made hand tracks the standing parent population: noted here, where
     // the frame's state is read; the derivation itself is fingerprint-gated, so a steady stage
     // costs one population read and no breeding.
@@ -1748,8 +1751,8 @@ export function createLiveLoop(
         squash: squashWithAudio(layoutParams.squash, routes.squash ?? 0),
         assetKineme: s.assetKineme,
         kinemeTime: kinemeNow,
-        musical: phraseClock.at(phraseViewOf(stageRec)), // #2118: read by the contract only when a phrase is assigned; BC2b (#2814): v1 counts motionBeats
-        kinemeBreak: breakTrigger.at(s.breakSeq, stageRec.kinemeTime), // #2116: null unless a trigger is live; read by the contract only for an assemble region
+        musical: clockRec.loop ? phraseViewOf(clockRec) : phraseClock.at(phraseViewOf(stageRec)), // #2118: read by the contract only when a phrase is assigned; BC2b (#2814): v1 counts motionBeats
+        kinemeBreak: shiftBreak(breakTrigger.at(s.breakSeq, stageRec.kinemeTime), kinemeNow - stageRec.kinemeTime), // #2116: null unless a trigger is live; read by the contract only for an assemble region
         palette: activePalette,
         // #1433 — the governor state the region shed ladder reads
         // (sceneContract.regionKinemesFrozen / regionCollapseShed /

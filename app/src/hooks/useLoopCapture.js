@@ -156,12 +156,15 @@ export async function captureLoop({
   const at = (i) => ({ p: loopPhase(i, totalFrames), seconds: totalFrames / fps, anchor });
   const frameMs = 1000 / fps;
   const cancelled = () => !!(shouldCancel && shouldCancel());
-  // The recorder films in real time: what a frame cost the stage's own clock comes out of the wait, so the file keeps its length.
+  // The recorder films in real time. The wait runs to the next frame's place on the stage's own clock, so what a frame
+  // cost comes out of it and the file keeps its length. That clock moves on an animation frame: let one pass first.
   const stageMs = () => loop.getLoopTimeMs?.() ?? 0;
-  let last = stageMs();
+  let due = stageMs();
   const nextFrame = async () => {
-    await sleep(Math.min(frameMs, Math.max(0, frameMs - (stageMs() - last))));
-    last = stageMs();
+    if (typeof requestAnimationFrame === 'function') await new Promise((r) => requestAnimationFrame(r));
+    const now = stageMs();
+    due = Math.min(now + frameMs, Math.max(now, due + frameMs));
+    await sleep(due - now);
   };
 
   // Settle the atlas bake before the first frame so the take never starts

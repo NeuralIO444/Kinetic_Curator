@@ -7,6 +7,7 @@ import { createFrameClock, loopedLife, loopedPulse, loopedRecord } from './frame
 import { KINEME_DRIVERS, evaluateKineme, slowSec } from '../engine/kineme.js';
 import { createLiveResolver } from './liveResolve.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
+import { BREAK_NEVER, shiftBreak } from '../engine/motionCore/breakTrigger.js';
 import { LIVE_CLOCK_LAW } from '../engine/clockLaw.mjs';
 import { loopPhase, planLoopFrames } from '../hooks/useLoopCapture.js';
 
@@ -134,6 +135,12 @@ ok('a length too short for its tempo runs on instead of hurrying', () => {
   assert.equal(loopedRecord(r, { p: 0.5, seconds: 1, anchor: {} }), r);
   assert.ok(loopedRecord(r, { p: 0.5, seconds: 4, anchor: {} }).loop);
 });
+ok('a scatter under way stands as far along in the loop as on the stage', () => {
+  const [out, never] = shiftBreak([11, BREAK_NEVER], 3.5 - 11.4);
+  assert.ok(Math.abs(3.5 - out - 0.4) < 1e-9);
+  assert.equal(never, BREAK_NEVER);
+  assert.equal(shiftBreak(null, 2), null);
+});
 ok('without a loop nothing changes, and the stage clock is not touched', () => {
   const before = JSON.stringify(clock.last());
   assert.equal(loopedRecord(rec, null), rec);
@@ -146,11 +153,11 @@ ok('it is wired: the capture asks for it, the frame is resolved apart from the s
   const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
   assert.ok(src('./liveLoop.mjs').includes('loopedRecord(stageRec, looped)'));
   assert.ok(src('./liveLoop.mjs').includes('looped !== null ||'));
-  assert.ok(
-    src('./liveLoop.mjs').includes('round && takeFrame() === null && s.running !== false && !swarming ? round : null'),
-  );
-  assert.ok(src('./liveLoop.mjs').includes('phraseClock.at(phraseViewOf(stageRec))'), 'the stage keeps its phrases');
-  assert.ok(src('./liveLoop.mjs').includes('breakTrigger.at(s.breakSeq, stageRec.kinemeTime)'));
+  const loop = src('./liveLoop.mjs');
+  assert.ok(loop.includes('round.anchor.goes ??= takeFrame() === null && s.running !== false && !s.voiceMix'));
+  assert.ok(loop.includes('round?.anchor.goes && takeFrame() === null && !swarming ? round : null'));
+  assert.ok(loop.includes('phraseClock.at(phraseViewOf(stageRec))'), 'the stage keeps its phrases');
+  assert.ok(loop.includes('breakTrigger.at(s.breakSeq, stageRec.kinemeTime)'));
   assert.equal(src('./liveResolve.mjs').split('input.frameClock?.loop,').length - 1, 3);
   assert.ok(src('../hooks/useLoopCapture.js').includes('loop: round'));
 });
