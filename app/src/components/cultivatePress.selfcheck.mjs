@@ -288,6 +288,8 @@ if (!skipped) {
       else await press(page.locator('[aria-label^="Open "][aria-label*="in the wet lab"]'));
     }
     await page.waitForSelector('[data-testid="wet-lab"]', { timeout: 45000 });
+    // the pool's BUILD tile opens the lab on SHAPE; the bank tiles live on CREATURE
+    await press(page.locator('[data-testid="rung-creature"]'));
   };
 
   try {
