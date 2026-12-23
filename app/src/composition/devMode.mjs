@@ -43,6 +43,21 @@ export function setDevMode(value) {
   return on;
 }
 
+/**
+ * What the page address asks of Dev mode. `?dev=1` turns it on, `?dev=0` (or `off`) turns it off, and `?dev=<tab>` turns it on and opens the
+ * DEV panel at that tab (`startup` is X-RAY, where the launch times are). Null when the address says nothing. A tablet has no
+ * keyboard, and its footer, where the Settings button sits, can be off screen.
+ */
+export function devLink(search = globalThis.location?.search ?? '') {
+  const ask = new URLSearchParams(search).get('dev');
+  if (!ask) return null;
+  if (['0', 'off', 'false'].includes(ask)) return { on: false, tab: null };
+  return { on: true, tab: ask === '1' ? null : ask === 'startup' ? 'xray' : ask };
+}
+
+const asked = devLink();
+if (asked) setDevMode(asked.on); // before the first render, so the tab strip opens with the DEV tab in it
+
 /** Subscribe to Dev mode flips (the Shell's tab strip re-renders on change). */
 export function onDevModeChange(f) {
   listeners.add(f);

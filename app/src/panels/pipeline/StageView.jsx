@@ -245,7 +245,7 @@ export function StageView() {
         position: 'fixed',
         inset: 0,
         width: '100vw',
-        height: '100vh',
+        height: '100dvh',
         background: '#000',
         display: 'block',
       }}

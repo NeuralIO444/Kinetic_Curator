@@ -14,19 +14,19 @@ import { PanelHeader } from '../components/PanelHeader.jsx';
 import { DEV_TABS, consumeDevTabRequest, devTabById, onDevPanelRequest } from './devTabs.mjs';
 
 export function DevPanel(props) {
-  const [activeId, setActiveId] = useState(() => consumeDevTabRequest() ?? DEV_TABS[0].id);
+  const [activeId, setActiveId] = useState(DEV_TABS[0].id);
   const active = devTabById(activeId);
 
-  // #2078: a panel request that lands while this panel is already mounted
-  // (the footer indicator's click) switches the tab in place; a request
-  // that arrived before mount was consumed by the state initializer above.
-  useEffect(
-    () =>
-      onDevPanelRequest(() => {
-        setActiveId((cur) => consumeDevTabRequest() ?? cur);
-      }),
-    [],
-  );
+  // A request (#2078, `?dev=<tab>`) can come before this panel mounts, while it loads, or while it is open. It is used up in an
+  // effect, never while rendering: React may throw a render away, and the request went with it.
+  useEffect(() => {
+    const take = () => {
+      const id = consumeDevTabRequest();
+      if (id) setActiveId(id);
+    };
+    take();
+    return onDevPanelRequest(take);
+  }, []);
 
   // Backtick (#193): jump to the Shader Lab tab while the DEV panel is open.
   useEffect(() => {
