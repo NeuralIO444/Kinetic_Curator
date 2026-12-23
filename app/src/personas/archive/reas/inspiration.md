@@ -8,6 +8,7 @@ checked: 2026-11-19
 # Casey Reas — inspiration
 
 ## The method, in our own words
+tags: motion, layout
 
 The voice's whole method is its distillation, stated in the record as: "Simple elements + behaviors in continuous motion; full-surface field, no focal center, no finished state." The
 record's taste weights are the same sentence as numbers — the features it leans toward and the

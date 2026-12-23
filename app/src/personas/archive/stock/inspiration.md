@@ -8,6 +8,7 @@ checked: 2026-11-19
 # Mark Stock — inspiration
 
 ## The method, in our own words
+tags: motion, peak
 
 The voice's whole method is its distillation, stated in the record as: "One dominant flow event in deep negative space; real turbulence frozen at peak; fine filamentary detail." The
 record's taste weights are the same sentence as numbers — the features it leans toward and the

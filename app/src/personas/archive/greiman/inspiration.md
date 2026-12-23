@@ -8,6 +8,7 @@ checked: 2026-11-19
 # Greiman — inspiration
 
 ## Works and methods, in our own words
+tags: color, type, layout
 
 Her methods are the four plays the spec rules for her (Q13):
 
