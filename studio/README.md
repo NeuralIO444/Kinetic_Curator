@@ -164,21 +164,21 @@ that loop: the app's favourited seeds ("HITS", `F` key, #35) become a
 `curator.py` label set without hand-editing JSON.
 
 **A favourite is just a seed + a layout/palette config.** The bridge
-(`studio/hits_bridge.py`) takes the app's `↓ HITS` export, treats favourited
+(`studio/hits_bridge.py`) takes the app's `↓ EXPORT` file, treats favourited
 seeds as likes, and treats every other seed already rendered in a
 `studio.py batch` pool as a pass. A favourite whose seed isn't in the pool
 yet gets rendered on demand with `studio.py render`.
 
 ```sh
-# 1. In the app: tweak a look, press F on the ones you like, then OUTPUT → ↓ HITS
-#    (downloads kinetic-curator-hits.json)
+# 1. In the app: tweak a look, press F on the ones you like, then PIPELINE → ↓ EXPORT
+#    (downloads kinetic-curator-bundle-<date>.json; call it export.json)
 
-# 2. Render the "passes" pool from the same base project (↓ PROJECT export,
-#    or reuse the project embedded in the HITS export — see hits.json.project)
+# 2. Render the "passes" pool from the same base project
+#    (the project part of that file: export.json.parts.project)
 python3 studio/studio.py batch base.project.json -o pool/ --count 200
 
 # 3. Bridge favourites -> labels.json (renders any favourite seed missing from pool/)
-python3 studio/hits_bridge.py build --hits kinetic-curator-hits.json --pool pool/ --out labels.json
+python3 studio/hits_bridge.py build --hits export.json --pool pool/ --out labels.json
 
 # 4. Embed + train, same as any curator.py label set
 python3 studio/curator.py embed pool/
