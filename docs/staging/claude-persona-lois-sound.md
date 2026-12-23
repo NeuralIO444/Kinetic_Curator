@@ -19,13 +19,14 @@ eased, with a reason and an undo. LOIS had no hand in the sound.
 - A hand on a reaction, any stage control, a roll or the undo brings everything back at once, and he keeps off for 32 bars.
 - DAVIS turning a reaction meanwhile does not end it.
 - With no sound on, or only one part of the music moving the stage, he does nothing.
+- When the lead itself is let go meanwhile, the others ease back at the next bar.
 - The route table is never written, so a saved project or an undo entry never holds a quieted stage.
 
 ## Takes
 A take records how far the hush had gone and which part led, frame by frame. A take from before has none and plays as it did.
 
 ## Checks
-`gl/soundHush.selfcheck.mjs` (7, new), `curator/loisCutLive.selfcheck.mjs` (3 new, 14 in all).
+`gl/soundHush.selfcheck.mjs` (7, new), `curator/loisCutLive.selfcheck.mjs` (4 new, 15 in all).
 
 ## Choice for Matt
 How often (every 32 bars) and how far the others fall back.

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_ROUTES, audioRoutes } from './audioRoutes.mjs';
-import { hushRoutes, leadName, leadOf } from './soundHush.mjs';
+import { hushRoutes, leadName, leadOf, stillLeads } from './soundHush.mjs';
 import { useStore } from '../state/store.js';
 
 let n = 0;
@@ -39,11 +39,13 @@ ok('A2 the others fall back by the hush, the lead stays, and the table itself is
   assert.ok(full.scaleMul > 1.3 && full.scaleMul < audioRoutes(LOUD, P, null, null).scaleMul);
 });
 ok(
-  'A3 at rest it is the very same table; a named lead that is gone quiets nothing; the default comes back unchanged',
+  'A3 at rest it is the very same table; a lead that leaves lets nothing snap; the default comes back unchanged',
   () => {
     assert.equal(hushRoutes(TABLE, 0, 'beat'), TABLE);
     assert.equal(hushRoutes(null, 0, 'beat'), null);
-    assert.equal(hushRoutes(TABLE, 0.5, 'bass'), TABLE);
+    assert.equal(stillLeads(TABLE, 'bass'), false);
+    // the lead let go halfway: the others stay where they are instead of snapping back
+    assert.deepEqual(hushRoutes(TABLE.slice(1), 0.5, 'beat'), hushRoutes(TABLE, 0.5, 'beat').slice(1));
     assert.equal(hushRoutes(TABLE, 0.5, null), TABLE);
     assert.equal(hushRoutes(TABLE, NaN, 'beat'), TABLE);
     // the first breath of a hush must not jump: the default table and its rows give the same frame

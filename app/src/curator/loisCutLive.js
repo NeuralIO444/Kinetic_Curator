@@ -55,6 +55,7 @@ export function subscribeCut(fn) {
  * @param getEntries  (context, { seed, bar }, tags) => [{ cite, title, tags }]   his library's entries for this room, best first
  * @param getHush     () => number   the store's soundHush; absent = he leaves the sound alone
  * @param setHush     (v, lead) => void   `lead` is named as a hush begins
+ * @param isLeading   () => boolean   the lead still moves the stage; false = the others ease back early
  * @param getLead     () => string | null   the part of the music that would lead; null = no sound, or nothing to quiet
  * @param getSeed     () => number
  * @param getBpm      () => number
@@ -75,6 +76,7 @@ export function startLoisCut({
   getHush = null,
   setHush = null,
   getLead = () => null,
+  isLeading = () => true,
 }) {
   /** What he can do, each on its own phrase. `ready` = the words of the move, or null when it is not his to make. */
   const MOVES = [
@@ -93,6 +95,7 @@ export function startLoisCut({
       tags: HUSH_TAGS,
       every: true, // about the sound and the beat both: a reason to take sound away, not any note on music
       hears: { show: {} },
+      holds: isLeading,
       amount: HUSH_AMOUNT,
       get: getHush,
       set: setHush,
@@ -206,7 +209,7 @@ export function startLoisCut({
         if (cut) forget();
         return;
       }
-      if (cut && bar >= cut.until) comeBack();
+      if (cut && (bar >= cut.until || cut.move.holds?.() === false)) comeBack();
       else maybeCut();
     }),
     on(Events.LAYOUT_PARAM, handsOff),

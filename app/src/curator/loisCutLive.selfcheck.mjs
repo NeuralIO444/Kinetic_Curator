@@ -53,6 +53,7 @@ function rig(o = {}) {
             if (lead !== undefined) st.led = lead;
           },
           getLead: () => st.lead,
+          isLeading: () => !st.gone,
         }),
     getSeed: () => 7,
     getBpm: () => 120,
@@ -282,6 +283,21 @@ ok('D3 a hand on the reactions, or the undo, brings them back at once; DAVIS tur
       after(Events.AUDIO_ROUTES_SET, { routes: null, continuous: false, skipUndo: true }, { cause }) > 0,
       cause,
     );
+});
+ok('D4 the lead is let go halfway: the others ease back at the next bar', () => {
+  const r = rig({ lead: 'beat', hush: 0 });
+  r.to(9);
+  r.st.gone = true;
+  const seen = [r.st.hush];
+  r.to(10, () => {
+    for (let i = 0; i < 40; i++) {
+      r.tick();
+      seen.push(r.st.hush);
+    }
+  });
+  assert.equal(seen.at(-1), 0);
+  for (let i = 1; i < seen.length; i++) assert.ok(Math.abs(seen[i] - seen[i - 1]) < 0.18);
+  r.done();
 });
 ok('C1 the cut is no part of the document: an undo entry and the layout parameters never hold it', () => {
   const before = JSON.stringify(useStore.getState().layoutParams);

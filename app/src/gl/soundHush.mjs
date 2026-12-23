@@ -21,17 +21,21 @@ export function leadOf(table) {
   return lead;
 }
 
+/** Whether the part that leads still moves anything. */
+export const stillLeads = (table, lead) => rowsOf(table).some((r) => r.input === lead);
+
 const NAMES = Object.freeze({ level: 'loudness', mid: 'mids', 'band.sub': 'sub', 'band.pres': 'presence' });
 /** The lead in the words a panel shows. */
 export const leadName = (input) => (input ? (NAMES[input] ?? String(input).replace('band.', '')) : '');
 
 /**
- * The table this frame reads. At hush 0, or with the lead gone from the table, it is the very same table.
+ * The table this frame reads. At hush 0 it is the very same table. A lead that leaves the table meanwhile changes nothing
+ * for the others: they stay back until the hush itself eases off, so nothing snaps.
  * `last` is a holder the caller keeps, so a hush that stands still makes no new table.
  */
 export function hushRoutes(table, hush, lead, last = {}) {
   const h = Number.isFinite(hush) ? Math.min(1, Math.max(0, hush)) : 0;
-  if (h === 0 || !lead || !rowsOf(table).some((r) => r.input === lead)) return table;
+  if (h === 0 || !lead) return table;
   if (last.table !== table || last.h !== h || last.lead !== lead) {
     const out = rowsOf(table).map((r) => (r.input === lead ? r : { ...r, depth: r.depth * (1 - h) }));
     Object.assign(last, { table, h, lead, out });

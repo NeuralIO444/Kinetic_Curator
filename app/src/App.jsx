@@ -128,7 +128,7 @@ const COLUMN_FRACTIONS = [0.62, 0.38];
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || '0.9.0';
 import { wireEventBus } from './composition/wireEventBus.js';
 import { subscribeDispatch } from './composition/dispatchPipe.js';
-import { leadOf } from './gl/soundHush.mjs';
+import { leadOf, stillLeads } from './gl/soundHush.mjs';
 import { startLoisCut } from './curator/loisCutLive.js';
 import { loisActivity, LOIS_VIBE_DWELL_MS } from './curator/loisActivity.js';
 
@@ -452,6 +452,10 @@ function AppInner() {
       getLead: () => {
         const st = useStore.getState();
         return st.audioEnabled ? leadOf(st.audioRoutes) : null;
+      },
+      isLeading: () => {
+        const st = useStore.getState();
+        return st.audioEnabled && stillLeads(st.audioRoutes, st.soundLead);
       },
       getSeed: () => useStore.getState().seed,
       getBpm: () => useStore.getState().beatBpm,
