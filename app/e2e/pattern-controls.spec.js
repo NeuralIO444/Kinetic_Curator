@@ -189,10 +189,15 @@ test('DROP: the toggle writes through, an armed SHUFFLE shows it and lands later
   expect((await patternOf(page)).drop).toBe(true);
   await expect(drop).toHaveAttribute('title', /next bar.*never affected/s);
   const s1 = (await patternOf(page)).seed;
-  await shuffle.click();
-  // armed: amber outline, the seed has not moved yet, then it lands on its own at the next bar (2 s at 120 BPM)
-  await expect(shuffle).toHaveAttribute('data-armed', 'true');
-  expect((await patternOf(page)).seed).toBe(s1);
+  // armed: amber outline, the seed has not moved yet, then it lands on its own at the next bar (2 s at 120 BPM).
+  // The tap and both readings share one trip to the page: on a slow runner the bar can land between two trips.
+  const tapped = await shuffle.evaluate(async (el) => {
+    el.click();
+    await new Promise((done) => requestAnimationFrame(done)); // the gate ticks per frame: one tick must not land it
+    const { layers } = window.__kcStore.getState();
+    return { armed: el.getAttribute('data-armed'), seed: layers.find((l) => l.type === 'pattern').pattern.seed };
+  });
+  expect(tapped).toEqual({ armed: 'true', seed: s1 });
   // It lands on LOOP time, so a frozen loop holds it by design (the gate is proven in motion.selfcheck). On a slow
   // CI runner the governor freezes the loop (cut-6 freeze, or a #2536 restage standing on it): then there is no bar
   // to land on, and that is not a bug. (PERF PAUSED itself is now fault-only — #2536 abolished the perf trip.)
