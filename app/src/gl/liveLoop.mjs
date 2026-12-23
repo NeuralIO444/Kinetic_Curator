@@ -1016,9 +1016,8 @@ export function createLiveLoop(
       s.markLaw === undefined ? settleHit(ballisticsState, routes.scaleMul, dtSec * 1000) : routes.scaleMul;
 
     // Layered life LFO (incommensurate sines) from the GL loop
-    const lifeBreath = (t) =>
-      0.55 * Math.sin(t * 0.73) + 0.3 * Math.sin(t * 1.19 + 1.7) + 0.15 * Math.sin(t * 0.29 + 4.1);
-    const rawBreath = lifeBreath(clockRec.loop ? loopedLife(loopLifeT, looped) : loopLifeT);
+    const t = clockRec.loop ? loopedLife(loopLifeT, looped) : loopLifeT;
+    const rawBreath = 0.55 * Math.sin(t * 0.73) + 0.3 * Math.sin(t * 1.19 + 1.7) + 0.15 * Math.sin(t * 0.29 + 4.1);
 
     const sway = rawBreath * calmKeeps(calm); // the whole picture's own idle sway quiets under a big moment
     const targetBreathScale = 1 + sway * 0.012 * lifeDrift + routes.breathAudio;
