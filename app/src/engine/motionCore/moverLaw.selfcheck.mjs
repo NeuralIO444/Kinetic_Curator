@@ -4,13 +4,15 @@
 // stack and phrase (KINEMES, KINEME_STACKS, KINEME_PHRASES). Each must be a registered Motion Core source, and each
 // kind must carry the whole chain: a CPU pose in engine/motionCore/kinemeSources.js, a branch in the shader
 // (gl/shaders.mjs QUAD_VS `kind == N`), and a parity case on the real renderer (gl/kinemeParity.selfcheck.mjs). A new
-// kind or a new library entry that skips any link fails here, by name. CPU drivers joined with #2823; gaits,
-// transports and the contract's slots join as they migrate (#2824–#2826).
+// kind or a new library entry that skips any link fails here, by name. CPU drivers joined with #2823 and the
+// transports with #2824; gaits and the contract's slots join as they migrate (#2825, #2826).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { KINEMES, KINEME_STACKS, KINEME_PHRASES, KINEME_KINDS } from '../../data/kinemes.js';
 import { composeChannels, composeJoint, composePose, listMotionSources, POSE_IDENTITY } from './index.js';
 import { KINEME_DRIVERS, applyKinemeDrivers, applyRhythm, evaluateKineme, evaluateRhythm } from '../kineme.js';
+import { applyTransport, createTravelStore, pathAnchor, PATH_FAMILIES, TRANSPORT_MODES, TRAVEL_STEP_SEC } from '../kineme.js';
+import { TRANSPORT_SOURCE_IDS } from './transportSources.js';
 import { driverSourceId, POSE_DRIVERS } from './driverSources.js';
 import { kinemePose, kinemeSourceId, phraseSourceId } from './kinemeSources.js';
 import { QUAD_VS } from '../../gl/shaders.mjs';
@@ -167,6 +169,58 @@ ok('composeJoint carries a child on its parent: a swelling root moves its leaf, 
   assert.deepEqual([root.s * 100 + root.tx, root.s * 50 + root.ty], [105, 50]);
   const leaf = composeJoint(root, { cx: 110, cy: 50, s: 1, dx: 0, dy: 0 });
   assert.deepEqual([leaf.s * 110 + leaf.tx, leaf.s * 50 + leaf.ty, leaf.s], [125, 50, 2]);
+});
+
+// ── #2824: the transports ───────────────────────────────────────────────────────────────────────────────────────────
+const TRAVEL = { leash: 60, flow: 0.8, speed: 1, radius: 90 };
+const ride = (mode, path, frames, still = null) => {
+  const store = createTravelStore();
+  const soa = mkSoa();
+  let shown = mkSoa();
+  for (let i = 0; i < frames; i++) {
+    const undo = applyTransport(soa, { seed: 9, canvasW: 1600, canvasH: 900, travel: { ...TRAVEL, mode, path, store, sceneId: 's', frameMs: 40 } }, still);
+    shown = { x: soa.x.slice(), y: soa.y.slice() };
+    if (undo) undo();
+  }
+  const sc = store.scenes.get('s');
+  return { shown, steps: sc.steps, states: sc.states, soa };
+};
+ok('every transport the artist can pick is a registered source, at rest at step 0', () => {
+  assert.deepEqual(TRANSPORT_MODES, ['still', 'flow', 'path'], 'a new mode needs a source here');
+  assert.deepEqual([...TRANSPORT_SOURCE_IDS], ['transport:flow', ...PATH_FAMILIES.map((f) => `transport:path-${f}`)]);
+  for (const id of TRANSPORT_SOURCE_IDS) assert.equal(registered.get(id)?.family, 'transport', id);
+});
+ok('a transport source answers with the offset the stage shows, bit for bit', () => {
+  const rest = mkSoa();
+  for (const id of TRANSPORT_SOURCE_IDS) {
+    const path = id === 'transport:flow' ? undefined : id.slice('transport:path-'.length);
+    const got = ride(path ? 'path' : 'flow', path, 30);
+    assert.ok(got.steps > 60, `${id}: it ran (${got.steps} steps)`);
+    let moved = 0;
+    for (const k of [0, 7, 33]) {
+      const node = { key: 'k', seedOffset: k, phase01: 0, x: rest.x[k], y: rest.y[k] };
+      const p = registered.get(id).evaluate(node, got.steps * TRAVEL_STEP_SEC, { seed: 9, canvasW: 1600, canvasH: 900, ...TRAVEL });
+      assert.ok(Object.is(rest.x[k] + p.dx, got.shown.x[k]) && Object.is(rest.y[k] + p.dy, got.shown.y[k]), `${id} #${k}`);
+      if (p.dx !== 0 || p.dy !== 0) moved++;
+    }
+    assert.equal(moved, 3, `${id}: the marks moved`);
+    assert.deepEqual([...got.soa.x], [...rest.x], `${id}: the undo restores the cached positions`);
+  }
+});
+ok('a pinned mark stays home on a path, whatever another layer left in the scratch', () => {
+  ride('path', 'orbit', 30); // another layer's offsets, every mark moving
+  const still = Uint8Array.from({ length: N }, (_, k) => (k % 6 === 2 ? 1 : 0));
+  const rest = mkSoa();
+  for (const [mode, path] of [['path', 'orbit'], ['flow', undefined]]) {
+    const { shown } = ride(mode, path, 30, still);
+    still.forEach((s, k) => s && assert.ok(shown.x[k] === rest.x[k] && shown.y[k] === rest.y[k], `${mode} #${k}`));
+  }
+});
+ok('the path source is the anchor under the leash the stage puts on it', () => {
+  const home = { x: 300, y: 200 };
+  const a = pathAnchor(home, 2, { family: 'lissajous', seed: 9, index: 0, canvasW: 1600, canvasH: 900, radius: 20, speed: 1 });
+  const p = registered.get('transport:path-lissajous').evaluate({ key: 'k', seedOffset: 0, ...home }, 2, { seed: 9, canvasW: 1600, canvasH: 900, ...TRAVEL, radius: 20, leash: 1e6 });
+  assert.ok(Object.is(p.dx, a.x - home.x) && Object.is(p.dy, a.y - home.y));
 });
 
 console.log(`moverLaw.selfcheck: ok (${n} checks)`);

@@ -1114,11 +1114,26 @@ function stepTravelMark(s, hx, hy, env) {
   s.oy += s.vy * TRAVEL_STEP_SEC;
 }
 
+/**
+ * Where FLOW has carried one mark after `steps` locked steps from home (#2824): the same step the stage runs, from rest. Pure.
+ * opts: { seed, canvasW, canvasH, leash, flow }. The stage keeps the state instead of re-walking it; this is the reference.
+ */
+export function flowOffsetAt(home, steps, { seed = 0, canvasW, canvasH, leash, flow }) {
+  const s = { ox: 0, oy: 0, vx: 0, vy: 0 };
+  const cruise = TRAVEL_SPEED * Math.min(canvasW, canvasH) * flow;
+  const env = { shed: false, noise: noiseFor(seed | 0), W: canvasW, H: canvasH, leash, cruise, simSec: 0 };
+  for (let i = 0; i < steps; i++) {
+    env.simSec = i * TRAVEL_STEP_SEC;
+    stepTravelMark(s, home.x, home.y, env);
+  }
+  return { x: s.ox, y: s.oy };
+}
+
 const TRAVEL_BASE_XY = new WeakMap();
 
-// #1575 — the PATH present's offset scratch: grown to the largest
+// #1575 — the present's offset scratch (PATH, and FLOW since #2824): grown to the largest
 // placement set seen and reused (the airFade scratch discipline in
-// buildPlacements). Fully rewritten for k < n on every path present
+// buildPlacements). Fully rewritten for k < n on every present
 // before anything reads it, and applyTransport never re-enters itself.
 let _pathOffX = new Float64Array(0);
 let _pathOffY = new Float64Array(0);
@@ -1332,6 +1347,7 @@ export function travelStretchAmount(speedPxSec) {
  *   speed, radius,   // #1575: PATH rate multiplier / px amplitude (recipe data)
  *   deform,          // #1575: optional stretch scratch { amt, ax, ay } sized to n
  *   store,           // createTravelStore() — caller-owned, required
+ *   delta,           // #2824: optional object, handed the offsets shown ({ dx, dy }, good until the next call)
  *   sceneId,         // the scene identity half of the state key
  *   frameMs,         // spine-A frame time to accumulate (0 on a held frame)
  *   shed,            // governor travel shed: settle home, no drive
@@ -1523,10 +1539,8 @@ export function applyTransport(soa, ctx, still = null) {
       base.x[k] = soa.x[k];
       base.y[k] = soa.y[k];
     }
-    for (let k = 0; k < n; k++) {
-      soa.x[k] += offX[k];
-      soa.y[k] += offY[k];
-    }
+    const delta = Object.assign(tr.delta || {}, { dx: offX, dy: offY });
+    composeChannels(soa, delta, n, still); // #2824: the one stacking rule
     return () => {
       for (let k = 0; k < n; k++) {
         soa.x[k] = base.x[k];
@@ -1538,13 +1552,17 @@ export function applyTransport(soa, ctx, still = null) {
   // Present: home + offset. Nothing displaced → no undo, channels untouched.
   // Non-travelers hold no state (pruned above), so they present at home.
   let any = false;
+  const offX = pathOffScratch(n),
+    offY = pathOffScratchY(n);
   for (let k = 0; k < n; k++) {
+    offX[k] = 0;
+    offY[k] = 0;
     if (still && still[k]) continue;
     const s = sc.states.get(soa.index ? soa.index[k] : k);
-    if (s && (s.ox !== 0 || s.oy !== 0)) {
-      any = true;
-      break;
-    }
+    if (!s) continue;
+    offX[k] = s.ox;
+    offY[k] = s.oy;
+    if (s.ox !== 0 || s.oy !== 0) any = true;
   }
   if (!any) return null;
   let base = TRAVEL_BASE_XY.get(soa);
@@ -1556,13 +1574,12 @@ export function applyTransport(soa, ctx, still = null) {
     base.x[k] = soa.x[k];
     base.y[k] = soa.y[k];
   }
-  for (let k = 0; k < n; k++) {
-    if (still && still[k]) continue;
-    const s = sc.states.get(soa.index ? soa.index[k] : k);
-    if (!s) continue;
-    soa.x[k] += s.ox;
-    soa.y[k] += s.oy;
-    if (deform && !tr.shed) {
+  composeChannels(soa, { dx: offX, dy: offY }, n, still); // #2824: the one stacking rule
+  if (deform && !tr.shed) {
+    for (let k = 0; k < n; k++) {
+      if (still && still[k]) continue;
+      const s = sc.states.get(soa.index ? soa.index[k] : k);
+      if (!s) continue;
       const sp = Math.hypot(s.vx, s.vy);
       const amt = travelStretchAmount(sp);
       if (amt > 0 && sp > 1e-9) {
