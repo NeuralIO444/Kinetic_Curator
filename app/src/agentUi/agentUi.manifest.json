@@ -169,6 +169,7 @@
       "light",
       "light.ambient",
       "light.bevel",
+      "light.edge",
       "light.height",
       "light.intensity",
       "light.pool",
@@ -403,6 +404,7 @@
       "build.sun-bevel",
       "build.sun-spec",
       "build.sun-pool",
+      "build.sun-edge",
       "build.sun-colour",
       "build.hue-rotate",
       "build.map-field",
@@ -3095,6 +3097,19 @@
         "channelKind": "bus",
         "reads": [
           "light.pool"
+        ],
+        "source": "panels/layout/SunControls.jsx"
+      },
+      {
+        "id": "build.sun-edge",
+        "panel": "build",
+        "label": "Edge",
+        "kind": "segmented",
+        "does": "How the bevel is cut: soft, round, chamfer or ogee.",
+        "stress": "probe",
+        "channelKind": "bus",
+        "reads": [
+          "light.edge"
         ],
         "source": "panels/layout/SunControls.jsx"
       },
@@ -7114,6 +7129,19 @@
       }
     },
     {
+      "id": "build.sun-edge",
+      "source": "panels/layout/SunControls.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "light.edge": {
+            "description": "the live value at light.edge"
+          }
+        }
+      }
+    },
+    {
       "id": "build.sun-colour",
       "source": "panels/layout/SunControls.jsx",
       "output": {
@@ -8865,6 +8893,9 @@
           },
           "light.bevel": {
             "description": "the live value at light.bevel"
+          },
+          "light.edge": {
+            "description": "the live value at light.edge"
           },
           "light.height": {
             "description": "the live value at light.height"
@@ -21871,6 +21902,77 @@
         "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
       ],
       "stress": "walk"
+    },
+    {
+      "id": "build.sun-edge",
+      "panel": "build",
+      "kind": "segmented",
+      "description": "How the bevel is cut: soft, round, chamfer or ogee.",
+      "source": "panels/layout/SunControls.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LIGHT_SET",
+        "payload": {
+          "edge": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "enum": [
+              "soft",
+              "round",
+              "chamfer",
+              "ogee"
+            ],
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "probe"
     },
     {
       "id": "build.sun-colour",

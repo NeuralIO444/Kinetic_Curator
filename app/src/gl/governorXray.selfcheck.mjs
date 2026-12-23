@@ -120,6 +120,7 @@ const HAND_ADDED = [
   'math/hueRotate',
   'math/levelsFixed',
   'gl/contact-shadow',
+  'gl/bevel-field',
   'gl/spectrum-marks',
   'beast/trails',
 ];

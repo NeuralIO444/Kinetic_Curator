@@ -22,29 +22,50 @@ const smooth = (x) => {
   return u * u * (3 - 2 * u);
 };
 
+/** One of the light's choices. While it changes, `from()` is what was showing, as [choice, share] pairs, and how far on. */
+function choice(key, unset) {
+  let was = null; // { from: [[choice, share], ...], u } while it changes
+  const from = () => ({ from: was.from, mix: smooth(was.u) });
+  /** What shows now, as shares, so a change of mind starts from there and nothing is ever dropped. */
+  const showing = (now) => {
+    if (!was) return [[now, 1]];
+    const mix = smooth(was.u);
+    const shares = new Map(was.from.map(([c, w]) => [c, w * (1 - mix)]));
+    shares.set(now, (shares.get(now) || 0) + mix);
+    return [...shares];
+  };
+  return {
+    moves: () => !!was,
+    from,
+    stop: () => (was = null),
+    turn(light, next) {
+      const [a, b] = [light[key] ?? unset, next[key] ?? unset];
+      if (a !== b) was = { from: showing(a), u: 0 };
+    },
+    advance(h) {
+      if (was && (was.u += h / EASE_SEC) >= 1) was = null;
+    },
+  };
+}
+
 /** One per loop. view() is what to draw now; advance(dt) moves time, only for a frame that was shown. */
 export function createSwitchEase() {
   let seen; // the store's light last looked at; undefined = never
   let light = null; // the last light there was, kept while it goes out
   let u = 0; // 0 = out, 1 = on
   let dials = null; // name → { x, v, to }
-  let colour = null; // { from: [[slot, share], ...], u } while the slot changes: from what was showing, however many colours that was
+  // The choices melt: what was showing gives way to the new one, however many it was a mix of.
+  const colour = choice('slot'); // the light's colour
+  const edge = choice('edge', 'soft'); // how a mark's edge is cut (#2797)
   let film; // the last FILM asked for
   let melt = 0; // 1 → 0 while the old picture goes
 
   const dialMoves = (d) => d.x !== d.to || d.v !== 0;
   const lightMoves = () =>
-    u !== (seen ? 1 : 0) || !!colour || (u > 0 && !!dials && Object.values(dials).some(dialMoves));
-
-  const melting = () => (colour ? { from: colour.from, mix: smooth(colour.u) } : null);
-  /** What shows now as shares of the palette's slots, so a change of mind starts from there and nothing is ever dropped. */
-  const showing = () => {
-    if (!colour) return [[light.slot, 1]];
-    const mix = smooth(colour.u);
-    const shares = new Map(colour.from.map(([s, w]) => [s, w * (1 - mix)]));
-    shares.set(light.slot, (shares.get(light.slot) || 0) + mix);
-    return [...shares];
-  };
+    u !== (seen ? 1 : 0) ||
+    colour.moves() ||
+    edge.moves() ||
+    (u > 0 && !!dials && Object.values(dials).some(dialMoves));
 
   const look = (raw, whole) => {
     const next = sanitizeLight(raw);
@@ -52,15 +73,23 @@ export function createSwitchEase() {
     seen = raw || null;
     if (cold) u = next ? 1 : 0;
     if (!next) {
-      if (cold) dials = colour = null;
+      if (cold) {
+        dials = null;
+        colour.stop();
+        edge.stop();
+      }
       return;
     }
     if (cold || u === 0 || !dials) {
       dials = Object.fromEntries(DIALS.map((k) => [k, { x: next[k], v: 0, to: next[k] }]));
-      colour = null;
+      colour.stop();
+      edge.stop();
     } else {
       for (const k of DIALS) dials[k].to = next[k];
-      if (light && next.slot !== light.slot) colour = { from: showing(), u: 0 };
+      if (light) {
+        colour.turn(light, next);
+        edge.turn(light, next);
+      }
     }
     light = next;
   };
@@ -78,7 +107,8 @@ export function createSwitchEase() {
       l.ambient = 1 + (l.ambient - 1) * k;
       l.pool *= k;
       if (u < 1) l.rise = k;
-      if (colour) l.slotFrom = melting();
+      if (colour.moves()) l.slotFrom = colour.from();
+      if (edge.moves()) l.edgeFrom = edge.from();
       return l;
     },
     /** FILM as asked for. True once, on the frame it changes: hold the picture on the glass before this one is drawn. */
@@ -98,7 +128,8 @@ export function createSwitchEase() {
       melt = Math.max(0, melt - h / FILM_SEC);
       if (!lightMoves()) return;
       u = seen ? Math.min(1, u + h / EASE_SEC) : Math.max(0, u - h / EASE_SEC);
-      if (colour && (colour.u += h / EASE_SEC) >= 1) colour = null;
+      colour.advance(h);
+      edge.advance(h);
       const e = Math.exp(-DIAL_SPEED * h);
       for (const k of DIALS) {
         const d = dials?.[k];

@@ -94,6 +94,7 @@ import { isGrowMark } from '../data/growMarks.mjs';
 import { NOTE_PERIOD_LAW } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
 import { isStrokeOnlyInkAsset } from '../data/inkPaint.js'; // #2104 Q2: the paint-structure predicate — line work takes the ink
 import { kinemePhase, KINEME_KINDS, KINEME_TABLE_MAX } from '../data/kinemes.js'; // #1433 R2: per-region phase = the house seed hash of (asset id, region id); #2116: the scatter kind
+import { createBevelField, BEVEL_FIELD_COST } from './bevelField.mjs'; // #2797
 import { createContactShadow, CONTACT_SHADOW_COST, POOL_INK, POOL_PAPER } from './contactShadow.mjs'; // #1183 contact shadow, #2796
 import { PLATE_GEO_DEFAULTS } from '../engine/plateBody.mjs'; // #1585 (Materials M4): packer defaults for the param attribute
 import { WASH_PARAM_DEFAULTS } from '../engine/washBody.mjs'; // #1585
@@ -239,8 +240,11 @@ function makeTarget(gl, w, h, float16) {
   return { tex, fb, w, h };
 }
 
+const textureSizes = new WeakMap(); // texture -> [w, h], for a pass that needs its source's size
+
 function uploadTexture(gl, pixels, w, h, { mipmap = false, nearest = false, mipmaps = null } = {}) {
   const tex = gl.createTexture();
+  textureSizes.set(tex, [w, h]);
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
@@ -348,6 +352,8 @@ export const RENDERER_PROGRAMS = [
       'u_pool',
       'u_poolInk', // #2796
       'u_poolPaper',
+      'u_bevelField', // #2797
+      'u_bevelMix',
       'u_kinemeTab', // #2821: the 256-slot kineme table texture
       'u_kinemeTime',
       'u_break',
@@ -389,6 +395,8 @@ export const RENDERER_PROGRAMS = [
       'u_pool',
       'u_poolInk', // #2796
       'u_poolPaper',
+      'u_bevelField', // #2797
+      'u_bevelMix',
       'u_hands',
       'u_spec',
       'u_specA',
@@ -438,6 +446,8 @@ export const RENDERER_PROGRAMS = [
       'u_pool',
       'u_poolInk', // #2796
       'u_poolPaper',
+      'u_bevelField', // #2797
+      'u_bevelMix',
       'u_hands',
       'u_film', // #2794: the shared QUAD_FS declares it
       'u_growMap', // GROW: the same
@@ -667,6 +677,7 @@ for (const def of RENDERER_PROGRAMS) {
 // carries `shadow` in the contract only when its knob is up, a pattern is below, and it is not shed). Tier 2 per
 // Matt (2026-10-12): shed after the tier-1 extras, as one piece — sceneContract.js applies the shed.
 registerCostTier('gl/contact-shadow', CONTACT_SHADOW_COST);
+registerCostTier('gl/bevel-field', BEVEL_FIELD_COST);
 // #1482 P3: spectrum marks — three texelFetch per instance and a 4 KB texture, only while a dial is up. Shed with the
 // contact shadow's rung (sceneContract.spectrumMarksShed: perfTier1 AND PERF quality), before body counts.
 registerCostTier('gl/spectrum-marks', {
@@ -1606,6 +1617,22 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     bindTex,
   });
 
+  // #2797 — the bevel's distance field: the same checked build, compiled at the first bake.
+  const bevelField = createBevelField(gl, {
+    buildProgram: (def) => {
+      const p = buildProgramChecked(gl, FULL_VS, def.fs, {
+        name: def.name,
+        vsFile: 'shaders.mjs:FULL_VS',
+        fsFile: def.fsFile,
+      });
+      auditProgramChecked(gl, p, def.uniforms, { name: def.name, file: 'bevelField.mjs' });
+      return p;
+    },
+    drawFullscreen,
+    bindTex,
+    sizeOf: (tex) => textureSizes.get(tex),
+  });
+
   // #1411 — the coalescence finish's program goes through the same checked build + audit.
   const dishCoalesce = createCoalesceFinish(gl, {
     buildProgram: (def) => {
@@ -1646,6 +1673,14 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(p, 'u_pool'), sun ? sun.pool || 0 : 0);
     gl.uniform3fv(U(p, 'u_poolInk'), filmOn ? srgb2lin3(ink) : ink);
     gl.uniform3fv(U(p, 'u_poolPaper'), filmOn ? srgb2lin3(paper) : paper);
+  };
+  /** #2797: the light's edges, and the atlas's distance field (baked at the frame's start, only when one asks for it). */
+  const BEVEL_UNIT = 8; // clear of the atlas, the spectrum, the field body, the kineme table and GROW
+  const bevelUniforms = (p, atlasTex) => {
+    const mix = sun?.edges;
+    gl.uniform4f(U(p, 'u_bevelMix'), ...(mix ?? [1, 0, 0, 0]));
+    gl.uniform1i(U(p, 'u_bevelField'), bindTex(BEVEL_UNIT, mix ? bevelField.of(atlasTex) : null));
+    gl.activeTexture(gl.TEXTURE0);
   };
   let hands = { crooked: 0, open: 0 };
   let ownSeeds = true; // mark law 1 (gl/markSeed.mjs); a take recorded before it draws under law 0
@@ -2024,6 +2059,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(p, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(p, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0);
     poolUniforms(p);
+    bevelUniforms(p, atlasTex);
     gl.uniform2f(U(p, 'u_hands'), hands.crooked || 0, hands.open || 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, cornerVbo);
     gl.enableVertexAttribArray(0);
@@ -2171,6 +2207,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(quadProg, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(quadProg, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0); // #594 PR2
     poolUniforms(quadProg);
+    bevelUniforms(quadProg, atlasTex);
     // #781 KINEME / #2821: the table texture (kind, period, amp, fade; stack row) per slot; untouched slots stay 0.
     uploadKinemeTable(kinemeTable);
     uploadKinemeOrigins();
@@ -2388,6 +2425,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(p, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(p, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0);
     poolUniforms(p);
+    bevelUniforms(p, atlasTex);
     gl.uniform2f(U(p, 'u_hands'), hands.crooked || 0, hands.open || 0);
     gl.uniform1i(U(p, 'u_atlas'), bindTex(0, atlasTex));
     // #1482 P3: off uploads nothing and sends zeros, so the shader's branch never enters.
@@ -2570,8 +2608,14 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     return { atlasTex };
   }
 
+  /** An atlas goes with the field baked from it. */
+  function freeAtlas(tex) {
+    bevelField.free(tex);
+    gl.deleteTexture(tex);
+  }
+
   function freeStatic(uploaded) {
-    gl.deleteTexture(uploaded.atlasTex);
+    freeAtlas(uploaded.atlasTex);
   }
 
   /** Frame targets (16F premultiplied; RGBA8 for final output). */
@@ -2715,6 +2759,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     soakField = soakFieldState(payload.wet, filmOn ? srgb2lin3(hexToRgb(bg || '#000000')) : hexToRgb(bg || '#000000'));
     syncSoakTextures();
     const { atlasTex } = uploaded;
+    if (sun?.edges) bevelField.of(atlasTex); // #2797: before any layer's target is bound
     const { layerT, scratchT, blendT, maskT, mainA, mainB } = T;
     const fxFinishChains = [];
     // #1806 slice 2 — the pattern-texture sweep (the call at the end of
@@ -3123,6 +3168,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     freeFilmDisplay();
     if (filmDispProg) gl.deleteProgram(filmDispProg);
     contactShadow.dispose(); // #1183
+    bevelField.dispose();
     dishCoalesce.dispose(); // #1411
     bridge.dispose();
     for (const e of patternTex.values()) gl.deleteTexture(e.tex);
@@ -3216,6 +3262,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     renderLayerInstances,
     uploadStatic,
     freeStatic,
+    freeAtlas,
     makeTarget,
     allocFrameTargets,
     freeFrameTargets,
@@ -3251,6 +3298,7 @@ export function createRenderer(canvas) {
     bridge,
     uploadStatic,
     freeStatic,
+    freeAtlas,
     allocFrameTargets,
     freeFrameTargets,
     renderFrameInto,
@@ -3656,7 +3704,7 @@ export function createLiveRenderer(canvas) {
   }
 
   function setAtlas(pixels, w, h, mipmaps) {
-    if (atlasTex) gl.deleteTexture(atlasTex);
+    if (atlasTex) b.freeAtlas(atlasTex);
     atlasTex = uploadTexture(gl, pixels, w, h, {
       mipmaps: mipmaps && mipmaps.length ? mipmaps : null,
     });
@@ -4141,7 +4189,7 @@ export function createLiveRenderer(canvas) {
     dropHeld();
     if (wetLookMaskTex) gl.deleteTexture(wetLookMaskTex);
     if (wetLookStillTex) gl.deleteTexture(wetLookStillTex);
-    if (atlasTex) gl.deleteTexture(atlasTex);
+    if (atlasTex) b.freeAtlas(atlasTex);
     if (T) b.freeFrameTargets(T);
     if (OT) b.freeFrameTargets(OT);
     if (AT) b.freeFrameTargets(AT);
