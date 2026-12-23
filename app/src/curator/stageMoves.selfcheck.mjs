@@ -18,6 +18,7 @@ import {
   stageControl,
   wayTo,
   leash,
+  withRests,
 } from './stageMoves.mjs';
 import { DEFAULT_LAYOUT_PARAMS, PARAM_SPEC } from '../data/layout-modes.js';
 import { UI_CONTROLS } from '../agentUi/uiRegistry.mjs';
@@ -42,7 +43,9 @@ ok('A1 every control is a real BUILD dial, inside its own range, on known librar
     assert.ok(spec, c.key);
     assert.equal(c.top, spec.max, c.key);
     assert.ok(c.min >= spec.min && c.max <= spec.max && c.notch > 0 && c.notch <= (c.max - c.min) / 2, c.key);
-    assert.ok(Number.isFinite(DEFAULT_LAYOUT_PARAMS[c.key]), c.key);
+    assert.ok(Number.isFinite(withRests(DEFAULT_LAYOUT_PARAMS)[c.key]), c.key);
+    // a control with no key of its own until it is moved says where it rests, and only that one does
+    assert.equal(c.rest !== undefined, DEFAULT_LAYOUT_PARAMS[c.key] === undefined, c.key);
     assert.ok(
       UI_CONTROLS.some((u) => u.reads?.includes(`layoutParams.${c.key}`)),
       c.key,
@@ -107,6 +110,20 @@ ok('B1 the same seed, bar and stage give the same move; only free controls of th
   assert.equal(ask({ free: () => false }), null);
   assert.equal(ask({ tags: ['type'] }), null);
 });
+ok('B1b FEEL: he pushes it past the style and back, never under it; a hand that pulled it down is left alone', () => {
+  const ask = (feel, homes = new Map()) =>
+    nextStageMove({
+      tags: ['beat'],
+      params: withRests(feel === undefined ? DEFAULT_LAYOUT_PARAMS : { ...DEFAULT_LAYOUT_PARAMS, feel }),
+      homes,
+      free: (k) => k === 'feel',
+      seed: 7,
+      bar: 9,
+    });
+  assert.deepEqual(ask(undefined), { op: 'param', key: 'feel', value: 1.5 });
+  assert.equal(ask(1.5, new Map([['feel', 1]])).value, 1);
+  assert.equal(ask(0.4), null);
+});
 ok('B2 his library has an entry for every room, and what it picks depends on the room', () => {
   const picks = new Set();
   for (const davis of ['SEEDLING', 'SIFT', 'BLOOM', null])
@@ -124,6 +141,7 @@ ok('B2 his library has an entry for every room, and what it picks depends on the
 });
 
 // ── live: no sound at all ──
+const HOME = withRests(DEFAULT_LAYOUT_PARAMS);
 function rig({ tier = 't4', seed = 11 } = {}) {
   const st = { params: { ...DEFAULT_LAYOUT_PARAMS }, locked: {} };
   const ctl = { replaying: false };
@@ -206,9 +224,9 @@ ok('C2 over a long set every control stays home or within one notch of it', () =
     const r = rig({ seed });
     r.to(3200);
     for (const c of STAGE_CONTROLS)
-      assert.ok(Math.abs(wayTo(c, DEFAULT_LAYOUT_PARAMS[c.key], r.st.params[c.key])) <= c.notch + 1e-9, c.key);
+      assert.ok(Math.abs(wayTo(c, HOME[c.key], withRests(r.st.params)[c.key])) <= c.notch + 1e-9, c.key);
     assert.ok(
-      r.out.some((e) => e.op.value === DEFAULT_LAYOUT_PARAMS[e.op.key]),
+      r.out.some((e) => e.op.value === HOME[e.op.key]),
       'some of them went home',
     );
     r.done();
@@ -313,7 +331,9 @@ ok('D1 the app wires it: the active layer’s parameters, its locks, and no step
       'setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true, keepVoice: true })',
     ),
   );
-  assert.ok(app.includes('return st.voiceMix ? null : { params: st.layoutParams, locked: st.lockedParams }'));
+  assert.ok(app.includes('if (st.voiceMix) return null;'));
+  // FEEL is his to move only while a construct wears a moving gait (#2827)
+  assert.ok(app.includes('locked: feels ? st.lockedParams : { ...st.lockedParams, feel: true }'));
   assert.equal(asksAt(9) && asksAt(25) && !asksAt(12), true);
 });
 

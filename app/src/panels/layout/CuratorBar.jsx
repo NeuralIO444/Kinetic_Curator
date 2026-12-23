@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { emit, on, Events } from '../../composition/eventBus.js';
 import { getActiveCurator, curatorHint } from '../../curator/curate.js';
+import { swapWords } from '../../state/effectSwap.mjs';
 import { useStore } from '../../state/store.js';
 import { getRenderProfile } from '../../curator/renderProfiles.js';
 import { curatePaletteTarget } from '../../curator/curatePalette.mjs';
@@ -70,7 +71,8 @@ export function CuratorBar() {
   useStore((s) => s.tasteRev); // #762: re-resolve the engine when a taste is imported/cleared
   const curator = getActiveCurator();
   const chainFallback = useStore((s) => s.curateChainFallback);
-  const hint = curatorHint(curator, { chainFallback });
+  const swapLine = useStore((s) => swapWords(s.kineticNudge, s.layers)); // #2707: "swapped tear for bloom"
+  const hint = `${curatorHint(curator, { chainFallback })}${swapLine ? ` · ${swapLine}` : ''}`;
   const presetGroups = useMemo(() => getPresetsByGroup(), []);
   // #946 — START: CHAOS / FIXED. What a cold launch opens on: one full
   // wild roll (default), or the deterministic factory opener for

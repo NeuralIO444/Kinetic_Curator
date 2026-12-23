@@ -1790,7 +1790,7 @@ export function createLiveResolver({
           // non-zero: the wrap turns its effect field by it (seeded in
           // the rotated frame, rotated back on composite).
           ...(stratumRotationOf(layer) ? { rotation: stratumRotationOf(layer) } : {}),
-          soloGrade: isMathLayer(layer) && input.soloStash?.id === layer.id,
+          soloGrade: isMathLayer(layer) && (input.soloStash?.id === layer.id || layer.soloMix > 0),
         });
         continue;
       }
@@ -2334,6 +2334,7 @@ export function createLiveResolver({
               seed,
               canvasW: W,
               canvasH: H,
+              feel: input.gaitFeel ?? 0, // #2827: absent (every take before it) = the gait alone
             })
           : null;
         let stageOpts = gaitStage || {};

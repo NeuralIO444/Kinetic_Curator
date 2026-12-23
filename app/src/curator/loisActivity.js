@@ -598,6 +598,7 @@ export function createLoisActivity({
   /** #1354 — the two COUNTS the stress signal reads. Cheap (no window scans): safe to call every frame. */
   const pressureCounts = () => ({ activityCount: s.activityCount, passRun: s.passRun, verdicts: s.verdicts.slice() }); // #1753: + verdicts
   const api = {
+    isMachine: () => s.muted > 0,
     start,
     stop,
     beat,

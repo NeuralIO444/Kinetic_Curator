@@ -97,6 +97,8 @@ function checkMix(m) {
   return true;
 }
 
+const isShare = (s) => Array.isArray(s) && s.length === 2 && typeof s[0] === 'string' && fin(s[1]);
+
 /** Is this a well-formed fold snapshot? (Fail-closed: a recorded snapshot must never throw the resolver.) */
 export function checkBlendSnapshot(snap) {
   if (!isObj(snap) || !isObj(snap.w) || !isObj(snap.f)) return false;
@@ -114,8 +116,25 @@ export function checkBlendSnapshot(snap) {
     if (!tk(k) || !isObj(e)) return false;
     if (!(e.to === null || (typeof e.to === 'string' && GAIT_ID_RE.test(e.to)))) return false;
     if (!fin(e.t0) || !fin(e.bpm) || !(e.bpm > 0) || !checkMix(e.from)) return false;
+    if (e.styles !== undefined && !(Array.isArray(e.styles) && e.styles.length <= 16 && e.styles.every(isShare)))
+      return false;
   }
   return true;
+}
+
+/**
+ * #2827 — a mix has no style of its own, so the feel is told what it is made of: [[style, weight], …], or null. A fade that
+ * was cut short is itself a mix (`styles`, on the fade). Toward or from still there is one side only, and it keeps its
+ * full weight: the gait's own amounts take it down.
+ */
+function stylesOf(f, mix) {
+  const was = f.styles ?? (f.from?.canon ? [[f.from.canon, 1]] : null);
+  const to = f.to ? canonGaitById(f.to)?.canon : null;
+  if (!to) return was;
+  if (!was) return [[to, 1]];
+  const out = new Map(was.map(([id, w]) => [id, w * (1 - mix)]));
+  out.set(to, (out.get(to) || 0) + mix);
+  return [...out];
 }
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -174,7 +193,11 @@ export function createGaitBlend() {
       if ((w ? w.id : null) === (prev ? prev[0] : null)) continue;
       const tempo = bpm ?? (prev ? prev[1] : null) ?? fades.get(target)?.bpm ?? GAIT_DEFAULT_BPM;
       const from = wearing(target, driverSec);
+      const cut = fades.get(target); // still easing: what it is made of now goes along
+      const cutAt = cut ? (beatAt(driverSec, cut.bpm) - cut.t0) / GAIT_EASE_BEATS : 1;
+      const styles = cutAt < 1 ? stylesOf(cut, easeOf(GAIT_EASE, Math.max(0, cutAt))) : null;
       fades.set(target, {
+        ...(styles ? { styles } : {}),
         to: w ? w.id : null,
         from: from ? copy(from) : null,
         t0: beatAt(driverSec, tempo),
@@ -192,9 +215,12 @@ export function createGaitBlend() {
         if (t < f.t0) f.t0 = t; // the clock stepped back (a reset): the fade restarts here rather than stalling
         const u = (t - f.t0) / GAIT_EASE_BEATS;
         if (u < 1) {
+          const to = f.to ? canonGaitById(f.to) : null;
+          const mix = easeOf(GAIT_EASE, u);
           out.set(target, {
-            gait: mixGaits(f.from, f.to ? canonGaitById(f.to) : null, easeOf(GAIT_EASE, u)),
+            gait: mixGaits(f.from, to, mix),
             bpm: f.bpm,
+            style: stylesOf(f, mix),
           });
           continue;
         }

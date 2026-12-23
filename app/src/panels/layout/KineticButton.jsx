@@ -124,7 +124,8 @@ export function KineticButton() {
     // #1107 — the guard re-deals a dead frame by undoing the roll; a curator pass that kept the piece moved no param,
     // so the guard skips it (undoing could eat the voice pass before it). #1772 · #1918: such a pass may still have
     // re-dealt the poem (its own undo entry) — that lands stamps over a frame already judged live, so it stays unguarded.
-    const passed = r.layer === 'curator' && !useStore.getState().kineticNudge?.moves?.length;
+    const nudge = useStore.getState().kineticNudge;
+    const passed = r.layer === 'curator' && !nudge?.moves?.length && !nudge?.swap; // #2707: a swapped effect is a new frame
     if (!passed) emit(Events.ROLL_GUARD, { kind: r.layer });
     restartCooling();
     setCooling(false);

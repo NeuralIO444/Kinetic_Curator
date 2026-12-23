@@ -182,4 +182,74 @@ ok('L13 hue takes the short way round, and junk neither throws nor keeps the loo
   const holes = [null, marks()];
   assert.equal(e.view(holes), holes);
 });
+ok('L14 a blend mode melts into the next, turns round when it is tapped back, and rests on the store list', () => {
+  const e = createLayerEase();
+  const to = [marks('a', { layerBlendMode: 'multiply' })];
+  const home = [marks('a', { layerBlendMode: 'normal' })];
+  e.view(home);
+  const seen = run(e, to, 20).map((v) => v[0]);
+  assert.deepEqual(seen[0].blendFrom, { mode: 'normal', mix: 0 });
+  assert.ok(seen.every((l) => l.layerBlendMode === 'multiply' && l.layerOpacity === 1));
+  calm(
+    seen.map((l) => l.blendFrom.mix),
+    0.04,
+    'melt',
+  );
+  const half = e.view(to)[0].blendFrom.mix;
+  const back = run(e, home).map((v) => v[0]);
+  assert.equal(back[0].blendFrom.mode, 'multiply');
+  assert.ok(Math.abs(1 - back[0].blendFrom.mix - half) < 1e-9, 'the picture does not jump when it turns');
+  assert.equal(e.view(home), home);
+  e.view([marks('b')]);
+  assert.equal(
+    e.view([marks('b', { layerBlendMode: 'screen' })], true)[0].blendFrom,
+    undefined,
+    'a take, a still: whole',
+  );
+});
+ok('L14b a third blend mode waits for the melt under way: the picture never jumps', () => {
+  const e = createLayerEase();
+  const as = (m) => [marks('a', { layerBlendMode: m })];
+  // how much of each mode a frame shows
+  const parts = (l) => {
+    const m = l.blendFrom?.mix ?? 1;
+    return { [l.blendFrom?.mode ?? '-']: 1 - m, [l.layerBlendMode]: m };
+  };
+  e.view(as('normal'));
+  const seen = [...run(e, as('multiply'), 18), ...run(e, as('screen'), 90)].map((v) => parts(v[0]));
+  for (const k of ['normal', 'multiply', 'screen'])
+    calm(
+      seen.map((p) => p[k] ?? 0),
+      0.08,
+      k,
+    );
+  assert.equal(seen.at(-1).screen, 1);
+});
+ok('L15 a MATH solo: its grey comes up and goes', () => {
+  const e = createLayerEase();
+  const math = { id: 'm', type: 'math', visible: true, layerOpacity: 1, effects: [] };
+  const list = [marks(), math];
+  e.view(list);
+  const ride = (id) =>
+    Array.from({ length: FRAMES }, () => {
+      const v = e.view(list, false, id);
+      e.advance(DT);
+      return v === list ? undefined : v[1].soloMix;
+    });
+  const up = ride('m');
+  assert.equal(up[0], 0);
+  assert.equal(up.at(-1), undefined, 'at rest the solo itself says it');
+  calm(up.slice(0, -2), 0.04, 'grey');
+  const down = ride(null);
+  assert.equal(down[0], 1);
+  assert.equal(e.view(list, false, null), list);
+});
+ok('L16 the renderer lays the old mode over the new one, and the grey over the picture, only while they move', () => {
+  const r = src('./renderer.mjs');
+  assert.ok(r.includes('mixInto(scratchT.tex, dWrite, 1 - layer.blendFrom.mix);'));
+  assert.ok(r.includes('mixInto(wWrite.tex, wRead, solo);'));
+  const c = src('./sceneContract.js');
+  assert.equal(c.match(/\.\.\.blendFromOf\(rl\.layer\),/g).length, 2);
+  assert.ok(src('./liveLoop.mjs').includes('s.soloStash?.id ?? null'));
+});
 console.log(`layerEase.selfcheck: ${n} checks passed`);

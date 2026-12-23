@@ -20,6 +20,8 @@ import {
 import { MAX_LAYERS } from '../projectNormalize.js';
 import { pushToUndo, UNDO_KIND_LAYERS } from '../history.js';
 import { normalizeSeedOffsets } from '../../engine/kernel/rng.js';
+import { swapLedger } from '../effectSwap.mjs'; // #2707: an effect the artist touched is theirs for 32 bars
+import { getMusicalTime } from '../../composition/clockLive.js';
 import { removePatchSample } from '../../engine/kernel/tracks/patchDiag.mjs';
 import { isTapeFull } from '../tapeBudget.js';
 import { fxBeforeMath, canTrade, canonicalStrataOrder } from '../layerOrder.js';
@@ -609,6 +611,7 @@ export const createLayersSlice = (set) => ({
       const picked = typeof family === 'string' && FX_MENU_KINDS.includes(family);
       const kind = picked ? family : FX_MENU_KINDS.includes(state.lastUsedFxKind) ? state.lastUsedFxKind : null;
       const effects = kind ? [{ kind, params: defaultFxParams(kind) }] : [];
+      if (kind) swapLedger.hand(id, kind, getMusicalTime().bar);
       return {
         ...pushToUndo(state, true, UNDO_KIND_LAYERS),
         // #1048 — a new FX track lands after the existing FX tracks and BELOW
@@ -640,6 +643,7 @@ export const createLayersSlice = (set) => ({
     set((state) => {
       const params = defaultFxParams(kind);
       if (!params) return {};
+      swapLedger.hand(layerId, kind, getMusicalTime().bar);
       return {
         ...pushToUndo(state, true, UNDO_KIND_LAYERS),
         layers: state.layers.map((l) => {
@@ -662,6 +666,7 @@ export const createLayersSlice = (set) => ({
         if (l.id !== layerId || !isFxLayer(l)) return l;
         const effects = [...(l.effects || [])];
         if (index < 0 || index >= effects.length) return l;
+        swapLedger.off(effects[index].kind, getMusicalTime().bar); // #2707: and it does not come straight back
         effects.splice(index, 1);
         return { ...l, effects };
       });
@@ -694,6 +699,7 @@ export const createLayersSlice = (set) => ({
         if (!pdef) return l;
         const v = Number(value);
         const clamped = Number.isFinite(v) ? Math.min(pdef.max, Math.max(pdef.min, v)) : pdef.def;
+        if (fx.params?.[key] !== clamped) swapLedger.hand(layerId, fx.kind, getMusicalTime().bar);
         effects[index] = { ...fx, params: { ...fx.params, [key]: clamped } };
         return { ...l, effects };
       });

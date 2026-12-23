@@ -20,6 +20,7 @@ import { kinemePhase as hashPhase, createKinemeClock } from '../data/kinemes.js'
 import { cultureBreathFactor } from './dishLifeCouple.mjs'; // #1923 Phase 2 slice B — the FIELD culture's breath-depth factor, read through the coupling seam
 import { createNoise } from './noise.js'; // #1198 — ORGANIC rhythm samples this Perlin field
 import { ACCENT_OFFSET } from './kernel/color/index.js';
+import { composeChannels } from './motionCore/index.js'; // #2823, #2824 — every CPU mover folds through the one stacking rule
 import { registerCostTier, getCostTier } from './kernel/costRegistry.mjs'; // #1574 — the travel pass declares its cost like every module
 import { travelBudgetForDevice } from '../data/quality.js'; // #1574 Q2 — the device-class traveler budgets live with the other device budgets
 
@@ -201,18 +202,9 @@ export function applyRhythm(soa, ctx, still = null) {
     base.x[k] = soa.x[k];
     base.y[k] = soa.y[k];
   }
-  for (let k = 0; k < n; k++) {
-    if (still && still[k]) continue;
-    // #1202 — scale AND scaleY: rhythm dScale is uniform scale modulation;
-    // touching only soa.scale would shear linked marks (scaleY is bit-equal
-    // to scale when X/Y are linked).
-    const sMul = 1 + r.dScale[k];
-    soa.scale[k] *= sMul;
-    soa.scaleY[k] *= sMul;
-    soa.rotation[k] += r.dRot[k];
-    soa.x[k] += r.dx[k];
-    soa.y[k] += r.dy[k];
-  }
+  // #1202 — scale AND scaleY: rhythm dScale is uniform scale modulation; touching only soa.scale would shear linked
+  // marks (scaleY is bit-equal to scale when X/Y are linked).
+  composeChannels(soa, { dx: r.dx, dy: r.dy, dRot: r.dRot, dScaleX: r.dScale, dScaleY: r.dScale }, n, still);
   return () => {
     for (let k = 0; k < n; k++) {
       soa.x[k] = base.x[k];
@@ -783,12 +775,7 @@ export function applyKinemeDrivers(soa, ctx, still = null) {
     base.x[k] = soa.x[k];
     base.y[k] = soa.y[k];
   }
-  for (let k = 0; k < n; k++) {
-    if (still && still[k]) continue; // #1128: pinned still by the artist: this mark stays where it was placed
-    soa.scale[k] *= 1 + d.dScale[k];
-    soa.x[k] += d.dx[k];
-    soa.y[k] += d.dy[k];
-  }
+  composeChannels(soa, { dx: d.dx, dy: d.dy, dScaleX: d.dScale }, n, still); // #1128: `still` marks stay where they were placed
 
   // #1151 — palette-breath: shift the palette sampling slot, wrapped modulo
   // palette length. Amount 0 / no palette / shed tier ≥ 3 never reach here
@@ -1127,11 +1114,26 @@ function stepTravelMark(s, hx, hy, env) {
   s.oy += s.vy * TRAVEL_STEP_SEC;
 }
 
+/**
+ * Where FLOW has carried one mark after `steps` locked steps from home (#2824): the same step the stage runs, from rest. Pure.
+ * opts: { seed, canvasW, canvasH, leash, flow }. The stage keeps the state instead of re-walking it; this is the reference.
+ */
+export function flowOffsetAt(home, steps, { seed = 0, canvasW, canvasH, leash, flow }) {
+  const s = { ox: 0, oy: 0, vx: 0, vy: 0 };
+  const cruise = TRAVEL_SPEED * Math.min(canvasW, canvasH) * flow;
+  const env = { shed: false, noise: noiseFor(seed | 0), W: canvasW, H: canvasH, leash, cruise, simSec: 0 };
+  for (let i = 0; i < steps; i++) {
+    env.simSec = i * TRAVEL_STEP_SEC;
+    stepTravelMark(s, home.x, home.y, env);
+  }
+  return { x: s.ox, y: s.oy };
+}
+
 const TRAVEL_BASE_XY = new WeakMap();
 
-// #1575 — the PATH present's offset scratch: grown to the largest
+// #1575 — the present's offset scratch (PATH, and FLOW since #2824): grown to the largest
 // placement set seen and reused (the airFade scratch discipline in
-// buildPlacements). Fully rewritten for k < n on every path present
+// buildPlacements). Fully rewritten for k < n on every present
 // before anything reads it, and applyTransport never re-enters itself.
 let _pathOffX = new Float64Array(0);
 let _pathOffY = new Float64Array(0);
@@ -1345,6 +1347,7 @@ export function travelStretchAmount(speedPxSec) {
  *   speed, radius,   // #1575: PATH rate multiplier / px amplitude (recipe data)
  *   deform,          // #1575: optional stretch scratch { amt, ax, ay } sized to n
  *   store,           // createTravelStore() — caller-owned, required
+ *   delta,           // #2824: optional object, handed PATH's offsets ({ dx, dy }; a pinned mark's entry is not set; good until the next call)
  *   sceneId,         // the scene identity half of the state key
  *   frameMs,         // spine-A frame time to accumulate (0 on a held frame)
  *   shed,            // governor travel shed: settle home, no drive
@@ -1536,10 +1539,8 @@ export function applyTransport(soa, ctx, still = null) {
       base.x[k] = soa.x[k];
       base.y[k] = soa.y[k];
     }
-    for (let k = 0; k < n; k++) {
-      soa.x[k] += offX[k];
-      soa.y[k] += offY[k];
-    }
+    const delta = Object.assign(tr.delta || {}, { dx: offX, dy: offY });
+    composeChannels(soa, delta, n, still); // #2824: the one stacking rule
     return () => {
       for (let k = 0; k < n; k++) {
         soa.x[k] = base.x[k];
@@ -1551,13 +1552,17 @@ export function applyTransport(soa, ctx, still = null) {
   // Present: home + offset. Nothing displaced → no undo, channels untouched.
   // Non-travelers hold no state (pruned above), so they present at home.
   let any = false;
+  const offX = pathOffScratch(n),
+    offY = pathOffScratchY(n);
   for (let k = 0; k < n; k++) {
+    offX[k] = 0;
+    offY[k] = 0;
     if (still && still[k]) continue;
     const s = sc.states.get(soa.index ? soa.index[k] : k);
-    if (s && (s.ox !== 0 || s.oy !== 0)) {
-      any = true;
-      break;
-    }
+    if (!s) continue;
+    offX[k] = s.ox;
+    offY[k] = s.oy;
+    if (s.ox !== 0 || s.oy !== 0) any = true;
   }
   if (!any) return null;
   let base = TRAVEL_BASE_XY.get(soa);
@@ -1569,13 +1574,12 @@ export function applyTransport(soa, ctx, still = null) {
     base.x[k] = soa.x[k];
     base.y[k] = soa.y[k];
   }
-  for (let k = 0; k < n; k++) {
-    if (still && still[k]) continue;
-    const s = sc.states.get(soa.index ? soa.index[k] : k);
-    if (!s) continue;
-    soa.x[k] += s.ox;
-    soa.y[k] += s.oy;
-    if (deform && !tr.shed) {
+  composeChannels(soa, { dx: offX, dy: offY }, n, still); // #2824: the one stacking rule
+  if (deform && !tr.shed) {
+    for (let k = 0; k < n; k++) {
+      if (still && still[k]) continue;
+      const s = sc.states.get(soa.index ? soa.index[k] : k);
+      if (!s) continue;
       const sp = Math.hypot(s.vx, s.vy);
       const amt = travelStretchAmount(sp);
       if (amt > 0 && sp > 1e-9) {

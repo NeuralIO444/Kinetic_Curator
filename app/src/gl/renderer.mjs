@@ -1435,6 +1435,20 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     drawFullscreen(rotcopyProg);
   }
 
+  /** Mix srcTex into dstTarget: `amount` 0 leaves the target, 1 is the source (both premultiplied). */
+  function mixInto(srcTex, dstTarget, amount) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dstTarget.fb);
+    gl.viewport(0, 0, dstTarget.w, dstTarget.h);
+    gl.enable(gl.BLEND);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.blendColor(0, 0, 0, amount);
+    gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+    gl.useProgram(copyProg);
+    gl.uniform1i(U(copyProg, 'u_src'), bindTex(0, srcTex));
+    drawFullscreen(copyProg);
+    gl.disable(gl.BLEND);
+  }
+
   /**
    * Composite srcTex over dstTex (ping-pong): reads dstRead, writes dstWrite.
    * blend: blend id from blendIdFor(); opacity: group opacity; clip: [x0,y0,x1,y1] or null.
@@ -2776,20 +2790,28 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
         });
         base = blendT;
       }
-      composite(
-        compProg,
-        compU,
-        srcTex,
-        base,
-        dWrite,
-        blendIdFor(layer.blend),
-        layer.opacity,
-        null,
-        mask,
-        hueRotate,
-        layer.wetSoak === true, // #1814: WET interaction mode — the composite soaks where the field is wet
-        layer.type === 'pattern', // #2794: pattern bytes decode on read under FILM
-      );
+      const land = (target, blend) =>
+        composite(
+          compProg,
+          compU,
+          srcTex,
+          base,
+          target,
+          blendIdFor(blend),
+          layer.opacity,
+          null,
+          mask,
+          hueRotate,
+          layer.wetSoak === true, // #1814: WET interaction mode — the composite soaks where the field is wet
+          layer.type === 'pattern', // #2794: pattern bytes decode on read under FILM
+        );
+      land(dWrite, layer.blend);
+      // a blend mode that is melting into this one: the same marks laid down the old way, for what is left of it.
+      // scratchT is free once the layer's marks are drawn.
+      if (layer.blendFrom) {
+        land(scratchT, layer.blendFrom.mode);
+        mixInto(scratchT.tex, dWrite, 1 - layer.blendFrom.mix);
+      }
     };
 
     let pending = []; // content layers accumulated below the next FX layer (SVG pushAcc fold)
@@ -2840,7 +2862,8 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, wRead.fb);
         gl.viewport(0, 0, w, h);
         gl.disable(gl.BLEND);
-        if (layer.type === 'math' && layer.soloGrade) {
+        const solo = layer.type === 'math' && layer.soloGrade ? (layer.soloMix ?? 1) : 0;
+        if (solo >= 1) {
           // #1010 — MATH solo: the grade's contribution only, over neutral
           // mid-grey. Opaque grey in premultiplied space. #2794: under
           // FILM the seed is the linear value of that same authored grey.
@@ -2860,6 +2883,15 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
           gl.useProgram(copyProg);
           gl.uniform1i(U(copyProg, 'u_src'), bindTex(0, mRead.tex));
           drawFullscreen(copyProg);
+        }
+        if (solo > 0 && solo < 1) {
+          // the solo's grey comes up over the picture, or goes (gl/layerEase.mjs)
+          const grey = filmOn ? srgb2lin3([0.5, 0.5, 0.5])[0] : 0.5;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, wWrite.fb);
+          gl.viewport(0, 0, w, h);
+          gl.clearColor(grey, grey, grey, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          mixInto(wWrite.tex, wRead, solo);
         }
         for (const pl of pending) {
           compositeLayerTo(pl, byLayer.get(pl.id) || [], wRead, wWrite);
@@ -3071,6 +3103,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     bindTex,
     drawFullscreen,
     composite,
+    mixInto,
     drawInstances,
     instanceData,
     renderLayerInstances,
@@ -3539,16 +3572,54 @@ export function createLiveRenderer(canvas) {
     return b.renderFrameInto({ ...payload, width: TW, height: TH }, T, { atlasTex }, { transparent });
   }
 
+  // The picture that stays on the glass while FILM changes over (gl/switchEase.mjs): kept in display bytes, because the
+  // two ways of working have no space in common before that.
+  let heldT = null;
+  let heldAmount = 0;
+  /** Keep the picture last presented. Call it before the next frame is drawn: that frame reuses its target. */
+  function holdPresented() {
+    if (!presented?.tex) return;
+    if (heldT && (heldT.w !== canvas.width || heldT.h !== canvas.height)) dropHeld();
+    if (heldT && heldAmount > 0) {
+      // changed back before the last one was gone: what is on the glass is the two together, so that is what is kept
+      const now = b.makeTarget(gl, canvas.width, canvas.height, false);
+      resolveOnto(presented, now.fb);
+      b.mixInto(now.tex, heldT, 1 - Math.min(1, heldAmount));
+      gl.deleteTexture(now.tex);
+      gl.deleteFramebuffer(now.fb);
+      return;
+    }
+    heldT ??= b.makeTarget(gl, canvas.width, canvas.height, false);
+    resolveOnto(presented, heldT.fb);
+  }
+  function dropHeld() {
+    if (!heldT) return;
+    gl.deleteTexture(heldT.tex);
+    gl.deleteFramebuffer(heldT.fb);
+    heldT = null;
+  }
+  /** How much of the held picture lies over the next frames, 0..1. At 0 it is let go. */
+  function setHeld(amount) {
+    heldAmount = amount;
+    if (!(amount > 0)) dropHeld();
+  }
+
   /** Present a composited target to the visible canvas (Y-flip resolve). */
   function present(target) {
     // #607 — remember what was presented so the stage mirror can read back
     // the live frame without re-rendering the scene.
     presented = target;
     presentedCount += 1;
+    resolveOnto(target, null);
+    if (heldT && heldAmount > 0)
+      b.mixInto(heldT.tex, { fb: null, w: canvas.width, h: canvas.height }, Math.min(1, heldAmount));
+  }
+
+  function resolveOnto(target, fb) {
     const ro = b.getResolveOptions();
     const shown = b.filmDisplay(target.tex, target.w ?? TW, target.h ?? TH, ro);
     const prog = shown ? b.resolveLean : b.progs.resolve;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.disable(gl.BLEND);
     gl.useProgram(prog);
@@ -3557,6 +3628,7 @@ export function createLiveRenderer(canvas) {
     // #741: targets are NEAREST; a sub-pixel weave needs bilinear, so filter LINEAR for
     // this one draw (RGBA16F linear is core WebGL2) and restore NEAREST straight after.
     if (ro.weave) {
+      gl.activeTexture(gl.TEXTURE0); // the frame's unit: the mask was bound last, on unit 1
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     }
@@ -3959,6 +4031,7 @@ export function createLiveRenderer(canvas) {
     dropAccum();
     dropScanography();
     dropMixTargets();
+    dropHeld();
     if (wetLookMaskTex) gl.deleteTexture(wetLookMaskTex);
     if (wetLookStillTex) gl.deleteTexture(wetLookStillTex);
     if (atlasTex) gl.deleteTexture(atlasTex);
@@ -3972,6 +4045,8 @@ export function createLiveRenderer(canvas) {
     setAtlas,
     setResolveOptions: (o) => b.setResolveOptions(o),
     setWetLook,
+    holdPresented,
+    setHeld,
     hasAtlas: () => !!atlasTex,
     renderFrame,
     renderAccumInputFrame,

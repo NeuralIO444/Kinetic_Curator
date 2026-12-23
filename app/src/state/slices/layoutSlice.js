@@ -89,6 +89,8 @@ import { kitsById } from '../../data/kits.js';
 import { seasonDealLean } from '../../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750): the content lean
 import { rollTile } from '../tileRoll.mjs'; // #2927: a double-click on a layout tile
 import { lookPass, voicePass, curatorPass, ACCUM_KEYS } from '../kineticSweep.mjs'; // #1772: look → voice → curator
+import { swapPass, swapLedger, crossInOneBeat } from '../effectSwap.mjs'; // #2707: a tap may swap an effect
+import { getMusicalTime } from '../../composition/clockLive.js';
 import { shownHeat } from '../../panels/layout/kineticHeat.mjs'; // #2452: the run's standing heat, published by the KINETIC button (the davisSlice keep-bands read the same holder)
 import { scopeDecks, sanitizeScope, CURATED_SETS, SCOPE_CYCLE } from '../kineticScope.mjs'; // #1772: the START pill is the ceiling
 import { dealLanding, chapterScopeDeck, effectiveChapterScope } from '../chapterWalk.mjs'; // #1855: the landing
@@ -2722,7 +2724,29 @@ export const createLayoutSlice = (set) => ({
     set((state) => {
       const curator = getActiveCurator();
       const r = curatorPass(state, curator, dieRng, pickCurated, { heat: shownHeat() });
-      const kineticNudge = { curator: curator?.name ?? null, index: r.index, moves: r.moves };
+      // #2707 — then the stack, with that layout: one effect may give way to one this taste scores clearly higher.
+      const { bar, bpm } = getMusicalTime();
+      const mine = swapLedger.read(bar);
+      const swapped = mine.open
+        ? swapPass({
+            layers: state.layers,
+            layoutParams: r.layoutParams ?? state.layoutParams,
+            scene: liveScene(state),
+            curator,
+            isTheirs: mine.isTheirs,
+            isRefused: mine.isRefused,
+          })
+        : null;
+      if (swapped) {
+        swapLedger.swapped(swapped.swap, bar);
+        crossInOneBeat(swapped.layers, bpm);
+      }
+      const kineticNudge = {
+        curator: curator?.name ?? null,
+        index: r.index,
+        moves: r.moves,
+        ...(swapped ? { swap: swapped.swap } : {}),
+      };
       // #1856 — a warm tap lands on the table and is absorbed (roundTable.absorbWarmTap): the settled
       // round is the board this pass plays on, and the record provably does not move.
       const kineticRound = state.kineticRound ? absorbWarmTap(state.kineticRound) : state.kineticRound;
@@ -2734,7 +2758,7 @@ export const createLayoutSlice = (set) => ({
       // A birth is a real change to the stage, so a press that would otherwise be a true pass
       // takes the full commit below when one lands.
       const birth = landBirth(state, state.enabledAssets);
-      if (!r.layoutParams && !poemMoved && !birth.stageBirths)
+      if (!r.layoutParams && !poemMoved && !birth.stageBirths && !swapped)
         return {
           kineticNudge,
           kineticRound,
@@ -2744,7 +2768,8 @@ export const createLayoutSlice = (set) => ({
           kineticBirthPress: birth.kineticBirthPress,
         };
       return {
-        ...pushToUndo(state, true),
+        ...(swapped ? pushToUndo(state, true, UNDO_KIND_LAYERS) : pushToUndo(state, true)),
+        ...(swapped ? { layers: swapped.layers } : {}),
         layoutParams: poem.layoutParams,
         poemDeal: poem.poemDeal,
         fieldGateRefusal: poem.fieldGateRefusal,
@@ -2791,6 +2816,9 @@ export const createLayoutSlice = (set) => ({
           : previous.kind === UNDO_KIND_LAYERS
             ? { ...editRestoreFields(previous), ...layersRestoreFields(previous) }
             : editRestoreFields(previous);
+      // #2707 — undoing a swap is the artist's word on it, unless the dead-frame guard did the undoing
+      if (restore.layers)
+        swapLedger.undid(state.layers, restore.layers, getMusicalTime().bar, loisActivity.isMachine());
       return {
         ...restore,
         historyUndoStack: state.historyUndoStack.slice(0, -1),

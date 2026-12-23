@@ -1362,6 +1362,15 @@ export function makeXgbScorer(taste, { experimental = false } = {}) {
   };
 }
 
+/** Does this head tell effects apart at all? A file trained on a pool without them does not. */
+function weighsEffects(head) {
+  if (head.kind !== XGB_HEAD_KIND)
+    return Object.entries(head.num || {}).some(([k, w]) => k.startsWith('fx_') && w !== 0);
+  const reads = (node) =>
+    !('leaf' in node) && (head.features[node.f].startsWith('num.fx_') || reads(node.y) || reads(node.n));
+  return head.trees.some(reads);
+}
+
 /** The `mlx` curator engine, or null when there's no usable taste (→ persona / null fallback). */
 export function makeMlxCurator(taste, { experimental = false } = {}) {
   if (!taste || !taste.head || !headUsable(taste.head, experimental)) return null;
@@ -1370,6 +1379,12 @@ export function makeMlxCurator(taste, { experimental = false } = {}) {
     name: 'mlx',
     experimental: !(head.fidelity >= HEAD_MIN_FIDELITY), // steering below the bar: every readout must say so
     status: () => 'active',
+    // #2707 — CURATE's effect swap (state/effectSwap.mjs) compares two stacks by the odds of a keep.
+    weighsEffects: weighsEffects(head),
+    score(layoutParams, scene) {
+      const s = scoreLayout(head, layoutParams, scene);
+      return head.kind === XGB_HEAD_KIND ? Math.log(s / (1 - s)) : s; // a tree head answers with a probability
+    },
     // #2707/#2709 — `scene` is the standing scene (stack and pool): the same content rides every candidate of a press.
     // A bare `layers` stack still reads (#2707's call shape).
     pick(candidates, _draw, { scene, layers } = {}) {

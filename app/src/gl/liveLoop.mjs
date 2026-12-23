@@ -34,6 +34,7 @@ import { getCastSteps, setCastBase } from '../curator/castTasteLive.js'; // Cast
 import { REBUILD_SOURCE } from '../engine/rebuildSource.js'; // Rebuild B4 (#2633) — the rebuilt marks' piece tiles for the atlas
 import { beastDocFields } from '../engine/beastSettings.mjs';
 import { createLiveRenderer, accumFeedSelection } from './renderer.mjs';
+import { feelNow } from '../engine/feel.mjs'; // #2827
 import { gaitInputStamp } from '../engine/gaitAssign.js'; // #2329: the gaits the constructs wear, stamped on the input
 import { halfLifeToKeep } from '../components/taper.js'; // #274: fade stored as half-life frames
 import {
@@ -55,6 +56,7 @@ import {
 import { cultureBackgroundShift, cultureBackgroundHex } from '../engine/dishLifeCouple.mjs'; // #1923 Phase 2 slice D: the background fold's law (the seam)
 import { sanitizeWorld } from '../data/world.js'; // #2104: the standing Canon world, read through its door
 import { withResolveTap } from './resolveTap.mjs'; // #1353: the frame inputs are the performance
+import { resolveNextAside } from './resolveTap.mjs'; // an export mid-fade is not a frame of the stage
 import { lastResolvedInput } from './resolveTap.mjs'; // #1949: the frame's effective input (a take's own, while one plays)
 import { takeFrame } from './resolveTap.mjs'; // #2795: the played take frame (the bag's frame, while a take plays)
 import { isRecordingPerformance, performanceFrames } from './performanceCapture.mjs'; // #2795: the recording seat's counters
@@ -98,6 +100,8 @@ import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
 import { createLayerEase } from './layerEase.mjs';
+import { crossSeconds } from '../state/effectSwap.mjs';
+import { createSwitchEase } from './switchEase.mjs';
 import { createGlowWeight, comeOn } from './glowWeight.mjs';
 import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
 import { motionBeatsOf } from '../engine/clockLaw.mjs';
@@ -277,6 +281,7 @@ export function createLiveLoop(
   const smoothedLayoutParams = {};
   const dialWeight = createDialWeight();
   const layerEase = createLayerEase();
+  const switchEase = createSwitchEase(); // the light, and FILM
   const glowWeight = createGlowWeight();
   /** The audio envelopes and the breath, back to rest: a new GPU session, or a test still (#2976). */
   function restBreath() {
@@ -744,7 +749,7 @@ export function createLiveLoop(
    *
    * Spine A (#387): dtSec and loopTimeMs drive the particle physics clock.
    */
-  function buildFrame(dtSec = 1 / 60, loopTimeMs = 0) {
+  function buildFrame(dtSec = 1 / 60, loopTimeMs = 0, { chosen = false } = {}) {
     const s = getState();
     // #2037 — the births' pre-made hand tracks the standing parent population: noted here, where
     // the frame's state is read; the derivation itself is fingerprint-gated, so a steady stage
@@ -760,13 +765,24 @@ export function createLiveLoop(
     const layoutParams = { ...rawParams };
     // Layers and effects come on and leave smoothly (gl/layerEase.mjs). As they are: a played take (it holds the drawn
     // ones), a test still, smoothing off, and a paused stage once its list has changed.
-    const drawnLayers = layerEase.view(
-      s.layers,
-      s.markLaw !== undefined ||
-        !!stillRun ||
-        s.motionSmoothing === false ||
-        (s.running === false && !layerEase.knows(s.layers)),
-    );
+    const asIs = s.markLaw !== undefined || !!stillRun || s.motionSmoothing === false;
+    // An export is what was chosen, not a moment half way to it, and leaves the stage's own fades alone (`chosen`).
+    // While a fade is under way that frame is not the stage's, so it is resolved aside (resolveTap.mjs).
+    const aside = chosen && takeFrame() === null && !layerEase.atRest(s.layers);
+    const drawnLayers = chosen
+      ? s.layers
+      : layerEase.view(
+          s.layers,
+          asIs || (s.running === false && !layerEase.knows(s.layers)),
+          s.soloStash?.id ?? null,
+          crossSeconds(s.layers), // a CURATE swap crosses in one beat
+        );
+    // The scene's own switches do the same (gl/switchEase.mjs). FILM has no half-way: the old picture melts into the new.
+    const drawnLight = chosen
+      ? s.light
+      : switchEase.light(s.light, asIs || (s.running === false && !switchEase.knows(s.light)));
+    if (!chosen && switchEase.filmTurned(s.film === true, asIs || s.running === false)) live.holdPresented();
+    if (!chosen) live.setHeld(switchEase.held());
 
     // #417 — layer-focus swap: wipe the slider-spring cache BEFORE the
     // springs run so this frame seeds cold from the new layer's raw
@@ -828,6 +844,16 @@ export function createLiveLoop(
       for (const [k, val] of Object.entries(rawParams)) {
         smoothedLayoutParams[k] = val;
       }
+    }
+
+    // FEEL has no default either (#2827): absent is the style's own, 1, and the dial travels there and back like any other.
+    let feelDial = layoutParams.feel ?? 1;
+    if (typeof rawParams.feel !== 'number') {
+      const cur = s.motionSmoothing !== false ? (smoothedLayoutParams.feel ?? 1) : 1;
+      const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
+      const next = 1 + (cur - 1) * Math.exp(-14 * pace * dtSec);
+      feelDial = Math.abs(next - 1) < 0.005 ? 1 : next;
+      smoothedLayoutParams.feel = feelDial;
     }
 
     // CLEAR has no default: a document without it is at 0, and gets there with the same weight.
@@ -1302,6 +1328,7 @@ export function createLiveLoop(
       nowMs: loopTimeMs,
       takeStarts: isRecordingPerformance() && performanceFrames() === 0, // #2959: a take casts its dish fresh
     });
+    if (aside) resolveNextAside();
     let resolved = resolver.resolveLayers({
       sleight: 1, // #2868: the play timeline may re-time this take's glides (an older take lacks it and plays as recorded)
       frameClock: clockRec, // Beat clock BC1 (#2813): the record rides the input (the bus reads it; law v0: nothing else)
@@ -1476,7 +1503,11 @@ export function createLiveLoop(
       // #2329 (gait M3) — the moving gaits the constructs wear, with the tempo: stamped only while pieces may deal and
       // some gait moves, so a frame without it carries the older input shape. A take replays the stamp; nothing re-picks.
       ...(s.constructLead === true && !s.constructCollapse && gaitStampOf(s.gaitAssignments, s.beatBpm)
-        ? { gaits: gaitStampOf(s.gaitAssignments, s.beatBpm) }
+        ? {
+            gaits: gaitStampOf(s.gaitAssignments, s.beatBpm),
+            // #2827: the FEEL dial, halved while LOIS's cut stands; a dial the artist locked is theirs, cut or not
+            gaitFeel: feelNow(feelDial, s.lockedParams?.feel ? 0 : stageClear),
+          }
         : {}),
       assetAttach: s.assetAttach, // #1355: the artist's attach points (where the wings join)
       scaleMul,
@@ -1660,7 +1691,7 @@ export function createLiveLoop(
         quality: s.quality,
         perfTier1: !!s.perfTier1,
         layers: drawnLayers,
-        light: s.light,
+        light: drawnLight,
         film: s.film === true, // #2794 — the render law rides the contract doc
         dither: s.dither === 'stbn' ? 'stbn' : 'bayer', // #2795 — the dither rides the contract doc
         drawLaw: s.drawLaw, // WEAVE DO3 (#2897): a replayed take's draw law, laid over the view; live: absent = the live law
@@ -2485,6 +2516,7 @@ export function createLiveLoop(
       // clock backwards a second step. (The inner block keeps its #823
       // shape verbatim; clock.freeze pins it.)
       if (!paused) layerEase.advance(dtSec);
+      if (!paused) switchEase.advance(dtSec);
       if (!paused) {
         if (frozenOf(getState())) {
           loopTimeMs -= advMs;
@@ -2891,7 +2923,7 @@ export function createLiveLoop(
     // exactly equals its own lastMs (dSec = max(0, nowMs - lastMs) * 0.001
     // -- proven in #442's own regression test). No snapshot/rollback
     // needed: nothing here has anything left to roll back.
-    const frame = buildFrame(0, loopTimeMs);
+    const frame = buildFrame(0, loopTimeMs, { chosen: true });
     if (!frame) throw new Error('[gl-live] textures baking — wait a moment and retry');
     const { payload, transparent, accumOn, accumParams, bgCss } = frame;
 

@@ -5,7 +5,13 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createLiveResolver } from './liveResolve.mjs';
-import { setResolveTap, tapResolveInput, withResolveTap, requestResolverReset } from './resolveTap.mjs';
+import {
+  setResolveTap,
+  tapResolveInput,
+  withResolveTap,
+  requestResolverReset,
+  resolveNextAside,
+} from './resolveTap.mjs';
 import { createInputLog, replayInputs } from '../engine/kernel/replay/inputLog.js';
 import { DEFAULT_LAYOUT_PARAMS } from '../data/layout-modes.js';
 import { defaultPattern } from '../state/patternTrack.js';
@@ -295,6 +301,30 @@ console.log(`resolveTap: ${proven} scenes x ${FRAMES} frames replay from text to
   );
   assert.ok(stable < worst, 'stable identities cost less than rebuilding every object');
   assert.ok(worst < 2000, 'even the worst case is deltas, not a full copy of the input every frame');
+}
+
+// 4. an export taken mid-fade is resolved aside: nobody hears of it, and the live run goes on as if it never happened
+{
+  const [name, frame] = Object.entries(SCENES)[0];
+  const run = (peek) => {
+    const tapped = withResolveTap(() => createLiveResolver());
+    const heard = [];
+    setResolveTap((input) => heard.push(input));
+    const hashes = [];
+    for (let i = 0; i < 30; i++) {
+      const input = frame(i);
+      hashes.push(frameHash(tapped.resolveLayers(input)));
+      if (peek && i % 7 === 3) {
+        resolveNextAside();
+        assert.ok(tapped.resolveLayers({ ...input, dtSec: 0 }), 'a peek answers');
+      }
+    }
+    setResolveTap(null);
+    tapped.dispose();
+    assert.equal(heard.length, 30, `${name}: only the stage's own frames are heard`);
+    return hashes;
+  };
+  assert.deepEqual(run(true), run(false), `${name}: a peek leaves the stage as it was`);
 }
 
 console.log('resolveTap.selfcheck: ok (#1353 step 2)');

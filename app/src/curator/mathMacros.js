@@ -70,6 +70,7 @@ const LABELS = {
   squash: 'SQUASH',
   crooked: 'CROOKED',
   clearing: 'CLEAR',
+  feel: 'FEEL',
   kinemeRate: 'KINEME RATE',
   kinemeBreath: 'KINEME BREATH',
   kinemeDrift: 'KINEME DRIFT',

@@ -115,7 +115,15 @@ export function constructPieceItems(
         x = it.x + lx * co - ly * si;
         y = it.y + lx * si + ly * co;
       }
-      const next = { ...it, assetId: m.assetId, x, y, rotation: m.rotation, scale: m.scale, scaleY: m.scale * sy };
+      const next = {
+        ...it,
+        assetId: m.assetId,
+        x,
+        y,
+        rotation: m.rotation,
+        scale: m.scale,
+        scaleY: (m.scaleY ?? m.scale) * sy,
+      };
       // #2330 — a piece out in a break-up reads a little quieter than its whole (dealt > pieces); at rest no factor rides
       if (
         typeof m.alphaMul === 'number' &&

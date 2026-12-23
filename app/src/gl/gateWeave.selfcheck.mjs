@@ -2,6 +2,7 @@
 // #741: the weave is a whisper (bounded), deterministic (a pure function of
 // time + frame), alive (not constant), and centred (no net drift).
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { gateWeaveOffset, WEAVE_MAX_PX } from './gateWeave.mjs';
 
 assert.ok(WEAVE_MAX_PX <= 0.75, 'subtle at max: under three-quarters of a pixel');
@@ -34,4 +35,12 @@ for (const bad of [NaN, Infinity, -Infinity, undefined]) {
   const [dx, dy] = gateWeaveOffset(bad, bad);
   assert.ok(Number.isFinite(dx) && Number.isFinite(dy), `hostile ${bad} stays finite`);
 }
+// The frame itself must be read between its pixels, or a weave under half a pixel shows nothing and then jumps a whole one.
+// The noise mask is bound after the frame, so the frame's unit has to be picked again before its filter is set.
+const present = readFileSync(new URL('./renderer.mjs', import.meta.url), 'utf8').split('function resolveOnto(')[1];
+assert.match(
+  present,
+  /bindTex\(1, b\.stbnTex\)[\s\S]*?if \(ro\.weave\) \{\s*gl\.activeTexture\(gl\.TEXTURE0\);[^\n]*\n\s*gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_MIN_FILTER, gl\.LINEAR\)/,
+  'the weave softens the frame, not the mask',
+);
 console.log('gateWeave.selfcheck: OK');

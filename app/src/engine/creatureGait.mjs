@@ -32,6 +32,7 @@
 // Hard gate: no worn map, a tile nobody picked, or a frozen frame → the very same instances (the contract and its hash
 // unchanged). Pure apart from the fold readout gaitContractFields reads. No clock, no random.
 import { poseConstruct } from './gaitStage.js';
+import { composePose } from './motionCore/index.js';
 import { gaitBeatTime, GAIT_DEFAULT_BPM } from './gait.js';
 import { gaitBeatOf } from './clockLaw.mjs'; // Beat clock BC2a (#2814)
 import { gaitBlendStepFor } from './gaitBlend.js';
@@ -224,11 +225,12 @@ export function wearCreatureGait(nodes, tile, wear, seed = 0) {
     const it = nodes[i].inst;
     const s = m.scale;
     if (m.x === it.x && m.y === it.y && s === 1) return;
+    const worn = composePose({ sx: it.scaleX, sy: it.scaleY }, { sx: s, sy: s }); // #2825: the gait over the creature's own pose
     out[i] = {
       ...it,
       x: r3(m.x),
       y: r3(m.y),
-      ...(s !== 1 ? { scaleX: r3(it.scaleX * s), scaleY: r3(it.scaleY * s) } : {}),
+      ...(s !== 1 ? { scaleX: r3(worn.sx), scaleY: r3(worn.sy) } : {}),
     };
   });
   return out;

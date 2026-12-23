@@ -82,6 +82,15 @@ export function lightColor(slot, palette) {
   return [1, 1, 1];
 }
 
+/** One colour melting into the next (gl/switchEase.mjs): `was` = { from: [[slot, share], ...], mix }, the shares adding to 1. */
+function meltedColor(slot, was, palette) {
+  const to = lightColor(slot, palette);
+  if (!Array.isArray(was?.from) || !(was.mix >= 0 && was.mix < 1)) return to;
+  const from = [0, 0, 0];
+  for (const [s, share] of was.from) lightColor(s, palette).forEach((c, i) => (from[i] += c * share));
+  return to.map((c, i) => from[i] + (c - from[i]) * was.mix);
+}
+
 /**
  * The scene contract's form: numbers + a resolved colour, or null when off.
  * The contract omits its `light` key when this is null (hash stability).
@@ -98,6 +107,7 @@ export function contractLight(raw, palette) {
     bevel: l.bevel,
     spec: l.spec,
     pool: l.pool,
-    color: lightColor(l.slot, palette),
+    color: meltedColor(l.slot, raw.slotFrom, palette),
+    ...(raw.rise < 1 ? { rise: clamp(raw.rise, [0, 1], 1) } : {}), // coming on or going out: the shadow's throw grows with it
   };
 }

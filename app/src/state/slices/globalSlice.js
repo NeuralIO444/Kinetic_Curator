@@ -1,3 +1,4 @@
+import { swapLedger } from '../effectSwap.mjs';
 import { ASSETS, ASSETS_CONSTRUCTS } from '../../data/assets/index.js';
 import { applyGaitAssign, restGaitIdFor } from '../../engine/gaitAssign.js'; // #2329: who wears which gait
 import { creatureGaitStyleOf } from '../../engine/creatureGait.mjs'; // #2475: creature and beast wearers' styles
@@ -1798,6 +1799,7 @@ export const createGlobalSlice = (set, get) => ({
     // its books, and knows the table change arriving with this set is the document's — a load is hooked as an
     // action, never inferred from a diff of the table.
     emit(Events.PROJECT_LOADED);
+    swapLedger.reset(); // #2707 — whose effect it was belonged to the scene that left
     restartSeason(); // teamLab TL7.2 (#2750) — the dial is saved, the place in the set is not
     set((state) => {
       // #2322 — a document load is the rig half + the scene half + the resets. The scene half lives in
