@@ -20,7 +20,7 @@ With no taste file, or one that gives effects no weight, nothing here runs: a ta
 A take records the stack that was drawn, so a replay never scores again.
 
 ## Checks
-`src/state/effectSwap.selfcheck.mjs` (17): the pass, the two clocks, the tap in the real store, the one-beat fade.
+`src/state/effectSwap.selfcheck.mjs` (18): the pass, the two clocks, the tap in the real store, the one-beat fade.
 
 ## Choices for Matt
 - How much better counts as clearly better (0.25).

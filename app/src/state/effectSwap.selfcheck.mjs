@@ -210,6 +210,23 @@ ok('the dead-frame guard undoing a swap is not the artist: the pass it deals aga
   assert.equal(S().kineticNudge.swap?.from, 'tear');
 });
 
+ok('two swaps undone one after the other are both taken back, and a redo then an undo says it again', () => {
+  importTaste(taste({ fx_bloom: 3, fx_halo: 2 }));
+  stage(['tear', 'grain']);
+  S().kineticCuratorPass();
+  bar(5);
+  S().kineticCuratorPass();
+  assert.deepEqual(kindsOf(S().layers).sort(), ['bloom', 'halo']);
+  S().undo();
+  S().redo();
+  S().undo();
+  S().undo();
+  assert.deepEqual(kindsOf(S().layers), ['tear', 'grain']);
+  bar(15);
+  S().kineticCuratorPass();
+  assert.deepEqual(kindsOf(S().layers), ['tear', 'grain']);
+});
+
 ok('an effect the artist takes off does not come straight back', () => {
   importTaste(taste({ fx_bloom: 3 }));
   stage(['bloom', 'tear']);
@@ -219,6 +236,12 @@ ok('an effect the artist takes off does not come straight back', () => {
   bar(SWAP_HANDS_OFF_BARS);
   S().kineticCuratorPass();
   assert.deepEqual(kindsOf(S().layers), ['bloom']);
+  importTaste(taste(LIKES));
+  stage(['tear']);
+  S().fxEffectRemove('fx1', 0);
+  S().undo();
+  S().kineticCuratorPass();
+  assert.deepEqual(kindsOf(S().layers), ['tear'], 'brought back by hand, it is theirs');
 });
 
 ok('fast taps swap once; the next may come 4 bars on', () => {

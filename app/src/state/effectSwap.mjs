@@ -71,7 +71,7 @@ export function swapPass({ layers, layoutParams, scene, curator, isTheirs = () =
 export function createSwapLedger() {
   let theirs = new Map(); // `layer kind` → bar
   let refused = new Map(); // kind → bar
-  let last = null; // { layerId, from, to, bar }
+  let swaps = []; // the swaps of the last 32 bars, oldest first: { layerId, from, to, bar }
   const key = (layerId, kind) => `${layerId} ${kind}`;
   const has = (layers, id, kind) => !!layers?.find((l) => l?.id === id)?.effects?.some((e) => e?.kind === kind);
   return {
@@ -89,15 +89,20 @@ export function createSwapLedger() {
      * guard did it, it is nobody's word: the swap is spent, so the pass it deals again leaves the effects alone.
      */
     undid(before, after, bar, byMachine = false) {
-      if (!last || last.undone || !has(before, last.layerId, last.to) || has(before, last.layerId, last.from)) return;
-      if (!has(after, last.layerId, last.from) || has(after, last.layerId, last.to)) return;
-      last.undone = true;
       if (byMachine) return;
-      theirs.set(key(last.layerId, last.from), bar);
-      refused.set(last.to, bar);
+      const came = (id, kind) => has(after, id, kind) && !has(before, id, kind);
+      const went = (id, kind) => has(before, id, kind) && !has(after, id, kind);
+      // one they took off and brought back is theirs again
+      for (const l of after)
+        for (const e of l?.effects || []) if (refused.has(e?.kind) && came(l.id, e.kind)) this.hand(l.id, e.kind, bar);
+      for (const { layerId, from, to } of swaps) {
+        if (!came(layerId, from) || !went(layerId, to)) continue;
+        theirs.set(key(layerId, from), bar);
+        refused.set(to, bar);
+      }
     },
     swapped(swap, bar) {
-      last = { ...swap, bar, undone: false };
+      swaps = [...swaps.filter((s) => bar - s.bar < SWAP_HANDS_OFF_BARS), { ...swap, bar }];
     },
     /** Read before a pass: may a swap land now, and which effects are off limits. */
     read(bar) {
@@ -106,7 +111,8 @@ export function createSwapLedger() {
           if (bar < at) words.set(k, bar);
           else if (bar - at >= SWAP_HANDS_OFF_BARS) words.delete(k);
         }
-      if (last && bar < last.bar) last.bar = bar;
+      swaps = swaps.map((s) => (bar < s.bar ? { ...s, bar } : s));
+      const last = swaps[swaps.length - 1];
       return {
         open: !last || bar - last.bar >= SWAP_EVERY_BARS,
         isTheirs: (layerId, kind) => theirs.has(key(layerId, kind)),
@@ -116,7 +122,7 @@ export function createSwapLedger() {
     reset() {
       theirs = new Map();
       refused = new Map();
-      last = null;
+      swaps = [];
     },
   };
 }
