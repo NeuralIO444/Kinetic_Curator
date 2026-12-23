@@ -320,7 +320,14 @@ const shelf = VOCAB.slice(0, 2).map((asset) => ({ style: STYLE, asset }));
   assert.equal((again.constructRecords || []).length, 0, 'a banked recipe banks nothing new under the fallback');
   assert.equal(again.constructs.length, 6, '... its tile still joins the roll');
   // (e) the store: a fresh session's CHAOS roll deals constructs (today 0)
-  useStore.setState({ shapeShelf: [], stageBirths: [], constructRecords: [], stageDealPress: 0 });
+  // the deal reads the Look standing as the press begins; the rolls above left a random one, which may have no style
+  useStore.setState({
+    shapeShelf: [],
+    stageBirths: [],
+    constructRecords: [],
+    stageDealPress: 0,
+    layoutParams: { ...S().layoutParams, composition: look.id },
+  });
   S().kineticRoll();
   const cn = Object.keys(S().enabledAssets).filter((id) => S().enabledAssets[id] && id.startsWith('user:cn-'));
   assert.equal(cn.length, 6, `a fresh session's roll enables 6 construct tiles (measured ${cn.length})`);
