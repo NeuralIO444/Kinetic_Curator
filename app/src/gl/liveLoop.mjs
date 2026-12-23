@@ -97,6 +97,7 @@ import { createBreakTrigger, shiftBreak } from '../engine/motionCore/breakTrigge
 import { WATER_SAMPLE_MS, gardenWakePools, gardenWaterStamp } from '../engine/gardenCouplings.mjs'; // #2986
 import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
+import { choreoGains, gaitsAt, shareOfSize } from '../engine/choreo/gains.mjs'; // and what it leaves of a hit and a gait
 import { choreoInput } from '../engine/choreo/score.mjs'; // CHOREO (#3060): the levels and moves asked for, recorded
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
@@ -1035,6 +1036,18 @@ export function createLiveLoop(
       coast,
     });
     const clockRec = loopedRecord(stageRec, looped); // a loop capture reads the stage's record round its loop
+    const windLoud =
+      stillRun || s.markLaw !== undefined
+        ? 0 // a played take carries its own (input.choreo.loud)
+        : windStep(ballisticsState, { audioOn, level: rawAudio.rms, dtMs: dtSec * 1000 });
+
+    // CHOREO (#3060): what was asked of it this frame, once, and how much of the beat and the breeze that leaves. A played
+    // take has its own.
+    const choreoNow = choreoInput(motionBeatsOf(stageRec), clockRec.loop?.anchor, windLoud);
+    const gains =
+      s.markLaw === undefined
+        ? choreoGains(choreoNow.choreo, motionBeatsOf(stageRec))
+        : choreoGains(s.choreo, s.motionBeats);
     // #1477 — the metro's own breath: an empty table is not inert. With no audio and no set, the BEAT's pulse (the
     // dialed BPM) breathes the stage a little, exactly while the artist has no routes. Routing the beat anywhere, or
     // real audio, replaces it. (The default routes never did this with audio off: the loop reads beatPulse only
@@ -1045,15 +1058,13 @@ export function createLiveLoop(
       (routes.breathAudio || 0) +
         metroBreath({ routes: s.audioRoutes, audioOn, metro: s.beatMetro, beatPulse: metroPulse }),
     );
+    routes.breathAudio *= gains.beat;
     const { alphaBoost } = routes;
     if (s.markLaw !== undefined) clearHitAndCoast(ballisticsState);
-    const scaleMul =
-      s.markLaw === undefined ? settleHit(ballisticsState, routes.scaleMul, dtSec * 1000) : routes.scaleMul;
-
-    const windLoud =
-      stillRun || s.markLaw !== undefined
-        ? 0 // a played take carries its own (input.choreo.loud)
-        : windStep(ballisticsState, { audioOn, level: rawAudio.rms, dtMs: dtSec * 1000 });
+    const scaleMul = shareOfSize(
+      s.markLaw === undefined ? settleHit(ballisticsState, routes.scaleMul, dtSec * 1000) : routes.scaleMul,
+      gains.beat,
+    );
 
     // LIFE is the breeze's dial (CHOREO #3060, garden law 13). The whole picture still sways in a take from before it, and
     // on a stage of nothing but swarms, which no wind reaches yet: never on top of the breeze.
@@ -1640,7 +1651,7 @@ export function createLiveLoop(
       mixSeconds,
       ...(s.colorMode === 'WASH' ? { stateWave: true } : {}), // teamLab TL5.3 (#2751, Matt's 1-line grant): state changes ride the wave
       ...seasonInput(s, loopTimeMs), // teamLab TL7.2 (#2750): the season's phase and leans; SET off adds no key
-      ...choreoInput(motionBeatsOf(stageRec), clockRec.loop?.anchor, windLoud), // CHOREO (#3060): {} unless a level or a move was asked for; a loop holds its first frame's levels
+      ...choreoNow, // CHOREO (#3060): {} unless a level or a move was asked for; a loop holds its first frame's levels
       ...gardenStillInput(motionBeatsOf(clockRec)), // GARDEN GD7 (#2843, G28): {} unless the room said "still"
       // teamLab TL8.2 (#2756): the stillness leans and the moving hand's line; LIFECYCLE off adds no key
       ...stillnessInput(s, loopTimeMs, {
@@ -1828,7 +1839,7 @@ export function createLiveLoop(
         dither: s.dither === 'stbn' ? 'stbn' : 'bayer', // #2795 — the dither rides the contract doc
         drawLaw: s.drawLaw, // WEAVE DO3 (#2897): a replayed take's draw law, laid over the view; live: absent = the live law
         world: worldNow, // #2104: the standing world (the contract omits the key when none stands)
-        squash: squashWithAudio(layoutParams.squash, routes.squash ?? 0),
+        squash: squashWithAudio(layoutParams.squash, (routes.squash ?? 0) * gains.beat),
         assetKineme: s.assetKineme,
         kinemeTime: kinemeNow,
         musical: clockRec.loop ? phraseViewOf(clockRec) : phraseClock.at(phraseViewOf(stageRec)), // #2118: read by the contract only when a phrase is assigned; BC2b (#2814): v1 counts motionBeats
@@ -1895,6 +1906,8 @@ export function createLiveLoop(
     }
 
     contract.markLaw = s.markLaw ?? LIVE_MARK_LAW; // a played take names its own
+    // CHOREO (#3060): the gaits are drawn by the graphics card, and give way there as the breeze does here
+    if (contract.kinemes) contract.kinemes = gaitsAt(contract.kinemes, gains.breeze);
     if (growNow) contract.grow = growNow;
     if (countNow) contract.count = countNow;
     contract.hands = { crooked: Number(layoutParams.crooked) || 0, open: Number(layoutParams.open) || 0 };

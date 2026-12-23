@@ -196,6 +196,7 @@ import { SHED_GARDEN_LAW, WATER_GARDEN_LAW, WEAVE_GARDEN_LAW } from '../engine/g
 import { createWeave, weaveOrder } from '../engine/weave.mjs'; // WEAVE (#2903)
 import { createGardenTrailStage, tagGardenMotion } from '../engine/gardenTrails.mjs'; // GARDEN GD6 (#2842): trails + bloom tags
 import { holdFitItems } from '../engine/interlock.mjs'; // FIT (#3023)
+import { choreoGains } from '../engine/choreo/gains.mjs'; // and what it leaves of a pulse
 import { moveStage } from '../engine/choreo/stage.mjs'; // CHOREO (#3060): every plug-in motion, in one sum
 import { createGardenTapper, TAP_GARDEN_LAW } from '../engine/gardenTap.mjs'; // GARDEN GD4 (#2840): the QUEEN's taps
 import {
@@ -1965,7 +1966,10 @@ export function createLiveResolver({
           input.frameClock?.loop,
         );
         if (idle) {
-          if (kineme) kineme.folded = true;
+          if (kineme) {
+            kineme.folded = true;
+            kineme.amounts.pulse *= choreoGains(input.choreo, stageBeats).beat; // PULSE is the beat's: it gives way with the hits
+          }
           Object.assign(idle, fieldBreathAt(cultureScale));
         }
         if (frameWind === null && Number.isFinite(layoutParams.wind)) frameWind = layoutParams.wind;

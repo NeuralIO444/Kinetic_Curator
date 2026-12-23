@@ -16,6 +16,8 @@ import { listMoves, movePath, movePathFor, movesPose, registerMove } from './mov
 import { listStageMovers, moveStage } from './stage.mjs';
 import { choreoApi } from './api.mjs';
 import { CANON_STYLE_IDS } from '../../data/canon/styles.js';
+import { choreoGains, gaitsAt, shareOfSize } from './gains.mjs';
+import { KINEME_KINDS } from '../../data/kinemes.js';
 import { LIVE_GARDEN_LAW, STACK_GARDEN_LAW } from '../garden.js';
 import { MOTION_KINDS, POSE_IDENTITY, getMotionSource, listMotionSources, registerMotionSource } from '../motionCore/index.js';
 
@@ -344,10 +346,64 @@ ok('the loudness rides the same record: absent in silence, held through a loop c
   assert.deepEqual(score.frame(8, null, 3), { choreo: { loud: 1 } });
 });
 
+ok('what is not in the sum gives way by the same rules: hits, pulses, and the gaits the graphics card draws', () => {
+  assert.deepEqual(choreoGains(undefined, 40), { beat: 1, breeze: 1 });
+  assert.deepEqual(choreoGains({ loud: 1 }, 40), { beat: 1, breeze: 1 });
+  assert.deepEqual(choreoGains({ levels: { all: 0.5, breeze: 0.5 } }, 40), { beat: 0.5, breeze: 0.25 });
+  assert.deepEqual(choreoGains({ levels: { all: 0 } }, null), { beat: 1, breeze: 1 }, 'no v1 clock, no choreo');
+  const choreo = { moves: [{ id: 'lean', at: 40, beats: 8, strength: 1, dir: 0 }] };
+  assert.deepEqual(choreoGains(choreo, 39), { beat: 1, breeze: 1 });
+  let least = 1;
+  let before = choreoGains(choreo, 40);
+  for (let t = 40; t <= 48; t += 1 / 30) {
+    const now = choreoGains(choreo, t);
+    assert.ok(Math.abs(now.breeze - before.breeze) < 0.05 && Math.abs(now.beat - before.beat) < 0.05, `a jump at ${t}`);
+    least = Math.min(least, now.beat);
+    before = now;
+  }
+  assert.ok(Math.abs(least - 2 / 3) < 1e-9, 'a hit keeps two thirds, no less, even while the move swings past');
+  assert.equal(shareOfSize(1.3, 1), 1.3);
+  assert.ok(Math.abs(shareOfSize(1.3, 0.5) - 1.15) < 1e-12 && shareOfSize(1.3, 0) === 1);
+
+  const table = [
+    { kind: KINEME_KINDS.osc, period: 2, amp: 10 },
+    { kind: KINEME_KINDS.spin, period: 4, amp: 1 },
+    { kind: KINEME_KINDS.blink, period: 1, amp: 0.5, b: { kind: KINEME_KINDS.bob, period: 3, amp: 8 } },
+  ];
+  assert.equal(gaitsAt(table, 1), table);
+  assert.equal(gaitsAt(null, 0.5), null);
+  const half = gaitsAt(table, 0.5);
+  assert.deepEqual(
+    half.map((k) => [k.period, k.amp, k.b?.amp]),
+    [
+      [2, 5, undefined],
+      [4, 1, undefined],
+      [1, 0.5, 4],
+    ],
+    'the sizes halve; a turn, a blink and every pace stay',
+  );
+  assert.equal(table[0].amp, 10, 'the contract is never written to');
+});
+
+ok('wired: hits, breath, squash, PULSE and the gaits take their size from it, live and in a played take', () => {
+  const loop = read('gl/liveLoop.mjs');
+  for (const line of [
+    'choreoGains(choreoNow.choreo, motionBeatsOf(stageRec))',
+    'choreoGains(s.choreo, s.motionBeats)',
+    'routes.breathAudio *= gains.beat;',
+    '(routes.squash ?? 0) * gains.beat',
+    'contract.kinemes = gaitsAt(contract.kinemes, gains.breeze)',
+  ])
+    assert.ok(loop.includes(line), line);
+  assert.equal(loop.split('choreoInput(').length, 2, 'the score is read once a frame');
+  assert.ok(read('gl/liveResolve.mjs').includes('kineme.amounts.pulse *= choreoGains(input.choreo, stageBeats).beat;'));
+  assert.ok(read('gl/playback.mjs').includes('out.choreo = rec.choreo;'));
+});
+
 ok('wired: the resolver calls the one door, the loop records the score, the agent hook carries the API', () => {
   const resolve = read('gl/liveResolve.mjs');
   assert.ok(resolve.includes('moveStage(gardenPlaced, gardenOpts)') && !/\bapplyGarden\(/.test(resolve));
-  assert.ok(read('gl/liveLoop.mjs').includes('...choreoInput(motionBeatsOf(stageRec), clockRec.loop?.anchor, windLoud),'));
+  assert.ok(read('gl/liveLoop.mjs').includes('choreoInput(motionBeatsOf(stageRec), clockRec.loop?.anchor, windLoud);'));
   assert.ok(read('agentUi/uiBridge.mjs').includes('choreo: choreoApi,'));
 });
 
