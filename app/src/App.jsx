@@ -477,13 +477,15 @@ function AppInner() {
         return p ? { id: p.id, name: p.name } : null;
       },
       setPalette: (id) => {
-        const { voiceMix, paletteId, setPaletteId } = useStore.getState();
+        const { voiceMix, paletteId, paletteLocks, setPaletteId } = useStore.getState();
         if (!voiceMix) return setPaletteId(id, { skipUndo: true });
         // the artist is fading a layout in, and setting a palette would drop it: the undo of a recolor follows once it landed
         const off = useStore.subscribe((s) => {
           if (s.voiceMix) return;
           off();
-          if (s.paletteId === paletteId && !s.paletteOverrides) setPaletteId(id, { skipUndo: true });
+          // a pinned swatch or a loaded project brings its own locks object: the colours are no longer his to take back
+          const same = s.paletteId === paletteId && s.paletteLocks === paletteLocks && !s.paletteOverrides;
+          if (same) setPaletteId(id, { skipUndo: true });
         });
       },
       getLook: (landing) => {
