@@ -40,16 +40,20 @@ const LOOSE = 0.16;
 /**
  * The same for bearings, 0..1 round a circle: how far to turn each one so that they stand evenly. A bearing has no first
  * and no last, so the turn is counted from their own middle, and a mark that crosses the seam moves nobody else.
+ * `weights` (0..1): how much each one counts.
  */
-export function evenTurn(bearings) {
+export function evenTurn(bearings, weights) {
   const bins = new Float64Array(BINS);
-  for (const b of bearings) {
+  let all = 0;
+  bearings.forEach((b, k) => {
+    const w = weights[k];
     const x = (((b % 1) + 1) % 1) * BINS;
     const i = Math.floor(x) % BINS;
-    bins[i] += 1 - (x - Math.floor(x));
-    bins[(i + 1) % BINS] += x - Math.floor(x);
-  }
-  const all = bearings.length || 1;
+    bins[i] += w * (1 - (x - Math.floor(x)));
+    bins[(i + 1) % BINS] += w * (x - Math.floor(x));
+    all += w;
+  });
+  if (!(all > 0)) return () => 0;
   const turn = new Float64Array(BINS); // at the start of each bin: the share of marks before it, less its own bearing
   for (let i = 1; i < BINS; i++) turn[i] = turn[i - 1] + (bins[i - 1] + bins[i]) / 2 / all - 1 / BINS;
   const mean = turn.reduce((a, v) => a + v, 0) / BINS;
@@ -66,12 +70,15 @@ const CROWD = 12;
 /** Every mark at its own bearing, on one ring. */
 function ring(marks, { unitPx }) {
   const bearing = (m) => Math.atan2(m.y, m.x) / TAU;
-  const even = evenTurn(marks.map(bearing));
-  const share = marks.length / (marks.length + CROWD);
+  // the very middle has no bearing: a mark there stays, and does not count in the spread
+  const off = (m) => Math.min(1, Math.hypot(m.x, m.y) / (0.06 * unitPx));
+  const even = evenTurn(marks.map(bearing), marks.map(off));
+  const count = marks.reduce((n, m) => n + off(m), 0);
+  const share = count / (count + CROWD);
   return (m) => {
     const b = bearing(m);
     const a = (b + share * even(b)) * TAU;
-    const out = 0.36 * unitPx * Math.min(1, Math.hypot(m.x, m.y) / (0.06 * unitPx)); // the very middle has no bearing: it stays
+    const out = 0.36 * unitPx * off(m);
     return { x: out * Math.cos(a), y: out * Math.sin(a) };
   };
 }
