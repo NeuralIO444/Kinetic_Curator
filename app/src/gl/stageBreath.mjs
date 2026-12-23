@@ -92,7 +92,7 @@ export const SECOND_SHARE = 0.5;
 
 /**
  * One hit, as the marks and the whole picture draw it. `size` is the marks' swell (a multiplier, 1 = rest), `breath` the
- * picture's (0 = rest); returns the same two. What one of them asks alone is drawn as asked.
+ * picture's (0 = rest); returns the same two. One that is alone is not shared.
  */
 export function beatStep(state, { size, breath, dtMs }) {
   const s = settleHit(state, size, dtMs);
