@@ -1096,7 +1096,7 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
     const own =
       cellFrame && cellFrame.grow && !it.engrave && isGrowMark(it.asset, cellFrame.grow.law)
         ? growWords(it, markSeed(it), cellFrame.grow, cellFrame.growCell(it.asset), it._cell?.geo)
-        : cellFrame && cellFrame.count && !it.engrave && !it._cell?.geo && isCountMark(it.asset, cellFrame.count.law)
+        : cellFrame && cellFrame.count && !it.engrave && !it._cell && isCountMark(it.asset, cellFrame.count.law)
           ? cellFrame.countChars(countWords(it.asset, cellFrame.count))
           : null;
     const stripK = cellFrame && stripFramesFor(it.asset) ? getCellKineme(ASSET_CELL_KINEME[it.asset]) : null;
@@ -3115,6 +3115,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     patternTex.clear();
     if (growTex) gl.deleteTexture(growTex);
     growTex = null;
+    charsUp.clear();
     growMade.clear();
     if (finScratch)
       for (const t of finScratch) {

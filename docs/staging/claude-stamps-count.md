@@ -23,3 +23,6 @@ and closes.
 **Checked.** `countLaw.selfcheck`, `growLaw.selfcheck`, the related suites, and the built app over several bars.
 
 Still to come in step 5: the split of spiral and hatch.
+
+**Replays.** GROW, WAVE and COUNT read the bar the take was recorded on (`playback.mjs` hands over the recorded clock), not the
+running stage's. Recorded a take in the built app, waited, played it back: the same number, roll and wave on every frame.

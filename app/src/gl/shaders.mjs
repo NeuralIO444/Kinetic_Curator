@@ -426,6 +426,7 @@ vec2 growAt(vec2 p) {
 }
 // COUNT (gl/countLaw.mjs): how far inside character c this point is, both in the character's own 100-unit box
 float countAt(float c, vec2 p) {
+  c = floor(c + 0.5);
   if (c < 0.0 || abs(p.x - 50.0) > 49.0 || abs(p.y - 50.0) > 49.0) return -50.0;
   vec2 at = (vec2(mod(c, ${COUNT_COLS}.0), floor(c / ${COUNT_COLS}.0)) + p / 100.0) * ${COUNT_CELL}.0;
   at.y += float(textureSize(u_growMap, 0).y - ${CHARS_HIGH});
@@ -504,7 +505,8 @@ void main() {
     float cbase = ccode - 3.0 * cwrite;
     vec4 cfill = cbase < 0.5 ? vec4(0.0) : cbase < 1.5 ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(0.0, 1.0, 0.0, 1.0);
     vec4 ctext = cwrite < 1.5 ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(0.0, 1.0, 0.0, 1.0);
-    t = mix(t, mix(cfill, ctext, cink), cfield);
+    t = mix(t, mix(cfill, ctext, cink), cfield) * dkeep;
+    growKeep = -1.0; // the cell holds the old writing: nothing may strike it a second time
    } else {
     vec2 gspan = v_cell.zw - v_cell.xy;
     vec2 gau = (suv - v_cell.xy) / gspan * 199.5 - 49.75;
@@ -553,7 +555,7 @@ void main() {
       float dang = dstr * 6.28318530718;
       vec2 ddir = vec2(cos(dang), sin(dang));
       vec2 uv2 = clamp(v_cell.xy + (local + ddir * u_hands.y * 0.015) * span, v_cell.xy, v_cell.zw);
-      vec4 t2 = texture(u_atlas, uv2) * growKeep;
+      vec4 t2 = growKeep < 0.0 ? t : texture(u_atlas, uv2) * growKeep;
       t = mix(t, t2, u_hands.y * 0.35);
     } else {
       // crop: seeded window holds part of the mark back. Edge sits at

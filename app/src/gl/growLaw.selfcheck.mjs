@@ -360,6 +360,8 @@ ok('the live law has it, the dials rest at 1 and have no default, and the loop a
   assert.ok(src('./liveResolve.mjs').includes('growsIn(input)'));
   assert.ok(loop.includes('whole: chosen && !clockRec.loop && takeFrame() === null'), 'a RENDER MOVIE loop breathes');
   assert.ok(loop.includes('{ growSince }') && src('./playback.mjs').includes('out.growSince = rec.growSince;'));
+  assert.ok(src('./playback.mjs').includes('out.markClock = rec.frameClock?.kinemeTime;'), 'a take plays on its own bar');
+  assert.equal(loop.split('kinemeTime: markClock,').length, 3, 'GROW and COUNT both read it');
   assert.ok(markSeed(inst('bio02')) > 0 && isGrowMark('bio02') && !isGrowMark('toString'));
   assert.equal(GROW_FAR, 100);
 });

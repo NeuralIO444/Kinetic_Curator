@@ -1401,7 +1401,8 @@ export function createLiveLoop(
     });
     if (aside) resolveNextAside();
     // GROW: beats since the last big moment, while its redraw lasts. Recorded: a take knows it wherever it is entered.
-    const growBeats = clockRec.kinemeTime / MOTION_SEC_PER_BEAT;
+    const markClock = !clockRec.loop && Number.isFinite(s.markClock) ? s.markClock : clockRec.kinemeTime; // a take's own
+    const growBeats = markClock / MOTION_SEC_PER_BEAT;
     const growHit = s.markLaw === undefined && !stillRun && !chosen ? growHits.step(calm, growBeats) : null;
     const liveSince =
       growHit !== null && growBeats - growHit < HIT_BEATS ? Math.max(0, growBeats - growHit) : undefined;
@@ -1771,7 +1772,7 @@ export function createLiveLoop(
     if ((s.markLaw ?? LIVE_MARK_LAW) >= GROW_LAW && !stillRun && !lastResolvedInput()?.reducedMotion) {
       growNow = growFrame({
         law: s.markLaw ?? LIVE_MARK_LAW,
-        kinemeTime: kinemeNow,
+        kinemeTime: markClock,
         grow: markGrow,
         wave: markWave,
         hit: growSince === undefined ? null : growBeats - growSince,
@@ -1784,7 +1785,7 @@ export function createLiveLoop(
     if ((s.markLaw ?? LIVE_MARK_LAW) >= COUNT_LAW && !stillRun) {
       countNow = countFrame({
         law: s.markLaw ?? LIVE_MARK_LAW,
-        kinemeTime: kinemeNow,
+        kinemeTime: markClock,
         amount: markCount,
         loop: clockRec.loop,
         whole: (chosen && !clockRec.loop && takeFrame() === null) || !!lastResolvedInput()?.reducedMotion,
