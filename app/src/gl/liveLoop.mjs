@@ -103,7 +103,8 @@ import { LIVE_MARK_LAW } from './markSeed.mjs';
 import { waveNow, createGrowHits, growFrame, GROW_LAW, HIT_BEATS } from './growLaw.mjs'; // GROW and WAVE
 import { countFrame } from './countLaw.mjs'; // COUNT
 import { COUNT_LAW } from '../data/countMarks.mjs';
-import { calmKeeps, calmStep, coastStep, clearHitAndCoast, settleHit } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest
+import { calmKeeps, calmStep, coastStep, clearHitAndCoast, settleHit, windStep } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest; loudness lifts the wind
+import { IDLE_GARDEN_LAW, LIVE_GARDEN_LAW } from '../engine/garden.js'; // CHOREO (#3060): LIFE is the breeze's dial from law 13
 import { bigMoveOn } from '../curator/stageDoorway.mjs';
 import { createLayerEase } from './layerEase.mjs';
 import { crossSeconds } from '../state/effectSwap.mjs';
@@ -1041,13 +1042,21 @@ export function createLiveLoop(
     const scaleMul =
       s.markLaw === undefined ? settleHit(ballisticsState, routes.scaleMul, dtSec * 1000) : routes.scaleMul;
 
+    const windLoud =
+      stillRun || s.markLaw !== undefined
+        ? 0 // a played take carries its own (input.choreo.loud)
+        : windStep(ballisticsState, { audioOn, level: rawAudio.rms, dtMs: dtSec * 1000 });
+
+    // LIFE is the breeze's dial (CHOREO #3060, garden law 13); a swarm, and a take from before it, still sway as one picture
+    const lifeSway =
+      (s.gardenLaw ?? LIVE_GARDEN_LAW) >= IDLE_GARDEN_LAW && !isLiveSwarmMode(layoutParams.mode) ? 0 : lifeDrift;
     // Layered life LFO (incommensurate sines) from the GL loop
     const t = clockRec.loop ? loopedLife(loopLifeT, looped) : loopLifeT;
     const rawBreath = 0.55 * Math.sin(t * 0.73) + 0.3 * Math.sin(t * 1.19 + 1.7) + 0.15 * Math.sin(t * 0.29 + 4.1);
 
     const sway = rawBreath * calmKeeps(calm); // the whole picture's own idle sway quiets under a big moment
-    const targetBreathScale = 1 + sway * 0.012 * lifeDrift + routes.breathAudio;
-    const targetBreathRot = sway * 0.6 * lifeDrift;
+    const targetBreathScale = 1 + sway * 0.012 * lifeSway + routes.breathAudio;
+    const targetBreathRot = sway * 0.6 * lifeSway;
 
     // Critically damp breathScale / breathRot (omega ≈ 8)
     const dampFactor = 1 - Math.exp(-8 * dtSec);
@@ -1062,7 +1071,9 @@ export function createLiveLoop(
     // loop is its only honest source; the resolver's amounts ride the frame tap on their own
     // path (composition/motionLive folds this note into the strip's levels). Read-only: a note,
     // not a route.
-    noteLifeBreath(frozenOf(s) || !s.running ? 0 : Math.abs(breathScaleSmoothed - 1) / LIFE_FULL);
+    noteLifeBreath(
+      frozenOf(s) || !s.running ? 0 : Math.max(lifeDrift - lifeSway, Math.abs(breathScaleSmoothed - 1) / LIFE_FULL),
+    );
 
     const glow = routes.glow;
 
@@ -1620,7 +1631,7 @@ export function createLiveLoop(
       mixSeconds,
       ...(s.colorMode === 'WASH' ? { stateWave: true } : {}), // teamLab TL5.3 (#2751, Matt's 1-line grant): state changes ride the wave
       ...seasonInput(s, loopTimeMs), // teamLab TL7.2 (#2750): the season's phase and leans; SET off adds no key
-      ...choreoInput(motionBeatsOf(stageRec), clockRec.loop?.anchor), // CHOREO (#3060): {} unless a level or a move was asked for; a loop holds its first frame's levels
+      ...choreoInput(motionBeatsOf(stageRec), clockRec.loop?.anchor, windLoud), // CHOREO (#3060): {} unless a level or a move was asked for; a loop holds its first frame's levels
       ...gardenStillInput(motionBeatsOf(clockRec)), // GARDEN GD7 (#2843, G28): {} unless the room said "still"
       // teamLab TL8.2 (#2756): the stillness leans and the moving hand's line; LIFECYCLE off adds no key
       ...stillnessInput(s, loopTimeMs, {
@@ -1945,14 +1956,14 @@ export function createLiveLoop(
       [it.x, it.y] = toCanvas(it.x, it.y);
 
       // Spine C (#389): per-agent phase offset from seedOffset so field does not inhale as one object
-      if (it.seedOffset && lifeDrift > 0) {
+      if (it.seedOffset && lifeSway > 0) {
         const p = it.seedOffset * 0.001;
         const agentRaw =
           0.55 * Math.sin(t * 0.73 + p) +
           0.3 * Math.sin(t * 1.19 + 1.7 + p * 1.3) +
           0.15 * Math.sin(t * 0.29 + 4.1 + p * 0.7);
-        const agentScaleMul = 1 + (agentRaw - rawBreath) * 0.008 * lifeDrift;
-        const agentRotOffset = (agentRaw - rawBreath) * 0.3 * lifeDrift;
+        const agentScaleMul = 1 + (agentRaw - rawBreath) * 0.008 * lifeSway;
+        const agentRotOffset = (agentRaw - rawBreath) * 0.3 * lifeSway;
         it.scaleX *= sizeMul * agentScaleMul;
         it.scaleY *= sizeMul * agentScaleMul;
         it.rotation += breathRot + agentRotOffset;

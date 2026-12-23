@@ -387,6 +387,8 @@ export function slowSec(ctx) {
   return loop.from + (loop.sec / TAU) * Math.sin(TAU * loop.p);
 }
 
+// ctx.folded: on the stage BREATH and DRIFT are the breeze's dials (garden law 13, engine/gardenBreeze.mjs). The amounts still
+// ride the ctx for whoever reads them (the breeze, the MOTION strip); the drivers below add nothing.
 function evaluateBreath(out, soa, ctx) {
   const n = soa.n | 0;
   const t = slowSec(ctx);
@@ -394,7 +396,7 @@ function evaluateBreath(out, soa, ctx) {
   const anchored = !!ctx.anchored;
   const amounts = ctx.amounts || {};
   const breath = num01(amounts.breath);
-  if (breath > 0) {
+  if (breath > 0 && !ctx.folded) {
     out.active = true;
     // #1923 Phase 2 slice B — FIELD glyph breathing: when the resolver hands over the coupling seam
     // (ctx.fieldBreath = { coupling, sampler }, the same object slice A's scale fold reads), the field
@@ -423,7 +425,7 @@ function evaluateDrift(out, soa, ctx) {
   const anchored = !!ctx.anchored;
   const amounts = ctx.amounts || {};
   const drift = num01(amounts.drift);
-  if (drift > 0) {
+  if (drift > 0 && !ctx.folded) {
     out.active = true;
     const m = Math.min(Number(ctx.canvasW) || 0, Number(ctx.canvasH) || 0);
     const reach = drift * DRIFT_REACH * m;

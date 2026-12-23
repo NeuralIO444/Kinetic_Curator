@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   calmPattern,
   calmStep,
+  windStep,
   clearHitAndCoast,
   coastStep,
   settleHit,
@@ -247,6 +248,39 @@ ok('W1 a reset forgets it all, the loop records what it drew, and a take plays i
   assert.deepEqual(played, { hitTail: 0, hitPeak: 0, coastDepth: 0, coastQuietMs: 0, calm: 0, dropMs: 0, bass: 0.4 });
   const back = src('./playback.mjs');
   assert.ok(back.includes('out.coast = rec.coast ?? 1;') && back.includes('out.calm = rec.calm ?? 0;'));
+});
+
+ok('loudness lifts the wind: slowly up, more slowly down, no step on a beat, and nothing without sound', () => {
+  const s = {};
+  const run = (ms, audioOn, level) => {
+    let most = 0;
+    for (let t = 0; t < ms; t += DT) {
+      const was = s.windLift || 0;
+      most = Math.max(most, Math.abs(windStep(s, { audioOn, level: level(t), dtMs: DT }) - was));
+    }
+    return most;
+  };
+  run(2000, false, () => 1);
+  assert.equal(s.windLift, 0);
+  assert.ok(run(500, true, () => 0.6) < 0.01);
+  assert.ok(s.windLift < 0.15, 'half a second in, it has hardly begun');
+  run(6000, true, () => 0.6);
+  assert.ok(s.windLift > 0.95 && s.windLift <= 1);
+  const beats = (t) => (t % 500 < 90 ? 0.6 : 0.1);
+  run(12000, true, beats);
+  let low = 1;
+  let high = 0;
+  for (let t = 0; t < 2000; t += DT) {
+    const v = windStep(s, { audioOn: true, level: beats(t), dtMs: DT });
+    low = Math.min(low, v);
+    high = Math.max(high, v);
+  }
+  assert.ok(high - low < 0.04, `it does not bounce with the beat (${(high - low).toFixed(3)})`);
+  run(40000, false, () => 0);
+  assert.equal(s.windLift, 0, 'and it is exactly gone');
+  windStep(s, { audioOn: true, level: 1, dtMs: 500 });
+  clearHitAndCoast(s);
+  assert.ok(!s.windLoud && !s.windLift);
 });
 
 console.log(`stageBreath.selfcheck: ${n} checks passed`);

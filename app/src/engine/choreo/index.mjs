@@ -19,11 +19,11 @@ export const CHOREO_LAYERS = MOTION_LAYERS;
 
 /**
  * How much of a layer is left while a stronger one is fully at work. A persona's move and a hit together: "The move wins,
- * the hit softens", to about a third; the breeze steps back to half (the calm he chose for big moments).
+ * the hit softens", and keeps two thirds of its size; the breeze steps back to half (the calm he chose for big moments).
  */
 export const CHOREO_YIELDS = Object.freeze({
   move: Object.freeze({ hand: 0 }),
-  beat: Object.freeze({ hand: 0, move: 1 / 3 }),
+  beat: Object.freeze({ hand: 0, move: 2 / 3 }),
   breeze: Object.freeze({ hand: 0, move: 0.5 }),
   layout: Object.freeze({ hand: 0 }),
 });

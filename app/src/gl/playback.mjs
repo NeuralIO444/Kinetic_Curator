@@ -317,6 +317,7 @@ export function overlayScene(state) {
   out.growSince = rec.growSince; // GROW (gl/growLaw.mjs): beats since the big moment that is still redrawing the marks
   out.markClock = rec.frameClock?.kinemeTime; // GROW, WAVE and COUNT read the bar the take was on, not the room's
   out.coast = rec.coast ?? 1; // gl/stageBreath.mjs: the take slows where it slowed, whatever the room hears now
+  out.gardenLaw = active.garden; // #3060: whether LIFE sways the whole picture or is the breeze's dial
   out.drawLaw = active.drawLaw; // WEAVE DO3 (#2897): the contract's FLOOR follows the take's draw law, absent stamp = 0
   out.clockLaw = active.clockLaw; // Beat clock BC2c (#2814): the loop's frame clock ticks the take's law, absent stamp = v0
   // BC4 (#2816): the loop's own tick runs at the tempo the take's clock had on this frame: no live tempo, glide or tap bends it

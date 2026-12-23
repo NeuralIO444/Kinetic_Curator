@@ -100,7 +100,7 @@ ok('nothing to do gives the very same array, and a mark at rest keeps its object
   assert.equal(c.apply(marks, frame(0)), marks, 'the anchor law');
 });
 
-ok('the move wins, the hit softens to a third, the breeze to half; the hand wins over all', () => {
+ok('the move wins, the hit softens to two thirds, the breeze to half; the hand wins over all', () => {
   assert.deepEqual([...CHOREO_LAYERS], ['hand', 'move', 'beat', 'breeze', 'layout']);
   const dx = (under, over, presence) => {
     const c = createChoreo();
@@ -108,8 +108,8 @@ ok('the move wins, the hit softens to a third, the breeze to half; the hand wins
     c.registerMover(mover('over', over, {}, presence));
     return c.apply(marks, frame(9))[0].x - marks[0].x;
   };
-  assert.ok(Math.abs(dx('beat', 'move', 1) - 10) < 1e-9);
-  assert.ok(Math.abs(dx('beat', 'move', 0.5) - 20) < 1e-9, 'half way in, half way down');
+  assert.ok(Math.abs(dx('beat', 'move', 1) - 20) < 1e-9);
+  assert.ok(Math.abs(dx('beat', 'move', 0.5) - 25) < 1e-9, 'half way in, half way down');
   assert.ok(Math.abs(dx('breeze', 'move', 1) - 15) < 1e-9);
   assert.equal(dx('beat', 'breeze', 1), 30, 'a weaker layer never holds a stronger one back');
   for (const l of Object.keys(CHOREO_YIELDS)) assert.equal(dx(l, 'hand', 1), 0, l);
@@ -333,10 +333,21 @@ ok('the API: plain data out, every ask answered, nothing thrown', () => {
   assert.equal(choreoApi.read().levels.breeze, 1);
 });
 
+ok('the loudness rides the same record: absent in silence, held through a loop capture', () => {
+  const score = createChoreoScore();
+  assert.deepEqual(score.frame(4, null, 0), {});
+  assert.deepEqual(score.frame(5, null, 0.4), { choreo: { loud: 0.4 } });
+  assert.deepEqual(score.frame(null, null, 0.4), {}, 'no v1 clock, no choreo');
+  const loop = {};
+  assert.deepEqual(score.frame(6, loop, 0.7), { choreo: { loud: 0.7 } });
+  assert.deepEqual(score.frame(7, loop, 0.1), { choreo: { loud: 0.7 } });
+  assert.deepEqual(score.frame(8, null, 3), { choreo: { loud: 1 } });
+});
+
 ok('wired: the resolver calls the one door, the loop records the score, the agent hook carries the API', () => {
   const resolve = read('gl/liveResolve.mjs');
   assert.ok(resolve.includes('moveStage(gardenPlaced, gardenOpts)') && !/\bapplyGarden\(/.test(resolve));
-  assert.ok(read('gl/liveLoop.mjs').includes('...choreoInput(motionBeatsOf(stageRec), clockRec.loop?.anchor),'));
+  assert.ok(read('gl/liveLoop.mjs').includes('...choreoInput(motionBeatsOf(stageRec), clockRec.loop?.anchor, windLoud),'));
   assert.ok(read('agentUi/uiBridge.mjs').includes('choreo: choreoApi,'));
 });
 

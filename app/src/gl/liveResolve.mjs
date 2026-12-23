@@ -183,12 +183,13 @@ import {
   fieldMean,
   fieldLevelGrid,
   culturePatternDriftFactor,
+  cultureBreathFactor,
 } from '../engine/dishLifeCouple.mjs'; // #1923 Phase 2: the coupling seam — sample the field stage's publication, fold the governor's hold
 import { CALM_RATE, fliesCalm } from '../engine/calmFlight.mjs'; // #2925
 import { roamsWide } from '../engine/wideRoam.mjs'; // #2926
 import { SWARM_STEP_SEC, createSwarmClock, isSwarmClockSnapshot, swarmOnFixedStep } from '../engine/swarmClock.mjs'; // Beat clock BC5 (#2817)
 import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs'; // Beat clock BC2a (#2814): what the beat-reading movers count
-import { LIVE_GARDEN_LAW, isGardenLawVersion, TRAILS_GARDEN_LAW } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
+import { IDLE_GARDEN_LAW, LIVE_GARDEN_LAW, isGardenLawVersion, TRAILS_GARDEN_LAW } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
 import { createGardenJudge, JUDGE_GARDEN_LAW } from '../engine/gardenJudge.mjs'; // GARDEN GD7 (#2843)
 import { gardenRelax, gardenRelaxStep } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844)
 import { SHED_GARDEN_LAW, WATER_GARDEN_LAW, WEAVE_GARDEN_LAW } from '../engine/garden.js';
@@ -259,6 +260,28 @@ function hash01(n) {
   h = Math.imul(h ^ (h >>> 15), 0x2545f491) >>> 0;
   h = (h ^ (h >>> 13)) >>> 0;
   return h / 4294967296;
+}
+
+/**
+ * CHOREO (#3060), garden law 13: the breeze's dials for one layer. BREATH and DRIFT come from the layer's living-motion read,
+ * so the style's pull, the Director's pattern and the calm have had their say; none of it moving = both 0.
+ */
+function idleOf(kineme, life, share) {
+  const fb = kineme?.fieldBreath;
+  const cell = { level: 0, activity: 0 };
+  return {
+    breath: kineme?.amounts.breath ?? 0,
+    drift: kineme?.amounts.drift ?? 0,
+    life,
+    share,
+    ...(kineme?.stillAssets ? { still: kineme.stillAssets } : {}),
+    // #1923: a living FIELD under a mark deepens or shallows its breath, as it always has
+    ...(typeof fb?.sampler?.sample === 'function'
+      ? {
+          breathAt: (it) => (fb.sampler.sample(it.x, it.y, cell) ? cultureBreathFactor(cell.activity, fb.coupling) : 1),
+        }
+      : {}),
+  };
 }
 
 function applyLifeDrift(lp, locked, loopTimeMs) {
@@ -1840,6 +1863,16 @@ export function createLiveResolver({
         seedOffsets,
       } = basis;
 
+      // CHOREO (#3060), garden law 13: on the stage BREATH, DRIFT and LIFE are the breeze's dials, not three more waves
+      let idle =
+        frameGarden >= IDLE_GARDEN_LAW && gardenBeats !== null && !isLiveSwarmMode(layoutParams.mode)
+          ? {
+              breath: 0,
+              drift: layoutParams.kinemeDrift ?? 0.5,
+              life: layoutParams.lifeDrift ?? 0.35,
+              share: calmShare(input, layer.id),
+            }
+          : null;
       let items;
       if (isLiveSwarmMode(layoutParams.mode)) {
         items = swarmItems(layer.id, {
@@ -1928,6 +1961,10 @@ export function createLiveResolver({
           calmShare(input, layer.id),
           input.frameClock?.loop,
         );
+        if (idle) {
+          if (kineme) kineme.folded = true;
+          idle = idleOf(kineme, layoutParams.lifeDrift ?? 0.35, calmShare(input, layer.id));
+        }
         if (frameWind === null && Number.isFinite(layoutParams.wind)) frameWind = layoutParams.wind;
         if (frameKineme === null && kineme !== null) frameKineme = kineme;
         // Casting C4 (#2599) — CAST on: the layer's stage-A points → castStage → the cast buildPlacements deals around.
@@ -2154,7 +2191,7 @@ export function createLiveResolver({
           // The base jitter/displacement/noiseSpeed in layoutParams stay
           // stable (geometry cache holds); the drift wobble is continuous.
           const drift = layoutParams.lifeDriftOffset;
-          if (drift && (drift.j || drift.d)) {
+          if (!idle && drift && (drift.j || drift.d)) {
             items = items.map((it, k) => {
               let dx = 0,
                 dy = 0;
@@ -2211,6 +2248,7 @@ export function createLiveResolver({
           couplings: gardenCouplings, // GARDEN GD5 (#2841)
           layerKey: layer.id,
           choreo: input.choreo, // #3060: what was asked for (choreo/score.mjs)
+          ...(idle ? { idle } : {}),
         };
         const gardenPlaced = items;
         const gardenPosed = moveStage(gardenPlaced, gardenOpts);
