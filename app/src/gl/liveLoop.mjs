@@ -969,7 +969,7 @@ export function createLiveLoop(
       s.calm ??
       (stillRun || s.markLaw !== undefined
         ? 0
-        : calmStep(ballisticsState, { move: bigMoveOn(), audioOn, level: shapedAudio.rms, dtMs: dtSec * 1000 }));
+        : calmStep(ballisticsState, { move: bigMoveOn(), audioOn, level: rawAudio.rms, dtMs: dtSec * 1000 }));
     // Beat clock BC1 (#2813) — the frame's clock record: the same (loop time, kinemeRate after its audio route, BEAT)
     // the contract's kineme clock and phrase clock read, once per built frame.
     const clockRec = frameClock.tick({

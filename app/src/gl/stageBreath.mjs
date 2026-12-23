@@ -23,7 +23,18 @@ const EPS = 1e-5;
 
 /** A played take has the stage: the live session's own swing, coast and calm are over when it comes back. */
 export function clearHitAndCoast(state) {
-  for (const k of ['hitTail', 'hitPeak', 'coastDepth', 'coastQuietMs', 'calm', 'dropMs']) if (state[k]) state[k] = 0;
+  for (const k of [
+    'hitTail',
+    'hitPeak',
+    'coastDepth',
+    'coastQuietMs',
+    'calm',
+    'dropMs',
+    'dropHeardMs',
+    'dropRef',
+    'dropBeat',
+  ])
+    if (state[k]) state[k] = 0;
 }
 
 /** The swell to draw for this frame's swell (a scale multiplier, 1 = rest). Silence is exactly 1. */
@@ -97,19 +108,28 @@ export function calmPattern(pattern, calm) {
 }
 const CALM_IN_MS = 400;
 const CALM_OUT_MS = 2000;
-/** A drop: the sound rises this far above where it has been, within a moment; the calm holds this long after. */
-const DROP_RISE = 0.35;
+/** A drop: about a beat's worth of sound rises this far, and this many times, above where it has been; the calm holds on after. */
+const DROP_RISE = 0.2;
+const DROP_TIMES = 1.6;
+const DROP_BEAT_MS = 500;
 const DROP_REF_MS = 4000;
+/** The music's first seconds are a start, not a drop. */
+const DROP_START_MS = 2000;
 const DROP_HOLD_MS = 2000;
 
-/** How far the other layers are calmed now, 0..1. `level` = the followed loudness; `move` = a persona's move is running. */
+/** How far the other layers are calmed now, 0..1. `level` = the loudness as heard, unshaped; `move` = a persona's move is running. */
 export function calmStep(state, { move, audioOn, level, dtMs }) {
   const dt = Math.max(0, dtMs || 0);
-  const l = audioOn && Number.isFinite(level) ? Math.max(0, level) : 0;
-  // the first sound of a session is the music starting, not a drop: that is where it has been
-  const ref = state.dropRef > 0.02 ? state.dropRef : l;
+  const heard = audioOn && Number.isFinite(level) ? Math.max(0, level) : 0;
+  if (!audioOn) state.dropHeardMs = state.dropRef = state.dropBeat = 0;
+  else if (heard > 0.02 || state.dropHeardMs > 0)
+    state.dropHeardMs = Math.min(DROP_START_MS, (state.dropHeardMs || 0) + dt);
+  const l = (state.dropBeat || 0) + (heard - (state.dropBeat || 0)) * (1 - Math.exp(-dt / DROP_BEAT_MS));
+  state.dropBeat = l;
+  const starting = (state.dropHeardMs || 0) < DROP_START_MS;
+  const ref = starting ? Math.max(l, state.dropRef || 0) : state.dropRef;
   state.dropRef = ref + (l - ref) * (1 - Math.exp(-dt / DROP_REF_MS));
-  const drop = l - ref > DROP_RISE;
+  const drop = !starting && l - ref > DROP_RISE && l > ref * DROP_TIMES;
   state.dropMs = drop ? DROP_HOLD_MS : Math.max(0, (state.dropMs || 0) - dt);
   const on = move || state.dropMs > 0;
   const was = state.calm || 0;

@@ -170,6 +170,17 @@ ok('M2 a drop calms them too; a steady song and the music starting do not', () =
     0,
     'a steady song, from its start',
   );
+  const kick = (loud) => (t) => (t < 1000 ? 0 : 0.1 + loud * Math.max(0, 1 - (t % 500) / 250));
+  assert.equal(run(kick(0.8)), 0, 'a kick on every beat is not a drop on every beat');
+  assert.equal(
+    run((t) => (t < 9000 ? 0.05 + kick(0.1)(t) : 0.3 + kick(0.7)(t))),
+    1,
+    'the kick and bass coming back in',
+  );
+  assert.ok(
+    src('./liveLoop.mjs').includes('level: rawAudio.rms, dtMs'),
+    'the shaped level is gated and squeezed: no drop shows in it',
+  );
 });
 ok('M3 who is moving is counted by name', () => {
   assert.equal(bigMoveOn(), false);
