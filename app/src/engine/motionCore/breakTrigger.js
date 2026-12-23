@@ -29,6 +29,12 @@ export const BREAK_HOLD_MAX = breakTimes(LIVE_CLOCK_LAW).holdMax;
 
 const count = (x) => (Number.isFinite(x) && x > 0 ? Math.floor(x) : 0);
 
+/** The stamps on a clock that reads `by` seconds from this one (a loop capture): the scatter stands as far along on both. */
+export function shiftBreak(stamps, by) {
+  if (!stamps || !by) return stamps;
+  return stamps.map((t) => (t === BREAK_NEVER ? t : t + by));
+}
+
 export function createBreakTrigger() {
   let init = false;
   let seenOut = 0;

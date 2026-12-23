@@ -109,7 +109,10 @@ ok('D no jump: the GPU phase and the phrase cycle move smoothly across every tap
 
 ok('E wiring: the loop and the contract read the record\u2019s clock', () => {
   const loop = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');
-  assert.ok(loop.includes('musical: phraseClock.at(phraseViewOf(clockRec)),'), 'phrases read phraseViewOf');
+  assert.ok(
+    loop.includes('musical: clockRec.loop ? phraseViewOf(clockRec) : phraseClock.at(phraseViewOf(stageRec)),'),
+    'phrases read phraseViewOf',
+  );
   assert.ok(
     loop.includes('const kinemeNow = clockRec.kinemeTime;'),
     'the contract\u2019s kineme time is the record\u2019s',

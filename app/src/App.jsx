@@ -30,6 +30,7 @@ import { useRollGuard } from './hooks/useRollGuard.js'; // #1107
 import { useEarnedVoices } from './hooks/useEarnedVoices.js'; // #1153
 import { useCuratorIPC } from './hooks/useCuratorIPC.js';
 import { loopClock, loopIntervalTick } from './gl/loopClock.js';
+import { BEAT_ATTACK } from './gl/frameClock.mjs';
 import { captureStill } from './hooks/useMediaExport.js';
 import { useApp } from './state/AppContext.jsx';
 import { routeBeat } from './state/beatArbiter.js';
@@ -941,7 +942,7 @@ function AppInner() {
     // consumers are routed through the beat arbiter so one attack is one
     // ordered spike — phrase (the clock) resolves first, evolve (the gate)
     // fires on the post-phrase state. #104: beat collisions.
-    piped({ type: A.SET_BEAT_PULSE, payload: (p) => Math.min(1, p + 0.55) });
+    piped({ type: A.SET_BEAT_PULSE, payload: (p) => Math.min(1, p + BEAT_ATTACK) });
     const s = useStore.getState();
     const { tickPhrase, fireEvolve } = routeBeat(s);
     if (tickPhrase) s.tickPhraseBeat();
