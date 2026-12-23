@@ -15,7 +15,7 @@ import {
   CAST_SUPPORT_STEP,
   supportStepFor,
 } from './cast.js';
-import { pickFillOutline } from './fillShape.mjs'; // #2980
+import { layoutShape } from './fillShape.mjs'; // #2980
 import { mutePool } from './castHand.js';
 import { clampCount } from './buildPlacements.js';
 
@@ -158,10 +158,7 @@ export function castForLayer({
   const dl = Number.isFinite(deal) && deal > 0 ? Math.floor(deal) : 0;
   const slots =
     Array.isArray(lockSlots) && lockSlots.length ? [...lockSlots].filter((x) => typeof x === 'string').sort() : null;
-  const outline =
-    lp.mode === 'fill'
-      ? pickFillOutline({ chosen: lp.fillShape, uploaded: uploads, library, pool: activeAssets, seed })
-      : null;
+  const outline = layoutShape(lp, { uploaded: uploads, library, pool: activeAssets, seed });
   const sig = castSignature({
     layoutParams: lp,
     seed,

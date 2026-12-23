@@ -28,6 +28,7 @@ import { PIXEL_LETTER_ANATOMY_IDS } from './assets/assets-pixel-glyphs.js'; // #
 import { assetRecords, assetsWhere } from './assetStyle.js';
 import { mkRng } from '../engine/prng.js';
 import { canonFamilyPairing } from './canon/styles.js';
+import { TOTEM_SETUP } from './layout-modes.js';
 
 /** The mark budget each tier promises (resolved marks per content layer at 1080p). */
 export const VOICE_COST_TIERS = Object.freeze({
@@ -122,12 +123,12 @@ const PROMOTED = [
   ],
   ['dla', 'Coral Reef', 'mold', 'tidepool', ['radial', 'organic', 'linework'], 220, ACCUM_OFF, 'medium', {}],
   [
-    'eden',
-    'Eden Garden',
-    'mold',
+    'totem',
+    'Cloud Face',
+    'drift',
     'persona-oxman',
     ['organic', 'biosynthetic', 'radial', 'dots'],
-    200,
+    TOTEM_SETUP.count,
     ACCUM_OFF,
     'medium',
     { grain: 0.1 },
@@ -962,7 +963,7 @@ const VARIANTS = {
       'lichen',
       'Lichen',
       'Slow crusts spreading across stone, a millimetre a year.',
-      'eden',
+      'dla',
       'still',
       'persona-oxman',
       140,
@@ -1066,7 +1067,7 @@ const promoted = PROMOTED.map(([id, title, motionId, paletteId, categories, coun
     blendSeconds: 2,
     palette: sky(paletteId),
     paletteId,
-    params: body(id, count, motionId, acc),
+    params: { ...body(id, count, motionId, acc), ...(id === 'totem' ? TOTEM_SETUP : null) }, // #3022: dealt or pressed, the same field
     fx: { grain: 0, vignette: false, posterize: false, edge: false, glow: 0, contrast: 1, ...fx },
     assets: toAssets(fullShapeSet(stub)),
     categories,

@@ -16,7 +16,8 @@
 // Omit `cache` and nothing is retained: the function computes everything,
 // exactly as before. Selfchecks and studio/render.mjs take that path.
 
-import { pickFillOutline } from './fillShape.mjs'; // #2980
+import { layoutShape } from './fillShape.mjs'; // #2980
+import { applyTotem, totemInk } from './totem.mjs'; // #3022
 import { fillScale } from './kernel/sample/fill.js'; // #2980
 import { computeGeometrySoA, applyAttributes, geometrySignature } from './placement.js';
 import { makeHeroInfo, applyHeroes } from './kernel/field/attractors.js';
@@ -70,7 +71,7 @@ import { mkRng } from './prng.js';
 import { getPreset } from '../data/presets.js';
 import { resolveColorTargets, targetColor, targetSlot } from './colorTargets.mjs'; // #2416
 import { getQualityCaps } from '../data/quality.js';
-import { mirrorMultiplier } from '../data/layout-modes.js';
+import { TOTEM_LITERAL, mirrorMultiplier } from '../data/layout-modes.js';
 import { getBiologyPolicy } from '../biology/policy.js';
 import { fadeForAge } from '../biology/lifecycle.js';
 import { sortGlassInstances } from './glassSort.mjs';
@@ -485,10 +486,8 @@ export function buildPlacements({
     caGrid: layoutParams.mode === 'ca' ? caGrid : null,
     phylloDivergence: layoutParams.phylloDivergence,
     phylloForm: layoutParams.phylloForm, // #2931
-    fillShape:
-      layoutParams.mode === 'fill'
-        ? pickFillOutline({ chosen: layoutParams.fillShape, uploaded: uploads, library, pool: activeAssets, seed })
-        : null, // #2980
+    // #2980 FILL, #3022 TOTEM
+    fillShape: layoutShape(layoutParams, { uploaded: uploads, library, pool: activeAssets, seed }),
     lsysDepth: layoutParams.lsysDepth,
     lsysAngle: layoutParams.lsysAngle,
     // #720 — DLA / Eden growth. Rate/branch knobs come from layoutParams
@@ -668,6 +667,28 @@ export function buildPlacements({
     cache.keys = keys;
   }
 
+  let stillMarks = null;
+  if (kineme && kineme.stillAssets && kineme.stillAssets.size) {
+    stillMarks = new Uint8Array(soa.n);
+    for (let k = 0; k < soa.n; k++) if (kineme.stillAssets.has(assetIds[k])) stillMarks[k] = 1;
+  }
+  // #3022 — TOTEM's sheets drift and its shape shows through. First of all, so everything below meets a mark where it stands.
+  // Under a cast the sheets hold, as PHYLLO does: the marks were dealt around the heroes' room.
+  const totem =
+    layoutParams.mode === 'totem'
+      ? applyTotem(soa, {
+          shape: geoParams.fillShape,
+          sec: castRec ? 0 : phylloSec,
+          w: canvasW,
+          h: canvasH,
+          literal: layoutParams.totemLiteral ?? TOTEM_LITERAL,
+          sense: layoutParams.totemSense,
+          still: stillMarks,
+        })
+      : null;
+  if (totem)
+    ({ colors, accents } = applyWeatherFade({ colors, accents, fade: totem.warm, veil: totemInk(palette?.swatches) }));
+
   // #1183 slice 1 — the dish + tile-color lean. The orchestrator fills the
   // dish once per placement call (never per frame): every mark lands as an
   // addressable entity { id, family: 'mark', source: assetId }. Ephemeral
@@ -747,11 +768,6 @@ export function buildPlacements({
   // Ephemeral: the geometry and bind caches are untouched, and amount 0 is bit-identical. They run AFTER the asset
   // bind (#1128) because the artist can pin an asset still, and which asset a mark is only known once it is bound
   // (neither bind nor colour reads x, y or scale). The applier returns an undo that puts the cached x/y back.
-  let stillMarks = null;
-  if (kineme && kineme.stillAssets && kineme.stillAssets.size) {
-    stillMarks = new Uint8Array(soa.n);
-    for (let k = 0; k < soa.n; k++) if (kineme.stillAssets.has(assetIds[k])) stillMarks[k] = 1;
-  }
   if (kineme) {
     // #1151 — palette-breath resources: the resolved palette for the wrap
     // modulus and the bind-cache color arrays the applier shifts in place
@@ -1518,6 +1534,7 @@ export function buildPlacements({
   if (undoKineme) undoKineme();
   if (undoRhythm) undoRhythm(); // #1198 — reverse of application
   if (undoPhyllo) undoPhyllo(); // #2931 — applied first, undone last
+  if (totem) totem.undo(); // #3022 — before even that
   return { preset, items: mapped, safeCount };
 }
 

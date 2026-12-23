@@ -1,7 +1,7 @@
 // moreModes.selfcheck.mjs — #2608: the MORE ▸ tile and the modes behind it.
 import assert from 'node:assert/strict';
 import { MORE_ID, MORE_MODES, isMoreMode, tileValueFor } from './moreModes.mjs';
-import { LAYOUT_MODES, MODE_IDS } from '../../data/layout-modes.js';
+import { LAYOUT_MODES, MODE_IDS, RETIRED_MODES } from '../../data/layout-modes.js';
 import { STUB_VOICES } from '../../data/voices.js';
 import { useStore } from '../../state/store.js';
 import * as REG from '../../agentUi/uiRegistry.mjs';
@@ -13,12 +13,17 @@ const ok = (name) => console.log(`  ok ${++n} — ${name}`);
 {
   const tiles = STUB_VOICES.map((v) => v.id);
   const more = MORE_MODES.map((m) => m.id);
-  assert.equal(tiles.length + more.length, LAYOUT_MODES.length, 'tiles + more = every mode');
-  assert.deepEqual([...tiles, ...more].sort(), [...MODE_IDS].sort(), 'no mode missing, none twice');
+  assert.equal(
+    tiles.length + more.length,
+    LAYOUT_MODES.length - RETIRED_MODES.length,
+    'tiles + more = every mode on offer',
+  );
+  assert.deepEqual(RETIRED_MODES, ['eden'], '#3022: only BLOOM is retired, and it still plays');
+  assert.deepEqual([...tiles, ...more, ...RETIRED_MODES].sort(), [...MODE_IDS].sort(), 'no mode missing, none twice');
   assert.ok(more.includes('phyllotaxis'), 'phyllotaxis (DIVERGENCE’s mode) is reachable behind MORE ▸');
   assert.ok(!MODE_IDS.includes(MORE_ID), 'the MORE cell id is never a mode id');
   assert.equal(tiles.length + 1, 16, 'MORE ▸ fills the 16th slot of the 4-column matrix');
-  ok('the 15 tiles and MORE ▸ cover every layout mode exactly once');
+  ok('the 15 tiles and MORE ▸ cover every layout mode on offer exactly once');
 }
 
 // 2 — which cell a stored mode lights
