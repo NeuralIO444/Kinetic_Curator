@@ -13,7 +13,8 @@
 //   inert     no stage reads a descriptor yet: the live loop, resolver and scene contract do not import these modules
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ASSETS_AUTHORED as ASSETS } from '../data/assets/index.js';
+import { ASSETS_AUTHORED } from '../data/assets/index.js';
+import { ASSETS_REDRAWN } from '../data/assets/assets-redrawn.js';
 import { TAG_VOCAB } from '../data/assetStyle.js';
 import { traitsFromRaster, sanitizeTraits, TRAIT_NAMES, INK_ALPHA } from './assetTraits.js';
 import { ROLES, ROLE_FORMULAS, roleFits } from './assetRoles.js';
@@ -32,6 +33,7 @@ import { assetDescriptor, libraryTraits } from '../data/assetDescriptor.js';
 import { assetRecords, assetsWhere } from '../data/assetStyle.js';
 import { sanitizeOverlay, replaceOverlayAsset, renameOverlayAsset, ingestIntoOverlay } from './overlay.js';
 
+const ASSETS = [...ASSETS_AUTHORED, ...ASSETS_REDRAWN];
 const byId = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const T = (id) => libraryTraits(id);
 

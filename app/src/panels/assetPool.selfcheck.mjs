@@ -126,6 +126,7 @@ const kanaIds = new Set([
   ].map((k) => k.id),
   ...SOLO_TEXT_STAMP_IDS,
   ...PIXEL_LETTER_ANATOMY_IDS,
+  ...(await import('../data/assets/assets-redrawn.js')).RETIRED_IDS, // a redraw stands in for these
 ]);
 const poolVisible = ASSETS.filter((a) => !kanaIds.has(a.id));
 assert.equal(recs.length, poolVisible.length);

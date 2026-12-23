@@ -56,6 +56,7 @@
 // no cache — or a cache that resolves no vector — selects exactly
 // as E2 did. Default null: the default run is still byte-identical.
 import { createHash } from 'node:crypto';
+import { REDRAWN } from '../data/assets/assets-redrawn.js';
 import { Resvg } from '@resvg/resvg-js';
 import { RESVG_FONT } from '../assets/resvgFont.mjs'; // #1970 — the bake's pinned font, never the host's
 import { ASSETS } from '../data/assets/index.js';
@@ -179,13 +180,16 @@ export function recordFor(id, sample) {
   return rec;
 }
 
+/** What a variant can be made with: a mark a redraw stands in for is out. */
+const PARTNERS = ASSETS.filter((a) => !Object.hasOwn(REDRAWN, a.id));
+
 function dealOneVariant(leadId, rng) {
   const lead = byId.get(leadId);
   if (!lead) return null;
   const start = Math.floor(rng() * VARIANT_OPS.length);
-  const partnerIdx = Math.floor(rng() * ASSETS.length);
+  const partnerIdx = Math.floor(rng() * PARTNERS.length);
   const partner =
-    ASSETS[partnerIdx].id === leadId ? ASSETS[(partnerIdx + 1) % ASSETS.length].id : ASSETS[partnerIdx].id;
+    PARTNERS[partnerIdx].id === leadId ? PARTNERS[(partnerIdx + 1) % PARTNERS.length].id : PARTNERS[partnerIdx].id;
   const seed = Math.floor(rng() * 0x7fffffff);
   for (let k = 0; k < VARIANT_OPS.length; k++) {
     let op = VARIANT_OPS[(start + k) % VARIANT_OPS.length];

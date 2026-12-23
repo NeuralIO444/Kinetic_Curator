@@ -8,6 +8,10 @@
 //
 // Pure: no clock, no store, no random. The same seed, bar and stage give the same move.
 
+import { GROW_MARKS } from '../data/growMarks.mjs';
+import { countBeats } from '../gl/countLaw.mjs';
+import { isCountMark } from '../data/countMarks.mjs';
+
 /**
  * Chosen by what shows and what is smooth: each one changes the picture on any layout, and none of them is part of the
  * placement signature, so easing one never rebuilds the layout (jitter, density and count do, which would stutter).
@@ -48,6 +52,44 @@ export const STAGE_CONTROLS = Object.freeze(
       step: 0.01,
       tags: ['motion', 'beat'],
     },
+    // Asset library plan, step 6: the marks' own dials. Only with such marks on the stage (`idleDials`).
+    {
+      // from drawing a third of themselves on a big moment to drawing half
+      key: 'markGrow',
+      top: 2,
+      label: 'grow',
+      notch: 0.5,
+      min: 0.5,
+      max: 1.5,
+      rest: 1,
+      step: 0.01,
+      tags: ['marks', 'motion'],
+    },
+    {
+      key: 'markWave',
+      top: 2,
+      label: 'wave',
+      notch: 0.5,
+      min: 0.5,
+      max: 1.75,
+      rest: 1,
+      step: 0.01,
+      tags: ['marks', 'motion', 'layout'],
+    },
+    {
+      // the counter counts beats for a while, or every second bar, and goes back. A pace is a choice, not a size: the notch
+      // always reaches the next one, and a move that would keep the pace is not made (`say` names it).
+      key: 'markCount',
+      top: 2,
+      label: 'numbers',
+      notch: 0.87,
+      min: 0.25,
+      max: 2,
+      rest: 1,
+      step: 0.01,
+      tags: ['marks', 'beat'],
+      say: (v) => (countBeats(v) > 4 ? 'every second bar' : countBeats(v) > 1 ? 'every bar' : 'every beat'),
+    },
     {
       key: 'hueRotate',
       top: 360,
@@ -62,6 +104,18 @@ export const STAGE_CONTROLS = Object.freeze(
   ].map((c) => Object.freeze({ ...c, tags: Object.freeze(c.tags) })),
 );
 const BY_KEY = new Map(STAGE_CONTROLS.map((c) => [c.key, c]));
+/** The marks' dials that would move nothing: none of their marks is on. `enabled` null = the whole library is. */
+export function idleDials(enabled) {
+  if (!enabled) return [];
+  const on = Object.keys(enabled).filter((id) => enabled[id]);
+  const grow = on.map((id) => GROW_MARKS[id]).filter(Boolean);
+  const works = {
+    markGrow: grow.length > 0,
+    markWave: grow.some((m) => m.wave || m.swell || m.rock),
+    markCount: on.some((id) => isCountMark(id)),
+  };
+  return Object.keys(works).filter((k) => !works[k]);
+}
 /** The stage's parameters with every absent control at its rest (FEEL has no key until someone moves it). */
 export const withRests = (params) => {
   const out = { ...params };
@@ -136,6 +190,7 @@ export function nextStageMove({ tags, params, homes, free, seed, bar }) {
   // at an end of the range the other way is the only way; an artist's value past the range is left alone
   if (now < c.min || now > c.max) return null;
   const value = turn(up ? 1 : -1);
-  const to = value === now ? turn(up ? -1 : 1) : value;
-  return to === now ? null : { op: 'param', key: c.key, value: to };
+  const stays = (v) => v === now || (!!c.say && c.say(v) === c.say(now));
+  const to = stays(value) ? turn(up ? -1 : 1) : value;
+  return stays(to) ? null : { op: 'param', key: c.key, value: to };
 }

@@ -188,47 +188,44 @@ ok('E draw: the garden channel is registered, deterministic, its own stream', ()
   assert.notEqual(gardenDraw(12346, 0), xs[0]);
 });
 
-ok(
-  'F stamps: absent = off; the live law is 11 since #2980 (+ stacked waves); laws 1–11 all replay; newer refused',
-  () => {
-    assert.equal(GARDEN_LAW_VERSION, 11);
-    assert.equal(LIVE_GARDEN_LAW, 11, '#2980: + stacked waves');
-    assert.deepEqual(gardenStamp(0), {});
-    assert.deepEqual(gardenStamp(), { garden: 11 });
-    assert.deepEqual(gardenStamp(1), { garden: 1 });
-    assert.throws(() => gardenStamp(12), /not a known GARDEN law/);
-    assert.equal(checkGardenStamp(undefined), 0);
-    assert.equal(checkGardenStamp(1), 1, 'a GD1 take still replays');
-    assert.equal(checkGardenStamp(2), 2);
-    assert.equal(checkGardenStamp(3), 3);
-    assert.equal(checkGardenStamp(4), 4);
-    assert.equal(checkGardenStamp(5), 5);
-    assert.equal(checkGardenStamp(6), 6);
-    assert.equal(checkGardenStamp(7), 7);
-    assert.equal(checkGardenStamp(8), 8);
-    assert.equal(checkGardenStamp(9), 9);
-    assert.equal(checkGardenStamp(10), 10);
-    assert.equal(checkGardenStamp(11), 11);
-    for (const bad of [0, 12, '1', null, true])
-      assert.throws(() => checkGardenStamp(bad), /not a stampable GARDEN law/);
-    const rec = createPerformanceRecorder();
-    rec.onInput({ seed: 1 });
-    rec.onOutput({});
-    const take = rec.finish();
-    assert.equal(take.garden, 11, 'a take recorded now names its garden');
-    checkPerformance(take);
-    const off = createPerformanceRecorder({ garden: 0 });
-    off.onInput({ seed: 1 });
-    off.onOutput({});
-    assert.ok(!('garden' in off.finish()), 'an off take carries no key');
-    assert.throws(() => checkPerformance({ ...take, garden: 12 }), /GARDEN/);
-    const proj = serializeProject({});
-    assert.ok(!('garden' in proj), 'projects carry nothing: GARDEN is on for every project (G9, G27)');
-    assert.equal(parseProject(proj).ok, true);
-    const refused = parseProject({ ...proj, garden: 12 });
-    assert.equal(refused.ok, false);
-    assert.match(refused.error, /GARDEN/);
-  },
-);
+ok('F stamps: absent = off; the live law is 12 (the breeze); laws 1–12 all replay; newer refused', () => {
+  assert.equal(GARDEN_LAW_VERSION, 12);
+  assert.equal(LIVE_GARDEN_LAW, 12, 'one gentle breeze');
+  assert.deepEqual(gardenStamp(0), {});
+  assert.deepEqual(gardenStamp(), { garden: 12 });
+  assert.deepEqual(gardenStamp(1), { garden: 1 });
+  assert.throws(() => gardenStamp(13), /not a known GARDEN law/);
+  assert.equal(checkGardenStamp(undefined), 0);
+  assert.equal(checkGardenStamp(1), 1, 'a GD1 take still replays');
+  assert.equal(checkGardenStamp(2), 2);
+  assert.equal(checkGardenStamp(3), 3);
+  assert.equal(checkGardenStamp(4), 4);
+  assert.equal(checkGardenStamp(5), 5);
+  assert.equal(checkGardenStamp(6), 6);
+  assert.equal(checkGardenStamp(7), 7);
+  assert.equal(checkGardenStamp(8), 8);
+  assert.equal(checkGardenStamp(9), 9);
+  assert.equal(checkGardenStamp(10), 10);
+  assert.equal(checkGardenStamp(11), 11);
+  assert.equal(checkGardenStamp(12), 12);
+  for (const bad of [0, 13, '1', null, true]) assert.throws(() => checkGardenStamp(bad), /not a stampable GARDEN law/);
+  const rec = createPerformanceRecorder();
+  rec.onInput({ seed: 1 });
+  rec.onOutput({});
+  const take = rec.finish();
+  assert.equal(take.garden, 12, 'a take recorded now names its garden');
+  checkPerformance(take);
+  const off = createPerformanceRecorder({ garden: 0 });
+  off.onInput({ seed: 1 });
+  off.onOutput({});
+  assert.ok(!('garden' in off.finish()), 'an off take carries no key');
+  assert.throws(() => checkPerformance({ ...take, garden: 13 }), /GARDEN/);
+  const proj = serializeProject({});
+  assert.ok(!('garden' in proj), 'projects carry nothing: GARDEN is on for every project (G9, G27)');
+  assert.equal(parseProject(proj).ok, true);
+  const refused = parseProject({ ...proj, garden: 13 });
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /GARDEN/);
+});
 
 console.log(`garden.selfcheck: ok (${n} checks)`);

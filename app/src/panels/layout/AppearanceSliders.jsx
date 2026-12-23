@@ -10,6 +10,9 @@ import { ModeRow } from '../build/te/ModeRow.jsx';
 import { stopsFor } from '../build/te/modeStops.mjs';
 import { SliderEditor } from '../build/te/editors.jsx';
 
+/** COUNT's four positions (gl/countLaw.mjs countBeats). */
+const countWord = (v) => (v > 0 ? (v < 0.75 ? '2 bars' : v < 1.5 ? 'bar' : 'beat') : 'off');
+
 export function AppearanceSliders({ layoutParams, lockedParams }) {
   // #2092: `how.reset` (the double-tap reset) rides along so the Trio can read it as the hand-back.
   const set = (key, value, how) => emit(Events.LAYOUT_PARAM, { key, value, ...(how?.reset ? { reset: true } : {}) });
@@ -75,6 +78,40 @@ export function AppearanceSliders({ layoutParams, lockedParams }) {
           { hint: 'Fades the small marks and keeps five big ones, so the empty stage shows. Zero is every mark.' },
         )}
         {btn(
+          'FIT',
+          `${Math.round((layoutParams.interlock ?? 0) * 100)}%`,
+          'interlock',
+          <SliderEditor
+            ariaLabel="Fit"
+            value={layoutParams.interlock ?? 0}
+            min={0}
+            max={1}
+            step={0.01}
+            format={(v) => `${Math.round(v * 100)}%`}
+            defaultValue={0}
+            onChange={(v) => set('interlock', v)}
+          />,
+          { hint: 'Neighbors come together until their edges meet. The layout keeps its form. Zero is as laid out.' },
+        )}
+        {btn(
+          'ARRANGE',
+          `${Math.round((layoutParams.arrange ?? 0) * 100)}%`,
+          'arrange',
+          <SliderEditor
+            ariaLabel="Arrange"
+            value={layoutParams.arrange ?? 0}
+            min={0}
+            max={1}
+            step={0.01}
+            format={(v) => `${Math.round(v * 100)}%`}
+            defaultValue={0}
+            onChange={(v) => set('arrange', Math.round(Math.round(v * 3) * 33.4) / 100)}
+          />,
+          {
+            hint: 'The same marks, dealt again by place: one family gives way to another across the stage. Goes in thirds.',
+          },
+        )}
+        {btn(
           'FEEL',
           `${Math.round((layoutParams.feel ?? 1) * 100)}%`,
           'feel',
@@ -126,6 +163,24 @@ export function AppearanceSliders({ layoutParams, lockedParams }) {
           />,
           {
             hint: 'The slow wave squiggles and stems carry. 100% is gentle, zero is still.',
+          },
+        )}
+        {btn(
+          'NUMBERS',
+          countWord(layoutParams.markCount ?? 1),
+          'markCount',
+          <SliderEditor
+            ariaLabel="Numbers"
+            value={layoutParams.markCount ?? 1}
+            min={0}
+            max={2}
+            step={0.5}
+            format={countWord}
+            defaultValue={1}
+            onChange={(v) => set('markCount', v)}
+          />,
+          {
+            hint: 'The numbers and letters inside stamps count along with the music: off, every two bars, every bar or every beat.',
           },
         )}
         {btn(

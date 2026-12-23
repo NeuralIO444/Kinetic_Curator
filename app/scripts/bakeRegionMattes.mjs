@@ -4,13 +4,15 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { ASSETS_AUTHORED as ASSETS } from '../src/data/assets/index.js';
+import { ASSETS_AUTHORED } from '../src/data/assets/index.js';
+import { ASSETS_REDRAWN } from '../src/data/assets/assets-redrawn.js';
 import { bakeLibrary, renderModule, renderReport } from '../src/assets/regionBake.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MODULE = join(root, 'src/data/assets/regions.generated.js');
 const REPORT = join(root, '..', 'docs/research/region-mattes-bake-report.md');
 
+const ASSETS = [...ASSETS_AUTHORED, ...ASSETS_REDRAWN];
 const baked = bakeLibrary(ASSETS);
 const text = renderModule(baked);
 const report = renderReport(baked, ASSETS);

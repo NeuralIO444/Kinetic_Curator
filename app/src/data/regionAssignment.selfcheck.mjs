@@ -13,6 +13,7 @@
 // regionAnim from defaults alone — for a library asset and for a custom
 // user: asset whose record rides the document.
 import assert from 'node:assert';
+import { ASSETS_REDRAWN } from './assets/assets-redrawn.js';
 
 globalThis.localStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
@@ -111,7 +112,8 @@ console.log('regionAssignment (family table): OK');
 
 // ── the baked library carries exactly the defaults ───────────────────
 {
-  const authored = new Map(ASSETS_AUTHORED.map((a) => [a.id, a]));
+  const redrawn = new Set(ASSETS_REDRAWN.map((a) => a.id));
+  const authored = new Map([...ASSETS_AUTHORED, ...ASSETS_REDRAWN].map((a) => [a.id, a]));
   let assignedAssets = 0,
     assignedRegions = 0;
   const perFamily = {};
@@ -119,6 +121,7 @@ console.log('regionAssignment (family table): OK');
     const expected = familyDefaultRegionKinemes(authored.get(a.id), a.regions || []);
     if (expected) {
       assert.deepEqual(a.regionKinemes, expected, `${a.id}: baked assignments == the family rule`);
+      if (redrawn.has(a.id)) continue; // held to the rule, not in the counts below
       assignedAssets++;
       assignedRegions += Object.keys(expected).length;
       perFamily[a.category] = (perFamily[a.category] || 0) + 1;

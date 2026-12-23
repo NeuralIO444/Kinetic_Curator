@@ -15,6 +15,7 @@ import { ASSETS_RISO } from '../data/assets/assets-riso.js';
 import { ASSETS_CONSTRUCTS } from '../data/assets/index.js';
 import { ASSETS_LETTERS } from '../data/assets/assets-letterforms.js'; // #2150: the caps/digits pack
 import { SOLO_TEXT_STAMP_IDS } from '../data/assets/assets-stamp-radial.js'; // #2150: the bare <text> letter/number stamps
+import { RETIRED_IDS } from '../data/assets/assets-redrawn.js'; // a redraw stands in for these
 import { PIXEL_LETTER_ANATOMY_IDS } from '../data/assets/assets-pixel-glyphs.js'; // #2150 (Q4): the letter-anatomy emblems
 
 // #1982 — the kana stamps are poem-only (FIELD): catalogue members so the
@@ -45,6 +46,7 @@ const POEM_ONLY_IDS = new Set([
     ...ASSETS_LETTERS,
   ].map((a) => a.id),
   ...SOLO_TEXT_STAMP_IDS,
+  ...RETIRED_IDS,
   ...PIXEL_LETTER_ANATOMY_IDS,
 ]);
 

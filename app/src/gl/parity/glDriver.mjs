@@ -460,12 +460,15 @@ export async function renderAccumViaGL(
  */
 export async function presentProbeViaGL(contract, opts = {}) {
   const page = await ensurePage();
-  const res = await evaluateChunked(page, '__kcPresentProbe', buildRenderPayload(contract, opts));
+  const payload = buildRenderPayload(contract, opts);
+  for (const k of ['p3', 'p3Before', 'p3Lost', 'melt', 'resolveOpts']) if (k in opts) payload[k] = opts[k]; // #2799
+  const res = await evaluateChunked(page, '__kcPresentProbe', payload);
   return {
     shown: Buffer.from(res.shownB64, 'base64'),
     readback: Buffer.from(res.readbackB64, 'base64'),
     width: res.width,
     height: res.height,
+    space: res.space, // #2799: the canvas's colour space
   };
 }
 

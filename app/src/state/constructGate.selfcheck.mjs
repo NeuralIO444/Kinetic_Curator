@@ -141,7 +141,7 @@ const base = () => ({ ...S(), layoutParams: { ...S().layoutParams } });
 // 5 — the placeable pool.
 {
   const src = readFileSync(join(here, '../gl/liveResolve.mjs'), 'utf8');
-  assert.match(src, /CONSTRUCT_IDS\.has\(a\.id\)\s*\?\s*!!\(src\.enabledAssets && src\.enabledAssets\[a\.id\]\)/);
+  assert.match(src, /NAMED_ONLY_IDS\.has\(a\.id\)\s*\?\s*!!\(src\.enabledAssets && src\.enabledAssets\[a\.id\]\)/);
   ok('the resolver places a construct only when a pool names it (an all-era null pool never does)');
 }
 
@@ -183,7 +183,11 @@ const base = () => ({ ...S(), layoutParams: { ...S().layoutParams } });
   assert.equal(COMPLEX_SHAPES, 4);
   const dealableNow = dealableRecords(ASSETS);
   const complexAll = ASSETS.filter((a) => isComplexAsset(a.id) && dealableNow.some((r) => r.id === a.id));
-  assert.equal(complexAll.length, 130, 'the 130 complex (4+ shape) dealable assets Matt cut');
+  assert.equal(
+    complexAll.length,
+    130 + 1,
+    'the 130 complex (4+ shape) dealable assets Matt cut, and the crossed hatch',
+  );
   const reduced = reducedRecords(dealableRecords(ASSETS));
   assert.equal(
     reduced.length + complexAll.filter((a) => dealableRecords(ASSETS).some((r) => r.id === a.id)).length,

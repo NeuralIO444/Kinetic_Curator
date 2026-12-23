@@ -20,6 +20,7 @@
 //
 // Pure data + derivation; deterministic (asset pools are drawn from a seed hashed from the voice id).
 import { FLAGSHIP_VOICES, STUB_VOICES, MOTION_MODES, fullShapeSet, voiceStyles } from './voices.js';
+import { REDRAWN } from './assets/assets-redrawn.js';
 import { resolvePalette } from './palettes.js';
 import { ASSETS } from './assets/index.js';
 import { POEM_ONLY_STAMP_IDS } from '../poets/placement.js'; // #2000: the poem-only union (then kana ∪ kanji); #2002: the union grew — placement's POEM_ONLY_STAMP_IDS is the one set
@@ -1007,9 +1008,15 @@ const records = assetRecords(ASSETS);
 // stamps: the solo text stamps and the pixel letter-anatomy emblems (Q4).
 // The caps/digits arrive via the union itself (placement grew by
 // LETTER_STAMP_IDS), so no family wardrobe can wear a solo glyph either way.
+// A redraw takes the seat of the mark it stands in for. The two spirals and the hatch that came with the redraws are left to the
+// rolls, so every voice wears what it wore.
 const wardrobeRecords = records.filter(
   (r) =>
-    !POEM_ONLY_STAMP_IDS.has(r.id) && !SOLO_TEXT_STAMP_IDS.includes(r.id) && !PIXEL_LETTER_ANATOMY_IDS.includes(r.id),
+    !Object.hasOwn(REDRAWN, r.id) &&
+    !['line_spiral_02', 'line_spiral_03', 'line_hatch_03'].includes(r.id) &&
+    !POEM_ONLY_STAMP_IDS.has(r.id) &&
+    !SOLO_TEXT_STAMP_IDS.includes(r.id) &&
+    !PIXEL_LETTER_ANATOMY_IDS.includes(r.id),
 );
 const hash = (s) => {
   let h = 2166136261;

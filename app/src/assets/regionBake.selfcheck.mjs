@@ -2,6 +2,7 @@
 // #1432 — the region mattes baked for the built-in library: fixtures, the cap, the slots, the shape, and that the
 // committed data is exactly what the bake gives (bit for bit).
 import assert from 'node:assert/strict';
+import { ASSETS_REDRAWN } from '../data/assets/assets-redrawn.js';
 import { readFileSync } from 'node:fs';
 import { ASSETS, ASSETS_AUTHORED } from '../data/assets/index.js';
 import { bakeAsset, bakeLibrary, capRegions, readingOrder, renderModule, REGION_CAP } from './regionBake.mjs';
@@ -137,6 +138,7 @@ const byId = (id) => ASSETS_AUTHORED.find((a) => a.id === id);
   assert.equal(
     ASSETS.length,
     ASSETS_AUTHORED.length +
+      ASSETS_REDRAWN.length +
       ASSETS_KANA.length +
       ASSETS_KANJI.length +
       ASSETS_LATIN.length +
@@ -159,7 +161,7 @@ const byId = (id) => ASSETS_AUTHORED.find((a) => a.id === id);
       assert.ok(!('regions' in a) && !('regionSlots' in a), `${a.id}: a poem-only stamp carries no baked mattes`);
       continue;
     }
-    const base = byId(a.id);
+    const base = byId(a.id) ?? ASSETS_REDRAWN.find((r) => r.id === a.id);
     assert.equal(a.svg, base.svg, `${a.id}: the art itself is untouched`);
     if (!a.regions) {
       assert.ok(!('regionSlots' in a), `${a.id}: no empty keys`);
@@ -191,7 +193,7 @@ const byId = (id) => ASSETS_AUTHORED.find((a) => a.id === id);
   assert.equal(Object.keys(BAKED_REGIONS).length, withRegions);
   // nothing else about the records changed: same keys plus the bake's three
   for (const a of ASSETS.slice(0, 40)) {
-    const extra = Object.keys(a).filter((k) => !(k in byId(a.id)));
+    const extra = Object.keys(a).filter((k) => !(k in (byId(a.id) ?? ASSETS_REDRAWN.find((r) => r.id === a.id))));
     assert.ok(
       extra.every((k) => k === 'regions' || k === 'regionSlots' || k === 'regionKinemes'),
       `${a.id}: only regions / regionSlots / regionKinemes added`,
@@ -201,7 +203,7 @@ const byId = (id) => ASSETS_AUTHORED.find((a) => a.id === id);
 
 // 5. bit for bit: the committed data module is exactly what the bake gives, and a second bake is the same bytes
 {
-  const fresh = bakeLibrary(ASSETS_AUTHORED);
+  const fresh = bakeLibrary([...ASSETS_AUTHORED, ...ASSETS_REDRAWN]);
   const text = renderModule(fresh);
   // The committed file was baked on one machine; the rasteriser's anti-aliasing differs a hair between platforms (macOS
   // arm64 vs the Linux runner: a few areas and centres move by a pixel's worth). So the committed data is checked
@@ -233,10 +235,15 @@ const byId = (id) => ASSETS_AUTHORED.find((a) => a.id === id);
       assert.ok(Math.abs(k.area - r.area) <= Math.max(60, 0.02 * r.area), `${id} ${r.id}.area: ${k.area} vs ${r.area}`);
     });
   }
-  assert.equal(renderModule(bakeLibrary(ASSETS_AUTHORED)), text, 'a second bake is the same bytes');
+  assert.equal(
+    renderModule(bakeLibrary([...ASSETS_AUTHORED, ...ASSETS_REDRAWN])),
+    text,
+    'a second bake is the same bytes',
+  );
   const report = readFileSync(new URL('../../../docs/research/region-mattes-bake-report.md', import.meta.url), 'utf8');
   assert.ok(
-    report.includes(`Assets in the library: ${ASSETS_AUTHORED.length}.`) && /Count histogram/.test(report),
+    report.includes(`Assets in the library: ${ASSETS_AUTHORED.length + ASSETS_REDRAWN.length}.`) &&
+      /Count histogram/.test(report),
     'the report is committed',
   );
 }

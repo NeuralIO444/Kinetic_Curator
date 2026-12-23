@@ -48,6 +48,7 @@ import {
   UPSCALE_FS,
   blendIdFor,
 } from './shaders.mjs';
+import { TO_P3_FS, wideFold, wideScreen } from './wideColor.mjs'; // #2799
 import { FILM_DISPLAY_FS, RESOLVE_FS, RESOLVE_FS_LEAN } from './resolveFs.mjs'; // #2794 FILM: RESOLVE_FS_LEAN is the FILM-off resolve
 import { WET_LOOK, WET_LOOK_FS } from './wetLook.mjs';
 import { bindResolveProbe, resolveGain } from './resolveBind.mjs';
@@ -85,13 +86,17 @@ import {
   stripFramesFor,
 } from '../data/cellKinemes.js'; // #1431 KINEME C
 import { LIVE_MARK_LAW, markSeed, markWord } from './markSeed.mjs';
-import { growWords, growCell, GROW_COLS, GROW_ROWS } from './growLaw.mjs'; // GROW and WAVE
+import { growWords, growCell, CHARS_HIGH, GROW_COLS, GROW_ROWS } from './growLaw.mjs'; // GROW and WAVE
 import { GROW_MAP_SIZE } from './growMap.mjs';
-import { growMapOf, warmGrowMaps } from './growStore.mjs';
+import { charMapOf, growMapOf, warmGrowMaps } from './growStore.mjs';
+import { countWords, COUNT_CELL, COUNT_COLS } from './countLaw.mjs'; // COUNT
+import { isCountMark } from '../data/countMarks.mjs';
 import { isGrowMark } from '../data/growMarks.mjs';
 import { NOTE_PERIOD_LAW } from '../engine/clockLaw.mjs'; // Beat clock BC3 (#2815)
 import { isStrokeOnlyInkAsset } from '../data/inkPaint.js'; // #2104 Q2: the paint-structure predicate — line work takes the ink
 import { kinemePhase, KINEME_KINDS, KINEME_TABLE_MAX } from '../data/kinemes.js'; // #1433 R2: per-region phase = the house seed hash of (asset id, region id); #2116: the scatter kind
+import { createBevelField, BEVEL_FIELD_COST } from './bevelField.mjs'; // #2797
+import { createSunField, SUN_FIELD_COST } from './sunField.mjs'; // #2798
 import { createContactShadow, CONTACT_SHADOW_COST, POOL_INK, POOL_PAPER } from './contactShadow.mjs'; // #1183 contact shadow, #2796
 import { PLATE_GEO_DEFAULTS } from '../engine/plateBody.mjs'; // #1585 (Materials M4): packer defaults for the param attribute
 import { WASH_PARAM_DEFAULTS } from '../engine/washBody.mjs'; // #1585
@@ -237,8 +242,11 @@ function makeTarget(gl, w, h, float16) {
   return { tex, fb, w, h };
 }
 
+const textureSizes = new WeakMap(); // texture -> [w, h], for a pass that needs its source's size
+
 function uploadTexture(gl, pixels, w, h, { mipmap = false, nearest = false, mipmaps = null } = {}) {
   const tex = gl.createTexture();
+  textureSizes.set(tex, [w, h]);
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
@@ -346,6 +354,8 @@ export const RENDERER_PROGRAMS = [
       'u_pool',
       'u_poolInk', // #2796
       'u_poolPaper',
+      'u_bevelField', // #2797
+      'u_bevelMix',
       'u_kinemeTab', // #2821: the 256-slot kineme table texture
       'u_kinemeTime',
       'u_break',
@@ -387,6 +397,8 @@ export const RENDERER_PROGRAMS = [
       'u_pool',
       'u_poolInk', // #2796
       'u_poolPaper',
+      'u_bevelField', // #2797
+      'u_bevelMix',
       'u_hands',
       'u_spec',
       'u_specA',
@@ -436,6 +448,8 @@ export const RENDERER_PROGRAMS = [
       'u_pool',
       'u_poolInk', // #2796
       'u_poolPaper',
+      'u_bevelField', // #2797
+      'u_bevelMix',
       'u_hands',
       'u_film', // #2794: the shared QUAD_FS declares it
       'u_growMap', // GROW: the same
@@ -665,6 +679,8 @@ for (const def of RENDERER_PROGRAMS) {
 // carries `shadow` in the contract only when its knob is up, a pattern is below, and it is not shed). Tier 2 per
 // Matt (2026-10-12): shed after the tier-1 extras, as one piece — sceneContract.js applies the shed.
 registerCostTier('gl/contact-shadow', CONTACT_SHADOW_COST);
+registerCostTier('gl/bevel-field', BEVEL_FIELD_COST);
+registerCostTier('gl/sun-field', SUN_FIELD_COST);
 // #1482 P3: spectrum marks — three texelFetch per instance and a 4 KB texture, only while a dial is up. Shed with the
 // contact shadow's rung (sceneContract.spectrumMarksShed: perfTier1 AND PERF quality), before body counts.
 registerCostTier('gl/spectrum-marks', {
@@ -1100,7 +1116,9 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
     const own =
       cellFrame && cellFrame.grow && !it.engrave && isGrowMark(it.asset, cellFrame.grow.law)
         ? growWords(it, markSeed(it), cellFrame.grow, cellFrame.growCell(it.asset), it._cell?.geo)
-        : null;
+        : cellFrame && cellFrame.count && !it.engrave && !it._cell && isCountMark(it.asset, cellFrame.count.law)
+          ? cellFrame.countChars(countWords(it.asset, cellFrame.count))
+          : null;
     const stripK = cellFrame && stripFramesFor(it.asset) ? getCellKineme(ASSET_CELL_KINEME[it.asset]) : null;
     if (stripK) {
       // #2104 step 4 (§10 ruling 4) — the cell library's LINE-BOIL runs on the standing
@@ -1297,11 +1315,11 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   // the full program, exactly as before.
   const compFull = progs.composite;
   const resFull = progs.resolve;
-  const buildFilmLean = (key, fs) => {
+  const buildFilmLean = (key, fs, kind = 'lean') => {
     const def = RENDERER_PROGRAMS.find((d) => d.key === key);
     let p = null;
     try {
-      p = buildProgramChecked(gl, def.vs, fs, { name: `${def.name}~lean`, vsFile: def.vsFile, fsFile: def.fsFile });
+      p = buildProgramChecked(gl, def.vs, fs, { name: `${def.name}~${kind}`, vsFile: def.vsFile, fsFile: def.fsFile });
       auditProgramChecked(
         gl,
         p,
@@ -1319,6 +1337,23 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   const resLean = buildFilmLean('resolve', RESOLVE_FS_LEAN) || resFull;
   // FILM's curve on its own, for a frame that FXAA smooths afterwards (resolveFs.mjs FILM_DISPLAY_FS).
   const filmDispProg = buildFilmLean('resolve', FILM_DISPLAY_FS);
+  // #2799: the same two FILM programs for a P3 canvas, and an sRGB picture written in P3 numbers. Built when a frame first
+  // asks, so a screen without P3 never compiles them. null = not to be had, and the stage stays in sRGB.
+  const wideProgs = {};
+  function wideProg(key) {
+    if (!(key in wideProgs)) {
+      wideProgs[key] = buildFilmLean(
+        'resolve',
+        key === 'curve'
+          ? wideFold(FILM_DISPLAY_FS, 'FILM_DISPLAY_FS')
+          : key === 'whole'
+            ? wideFold(RESOLVE_FS, 'RESOLVE_FS')
+            : TO_P3_FS,
+        `p3-${key}`,
+      );
+    }
+    return wideProgs[key];
+  }
   let filmDispT = null; // its target, made on the first such frame
   function freeFilmDisplay() {
     if (!filmDispT) return;
@@ -1327,10 +1362,10 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     filmDispT = null;
   }
   /** The frame as the viewer sees it, encoded, when that is worth a pass of its own; null = resolve it whole. */
-  function filmDisplay(tex, w, h, opts) {
+  function filmDisplay(tex, w, h, opts, prog = filmDispProg) {
     const faked = (opts.fake || []).some((v) => v > 0);
     // `whole`: how stbnResolve.selfcheck.mjs asks for the one-pass resolve, to compare the two
-    if (!filmOn || !opts.fxaa || faked || opts.whole || !filmDispProg || resLean === resFull) return null;
+    if (!filmOn || !opts.fxaa || faked || opts.whole || !prog || resLean === resFull) return null;
     if (!filmDispT || filmDispT.w !== w || filmDispT.h !== h) {
       freeFilmDisplay();
       filmDispT = makeTarget(gl, w, h, true);
@@ -1338,10 +1373,10 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, filmDispT.fb);
     gl.viewport(0, 0, w, h);
     gl.disable(gl.BLEND);
-    gl.useProgram(filmDispProg);
-    gl.uniform1i(U(filmDispProg, 'u_src'), bindTex(0, tex));
-    gl.uniform1f(U(filmDispProg, 'u_exposure'), resolveGain(opts));
-    drawFullscreen(filmDispProg);
+    gl.useProgram(prog);
+    gl.uniform1i(U(prog, 'u_src'), bindTex(0, tex));
+    gl.uniform1f(U(prog, 'u_exposure'), resolveGain(opts));
+    drawFullscreen(prog);
     return filmDispT;
   }
   let compProg = compLean;
@@ -1602,6 +1637,37 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     bindTex,
   });
 
+  // #2798 — the sun's soft shadows and bounce: the same checked build, compiled when a light first carries shade.
+  const sunField = createSunField(gl, {
+    buildProgram: (def) => {
+      const p = buildProgramChecked(gl, FULL_VS, def.fs, {
+        name: def.name,
+        vsFile: 'shaders.mjs:FULL_VS',
+        fsFile: def.fsFile,
+      });
+      auditProgramChecked(gl, p, def.uniforms, { name: def.name, file: 'sunField.mjs' });
+      return p;
+    },
+    drawFullscreen,
+    bindTex,
+  });
+
+  // #2797 — the bevel's distance field: the same checked build, compiled at the first bake.
+  const bevelField = createBevelField(gl, {
+    buildProgram: (def) => {
+      const p = buildProgramChecked(gl, FULL_VS, def.fs, {
+        name: def.name,
+        vsFile: 'shaders.mjs:FULL_VS',
+        fsFile: def.fsFile,
+      });
+      auditProgramChecked(gl, p, def.uniforms, { name: def.name, file: 'bevelField.mjs' });
+      return p;
+    },
+    drawFullscreen,
+    bindTex,
+    sizeOf: (tex) => textureSizes.get(tex),
+  });
+
   // #1411 — the coalescence finish's program goes through the same checked build + audit.
   const dishCoalesce = createCoalesceFinish(gl, {
     buildProgram: (def) => {
@@ -1642,6 +1708,14 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(p, 'u_pool'), sun ? sun.pool || 0 : 0);
     gl.uniform3fv(U(p, 'u_poolInk'), filmOn ? srgb2lin3(ink) : ink);
     gl.uniform3fv(U(p, 'u_poolPaper'), filmOn ? srgb2lin3(paper) : paper);
+  };
+  /** #2797: the light's edges, and the atlas's distance field (baked at the frame's start, only when one asks for it). */
+  const BEVEL_UNIT = 8; // clear of the atlas, the spectrum, the field body, the kineme table and GROW
+  const bevelUniforms = (p, atlasTex) => {
+    const mix = sun?.edges;
+    gl.uniform4f(U(p, 'u_bevelMix'), ...(mix ?? [1, 0, 0, 0]));
+    gl.uniform1i(U(p, 'u_bevelField'), bindTex(BEVEL_UNIT, mix ? bevelField.of(atlasTex) : null));
+    gl.activeTexture(gl.TEXTURE0);
   };
   let hands = { crooked: 0, open: 0 };
   let ownSeeds = true; // mark law 1 (gl/markSeed.mjs); a take recorded before it draws under law 0
@@ -1745,24 +1819,45 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     const map = cell && growMapOf(asset);
     if (map) {
       const N = GROW_MAP_SIZE;
-      gl.activeTexture(gl.TEXTURE0 + GROW_UNIT);
-      if (!growTex) {
-        growTex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, growTex);
-        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, GROW_COLS * N, GROW_ROWS * N);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      }
-      gl.bindTexture(gl.TEXTURE_2D, growTex);
+      growTexture();
       const x = Math.round(cell[0] * GROW_COLS) * N;
-      const y = Math.round(cell[1] * GROW_ROWS) * N;
+      const y = Math.round(cell[1] / cell[3]) * N;
       gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, N, N, gl.RG, gl.FLOAT, map);
       gl.activeTexture(gl.TEXTURE0);
     }
     growMade.set(asset, map ? cell : null);
     return growMade.get(asset);
+  }
+  /** The texture of the maps, on its unit: the marks' maps, and the stamps' characters under them. */
+  function growTexture() {
+    gl.activeTexture(gl.TEXTURE0 + GROW_UNIT);
+    if (!growTex) {
+      growTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, growTex);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, GROW_COLS * GROW_MAP_SIZE, CHARS_TOP + CHARS_HIGH);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, growTex);
+  }
+  // COUNT (gl/countLaw.mjs): the frame's block, and the characters that are up already.
+  let count = null;
+  const CHARS_TOP = GROW_ROWS * GROW_MAP_SIZE;
+  const charsUp = new Set();
+  function countChars(words) {
+    for (let k = 4; k < 12; k++) {
+      const i = words[k];
+      if (i < 0 || charsUp.has(i)) continue;
+      const N = COUNT_CELL;
+      growTexture();
+      const y = CHARS_TOP + Math.floor(i / COUNT_COLS) * N;
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, (i % COUNT_COLS) * N, y, N, N, gl.RG, gl.FLOAT, charMapOf(i));
+      gl.activeTexture(gl.TEXTURE0);
+      charsUp.add(i);
+    }
+    return words;
   }
   function growUniforms(p) {
     gl.uniform1i(U(p, 'u_growMap'), bindTex(GROW_UNIT, growTex));
@@ -1999,6 +2094,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(p, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(p, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0);
     poolUniforms(p);
+    bevelUniforms(p, atlasTex);
     gl.uniform2f(U(p, 'u_hands'), hands.crooked || 0, hands.open || 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, cornerVbo);
     gl.enableVertexAttribArray(0);
@@ -2146,6 +2242,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(quadProg, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(quadProg, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0); // #594 PR2
     poolUniforms(quadProg);
+    bevelUniforms(quadProg, atlasTex);
     // #781 KINEME / #2821: the table texture (kind, period, amp, fade; stack row) per slot; untouched slots stay 0.
     uploadKinemeTable(kinemeTable);
     uploadKinemeOrigins();
@@ -2363,6 +2460,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(p, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(p, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0);
     poolUniforms(p);
+    bevelUniforms(p, atlasTex);
     gl.uniform2f(U(p, 'u_hands'), hands.crooked || 0, hands.open || 0);
     gl.uniform1i(U(p, 'u_atlas'), bindTex(0, atlasTex));
     // #1482 P3: off uploads nothing and sends zeros, so the shader's branch never enters.
@@ -2436,6 +2534,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       kinemes: kinemeTable,
       ...(ownSeeds ? { ownSeeds } : {}),
       ...(grow ? { grow, growCell: growCellReady } : {}),
+      ...(count ? { count, countChars } : {}),
       // #2104 step 4 — the standing world's boil rides the frame clock only while a world
       // stands, so a world-less frame's cellFrame is exactly the pre-world shape.
       ...(worldBoilFps > 0 ? { boilFps: worldBoilFps } : {}),
@@ -2544,8 +2643,14 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     return { atlasTex };
   }
 
+  /** An atlas goes with the field baked from it. */
+  function freeAtlas(tex) {
+    bevelField.free(tex);
+    gl.deleteTexture(tex);
+  }
+
   function freeStatic(uploaded) {
-    gl.deleteTexture(uploaded.atlasTex);
+    freeAtlas(uploaded.atlasTex);
   }
 
   /** Frame targets (16F premultiplied; RGBA8 for final output). */
@@ -2654,6 +2759,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     ownSeeds = (contract.markLaw ?? LIVE_MARK_LAW) !== 0;
     if (contract.grow && !grow) warmGrowMaps();
     grow = contract.grow || null; // GROW and WAVE: absent = every mark as it is drawn
+    count = contract.count || null; // COUNT: absent = every stamp as it is drawn
     spec = contract.spectrum || null; // #1482 P3
     specUploaded = false;
     squash = contract.squash || 0; // #594 PR3
@@ -2688,6 +2794,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     soakField = soakFieldState(payload.wet, filmOn ? srgb2lin3(hexToRgb(bg || '#000000')) : hexToRgb(bg || '#000000'));
     syncSoakTextures();
     const { atlasTex } = uploaded;
+    if (sun?.edges) bevelField.of(atlasTex); // #2797: before any layer's target is bound
     const { layerT, scratchT, blendT, maskT, mainA, mainB } = T;
     const fxFinishChains = [];
     // #1806 slice 2 — the pattern-texture sweep (the call at the end of
@@ -2849,7 +2956,23 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
       // dWrite, so every caller's single ping-pong swap stays correct. No `shadow` key: nothing runs.
       const mask = maskFor(layer.id); // once: it re-renders the matte source into maskT
       let base = dRead;
-      if (layer.type === 'content' && layer.shadow) {
+      if (layer.type === 'content' && sun?.shade) {
+        // #2798: the sun's own shadow stands in for the contact shadow; a layer's SHADOW knob can still deepen it.
+        sunField.apply({
+          srcTex,
+          mask,
+          dstRead: dRead,
+          dstWrite: blendT,
+          sun,
+          amount: Math.max(sun.shade, layer.shadow?.amount ?? 0),
+          opacity: layer.opacity,
+          sceneW,
+          sceneH,
+          w: blendT.w,
+          h: blendT.h,
+        });
+        base = blendT;
+      } else if (layer.type === 'content' && layer.shadow) {
         contactShadow.apply({
           srcTex,
           mask,
@@ -3095,13 +3218,17 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.deleteTexture(stbnTex); // #2795
     freeFilmDisplay();
     if (filmDispProg) gl.deleteProgram(filmDispProg);
+    for (const p of Object.values(wideProgs)) if (p) gl.deleteProgram(p);
     contactShadow.dispose(); // #1183
+    bevelField.dispose();
+    sunField.dispose();
     dishCoalesce.dispose(); // #1411
     bridge.dispose();
     for (const e of patternTex.values()) gl.deleteTexture(e.tex);
     patternTex.clear();
     if (growTex) gl.deleteTexture(growTex);
     growTex = null;
+    charsUp.clear();
     growMade.clear();
     if (finScratch)
       for (const t of finScratch) {
@@ -3188,12 +3315,14 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     renderLayerInstances,
     uploadStatic,
     freeStatic,
+    freeAtlas,
     makeTarget,
     allocFrameTargets,
     freeFrameTargets,
     renderFrameInto,
     resolveTargetToBytes,
     filmDisplay,
+    wideProg,
     resolveLean: resLean,
     applyFinishChains,
     rotateCopy,
@@ -3223,6 +3352,7 @@ export function createRenderer(canvas) {
     bridge,
     uploadStatic,
     freeStatic,
+    freeAtlas,
     allocFrameTargets,
     freeFrameTargets,
     renderFrameInto,
@@ -3628,7 +3758,7 @@ export function createLiveRenderer(canvas) {
   }
 
   function setAtlas(pixels, w, h, mipmaps) {
-    if (atlasTex) gl.deleteTexture(atlasTex);
+    if (atlasTex) b.freeAtlas(atlasTex);
     atlasTex = uploadTexture(gl, pixels, w, h, {
       mipmaps: mipmaps && mipmaps.length ? mipmaps : null,
     });
@@ -3655,6 +3785,26 @@ export function createLiveRenderer(canvas) {
   // two ways of working have no space in common before that.
   let heldT = null;
   let heldAmount = 0;
+  // #2799: what the glass holds now, 'display-p3' or 'srgb'. P3 needs FILM (its curve is what makes the wider colour) or
+  // the melt in or out of it: both pictures of a melt are written in the same numbers, so neither end of it jumps.
+  // The context keeps its colour space when it is lost and restored, and a new renderer can find it in P3.
+  let glassWide = gl.drawingBufferColorSpace === 'display-p3';
+  let heldWide = false;
+  /** P3 can be had now: the context has it, the screen shows it, nothing is recording, and every program is built. */
+  const canWide = () =>
+    'drawingBufferColorSpace' in gl && wideScreen() && ['curve', 'whole', 'flat'].every((key) => b.wideProg(key));
+  function wantsWide() {
+    if (heldT && heldAmount > 0) {
+      if (!heldWide || canWide()) return heldWide;
+      dropHeld(); // a recording began in the middle of a melt: its numbers are P3, and the file's must not be
+    }
+    return b.filmOn && canWide();
+  }
+  function setGlass(wide) {
+    if (wide === glassWide) return;
+    gl.drawingBufferColorSpace = wide ? 'display-p3' : 'srgb';
+    glassWide = wide;
+  }
   /** Keep the picture last presented. Call it before the next frame is drawn: that frame reuses its target. */
   function holdPresented() {
     if (!presented?.tex) return;
@@ -3662,14 +3812,16 @@ export function createLiveRenderer(canvas) {
     if (heldT && heldAmount > 0) {
       // changed back before the last one was gone: what is on the glass is the two together, so that is what is kept
       const now = b.makeTarget(gl, canvas.width, canvas.height, false);
-      resolveOnto(presented, now.fb);
+      resolveOnto(presented, now.fb, heldWide);
       b.mixInto(now.tex, heldT, 1 - Math.min(1, heldAmount));
       gl.deleteTexture(now.tex);
       gl.deleteFramebuffer(now.fb);
       return;
     }
     heldT ??= b.makeTarget(gl, canvas.width, canvas.height, false);
-    resolveOnto(presented, heldT.fb);
+    // Kept for the melt between FILM on and off, so in P3 numbers wherever FILM is P3.
+    heldWide = canWide();
+    resolveOnto(presented, heldT.fb, heldWide);
   }
   function dropHeld() {
     if (!heldT) return;
@@ -3689,15 +3841,30 @@ export function createLiveRenderer(canvas) {
     // the live frame without re-rendering the scene.
     presented = target;
     presentedCount += 1;
-    resolveOnto(target, null);
+    const wide = wantsWide();
+    setGlass(wide);
+    resolveOnto(target, null, wide);
     if (heldT && heldAmount > 0)
       b.mixInto(heldT.tex, { fb: null, w: canvas.width, h: canvas.height }, Math.min(1, heldAmount));
   }
 
-  function resolveOnto(target, fb) {
+  function resolveOnto(target, fb, wide = false) {
+    if (wide && !b.filmOn) {
+      // FILM off, sharing the glass with a FILM picture for the length of a melt
+      const flat = b.makeTarget(gl, canvas.width, canvas.height, false);
+      resolveOnto(target, flat.fb);
+      const p = b.wideProg('flat');
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.useProgram(p);
+      gl.uniform1i(b.U(p, 'u_src'), b.bindTex(0, flat.tex));
+      b.drawFullscreen(p);
+      gl.deleteTexture(flat.tex);
+      gl.deleteFramebuffer(flat.fb);
+      return;
+    }
     const ro = b.getResolveOptions();
-    const shown = b.filmDisplay(target.tex, target.w ?? TW, target.h ?? TH, ro);
-    const prog = shown ? b.resolveLean : b.progs.resolve;
+    const shown = b.filmDisplay(target.tex, target.w ?? TW, target.h ?? TH, ro, wide ? b.wideProg('curve') : undefined);
+    const prog = shown ? b.resolveLean : wide ? b.wideProg('whole') : b.progs.resolve;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.disable(gl.BLEND);
@@ -4113,7 +4280,7 @@ export function createLiveRenderer(canvas) {
     dropHeld();
     if (wetLookMaskTex) gl.deleteTexture(wetLookMaskTex);
     if (wetLookStillTex) gl.deleteTexture(wetLookStillTex);
-    if (atlasTex) gl.deleteTexture(atlasTex);
+    if (atlasTex) b.freeAtlas(atlasTex);
     if (T) b.freeFrameTargets(T);
     if (OT) b.freeFrameTargets(OT);
     if (AT) b.freeFrameTargets(AT);
@@ -4126,6 +4293,9 @@ export function createLiveRenderer(canvas) {
     setWetLook,
     holdPresented,
     setHeld,
+    get wide() {
+      return glassWide; // #2799: the canvas is in Display P3
+    },
     hasAtlas: () => !!atlasTex,
     renderFrame,
     renderAccumInputFrame,

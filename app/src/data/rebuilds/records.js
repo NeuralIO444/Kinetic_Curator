@@ -21,139 +21,157 @@ import r18 from './dot_field_05.json' with { type: 'json' };
 import r19 from './dot_ring_01.json' with { type: 'json' };
 import r20 from './dot_speckle_01.json' with { type: 'json' };
 import r21 from './flora_branch_01.json' with { type: 'json' };
-import r22 from './flora_clover_01.json' with { type: 'json' };
-import r23 from './flora_flower_01.json' with { type: 'json' };
-import r24 from './flora_flower_02.json' with { type: 'json' };
-import r25 from './flora_flower_03.json' with { type: 'json' };
-import r26 from './flora_flower_04.json' with { type: 'json' };
-import r27 from './flora_palm_01.json' with { type: 'json' };
-import r28 from './flora_pinwheel_01.json' with { type: 'json' };
-import r29 from './flora_seed_01.json' with { type: 'json' };
-import r30 from './flora_seedhead_01.json' with { type: 'json' };
-import r31 from './flora_sprig_01.json' with { type: 'json' };
-import r32 from './flora_sprig_02.json' with { type: 'json' };
-import r33 from './flora_vine_01.json' with { type: 'json' };
-import r34 from './frg03.json' with { type: 'json' };
-import r35 from './frg04.json' with { type: 'json' };
-import r36 from './frg09.json' with { type: 'json' };
-import r37 from './frg11.json' with { type: 'json' };
-import r38 from './geo_burst_01.json' with { type: 'json' };
-import r39 from './hae_ammonite_01.json' with { type: 'json' };
-import r40 from './hae_ciliate_01.json' with { type: 'json' };
-import r41 from './hae_coral_01.json' with { type: 'json' };
-import r42 from './hae_diatom_01.json' with { type: 'json' };
-import r43 from './hae_diatom_02.json' with { type: 'json' };
-import r44 from './hae_fern_01.json' with { type: 'json' };
-import r45 from './hae_flagella_01.json' with { type: 'json' };
-import r46 from './hae_kelp_01.json' with { type: 'json' };
-import r47 from './hae_medusa_01.json' with { type: 'json' };
-import r48 from './hae_mycelium_01.json' with { type: 'json' };
-import r49 from './hae_nerve_01.json' with { type: 'json' };
-import r50 from './hae_plume_01.json' with { type: 'json' };
-import r51 from './hae_pollen_01.json' with { type: 'json' };
-import r52 from './hae_radiolarian_01.json' with { type: 'json' };
-import r53 from './hae_radiolarian_02.json' with { type: 'json' };
-import r54 from './hae_root_01.json' with { type: 'json' };
-import r55 from './hae_siphonophore_01.json' with { type: 'json' };
-import r56 from './hae_sponge_01.json' with { type: 'json' };
-import r57 from './hae_starfish_01.json' with { type: 'json' };
-import r58 from './hae_tendril_01.json' with { type: 'json' };
-import r59 from './line_hatch_01.json' with { type: 'json' };
-import r60 from './line_hatch_02.json' with { type: 'json' };
-import r61 from './line_tally_01.json' with { type: 'json' };
-import r62 from './line_target_01.json' with { type: 'json' };
-import r63 from './mic_cropmarks.json' with { type: 'json' };
-import r64 from './mic_crosshair.json' with { type: 'json' };
-import r65 from './mic_dial.json' with { type: 'json' };
-import r66 from './mic_dotgrid_3.json' with { type: 'json' };
-import r67 from './mic_dotgrid_5.json' with { type: 'json' };
-import r68 from './mic_label.json' with { type: 'json' };
-import r69 from './mic_specbar_h.json' with { type: 'json' };
-import r70 from './mic_specbar_v.json' with { type: 'json' };
-import r71 from './mic_tag.json' with { type: 'json' };
-import r72 from './mic_ticks_h.json' with { type: 'json' };
-import r73 from './mic_ticks_ring.json' with { type: 'json' };
-import r74 from './mrk_dots_01.json' with { type: 'json' };
-import r75 from './mrk_dots_02.json' with { type: 'json' };
-import r76 from './mrk_hatch_01.json' with { type: 'json' };
-import r77 from './mrk_pit_01.json' with { type: 'json' };
-import r78 from './mrk_quad_01.json' with { type: 'json' };
-import r79 from './mrk_rain_01.json' with { type: 'json' };
-import r80 from './mrk_ring_01.json' with { type: 'json' };
-import r81 from './mrk_spear_01.json' with { type: 'json' };
-import r82 from './mrk_sun_01.json' with { type: 'json' };
-import r83 from './mrk_tally_01.json' with { type: 'json' };
-import r84 from './mrk_tally_02.json' with { type: 'json' };
-import r85 from './mrk_zig_01.json' with { type: 'json' };
-import r86 from './org_blob_01.json' with { type: 'json' };
-import r87 from './org_blob_dotted_01.json' with { type: 'json' };
-import r88 from './org_leaf_02.json' with { type: 'json' };
-import r89 from './org_petal_01.json' with { type: 'json' };
-import r90 from './org_petal_02.json' with { type: 'json' };
-import r91 from './org_pod_02.json' with { type: 'json' };
-import r92 from './pxg_arch.json' with { type: 'json' };
-import r93 from './pxg_bowl.json' with { type: 'json' };
-import r94 from './pxg_chevron.json' with { type: 'json' };
-import r95 from './pxg_counter.json' with { type: 'json' };
-import r96 from './pxg_cross.json' with { type: 'json' };
-import r97 from './pxg_cross_b.json' with { type: 'json' };
-import r98 from './pxg_diamond.json' with { type: 'json' };
-import r99 from './pxg_diamond_b.json' with { type: 'json' };
-import r100 from './pxg_flag.json' with { type: 'json' };
-import r101 from './pxg_fork.json' with { type: 'json' };
-import r102 from './pxg_frame.json' with { type: 'json' };
-import r103 from './pxg_frame_b.json' with { type: 'json' };
-import r104 from './pxg_gate.json' with { type: 'json' };
-import r105 from './pxg_key.json' with { type: 'json' };
-import r106 from './pxg_ligature.json' with { type: 'json' };
-import r107 from './pxg_nest.json' with { type: 'json' };
-import r108 from './pxg_nest_b.json' with { type: 'json' };
-import r109 from './pxg_orbit.json' with { type: 'json' };
-import r110 from './pxg_orbit_b.json' with { type: 'json' };
-import r111 from './pxg_plus.json' with { type: 'json' };
-import r112 from './pxg_plus_b.json' with { type: 'json' };
-import r113 from './pxg_serif.json' with { type: 'json' };
-import r114 from './pxg_split.json' with { type: 'json' };
-import r115 from './pxg_stem.json' with { type: 'json' };
-import r116 from './pxg_totem.json' with { type: 'json' };
-import r117 from './pxg_totem_b.json' with { type: 'json' };
-import r118 from './pxg_window.json' with { type: 'json' };
-import r119 from './pxg_window_b.json' with { type: 'json' };
-import r120 from './rad_iris_01.json' with { type: 'json' };
-import r121 from './rad_orbit_dot_01.json' with { type: 'json' };
-import r122 from './rad_petals_01.json' with { type: 'json' };
-import r123 from './rad_pie_01.json' with { type: 'json' };
-import r124 from './rad_radial_01.json' with { type: 'json' };
-import r125 from './rad_radial_02.json' with { type: 'json' };
-import r126 from './rad_rings_01.json' with { type: 'json' };
-import r127 from './rad_rings_02.json' with { type: 'json' };
-import r128 from './rad_rings_03.json' with { type: 'json' };
-import r129 from './rad_split_01.json' with { type: 'json' };
-import r130 from './rad_target_01.json' with { type: 'json' };
-import r131 from './riso_1js_1.json' with { type: 'json' };
-import r132 from './riso_1js_10.json' with { type: 'json' };
-import r133 from './riso_1js_11.json' with { type: 'json' };
-import r134 from './riso_1js_12.json' with { type: 'json' };
-import r135 from './riso_1js_14.json' with { type: 'json' };
-import r136 from './riso_1js_17.json' with { type: 'json' };
-import r137 from './riso_1js_21.json' with { type: 'json' };
-import r138 from './riso_1js_23.json' with { type: 'json' };
-import r139 from './riso_1js_3.json' with { type: 'json' };
-import r140 from './riso_1js_4.json' with { type: 'json' };
-import r141 from './riso_1js_5.json' with { type: 'json' };
-import r142 from './riso_1js_8.json' with { type: 'json' };
-import r143 from './scn01.json' with { type: 'json' };
-import r144 from './scn02.json' with { type: 'json' };
-import r145 from './scn03.json' with { type: 'json' };
-import r146 from './scn04.json' with { type: 'json' };
-import r147 from './scn06.json' with { type: 'json' };
-import r148 from './scn07.json' with { type: 'json' };
-import r149 from './scn08.json' with { type: 'json' };
-import r150 from './scn09.json' with { type: 'json' };
-import r151 from './scn10.json' with { type: 'json' };
-import r152 from './scn11.json' with { type: 'json' };
-import r153 from './stamp_barcode_01.json' with { type: 'json' };
-import r154 from './xsh07.json' with { type: 'json' };
+import r22 from './flora_bud_01_r.json' with { type: 'json' };
+import r23 from './flora_clover_01.json' with { type: 'json' };
+import r24 from './flora_clover_01_r.json' with { type: 'json' };
+import r25 from './flora_flower_01.json' with { type: 'json' };
+import r26 from './flora_flower_01_r.json' with { type: 'json' };
+import r27 from './flora_flower_02.json' with { type: 'json' };
+import r28 from './flora_flower_02_r.json' with { type: 'json' };
+import r29 from './flora_flower_03.json' with { type: 'json' };
+import r30 from './flora_flower_03_r.json' with { type: 'json' };
+import r31 from './flora_flower_04.json' with { type: 'json' };
+import r32 from './flora_palm_01.json' with { type: 'json' };
+import r33 from './flora_pinwheel_01.json' with { type: 'json' };
+import r34 from './flora_seed_01.json' with { type: 'json' };
+import r35 from './flora_seed_01_r.json' with { type: 'json' };
+import r36 from './flora_seedhead_01.json' with { type: 'json' };
+import r37 from './flora_seedhead_01_r.json' with { type: 'json' };
+import r38 from './flora_sprig_01.json' with { type: 'json' };
+import r39 from './flora_sprig_01_r.json' with { type: 'json' };
+import r40 from './flora_sprig_02.json' with { type: 'json' };
+import r41 from './flora_vine_01.json' with { type: 'json' };
+import r42 from './frg03.json' with { type: 'json' };
+import r43 from './frg04.json' with { type: 'json' };
+import r44 from './frg09.json' with { type: 'json' };
+import r45 from './frg11.json' with { type: 'json' };
+import r46 from './geo_burst_01.json' with { type: 'json' };
+import r47 from './geo_burst_02_r.json' with { type: 'json' };
+import r48 from './hae_ammonite_01.json' with { type: 'json' };
+import r49 from './hae_ammonite_01_r.json' with { type: 'json' };
+import r50 from './hae_ciliate_01.json' with { type: 'json' };
+import r51 from './hae_coral_01.json' with { type: 'json' };
+import r52 from './hae_diatom_01.json' with { type: 'json' };
+import r53 from './hae_diatom_02.json' with { type: 'json' };
+import r54 from './hae_fern_01.json' with { type: 'json' };
+import r55 from './hae_flagella_01.json' with { type: 'json' };
+import r56 from './hae_kelp_01.json' with { type: 'json' };
+import r57 from './hae_medusa_01.json' with { type: 'json' };
+import r58 from './hae_mycelium_01.json' with { type: 'json' };
+import r59 from './hae_nerve_01.json' with { type: 'json' };
+import r60 from './hae_plume_01.json' with { type: 'json' };
+import r61 from './hae_pollen_01.json' with { type: 'json' };
+import r62 from './hae_radiolarian_01.json' with { type: 'json' };
+import r63 from './hae_radiolarian_02.json' with { type: 'json' };
+import r64 from './hae_radiolarian_02_r.json' with { type: 'json' };
+import r65 from './hae_root_01.json' with { type: 'json' };
+import r66 from './hae_siphonophore_01.json' with { type: 'json' };
+import r67 from './hae_sponge_01.json' with { type: 'json' };
+import r68 from './hae_starfish_01.json' with { type: 'json' };
+import r69 from './hae_starfish_01_r.json' with { type: 'json' };
+import r70 from './hae_tendril_01.json' with { type: 'json' };
+import r71 from './line_hatch_01.json' with { type: 'json' };
+import r72 from './line_hatch_01_r.json' with { type: 'json' };
+import r73 from './line_hatch_02.json' with { type: 'json' };
+import r74 from './line_hatch_02_r.json' with { type: 'json' };
+import r75 from './line_hatch_03.json' with { type: 'json' };
+import r76 from './line_tally_01.json' with { type: 'json' };
+import r77 from './line_tally_01_r.json' with { type: 'json' };
+import r78 from './line_target_01.json' with { type: 'json' };
+import r79 from './mic_cropmarks.json' with { type: 'json' };
+import r80 from './mic_crosshair.json' with { type: 'json' };
+import r81 from './mic_dial.json' with { type: 'json' };
+import r82 from './mic_dotgrid_3.json' with { type: 'json' };
+import r83 from './mic_dotgrid_5.json' with { type: 'json' };
+import r84 from './mic_label.json' with { type: 'json' };
+import r85 from './mic_specbar_h.json' with { type: 'json' };
+import r86 from './mic_specbar_v.json' with { type: 'json' };
+import r87 from './mic_tag.json' with { type: 'json' };
+import r88 from './mic_ticks_h.json' with { type: 'json' };
+import r89 from './mic_ticks_ring.json' with { type: 'json' };
+import r90 from './mrk_dots_01.json' with { type: 'json' };
+import r91 from './mrk_dots_02.json' with { type: 'json' };
+import r92 from './mrk_hatch_01.json' with { type: 'json' };
+import r93 from './mrk_pit_01.json' with { type: 'json' };
+import r94 from './mrk_quad_01.json' with { type: 'json' };
+import r95 from './mrk_rain_01.json' with { type: 'json' };
+import r96 from './mrk_ring_01.json' with { type: 'json' };
+import r97 from './mrk_spear_01.json' with { type: 'json' };
+import r98 from './mrk_sun_01.json' with { type: 'json' };
+import r99 from './mrk_tally_01.json' with { type: 'json' };
+import r100 from './mrk_tally_01_r.json' with { type: 'json' };
+import r101 from './mrk_tally_02.json' with { type: 'json' };
+import r102 from './mrk_tally_02_r.json' with { type: 'json' };
+import r103 from './mrk_zig_01.json' with { type: 'json' };
+import r104 from './org_blob_01.json' with { type: 'json' };
+import r105 from './org_blob_dotted_01.json' with { type: 'json' };
+import r106 from './org_leaf_02.json' with { type: 'json' };
+import r107 from './org_petal_01.json' with { type: 'json' };
+import r108 from './org_petal_02.json' with { type: 'json' };
+import r109 from './org_pod_02.json' with { type: 'json' };
+import r110 from './pxg_arch.json' with { type: 'json' };
+import r111 from './pxg_bowl.json' with { type: 'json' };
+import r112 from './pxg_chevron.json' with { type: 'json' };
+import r113 from './pxg_counter.json' with { type: 'json' };
+import r114 from './pxg_cross.json' with { type: 'json' };
+import r115 from './pxg_cross_b.json' with { type: 'json' };
+import r116 from './pxg_diamond.json' with { type: 'json' };
+import r117 from './pxg_diamond_b.json' with { type: 'json' };
+import r118 from './pxg_flag.json' with { type: 'json' };
+import r119 from './pxg_fork.json' with { type: 'json' };
+import r120 from './pxg_frame.json' with { type: 'json' };
+import r121 from './pxg_frame_b.json' with { type: 'json' };
+import r122 from './pxg_gate.json' with { type: 'json' };
+import r123 from './pxg_key.json' with { type: 'json' };
+import r124 from './pxg_ligature.json' with { type: 'json' };
+import r125 from './pxg_nest.json' with { type: 'json' };
+import r126 from './pxg_nest_b.json' with { type: 'json' };
+import r127 from './pxg_orbit.json' with { type: 'json' };
+import r128 from './pxg_orbit_b.json' with { type: 'json' };
+import r129 from './pxg_plus.json' with { type: 'json' };
+import r130 from './pxg_plus_b.json' with { type: 'json' };
+import r131 from './pxg_serif.json' with { type: 'json' };
+import r132 from './pxg_split.json' with { type: 'json' };
+import r133 from './pxg_stem.json' with { type: 'json' };
+import r134 from './pxg_totem.json' with { type: 'json' };
+import r135 from './pxg_totem_b.json' with { type: 'json' };
+import r136 from './pxg_window.json' with { type: 'json' };
+import r137 from './pxg_window_b.json' with { type: 'json' };
+import r138 from './rad_iris_01.json' with { type: 'json' };
+import r139 from './rad_orbit_dot_01.json' with { type: 'json' };
+import r140 from './rad_petals_01.json' with { type: 'json' };
+import r141 from './rad_pie_01.json' with { type: 'json' };
+import r142 from './rad_radial_01.json' with { type: 'json' };
+import r143 from './rad_radial_02.json' with { type: 'json' };
+import r144 from './rad_rings_01.json' with { type: 'json' };
+import r145 from './rad_rings_02.json' with { type: 'json' };
+import r146 from './rad_rings_03.json' with { type: 'json' };
+import r147 from './rad_split_01.json' with { type: 'json' };
+import r148 from './rad_target_01.json' with { type: 'json' };
+import r149 from './riso_1js_1.json' with { type: 'json' };
+import r150 from './riso_1js_10.json' with { type: 'json' };
+import r151 from './riso_1js_11.json' with { type: 'json' };
+import r152 from './riso_1js_12.json' with { type: 'json' };
+import r153 from './riso_1js_14.json' with { type: 'json' };
+import r154 from './riso_1js_17.json' with { type: 'json' };
+import r155 from './riso_1js_21.json' with { type: 'json' };
+import r156 from './riso_1js_23.json' with { type: 'json' };
+import r157 from './riso_1js_3.json' with { type: 'json' };
+import r158 from './riso_1js_4.json' with { type: 'json' };
+import r159 from './riso_1js_5.json' with { type: 'json' };
+import r160 from './riso_1js_8.json' with { type: 'json' };
+import r161 from './scn01.json' with { type: 'json' };
+import r162 from './scn02.json' with { type: 'json' };
+import r163 from './scn03.json' with { type: 'json' };
+import r164 from './scn04.json' with { type: 'json' };
+import r165 from './scn06.json' with { type: 'json' };
+import r166 from './scn07.json' with { type: 'json' };
+import r167 from './scn08.json' with { type: 'json' };
+import r168 from './scn09.json' with { type: 'json' };
+import r169 from './scn10.json' with { type: 'json' };
+import r170 from './scn11.json' with { type: 'json' };
+import r171 from './stamp_barcode_01.json' with { type: 'json' };
+import r172 from './xsh07.json' with { type: 'json' };
 
 /** asset id → its committed record. */
 export const REBUILD_RECORDS = new Map([
@@ -179,137 +197,155 @@ export const REBUILD_RECORDS = new Map([
   ['dot_ring_01', r19],
   ['dot_speckle_01', r20],
   ['flora_branch_01', r21],
-  ['flora_clover_01', r22],
-  ['flora_flower_01', r23],
-  ['flora_flower_02', r24],
-  ['flora_flower_03', r25],
-  ['flora_flower_04', r26],
-  ['flora_palm_01', r27],
-  ['flora_pinwheel_01', r28],
-  ['flora_seed_01', r29],
-  ['flora_seedhead_01', r30],
-  ['flora_sprig_01', r31],
-  ['flora_sprig_02', r32],
-  ['flora_vine_01', r33],
-  ['frg03', r34],
-  ['frg04', r35],
-  ['frg09', r36],
-  ['frg11', r37],
-  ['geo_burst_01', r38],
-  ['hae_ammonite_01', r39],
-  ['hae_ciliate_01', r40],
-  ['hae_coral_01', r41],
-  ['hae_diatom_01', r42],
-  ['hae_diatom_02', r43],
-  ['hae_fern_01', r44],
-  ['hae_flagella_01', r45],
-  ['hae_kelp_01', r46],
-  ['hae_medusa_01', r47],
-  ['hae_mycelium_01', r48],
-  ['hae_nerve_01', r49],
-  ['hae_plume_01', r50],
-  ['hae_pollen_01', r51],
-  ['hae_radiolarian_01', r52],
-  ['hae_radiolarian_02', r53],
-  ['hae_root_01', r54],
-  ['hae_siphonophore_01', r55],
-  ['hae_sponge_01', r56],
-  ['hae_starfish_01', r57],
-  ['hae_tendril_01', r58],
-  ['line_hatch_01', r59],
-  ['line_hatch_02', r60],
-  ['line_tally_01', r61],
-  ['line_target_01', r62],
-  ['mic_cropmarks', r63],
-  ['mic_crosshair', r64],
-  ['mic_dial', r65],
-  ['mic_dotgrid_3', r66],
-  ['mic_dotgrid_5', r67],
-  ['mic_label', r68],
-  ['mic_specbar_h', r69],
-  ['mic_specbar_v', r70],
-  ['mic_tag', r71],
-  ['mic_ticks_h', r72],
-  ['mic_ticks_ring', r73],
-  ['mrk_dots_01', r74],
-  ['mrk_dots_02', r75],
-  ['mrk_hatch_01', r76],
-  ['mrk_pit_01', r77],
-  ['mrk_quad_01', r78],
-  ['mrk_rain_01', r79],
-  ['mrk_ring_01', r80],
-  ['mrk_spear_01', r81],
-  ['mrk_sun_01', r82],
-  ['mrk_tally_01', r83],
-  ['mrk_tally_02', r84],
-  ['mrk_zig_01', r85],
-  ['org_blob_01', r86],
-  ['org_blob_dotted_01', r87],
-  ['org_leaf_02', r88],
-  ['org_petal_01', r89],
-  ['org_petal_02', r90],
-  ['org_pod_02', r91],
-  ['pxg_arch', r92],
-  ['pxg_bowl', r93],
-  ['pxg_chevron', r94],
-  ['pxg_counter', r95],
-  ['pxg_cross', r96],
-  ['pxg_cross_b', r97],
-  ['pxg_diamond', r98],
-  ['pxg_diamond_b', r99],
-  ['pxg_flag', r100],
-  ['pxg_fork', r101],
-  ['pxg_frame', r102],
-  ['pxg_frame_b', r103],
-  ['pxg_gate', r104],
-  ['pxg_key', r105],
-  ['pxg_ligature', r106],
-  ['pxg_nest', r107],
-  ['pxg_nest_b', r108],
-  ['pxg_orbit', r109],
-  ['pxg_orbit_b', r110],
-  ['pxg_plus', r111],
-  ['pxg_plus_b', r112],
-  ['pxg_serif', r113],
-  ['pxg_split', r114],
-  ['pxg_stem', r115],
-  ['pxg_totem', r116],
-  ['pxg_totem_b', r117],
-  ['pxg_window', r118],
-  ['pxg_window_b', r119],
-  ['rad_iris_01', r120],
-  ['rad_orbit_dot_01', r121],
-  ['rad_petals_01', r122],
-  ['rad_pie_01', r123],
-  ['rad_radial_01', r124],
-  ['rad_radial_02', r125],
-  ['rad_rings_01', r126],
-  ['rad_rings_02', r127],
-  ['rad_rings_03', r128],
-  ['rad_split_01', r129],
-  ['rad_target_01', r130],
-  ['riso_1js_1', r131],
-  ['riso_1js_10', r132],
-  ['riso_1js_11', r133],
-  ['riso_1js_12', r134],
-  ['riso_1js_14', r135],
-  ['riso_1js_17', r136],
-  ['riso_1js_21', r137],
-  ['riso_1js_23', r138],
-  ['riso_1js_3', r139],
-  ['riso_1js_4', r140],
-  ['riso_1js_5', r141],
-  ['riso_1js_8', r142],
-  ['scn01', r143],
-  ['scn02', r144],
-  ['scn03', r145],
-  ['scn04', r146],
-  ['scn06', r147],
-  ['scn07', r148],
-  ['scn08', r149],
-  ['scn09', r150],
-  ['scn10', r151],
-  ['scn11', r152],
-  ['stamp_barcode_01', r153],
-  ['xsh07', r154],
+  ['flora_bud_01_r', r22],
+  ['flora_clover_01', r23],
+  ['flora_clover_01_r', r24],
+  ['flora_flower_01', r25],
+  ['flora_flower_01_r', r26],
+  ['flora_flower_02', r27],
+  ['flora_flower_02_r', r28],
+  ['flora_flower_03', r29],
+  ['flora_flower_03_r', r30],
+  ['flora_flower_04', r31],
+  ['flora_palm_01', r32],
+  ['flora_pinwheel_01', r33],
+  ['flora_seed_01', r34],
+  ['flora_seed_01_r', r35],
+  ['flora_seedhead_01', r36],
+  ['flora_seedhead_01_r', r37],
+  ['flora_sprig_01', r38],
+  ['flora_sprig_01_r', r39],
+  ['flora_sprig_02', r40],
+  ['flora_vine_01', r41],
+  ['frg03', r42],
+  ['frg04', r43],
+  ['frg09', r44],
+  ['frg11', r45],
+  ['geo_burst_01', r46],
+  ['geo_burst_02_r', r47],
+  ['hae_ammonite_01', r48],
+  ['hae_ammonite_01_r', r49],
+  ['hae_ciliate_01', r50],
+  ['hae_coral_01', r51],
+  ['hae_diatom_01', r52],
+  ['hae_diatom_02', r53],
+  ['hae_fern_01', r54],
+  ['hae_flagella_01', r55],
+  ['hae_kelp_01', r56],
+  ['hae_medusa_01', r57],
+  ['hae_mycelium_01', r58],
+  ['hae_nerve_01', r59],
+  ['hae_plume_01', r60],
+  ['hae_pollen_01', r61],
+  ['hae_radiolarian_01', r62],
+  ['hae_radiolarian_02', r63],
+  ['hae_radiolarian_02_r', r64],
+  ['hae_root_01', r65],
+  ['hae_siphonophore_01', r66],
+  ['hae_sponge_01', r67],
+  ['hae_starfish_01', r68],
+  ['hae_starfish_01_r', r69],
+  ['hae_tendril_01', r70],
+  ['line_hatch_01', r71],
+  ['line_hatch_01_r', r72],
+  ['line_hatch_02', r73],
+  ['line_hatch_02_r', r74],
+  ['line_hatch_03', r75],
+  ['line_tally_01', r76],
+  ['line_tally_01_r', r77],
+  ['line_target_01', r78],
+  ['mic_cropmarks', r79],
+  ['mic_crosshair', r80],
+  ['mic_dial', r81],
+  ['mic_dotgrid_3', r82],
+  ['mic_dotgrid_5', r83],
+  ['mic_label', r84],
+  ['mic_specbar_h', r85],
+  ['mic_specbar_v', r86],
+  ['mic_tag', r87],
+  ['mic_ticks_h', r88],
+  ['mic_ticks_ring', r89],
+  ['mrk_dots_01', r90],
+  ['mrk_dots_02', r91],
+  ['mrk_hatch_01', r92],
+  ['mrk_pit_01', r93],
+  ['mrk_quad_01', r94],
+  ['mrk_rain_01', r95],
+  ['mrk_ring_01', r96],
+  ['mrk_spear_01', r97],
+  ['mrk_sun_01', r98],
+  ['mrk_tally_01', r99],
+  ['mrk_tally_01_r', r100],
+  ['mrk_tally_02', r101],
+  ['mrk_tally_02_r', r102],
+  ['mrk_zig_01', r103],
+  ['org_blob_01', r104],
+  ['org_blob_dotted_01', r105],
+  ['org_leaf_02', r106],
+  ['org_petal_01', r107],
+  ['org_petal_02', r108],
+  ['org_pod_02', r109],
+  ['pxg_arch', r110],
+  ['pxg_bowl', r111],
+  ['pxg_chevron', r112],
+  ['pxg_counter', r113],
+  ['pxg_cross', r114],
+  ['pxg_cross_b', r115],
+  ['pxg_diamond', r116],
+  ['pxg_diamond_b', r117],
+  ['pxg_flag', r118],
+  ['pxg_fork', r119],
+  ['pxg_frame', r120],
+  ['pxg_frame_b', r121],
+  ['pxg_gate', r122],
+  ['pxg_key', r123],
+  ['pxg_ligature', r124],
+  ['pxg_nest', r125],
+  ['pxg_nest_b', r126],
+  ['pxg_orbit', r127],
+  ['pxg_orbit_b', r128],
+  ['pxg_plus', r129],
+  ['pxg_plus_b', r130],
+  ['pxg_serif', r131],
+  ['pxg_split', r132],
+  ['pxg_stem', r133],
+  ['pxg_totem', r134],
+  ['pxg_totem_b', r135],
+  ['pxg_window', r136],
+  ['pxg_window_b', r137],
+  ['rad_iris_01', r138],
+  ['rad_orbit_dot_01', r139],
+  ['rad_petals_01', r140],
+  ['rad_pie_01', r141],
+  ['rad_radial_01', r142],
+  ['rad_radial_02', r143],
+  ['rad_rings_01', r144],
+  ['rad_rings_02', r145],
+  ['rad_rings_03', r146],
+  ['rad_split_01', r147],
+  ['rad_target_01', r148],
+  ['riso_1js_1', r149],
+  ['riso_1js_10', r150],
+  ['riso_1js_11', r151],
+  ['riso_1js_12', r152],
+  ['riso_1js_14', r153],
+  ['riso_1js_17', r154],
+  ['riso_1js_21', r155],
+  ['riso_1js_23', r156],
+  ['riso_1js_3', r157],
+  ['riso_1js_4', r158],
+  ['riso_1js_5', r159],
+  ['riso_1js_8', r160],
+  ['scn01', r161],
+  ['scn02', r162],
+  ['scn03', r163],
+  ['scn04', r164],
+  ['scn06', r165],
+  ['scn07', r166],
+  ['scn08', r167],
+  ['scn09', r168],
+  ['scn10', r169],
+  ['scn11', r170],
+  ['stamp_barcode_01', r171],
+  ['xsh07', r172],
 ]);

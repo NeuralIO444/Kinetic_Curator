@@ -9,6 +9,7 @@
 // table, the mixed deal (two seeded streams), the coherent deal and every chapter deck — so this suite
 // is the proof, not a re-measurement of the changed tree against itself.
 import assert from 'node:assert/strict';
+import { ASSETS_REDRAWN, byOldNames } from './assets/assets-redrawn.js';
 import { createHash } from 'node:crypto';
 import { ASSETS } from './assets/index.js';
 import { FAMILIES, FAMILY_BY_PREFIX, assetFamily, assetRecords, assetsWhere, countBy } from './assetStyle.js';
@@ -19,6 +20,9 @@ import { sanitizeKit } from './kits.js';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const records = assetRecords(ASSETS);
+const redrawn = new Set(ASSETS_REDRAWN.map((a) => a.id));
+// the two spirals and the hatch that came with the redraws are the one addition to the deals
+const asThen = (r) => !/^line_(spiral_0[23]|hatch_03)$/.test(r.id);
 
 // 1. registration: both families are in FAMILIES, both prefixes resolve, and the ruling holds —
 //    `scn` still points at experimental (it was never unused: the scanline pack lives there).
@@ -56,7 +60,8 @@ assert.deepEqual(kit.where.families, ['scene', 'figure'], 'kits can address scen
 //    registration existed. If any differs, the registration moved the instrument — that is a defect
 //    in this slice, never a reason to re-pin the digest.
 assert.equal(
-  sha(JSON.stringify(records)),
+  // the redraws are records of their own beside the ones measured then
+  sha(JSON.stringify(records.filter((r) => !redrawn.has(r.id)))),
   '28e4d8eacb18327e7eaceb57f3fea89de518f304254ad5c6fb4ee55a47f9b112',
   'the record table (id → family/category/style/tags) is byte-identical',
 );
@@ -64,18 +69,22 @@ for (const [seed, digest] of [
   [1767, '458333fcd03e059e81e11ea2760f5a3a8c45ccb075378429c050c460c3aa0b89'],
   [42, 'f5785930831511825f672727f6b463e23514aa4754be7d35c99d80fad2f2a269'],
 ]) {
-  const dealable = dealableRecords(ASSETS);
+  const dealable = dealableRecords(ASSETS).filter(asThen);
   const rng = mkRng(seed);
   const seq = [];
   for (let i = 0; i < 800; i++) seq.push(dealMixedPool(dealable, rng));
-  assert.equal(sha(JSON.stringify(seq)), digest, `the mixed deal (seed ${seed}, 800 rolls) is byte-identical`);
+  assert.equal(
+    sha(JSON.stringify(byOldNames(seq))),
+    digest,
+    `the mixed deal (seed ${seed}, 800 rolls) is byte-identical`,
+  );
 }
 {
-  const dealable = dealableRecords(ASSETS);
+  const dealable = dealableRecords(ASSETS).filter(asThen);
   const coh = dealPoolFor(dealable, mkRng(3), { categories: ['floral', 'organic'], styles: ['japanese'] });
   const fb = dealPoolFor(dealable, mkRng(9), { categories: ['no-such-category'] });
   assert.equal(
-    sha(JSON.stringify([coh, fb])),
+    sha(JSON.stringify(byOldNames([coh, fb]))),
     '8ce49cb0d46f6a0d24b4dece7badc63d7f3e8fe0b829e03ea43a2c304fb8b532',
     'the coherent deal (match + fallback) is byte-identical',
   );
@@ -93,7 +102,7 @@ const CHAPTER_DECKS_41927d35 = {
 };
 for (const c of CHAPTERS)
   assert.equal(
-    sha(JSON.stringify(chapterAssets(c.id))),
+    sha(JSON.stringify(byOldNames(chapterAssets(c.id).filter((id) => asThen({ id }))))),
     CHAPTER_DECKS_41927d35[c.id],
     `the ${c.id} chapter deck is byte-identical`,
   );
