@@ -64,6 +64,12 @@ export function planLoopFrames({
   };
 }
 
+/**
+ * How far through the loop output frame `i` is (0..1 is one round). The lead-in comes before 0 and the tail ends at 1, so
+ * tail frame j and lead-in frame j show the same moment: a stage whose motion closes dissolves into itself.
+ */
+export const loopPhase = (i, totalFrames) => i / totalFrames;
+
 /** Dissolve alpha for tail frame j (0-based) — ramps (0, 1], ending fully on the head. */
 export function dissolveAlpha(j, dissolveFrames) {
   return Math.min(1, Math.max(0, (j + 1) / Math.max(1, dissolveFrames)));
@@ -102,13 +108,13 @@ function makeRecorder(stream) {
  * mid-take (e.g. the performer tweaks something); wait for it once instead
  * of failing the whole capture.
  */
-async function grabFrame(loop) {
+async function grabFrame(loop, round) {
   try {
-    return await loop.captureFrame({ width: LOOP_CAPTURE_WIDTH, height: LOOP_CAPTURE_HEIGHT });
+    return await loop.captureFrame({ width: LOOP_CAPTURE_WIDTH, height: LOOP_CAPTURE_HEIGHT, loop: round });
   } catch (e) {
     if (/baking/i.test(e && e.message ? e.message : '')) {
       await loop.waitForReady(15000);
-      return await loop.captureFrame({ width: LOOP_CAPTURE_WIDTH, height: LOOP_CAPTURE_HEIGHT });
+      return await loop.captureFrame({ width: LOOP_CAPTURE_WIDTH, height: LOOP_CAPTURE_HEIGHT, loop: round });
     }
     throw e;
   }
@@ -145,9 +151,21 @@ export async function captureLoop({
   if (typeof MediaRecorder === 'undefined') {
     throw new Error('[loop] MediaRecorder unavailable in this browser');
   }
-  const { dissolveFrames, bodyFrames } = planLoopFrames({ seconds, fps, dissolveSeconds });
+  const { dissolveFrames, bodyFrames, totalFrames } = planLoopFrames({ seconds, fps, dissolveSeconds });
+  const anchor = {}; // where the stage's clock stood on the first frame (gl/frameClock.mjs loopedRecord)
+  const at = (i) => ({ p: loopPhase(i, totalFrames), seconds: totalFrames / fps, anchor });
   const frameMs = 1000 / fps;
   const cancelled = () => !!(shouldCancel && shouldCancel());
+  // The recorder films in real time. The wait runs to the next frame's place on the stage's own clock, so what a frame
+  // cost comes out of it and the file keeps its length. That clock moves on an animation frame: let one pass first.
+  const stageMs = () => loop.getLoopTimeMs?.() ?? 0;
+  let due = stageMs();
+  const nextFrame = async () => {
+    if (typeof requestAnimationFrame === 'function') await new Promise((r) => requestAnimationFrame(r));
+    const now = stageMs();
+    due = Math.min(now + frameMs, Math.max(now, due + frameMs));
+    await sleep(due - now);
+  };
 
   // Settle the atlas bake before the first frame so the take never starts
   // on a "textures baking" error.
@@ -158,9 +176,9 @@ export async function captureLoop({
   const preRoll = [];
   for (let j = 0; j < dissolveFrames; j++) {
     if (cancelled()) return { blob: null, cancelled: true };
-    preRoll.push(frameToCanvas(await grabFrame(loop)));
+    preRoll.push(frameToCanvas(await grabFrame(loop, at(j - dissolveFrames))));
     if (onProgress) onProgress({ phase: 'preroll', done: j + 1, total: dissolveFrames });
-    await sleep(frameMs);
+    await nextFrame();
   }
 
   // Output canvas + the existing VP9 WebM recorder path.
@@ -191,8 +209,8 @@ export async function captureLoop({
     rec.onerror = (e) => reject((e && e.error) || new Error('[loop] recorder error'));
   });
 
-  const drawLive = async () => {
-    const frame = await grabFrame(loop);
+  const drawLive = async (i) => {
+    const frame = await grabFrame(loop, at(i));
     octx.globalAlpha = 1;
     octx.putImageData(new ImageData(new Uint8ClampedArray(frame.pixels), frame.width, frame.height), 0, 0);
   };
@@ -203,20 +221,20 @@ export async function captureLoop({
     // Phase 2 — body: straight frames.
     for (let i = 0; i < bodyFrames; i++) {
       if (cancelled()) break;
-      await drawLive();
+      await drawLive(i);
       if (onProgress) onProgress({ phase: 'body', done: i + 1, total: bodyFrames });
-      await sleep(frameMs);
+      await nextFrame();
     }
     // Phase 3 — tail: dissolve into the pre-roll (the head).
     if (!cancelled()) {
       for (let j = 0; j < dissolveFrames; j++) {
         if (cancelled()) break;
-        await drawLive();
+        await drawLive(bodyFrames + j);
         octx.globalAlpha = dissolveAlpha(j, dissolveFrames);
         octx.drawImage(preRoll[j], 0, 0);
         octx.globalAlpha = 1;
         if (onProgress) onProgress({ phase: 'tail', done: j + 1, total: dissolveFrames });
-        await sleep(frameMs);
+        await nextFrame();
       }
     }
   } catch (e) {
