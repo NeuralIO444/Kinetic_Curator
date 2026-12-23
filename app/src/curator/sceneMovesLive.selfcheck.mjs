@@ -7,9 +7,9 @@ import { COMPOSITION_PRESETS } from '../data/presets.js';
 import { buildArchiveCorpus, entriesForRoom } from '../personas/personaArchive.mjs';
 import { useStore } from '../state/store.js';
 import { CUT_EVERY_BARS, CUT_LANDS_AT, HUSH_LANDS_AT } from './loisCutLive.js';
-import { lastMover } from './lastMove.mjs';
+import { lastMover, noteLastMove } from './lastMove.mjs';
 import { landingBar } from './mindConduct.js';
-import { GROUND_REACH, NEAR_PALETTES, coversOf, nearPalettes, nextCover, nextPalette } from './sceneMoves.mjs';
+import { GROUND_REACH, NEAR_PALETTES, coversOf, nearPalettes, nextCover, nextPalette, uncover } from './sceneMoves.mjs';
 import { COVER_LANDS_AT, PALETTE_LANDS_AT, SCENE_EVERY_BARS, getSceneView, startSceneMoves } from './sceneMovesLive.js';
 import { STAGE_EVERY_BARS, asksAt } from './stageMoves.mjs';
 
@@ -48,6 +48,7 @@ function rig(o = {}) {
     wearLook: (p) => {
       st.params = { ...st.params, ...p.params, composition: p.id };
       st.writes++;
+      return st.params;
     },
     putBack: (p) => {
       st.params = p;
@@ -196,5 +197,53 @@ ok('D1 in the store: no undo entry, and going home brings back every dial the co
   S().commitVoiceMix();
   assert.equal(S().historyUndoStack.length, undos + 1, 'the artist’s own tap still makes its step');
 });
+ok('D2 home takes back the cover and nothing else: a dial someone moved since keeps its value', () => {
+  const was = { composition: 'a', mode: 'grid', count: 40, squash: 0.2 };
+  const put = { composition: 'b', mode: 'flow', count: 90, squash: 0.2, wind: 3 };
+  assert.deepEqual(uncover(put, was, put), was);
+  assert.deepEqual(uncover({ ...put, squash: 0.9, count: 70 }, was, put), { ...was, squash: 0.9, count: 70 });
+});
+ok('D3 the undo works while the cover is still fading in, and Cmd-Z meanwhile is not run over by it', () => {
+  const S = () => useStore.getState();
+  if (S().voiceMix) S().commitVoiceMix();
+  S().setLayoutParam('squash', 0.1);
+  S().setLayoutParam('squash', 0.6);
+  const preset = COMPOSITION_PRESETS.find((p) => p.id === 'grid-talk');
+  S().applyPreset(preset, { skipUndo: true });
+  assert.ok(S().voiceMix?.skipUndo);
+  S().undo();
+  assert.equal(S().voiceMix, null);
+  assert.notEqual(S().layoutParams.composition, 'grid-talk');
+  const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');
+  assert.ok(app.includes('landing && st.voiceMix?.skipUndo'), 'the undo sees a Look that is still landing');
+});
+ok('D4 REC starts the bars over: a move on an old bar number does not hide the new one', () => {
+  const r = rig();
+  r.to(PALETTE_LANDS_AT);
+  noteLastMove('davis', 40);
+  emit(Events.CLOCK_BAR, { bar: 1 });
+  assert.equal(getSceneView(), null);
+  for (let b = 2; b <= PALETTE_LANDS_AT; b++) emit(Events.CLOCK_BAR, { bar: b });
+  assert.equal(lastMover(), 'scene');
+  noteLastMove('davis', null);
+  r.done();
+});
+ok(
+  'D5 the panel stops offering an undo once the move is off the stage, and a recolor leaves the voice chip lit',
+  () => {
+    const r = rig();
+    r.to(PALETTE_LANDS_AT);
+    assert.equal(getSceneView().undoable, true);
+    r.st.id = 'elsewhere';
+    r.to(PALETTE_LANDS_AT + 1);
+    assert.equal(getSceneView().undoable, false);
+    r.done();
+    useStore.setState({ activeVoiceId: 'v1' });
+    useStore.getState().setPaletteId('neon', { skipUndo: true });
+    assert.equal(useStore.getState().activeVoiceId, 'v1');
+    useStore.getState().setPaletteId('neon');
+    assert.equal(useStore.getState().activeVoiceId, null);
+  },
+);
 console.log(`sceneMovesLive.selfcheck: ${n} checks passed`);
 process.exit(0);

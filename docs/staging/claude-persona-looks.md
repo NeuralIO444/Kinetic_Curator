@@ -9,7 +9,8 @@ Matt, 2026-12-23, on what DAVIS and LOIS should control next: "All three, one af
   as dark as it was, so the picture never flashes.
 - **LOIS plays a cover.** Once every 64 bars, at bar 52, the stage wears another Look of the family it already wears (Swiss to Swiss).
   The palette and the marks stay.
-- **They come home.** The next move goes back to the artist's palette, and to their own layout with every dial where they left it.
+- **They come home.** The next move goes back to the artist's palette, and takes back what the cover changed. A dial that
+  anyone moved since (a hand, a roll, DAVIS) keeps the value it has. Undo works while the change is still fading in.
 - Both ride the crossfade the artist's own taps use, and both land on phrases no other persona move uses.
 - DIRECTORS shows the move, the entry of the library behind it, and one undo.
 
@@ -23,7 +24,7 @@ Matt, 2026-12-23, on what DAVIS and LOIS should control next: "All three, one af
 The new palette or Look is the scene, so a project saved meanwhile is saved with it.
 
 ## Checks
-`curator/sceneMovesLive.selfcheck.mjs` (7, new).
+`curator/sceneMovesLive.selfcheck.mjs` (11, new).
 
 ## Choice for Matt
 - How often (every 64 bars), and whether a cover may leave the family.

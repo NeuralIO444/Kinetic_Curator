@@ -11,7 +11,7 @@ import { on, Events } from '../composition/eventBus.js';
 import { createRoomGate } from './stageDoorway.mjs';
 import { pickEntry } from './stageMoves.mjs';
 import { lastMover, noteLastMove } from './lastMove.mjs';
-import { nextCover, nextPalette } from './sceneMoves.mjs';
+import { nextCover, nextPalette, uncover } from './sceneMoves.mjs';
 
 export const SCENE_EVERY_BARS = 64;
 /** Phrases his stage moves (12 and 28 of 32) and LOIS's (8 and 24 of 32) never use. */
@@ -37,8 +37,9 @@ export function subscribeScene(fn) {
  * @param getTier     (persona) => 't1'..'t4' | null
  * @param getColours  () => { id, name } | null   the palette on stage; null = the artist's own colours, or a mix is running
  * @param setPalette  (id) => void   no undo entry
- * @param getLook     () => { composition, params } | null   null = the artist locked it, or a mix is running
- * @param wearLook    (preset) => void   no undo entry
+ * @param getLook     (landing) => { composition, params } | null   null = the artist locked it, or a mix is running;
+ *                    with `landing`, a persona's own Look still fading in counts as the one on stage
+ * @param wearLook    (preset) => params   the layout it lands on; no undo entry
  * @param putBack     (params) => void   the artist's own layout again, by the same crossfade, no undo entry
  * @param getEntries  (persona, context, { seed, bar }, tags) => entries of his library, best first
  * @returns { stop() }
@@ -105,22 +106,22 @@ export function startSceneMoves({
     at: COVER_LANDS_AT,
     tags: COVER_TAGS,
     quietUntil: -Infinity,
-    home: null, // { params, mine }: the artist's whole layout, and the Look he put there
+    home: null, // { was, put }: the artist's layout before the cover, and the layout the cover made
     plan(seed) {
       const now = getLook();
       if (!now) return null;
-      if (cover.home && cover.home.mine !== now.composition) cover.home = null;
+      if (cover.home && cover.home.put.composition !== now.composition) cover.home = null;
       const { home } = cover;
       if (home)
         return {
           words: 'back to your Look',
           go() {
-            putBack(home.params);
+            putBack(uncover(now.params, home.was, home.put));
             cover.home = null;
           },
-          stands: () => getLook()?.composition === home.params.composition,
+          stands: () => getLook(true)?.composition === home.was.composition,
           back() {
-            putBack(now.params);
+            putBack(uncover(getLook(true).params, home.put, home.was));
             cover.home = home;
           },
         };
@@ -129,12 +130,11 @@ export function startSceneMoves({
       return {
         words: `a cover: ${to.name}`,
         go() {
-          wearLook(to);
-          cover.home = { params: now.params, mine: to.id };
+          cover.home = { was: now.params, put: wearLook(to) };
         },
-        stands: () => getLook()?.composition === to.id,
+        stands: () => getLook(true)?.composition === to.id,
         back() {
-          putBack(now.params);
+          putBack(uncover(getLook(true).params, cover.home.was, cover.home.put));
           cover.home = null;
         },
       };
@@ -215,8 +215,16 @@ export function startSceneMoves({
       if (p.bar < bar) {
         gate.rebase();
         for (const m of MOVES) m.quietUntil = -Infinity;
+        // the panel and the undo tell moves apart by their bar: an old one must not hide a new one on the same number
+        last = null;
+        publish(null);
       }
       bar = p.bar;
+      // Cmd-Z, a roll or a lock took the move off the stage: there is nothing left to take back
+      if (last && !last.step.stands()) {
+        last = null;
+        publish({ ...view, undoable: false });
+      }
       if (!isReplaying()) maybeMove();
     }),
     ...[

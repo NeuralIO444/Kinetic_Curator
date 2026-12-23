@@ -475,12 +475,20 @@ function AppInner() {
         return p ? { id: p.id, name: p.name } : null;
       },
       setPalette: (id) => useStore.getState().setPaletteId(id, { skipUndo: true }),
-      getLook: () => {
+      getLook: (landing) => {
         const st = useStore.getState();
+        if (landing && st.voiceMix?.skipUndo) {
+          const { params } = st.voiceMix.to;
+          return { composition: params.composition, params };
+        }
         if (st.voiceMix || st.lockedParams.mode || st.lockedParams.composition) return null;
         return { composition: st.layoutParams.composition, params: st.layoutParams };
       },
-      wearLook: (preset) => useStore.getState().applyPreset(preset, { skipUndo: true }),
+      wearLook: (preset) => {
+        useStore.getState().applyPreset(preset, { skipUndo: true });
+        const st = useStore.getState();
+        return st.voiceMix?.to.params ?? st.layoutParams;
+      },
       putBack: (params) => useStore.getState().returnToLook(params),
       getEntries: (persona, context, turn, tags) =>
         ensureArchiveRetriever().entriesForRoom(persona, context, tags, turn),

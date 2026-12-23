@@ -844,6 +844,9 @@ function pick(arr) {
  * stays untouched until commitVoiceMix lands it in one undo step. Shared by
  * applyPreset and loadStubMode (#517).
  */
+/** An undo or redo outranks a persona's Look still fading in: left running, it would land on what was just restored. */
+const dropPersonaMix = (state) => (state.voiceMix?.skipUndo ? { voiceMix: null } : {});
+
 function openParamsMix(state, merged, { name, skipUndo = false }) {
   // Layout chips are single-axis: they morph layout params only. The current
   // palette and asset pool ride along untouched (`to.paletteId === null` makes
@@ -1205,7 +1208,7 @@ export const createLayoutSlice = (set) => ({
       ...(opts?.skipUndo ? {} : pushToUndo(state, true)), // a persona's recolor: never the artist's undo step (#2095)
       paletteId: id,
       voiceMix: null,
-      activeVoiceId: null,
+      ...(opts?.skipUndo ? {} : { activeVoiceId: null }), // his recolor goes home again: the artist's voice stays lit
       paletteOverrides: null,
       /** Swatch slots the operator pinned; harmony/shuffle leave these alone (#56). */
       paletteLocks: {},
@@ -2843,6 +2846,7 @@ export const createLayoutSlice = (set) => ({
         morphing: false,
         morphFrom: null,
         morphTo: null,
+        ...dropPersonaMix(state),
       };
     }),
 
@@ -2876,6 +2880,7 @@ export const createLayoutSlice = (set) => ({
         morphing: false,
         morphFrom: null,
         morphTo: null,
+        ...dropPersonaMix(state),
       };
     }),
 });

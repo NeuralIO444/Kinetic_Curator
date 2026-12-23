@@ -49,6 +49,21 @@ export function nextPalette({ id, seed, bar }) {
   return { id: p.id, name: p.name };
 }
 
+const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+/**
+ * The layout with a cover taken back: only what the cover changed, and only where the stage still wears it. A dial that
+ * the artist, a roll or DAVIS has moved since keeps the value it has now. `was` and `put` are the layout before and after.
+ */
+export function uncover(now, was, put) {
+  const out = { ...now };
+  for (const k of new Set([...Object.keys(was), ...Object.keys(put)])) {
+    if (same(was[k], put[k]) || !same(now[k], put[k])) continue;
+    if (k in was) out[k] = was[k];
+    else delete out[k];
+  }
+  return out;
+}
+
 /** The other Looks of the family `composition` belongs to. */
 export function coversOf(composition, list = COMPOSITION_PRESETS) {
   const now = list.find((p) => p.id === composition);
