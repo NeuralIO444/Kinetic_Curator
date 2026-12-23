@@ -10,6 +10,8 @@ export const FILL_MIN_SHARE = 0.18;
 /** And with its holes taken out, this share: a hairline ring has no room for marks. */
 export const FILL_MIN_INSIDE = 0.12;
 const INSIDE_NET = 24;
+/** The most points an outline keeps; a finer upload is thinned, since the layout's cost grows with their square. */
+export const FILL_MAX_POINTS = 900;
 /** Marks are drawn on a 100-unit box; an outline smaller than this across is a speck. */
 const MIN_SPAN = 12;
 const CACHE_MAX = 4096; // more than the whole library: a smaller one is emptied and refilled on every frame
@@ -25,6 +27,29 @@ const ringArea = (r) => {
   for (let i = 0, j = r.length - 1; i < r.length; j = i++) s += r[j][0] * r[i][1] - r[i][0] * r[j][1];
   return s / 2;
 };
+
+const pointsIn = (parts) => parts.reduce((s, p) => s + p.rings.reduce((q, r) => q + r.length, 0), 0);
+/** Points closer than `step` to the last one kept are dropped. */
+const thinRing = (ring, step) => {
+  const out = [];
+  for (const p of ring) {
+    const q = out[out.length - 1];
+    if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) >= step) out.push(p);
+  }
+  return out;
+};
+/** An outline within FILL_MAX_POINTS: unchanged when it fits, else thinned, then its largest parts only. */
+function thinned(parts) {
+  let out = parts;
+  for (let step = 0.25; pointsIn(out) > FILL_MAX_POINTS && step <= 4; step *= 2)
+    out = parts
+      .map((p) => ({ ...p, rings: p.rings.map((r) => thinRing(r, step)).filter((r) => r.length >= 3) }))
+      .filter((p) => p.rings.length);
+  if (pointsIn(out) <= FILL_MAX_POINTS) return out;
+  const size = (p) => Math.max(...p.rings.map((r) => Math.abs(ringArea(r))));
+  let left = FILL_MAX_POINTS;
+  return [...out].sort((a, b) => size(b) - size(a)).filter((p) => (left -= pointsIn([p])) >= 0);
+}
 
 /** The share of the outline's box that is really inside it, counted on a fixed net. */
 const insideShare = (parts, x, y, w, h) => {
@@ -47,7 +72,7 @@ export function outlineOf(asset) {
   const filled = all.filter((p) => p.filled);
   // a line drawing of a closed shape is filled inside its line, and so is a ring round smaller dots (an orbit)
   const sizeOf = (list) => list.reduce((s, p) => Math.max(s, ...p.rings.map((r) => Math.abs(ringArea(r)))), 0);
-  const parts = filled.length && sizeOf(filled) >= sizeOf(all) ? filled : all;
+  const parts = thinned(filled.length && sizeOf(filled) >= sizeOf(all) ? filled : all);
   let out = null;
   const pts = parts.flatMap((p) => p.rings.flat());
   if (pts.length) {

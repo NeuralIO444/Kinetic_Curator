@@ -28,9 +28,10 @@ function Silhouette({ outline }) {
 function Picker({ value }) {
   const customAssets = useStore((s) => s.customAssets);
   const enabled = useStore((s) => s.enabledAssets);
-  const pool = mergePool(ASSETS, customAssets || []).filter((a) => enabled?.[a.id]);
+  const library = mergePool(ASSETS, customAssets || []);
+  const pool = library.filter((a) => enabled?.[a.id]);
   const shown = fillChoices(customAssets, pool, SHOWN);
-  const picked = value && !shown.some((a) => a.id === value) ? pool.find((a) => a.id === value) : null;
+  const picked = value && !shown.some((a) => a.id === value) ? library.find((a) => a.id === value) : null;
   const chosen = picked && outlineOf(picked) ? picked : null;
   const options = [
     { id: AUTO, label: 'newest', glyph: 'AUTO', title: 'Your newest uploaded mark, or one the seed deals' },

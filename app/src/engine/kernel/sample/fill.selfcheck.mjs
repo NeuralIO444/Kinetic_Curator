@@ -2,7 +2,7 @@
 // The FILL layout (#2980): marks fill the outline of a shape, the player's own marks first.
 import assert from 'node:assert/strict';
 import { fill, fillPlan, fillScale, insideShape, EDGE_EVERY, FILL_SPAN } from './fill.js';
-import { fillChoices, outlineOf, outlinePaths, pickFillOutline } from '../../fillShape.mjs';
+import { FILL_MAX_POINTS, fillChoices, outlineOf, outlinePaths, pickFillOutline } from '../../fillShape.mjs';
 import { svgOutlines } from '../../rebuildDecompose.js';
 import { buildPlacements } from '../../buildPlacements.js';
 import { castForLayer } from '../../castLive.js';
@@ -64,6 +64,15 @@ ok('outlines: paths with holes, circles, polygons and groups are read; a line ha
     outlineOf({ id: 'z', svg: '<path fill="#000" d="M10 10L90 10L90 90z100"/>' }),
     'a number after a Z is skipped, not read for ever',
   );
+  const fine = (k) =>
+    `M${Array.from({ length: k }, (_, i) => [50 + 40 * Math.cos((i * 6.2832) / k), 50 + 40 * Math.sin((i * 6.2832) / k)].map((v) => v.toFixed(3)).join(' ')).join('L')}Z`;
+  const dots = Array.from({ length: 600 }, (_, i) => `<circle cx="${30 + (i % 40)}" cy="${30 + (i % 37)}" r="25"/>`);
+  for (const svg of [`<path fill="#000" d="${fine(4000)}"/>`, dots.join('')]) {
+    const f = outlineOf({ id: 'f', svg });
+    const points = f.parts.flatMap((p) => p.rings.flat()).length;
+    assert.ok(points > 60 && points <= FILL_MAX_POINTS, `${points} points kept`);
+    assert.ok(insideShape(f.parts, 50, 50));
+  }
   const hair = '<path fill-rule="evenodd" d="M0 0H100V100H0ZM0.3 0.3H99.7V99.7H0.3Z"/>';
   assert.equal(outlineOf({ id: 'h', svg: hair }), null, 'a hairline ring has no room for marks');
 });
