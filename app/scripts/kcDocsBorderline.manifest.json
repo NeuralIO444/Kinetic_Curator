@@ -409,6 +409,10 @@
             "title": "PERSONA ADAPTERS — the band learns from Matt (spec draft)"
           },
           {
+            "file": "docs/design/persona-files-review-2026-12-23.md",
+            "title": "Persona files review — Kinetic_Curator"
+          },
+          {
             "file": "docs/design/persona-kernel-spec.md",
             "title": "PERSONA KERNEL — one record for every persona (spec draft)"
           },
@@ -513,7 +517,7 @@
             "title": "DESIGN (deferred) — Worker-thread kernel"
           }
         ],
-        "docCount": 59,
+        "docCount": 60,
         "subdirectoryFiles": [
           "docs/design/assets-rebuild/score-complex.json"
         ],
