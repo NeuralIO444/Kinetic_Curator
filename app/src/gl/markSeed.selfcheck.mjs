@@ -66,8 +66,8 @@ ok('A4 the shaders read it, fall back to the position under law 0, and turn the 
   assert.ok(s.includes('smoothstep(from, from + 0.12, hand)) : -1.0;'));
   assert.ok(!/v_matP\.w|v_matP;[^\n]*\n[^\n]*\.w/.test(s.replace(/\/\/.*$/gm, '')), 'no body reads the fourth float');
 });
-ok('A5 live runs law 1 and records it; a take from before the law plays under law 0', () => {
-  assert.equal(LIVE_MARK_LAW, 1);
+ok('A5 live runs the newest law and records it; a take from before the law plays under law 0', () => {
+  assert.ok(LIVE_MARK_LAW >= 1);
   const loop = src('./liveLoop.mjs');
   assert.ok(loop.includes('markLaw: s.markLaw ?? LIVE_MARK_LAW,'));
   assert.ok(loop.includes('contract.markLaw = s.markLaw ?? LIVE_MARK_LAW;'));

@@ -34,6 +34,7 @@ import {
   createRoomGate,
   easeInOut,
   easeWithWeight,
+  noteBigMove,
   moveTags,
   moveWords,
   routesDuring,
@@ -265,6 +266,7 @@ export function startTrio({
     const g = glide;
     glide = null;
     g.cancel();
+    noteBigMove('davis', false);
   };
   /** The move before finishes first, so the next one starts from the value he announced, not from half of it. */
   const finishGlide = () => {
@@ -295,11 +297,18 @@ export function startTrio({
     let k = 0;
     const g = { ...move, left: move.stands(), cancel: () => {} };
     glide = g;
+    if (!move.unseen) noteBigMove('davis', true);
     g.cancel = every(() => {
       if (glide !== g) return;
       k++;
       // a take took the stage: its own record speaks
-      const on = !isReplaying() && g.stands() === g.left && step(k / steps) !== false && k < steps;
+      let on;
+      try {
+        on = !isReplaying() && g.stands() === g.left && step(k / steps) !== false && k < steps;
+      } catch (e) {
+        stopGlide(); // a move that broke is over: nothing stays calmed for it
+        throw e;
+      }
       if (glide !== g) return;
       g.left = g.stands();
       if (on) return;
@@ -644,6 +653,7 @@ export function startTrio({
     let begun = false;
     startGlide({
       targets: opTargets(op),
+      unseen: true, // a route is what the sound drives: nothing on stage moves for it by itself
       stands: () => JSON.stringify(effective(getRoutes()).filter((r) => pairs.includes(pairKey(r)))),
       settled: (state) => {
         const routes = routesDuring(effective(state.audioRoutes), res.delta, 1, DAVIS_TAG);

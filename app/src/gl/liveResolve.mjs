@@ -90,6 +90,8 @@ import { publishDishDensity, EMPTY_DISH_DENSITY } from '../engine/dishDensity.mj
 import { tickDishTrails, clearDishTrails } from '../engine/dishTrails.mjs'; // #1415: the trail substrate's tick + seed-change wipe (the law lives in the module)
 import { dishPigmentShed } from './sceneContract.js'; // #1412: the tier-2 shed predicate (the governor's rule, one home)
 import { blendItems, planMorph, planMorphByKey, matchItems } from '../engine/kernel/itemMorph.mjs';
+import { MARK_MOTION_LAW } from './markSeed.mjs';
+import { CALM_LEFT } from './stageBreath.mjs';
 import { sanitizeFieldForm, fieldFormInkBBox, reviewAdjustedForm } from '../poets/fieldForm.js'; // #2006 slice 3 — the review morph's janky pose; slice 4 — the adjusted form's room zone
 import { morphEase } from './paletteMix.mjs';
 import {
@@ -282,6 +284,9 @@ export function nodePhase(base, it) {
   return base * (Number.isFinite(speed) && speed > 0 ? speed : 1) + (Number.isFinite(phase) ? phase : 0);
 }
 
+/** How much of its own motion a layer keeps while a big moment calms the ones not in hand (gl/stageBreath.mjs). */
+const calmShare = (input, id) => (input.calm > 0 && id !== input.activeLayerId ? 1 - (1 - CALM_LEFT) * input.calm : 1);
+
 /**
  * #1128 — the living-motion floor for one layer: breath and drift (and pulse, which is off until a Director pattern
  * asks) from the layer's own layout, evaluated FROM rest so the first frame is the placed picture. null when every
@@ -305,6 +310,8 @@ function livingMotion(
   fieldBreath = null,
   worldBoilFps = 0,
   styleResponse = null,
+  weight = false, // mark law 2: an even breath, a pulse with squash (engine/kineme.js)
+  share = 1, // of its own motion: under 1 while a big moment calms this layer (gl/stageBreath.mjs)
 ) {
   if (slowRender) return null;
   const amounts = patternAmounts(
@@ -320,6 +327,7 @@ function livingMotion(
     layoutParams.kinemePattern,
     beatDrive,
   );
+  if (share < 1) for (const k of ['breath', 'drift', 'pulse']) amounts[k] *= share;
   amounts.paletteBreath = reducedMotion ? 0 : layoutParams.kinemePaletteBreath;
   // #1516 — brushWobble is assigned beside paletteBreath, for the same
   // reason: patternAmounts carries only the three pattern-weighted
@@ -358,6 +366,7 @@ function livingMotion(
     canvasH: H,
     shedTier: 0,
     anchored: true,
+    ...(weight ? { weight } : {}),
     rhythm,
     ...(cultureSrc ? { culture: cultureSrc } : {}),
     // #1923 Phase 2 slice B — the FIELD culture's seam rides the ctx to the breath driver
@@ -1357,6 +1366,7 @@ export function createLiveResolver({
     // never banks sim time and a thaw never lump-credits the frozen span.
     const travelNowMs = input.loopTimeMs ?? 0;
     const travelFrameMs = travelLastMs == null ? 0 : Math.max(0, travelNowMs - travelLastMs);
+    const roamFrameMs = travelFrameMs * (input.coast ?? 1); // silence slows the roam too (gl/stageBreath.mjs)
     travelLastMs = travelLastMs == null ? travelNowMs : Math.max(travelLastMs, travelNowMs);
     // #1574 Q2 — the traveler budget's device class rides the same base:
     // input.travelIpadClass is a MACHINE key (stamped by liveLoop from the
@@ -1367,7 +1377,7 @@ export function createLiveResolver({
       ? null
       : {
           store: travelStore,
-          frameMs: travelFrameMs,
+          frameMs: roamFrameMs,
           shed: !!input.travelShed,
           ipadClass: input.travelIpadClass === true,
         };
@@ -1384,7 +1394,7 @@ export function createLiveResolver({
       : { store: surgeStore, frameMs: travelFrameMs, shed: !!input.travelShed, trigger: input.surgeTrigger ?? 0 };
     const parallaxBase = input.slowRender
       ? null
-      : { store: parallaxStore, frameMs: travelFrameMs, shed: !!input.travelShed };
+      : { store: parallaxStore, frameMs: roamFrameMs, shed: !!input.travelShed };
     const weightOverrides = input.assetWeightOverrides || {};
     const out = [];
     // #1469 — this frame's living-motion read, published at the end of the resolve (getLastFrameMotion).
@@ -1701,7 +1711,11 @@ export function createLiveResolver({
     // Beat clock BC5 (#2817): the fixed step. A frame that owes several takes all but the last here, every swarm layer in stack
     // order at each one (they share the dish, the scent and the trails), and the last one in the loop below.
     const swarmFrame = swarmOnFixedStep(input.frameClock?.law ?? 0)
-      ? swarmClock.frame({ dtSec: input.dtSec ?? 1 / 60, loopTimeMs: input.loopTimeMs ?? 0, held: !!input.slowRender })
+      ? swarmClock.frame({
+          dtSec: (input.dtSec ?? 1 / 60) * (input.coast ?? 1),
+          loopTimeMs: input.loopTimeMs ?? 0,
+          held: !!input.slowRender,
+        })
       : null;
     if (!swarmFrame) swarmClock.reset();
     if (swarmFrame && swarmFrame.steps > 1) {
@@ -1895,6 +1909,8 @@ export function createLiveResolver({
           cultureScale, // #1923 Phase 2 slice B — the same seam object: the breath driver reads it as ctx.fieldBreath
           worldBoilFps, // #2104 step 4: the world's boil binds the mark clock
           frameStyleResponse, // #2104 Q1: the standing style pulls the dealt amounts
+          input.markLaw >= MARK_MOTION_LAW,
+          calmShare(input, layer.id),
         );
         if (frameWind === null && Number.isFinite(layoutParams.wind)) frameWind = layoutParams.wind;
         if (frameKineme === null && kineme !== null) frameKineme = kineme;
@@ -2560,7 +2576,7 @@ export function createLiveResolver({
         if (raw >= 1) {
           morphState.delete(e.id);
         } else {
-          shown = blendItems(tr.fromItems, e.items, morphEase(Math.max(0, raw)), tr.plan, input.markLaw >= 1);
+          shown = blendItems(tr.fromItems, e.items, morphEase(Math.max(0, raw)), tr.plan, input.markLaw);
         }
       }
       // #2006 slice 3 — the review channel below starts its settle from
@@ -2668,7 +2684,7 @@ export function createLiveResolver({
               });
             }
           }
-          e.items = blendItems(st.fromItems, target, eased, st.plan, input.markLaw >= 1);
+          e.items = blendItems(st.fromItems, target, eased, st.plan, input.markLaw);
         }
       }
     } else if (reviewMorphState.size || reviewMorphPlayed.size || reviewMorphPrev.size) {
@@ -2860,6 +2876,8 @@ export function createLiveResolver({
             null,
             worldBoilFps, // #2104 step 4: the world's boil binds the creature floors too
             frameStyleResponse, // #2104 Q1: the standing style pulls the creature floors' amounts too
+            false, // the body swells whole already (engine/creature.js hoverPose)
+            calmShare(input, e.id),
           ),
         // and on the dials and ground it rests on: the same GROUND / EDGE / SNAP the marks obey (null when none)
         (e) =>
@@ -2898,6 +2916,8 @@ export function createLiveResolver({
             null,
             worldBoilFps, // #2104 step 4: the world's boil binds the creature floors too
             frameStyleResponse, // #2104 Q1: the standing style pulls the creature floors' amounts too
+            false, // the body swells whole already (engine/creature.js hoverPose)
+            calmShare(input, e.id),
           ),
         (e) =>
           creatureGround({
