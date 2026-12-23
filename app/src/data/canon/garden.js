@@ -84,5 +84,21 @@ function recordsFor(style) {
 export const CANON_BEHAVES = Object.freeze(
   Object.fromEntries(CANON_STYLE_IDS.map((s) => [s, Object.freeze(recordsFor(s).map((r) => Object.freeze(r)))])),
 );
+/**
+ * #2980 — the stack each style's oscillator may wear (engine/gardenStack.mjs). `swell`: how far a slow wave takes it down
+ * between phrases (0..1), `peak`: its size at the top of the swell. `flat`: how much of the wave's top is cut, where the
+ * mark rests (0..1), `slow`: how many times longer that wave is. The slow styles breathe, the bouncing ones rest at the
+ * top; swiss, bauhaus and pixel tick on a square wave, which rests already. Choices for Matt.
+ */
+export const CANON_STACKS = Object.freeze({
+  japanese: Object.freeze({ swell: 0.8, peak: 1.5 }),
+  grunge: Object.freeze({ swell: 0.6, peak: 1.25 }),
+  engraved: Object.freeze({ swell: 0.8, peak: 1.5 }),
+  techno: Object.freeze({ swell: 0.6, peak: 1.25 }),
+  organic: Object.freeze({ swell: 0.8, peak: 1.6 }),
+  op: Object.freeze({ swell: 0.8, peak: 1.5 }),
+  memphis: Object.freeze({ flat: 0.35, slow: 2 }),
+  marks: Object.freeze({ flat: 0.3, slow: 2 }),
+});
 /** One style's behaviours ([] for an unknown style). */
 export const canonBehavesFor = (style) => CANON_BEHAVES[style] || [];

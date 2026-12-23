@@ -287,7 +287,7 @@ ok('G live: law 1 moves the stage; law 0, an off frame and no v1 clock leave it 
     itemsOf(createLiveResolver({ garden: 0 }), v0),
     'no v1 clock: still',
   );
-  assert.throws(() => createLiveResolver({ garden: 11 }), /not a known GARDEN law/);
+  assert.throws(() => createLiveResolver({ garden: 12 }), /not a known GARDEN law/);
   const src = getMotionSource(GARDEN_OSCILLATE_SOURCE_ID);
   assert.ok(src && src.timeBase === 'bars' && src.family === 'driver', 'Motion Core is law: the source is registered');
 });
