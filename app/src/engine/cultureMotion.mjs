@@ -511,6 +511,8 @@ export function ensureCultureFeelSource() {
   return registerMotionSource({
     id: CULTURE_FEEL_SOURCE_ID,
     family: 'driver',
+    layer: 'layout',
+    kind: 'free',
     timeBase: 'seconds',
     costTier: CULTURE_FEEL_COST_TIER,
     evaluate: cultureFeelPose,

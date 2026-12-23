@@ -36,7 +36,7 @@ const pathPose = (path) => (node, t, ctx) => {
 
 const SPECS = [['transport:flow', flowPose], ...PATH_FAMILIES.map((f) => [`transport:path-${f}`, pathPose(f)])];
 for (const [id, evaluate] of SPECS)
-  registerMotionSource({ id, family: 'transport', timeBase: 'travel', costTier: TRANSPORT_COST_TIER, evaluate });
+  registerMotionSource({ id, family: 'transport', layer: 'breeze', kind: 'free', timeBase: 'travel', costTier: TRANSPORT_COST_TIER, evaluate });
 
 /** The ids registered here, in order. */
 export const TRANSPORT_SOURCE_IDS = Object.freeze(SPECS.map(([id]) => id));

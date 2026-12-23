@@ -1,6 +1,6 @@
 // gardenBreeze.selfcheck.mjs — garden law 12: GARDEN as one gentle breeze (engine/gardenBreeze.mjs).
 import assert from 'node:assert/strict';
-import { applyGarden } from './gardenOscillate.mjs';
+import { moveStage } from './choreo/stage.mjs';
 import { BREEZE_GARDEN_LAW, LIVE_GARDEN_LAW, PHRASE_BEATS, STACK_GARDEN_LAW } from './garden.js';
 import {
   gardenBreezePose,
@@ -48,7 +48,7 @@ const opts = (over = {}) => ({
   gardenLaw: BREEZE_GARDEN_LAW,
   ...over,
 });
-const at = (t, over) => applyGarden(marks, opts({ t, ...over }));
+const at = (t, over) => moveStage(marks, opts({ t, ...over }));
 const off = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 ok('the stage runs it, and it starts from the placed picture', () => {
@@ -120,7 +120,7 @@ ok('the wind keeps blowing mostly sideways, turns slowly, and differs by seed', 
 ok('size is weight: a big mark answers later and leans less', () => {
   assert.ok(weightOf(0.4) === 0 && weightOf(2) === 1);
   // a sound that swells every mark alike changes no mark's place or lean
-  const loud = applyGarden(
+  const loud = moveStage(
     marks.map((m) => ({ ...m, scale: m.scale * 1.45 })),
     opts({ t: 60 }),
   );
@@ -137,7 +137,7 @@ ok('size is weight: a big mark answers later and leans less', () => {
 
 ok('a style sways a little more or less, never faster; a mark of no style feels the wind too', () => {
   for (const s of CANON_STYLE_IDS) assert.ok(CANON_BREEZE[s] >= 0.8 && CANON_BREEZE[s] <= 1.2);
-  const [m] = applyGarden([{ ...marks[0], style: null }], opts({ t: 60 }));
+  const [m] = moveStage([{ ...marks[0], style: null }], opts({ t: 60 }));
   assert.ok(m !== marks[0] && Number.isFinite(m.x) && m.rotation !== 10);
 });
 
@@ -188,7 +188,7 @@ ok('under the couplings: a centre wave never jumps a mark, and the wind alone dr
       lookBack: true,
     });
     const o = opts({ t, couplings });
-    const now = applyGarden(marks, o);
+    const now = moveStage(marks, o);
     if (before) now.forEach((m, i) => assert.ok(off(m, before[i]) < 1, `${off(m, before[i])} at ${t}`));
     before = now;
     assert.ok(tagGardenMotion(marks, now, { ...o, trailsLaw: 6 }).every((m) => !m.gardenTrail && !m.gardenBloom));

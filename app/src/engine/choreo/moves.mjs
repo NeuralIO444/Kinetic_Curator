@@ -1,0 +1,144 @@
+// choreo/moves.mjs — the moves CHOREO can be asked for, and the mover that plays them (#3060). Pure.
+//
+// A move is one gesture of the whole stage with a beginning and an end. It is written as the pose at full reach; the
+// time of it is the same for every move, so they all feel like one hand (Matt's rules): a small wind-up, an easy way
+// there, about 9% past and back, a hold, and a slow way home. Size is weight: big marks start later and settle last.
+//
+// To add one: registerMove({ id, says, pose }). It is then in the API's list, and any hand can ask for it.
+import { POSE_IDENTITY, registerMotionSource } from '../motionCore/index.js';
+import { registerCostTier } from '../../gl/costTiers.mjs';
+import { meanSize, weightOf } from '../gardenBreeze.mjs';
+import { addPose, registerMover, sharePose } from './index.mjs';
+
+/** A move's time, as shares of its length: [when, how far], eased between. It starts and ends at rest. */
+const PATH = Object.freeze([
+  [0, 0],
+  [0.08, -0.06],
+  [0.34, 1.09],
+  [0.48, 1],
+  [0.62, 1],
+  [1, 0],
+]);
+/** How much of the move's length the heaviest mark waits. */
+export const MOVE_WEIGHT_LAG = 0.12;
+
+/** How far into the gesture a mark is, `p` (0..1) through it. 0 at both ends, with no slope there or anywhere it turns. */
+export function movePath(p) {
+  if (!(p > 0) || p >= 1) return 0;
+  let k = 1;
+  while (p > PATH[k][0]) k++;
+  const [a, from] = PATH[k - 1];
+  const [b, to] = PATH[k];
+  const x = (p - a) / (b - a);
+  return from + (to - from) * x * x * (3 - 2 * x);
+}
+/** A move that is called off eases out from where it is over this many beats. */
+export const LET_GO_BEATS = 4;
+const letGoOf = (m, t) => {
+  if (m.off === undefined || !(t > m.off)) return 1;
+  const x = Math.min(1, (t - m.off) / LET_GO_BEATS);
+  return 1 - x * x * (3 - 2 * x);
+};
+/** The same for a mark of weight 0..1: the heavy one waits, and still ends with the rest. */
+export const movePathFor = (p, weight) =>
+  movePath((p - MOVE_WEIGHT_LAG * weight) / (1 - MOVE_WEIGHT_LAG * weight));
+
+const moves = new Map();
+/** @param m { id, says, pose({ x, y (from the stage centre, px), unitPx, ux, uy (the asked direction) }) → a sparse pose at full reach } */
+export function registerMove(m) {
+  const { id, says, pose } = m || {};
+  if (typeof id !== 'string' || !id) throw new TypeError('[choreo] a move needs an id');
+  if (moves.has(id)) throw new Error(`[choreo] the move "${id}" is already registered`);
+  if (typeof says !== 'string' || !says) throw new TypeError(`[choreo] the move "${id}": say what it does`);
+  if (typeof pose !== 'function') throw new TypeError(`[choreo] the move "${id}": pose must be a function`);
+  const record = Object.freeze({ id, says, pose });
+  moves.set(id, record);
+  return record;
+}
+export const getMove = (id) => moves.get(id);
+export const listMoves = () => [...moves.values()];
+
+registerMove({
+  id: 'lean',
+  says: 'Every mark tips and drifts the way it is told, then comes home.',
+  pose: ({ unitPx, ux, uy }) => ({ dx: 0.05 * unitPx * ux, dy: 0.05 * unitPx * uy, dRot: 14 * ux }),
+});
+registerMove({
+  id: 'gather',
+  says: 'The marks draw in towards the middle and let go again.',
+  pose: ({ x, y }) => ({ dx: -0.14 * x, dy: -0.14 * y }),
+});
+registerMove({
+  id: 'open',
+  says: 'The marks step back from the middle and return.',
+  pose: ({ x, y }) => ({ dx: 0.12 * x, dy: 0.12 * y }),
+});
+registerMove({
+  id: 'swell',
+  says: 'Every mark grows a little and settles.',
+  pose: () => ({ sx: 1.22, sy: 1.22 }),
+});
+
+/** One mark's share of every move under way at beat t. */
+export function movesPose(t, list, { x = 0, y = 0, unitPx = 1, weight = 0 } = {}) {
+  let sum = POSE_IDENTITY;
+  if (!(t > 0) || !Array.isArray(list)) return sum;
+  for (const m of list) {
+    const move = moves.get(m.id);
+    if (!move) continue; // a take from a newer app may name one this build does not know
+    const e = movePathFor((t - m.at) / m.beats, weight) * m.strength * letGoOf(m, t);
+    if (e === 0) continue;
+    const a = ((m.dir || 0) * Math.PI) / 180;
+    const full = { ...POSE_IDENTITY, ...move.pose({ x, y, unitPx, ux: Math.cos(a), uy: Math.sin(a) }) };
+    sum = addPose(sum, e > 0 ? sharePose(full, e) : backPose(full, -e));
+  }
+  return sum;
+}
+/** The wind-up: a small share of the move, the other way. */
+const backPose = (p, k) => ({
+  dx: -p.dx * k,
+  dy: -p.dy * k,
+  dRot: -p.dRot * k,
+  sx: 1 - (p.sx - 1) * k,
+  sy: 1 - (p.sy - 1) * k,
+  dAlpha: 0,
+});
+
+registerCostTier('engine/choreo-moves', {
+  tier: 0,
+  memoryBytes: 0,
+  timeMs: 0.05,
+  notes: 'CHOREO moves (#3060): a few sums per placed mark on the CPU, only while a move is under way. No pass.',
+});
+export const CHOREO_MOVES_SOURCE_ID = 'choreo:moves';
+registerMotionSource({
+  id: CHOREO_MOVES_SOURCE_ID,
+  family: 'driver',
+  layer: 'move',
+  kind: 'free',
+  timeBase: 'bars',
+  costTier: 'engine/choreo-moves',
+  evaluate: (node, t, ctx = {}) => movesPose(t, ctx.moves, ctx),
+});
+
+export const movesMover = registerMover({
+  id: 'moves',
+  source: CHOREO_MOVES_SOURCE_ID,
+  says: 'One gesture of the whole stage, asked for by a persona, a dial or a player.',
+  prepare(items, o) {
+    const list = (o.choreo?.moves || []).filter((m) => o.t > m.at && o.t < m.at + m.beats);
+    if (!list.length) return null;
+    const unitPx = Math.min(o.W, o.H);
+    const mean = meanSize(items);
+    const at = (it) => ({
+      x: it.x - o.W / 2,
+      y: it.y - o.H / 2,
+      unitPx,
+      weight: weightOf(Number.isFinite(it.scale) ? Math.abs(it.scale) / mean : 1),
+    });
+    return {
+      pose: (it) => movesPose(o.t, list, at(it)),
+      presence: Math.max(...list.map((m) => movePath((o.t - m.at) / m.beats) * m.strength * letGoOf(m, o.t))),
+    };
+  },
+});

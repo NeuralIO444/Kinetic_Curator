@@ -156,6 +156,7 @@ export const RECORD_GROUPS = [
     id: 'instrument-contracts',
     families: [
       'kc-agent-ui',
+      'kc-choreo',
       'kc-head-family',
       'kc-performance',
       'kc-record-contracts',

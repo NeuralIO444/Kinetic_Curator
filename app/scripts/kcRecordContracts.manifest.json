@@ -107,6 +107,7 @@
         "id": "instrument-contracts",
         "families": [
           "kc-agent-ui",
+          "kc-choreo",
           "kc-head-family",
           "kc-performance",
           "kc-record-contracts",
@@ -116,6 +117,7 @@
         ],
         "records": [
           "kc-agent-ui/1",
+          "kc-choreo/1",
           "kc-head-family/1",
           "kc-performance/4",
           "kc-record-contracts/1",
@@ -834,6 +836,65 @@
           "app/src/data/canon/garden.js",
           "app/src/engine/garden.js",
           "app/src/engine/gardenFollow.mjs"
+        ],
+        "dataFiles": []
+      },
+      {
+        "schema": "kc-choreo/1",
+        "name": "kc-choreo",
+        "version": 1,
+        "group": "instrument-contracts",
+        "definingModule": {
+          "module": "app/src/engine/choreo/api.mjs",
+          "how": "const"
+        },
+        "door": null,
+        "doorNote": "the defining module exports no validator/sanitizer — stated as-is",
+        "fields": {
+          "names": [
+            "calm",
+            "describe",
+            "forces",
+            "layers",
+            "level",
+            "limit",
+            "move",
+            "movers",
+            "moves",
+            "read",
+            "reset",
+            "schema",
+            "yields"
+          ],
+          "sources": [
+            {
+              "kind": "stamped-literal",
+              "module": "app/src/engine/choreo/api.mjs"
+            }
+          ]
+        },
+        "query": [],
+        "queryNote": "the defining module exports no read-shaped path under the stated vocabulary — stated as-is",
+        "act": [],
+        "actNote": "the defining module exports no write-shaped path under the stated vocabulary — stated as-is",
+        "otherExports": [
+          "CHOREO_API",
+          "choreoApi"
+        ],
+        "era": {
+          "state": "written",
+          "producedBy": [
+            "app/src/engine/choreo/api.mjs"
+          ],
+          "recognizedBy": [],
+          "note": "code stamps this schema today: the files under producedBy carry it in a stamp position (a const assignment, an object field, a prefix const, or a name + version composition)"
+        },
+        "verify": {
+          "selfchecks": []
+        },
+        "verifyNote": "no registered selfcheck names this schema or its defining module — stated as-is",
+        "appearsIn": [
+          "app/src/engine/choreo/api.mjs"
         ],
         "dataFiles": []
       },
