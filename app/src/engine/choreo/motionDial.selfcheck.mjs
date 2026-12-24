@@ -19,6 +19,7 @@ import { KINEME_KINDS } from '../../data/kinemes.js';
 import { markClockOf, choreoBeatsOf } from '../clockLaw.mjs';
 import { createFrameClock, loopedPulse, loopedRecord } from '../../gl/frameClock.mjs';
 import { coastStep, windCoast } from '../../gl/stageBreath.mjs';
+import { countFrame } from '../../gl/countLaw.mjs';
 import { useStore } from '../../state/store.js';
 import { serializeProject, parseProject } from '../../state/projectDocument.js';
 import { PROJECT_STATE_KEYS } from '../../state/projectWatch.mjs';
@@ -120,6 +121,8 @@ ok('7 a loop taken at STILL stands still, its beat still beats, and it closes', 
   const pulses = frames.map(loopedPulse);
   assert.ok(Math.max(...pulses) > 0.4 && Math.min(...pulses) < 0.1, 'the beat is there');
   near(pulses[0], pulses.at(-1));
+  const stamps = frames.slice(0, 64).map((f) => countFrame({ kinemeTime: f.kinemeTime, loop: f.loop }).n);
+  assert.deepEqual([...new Set(stamps)], [1, 2, 3, 4], 'and the stamps still count its bars');
   const slow = {};
   const half = [0, 1].map((p) => loopedRecord(rec, { p, seconds: 8, anchor: slow, pace: 0.5 }).motionBeats);
   assert.equal(half[1] - half[0], 8, 'half the pace, half the bars');

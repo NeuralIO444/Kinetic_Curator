@@ -10,6 +10,8 @@ One dial over everything that moves by itself, at the top of BUILD's Motion & Be
 
 LIFE moves from STIMULI's advanced block to sit under the dial, and DRIFT and BREATH get sliders for the first time. `MotionTile` had LIFE as its last user and is gone. The preset shelf under the dial, which has a STILL of its own, is now labelled "presets". MIDI: `stage.motion`. Agent API: `build.motion-dial`.
 
+One change without the dial: after a silence, the wind now finds the bar from what it lost itself. With a sound route on the motion rate it used to borrow the movers' way home and landed up to 0.4 beats off; without such a route nothing differs, and takes replay their recorded clock.
+
 Not here: creatures in the dish keep walking at Still (step 6).
 
 Rollback: revert the commit. A project saved with the dial turned opens at the breeze.

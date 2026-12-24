@@ -47,7 +47,7 @@ ok('it rolls in over a beat, quick then settling, and rests; the first bar and a
 });
 
 ok('a loop counts its own bars, so it closes', () => {
-  const loop = (p) => at(977, { loop: { p, sec: 16 * MOTION_SEC_PER_BEAT } });
+  const loop = (p) => at(977, { loop: { p, pulse: 16 * p } });
   assert.equal(loop(0).n, 1);
   assert.equal(loop(0.99).n, 4);
 });
