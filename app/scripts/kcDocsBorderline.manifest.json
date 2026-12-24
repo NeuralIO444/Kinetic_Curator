@@ -297,6 +297,10 @@
             "title": "Chapter voices — drafts for techno, pixel and organic (#2107)"
           },
           {
+            "file": "docs/design/choreo-foldin-sweep-2026-12-23.md",
+            "title": "CHOREO fold-in sweep — every other mover, scheduler, gate and arbiter in KC-1"
+          },
+          {
             "file": "docs/design/constructs-spec.md",
             "title": "Constructs: new design shapes composed from simple shapes"
           },
@@ -417,6 +421,22 @@
             "title": "PERSONA KERNEL — one record for every persona (spec draft)"
           },
           {
+            "file": "docs/design/persona-table-gaps-issue-drafts-2026-12-23.md",
+            "title": "Issue drafts — support for the table-gaps report"
+          },
+          {
+            "file": "docs/design/persona-table-gaps-issue-sweep-2026-12-23.md",
+            "title": "Issue sweep — every open issue vs the persona-table gaps report"
+          },
+          {
+            "file": "docs/design/persona-table-gaps-report-2026-12-23.md",
+            "title": "The Table, the Director, and the Booster — gap report"
+          },
+          {
+            "file": "docs/design/persona-table-gaps-research-2026-12-23.md",
+            "title": "Research memo — audit of the persona-table gaps report"
+          },
+          {
             "file": "docs/design/physics-creature-foundation-spec.md",
             "title": "CULTURE — a physics-creature foundation for KC-1 (draft spec)"
           },
@@ -517,7 +537,7 @@
             "title": "DESIGN (deferred) — Worker-thread kernel"
           }
         ],
-        "docCount": 60,
+        "docCount": 65,
         "subdirectoryFiles": [
           "docs/design/assets-rebuild/score-complex.json",
           "docs/design/persona-expansions-2026-12-23/anadol-expansions.md",
@@ -661,11 +681,12 @@
             "accum.swell",
             "accum.clear",
             "accum.freeze",
+            "stage.motion",
             "voice.mix",
             "evolve.interval",
             "bank.next"
           ],
-          "targetCount": 12
+          "targetCount": 13
         },
         "verify": {
           "selfchecks": [

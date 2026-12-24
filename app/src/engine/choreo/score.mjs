@@ -6,13 +6,15 @@
 //
 // An ask touches no mark. The live loop turns the asks into one recorded input per frame, so a take replays them:
 //
-//   input.choreo = { levels?: { breeze: 1.4 }, moves?: [{ id, at, beats, strength, dir, spot?, off? }], loud? }
+//   input.choreo = { levels?: { breeze: 1.4 }, moves?: [{ id, at, beats, strength, dir, spot?, off? }], loud?, pace?, lostMs? }
 //
 // at and off are motion beats. `loud` is how loud the music has been lately, 0..1: the breeze reads it (gl/stageBreath.mjs windStep).
+// pace and lostMs are the MOTION dial's (choreo/motionDial.mjs).
 //
 // With nothing asked the frame carries no key, exactly the older input shape. A level is never set at once: it eases
 // there over LEVEL_EASE_BEATS, whoever asked.
 import { CHOREO_LAYERS } from './index.mjs';
+import { MOTION_AS_MADE, withMotion } from './motionDial.mjs';
 import { LET_GO_BEATS, getMove } from './moves.mjs';
 
 export const LEVEL_MAX = 2;
@@ -21,11 +23,17 @@ export const LEVEL_EASE_BEATS = 4;
 export { LET_GO_BEATS };
 export const CALM_LEVEL = 0.25;
 export const MOVE_BEATS = Object.freeze([1, 64]);
+/** A trip into another layout and home takes at least this long: six bars. */
+export const PLACE_BEATS_MIN = 24;
 export const MOVE_STRENGTH_MAX = 1.5;
 /** Moves at once: a fifth ask waits for nobody and is refused, so a runaway caller cannot pile them up. */
 export const MOVES_MAX = 4;
 /** Gestures of one mark (`local` moves) are counted apart, so a mark that flickers never keeps a persona's move out. */
 export const LOCAL_MOVES_MAX = 8;
+/** Big persona moves: at most one in this many beats of the music (16 bars), whoever makes it (Matt, 2026-12-23). */
+export const BIG_MOVE_BEATS = 64;
+/** Two asks made on a bar line may be heard a frame or two apart: this much short of 16 bars is 16 bars. */
+const ON_THE_BAR = 1;
 /** What a level may turn: the master, then each layer. The hand is the artist's own and has no level. */
 export const LEVEL_LAYERS = Object.freeze(['all', ...CHOREO_LAYERS.filter((l) => l !== 'hand')]);
 
@@ -45,6 +53,8 @@ export function createChoreoScore() {
   let calmUntil = null;
   let playing = [];
   let last = null;
+  let heard = null; // the music's own count at the last frame
+  let bigAt = null; // where in it the last big persona move was taken
   let letGo = false; // a reset waits for the next frame
   const dropped = new Set(); // moves called off, until the next frame
   let held = null; // { loop, input }: what the last loop capture holds from its first frame to its last
@@ -57,7 +67,16 @@ export function createChoreoScore() {
       : own;
   };
 
+  const roomForBig = () => bigAt === null || (heard !== null && heard - bigAt >= BIG_MOVE_BEATS - ON_THE_BAR);
+  const takeBig = () => {
+    if (!roomForBig()) return false;
+    bigAt = heard ?? 0;
+    return true;
+  };
+
   return {
+    /** A persona's big move that is not a CHOREO move (LOIS clearing the stage) asks here first. @returns may it play */
+    takeBigMove: takeBig,
     /** @returns the level that was taken */
     askLevel(layer, amount) {
       if (!LEVEL_LAYERS.includes(layer))
@@ -67,10 +86,11 @@ export function createChoreoScore() {
       return chosen.get(layer);
     },
     /**
+     * `by`: the persona who asks. The personas share one big move every 16 bars; the artist's own asks are not counted.
      * `spot`: where on the stage, { x, y } from its middle in short sides, for a move that has a place.
      * @returns true when the move will play
      */
-    askMove(id, { beats = 8, strength = 1, dir = 0, spot = null } = {}) {
+    askMove(id, { beats = 8, strength = 1, dir = 0, by = null, spot = null } = {}) {
       if (!getMove(id)) throw new RangeError(`[choreo] no move called "${String(id)}"`);
       if (![beats, strength, dir].every(fin))
         throw new TypeError('[choreo] beats, strength and dir are numbers');
@@ -78,9 +98,10 @@ export function createChoreoScore() {
       const { local } = getMove(id);
       const beside = [...asked, ...playing].filter((m) => getMove(m.id).local === local).length;
       if (beside >= (local ? LOCAL_MOVES_MAX : MOVES_MAX)) return false;
+      if (by && !takeBig()) return false;
       asked.push({
         id,
-        beats: clamp(beats, ...MOVE_BEATS),
+        beats: clamp(beats, getMove(id).place ? PLACE_BEATS_MIN : MOVE_BEATS[0], MOVE_BEATS[1]),
         strength: clamp(strength, 0, MOVE_STRENGTH_MAX),
         dir: ((dir % 360) + 360) % 360,
         ...(spot ? { spot: Object.freeze({ x: spot.x, y: spot.y }) } : {}),
@@ -110,11 +131,18 @@ export function createChoreoScore() {
      * One frame: what the resolver's input gains. `beats` is the STAGE's motionBeats, never a loop's (null = no v1 clock).
      * `loop`: the loop capture this frame is for (its anchor, one object per capture), or null on the live stage. A loop
      * has to end where it began, so all its frames hold the levels of its first and carry no move. The live stage runs
-     * between them, and its own score goes on. `loud`: the loudness the wind rides on.
+     * between them, and its own score goes on. `loud`: the loudness the wind rides on. `music`: the
+     * beats of the music, which no rate dial bends: what the bars between big moves are counted in.
+     * `motion`: the MOTION dial as the stage follows it.
      */
-    frame(beats, loop = null, loud = 0) {
+    frame(beats, loop = null, loud = 0, music = beats, motion = MOTION_AS_MADE) {
+      if (fin(music)) {
+        if (heard !== null && music < heard - 1) bigAt = null; // the music started over
+        heard = music;
+      }
       const asks = this.input(beats);
-      const now = fin(beats) && loud > 0 ? { choreo: { ...asks.choreo, loud: Math.min(1, loud) } } : asks;
+      const heardNow = fin(beats) && loud > 0 ? { choreo: { ...asks.choreo, loud: Math.min(1, loud) } } : asks;
+      const now = fin(beats) ? withMotion(heardNow, motion) : heardNow;
       if (!loop) return now;
       if (held?.loop !== loop) {
         const { moves: _moves, ...steady } = now.choreo ?? {};
@@ -162,10 +190,11 @@ export const askLevel = live.askLevel;
 export const askMove = live.askMove;
 export const dropMove = live.dropMove;
 export const askCalm = live.askCalm;
+export const takeBigMove = live.takeBigMove;
 export const choreoLevels = live.levels;
 export const choreoMoves = live.moves;
 export const resetChoreo = live.reset;
-/** The live loop's call: {} unless something was asked or music is playing. */
-export const choreoInput = (beats, loop, loud) => live.frame(beats, loop, loud);
+/** The live loop's call: {} unless something was asked, music is playing or MOTION is not at BREEZE. */
+export const choreoInput = (beats, loop, loud, music, motion) => live.frame(beats, loop, loud, music, motion);
 /** The frame's score with the whole picture's part of the hit, as drawn: a take plays it back (gl/stageBreath.mjs beatStep). */
 export const withLift = (input, lift) => (lift ? { choreo: { ...input.choreo, lift } } : input);

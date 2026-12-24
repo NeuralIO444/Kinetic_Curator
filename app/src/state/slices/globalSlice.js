@@ -15,6 +15,7 @@ import {
   sceneRuntimeResets,
   pushSceneUndo,
 } from '../sceneApply.js'; // #2322 — the scene half of a document, shared with recipes and undo
+import { MOTION_BREEZE, sanitizeMotion } from '../../engine/choreo/motionDial.mjs'; // CHOREO (#3060)
 import { SET_MINUTES, sanitizeSet } from '../../engine/seasons.mjs'; // teamLab TL7.2 (#2750)
 import { restartSeason } from '../../engine/seasonArc.mjs'; // teamLab TL7.2 (#2750)
 import { assetStyle } from '../../data/assetStyle.js'; // #2339 — PAINT: a body's Canon style
@@ -540,6 +541,16 @@ export const createGlobalSlice = (set, get) => ({
     set((state) => {
       if (!SET_MINUTES.includes(minutes) || minutes === sanitizeSet(state.seasonMinutes)) return {};
       return { ...pushSceneUndo(state), seasonMinutes: minutes };
+    }),
+  // CHOREO (#3060) — MOTION, the one dial over everything that moves by itself: 0 still, a third the breeze (as made), 1 wild.
+  // Scene class: a deal never turns it. A press is one undo step; a drag or a fader's ride (`drag`) is grouped as every slider's is. Junk is ignored.
+  stageMotion: MOTION_BREEZE,
+  setStageMotion: (v, { drag = false } = {}) =>
+    set((state) => {
+      if (typeof v !== 'number' || !Number.isFinite(v)) return {};
+      const next = sanitizeMotion(v);
+      if (next === sanitizeMotion(state.stageMotion)) return {};
+      return { ...pushSceneUndo(state, !drag), stageMotion: next };
     }),
   castOn: false, // Casting C1 (#2596) — the CAST gate: on, the cast is placed (C2+); default off = every roll, take and placement as before. Scene class, so it rides a recipe
   // One undo step (a scene entry, like every scene edit); flipping to the value it already has is a no-op. No argument = toggle; anything but a boolean is ignored.

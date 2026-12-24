@@ -133,10 +133,11 @@ import { leadOf, stillLeads } from './gl/soundHush.mjs';
 import { startSceneMoves } from './curator/sceneMovesLive.js';
 import { startSpecialty } from './curator/specialtyLive.js'; // the persona he picked, in its own area
 import { pickedPersonas } from './curator/pickedPersonas.js';
-import { isLiveSwarmMode } from './data/layout-modes.js';
+import { isLiveSwarmMode, swarmsOnly } from './data/layout-modes.js';
 import { stratumRotationOf } from './state/stratumRotation.js';
 import { scanoKnobsFromLayout } from './gl/scanography.mjs';
 import { PALETTES } from './data/palettes.js';
+import { takeBigMove } from './engine/choreo/score.mjs';
 import { startGardenGods } from './curator/gardenGodsLive.js';
 import { startGhosts } from './curator/ghostsLive.js';
 import { startLoisCut } from './curator/loisCutLive.js';
@@ -456,8 +457,9 @@ function AppInner() {
     const gardenGods = startGardenGods({
       getTier: (persona) => presence.contextFor(persona).tier,
       isTaken: () => {
-        const { lockedParams } = useStore.getState();
-        return !!(lockedParams.mode || lockedParams.composition);
+        const st = useStore.getState();
+        if (swarmsOnly(st)) return true; // a flock stands in no place, so a move on the marks would not show
+        return !!(st.lockedParams.mode || st.lockedParams.composition);
       },
       getEntries: (persona, context, turn, tags) =>
         ensureArchiveRetriever().entriesForRoom(persona, context, tags, turn),
@@ -505,6 +507,7 @@ function AppInner() {
       getBpm: () => useStore.getState().beatBpm,
       isReplaying: isPlaybackActive,
       every: glideTimer,
+      mayMove: takeBigMove, // CHOREO (#3060): one big persona move every 16 bars, whoever makes it
     });
     // persona plan step 7: DAVIS recolors and LOIS plays a cover of the Look, each once in 64 bars, by the MIX crossfade
     const sceneMoves = startSceneMoves({

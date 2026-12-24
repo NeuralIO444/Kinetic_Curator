@@ -8,7 +8,7 @@
   ],
   "itself": [
     "engine/choreo/index.mjs",
-    "engine/choreo/moves.mjs",
+    "engine/choreo/moves.mjs", "engine/choreo/places.mjs",
     "engine/motionCore/index.js"
   ],
   "waiting": {

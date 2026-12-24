@@ -15,10 +15,10 @@ export const HELP_TOPICS = [
   },
   { id: 'stimuli-alpha', group: 'Stimuli', title: 'alpha', text: 'Bands → opacity pulse.' },
   {
-    id: 'stimuli-life',
-    group: 'Stimuli',
-    title: 'life',
-    text: 'Slow LFO while RUN is on. Independent of phrase and evolve.',
+    id: 'build-motion',
+    group: 'Build',
+    title: 'motion',
+    text: 'MOTION is how much the stage moves by itself, all of it at once. STILL lets everything coast to a stop and keeps the beat, the persona moves and your hand. BREEZE is the stage as made: one gentle wind. WILD sends the marks further, never faster. It saves with the scene and no deal turns it. DRIFT, BREATH and LIFE underneath are the layer’s own share of the breeze.',
   },
   {
     id: 'stimuli-attack',

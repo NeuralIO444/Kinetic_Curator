@@ -24,11 +24,11 @@ export function MotionShelf({ layoutParams }) {
   return (
     <>
       <div className="voice-shelf" {...press}>
-        <span className="shelf-label ttl" title="Motion — long-press for heroes">
-          motion
+        <span className="shelf-label ttl" title="Motion presets — long-press for heroes">
+          presets
         </span>
         <TeaMatrix
-          ariaLabel="Motion"
+          ariaLabel="Motion presets"
           value={MOTION_MODES.find((m) => isMotionActive(layoutParams, m))?.id}
           pendingId={pendingId}
           onChange={(id) => emit(Events.MOTION_LOAD, { id })}

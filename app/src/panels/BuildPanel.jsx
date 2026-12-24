@@ -26,6 +26,7 @@ import { MaterialSliders } from './layout/MaterialSliders.jsx'; // #1585 — mat
 import { ChiaroscuroSection } from './layout/ChiaroscuroSection.jsx';
 import { UnlockTreeSection } from './layout/UnlockTreeSection.jsx'; // #1630 — the unlock tree
 import { LookLibrarySection } from './layout/LookLibrarySection.jsx'; // #2148 — the Look Library, bottom of BUILD
+import { MotionDial } from './layout/MotionDial.jsx'; // CHOREO (#3060) — MOTION, still to wild, top of ③
 import { SeasonDial } from './layout/SeasonDial.jsx'; // teamLab TL7.2 (#2750) — the SET dial, end of ③
 import { CastList } from './layout/CastList.jsx'; // Casting C11 (#2606) — the Cast list, top of ② CAST
 import { LayerStack } from './build/LayerStack.jsx';
@@ -124,6 +125,7 @@ export function BuildPanel() {
 
             {/* ③ MOTION & BEHAVIOR — how it moves: motion/behave chips, physics, creatures, trails */}
             <BuildSection num="3" title="Motion & Behavior">
+              <MotionDial layoutParams={layoutParams} lockedParams={lockedParams} />
               <MotionShelf layoutParams={layoutParams} />
               <BehaveRow layoutParams={layoutParams} />
               <SwarmSliders layoutParams={layoutParams} lockedParams={lockedParams} />

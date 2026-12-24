@@ -9,7 +9,7 @@
 // A keep is not a hand: it is the artist taking a side.
 import { on, Events } from '../composition/eventBus.js';
 import { askLevel, askMove, choreoLevels, resetChoreo } from '../engine/choreo/score.mjs';
-import { ANSWER_BARS, GODS, evenOut, godOf, leanTo, placeOf, reachOf, sideWith } from './gardenGods.mjs';
+import { ANSWER_BARS, GODS, evenOut, godOf, leanTo, moveOf, placeOf, reachOf, sideWith } from './gardenGods.mjs';
 import { lastMover, noteLastMove } from './lastMove.mjs';
 import { createRoomGate } from './stageDoorway.mjs';
 import { pickEntry } from './stageMoves.mjs';
@@ -97,10 +97,10 @@ export function startGardenGods({
       };
       const why = pickEntry(getEntries(god, context, { seed, bar }, GARDEN_TAGS), seed, bar);
       if (!why) return; // no entry, no move
-      const { move, beats, words } = GODS[god];
+      const { move, beats, words, placed } = moveOf(god, seed, bar);
       const dir = placeOf(god, seed, bar, god === 'lois' ? grewAt : null); // for INTERLOCK: across the border
       if (ask(move, { beats, strength: reachOf(god, balance, gate.intensity()), dir, by: god }) === false) return;
-      if (GODS[god].side) grewAt = god === 'davis' ? dir : null;
+      if (GODS[god].side) grewAt = god === 'davis' && placed ? dir : null; // a ring or a wave is the whole stage: nothing to answer across from
       act = { god, until: bar + Math.ceil(beats / BEATS_PER_BAR), off: false };
       publish({ who: god, bar, words, why: { cite: why.cite, title: why.title }, undoable: true });
     } catch (e) {

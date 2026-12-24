@@ -1814,6 +1814,44 @@ export const UI_CONTROLS_3 = Object.freeze([
     source: 'panels/layout/MotionShelf.jsx',
     note: 'A motion load rewrites several layout params at once (the motion’s genes); there is no single read key, so the bridge verifies by the stage read.',
   }),
+  ctl(
+    'build.motion-dial',
+    'build',
+    'MOTION',
+    'slider',
+    'How much the stage moves by itself, the whole scene at once: 0 still (the beat, the persona moves and the hand stay), a third the breeze as made, 1 wild (further, never faster).',
+    {
+      channel: store('setStageMotion', ['$value']),
+      range: rng(0, 1, 0.01),
+      reads: R('stageMotion'),
+      source: 'panels/layout/MotionDial.jsx',
+    },
+  ),
+  ctl('build.drift', 'build', 'DRIFT', 'slider', 'How far the breeze carries this layer’s marks.', {
+    channel: lp('kinemeDrift'),
+    range: rng(0, 1, 0.05),
+    reads: R('layoutParams.kinemeDrift'),
+    source: 'panels/layout/MotionDial.jsx',
+  }),
+  ctl(
+    'build.breath-in-wind',
+    'build',
+    'BREATH',
+    'slider',
+    'How much this layer’s marks swell and settle in the breeze.',
+    {
+      channel: lp('kinemeBreath'),
+      range: rng(0, 1, 0.05),
+      reads: R('layoutParams.kinemeBreath'),
+      source: 'panels/layout/MotionDial.jsx',
+    },
+  ),
+  ctl('build.life', 'build', 'LIFE', 'slider', 'How far this layer’s marks sway and turn in the breeze.', {
+    channel: lp('lifeDrift'),
+    range: rng(0, 1, 0.05),
+    reads: R('layoutParams.lifeDrift'),
+    source: 'panels/layout/MotionDial.jsx',
+  }),
   ctl('build.behave', 'build', 'Behave', 'segmented', 'The marks’ behaviour profile.', {
     channel: lp('behave'),
     options: BEHAVE_MODES,
@@ -2846,12 +2884,6 @@ export const UI_CONTROLS_5 = Object.freeze([
     channel: lp('audioAlphaMod'),
     range: rng(0, 2, 0.05),
     reads: R('layoutParams.audioAlphaMod'),
-    source: 'panels/stimulus/ReactivityControls.jsx',
-  }),
-  ctl('stimuli.life', 'stimuli', 'Reactivity LIFE', 'slider', 'How much the marks drift with a life of their own.', {
-    channel: lp('lifeDrift'),
-    range: rng(0, 1, 0.05),
-    reads: R('layoutParams.lifeDrift'),
     source: 'panels/stimulus/ReactivityControls.jsx',
   }),
   ctl('stimuli.attack', 'stimuli', 'Reactivity ATTACK', 'slider', 'The audio envelope’s attack, milliseconds.', {

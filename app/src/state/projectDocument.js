@@ -26,6 +26,7 @@ import { sanitizeCastHand, castHandEmpty } from '../engine/castHand.js'; // Cast
 import { sanitizeMathMacros } from '../curator/mathMacros.js';
 import { LIVE_MOTION_LAW, sanitizeMotionLawStamp } from '../engine/motionLaw.mjs'; // teamLab TL1.1 (#2732)
 import { sanitizeColorMode } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747)
+import { isBreeze, sanitizeMotion } from '../engine/choreo/motionDial.mjs'; // CHOREO (#3060)
 import { sanitizeSet } from '../engine/seasons.mjs'; // teamLab TL7.2 (#2750)
 import {
   sanitizeEnabledAssets,
@@ -234,6 +235,7 @@ export function serializeProject(state) {
   if (state.dither === 'stbn') doc.dither = 'stbn'; // #2795 — only when not the default: a 'bayer' project serializes as before
   if (sanitizeColorMode(state.colorMode) !== 'FADE') doc.colorMode = sanitizeColorMode(state.colorMode); // teamLab TL5.2 (#2747) — WAVE is WASH: the colour mode, only when WASH / INJECT (FADE, the default, is never written)
   if (sanitizeSet(state.seasonMinutes) !== 0) doc.seasonMinutes = sanitizeSet(state.seasonMinutes); // teamLab TL7.2 (#2750) — the SET dial, only when on: an off project serializes as before
+  if (!isBreeze(state.stageMotion)) doc.stageMotion = sanitizeMotion(state.stageMotion); // CHOREO (#3060) — MOTION, only when turned away from the breeze
   // teamLab TL1.1 (#2732, R9) — the motion law this build's stage runs, stamped only when it is not v0 (absent = v0):
   // while the stage runs v0, a project serializes exactly as before. A note of the law the document was written
   // under; TL1.1 loads nothing from it (no store field, no behaviour).
@@ -333,6 +335,7 @@ export const DOC_FIELD_CLASS = Object.freeze({
   dither: 'scene', // #2795 — how the scene's resolve dithers is a property of the scene, so it travels with a recipe
   colorMode: 'scene', // teamLab TL5.2 (#2747) — the colour mode (WAVE is WASH) is a property of the scene, so it travels with a recipe; FADE is the default and is never written
   seasonMinutes: 'scene', // teamLab TL7.2 (#2750) — the SET dial is a property of the scene (a Choice for Matt: scene vs rig)
+  stageMotion: 'scene', // CHOREO (#3060) — how much the stage moves by itself is a property of the scene
   clockLaw: 'scene', // Beat clock BC2c (#2814) — a note of the clocks the stage counted (live play runs the current law)
   motionLaw: 'scene', // teamLab TL1.1 (#2732) — the law the stage moved under travels with what was on it (Choice for Matt: scene vs rig)
   gaitRecords: 'scene', // #2328 (gait-spec: scene, so share links carry gaits)
@@ -477,6 +480,7 @@ export function parseProject(raw) {
       dither: raw.dither === 'stbn' ? 'stbn' : 'bayer', // #2795; absent = 'bayer'
       colorMode: sanitizeColorMode(raw.colorMode), // teamLab TL5.2 (#2747) — the colour mode; absent = FADE
       seasonMinutes: sanitizeSet(raw.seasonMinutes), // teamLab TL7.2 (#2750) — the SET dial; absent = off
+      stageMotion: sanitizeMotion(raw.stageMotion), // CHOREO (#3060) — MOTION; absent = the breeze
       gaitRecords: sanitizeGaitRecords(raw.gaitRecords), // #2328
       gaitLocks: sanitizeGaitLocks(raw.gaitLocks), // #2329 follow-up — {} when the file has none
       audioRoutes: sanitizeAudioRoutes(raw.audioRoutes), // #790
@@ -555,6 +559,7 @@ export function parseProject(raw) {
     dither: raw.dither === 'stbn' ? 'stbn' : 'bayer', // #2795; absent = 'bayer'
     colorMode: sanitizeColorMode(raw.colorMode), // teamLab TL5.2 (#2747) — the colour mode; absent = FADE
     seasonMinutes: sanitizeSet(raw.seasonMinutes), // teamLab TL7.2 (#2750) — the SET dial; absent = off
+    stageMotion: sanitizeMotion(raw.stageMotion), // CHOREO (#3060) — MOTION; absent = the breeze
     gaitRecords: sanitizeGaitRecords(raw.gaitRecords), // #2328
     gaitLocks: sanitizeGaitLocks(raw.gaitLocks), // #2329 follow-up — {} when the file has none
     audioRoutes: sanitizeAudioRoutes(raw.audioRoutes), // #790

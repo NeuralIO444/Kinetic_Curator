@@ -78,9 +78,18 @@ export function createGrowHits() {
 /**
  * The frame's GROW block for the contract: { grow, wave, beats, turn, hit }. `loop` is a loop
  * capture's round (gl/frameClock.mjs loopedRecord): nothing redraws, and the wave closes with it. `whole` draws every mark in
- * full, for a still. Null with both dials at zero: the marks are drawn, cut up and stepped as they were before.
+ * full, for a still. `idle` = how much of the breath between the redraws is left (the MOTION dial). Null with both dials at zero: the marks are drawn, cut up and stepped as they were before.
  */
-export function growFrame({ law = Infinity, kinemeTime, grow = 1, wave = 1, hit = null, loop = null, whole = false }) {
+export function growFrame({
+  law = Infinity,
+  kinemeTime,
+  grow = 1,
+  wave = 1,
+  hit = null,
+  loop = null,
+  whole = false,
+  idle = 1,
+}) {
   if (!(grow > 0) && !(wave > 0)) return null;
   const beats = kinemeTime / MOTION_SEC_PER_BEAT;
   const turn = loop
@@ -91,6 +100,7 @@ export function growFrame({ law = Infinity, kinemeTime, grow = 1, wave = 1, hit 
     grow,
     wave,
     turn,
+    ...(idle < 1 ? { idle } : {}),
     ...(whole ? { still: true } : {}),
     ...(whole || loop ? {} : { beats, ...(hit !== null ? { hit } : {}) }),
   };
@@ -116,7 +126,7 @@ export function growWords(it, seed, frame, cell, geo) {
     geo ? 0 : (mark.rock ?? 0) * frame.wave,
     -1 - (geo ? 0 : (mark.swell ?? 0) * frame.wave),
     grown,
-    frame.still ? 0 : (mark.ebb ?? 0) * Math.min(1.5, frame.grow),
+    frame.still ? 0 : (mark.ebb ?? 0) * Math.min(1.5, frame.grow) * (frame.idle ?? 1),
     (w?.root ? 1 : 0) + (w?.side ? 2 : 0),
   ];
 }

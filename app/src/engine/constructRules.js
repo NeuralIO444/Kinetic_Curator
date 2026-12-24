@@ -9,6 +9,7 @@
 // outside it can enter a construct.
 
 import { canonStyleRecord, CANON_STYLE_IDS } from '../data/canon/styles.js';
+import { REDRAWN } from '../data/assets/assets-redrawn.js';
 import { attachPointsFor } from './autoAttach.js';
 
 /** The turns a piece may take in a constructed style: quarter turns. */
@@ -21,10 +22,19 @@ export const CONSTRUCT_STYLE_IDS = Object.freeze(
   CANON_STYLE_IDS.filter((id) => canonStyleRecord(id).assets.primitives.length > 0),
 );
 
-/** A style's vocabulary as asset ids ([] for an unknown style). */
+/** The name a shape is dealt under today: a redraw (2026-12-23) stands in for the mark it was drawn from. */
+export const dealtShapeId = (id) => REDRAWN[id] ?? id;
+
+/** A style's vocabulary as it is dealt, as asset ids ([] for an unknown style). */
 export function constructVocabularyIds(styleId) {
   const s = typeof styleId === 'string' ? canonStyleRecord(styleId) : null;
-  return s ? [...s.assets.primitives] : [];
+  return s ? s.assets.primitives.map(dealtShapeId) : [];
+}
+
+/** Every id a construct of the style may name: its vocabulary, and the marks its redraws stand in for (older constructs). */
+export function knownVocabularyIds(styleId) {
+  const s = typeof styleId === 'string' ? canonStyleRecord(styleId) : null;
+  return s ? [...new Set([...s.assets.primitives.map(dealtShapeId), ...s.assets.primitives])] : [];
 }
 
 /**
@@ -35,12 +45,15 @@ export function constructVocabularyIds(styleId) {
  * @returns { style, vocabulary: [{ id, points }], rotations } — or null when the style is unknown or NONE of its
  *   primitives is in the pool. A primitive the pool lacks is left out of the rule (the vocabulary only ever
  *   shrinks toward what can be drawn); the caller's tile is refused if a banked record names a missing piece.
+ * @param dealt        true = the shapes as they are dealt today. The house constructs are in the catalog and in projects, so
+ *   they keep the marks they were built from.
  */
-export function constructRule(styleId, findAsset, assetAttach = null) {
+export function constructRule(styleId, findAsset, assetAttach = null, { dealt = false } = {}) {
   const s = typeof styleId === 'string' ? canonStyleRecord(styleId) : null;
   if (!s || typeof findAsset !== 'function') return null;
   const vocabulary = [];
-  for (const id of s.assets.primitives) {
+  for (const named of s.assets.primitives) {
+    const id = dealt ? dealtShapeId(named) : named;
     const asset = findAsset(id);
     if (!asset || typeof asset.svg !== 'string' || !asset.svg) continue;
     vocabulary.push({ id, points: attachPointsFor(asset, assetAttach).map((p) => ({ x: p.x, y: p.y })) });

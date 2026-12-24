@@ -167,8 +167,8 @@ assert.strictEqual(describeKey('cc:3:7'), 'CC 7 · ch 3');
   assert.ok(getMidiTarget('bank.next') && getMidiTarget('bank.next').kind === 'trigger', 'one bank-switch target');
   assert.strictEqual(
     MIDI_TARGETS.length,
-    19 + PALETTES.length + FLAGSHIP_VOICES.length + 12 + 1,
-    'the registry is the 19 + pickers + slots + switch (#617 added keep, pass, phrase reset, voice mix)',
+    20 + PALETTES.length + FLAGSHIP_VOICES.length + 12 + 1,
+    'the registry is the 20 + pickers + slots + switch (#3060 added MOTION; #617 keep, pass, phrase reset, voice mix)',
   );
   // the cap covers a whole registry bound into ONE bank, on legal keys
   assert.strictEqual(MAX_BINDINGS, 128);

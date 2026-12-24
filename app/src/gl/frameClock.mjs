@@ -131,9 +131,10 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
   const windTempoMotion = createMotionBeats();
   let last = null;
   let coastLost = 0;
+  let windLost = 0;
   return {
     /** The frame's record (also kept as `last()`). */
-    tick({ loopTimeMs, bpm, kinemeRate, windRate = kinemeRate, law: tickLaw, tempo, coast = 1 }) {
+    tick({ loopTimeMs, bpm, kinemeRate, windRate = kinemeRate, law: tickLaw, tempo, coast = 1, windCoast = coast }) {
       const lawNow = tickLaw === undefined || tickLaw === null ? law : tickLaw;
       if (!isClockLawVersion(lawNow)) throw new Error(`clockLaw ${String(lawNow)} is not a known clock law`);
       const loopMs = loopTimeMs;
@@ -143,8 +144,8 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
       const plainMv = motion(plain, kinemeRate, plain.restarted, loopTimeMs, coast);
       const bent = tempoMusic.advance(loopTimeMs, bpm, tempo);
       const bentMv = tempoMotion(bent, kinemeRate, bent.restarted, loopTimeMs, coast);
-      const plainWind = windMotion(plain, windRate, plain.restarted, loopTimeMs, coast);
-      const bentWind = windTempoMotion(bent, windRate, bent.restarted, loopTimeMs, coast);
+      const plainWind = windMotion(plain, windRate, plain.restarted, loopTimeMs, windCoast);
+      const bentWind = windTempoMotion(bent, windRate, bent.restarted, loopTimeMs, windCoast);
       const authority = lawNow >= TEMPO_LAW;
       const m = authority ? bent : plain;
       const mv = authority ? bentMv : plainMv;
@@ -177,11 +178,14 @@ export function createFrameClock({ law = LIVE_CLOCK_LAW } = {}) {
           : {}),
       };
       coastLost = mv.lost;
+      windLost = wind.lost;
       return last;
     },
     last: () => last,
     /** Motion beats the coasts have cost since the clock started (gl/stageBreath.mjs reads it to land back on the bar). */
     coastLost: () => coastLost,
+    /** The same for the wind, which MOTION does not hold back. */
+    windLost: () => windLost,
   };
 }
 
@@ -197,18 +201,26 @@ export const BEAT_ATTACK = 0.55;
  * A frame of a loop capture (#2980): the same record, read `p` of the way (0..1) through a loop of whole bars, so every
  * mover with a beat in it ends exactly where it began. The bars are the nearest to `seconds` at the tempo in force, one at
  * least. The stage's own clock is not touched. loop = { p, seconds, anchor }: `anchor` is one object for the whole
- * capture and keeps where it started. Under law 0 there is no count to close, and the record comes back as it is.
+ * capture and keeps where it started. `pace` (0..1) is MOTION's: the movers go that much less far round, and at 0
+ * they stand; the wind and the pulse go round as ever. `lostMs` is what MOTION had held
+ * back when the loop began (it goes on growing under it): the slow movers start from there. Under law 0 there is no count to close, and the record comes back as it is.
  */
 export function loopedRecord(rec, loop) {
   if (!loop || !(rec && rec.law >= 1 && Number.isFinite(rec.motionBeats))) return rec;
   const { anchor } = loop;
-  anchor.ms ??= rec.loopMs;
+  anchor.ms ??= rec.loopMs - (loop.lostMs ?? 0);
   if (anchor.from === undefined) {
-    const beats = loop.seconds * (rec.bpm / 60) * rec.rateStep;
-    anchor.from = Math.ceil(rec.motionBeats);
-    anchor.beats = Math.max(1, Math.round(beats / BEATS_PER_BAR)) * BEATS_PER_BAR;
+    const full = loop.seconds * (rec.bpm / 60) * rec.rateStep;
+    const bars = (b) => Math.max(1, Math.round(b / BEATS_PER_BAR)) * BEATS_PER_BAR;
+    anchor.pace = loop.pace ?? 1;
+    anchor.pulse = bars(full);
+    // at a crawl a whole bar would hurry the movers, so they stand while the wind and the pulse go round
+    const paced = full * anchor.pace;
+    anchor.stands = anchor.pace < 1 && bars(paced) > paced * LOOP_HURRY;
+    anchor.from = anchor.stands ? rec.motionBeats : Math.ceil(rec.motionBeats);
+    anchor.beats = anchor.stands ? 0 : bars(paced);
     // a length too short for its tempo is left to run on: whole bars would hurry the picture
-    anchor.fits = anchor.beats <= beats * LOOP_HURRY;
+    anchor.fits = anchor.pulse <= full * LOOP_HURRY;
   }
   if (!anchor.fits) return rec;
   // the lead-in runs before 0: what has no beat to close on (a beast on its walk) goes on over the cut, and dissolves
@@ -216,9 +228,9 @@ export function loopedRecord(rec, loop) {
   const motionBeats = anchor.from + p * anchor.beats;
   // the wind goes round over its own count, chosen on the first frame: a route that parts the two later moves neither line
   anchor.wind ??= rec.wind
-    ? { from: rec.wind.motionBeats, beats: (anchor.beats * rec.wind.step) / rec.rateStep }
-    : { from: anchor.from, beats: anchor.beats };
-  anchor.parted ||= !!rec.wind;
+    ? { from: rec.wind.motionBeats, beats: (anchor.pulse * rec.wind.step) / rec.rateStep }
+    : { from: anchor.from, beats: anchor.pulse };
+  anchor.parted ||= !!rec.wind || anchor.pace < 1;
   const round = (from, beats) => from + (beats * Math.sin(2 * Math.PI * p)) / (2 * Math.PI);
   return {
     ...rec,
@@ -238,7 +250,10 @@ export function loopedRecord(rec, loop) {
       sec: anchor.beats * MOTION_SEC_PER_BEAT,
       p,
       beats: round(anchor.from, anchor.beats),
-      ms: anchor.ms + (loop.seconds * 1000 * Math.sin(2 * Math.PI * p)) / (2 * Math.PI),
+      ms:
+        anchor.ms +
+        ((anchor.stands ? 0 : anchor.pace) * loop.seconds * 1000 * Math.sin(2 * Math.PI * p)) / (2 * Math.PI),
+      pulse: p * anchor.pulse,
       anchor,
     },
   };
@@ -258,7 +273,8 @@ export function windRecord(rec) {
 
 /** The metro's pulse in a loop capture: one attack on each beat of the loop, with the stage's own decay (hooks/useBeatDecay.js). */
 export function loopedPulse(rec) {
-  const beat = rec.motionBeats - Math.floor(rec.motionBeats + 1e-9);
+  const at = rec.loop.pulse;
+  const beat = at - Math.floor(at + 1e-9);
   return BEAT_ATTACK * BEAT_DECAY ** (60 * Math.max(0, beat) * (60 / rec.bpm));
 }
 

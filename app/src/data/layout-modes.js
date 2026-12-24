@@ -61,6 +61,14 @@ export function isLiveSwarmMode(mode) {
   return mode === 'swarm' || mode === 'hype' || mode === 'murmuration';
 }
 
+/** Is every layer of marks on stage a swarm? `active` = the dials of the layer in hand, as drawn or as stored. */
+export function swarmsOnly(s, active = s.layoutParams) {
+  const modes = (s.layers || [])
+    .filter((l) => l.type === 'content' && l.visible !== false)
+    .map((l) => (l.id === s.activeLayerId ? active : s.layerSnapshots?.[l.id]?.layoutParams)?.mode);
+  return modes.length ? modes.every((m) => isLiveSwarmMode(m)) : isLiveSwarmMode(active.mode);
+}
+
 export function isOrganismMode(mode) {
   return mode === 'hype';
 }

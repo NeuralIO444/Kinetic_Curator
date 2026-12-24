@@ -118,6 +118,18 @@ ok('the CUR subject: last kept, else the last banked recipe, else the hand lead,
   assert.equal(constructSubject(null, null, null), null);
 });
 
+ok('a construct banked before its shapes were redrawn is a subject CURATOR can narrow from', () => {
+  const shelf = ['mrk_moon_01', 'mrk_hand_01', 'mrk_tally_01', 'mrk_cross_01'].map((asset) => ({
+    style: 'marks',
+    asset,
+  }));
+  const old = { style: 'marks', seed: 9, parts: shelf.slice(0, 3).map(({ asset }) => ({ asset })) };
+  const subject = constructSubject(null, [old], null);
+  assert.deepEqual(subject.vocabulary, ['mrk_hand_01_r', 'mrk_moon_01_r', 'mrk_tally_01_r']);
+  const findAsset = (id) => byId.get(id) || null;
+  assert.ok(constructCurPress({ subject, seed: 1, press: 0, ctx: { shelf, findAsset } }).hand.length > 0);
+});
+
 ok('pure: no clock, no Math.random, no store, no React', () => {
   const src = readFileSync(new URL('./constructDeal.mjs', import.meta.url), 'utf8')
     .split('\n')
