@@ -320,7 +320,7 @@ const shelf = VOCAB.slice(0, 2).map((asset) => ({ style: STYLE, asset }));
   assert.equal((again.constructRecords || []).length, 0, 'a banked recipe banks nothing new under the fallback');
   assert.equal(again.constructs.length, 6, '... its tile still joins the roll');
   // (e) the store: a fresh session's CHAOS roll deals constructs (today 0)
-  // the deal reads the Look standing as the press begins; the rolls above left a random one, which may have no style
+  // on this Look: the roll in an earlier check leaves a random one standing, and six (their style is MARKS) deal no constructs
   useStore.setState({
     shapeShelf: [],
     stageBirths: [],

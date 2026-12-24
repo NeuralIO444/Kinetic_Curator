@@ -5,7 +5,9 @@
 // one primitive of one Canon style. Pure: no clock, no Math.random, no store.
 import { press as kineticPress, nextScope, sanitizeScope } from '../deal/kineticEngine.mjs';
 import { funnel } from '../deal/curatorEngine.mjs';
-import { shapeAdapter, shapeKey, SHAPE_SCOPES, SHAPE_DEFAULT_SCOPE } from '../deal/shapeAdapter.mjs';
+import { shapeAdapter, shapeKey, SHAPE_ANY, SHAPE_SCOPES, SHAPE_DEFAULT_SCOPE } from '../deal/shapeAdapter.mjs';
+import { CONSTRUCT_STYLE_IDS } from '../engine/constructRules.js';
+import { leanFor, leanScope } from '../curator/specialtyLab.mjs';
 import { sanitizePress } from './wetLabDeal.mjs';
 
 export { SHAPE_SCOPES, SHAPE_DEFAULT_SCOPE, shapeKey };
@@ -13,10 +15,14 @@ export { SHAPE_SCOPES, SHAPE_DEFAULT_SCOPE, shapeKey };
 /** The pool a shape may be drawn from, as the adapter's gate reads it: [{ id, svg }]. */
 const ctxOf = (library) => ({ library: Array.isArray(library) ? library : [] });
 
-/** One KIN press: one style's shapes, in a seeded order, for this seed and press number. Never padded across styles. */
-export function shapeKinPress({ scope, seed, press, library }) {
+/**
+ * One KIN press: one style's shapes, in a seeded order, for this seed and press number. Never padded across styles. On ANY, a
+ * picked specialist (`personas`) deals its own styles more often.
+ */
+export function shapeKinPress({ scope, seed, press, library, personas = null }) {
+  const n = sanitizePress(press);
   return kineticPress(shapeAdapter, {
-    scope: sanitizeScope(shapeAdapter, scope),
+    scope: leanScope(leanFor(personas, n), sanitizeScope(shapeAdapter, scope), SHAPE_ANY, CONSTRUCT_STYLE_IDS, n),
     seed: seed >>> 0,
     press: sanitizePress(press),
     ctx: ctxOf(library),

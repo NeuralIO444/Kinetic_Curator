@@ -3,8 +3,9 @@
 // The strip runs the KINETIC engine over the creature adapter (deal/creatureAdapter.mjs); this file is the glue that
 // turns the lab's data into the adapter's `ctx`, and the three small facts the strip needs besides: a tile's drawing,
 // the press counter's legal range, and which banked creatures are "unkept" (ruling Q4). Pure: no clock, no Math.random.
-import { press as kineticPress, nextScope, sanitizeScope } from '../deal/kineticEngine.mjs';
-import { funnel } from '../deal/curatorEngine.mjs';
+import { WIDE_HAND_SIZE, press as kineticPress, nextScope, sanitizeScope } from '../deal/kineticEngine.mjs';
+import { NARROW_HAND_SIZE, funnel } from '../deal/curatorEngine.mjs';
+import { LEAN_WIDER, assetLean, leanFor, leanHand } from '../curator/specialtyLab.mjs';
 import { creatureAdapter, CREATURE_SCOPES, CREATURE_DEFAULT_SCOPE } from '../deal/creatureAdapter.mjs';
 import { dealableRecords } from '../state/rollPool.mjs';
 import { creatureTileId } from '../engine/creatureTileId.js';
@@ -27,14 +28,37 @@ export function dealLibrary(base, overlay) {
   return [...byId.values()];
 }
 
-/** One KIN press: the wide deal of the adapter, under the scope, for this seed and press number. */
-export function kinPress({ scope, seed, press, library, assetAttach, bank, lookId = null, voiceId = null }) {
-  return kineticPress(creatureAdapter, {
+/** How much a creature is `who`'s kind: by the shape its body is. */
+const creatureLean = (who, library) => {
+  const byId = new Map((library || []).map((a) => [a.id, a]));
+  return (rec) => assetLean(who, byId.get(rec.body));
+};
+
+/**
+ * One KIN press: the wide deal of the adapter, under the scope, for this seed and press number. `personas` are the ids the
+ * artist has picked (curator/pickedPersonas.js): a specialist among them leans the hand its way, and is named in `lean`.
+ */
+export function kinPress({
+  scope,
+  seed,
+  press,
+  library,
+  assetAttach,
+  bank,
+  lookId = null,
+  voiceId = null,
+  personas = null,
+}) {
+  const who = leanFor(personas, sanitizePress(press));
+  const dealt = kineticPress(creatureAdapter, {
+    ...(who ? { handSize: WIDE_HAND_SIZE * LEAN_WIDER } : {}),
     scope: sanitizeScope(creatureAdapter, scope),
     seed: seed >>> 0,
     press: sanitizePress(press),
     ctx: { library, assetAttach: assetAttach || {}, bank: bank || [], lookId, voiceId },
   });
+  if (!who) return dealt;
+  return { ...dealt, hand: leanHand(dealt.hand, WIDE_HAND_SIZE, creatureLean(who, library)), lean: who.id };
 }
 
 /** The pill's next width (OFF → WEAK → MED → KOZ → OFF). */
@@ -76,16 +100,33 @@ export const nextCurCap = (id) => {
 /**
  * One CUR press: the funnel's narrow deal around `subject` — a hand of three neighbours within the closeness, ordered
  * by the trio's read (best first) with the top one marked as the pick. Taste only orders; the artist taps any.
+ * A picked specialist (`personas`, as kinPress) leans which three come up, and is named in `lean`.
  * Returns { hand, picked } — `hand` the ordered candidates, `picked` the one CUR would choose (or null).
  */
-export function curPress({ subject, cap, seed, press, library, assetAttach, bank, lookId = null, voiceId = null }) {
+export function curPress({
+  subject,
+  cap,
+  seed,
+  press,
+  library,
+  assetAttach,
+  bank,
+  lookId = null,
+  voiceId = null,
+  personas = null,
+}) {
   if (!subject) return { hand: [], picked: null };
   const step = CUR_CAPS.find((c) => c.id === sanitizeCurCap(cap));
+  const who = leanFor(personas, sanitizePress(press));
   const r = funnel(creatureAdapter, subject, {
     cap: step.cap,
+    ...(who ? { handSize: NARROW_HAND_SIZE * LEAN_WIDER } : {}),
     seed: seed >>> 0,
     press: sanitizePress(press),
     ctx: { library, assetAttach: assetAttach || {}, bank: bank || [], lookId, voiceId },
   });
-  return { hand: r.ordered.map((o) => o.candidate), picked: r.picked };
+  const ordered = r.ordered.map((o) => o.candidate);
+  if (!who) return { hand: ordered, picked: r.picked };
+  const hand = leanHand(ordered, NARROW_HAND_SIZE, creatureLean(who, library));
+  return { hand, picked: hand[0] ?? null, lean: who.id };
 }
