@@ -107,6 +107,12 @@ export function startSpecialty({
   const checkLoans = (stage) => {
     let dealt = false;
     for (const [key, loan] of loans) {
+      // INTERLOCK's dial, locked: it stays where the artist locked it
+      if (areaOf(key) === 'fit' && stage.locked[key]) {
+        loans.delete(key);
+        spent('fit');
+        continue;
+      }
       if (loan.layerId !== stage.layerId || Object.is(at(stage.params, key), loan.mine)) continue;
       loans.delete(key);
       quiet.set(key, bar + SPECIALTY_HANDS_OFF_BARS);
@@ -293,7 +299,7 @@ export function startSpecialty({
     if (!answersOn(bar) || gate.resting(bar)) return;
     const move = lastMoveBut('specialist', 'ghost'); // the ghosts of the garden are let in by the artist
     const own = move?.who === 'garden' && getGardenView()?.who === FITTER; // a god's move he made himself
-    if (move && move.seq !== fit.seq && !own) {
+    if (move && move.seq > fit.seq && !own) {
       fit.seq = move.seq;
       fit.heard = move.who === 'lois' ? bar - ANSWER_BARS : bar; // to her cut he has no answer
     }
@@ -360,6 +366,8 @@ export function startSpecialty({
   /** A loaded project brings its own dials: nothing borrowed on the old stage is owed to it. */
   const forget = () => {
     for (const area of AREAS) stopGlide(area);
+    fit.seq = lastMoveBut('specialist')?.seq ?? fit.seq; // a move on the old stage is not his to answer here
+    fit.heard = fit.stepped = -Infinity;
     loans.clear();
     quiet.clear();
     effect = null;

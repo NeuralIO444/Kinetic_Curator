@@ -484,18 +484,99 @@ ok('E6 the artist’s hand, a lock and one tap of undo keep his dials for them, 
   jam(r, 1, 7);
   assert.equal(dial('interlock'), 0.2);
   hand('interlock', 0.35);
-  jam(r, 8, 38);
-  assert.equal(dial('interlock'), 0.35);
+  for (let b = 8; b <= 38; b++) {
+    jam(r, b, b);
+    assert.equal(dial('interlock'), 0.35, `bar ${b}`);
+  }
   jam(r, 39, 60);
   assert.ok(dial('interlock') > 0.35);
   noteLastMove('specialist', 60);
   emit(Events.PERSONA_UNDO);
   r.finish();
-  assert.equal(dial('interlock'), 0.35);
+  for (let b = 61; b <= 91; b++) {
+    jam(r, b, b);
+    assert.equal(dial('interlock'), 0.35, `bar ${b}, after the undo`);
+  }
+  jam(r, 92, 97);
+  const stood = dial('interlock');
+  assert.notEqual(stood, 0.35);
   useStore.setState({ lockedParams: { interlock: true } });
-  assert.deepEqual(jam(r, 61, 130), []);
+  assert.deepEqual(jam(r, 98, 170, null), []);
+  assert.deepEqual(jam(r, 171, 200), []);
+  assert.equal(dial('interlock'), stood, 'a lock keeps it where it was locked');
   assert.equal(dial('arrange'), 0.9, 'past his reach: it is the artist’s');
   r.done();
+});
+ok(
+  'E8 a move he heard on the old stage gets no answer after a load, and none from the old count after a restart',
+  () => {
+    quietStage();
+    const r = rig({ params: { mode: 'totem' } });
+    r.to(4);
+    noteLastMove('davis', 4);
+    r.to(7);
+    const was = dial('totemLiteral');
+    assert.ok(was > 0.2);
+    emit(Events.PROJECT_LOADED, {});
+    r.to(30);
+    assert.equal(dial('totemLiteral'), was);
+    r.done();
+    quietStage();
+    const q = rig({ params: { mode: 'grid' } });
+    noteLastMove('davis', 4);
+    noteLastMove('lois', 5);
+    q.to(7);
+    q.restart();
+    noteLastMove('lois', null); // her book starts over with the bars, his does not
+    q.to(20);
+    assert.deepEqual(fits().slice(0, 2), [0, 0]);
+    q.done();
+    quietStage();
+    const again = rig({ params: { mode: 'grid' } });
+    jam(again, 1, 20);
+    again.restart();
+    noteLastMove('davis', 1);
+    const before = fits();
+    again.to(2);
+    assert.notDeepEqual(fits(), before, 'after a restart the next move gets its answer');
+    again.done();
+  },
+);
+ok('E9 a layout switch keeps TOTEM’s LITERAL as the artist had it, and a layer switch hands his dials back', () => {
+  quietStage();
+  const r = rig({ params: { mode: 'grid' } });
+  const press = (id) => {
+    store().loadStubMode(id);
+    const mix = store().voiceMix;
+    if (mix) useStore.setState({ layoutParams: { ...mix.to.params }, voiceMix: null });
+  };
+  press('totem');
+  jam(r, 1, 7);
+  assert.ok(dial('totemLiteral') > 0.2);
+  press('grid');
+  press('totem');
+  assert.equal(dial('totemLiteral'), 0.2);
+  r.done();
+  quietStage();
+  const q = rig({ params: { mode: 'grid' } });
+  q.to(4);
+  noteLastMove('davis', 4);
+  q.to(5);
+  q.to(6, q.tick); // in the middle of his step
+  const home = store().activeLayerId;
+  const { interlock, arrange, ...rest } = store().layoutParams;
+  useStore.setState({
+    activeLayerId: 'other',
+    layerSnapshots: { ...store().layerSnapshots, [home]: { layoutParams: { ...rest, interlock, arrange } } },
+    layoutParams: { ...rest, interlock: 0.5, arrange: 0.5 },
+  });
+  q.finish();
+  q.to(7);
+  assert.deepEqual(fits().slice(0, 2), [0.5, 0.5]);
+  const left = store().layerSnapshots[home].layoutParams;
+  assert.equal(dialNow(left, 'interlock') + dialNow(left, 'arrange'), 0);
+  q.done();
+  useStore.setState({ activeLayerId: home });
 });
 ok('E7 with nobody moving, what he borrowed goes home', () => {
   quietStage();
