@@ -1,4 +1,5 @@
 // gardenGods.selfcheck.mjs — the garden game, step 1: the two gods' gestures, whose turn it is, and what a keep does.
+import { swarmsOnly } from '../data/layout-modes.js';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { emit, Events } from '../composition/eventBus.js';
