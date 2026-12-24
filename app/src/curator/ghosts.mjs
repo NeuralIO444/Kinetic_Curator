@@ -81,12 +81,12 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const nearestSpot = (spots, to) =>
   spots.reduce((best, s) => (best === null || far(s, to) < far(best, to) ? s : best), null);
 
-/** The mark a ghost picks: one the artist can see and reach. Off the edge, at least of middling size, clear of `other`. */
+/** The mark a ghost picks: one the artist can see and reach, with room around it for what the ghost does. Well inside the stage, at least of middling size, clear of `other`. */
 export function pickSpot(marks, seed, bar, other = null) {
   const { W, H } = marks;
   const unit = Math.min(W, H);
   const inside = spotsOf(marks).filter(
-    (s) => Math.abs(s.x) < (0.4 * W) / unit && Math.abs(s.y) < (0.38 * H) / unit && s.alpha > 30,
+    (s) => Math.abs(s.x) < (0.3 * W) / unit && Math.abs(s.y) < (0.3 * H) / unit && s.alpha > 30,
   );
   if (!inside.length) return null;
   const middling = inside.map((s) => s.size).sort((a, b) => a - b)[Math.floor(inside.length / 2)];

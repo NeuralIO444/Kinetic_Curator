@@ -190,7 +190,7 @@ ok('B3 it picks a mark that can be seen and reached; two rivals stand apart; an 
     const a = pickSpot({ items, W, H }, seed, 16);
     const b = pickSpot({ items, W, H }, seed, 16, a);
     assert.ok(field.some((m) => Math.hypot((m.x - W / 2) / H - a.x, (m.y - H / 2) / H - a.y) < 1e-9));
-    assert.ok(Math.abs(a.x) < 0.65 && Math.abs(a.y) < 0.4 && Math.hypot(a.x - b.x, a.y - b.y) >= APART);
+    assert.ok(Math.abs(a.x) < 0.48 && Math.abs(a.y) < 0.3 && Math.hypot(a.x - b.x, a.y - b.y) >= APART);
   }
   assert.equal(pickSpot({ items: [], W, H }, 1, 16), null);
 });
