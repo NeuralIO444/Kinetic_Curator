@@ -183,6 +183,23 @@ ok('9 a fader’s ride is grouped as every slider’s is', () => {
   assert.equal(S().historyUndoStack.length, before + 1);
 });
 
+ok('9b while a loop runs at STILL or below BREEZE the slow movers close it, however long it takes', () => {
+  const c = createFrameClock();
+  const f = createMotionFollow();
+  for (const dial of [0, 0.1, 0.2]) {
+    const anchor = {};
+    const ms = [];
+    for (let i = 0; i <= 480; i++) {
+      const loopTimeMs = i * FRAME;
+      const m = f.step(dial, { nowMs: loopTimeMs, dtMs: FRAME });
+      const rec = c.tick({ loopTimeMs, bpm: 120, kinemeRate: 1, coast: m.pace });
+      ms.push(loopedRecord(rec, { p: i / 480, seconds: 8, anchor, pace: m.pace, lostMs: m.lostMs }).loop.ms);
+    }
+    assert.ok(Math.abs(ms[0] - ms[480]) < 1e-6, `dial ${dial}: ${ms[0]} and ${ms[480]}`);
+    if (dial === 0 && anchor.stands) assert.equal(new Set(ms).size, 1);
+  }
+});
+
 ok('10 the loop reads the dial once, a take never does, and every slow mover hears it', () => {
   const read = (f) => readFileSync(new URL(`../../gl/${f}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
   const loop = read('liveLoop.mjs');
@@ -192,7 +209,7 @@ ok('10 the loop reads the dial once, a take never does, and every slow mover hea
   assert.ok(loop.includes('windCoast(ballisticsState, soundCoast, frameClock.windLost())'));
   assert.ok(loop.includes('gaitsAt(contract.kinemes, gains.breeze, movePace)'));
   const resolve = read('liveResolve.mjs');
-  assert.ok(resolve.includes('(round ? round.ms : (input.loopTimeMs ?? 0)) - lostMs'));
+  assert.ok(resolve.includes('round ? round.ms : (input.loopTimeMs ?? 0) - lostMs'));
   assert.ok(resolve.includes('wp.base += dSec * movePace'));
   assert.ok(read('playback.mjs').includes('markClockOf(rec.frameClock, rec.choreo)'));
 });
