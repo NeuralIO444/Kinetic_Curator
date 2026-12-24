@@ -223,8 +223,11 @@ ok('a move: a small wind-up, about 9% past, a hold, and home, with no jump; a he
 });
 
 ok('every move, at full strength on top of the wind, stays inside the limit and leaves no trace', () => {
-  for (const { id } of listMoves().filter((m) => m.pose)) {
-    const list = [{ id, at: 40, beats: 8, strength: 1.5, dir: 200 }];
+  const unit = Math.min(W, H);
+  const onAMark = { x: (marks[0].x - W / 2) / unit, y: (marks[0].y - H / 2) / unit };
+  for (const { id, local } of listMoves().filter((m) => m.pose)) {
+    // a gesture of one mark has to be asked for where one stands
+    const list = [{ id, at: 40, beats: 8, strength: 1.5, dir: 200, ...(local ? { spot: onAMark } : {}) }];
     const at = (t, moves) => moveStage(marks, frame(t, moves ? { choreo: { moves } } : {}));
     assert.deepEqual(at(40, list), at(40), `${id} starts at rest`);
     assert.deepEqual(at(48, list), at(48), `${id} ends at rest`);

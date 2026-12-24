@@ -22,6 +22,13 @@ export const GODS = Object.freeze({
     side: -1,
     moves: Object.freeze([Object.freeze({ move: 'moon', beats: 28, words: 'opened a moon', placed: true })]),
   }),
+  // the god between them (Matt, 2026-12-23): he tends the border and never leads
+  escher: Object.freeze({
+    side: 0,
+    moves: Object.freeze([
+      Object.freeze({ move: 'interlock', beats: 28, words: 'closed the border between them', placed: true }),
+    ]),
+  }),
 });
 export const GARDEN_EVERY_BARS = 64;
 /**
@@ -31,6 +38,10 @@ export const GARDEN_EVERY_BARS = 64;
 export const DAVIS_LANDS_AT = 8;
 export const LEADER_LANDS_AT = 40;
 export const LOIS_LANDS_AT = 56;
+/** INTERLOCK's phrase is the leader's, every second time round, while nobody leads. LOIS's sound move has it the other times. */
+export const BORDER_EVERY_BARS = 2 * GARDEN_EVERY_BARS;
+/** A keep for INTERLOCK is a keep for the two of them: this much of the balance is left. */
+export const BORDER_EVENS = 0.5;
 /** A god leads from here: two keeps for him, close together. */
 export const LEADS_FROM = 0.5;
 /** One keep moves the balance this far to a side; four in a row take it nearly all the way. */
@@ -44,7 +55,9 @@ const SIZE = Object.freeze({ low: 0.8, mid: 0.9, peak: 1 });
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /** The balance after a keep that sides with `god`: 1 is all DAVIS, -1 all LOIS. */
-export const sideWith = (balance, god) => clamp(balance + KEEP_PULL * GODS[god].side, -1, 1);
+export const sideWith = (balance, god) =>
+  GODS[god].side ? leanTo(balance, KEEP_PULL * GODS[god].side) : balance * BORDER_EVENS;
+export const leanTo = (balance, by) => clamp(balance + by, -1, 1);
 
 export const evenOut = (balance, bars = 1) => {
   const b = balance * EVEN_OUT_PER_BAR ** Math.max(0, bars);
@@ -56,7 +69,9 @@ export function godOf(bar, balance) {
   const at = ((bar % GARDEN_EVERY_BARS) + GARDEN_EVERY_BARS) % GARDEN_EVERY_BARS;
   if (at === DAVIS_LANDS_AT) return 'davis';
   if (at === LOIS_LANDS_AT) return 'lois';
-  if (at === LEADER_LANDS_AT && Math.abs(balance) >= LEADS_FROM) return balance < 0 ? 'lois' : 'davis';
+  if (at !== LEADER_LANDS_AT) return null;
+  if (Math.abs(balance) >= LEADS_FROM) return balance < 0 ? 'lois' : 'davis';
+  if (Math.floor(bar / GARDEN_EVERY_BARS) % (BORDER_EVERY_BARS / GARDEN_EVERY_BARS) === 0) return 'escher';
   return null;
 }
 
