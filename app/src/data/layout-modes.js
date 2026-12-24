@@ -10,6 +10,7 @@ import { FIELDMAP_FIELDS, FIELDMAP_CHANNELS, FIELDMAP_CURVES } from '../engine/f
 import { GLASS_BODY_ALPHA } from '../engine/glassBody.mjs'; // #1585 (Materials M4) — the shipped glass tune is the param default
 import { PLATE_CENTER, PLATE_RADIUS } from '../engine/plateBody.mjs'; // #1585 — ditto, plate geometry
 import { STIPPLE_DOT_SCALE } from '../engine/stippleBody.mjs'; // #1585 — ditto, Matt's dot scale
+import { CHROME_HORIZON } from '../engine/chromeBody.mjs'; // #2767
 import { CAST_MAX } from '../engine/cast.js'; // Casting C1 (#2596) — the hero ceiling is the castCount ceiling
 import { PHYLLO_FORMS } from '../engine/phylloDrift.mjs'; // #2931
 import { MAX_POLE_PAIRS } from '../engine/kernel/field/poleField.js';
@@ -535,6 +536,8 @@ export const POLES_KEYS = Object.freeze([
   'clearing',
   'interlock',
   'arrange',
+  'chrome',
+  'chromeHorizon',
   'feel',
   'markGrow',
   'markWave',
@@ -609,6 +612,8 @@ export const PARAM_SPEC = {
   crooked: { min: 0, max: 1 },
   totemLiteral: { min: 0, max: 1 }, // LITERAL (#3022); absent = TOTEM_LITERAL
   interlock: { min: 0, max: 1 }, // FIT (#3023) — how far neighbours come together until they meet; absent = as laid out
+  chrome: { min: 0, max: 1 }, // CHROME (#2767) — how far a mark's ink turns to metal; absent = its own body
+  chromeHorizon: { min: 0.2, max: 0.8 }, // where the metal's hard line lies in the mark, from the top; absent = CHROME_HORIZON
   arrange: { min: 0, max: 1 }, // ARRANGE (#3023) — one family of marks gives way to another across the stage; absent = as dealt
   clearing: { min: 0, max: 1 }, // CLEAR — how far the small marks fade; absent = every mark. LOIS's own cut is the store's stageClear
   markGrow: { min: 0, max: 2 }, // GROW — line marks draw themselves (gl/growLaw.mjs); absent = 1
@@ -831,6 +836,7 @@ export const PARAM_STOPS = {
   crooked: { stops: [0, 0.25, 0.55, 1] },
   clearing: { stops: [0, 0.4, 0.7, 1] },
   interlock: { stops: [0, 0.3, 0.65, 1] },
+  chrome: { stops: [0, 0.35, 0.7, 1] },
   arrange: { stops: [0, 0.33, 0.67, 1] }, // whole marks at a stop, changing ones between (engine/arrange.mjs)
   feel: { stops: [0, 0.5, 1, 2] },
   markGrow: { stops: [0, 0.5, 1, 2] },
@@ -907,6 +913,8 @@ export const PARAM_REST = Object.freeze({
   markWave: 1,
   markCount: 1,
   totemLiteral: TOTEM_LITERAL,
+  chrome: 0,
+  chromeHorizon: CHROME_HORIZON,
 });
 
 const RANGE_KEYS = Object.keys(RANGE_SPEC);

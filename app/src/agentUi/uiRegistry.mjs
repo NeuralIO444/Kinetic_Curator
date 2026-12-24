@@ -2032,6 +2032,17 @@ export const UI_CONTROLS_3 = Object.freeze([
       source: 'panels/layout/AppearanceSliders.jsx',
     },
   ),
+  lpRow(
+    'chrome',
+    'CHROME',
+    'chrome',
+    "Turns the marks to metal in the palette's own colors, with a hard horizon line.",
+    {
+      stops: Object.freeze([0, 0.35, 0.7, 1]),
+      range: rng(0, 1, 0.01),
+      source: 'panels/layout/AppearanceSliders.jsx',
+    },
+  ),
   lpRow('feel', 'FEEL', 'feel', 'How much a moving construct winds up, stretches and overshoots on the bar.', {
     stops: Object.freeze([0, 0.5, 1, 2]),
     range: rng(0, 2, 0.01),

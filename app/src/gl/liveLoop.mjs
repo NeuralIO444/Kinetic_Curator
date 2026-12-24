@@ -907,9 +907,9 @@ export function createLiveLoop(
     const markWave = restDial('markWave');
     const markCount = restDial('markCount');
 
-    // CLEAR, FIT and ARRANGE have no default: a document without one is at 0, and gets there with the same weight.
+    // CLEAR, FIT, ARRANGE and CHROME have no default: a document without one is at 0, and gets there with the same weight.
     if (riding && s.motionSmoothing !== false)
-      for (const k of ['clearing', 'interlock', 'arrange']) {
+      for (const k of ['clearing', 'interlock', 'arrange', 'chrome']) {
         if (typeof rawParams[k] === 'number') continue;
         const pace = typeof s.motionSmoothing === 'number' ? Math.max(0.1, s.motionSmoothing) : 1;
         const left = dialWeight.step(k, 0, dtSec * pace);

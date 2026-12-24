@@ -99,6 +99,7 @@ import { createBevelField, BEVEL_FIELD_COST } from './bevelField.mjs'; // #2797
 import { createSunField, SUN_FIELD_COST } from './sunField.mjs'; // #2798
 import { createContactShadow, CONTACT_SHADOW_COST, POOL_INK, POOL_PAPER } from './contactShadow.mjs'; // #1183 contact shadow, #2796
 import { PLATE_GEO_DEFAULTS } from '../engine/plateBody.mjs'; // #1585 (Materials M4): packer defaults for the param attribute
+import { chromeCode } from '../engine/chromeBody.mjs'; // #2767
 import { WASH_PARAM_DEFAULTS } from '../engine/washBody.mjs'; // #1585
 import { STIPPLE_DOT_SCALE } from '../engine/stippleBody.mjs'; // #1585
 import { createCoalesceFinish } from './coalesceFinish.mjs'; // #1411 coalescence finish
@@ -353,6 +354,7 @@ export const RENDERER_PROGRAMS = [
       'u_sunMat',
       'u_pool',
       'u_poolInk', // #2796
+      'u_chrome', // #2767
       'u_poolPaper',
       'u_bevelField', // #2797
       'u_bevelMix',
@@ -396,6 +398,7 @@ export const RENDERER_PROGRAMS = [
       'u_sunMat',
       'u_pool',
       'u_poolInk', // #2796
+      'u_chrome', // #2767
       'u_poolPaper',
       'u_bevelField', // #2797
       'u_bevelMix',
@@ -447,6 +450,7 @@ export const RENDERER_PROGRAMS = [
       'u_sunMat',
       'u_pool',
       'u_poolInk', // #2796
+      'u_chrome', // #2767
       'u_poolPaper',
       'u_bevelField', // #2797
       'u_bevelMix',
@@ -1009,6 +1013,7 @@ const effectiveInk = (it, frameInk) => (frameInk && isStrokeOnlyInkAsset(it.asse
  *   sun     u_sun.w > 0.5           ← sun truthy
  *   hands   u_hands.y > 0.0         ← hands.open
  *   plate / wash / stipple          ← some a_plate == 1 / 2 / 3 (QUAD_VS: v_plate = a_plate == 1.0, ...)
+ *   chrome  v_chrome.x > 0.0        ← some a_plate >= 4 (#2767)
  *   eng     v_engP.x > 1.5          ← some a_engP.x not <= 1
  *   grow    v_engP.x < -0.5         ← some a_engP.x < 0
  *   dist    v_dist.y + v_dist.z > 0 ← some a_dist.y or a_dist.z not <= 0
@@ -1031,7 +1036,8 @@ export function quadFeatureMask(data, sun, hands, film = false, liveTint = false
   if (!(open <= 0)) m |= QBIT.hands;
   const { plate, engCount, melt, tear } = QUAD_LEAN_OFFSETS;
   for (let o = 0; o + INSTANCE_STRIDE <= data.length; o += INSTANCE_STRIDE) {
-    const code = data[o + plate];
+    const code = data[o + plate] % 4;
+    if (data[o + plate] >= 4) m |= QBIT.chrome;
     if (code === 1) m |= QBIT.plate;
     else if (code === 2) m |= QBIT.wash;
     else if (code === 3) m |= QBIT.stipple;
@@ -1176,22 +1182,23 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
     buf[o + 21] = df ? df[0] : 0;
     buf[o + 22] = df ? df[1] : 0;
     buf[o + 23] = df ? df[2] : 0;
-    buf[o + 24] = it.plate ? 1 : it.wash ? 2 : it.stipple ? 3 : 0; // #1548/#1549: material body code; missing flags (old producers) read 0 = flat ink
+    const body = it.plate ? 1 : it.wash ? 2 : it.stipple ? 3 : 0; // #1548/#1549: material body code; missing flags (old producers) read 0 = flat ink
     // #1585: the body's M4 params (see the stride note above). `mat`
     // rides the contract only when the Look moved a knob; absent, the
     // body code selects the shipped defaults.
+    buf[o + 24] = it.chrome ? chromeCode(body, ...it.chrome) : body; // #2767: chrome rides over the body
     const mat = it.mat;
-    if (buf[o + 24] === 1) {
+    if (body === 1) {
       buf[o + 25] = mat ? mat[0] : PLATE_GEO_DEFAULTS.cx;
       buf[o + 26] = mat ? mat[1] : PLATE_GEO_DEFAULTS.cy;
       buf[o + 27] = mat ? mat[2] : PLATE_GEO_DEFAULTS.radius;
       buf[o + 28] = 0;
-    } else if (buf[o + 24] === 2) {
+    } else if (body === 2) {
       buf[o + 25] = mat ? mat[0] : WASH_PARAM_DEFAULTS.strength;
       buf[o + 26] = mat ? mat[1] : WASH_PARAM_DEFAULTS.spread;
       buf[o + 27] = 0;
       buf[o + 28] = 0;
-    } else if (buf[o + 24] === 3) {
+    } else if (body === 3) {
       buf[o + 25] = mat ? mat[0] : STIPPLE_DOT_SCALE;
       buf[o + 26] = 0;
       buf[o + 27] = 0;
@@ -1696,6 +1703,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
   // selects STBN; a scene may also carry dither: 'stbn' directly. Off =
   // the 4×4 Bayer, byte-identical.
   let stbnOn = false;
+  let chrome = null; // #2767: the metal's five stops this frame, in the buffer's light
   // The sun's authored sRGB colour, decoded for the linear pipeline.
   const sunColor = () => {
     if (!sun) return [1, 1, 1];
@@ -1708,6 +1716,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(p, 'u_pool'), sun ? sun.pool || 0 : 0);
     gl.uniform3fv(U(p, 'u_poolInk'), filmOn ? srgb2lin3(ink) : ink);
     gl.uniform3fv(U(p, 'u_poolPaper'), filmOn ? srgb2lin3(paper) : paper);
+    if (chrome) gl.uniform3fv(U(p, 'u_chrome'), chrome); // #2767
   };
   /** #2797: the light's edges, and the atlas's distance field (baked at the frame's start, only when one asks for it). */
   const BEVEL_UNIT = 8; // clear of the atlas, the spectrum, the field body, the kineme table and GROW
@@ -2752,6 +2761,11 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     sceneH = payload.sceneH || 700;
     sun = contract.light || null;
     filmOn = !!contract.film; // #2794: absent = off, the pre-FILM pipeline
+    chrome = contract.chrome
+      ? contract.chrome.flatMap((_, i, all) =>
+          i % 3 ? [] : filmOn ? srgb2lin3(all.slice(i, i + 3)) : all.slice(i, i + 3),
+        )
+      : null;
     stbnOn = filmOn || contract.dither === 'stbn'; // #2795: FILM selects STBN; a scene may choose it directly
     selectFilmProgs(); // #2794: FILM-off frames draw with the lean composite + resolve
     bridge.film = filmOn ? 1 : 0; // template/builtin FX read it as u_film

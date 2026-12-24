@@ -603,6 +603,12 @@ const KEY_FIXTURES = {
     ctx: { material: 'wash' },
     note: 'render-level: swept through the composed still',
   },
+  chrome: { driver: 'matstill', ctx: {}, note: 'render-level (#2767): swept through the composed still' },
+  chromeHorizon: {
+    driver: 'matstill',
+    ctx: { chrome: 1 },
+    note: 'render-level (#2767): swept through the composed still',
+  },
   washSpread: { driver: 'matstill', ctx: { material: 'wash' }, note: 'render-level: swept through the composed still' },
   stippleDotScale: {
     driver: 'matstill',

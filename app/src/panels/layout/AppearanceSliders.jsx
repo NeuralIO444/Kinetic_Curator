@@ -112,6 +112,24 @@ export function AppearanceSliders({ layoutParams, lockedParams }) {
           },
         )}
         {btn(
+          'CHROME',
+          `${Math.round((layoutParams.chrome ?? 0) * 100)}%`,
+          'chrome',
+          <SliderEditor
+            ariaLabel="Chrome"
+            value={layoutParams.chrome ?? 0}
+            min={0}
+            max={1}
+            step={0.01}
+            format={(v) => `${Math.round(v * 100)}%`}
+            defaultValue={0}
+            onChange={(v) => set('chrome', v)}
+          />,
+          {
+            hint: 'Marks turn to polished metal in the palette’s own colors, with a hard horizon. Zero is the mark as it is.',
+          },
+        )}
+        {btn(
           'FEEL',
           `${Math.round((layoutParams.feel ?? 1) * 100)}%`,
           'feel',

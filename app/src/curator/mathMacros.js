@@ -72,6 +72,7 @@ const LABELS = {
   clearing: 'CLEAR',
   interlock: 'FIT',
   arrange: 'ARRANGE',
+  chrome: 'CHROME',
   feel: 'FEEL',
   kinemeRate: 'KINEME RATE',
   kinemeBreath: 'KINEME BREATH',

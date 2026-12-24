@@ -66,6 +66,7 @@ import { STUB_VOICES } from '../data/voices.js';
 import { getQualityCaps } from '../data/quality.js';
 import { buildPlacements } from '../engine/buildPlacements.js';
 import { plateGradientDef } from '../engine/plateBody.mjs';
+import { chromeGradientDef, chromeStops } from '../engine/chromeBody.mjs'; // #2767
 import { washGradientDef } from '../engine/washBody.mjs'; // #1549 — material:'wash'
 import { stipplePatternDef } from '../engine/stippleBody.mjs'; // #1549 — material:'stipple'
 import { bakeParticles } from '../engine/kernel/bake/index.js';
@@ -412,7 +413,15 @@ export function composeStillSvg(items, palette, { withBg = true } = {}) {
     if (!assetRec) continue;
     const color = item.color || palette.ink || '#000000';
     const accent = item.accent || color;
-    const matTag = item.plate ? 'plate' : item.wash ? 'wash' : item.stipple ? 'stipple' : '';
+    const matTag = item.chrome
+      ? `chrome${item.chrome.join(',')}`
+      : item.plate
+        ? 'plate'
+        : item.wash
+          ? 'wash'
+          : item.stipple
+            ? 'stipple'
+            : '';
     // #1585 (Materials M4): an item whose stratum moved a material
     // knob carries `matParams` (buildPlacements stamps it only then);
     // it joins the symbol key so two items that differ only in a knob
@@ -423,7 +432,13 @@ export function composeStillSvg(items, palette, { withBg = true } = {}) {
     const key = `${item.assetId}|${color}|${accent}|${matTag}${mp ? `|${mp.join(',')}` : ''}`;
     if (!symbols.has(key)) {
       let svg;
-      if (item.plate) {
+      if (item.chrome) {
+        // #2767: eased from the flat ink, so part way in the body under it does not show here
+        const gid = `cg${matDefs.length}`;
+        const [amount, horizon] = item.chrome;
+        matDefs.push(chromeGradientDef(gid, color, chromeStops(palette), { amount, horizon }));
+        svg = assetRec.svg.replace(INK_RE, `url(#${gid})`).replace(ACCENT_RE, accent);
+      } else if (item.plate) {
         // #1548 (Materials M2): a plate item's ink paint is the
         // engraved-plate radial gradient — the retired MaterialSheet
         // def with this item's two channels in the var slots, exactly

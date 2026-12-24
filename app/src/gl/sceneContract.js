@@ -78,6 +78,7 @@ import {
   REGION_TAG_CAP,
 } from '../data/regionKinemes.js';
 import { resolvePalette } from '../data/palettes.js';
+import { chromeStops } from '../engine/chromeBody.mjs'; // #2767
 import { darkestSwatch, poolColors } from './contactShadow.mjs'; // #1183 contact shadow colour, #2796 POOL's
 import { COALESCE_MAX_FIELDS } from '../engine/dishCoalesce.mjs'; // #1411 coalescence field cap
 import { sanitizePattern } from '../state/patternTrack.js';
@@ -237,6 +238,8 @@ function toInstance(item, layerId, itemBlend, deformShed = false) {
     // Absent (the common case) the contract is byte-identical.
     ...(item.wash ? { wash: true } : {}),
     ...(item.stipple ? { stipple: true } : {}),
+    // #2767 — chrome: [how far, where its line lies]. Absent on every other mark, so the contract is what it was.
+    ...(item.chrome ? { chrome: item.chrome.map(r3) } : {}),
     // #1585 (Materials M4) — the body's tunables ride the same way:
     // buildPlacements stamps `matParams` only when the stratum's
     // knobs moved off the shipped defaults, so an unmoved Look's
@@ -384,6 +387,7 @@ export function warnUnsupportedMaterials(resolvedLayers) {
   const used = new Set();
   for (const L of resolvedLayers || []) {
     const mat = L.layoutParams?.material;
+    if (L.layoutParams?.chrome > 0) used.add('chrome'); // #2767: a colour ramp too
     if (mat !== 'plate' && mat !== 'wash') continue;
     if (Array.isArray(L.items) && L.items.some((it) => it.role === 'wing')) {
       used.add(mat);
@@ -1189,6 +1193,8 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
     };
   })();
 
+  const paletteOf = () =>
+    doc.palette || resolvePalette(doc.paletteId || 'praystation', doc.paletteOverrides || null);
   const scene = {
     version: GL_CONTRACT_VERSION,
     canvas: { w: CONTRACT_CANVAS.w, h: CONTRACT_CANVAS.h },
@@ -1224,7 +1230,7 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
     // incl. user palettes) pass doc.palette; export paths resolve from the id.
     ...(() => {
       if (!doc.light) return {};
-      const pal = doc.palette || resolvePalette(doc.paletteId || 'praystation', doc.paletteOverrides || null);
+      const pal = paletteOf();
       const sun = contractLight(doc.light, pal, doc.film === true ? poolColors(pal) : null, contactShadowShed(doc)); // #2796
       if (!sun) return {};
       // #2104 Q2 — the standing style's MATERIAL answers this sun, through light only
@@ -1238,6 +1244,10 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
       const light = world ? applyMaterialLight(sun, chapterStyleResponse(world.chapter)?.material) : sun;
       return { light };
     })(),
+    // #2767 CHROME: the palette's stops its metal is made of, sRGB, darkest first. Only while a mark wears it.
+    ...(layers.some((l) => l.instances?.some((it) => it.chrome))
+      ? { chrome: chromeStops(paletteOf()).flat().map(r3) }
+      : {}),
     // #2104 — the ONE standing world (Canon world record), scene-level like the sun. Key
     // omitted when no world stands, so a world-less contract (and its hash) is exactly what
     // it was before the world existed. The record rides whole, through its door: the renderer

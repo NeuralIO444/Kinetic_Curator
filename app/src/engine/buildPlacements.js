@@ -81,6 +81,7 @@ import { sortGlassInstances } from './glassSort.mjs';
 import { splitBands, interleaveMirror } from './drawBands.mjs'; // WEAVE DO1 (#2895)
 import { isGlassMaterial, glassAlphaFrom } from './glassBody.mjs'; // #1547 — material:'glass'
 import { isPlateMaterial, plateGeoFrom, PLATE_GEO_DEFAULTS } from './plateBody.mjs'; // #1548 — material:'plate'
+import { CHROME_HORIZON } from './chromeBody.mjs'; // #2767
 import { isWashMaterial, washParamsFrom, WASH_PARAM_DEFAULTS } from './washBody.mjs'; // #1549 — material:'wash'
 import { isStippleMaterial, stippleDotScaleFrom, STIPPLE_DOT_SCALE } from './stippleBody.mjs'; // #1549 — material:'stipple'
 import { sanitizeFieldMap, applyFieldMap } from './fieldMap.mjs'; // #1199 — field→channel MAP
@@ -1493,7 +1494,10 @@ export function buildPlacements({
   // code (packInstanceData: 1 plate, 2 wash, 3 stipple).
   const materialWash = isWashMaterial(layoutParams.material);
   const materialStipple = isStippleMaterial(layoutParams.material);
+  const chrome =
+    layoutParams.chrome > 0 ? [layoutParams.chrome, layoutParams.chromeHorizon ?? CHROME_HORIZON] : undefined; // #2767
   for (const it of mapped) {
+    it.chrome = chrome; // over the body it has, glass included; unconditional, as the items are pooled
     it.glass = glassOn;
     if (materialGlass) it.alpha *= glassAlpha;
     // Assigned unconditionally like `glass` above: pooled items are

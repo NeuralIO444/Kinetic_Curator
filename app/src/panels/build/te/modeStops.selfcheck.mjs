@@ -77,6 +77,7 @@ const SHELF_CENSUS = [
   'clearing',
   'interlock', // #3023: no default, absent is 0
   'arrange', // #3023: no default, absent is 0
+  'chrome', // #2767: no default, absent is 0
   'feel', // #2827: no default, absence is PARAM_REST (1 = the style's own)
   'markGrow', // GROW and WAVE: no default, absence is PARAM_REST (1)
   'markWave',
@@ -144,7 +145,7 @@ ok('every stop sits inside the param range', () => {
 
 ok('the shipped default is always one of the stops', () => {
   for (const key of [...SHELF_CENSUS, ...BLOCK_LAYOUT_CENSUS]) {
-    const def = ['accumScan', 'trails', 'clearing', 'interlock', 'arrange'].includes(key)
+    const def = ['accumScan', 'trails', 'clearing', 'interlock', 'arrange', 'chrome'].includes(key)
       ? 0
       : (DEFAULT_LAYOUT_PARAMS[key] ?? PARAM_REST[key]); // trails, clearing: no default, absence = 0 = off
     assert.ok(PARAM_STOPS[key].stops.includes(def), `${key}: default ${def} is a stop`);
