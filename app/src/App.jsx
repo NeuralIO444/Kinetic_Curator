@@ -133,7 +133,7 @@ import { leadOf, stillLeads } from './gl/soundHush.mjs';
 import { startSceneMoves } from './curator/sceneMovesLive.js';
 import { startSpecialty } from './curator/specialtyLive.js'; // the persona he picked, in its own area
 import { pickedPersonas } from './curator/pickedPersonas.js';
-import { isLiveSwarmMode } from './data/layout-modes.js';
+import { isLiveSwarmMode, swarmsOnly } from './data/layout-modes.js';
 import { scanoKnobsFromLayout } from './gl/scanography.mjs';
 import { PALETTES } from './data/palettes.js';
 import { takeBigMove } from './engine/choreo/score.mjs';
@@ -455,8 +455,9 @@ function AppInner() {
     const gardenGods = startGardenGods({
       getTier: (persona) => presence.contextFor(persona).tier,
       isTaken: () => {
-        const { lockedParams } = useStore.getState();
-        return !!(lockedParams.mode || lockedParams.composition);
+        const st = useStore.getState();
+        if (swarmsOnly(st)) return true; // a flock stands in no place, so a move on the marks would not show
+        return !!(st.lockedParams.mode || st.lockedParams.composition);
       },
       getEntries: (persona, context, turn, tags) =>
         ensureArchiveRetriever().entriesForRoom(persona, context, tags, turn),

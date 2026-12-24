@@ -203,6 +203,20 @@ ok(
     r.gods.stop();
   },
 );
+ok('C1c a stage of nothing but flocks counts as taken; one layer of placed marks beside them does not', () => {
+  const layers = [{ id: 'a', type: 'content' }, { id: 'b', type: 'content' }, { id: 'p', type: 'pattern' }]; // prettier-ignore
+  const at = (mode, other, extra = {}) => ({
+    layers,
+    activeLayerId: 'a',
+    layoutParams: { mode },
+    layerSnapshots: { b: { layoutParams: { mode: other } } },
+    ...extra,
+  });
+  assert.equal(swarmsOnly(at('hype', 'murmuration')), true);
+  assert.equal(swarmsOnly(at('hype', 'grid')), false);
+  assert.equal(swarmsOnly(at('grid', 'swarm')), false);
+  assert.equal(swarmsOnly(at('hype', 'grid', { layers: [layers[0], { ...layers[1], visible: false }] })), true);
+});
 ok('C2 a keep in his moment sides with him; a keep at any other time does not', () => {
   for (const say of [() => emit(Events.KEEP_ADD, { keep: {} }), () => emit(Events.DAVIS_FAVORITE, { action: 'add' })]) {
     const r = rig();
