@@ -109,7 +109,7 @@ import { readMeterBandLevels } from '../hooks/audioMeterTap.js'; // #720 — def
 import { ensureAggregate, GrowthHooks } from '../engine/kernel/sample/growth.js'; // #793 — biology regrow
 import { assessAggregate, decideLifecycle, forgetLifecycleState, recordLifecycleState } from '../biology/lifecycle.js';
 import { getBiologyPolicy } from '../biology/policy.js';
-import { createCreatureBuilder, mothItemBound } from '../engine/creature.js'; // #1355 step 4: the moth, on formed pins
+import { createCreatureBuilder, mothItemBound, wingTimeMs } from '../engine/creature.js'; // #1355 step 4: the moth, on formed pins
 import { createDishCreatureBuilder, dishCreatureItemBound } from '../engine/dishCreature.js'; // #1634 slice 2: the dish creature, on the hosted pin
 import { createCreatureSpawnState, registerSpawnState } from '../curator/spawnState.js'; // #1694 slice 1: the spawn channel, resolver-owned
 import { CREATURE_ASSET_ID, mothsAllowed, dishAllowed } from '../curator/creatureCitizen.js'; // #1694 slice 2: the pool citizen's reads
@@ -190,13 +190,20 @@ import { roamsWide } from '../engine/wideRoam.mjs'; // #2926
 import { SWARM_STEP_SEC, createSwarmClock, isSwarmClockSnapshot, swarmOnFixedStep } from '../engine/swarmClock.mjs'; // Beat clock BC5 (#2817)
 import { windRecord } from './frameClock.mjs'; // CHOREO (#3060): the wind's own count
 import { motionSecOf, gaitBeatOf, motionBeatsOf } from '../engine/clockLaw.mjs'; // Beat clock BC2a (#2814): what the beat-reading movers count
-import { IDLE_GARDEN_LAW, LIVE_GARDEN_LAW, isGardenLawVersion, TRAILS_GARDEN_LAW } from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
+import {
+  FLOCK_GARDEN_LAW,
+  IDLE_GARDEN_LAW,
+  LIVE_GARDEN_LAW,
+  isGardenLawVersion,
+  TRAILS_GARDEN_LAW,
+} from '../engine/garden.js'; // GARDEN GD1 (#2837): the garden law
 import { createGardenJudge, JUDGE_GARDEN_LAW } from '../engine/gardenJudge.mjs'; // GARDEN GD7 (#2843)
 import { gardenRelax, gardenRelaxStep } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844)
 import { SHED_GARDEN_LAW, WATER_GARDEN_LAW, WEAVE_GARDEN_LAW } from '../engine/garden.js';
 import { createWeave, weaveOrder } from '../engine/weave.mjs'; // WEAVE (#2903)
 import { createGardenTrailStage, tagGardenMotion } from '../engine/gardenTrails.mjs'; // GARDEN GD6 (#2842): trails + bloom tags
 import { holdFitItems } from '../engine/interlock.mjs'; // FIT (#3023)
+import { carryFlock } from '../engine/choreo/flockWind.mjs'; // and the wind on a flock
 import { choreoGains } from '../engine/choreo/gains.mjs'; // and what it leaves of a pulse
 import { moveStage } from '../engine/choreo/stage.mjs'; // CHOREO (#3060): every plug-in motion, in one sum
 import { createGardenTapper, TAP_GARDEN_LAW } from '../engine/gardenTap.mjs'; // GARDEN GD4 (#2840): the QUEEN's taps
@@ -1120,6 +1127,8 @@ export function createLiveResolver({
       // the !slowRender block: a held frame is a frozen picture and pushes
       // nothing.
       if (ctx.handPress) applyHandPress(st.system, ctx.handPress, frameCtx.dtSec);
+      // CHOREO (#3060), garden law 14: the stage's wind, the same way and for the same reasons
+      if (ctx.wind) carryFlock(st.system, ctx.wind, frameCtx.dtSec);
     }
   }
 
@@ -1625,6 +1634,23 @@ export function createLiveResolver({
     };
     /** What a content layer draws from this frame: its params, pool, palette, counts and seed. */
     const basisMade = new Map(); // layers whose basis the extra steps below already made
+    /** CHOREO (#3060), garden law 14: the wind as one layer's flock or creatures feel it, or null. */
+    const windOn = (layoutParams, layerId, seed) => {
+      if (gardenBeats === null || frameGarden < FLOCK_GARDEN_LAW || input.slowRender || input.reducedMotion)
+        return null;
+      const { share, ...dials } = idleDials(layoutParams, input, layerId, frameStyleResponse);
+      const gain = share * choreoGains(input.choreo, stageBeats).breeze;
+      return {
+        ...dials,
+        gain,
+        t: gardenBeats,
+        secPerBeat: gardenSecPerBeat,
+        seed: seed >>> 0,
+        W,
+        H,
+        loud: input.choreo?.loud ?? 0,
+      };
+    };
     const layerBasis = (layer) => {
       if (basisMade.has(layer)) return basisMade.get(layer);
       const isActive = layer.id === input.activeLayerId;
@@ -1708,6 +1734,7 @@ export function createLiveResolver({
       const seed = (src.seed ?? 0) >>> 0;
       const seedOffsets = src.seedOffsets ?? input.seedOffsets ?? null;
       return {
+        id: layer.id,
         isActive,
         snap,
         src,
@@ -1724,8 +1751,9 @@ export function createLiveResolver({
       };
     };
     /** What a live swarm layer steps and draws under. */
-    const swarmCtx = ({ layoutParams, palette, activeAssets, pCaps, safeParticles, seed, seedOffsets }) => ({
+    const swarmCtx = ({ id, layoutParams, palette, activeAssets, pCaps, safeParticles, seed, seedOffsets }) => ({
       mode: layoutParams.mode,
+      wind: isLiveSwarmMode(layoutParams.mode) ? windOn(layoutParams, id, seed) : null,
       safeParticles,
       activeAssets,
       palette,
@@ -2960,32 +2988,44 @@ export function createLiveResolver({
         stamps: dishSession.wetStamps.splice(0, dishSession.wetStamps.length),
       };
     }
+    // CHOREO (#3060), garden law 14: the creatures hover in the stage's wind, and their wings go at MOTION's pace
+    const creatureInput =
+      frameGarden >= FLOCK_GARDEN_LAW && gardenBeats !== null
+        ? { ...input, loopTimeMs: wingTimeMs(round, input.loopTimeMs, lostMs) }
+        : input;
+    const creatureMotion = (e, motion) => {
+      const wind = motion && windOn(e.layoutParams || {}, e.id, e.morphSeed ?? input.seed ?? 0);
+      return wind ? { ...motion, wind } : motion;
+    };
     // #1355: formed pins grow a moth (no pin formed: nothing happens). It hovers on the layer's own living-motion floor.
     // #1694 slice 2 — the citizen's switch + family option gate the append: citizen off (or family
     // set to dish-only) and no moth is born. The builders keep the full pool (their part lookups).
     if (mothsAllowed(input))
       creatures.append(
-        input,
+        creatureInput,
         out,
         pool,
         (e) =>
-          livingMotion(
-            e.layoutParams || {},
-            e.morphSeed,
-            motionSec, // BC2a (#2814)
-            W,
-            H,
-            input.slowRender,
-            input.beatDrive,
-            input.assetStill,
-            input.reducedMotion,
-            null,
-            null,
-            worldBoilFps, // #2104 step 4: the world's boil binds the creature floors too
-            frameStyleResponse, // #2104 Q1: the standing style pulls the creature floors' amounts too
-            false, // the body swells whole already (engine/creature.js hoverPose)
-            calmShare(input, e.id),
-            input.frameClock?.loop,
+          creatureMotion(
+            e,
+            livingMotion(
+              e.layoutParams || {},
+              e.morphSeed,
+              motionSec, // BC2a (#2814)
+              W,
+              H,
+              input.slowRender,
+              input.beatDrive,
+              input.assetStill,
+              input.reducedMotion,
+              null,
+              null,
+              worldBoilFps, // #2104 step 4: the world's boil binds the creature floors too
+              frameStyleResponse, // #2104 Q1: the standing style pulls the creature floors' amounts too
+              false, // the body swells whole already (engine/creature.js hoverPose)
+              calmShare(input, e.id),
+              input.frameClock?.loop,
+            ),
           ),
         // and on the dials and ground it rests on: the same GROUND / EDGE / SNAP the marks obey (null when none)
         (e) =>
@@ -3006,27 +3046,30 @@ export function createLiveResolver({
     // #1694 slice 2 — same citizen gate, other family (family moth-only or citizen off: no dish creature).
     if (dishAllowed(input))
       dishCreatures.append(
-        input,
+        creatureInput,
         out,
         pool,
         (e) =>
-          livingMotion(
-            e.layoutParams || {},
-            e.morphSeed,
-            motionSec, // BC2a (#2814)
-            W,
-            H,
-            input.slowRender,
-            input.beatDrive,
-            input.assetStill,
-            input.reducedMotion,
-            null,
-            null,
-            worldBoilFps, // #2104 step 4: the world's boil binds the creature floors too
-            frameStyleResponse, // #2104 Q1: the standing style pulls the creature floors' amounts too
-            false, // the body swells whole already (engine/creature.js hoverPose)
-            calmShare(input, e.id),
-            input.frameClock?.loop,
+          creatureMotion(
+            e,
+            livingMotion(
+              e.layoutParams || {},
+              e.morphSeed,
+              motionSec, // BC2a (#2814)
+              W,
+              H,
+              input.slowRender,
+              input.beatDrive,
+              input.assetStill,
+              input.reducedMotion,
+              null,
+              null,
+              worldBoilFps, // #2104 step 4: the world's boil binds the creature floors too
+              frameStyleResponse, // #2104 Q1: the standing style pulls the creature floors' amounts too
+              false, // the body swells whole already (engine/creature.js hoverPose)
+              calmShare(input, e.id),
+              input.frameClock?.loop,
+            ),
           ),
         (e) =>
           creatureGround({

@@ -14,6 +14,7 @@
 // (engine/mothRig.mjs mothRigShed: tips shed, then rest-pose freeze, then body alone).
 // Everything is a function of the resolver's input and its own frame count: no clock, no chance, so a
 // recorded take replays the same moth.
+import { creatureInWind } from './choreo/flockWind.mjs';
 import { buildSkeleton, transformSkeleton, MOTH_SKELETON_PLAN } from './skeleton.js';
 import { mothRigFromSkeleton, poseMothRig, mothRigShed, MOTH_GROUND_ASSET } from './mothRig.mjs';
 import { dealPart, dealBodyPart, davisFitOf, figureInkFamily, partFillFor, LONG_BAR } from './creatureRig.js';
@@ -122,9 +123,11 @@ const num01 = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
  * ({ driverSec, amounts: { breath, drift }, canvasW, canvasH }, or null when nothing moves).
  * Pure. Returns { dx, dy, rot, scale }: a position offset (scene units), a tilt (degrees) and a size multiplier.
  */
-export function hoverPose(motion, seed, pinIndex) {
+export function hoverPose(motion, seed, pinIndex, pin = null) {
   const rest = { dx: 0, dy: 0, rot: 0, scale: 1 };
   if (!motion || !Number.isFinite(motion.driverSec)) return rest;
+  // CHOREO (#3060), garden law 14: the stage's one wind, in place of the three waves below
+  if (motion.wind && pin) return creatureInWind(motion.wind, pin, pinIndex, !!motion.stillAssets?.has('creature'));
   const t = motion.driverSec;
   const a = motion.amounts || {};
   const drift = num01(a.drift);
@@ -157,6 +160,16 @@ export function pointToward(points, side) {
   let best = points[0];
   for (const p of points) if (score(p) > score(best)) best = p;
   return { x: best.x - CENTRE, y: best.y - CENTRE };
+}
+
+/**
+ * The wings' clock from garden law 14, in ms: the stage's own less what MOTION held back; in a loop capture a whole number
+ * of beats of the wing, always forward, so the last frame meets the first. `loop` is the frame clock's, or nothing.
+ */
+export function wingTimeMs(loop, loopTimeMs, lostMs = 0) {
+  if (!loop) return (loopTimeMs ?? 0) - lostMs;
+  const flaps = Math.round((loop.flown ?? 0) / MOTH.flapMs);
+  return loop.anchor.ms + loop.p * flaps * MOTH.flapMs;
 }
 
 const easeOut = (t) => 1 - (1 - t) * (1 - t) * (1 - t);
@@ -331,7 +344,7 @@ export function createCreatureBuilder() {
         const have = pair2[i] || 0;
         pair2[i] = want > have ? Math.min(1, have + 1 / MOTH.pairFrames) : Math.max(0, have - 1 / MOTH.pairFrames);
         const g = Math.max(0.02, easeOut(Math.min(1, ages[i] / MOTH.growFrames)));
-        const hover = hoverPose(motion, top.morphSeed ?? input.seed, i);
+        const hover = hoverPose(motion, top.morphSeed ?? input.seed, i, pin);
         // this moth's traits (a persona's small shifts, recorded in the input); none given = today's moth
         const traits = normalizeTraits(input.dishTraits && input.dishTraits[i]);
         // #2168 — the STAGE-COLOUR law (#2568's figure law, applied to the moth): the outfit is a

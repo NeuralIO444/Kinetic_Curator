@@ -12,6 +12,6 @@ LIFE moves from STIMULI's advanced block to sit under the dial, and DRIFT and BR
 
 One change without the dial: after a silence, the wind now finds the bar from what it lost itself. With a sound route on the motion rate it used to borrow the movers' way home and landed up to 0.4 beats off; without such a route nothing differs, and takes replay their recorded clock.
 
-Not here: creatures in the dish keep walking at Still (step 6).
+Creatures in the dish rest at Still too: `claude-choreo-flocks.md`.
 
 Rollback: revert the commit. A project saved with the dial turned opens at the breeze.

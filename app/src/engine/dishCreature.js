@@ -628,7 +628,7 @@ export function createDishCreatureBuilder() {
           for (let k = 0; k < LIMB_N; k++) sys.alive[N_DISCS + j * LIMB_N + k] = st.grown[j] * LIMB_N - k > 0 ? 1 : 0;
         }
         // The head's hover point: the pin, on the layer's living-motion floor, on the ground the marks obey.
-        const hover = hoverPose(motion, top.morphSeed ?? input.seed, i);
+        const hover = hoverPose(motion, top.morphSeed ?? input.seed, i, pin);
         const gt = groundTreatment(ground, pin.x, pin.y, i, input.seed, input.seedOffsets || null);
         let tx = pin.x + hover.dx + gt.dx;
         let ty = pin.y + hover.dy + gt.dy;
