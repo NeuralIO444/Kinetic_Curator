@@ -385,6 +385,7 @@ export function startSpecialty({
         gate.rebase(); // the counter started over: what was planned in the old numbers is off
         quiet.clear();
         fit.heard = fit.stepped = -Infinity;
+        fit.seq = lastMoveBut('specialist')?.seq ?? fit.seq;
         if (effect) effect.until = -Infinity;
         publish(null);
       }

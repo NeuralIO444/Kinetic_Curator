@@ -532,6 +532,15 @@ ok(
     assert.deepEqual(fits().slice(0, 2), [0, 0]);
     q.done();
     quietStage();
+    const cut = rig({ params: { mode: 'grid' } });
+    cut.to(4);
+    noteLastMove('davis', 4);
+    cut.to(5);
+    cut.restart(); // before his answer was due
+    cut.to(20);
+    assert.deepEqual(fits().slice(0, 2), [0, 0]);
+    cut.done();
+    quietStage();
     const again = rig({ params: { mode: 'grid' } });
     jam(again, 1, 20);
     again.restart();
