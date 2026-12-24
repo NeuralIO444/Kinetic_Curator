@@ -189,12 +189,12 @@ ok('E draw: the garden channel is registered, deterministic, its own stream', ()
 });
 
 ok('F stamps: absent = off; the live law is 13 (one idle motion); laws 1–13 all replay; newer refused', () => {
-  assert.equal(GARDEN_LAW_VERSION, 13);
-  assert.equal(LIVE_GARDEN_LAW, 13, 'one idle motion');
+  assert.equal(GARDEN_LAW_VERSION, 14);
+  assert.equal(LIVE_GARDEN_LAW, 14, 'the wind reaches the flocks');
   assert.deepEqual(gardenStamp(0), {});
-  assert.deepEqual(gardenStamp(), { garden: 13 });
+  assert.deepEqual(gardenStamp(), { garden: 14 });
   assert.deepEqual(gardenStamp(1), { garden: 1 });
-  assert.throws(() => gardenStamp(14), /not a known GARDEN law/);
+  assert.throws(() => gardenStamp(15), /not a known GARDEN law/);
   assert.equal(checkGardenStamp(undefined), 0);
   assert.equal(checkGardenStamp(1), 1, 'a GD1 take still replays');
   assert.equal(checkGardenStamp(2), 2);
@@ -209,12 +209,13 @@ ok('F stamps: absent = off; the live law is 13 (one idle motion); laws 1–13 al
   assert.equal(checkGardenStamp(11), 11);
   assert.equal(checkGardenStamp(12), 12);
   assert.equal(checkGardenStamp(13), 13);
-  for (const bad of [0, 14, '1', null, true]) assert.throws(() => checkGardenStamp(bad), /not a stampable GARDEN law/);
+  assert.equal(checkGardenStamp(14), 14);
+  for (const bad of [0, 15, '1', null, true]) assert.throws(() => checkGardenStamp(bad), /not a stampable GARDEN law/);
   const rec = createPerformanceRecorder();
   rec.onInput({ seed: 1 });
   rec.onOutput({});
   const take = rec.finish();
-  assert.equal(take.garden, 13, 'a take recorded now names its garden');
+  assert.equal(take.garden, 14, 'a take recorded now names its garden');
   checkPerformance(take);
   const off = createPerformanceRecorder({ garden: 0 });
   off.onInput({ seed: 1 });

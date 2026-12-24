@@ -813,6 +813,7 @@
           "STACK_GARDEN_LAW",
           "BREEZE_GARDEN_LAW",
           "IDLE_GARDEN_LAW",
+          "FLOCK_GARDEN_LAW",
           "GARDEN_LAW_VERSION",
           "LIVE_GARDEN_LAW",
           "WEAVE_GARDEN_LAW",
