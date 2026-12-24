@@ -168,8 +168,8 @@ export function pointToward(points, side) {
  */
 export function wingTimeMs(loop, loopTimeMs, lostMs = 0) {
   if (!loop) return (loopTimeMs ?? 0) - lostMs;
-  const flaps = Math.round((loop.sec * 1000) / MOTH.flapMs);
-  return loop.anchor.ms - lostMs + loop.p * flaps * MOTH.flapMs;
+  const flaps = Math.round((loop.flown ?? 0) / MOTH.flapMs);
+  return loop.anchor.ms + loop.p * flaps * MOTH.flapMs;
 }
 
 const easeOut = (t) => 1 - (1 - t) * (1 - t) * (1 - t);

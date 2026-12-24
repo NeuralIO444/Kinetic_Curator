@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { ParticleSystem } from '../particles.js';
 import { hoverPose, wingTimeMs } from '../creature.js';
 import { checkGardenStamp, FLOCK_GARDEN_LAW, LIVE_GARDEN_LAW } from '../garden.js';
+import { createFrameClock, loopedRecord } from '../../gl/frameClock.mjs';
 import { carryFlock, creatureInWind, FLOCK_CARRY_LIMIT } from './flockWind.mjs';
 
 let checks = 0;
@@ -109,10 +110,16 @@ check('a creature hovers in the same wind; at a level of 0 it is on its pin; tol
 check("the wings stop with MOTION, and in a loop capture they beat forward and meet their start", () => {
   assert.equal(wingTimeMs(null, 9000, 0), 9000);
   assert.equal(wingTimeMs(null, 9000, 2500), 6500);
-  const at = (p, sec = 8) => wingTimeMs({ p, sec, anchor: { ms: 5000 } }, 0, 0);
+  const at = (p, flown = 8000) => wingTimeMs({ p, flown, anchor: { ms: 5000 } }, 9000, 3000);
   assert.equal((at(1) - at(0)) % 1700, 0);
   for (let p = 0; p < 1; p += 0.1) assert.ok(at(p + 0.1) > at(p));
   assert.equal(at(0.5, 0), 5000, 'a loop taken at Still');
+  // as the frame clock hands it over: the capture's length, at any tempo
+  for (const bpm of [60, 120, 174]) {
+    const rec = createFrameClock().tick({ loopTimeMs: 100, bpm, kinemeRate: 1 });
+    assert.equal(loopedRecord(rec, { p: 0.5, seconds: 8, anchor: {} }).loop.flown, 8000);
+    assert.equal(loopedRecord(rec, { p: 0.5, seconds: 8, anchor: {}, pace: 0 }).loop.flown, 0);
+  }
 });
 
 check('it is garden law 14: an older take has no wind on its flocks, and the whole picture sways there as it did', () => {

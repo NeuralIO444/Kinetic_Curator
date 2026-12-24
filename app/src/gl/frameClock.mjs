@@ -253,6 +253,7 @@ export function loopedRecord(rec, loop) {
       ms:
         anchor.ms +
         ((anchor.stands ? 0 : anchor.pace) * loop.seconds * 1000 * Math.sin(2 * Math.PI * p)) / (2 * Math.PI),
+      flown: (anchor.stands ? 0 : anchor.pace) * loop.seconds * 1000, // ms of the movers' own time in the loop
       pulse: p * anchor.pulse,
       anchor,
     },
