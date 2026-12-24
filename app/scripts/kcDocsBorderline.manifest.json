@@ -385,6 +385,14 @@
             "title": "Kineme stacking — a compound kineme of two kinds on one mark (#2117, Motion Core P5)"
           },
           {
+            "file": "docs/design/kingdom-news-log-research-2026-12-23.md",
+            "title": "The kingdom news log — research memo"
+          },
+          {
+            "file": "docs/design/kingdom-news-log-spec-2026-12-23.md",
+            "title": "The kingdom news log — `kc-news/1` and the dealt prompts"
+          },
+          {
             "file": "docs/design/loot-folder.md",
             "title": "Loot folder (#1479): research and build plan"
           },
@@ -537,7 +545,7 @@
             "title": "DESIGN (deferred) — Worker-thread kernel"
           }
         ],
-        "docCount": 65,
+        "docCount": 67,
         "subdirectoryFiles": [
           "docs/design/assets-rebuild/score-complex.json",
           "docs/design/persona-expansions-2026-12-23/anadol-expansions.md",
