@@ -164,10 +164,11 @@ that loop: the app's favourited seeds ("HITS", `F` key, #35) become a
 `curator.py` label set without hand-editing JSON.
 
 **A favourite is just a seed + a layout/palette config.** The bridge
-(`studio/hits_bridge.py`) takes the app's `↓ EXPORT` file, treats favourited
-seeds as likes, and treats every other seed already rendered in a
-`studio.py batch` pool as a pass. A favourite whose seed isn't in the pool
-yet gets rendered on demand with `studio.py render`.
+(`studio/hits_bridge.py`) takes the app's `↓ EXPORT` file, treats favourites
+as likes, and treats every other picture already rendered in a
+`studio.py batch` pool as a pass. Favourites are told apart by their whole
+recipe, because many can share one seed. One that isn't in the pool yet gets
+rendered on demand with `studio.py render`, as `hit-<seed>-<recipe>.png`.
 
 ```sh
 # 1. In the app: tweak a look, press F on the ones you like, then PIPELINE → ↓ EXPORT
@@ -177,7 +178,7 @@ yet gets rendered on demand with `studio.py render`.
 #    (the project part of that file: export.json.parts.project)
 python3 studio/studio.py batch base.project.json -o pool/ --count 200
 
-# 3. Bridge favourites -> labels.json (renders any favourite seed missing from pool/)
+# 3. Bridge favourites -> labels.json (renders any favourite missing from pool/)
 python3 studio/hits_bridge.py build --hits export.json --pool pool/ --out labels.json
 
 # 4. Embed + train, same as any curator.py label set
@@ -188,7 +189,7 @@ python3 studio/curator.py train --index pool/curator-index.npz --labels labels.j
 python3 studio/curator.py rank --index pool/curator-index.npz --model taste.npz
 ```
 
-`studio/hits_bridge.py selfcheck` checks the seed-matching logic against a
+`studio/hits_bridge.py selfcheck` checks the matching logic against a
 fake pool — stdlib only, no model, no rendering.
 
 ### Honest result: no real favourites exist yet
