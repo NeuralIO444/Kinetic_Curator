@@ -4,14 +4,15 @@
 // from it. Pure: the sanitizer the document reads through and the keep rule the store's door applies. A kept shape is
 // NOT turned on for the stage and never enters customAssets here; the shelf is only the rung's memory.
 import { shapeKey } from '../deal/shapeAdapter.mjs';
+import { dealtShapeId } from '../engine/constructRules.js';
 
 /** The most shapes a shelf holds. A full shelf refuses a keep rather than evicting. */
 export const SHAPE_SHELF_CAP = 64;
 
-/** One shelf entry, or null: a real shape of a known style, reduced to its two fields. */
+/** One shelf entry, or null: a real shape of a known style, reduced to its two fields. One kept before its redraw is the redraw. */
 function entry(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const e = { style: raw.style, asset: raw.asset };
+  const e = { style: raw.style, asset: dealtShapeId(raw.asset) };
   return shapeKey(e) ? e : null;
 }
 
