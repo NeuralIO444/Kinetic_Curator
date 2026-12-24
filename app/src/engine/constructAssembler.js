@@ -19,7 +19,7 @@
 
 import { hashU01 } from './kernel/rng.js';
 import { sanitizeAttachPoints, ATTACH_BOX, MAX_ATTACH } from './assetAttach.js';
-import { constructVocabularyIds } from './constructRules.js'; // the style's closed vocabulary, as data
+import { knownVocabularyIds } from './constructRules.js'; // the style's closed vocabulary, as data
 import { assetCostScore, COST_WARNING_THRESHOLD } from '../assets/ingest.js'; // the price of a drawing, whoever drew it
 
 export const CONSTRUCT_KIND = 'kc-construct/1';
@@ -316,7 +316,7 @@ const finite = (n) => typeof n === 'number' && Number.isFinite(n);
  * @param vocabularyOf (styleId) => that style's primitive ids; the Canon data by default. A style with no
  *   vocabulary is not a construct style, so its records are refused.
  */
-export function sanitizeConstructRecord(raw, vocabularyOf = constructVocabularyIds) {
+export function sanitizeConstructRecord(raw, vocabularyOf = knownVocabularyIds) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   if (raw.kind !== CONSTRUCT_KIND) return null;
   if (typeof raw.id !== 'string' || !/^cn-[0-9a-f]{8}$/.test(raw.id)) return null;
@@ -344,7 +344,7 @@ export function sanitizeConstructRecord(raw, vocabularyOf = constructVocabularyI
 }
 
 /** The project's record list: every entry re-validated, de-duplicated by id (first wins), capped (newest kept). */
-export function sanitizeConstructRecords(raw, vocabularyOf = constructVocabularyIds) {
+export function sanitizeConstructRecords(raw, vocabularyOf = knownVocabularyIds) {
   if (!Array.isArray(raw)) return [];
   const seen = new Set();
   const out = [];
@@ -361,7 +361,7 @@ export function sanitizeConstructRecords(raw, vocabularyOf = constructVocabulary
  * Bank one record: the new list, or the SAME list when nothing changes (a dishonest record, or one already
  * banked). At the cap the oldest drops off — a construct is dealt, not hand-made, so the bank rolls forward.
  */
-export function bankConstructRecord(bank, record, vocabularyOf = constructVocabularyIds) {
+export function bankConstructRecord(bank, record, vocabularyOf = knownVocabularyIds) {
   const cur = Array.isArray(bank) ? bank : [];
   const rec = sanitizeConstructRecord(record, vocabularyOf);
   if (!rec || cur.some((r) => r && r.id === rec.id)) return cur;

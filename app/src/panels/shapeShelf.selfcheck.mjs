@@ -128,4 +128,13 @@ ok('the project watcher counts a shelf change as a project change', () => {
   assert.ok(PROJECT_STATE_KEYS.includes('shapeShelf'));
 });
 
+{
+  // a shape kept before the redraws of 2026-12-23 stays on the shelf, as its redraw
+  const old = sanitizeShapeShelf([
+    { style: 'marks', asset: 'mrk_moon_01' },
+    { style: 'marks', asset: 'mrk_moon_01_r' },
+  ]);
+  assert.deepEqual(old, [{ style: 'marks', asset: 'mrk_moon_01_r' }]);
+}
+
 console.log(`shapeShelf selfcheck: ${n} ok`);
