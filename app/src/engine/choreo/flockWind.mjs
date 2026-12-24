@@ -13,7 +13,7 @@ import { DRIFT_HOME, LIFE_HOME, LOUD_LIFT, SWAY_BEATS, WEIGHT_KEEPS, windAt, win
 import { CHOREO_LIMIT, limitPose, sharePose, softLimit } from './index.mjs';
 
 /** How far one sway carries a small body from the middle at DRIFT 0.25 in a full gust, a share of the short side. */
-export const FLOCK_CARRY = 0.045;
+export const FLOCK_CARRY = 0.07;
 /** From here on more wind counts for less, and it never passes the second: the limit on every mark (index.mjs). */
 export const FLOCK_CARRY_LIMIT = CHOREO_LIMIT.shift;
 const TAU = Math.PI * 2;
