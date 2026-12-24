@@ -1056,7 +1056,7 @@ export function createLiveLoop(
       windCoast:
         s.coast !== undefined || stillRun ? soundCoast : windCoast(ballisticsState, soundCoast, frameClock.windLost()), // the breeze has its own size; the persona moves are counted on its clock and always end
     });
-    const clockRec = loopedRecord(stageRec, looped && { ...looped, pace: motion.pace }); // a loop capture reads the stage's record round its loop
+    const clockRec = loopedRecord(stageRec, looped && { ...looped, pace: motion.pace, lostMs: motion.lostMs }); // a loop capture reads the stage's record round its loop
     const windLoud =
       stillRun || s.markLaw !== undefined
         ? 0 // a played take carries its own (input.choreo.loud)

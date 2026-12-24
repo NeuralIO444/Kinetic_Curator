@@ -202,12 +202,13 @@ export const BEAT_ATTACK = 0.55;
  * mover with a beat in it ends exactly where it began. The bars are the nearest to `seconds` at the tempo in force, one at
  * least. The stage's own clock is not touched. loop = { p, seconds, anchor }: `anchor` is one object for the whole
  * capture and keeps where it started. `pace` (0..1) is MOTION's: the movers go that much less far round, and at 0
- * they stand; the wind and the pulse go round as ever. Under law 0 there is no count to close, and the record comes back as it is.
+ * they stand; the wind and the pulse go round as ever. `lostMs` is what MOTION had held
+ * back when the loop began (it goes on growing under it): the slow movers start from there. Under law 0 there is no count to close, and the record comes back as it is.
  */
 export function loopedRecord(rec, loop) {
   if (!loop || !(rec && rec.law >= 1 && Number.isFinite(rec.motionBeats))) return rec;
   const { anchor } = loop;
-  anchor.ms ??= rec.loopMs;
+  anchor.ms ??= rec.loopMs - (loop.lostMs ?? 0);
   if (anchor.from === undefined) {
     const full = loop.seconds * (rec.bpm / 60) * rec.rateStep;
     const bars = (b) => Math.max(1, Math.round(b / BEATS_PER_BAR)) * BEATS_PER_BAR;

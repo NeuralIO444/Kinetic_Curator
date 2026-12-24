@@ -1292,7 +1292,7 @@ export function createLiveResolver({
     // MOTION (CHOREO #3060, engine/choreo/motionDial.mjs): the slow movers miss the time the dial held them back
     const movePace = input.choreo?.pace ?? 1;
     const lostMs = input.choreo?.lostMs ?? 0;
-    const slowMs = (round ? round.ms : (input.loopTimeMs ?? 0)) - lostMs;
+    const slowMs = round ? round.ms : (input.loopTimeMs ?? 0) - lostMs; // the loop's own count starts without them
     // #2104 step 4 — the frame's standing world, through the door once per resolve (the input
     // is recorded data on replay: an unrecorded or malformed world fails closed to none).
     // Only the boil binds here; the ground, finish and pattern/cell clocks read the world

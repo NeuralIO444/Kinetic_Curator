@@ -151,7 +151,11 @@ ok('without a loop nothing changes, and the stage clock is not touched', () => {
 });
 ok('it is wired: the capture asks for it, the frame is resolved apart from the stage, the marks read it', () => {
   const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
-  assert.ok(src('./liveLoop.mjs').includes('loopedRecord(stageRec, looped && { ...looped, pace: motion.pace })'));
+  assert.ok(
+    src('./liveLoop.mjs').includes(
+      'loopedRecord(stageRec, looped && { ...looped, pace: motion.pace, lostMs: motion.lostMs })',
+    ),
+  );
   assert.ok(src('./liveLoop.mjs').includes('looped !== null ||'));
   const loop = src('./liveLoop.mjs');
   assert.ok(loop.includes('round.anchor.goes ??= takeFrame() === null && s.running !== false && !s.voiceMix'));
