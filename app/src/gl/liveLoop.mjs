@@ -142,7 +142,7 @@ import { hushRoutes } from './soundHush.mjs';
 import { CLEAR_FOLLOW, createStageClearing } from './stageClearing.mjs'; // persona plan step 6: LOIS's cut
 import { resolvePalette } from '../data/palettes.js';
 import { resolveLiveRenderState } from '../data/voices.js';
-import { isLiveSwarmMode } from '../data/layout-modes.js';
+import { isLiveSwarmMode, swarmsOnly } from '../data/layout-modes.js';
 import { authoredCanvas } from '../data/canvasPresets.js';
 import { ASSETS } from '../data/assets/index.js';
 import { mergePool } from '../assets/overlay.js';
@@ -251,14 +251,6 @@ function gaitStampOf(assignments, bpm) {
 function castLeanOf(s) {
   const w = heroStyleWeights(castForChapter(s.kineticChapterId), voiceStyles(s.activeVoiceId));
   return Object.keys(w).length ? w : null;
-}
-
-/** Is every layer of marks on stage a swarm? `active` = the drawn dials of the layer in hand. */
-function swarmsOnly(s, active) {
-  const modes = (s.layers || [])
-    .filter((l) => l.type === 'content' && l.visible !== false)
-    .map((l) => (l.id === s.activeLayerId ? active : s.layerSnapshots?.[l.id]?.layoutParams)?.mode);
-  return modes.length ? modes.every((m) => isLiveSwarmMode(m)) : isLiveSwarmMode(active.mode);
 }
 
 export function createLiveLoop(
