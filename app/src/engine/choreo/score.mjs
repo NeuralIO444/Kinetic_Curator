@@ -6,7 +6,9 @@
 //
 // An ask touches no mark. The live loop turns the asks into one recorded input per frame, so a take replays them:
 //
-//   input.choreo = { levels?: { breeze: 1.4 }, moves?: [{ id, at, beats, strength, dir, off? }] }     (at, off = motion beats)
+//   input.choreo = { levels?: { breeze: 1.4 }, moves?: [{ id, at, beats, strength, dir, off? }], loud? }
+//
+// at and off are motion beats. `loud` is how loud the music has been lately, 0..1: the breeze reads it (gl/stageBreath.mjs windStep).
 //
 // With nothing asked the frame carries no key, exactly the older input shape. A level is never set at once: it eases
 // there over LEVEL_EASE_BEATS, whoever asked.
@@ -93,13 +95,16 @@ export function createChoreoScore() {
      * One frame: what the resolver's input gains. `beats` is the STAGE's motionBeats, never a loop's (null = no v1 clock).
      * `loop`: the loop capture this frame is for (its anchor, one object per capture), or null on the live stage. A loop
      * has to end where it began, so all its frames hold the levels of its first and carry no move. The live stage runs
-     * between them, and its own score goes on.
+     * between them, and its own score goes on. `loud`: the loudness the wind rides on.
      */
-    frame(beats, loop = null) {
-      const now = this.input(beats);
+    frame(beats, loop = null, loud = 0) {
+      const asks = this.input(beats);
+      const now = fin(beats) && loud > 0 ? { choreo: { ...asks.choreo, loud: Math.min(1, loud) } } : asks;
       if (!loop) return now;
-      if (held?.loop !== loop)
-        held = { loop, input: now.choreo?.levels ? { choreo: { levels: now.choreo.levels } } : NO_INPUT };
+      if (held?.loop !== loop) {
+        const { moves: _moves, ...steady } = now.choreo ?? {};
+        held = { loop, input: Object.keys(steady).length ? { choreo: steady } : NO_INPUT };
+      }
       return held.input;
     },
     input(beats) {
@@ -143,5 +148,7 @@ export const askCalm = live.askCalm;
 export const choreoLevels = live.levels;
 export const choreoMoves = live.moves;
 export const resetChoreo = live.reset;
-/** The live loop's call: {} unless something was asked. */
-export const choreoInput = (beats, loop) => live.frame(beats, loop);
+/** The live loop's call: {} unless something was asked or music is playing. */
+export const choreoInput = (beats, loop, loud) => live.frame(beats, loop, loud);
+/** The frame's score with the whole picture's part of the hit, as drawn: a take plays it back (gl/stageBreath.mjs beatStep). */
+export const withLift = (input, lift) => (lift ? { choreo: { ...input.choreo, lift } } : input);

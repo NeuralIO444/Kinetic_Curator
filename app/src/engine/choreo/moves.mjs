@@ -79,6 +79,19 @@ registerMove({
   pose: () => ({ sx: 1.22, sy: 1.22 }),
 });
 
+/** The moves under way at beat t. */
+const movesNow = (list, t) => (Array.isArray(list) ? list.filter((m) => t > m.at && t < m.at + m.beats) : []);
+
+/** How fully the moves are at work at beat t: what makes the layers under them step back, wherever those are drawn. */
+export const movesPresence = (list, t) =>
+  Math.min(
+    1,
+    movesNow(list, t).reduce(
+      (most, m) => Math.max(most, movePath((t - m.at) / m.beats) * m.strength * letGoOf(m, t)),
+      0,
+    ),
+  );
+
 /** One mark's share of every move under way at beat t. */
 export function movesPose(t, list, { x = 0, y = 0, unitPx = 1, weight = 0 } = {}) {
   let sum = POSE_IDENTITY;
@@ -126,7 +139,7 @@ export const movesMover = registerMover({
   source: CHOREO_MOVES_SOURCE_ID,
   says: 'One gesture of the whole stage, asked for by a persona, a dial or a player.',
   prepare(items, o) {
-    const list = (o.choreo?.moves || []).filter((m) => o.t > m.at && o.t < m.at + m.beats);
+    const list = movesNow(o.choreo?.moves, o.t);
     if (!list.length) return null;
     const unitPx = Math.min(o.W, o.H);
     const mean = meanSize(items);
@@ -138,7 +151,7 @@ export const movesMover = registerMover({
     });
     return {
       pose: (it) => movesPose(o.t, list, at(it)),
-      presence: Math.max(...list.map((m) => movePath((o.t - m.at) / m.beats) * m.strength * letGoOf(m, o.t))),
+      presence: movesPresence(list, o.t),
     };
   },
 });

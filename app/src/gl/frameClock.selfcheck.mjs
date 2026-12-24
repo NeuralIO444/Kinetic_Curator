@@ -12,7 +12,16 @@
 //               it; it owns no other clock; the record rides the resolver input; the app's tap hands it to the bus.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createFrameClock, musicalOf, clockLawStamp, checkClockLawStamp, LIVE_CLOCK_LAW } from './frameClock.mjs';
+import {
+  createFrameClock,
+  loopedRecord,
+  musicalOf,
+  windRecord,
+  clockLawStamp,
+  checkClockLawStamp,
+  LIVE_CLOCK_LAW,
+} from './frameClock.mjs';
+import { choreoBeatsOf } from '../engine/clockLaw.mjs';
 import { createKinemeClock } from '../data/kinemes.js';
 import { createMusicalClock } from './musicalClock.mjs';
 import { observeClock, observeFrameClock, resetClock, getMusicalTime, getLoopMs } from '../composition/clockLive.js';
@@ -164,6 +173,52 @@ ok(
     assert.equal(parseProject({ ...proj, clockLaw: 7 }).ok, false, 'a newer build\u2019s law is refused by name');
   },
 );
+
+ok('F the wind keeps its pace: a sound route on the motion clock hurries the movers and not the wind', () => {
+  const run = (routeAt) => {
+    const clock = createFrameClock({ law: LIVE_CLOCK_LAW });
+    const out = [];
+    for (let f = 0; f < 600; f++)
+      out.push(clock.tick({ loopTimeMs: f * 50, bpm: 120, kinemeRate: f >= routeAt && f < 400 ? 2 : 1, windRate: 1 }));
+    return out;
+  };
+  const plain = run(Infinity);
+  assert.ok(plain.every((r) => !('wind' in r) && windRecord(r) === r && choreoBeatsOf(r) === r.motionBeats));
+  const routed = run(200);
+  routed.forEach((r, f) => assert.ok(Math.abs(choreoBeatsOf(r) - plain[f].motionBeats) < 1e-9, `frame ${f}`));
+  assert.ok(routed[399].motionBeats > routed[399].wind.motionBeats + 15, 'the movers did hurry');
+  assert.equal(routed[399].wind.step, 1);
+  assert.deepEqual([windRecord(routed[399]).rateStep, routed[399].rateStep], [1, 2]);
+  // a loop capture closes on the wind's count too
+  const anchor = {};
+  const at = (p) => windRecord(loopedRecord(routed[399], { p, seconds: 8, anchor }));
+  assert.ok(Math.abs(at(0).loop.beats - routed[399].wind.motionBeats) < 1e-9);
+  assert.ok(Math.abs(at(1).loop.beats - at(0).loop.beats) < 1e-9);
+  assert.ok(at(0.25).loop.beats > at(0).loop.beats);
+  // and when the route first parts the two in the middle of the capture: no jump, and it still closes
+  const mid = {};
+  const beatsAt = (f) =>
+    windRecord(loopedRecord(routed[f], { p: (f - 150) / 160, seconds: 8, anchor: mid })).loop.beats;
+  assert.ok(!('wind' in routed[150]) && 'wind' in routed[309]);
+  let last = beatsAt(150);
+  const from = last;
+  for (let f = 151; f <= 310; f++) {
+    const now = beatsAt(f);
+    assert.ok(Math.abs(now - last) < 0.25, `frame ${f} jumped ${now - last}`);
+    last = now;
+  }
+  assert.ok(Math.abs(last - from) < 1e-6);
+});
+
+ok('G a frame that lands on a bar line changes the step, however its sum rounds', () => {
+  for (const fps of [24, 25, 30, 50, 60]) {
+    const clock = createFrameClock({ law: LIVE_CLOCK_LAW });
+    let r;
+    for (let f = 0; f < fps * 8; f++)
+      r = clock.tick({ loopTimeMs: (f * 1000) / fps, bpm: 120, kinemeRate: f >= fps ? 2 : 1 });
+    assert.equal(r.rateStep, 2, `${fps} frames a second`);
+  }
+});
 
 ok('E the loop ticks the one record before the resolve, owns no other clock, and the tap hands it to the bus', () => {
   const loop = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');

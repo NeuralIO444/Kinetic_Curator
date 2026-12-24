@@ -19,14 +19,27 @@ export const CHOREO_LAYERS = MOTION_LAYERS;
 
 /**
  * How much of a layer is left while a stronger one is fully at work. A persona's move and a hit together: "The move wins,
- * the hit softens", to about a third; the breeze steps back to half (the calm he chose for big moments).
+ * the hit softens", and keeps two thirds of its size; the breeze steps back to half (the calm he chose for big moments).
  */
 export const CHOREO_YIELDS = Object.freeze({
   move: Object.freeze({ hand: 0 }),
-  beat: Object.freeze({ hand: 0, move: 1 / 3 }),
+  beat: Object.freeze({ hand: 0, move: 2 / 3 }),
   breeze: Object.freeze({ hand: 0, move: 0.5 }),
   layout: Object.freeze({ hand: 0 }),
 });
+
+/**
+ * How much of a layer plays: what was asked for (its level and the master), less what a stronger layer takes from it.
+ * @param levels    the score's levels, or nothing (each 1)
+ * @param presence  layer → how fully it is at work now, 0..1
+ */
+export function layerGain(layer, levels, presence) {
+  const levelOf = (key) => (levels && fin(levels[key]) ? Math.max(0, levels[key]) : 1);
+  let gain = layer === 'hand' ? 1 : levelOf(layer) * levelOf('all'); // 'all' is the master: everything but the hand
+  for (const [over, keeps] of Object.entries(CHOREO_YIELDS[layer] || {}))
+    if (presence?.[over] > 0) gain *= 1 - (1 - keeps) * Math.min(1, presence[over]);
+  return gain;
+}
 
 /** Where the sum starts to give way, and where it stops: a share of the stage's short side, degrees, a share of size. */
 export const CHOREO_LIMIT = Object.freeze({
@@ -189,16 +202,14 @@ export function createChoreo() {
     if (!Array.isArray(items) || !items.length || !frame || !(frame.t > 0)) return items;
     if (!(frame.W > 0) || !(frame.H > 0)) return items;
     const levels = frame.choreo?.levels;
-    const levelOf = (key) => (levels && fin(levels[key]) ? Math.max(0, levels[key]) : 1);
-    const all = levelOf('all'); // the master: everything but the hand
     const presence = {};
     const wake = (records) => {
       const live = [];
       for (const m of records) {
-        const gain = m.layer === 'hand' ? 1 : levelOf(m.layer) * all;
+        const gain = layerGain(m.layer, levels);
         const p = gain > 0 ? m.prepare(items, frame) : null;
         if (!p) continue;
-        live.push({ layer: m.layer, pose: p.pose, gain });
+        live.push({ layer: m.layer, pose: p.pose, gain: 0 });
         if (p.presence > 0) presence[m.layer] = Math.max(presence[m.layer] || 0, clamp01(p.presence * gain));
       }
       return live;
@@ -206,9 +217,7 @@ export function createChoreo() {
     const free = wake(ordered);
     const pushes = wake(forces);
     if (!free.length && !pushes.length) return items;
-    for (const l of [...free, ...pushes])
-      for (const [over, keeps] of Object.entries(CHOREO_YIELDS[l.layer] || {}))
-        if (presence[over] > 0) l.gain *= 1 - (1 - keeps) * presence[over];
+    for (const l of [...free, ...pushes]) l.gain = layerGain(l.layer, levels, presence);
     const unitPx = Math.min(frame.W, frame.H);
     let moved = false;
     const out = items.map((it, i) => {

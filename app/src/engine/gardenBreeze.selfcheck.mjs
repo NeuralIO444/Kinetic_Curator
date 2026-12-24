@@ -1,7 +1,7 @@
 // gardenBreeze.selfcheck.mjs — garden law 12: GARDEN as one gentle breeze (engine/gardenBreeze.mjs).
 import assert from 'node:assert/strict';
 import { moveStage } from './choreo/stage.mjs';
-import { BREEZE_GARDEN_LAW, LIVE_GARDEN_LAW, PHRASE_BEATS, STACK_GARDEN_LAW } from './garden.js';
+import { BREEZE_GARDEN_LAW, IDLE_GARDEN_LAW, LIVE_GARDEN_LAW, PHRASE_BEATS, STACK_GARDEN_LAW } from './garden.js';
 import {
   gardenBreezePose,
   tapGust,
@@ -11,6 +11,8 @@ import {
   windHeading,
   BREEZE_SHIFT,
   BREEZE_LEAN,
+  BREATH_SWELL,
+  LOUD_LIFT,
 } from './gardenBreeze.mjs';
 import { createGardenCouplingState, gardenCouplingFrame } from './gardenCouplings.mjs';
 import { createGardenStill } from './gardenStill.mjs';
@@ -227,6 +229,75 @@ ok('a phrase the room stands down eases to rest and back, with no step', () => {
     before = now;
   }
   assert.ok(still > 100, `${still}`);
+});
+
+const HOME = { breath: 0.3, drift: 0.25, life: 0.35, share: 1 };
+const idleAt = (t, idle = {}, over = {}) => at(t, { gardenLaw: IDLE_GARDEN_LAW, idle: { ...HOME, ...idle }, ...over });
+const reach = (read, idle, over) => {
+  let most = 0;
+  for (let t = 20; t < 120; t += 1.3)
+    idleAt(t, idle, over).forEach((m, i) => (most = Math.max(most, read(m, marks[i]))));
+  return most;
+};
+const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
+const turnOf = (m, was) => Math.abs(m.rotation - was.rotation);
+const swellOf = (m, was) => Math.abs(m.scale / was.scale - 1);
+
+ok('law 13, the dials at home and no sound: the breeze Matt approved, with a small breath on it', () => {
+  for (const t of [0.5, 7, 41.3, 200])
+    idleAt(t).forEach((m, i) => {
+      const was = at(t)[i];
+      near(m.x, was.x);
+      near(m.y, was.y);
+      near(m.rotation, was.rotation);
+    });
+  assert.ok(reach(swellOf) > 0.01 && reach(swellOf) < BREATH_SWELL * 0.4);
+  assert.deepEqual(idleAt(0), marks);
+});
+
+ok('DRIFT is how far, BREATH how much a mark swells, LIFE how much each goes its own way: each one alone', () => {
+  assert.equal(reach(off, { drift: 0 }), 0);
+  assert.ok(reach(turnOf, { drift: 0 }) > 3, 'it still leans');
+  near(reach(off, { drift: 0.5 }) / reach(off), 2, 0.02);
+  assert.equal(reach(swellOf, { breath: 0 }), 0);
+  assert.ok(reach(swellOf, { breath: 1 }) > 3 * reach(swellOf));
+  // two equal marks on one spot: with LIFE at 0 they move as one
+  const pair = ['a', 'b'].map((key) => ({ ...marks[3], key }));
+  const apart = (life) => {
+    let most = 0;
+    for (let t = 20; t < 80; t += 1.7) {
+      const [a, b] = moveStage(pair, opts({ t, gardenLaw: IDLE_GARDEN_LAW, idle: { ...HOME, life } }));
+      most = Math.max(most, off(a, b));
+    }
+    return most;
+  };
+  assert.equal(apart(0), 0);
+  assert.ok(apart(1) > apart(0.35) && apart(0.35) > 0);
+});
+
+ok('loudness lifts the wind: further, never faster; a calmed layer leans less; a mark told to hold still does', () => {
+  const loud = { choreo: { loud: 1 } };
+  near(reach(off, {}, loud) / reach(off), 1 + LOUD_LIFT, 1e-6);
+  for (const t of [30, 47.1]) {
+    const quiet = idleAt(t);
+    idleAt(t, {}, loud).forEach((m, i) => near(m.x - marks[i].x, (quiet[i].x - marks[i].x) * (1 + LOUD_LIFT), 1e-6));
+  }
+  near(reach(turnOf, { share: 0.5 }) / reach(turnOf), 0.5, 1e-6);
+  near(reach(off, { share: 0.5 }) / reach(off), 0.5, 1e-6);
+  near(reach(swellOf, { share: 0.5 }) / reach(swellOf), 0.5, 1e-6);
+  const held = marks.map((m, i) => ({ ...m, assetId: i % 2 ? 'x' : 'y' }));
+  const now = moveStage(held, opts({ t: 33, gardenLaw: IDLE_GARDEN_LAW, idle: { ...HOME, still: new Set(['x']) } }));
+  now.forEach((m, i) => assert.equal(m === held[i], i % 2 === 1));
+});
+
+ok('everything up at once stays gentle in time: no mark jumps between two frames', () => {
+  let before = null;
+  for (let t = 1; t < 90; t += 1 / 30) {
+    const now = idleAt(t, { drift: 1, breath: 1, life: 1 }, { choreo: { loud: 1 } });
+    if (before)
+      now.forEach((m, i) => assert.ok(off(m, before[i]) < 3 && Math.abs(m.scale / before[i].scale - 1) < 0.01));
+    before = now;
+  }
 });
 
 console.log(`gardenBreeze.selfcheck: ${n} groups ok`);

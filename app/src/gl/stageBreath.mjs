@@ -1,7 +1,10 @@
-// stageBreath.mjs — three ways the picture follows the sound's weight (Matt, 2026-12-22, on cards):
+// stageBreath.mjs — four ways the picture follows the sound's weight (Matt, 2026-12-22, on cards):
 //
 //   settleHit   "Yes, louder means bigger": after a hit the marks swing back past their size and come home. A soft hit
 //               hardly does; the hardest go about 9% of the way they came. Superposes: hits may follow each other closely.
+//   beatStep    One beat response (CHOREO #3060): the marks' swell and the whole picture's breath are one hit. They land
+//               together, settle together, and share: the bigger plays in full, the other adds half.
+//
 //   coastStep   "Coast down to a slow breath": when the music stops, the movers ease to a slow drift over about two
 //               seconds and wake when sound returns. A short rest in the music is not a stop, and with no audio on at all
 //               nothing changes.
@@ -9,8 +12,11 @@
 //   calmStep    "Only calm the rest on big moments": while a persona makes a move you can see, or the music drops, the other
 //               layers' own motion falls to half, and comes back after. The layer in hand keeps its own.
 //
+//   windStep    "Loudness lifts the wind" (2026-12-23): how loud the music has been lately. The breeze goes further with it,
+//               never faster, and never on a beat.
+//
 // They keep their numbers in the loop's ballistics state, so a held frame takes its step back with the followers' and a new
-// session starts from zero. Pure otherwise. A take records what was drawn (scaleMul, coast, calm), so none of them runs over a played one.
+// session starts from zero. Pure otherwise. A take records what was drawn (scaleMul, coast, calm, choreo.loud), so none of them runs over a played one.
 
 // ── the settle ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** The swell a hard hit gives the marks on the default routes: what "loud" is measured against. */
@@ -26,6 +32,9 @@ export function clearHitAndCoast(state) {
   for (const k of [
     'hitTail',
     'hitPeak',
+    'liftTail',
+    'liftPeak',
+    'metroIn',
     'coastDepth',
     'coastQuietMs',
     'calm',
@@ -34,24 +43,64 @@ export function clearHitAndCoast(state) {
     'dropRef',
     'dropBeat',
     'dropUpMs',
+    'windLoud',
+    'windLift',
   ])
     if (state[k]) state[k] = 0;
 }
 
-/** The swell to draw for this frame's swell (a scale multiplier, 1 = rest). Silence is exactly 1. */
-export function settleHit(state, scaleMul, dtMs) {
+/** The breath the same hard hit gives the whole picture on the default routes. */
+export const FULL_LIFT = 0.02;
+
+/**
+ * The swell to draw for this frame's swell (a scale multiplier, 1 = rest). Silence is exactly 1. `key` names whose swing
+ * it is in the state, `full` what a hard hit is there.
+ */
+export function settleHit(state, scaleMul, dtMs, key = 'hit', full = FULL_HIT) {
+  const [TAIL, PEAK] = [`${key}Tail`, `${key}Peak`];
   if (!Number.isFinite(scaleMul)) return 1;
   const up = scaleMul - 1;
   const dt = Math.max(0, dtMs || 0);
-  const was = state.hitTail || 0;
+  const was = state[TAIL] || 0;
   const tail = was + (Math.max(0, up) - was) * (1 - Math.exp(-dt / TAIL_MS));
-  state.hitTail = tail < EPS ? 0 : tail;
-  state.hitPeak = state.hitTail > 0 ? Math.max(up, (state.hitPeak || 0) * Math.exp(-dt / PEAK_MS)) : 0;
-  const back = state.hitTail - Math.max(0, up); // above 0 only on the way down
+  state[TAIL] = tail < EPS ? 0 : tail;
+  state[PEAK] = state[TAIL] > 0 ? Math.max(up, (state[PEAK] || 0) * Math.exp(-dt / PEAK_MS)) : 0;
+  const back = state[TAIL] - Math.max(0, up); // above 0 only on the way down
   if (!(back > 0)) return scaleMul;
-  const to = up - GAIN * back * Math.min(1, state.hitTail / (FULL_HIT * 0.4));
+  const to = up - GAIN * back * Math.min(1, state[TAIL] / (full * 0.4));
   if (to >= 0 || up < 0) return up < 0 ? scaleMul : 1 + to;
-  return 1 + to / (1 - to / (DEEPEST * state.hitPeak));
+  return 1 + to / (1 - to / (DEEPEST * state[PEAK]));
+}
+
+const METRO_IN_MS = 50;
+const METRO_OUT_MS = 125;
+/**
+ * The metro's pulse starts from one frame to the next: the picture takes it in, and lets it go, without a step. dtMs
+ * Infinity = the pulse as it is, and nothing is kept.
+ */
+export function metroStep(state, breath, dtMs) {
+  const was = state.metroIn || 0;
+  if (dtMs === Infinity) return breath;
+  const v =
+    was + (breath - was) * (1 - Math.exp(-Math.max(0, dtMs || 0) / (breath > was ? METRO_IN_MS : METRO_OUT_MS)));
+  state.metroIn = v < EPS ? 0 : v;
+  return state.metroIn;
+}
+
+/** How much the smaller of two answers to the same hit adds to the bigger one. */
+export const SECOND_SHARE = 0.5;
+
+/**
+ * One hit, as the marks and the whole picture draw it. `size` is the marks' swell (a multiplier, 1 = rest), `breath` the
+ * picture's (0 = rest); returns the same two. One that is alone is not shared.
+ */
+export function beatStep(state, { size, breath, dtMs }) {
+  const s = settleHit(state, size, dtMs);
+  const b = settleHit(state, 1 + breath, dtMs, 'lift', FULL_LIFT) - 1;
+  const up = s - 1;
+  if (!(up > 0 && b > 0)) return { size: s, breath: b };
+  const share = (Math.max(up, b) + SECOND_SHARE * Math.min(up, b)) / (up + b);
+  return { size: 1 + up * share, breath: b * share };
 }
 
 // ── the coast ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -142,4 +191,22 @@ export function calmStep(state, { move, audioOn, level, dtMs }) {
   const was = state.calm || 0;
   state.calm = on ? Math.min(1, was + dt / CALM_IN_MS) : Math.max(0, was - dt / CALM_OUT_MS);
   return smooth(state.calm);
+}
+
+// ── the wind ────────────────────────────────────────────────────────────────────────────────────────────────────────
+/** A level this loud is as loud as the wind reads. */
+const WIND_FULL = 0.6;
+/** The loudness is followed slowly, twice over, so the lift itself starts and stops gently: about a bar up, two bars down. */
+const WIND_UP_MS = 1000;
+const WIND_DOWN_MS = 2000;
+
+/** How far the music lifts the breeze now, 0..1. `level` = the loudness as heard, unshaped. */
+export function windStep(state, { audioOn, level, dtMs }) {
+  const dt = Math.max(0, dtMs || 0);
+  const to = audioOn && Number.isFinite(level) ? Math.min(1, Math.max(0, level) / WIND_FULL) : 0;
+  const follow = (v, goal) => v + (goal - v) * (1 - Math.exp(-dt / (goal > v ? WIND_UP_MS : WIND_DOWN_MS)));
+  state.windLoud = follow(state.windLoud || 0, to);
+  const lift = follow(state.windLift || 0, state.windLoud);
+  state.windLift = lift < 0.001 && to === 0 ? 0 : lift;
+  return state.windLift;
 }

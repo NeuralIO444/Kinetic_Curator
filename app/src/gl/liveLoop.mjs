@@ -97,13 +97,15 @@ import { createBreakTrigger, shiftBreak } from '../engine/motionCore/breakTrigge
 import { WATER_SAMPLE_MS, gardenWakePools, gardenWaterStamp } from '../engine/gardenCouplings.mjs'; // #2986
 import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
-import { choreoInput } from '../engine/choreo/score.mjs'; // CHOREO (#3060): the levels and moves asked for, recorded
+import { choreoGains, gaitsAt, shareOfSize } from '../engine/choreo/gains.mjs'; // and what it leaves of a hit and a gait
+import { choreoInput, withLift } from '../engine/choreo/score.mjs'; // CHOREO (#3060): the levels and moves asked for, recorded
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
 import { waveNow, createGrowHits, growFrame, GROW_LAW, HIT_BEATS } from './growLaw.mjs'; // GROW and WAVE
 import { countFrame } from './countLaw.mjs'; // COUNT
 import { COUNT_LAW } from '../data/countMarks.mjs';
-import { calmKeeps, calmStep, coastStep, clearHitAndCoast, settleHit } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest
+import { calmKeeps, calmStep, coastStep, clearHitAndCoast, beatStep, metroStep, windStep } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest; loudness lifts the wind
+import { IDLE_GARDEN_LAW, LIVE_GARDEN_LAW } from '../engine/garden.js'; // CHOREO (#3060): LIFE is the breeze's dial from law 13
 import { bigMoveOn } from '../curator/stageDoorway.mjs';
 import { createLayerEase } from './layerEase.mjs';
 import { crossSeconds } from '../state/effectSwap.mjs';
@@ -111,7 +113,7 @@ import { createSwitchEase } from './switchEase.mjs';
 import { createLookDeal } from './lookDeal.mjs';
 import { createGlowWeight, comeOn } from './glowWeight.mjs';
 import { WEIGHTED_DIALS, WEIGHT_SPEED_BIG, createDialWeight } from './dialWeight.mjs';
-import { motionBeatsOf, MOTION_SEC_PER_BEAT } from '../engine/clockLaw.mjs';
+import { choreoBeatsOf, MOTION_SEC_PER_BEAT } from '../engine/clockLaw.mjs';
 import { createFrameClock, loopedLife, loopedPulse, loopedRecord, phraseViewOf } from './frameClock.mjs'; // Beat clock BC1 (#2813): the one frame clock; BC2b (#2814): the phrases' view
 import { standingCultureWorld } from '../engine/cultureWorld.mjs'; // Beat clock BC6 (#2818)
 import { feedCultureFrame } from '../engine/cultureClock.mjs'; // Beat clock BC6 (#2818)
@@ -239,6 +241,14 @@ function gaitStampOf(assignments, bpm) {
 function castLeanOf(s) {
   const w = heroStyleWeights(castForChapter(s.kineticChapterId), voiceStyles(s.activeVoiceId));
   return Object.keys(w).length ? w : null;
+}
+
+/** Is every layer of marks on stage a swarm? `active` = the drawn dials of the layer in hand. */
+function swarmsOnly(s, active) {
+  const modes = (s.layers || [])
+    .filter((l) => l.type === 'content' && l.visible !== false)
+    .map((l) => (l.id === s.activeLayerId ? active : s.layerSnapshots?.[l.id]?.layoutParams)?.mode);
+  return modes.length ? modes.every((m) => isLiveSwarmMode(m)) : isLiveSwarmMode(active.mode);
 }
 
 export function createLiveLoop(
@@ -1021,11 +1031,24 @@ export function createLiveLoop(
       loopTimeMs,
       bpm: s.beatBpm,
       kinemeRate: applyKinemeRateAudio(layoutParams.kinemeRate ?? 1, routes.kinemeRate),
+      windRate: applyKinemeRateAudio(layoutParams.kinemeRate ?? 1), // CHOREO (#3060): louder is further, never faster
       law: s.clockLaw, // Beat clock BC2c (#2814): a replayed take's law, laid over the view; live: undefined = the live law
       tempo: { by: s.beatBpmBy, tap: s.beatTap }, // Beat clock BC4 (#2816): who set the tempo, and the last tap
       coast,
     });
     const clockRec = loopedRecord(stageRec, looped); // a loop capture reads the stage's record round its loop
+    const windLoud =
+      stillRun || s.markLaw !== undefined
+        ? 0 // a played take carries its own (input.choreo.loud)
+        : windStep(ballisticsState, { audioOn, level: rawAudio.rms, dtMs: dtSec * 1000 });
+
+    // CHOREO (#3060): what was asked of it this frame, once, and how much of the beat and the breeze that leaves. A played
+    // take has its own.
+    const choreoNow = choreoInput(choreoBeatsOf(stageRec), clockRec.loop?.anchor, windLoud);
+    const gains =
+      s.markLaw === undefined
+        ? choreoGains(choreoNow.choreo, choreoBeatsOf(stageRec))
+        : choreoGains((s.gardenLaw ?? 0) >= IDLE_GARDEN_LAW ? s.choreo : undefined, s.motionBeats); // an older take: as painted
     // #1477 — the metro's own breath: an empty table is not inert. With no audio and no set, the BEAT's pulse (the
     // dialed BPM) breathes the stage a little, exactly while the artist has no routes. Routing the beat anywhere, or
     // real audio, replaces it. (The default routes never did this with audio off: the loop reads beatPulse only
@@ -1034,27 +1057,43 @@ export function createLiveLoop(
     routes.breathAudio = Math.min(
       0.2,
       (routes.breathAudio || 0) +
-        metroBreath({ routes: s.audioRoutes, audioOn, metro: s.beatMetro, beatPulse: metroPulse }),
+        metroStep(
+          ballisticsState,
+          metroBreath({ routes: s.audioRoutes, audioOn, metro: s.beatMetro, beatPulse: metroPulse }),
+          clockRec.loop || s.markLaw !== undefined ? Infinity : dtSec * 1000, // a loop capture and a take: as it is
+        ),
     );
     const { alphaBoost } = routes;
     if (s.markLaw !== undefined) clearHitAndCoast(ballisticsState);
-    const scaleMul =
-      s.markLaw === undefined ? settleHit(ballisticsState, routes.scaleMul, dtSec * 1000) : routes.scaleMul;
+    // One beat response (CHOREO #3060): the marks' swell and the whole picture's breath are one hit, softened as one.
+    const beat =
+      s.markLaw === undefined
+        ? beatStep(ballisticsState, { size: routes.scaleMul, breath: routes.breathAudio, dtMs: dtSec * 1000 })
+        : { size: routes.scaleMul, breath: 0 };
+    const scaleMul = shareOfSize(beat.size, gains.beat);
+    // a take carries the breath it was drawn with; one from before garden law 13 follows its routes, a little late, as it did
+    const lift = s.markLaw === undefined ? beat.breath * gains.beat : (s.choreo?.lift ?? 0);
+    const carries = s.markLaw === undefined || (s.gardenLaw ?? 0) >= IDLE_GARDEN_LAW;
+    const followed = carries ? 0 : routes.breathAudio * gains.beat;
 
+    // LIFE is the breeze's dial (CHOREO #3060, garden law 13). The whole picture still sways in a take from before it, and
+    // on a stage of nothing but swarms, which no wind reaches yet: never on top of the breeze.
+    const lifeSway =
+      (s.gardenLaw ?? LIVE_GARDEN_LAW) >= IDLE_GARDEN_LAW && !swarmsOnly(s, layoutParams) ? 0 : lifeDrift;
     // Layered life LFO (incommensurate sines) from the GL loop
     const t = clockRec.loop ? loopedLife(loopLifeT, looped) : loopLifeT;
     const rawBreath = 0.55 * Math.sin(t * 0.73) + 0.3 * Math.sin(t * 1.19 + 1.7) + 0.15 * Math.sin(t * 0.29 + 4.1);
 
     const sway = rawBreath * calmKeeps(calm); // the whole picture's own idle sway quiets under a big moment
-    const targetBreathScale = 1 + sway * 0.012 * lifeDrift + routes.breathAudio;
-    const targetBreathRot = sway * 0.6 * lifeDrift;
+    const targetBreathScale = 1 + sway * 0.012 * lifeSway + followed;
+    const targetBreathRot = sway * 0.6 * lifeSway;
 
     // Critically damp breathScale / breathRot (omega ≈ 8)
     const dampFactor = 1 - Math.exp(-8 * dtSec);
     breathScaleSmoothed += (targetBreathScale - breathScaleSmoothed) * dampFactor;
     breathRotSmoothed += (targetBreathRot - breathRotSmoothed) * dampFactor;
     // A loop capture takes no time (dtSec 0), so its breath is read, not followed, and the stage keeps its own.
-    const breathScale = clockRec.loop ? targetBreathScale : breathScaleSmoothed;
+    const breathScale = (clockRec.loop ? targetBreathScale : breathScaleSmoothed) + lift;
     const breathRot = clockRec.loop ? targetBreathRot : breathRotSmoothed;
     // #1469 — note the frame's LIFE reading for the STIMULI readout: |breathScale − 1| over its
     // span, honest zero while the governor has motion frozen or the artist has paused — never a
@@ -1062,7 +1101,9 @@ export function createLiveLoop(
     // loop is its only honest source; the resolver's amounts ride the frame tap on their own
     // path (composition/motionLive folds this note into the strip's levels). Read-only: a note,
     // not a route.
-    noteLifeBreath(frozenOf(s) || !s.running ? 0 : Math.abs(breathScaleSmoothed - 1) / LIFE_FULL);
+    noteLifeBreath(
+      frozenOf(s) || !s.running ? 0 : Math.max(lifeDrift - lifeSway, Math.abs(breathScale - 1) / LIFE_FULL),
+    );
 
     const glow = routes.glow;
 
@@ -1620,8 +1661,8 @@ export function createLiveLoop(
       mixSeconds,
       ...(s.colorMode === 'WASH' ? { stateWave: true } : {}), // teamLab TL5.3 (#2751, Matt's 1-line grant): state changes ride the wave
       ...seasonInput(s, loopTimeMs), // teamLab TL7.2 (#2750): the season's phase and leans; SET off adds no key
-      ...choreoInput(motionBeatsOf(stageRec), clockRec.loop?.anchor), // CHOREO (#3060): {} unless a level or a move was asked for; a loop holds its first frame's levels
-      ...gardenStillInput(motionBeatsOf(clockRec)), // GARDEN GD7 (#2843, G28): {} unless the room said "still"
+      ...(clockRec.loop ? choreoNow : withLift(choreoNow, lift)), // CHOREO (#3060): {} unless a level or a move was asked for; a loop holds its first frame's levels
+      ...gardenStillInput(choreoBeatsOf(clockRec)), // GARDEN GD7 (#2843, G28): {} unless the room said "still"
       // teamLab TL8.2 (#2756): the stillness leans and the moving hand's line; LIFECYCLE off adds no key
       ...stillnessInput(s, loopTimeMs, {
         hand: handPresent ? { x: handX, y: handY } : (viewRef.current?.attractor?.current ?? null),
@@ -1808,7 +1849,7 @@ export function createLiveLoop(
         dither: s.dither === 'stbn' ? 'stbn' : 'bayer', // #2795 — the dither rides the contract doc
         drawLaw: s.drawLaw, // WEAVE DO3 (#2897): a replayed take's draw law, laid over the view; live: absent = the live law
         world: worldNow, // #2104: the standing world (the contract omits the key when none stands)
-        squash: squashWithAudio(layoutParams.squash, routes.squash ?? 0),
+        squash: squashWithAudio(layoutParams.squash, (routes.squash ?? 0) * gains.beat),
         assetKineme: s.assetKineme,
         kinemeTime: kinemeNow,
         musical: clockRec.loop ? phraseViewOf(clockRec) : phraseClock.at(phraseViewOf(stageRec)), // #2118: read by the contract only when a phrase is assigned; BC2b (#2814): v1 counts motionBeats
@@ -1875,6 +1916,8 @@ export function createLiveLoop(
     }
 
     contract.markLaw = s.markLaw ?? LIVE_MARK_LAW; // a played take names its own
+    // CHOREO (#3060): the gaits are drawn by the graphics card, and give way there as the breeze does here
+    if (contract.kinemes) contract.kinemes = gaitsAt(contract.kinemes, gains.breeze);
     if (growNow) contract.grow = growNow;
     if (countNow) contract.count = countNow;
     contract.hands = { crooked: Number(layoutParams.crooked) || 0, open: Number(layoutParams.open) || 0 };
@@ -1945,14 +1988,14 @@ export function createLiveLoop(
       [it.x, it.y] = toCanvas(it.x, it.y);
 
       // Spine C (#389): per-agent phase offset from seedOffset so field does not inhale as one object
-      if (it.seedOffset && lifeDrift > 0) {
+      if (it.seedOffset && lifeSway > 0) {
         const p = it.seedOffset * 0.001;
         const agentRaw =
           0.55 * Math.sin(t * 0.73 + p) +
           0.3 * Math.sin(t * 1.19 + 1.7 + p * 1.3) +
           0.15 * Math.sin(t * 0.29 + 4.1 + p * 0.7);
-        const agentScaleMul = 1 + (agentRaw - rawBreath) * 0.008 * lifeDrift;
-        const agentRotOffset = (agentRaw - rawBreath) * 0.3 * lifeDrift;
+        const agentScaleMul = 1 + (agentRaw - rawBreath) * 0.008 * lifeSway;
+        const agentRotOffset = (agentRaw - rawBreath) * 0.3 * lifeSway;
         it.scaleX *= sizeMul * agentScaleMul;
         it.scaleY *= sizeMul * agentScaleMul;
         it.rotation += breathRot + agentRotOffset;
