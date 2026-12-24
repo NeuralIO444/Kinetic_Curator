@@ -10,6 +10,8 @@
 // the stage, so CUR walks on from there. Taste only orders and marks; any neighbour can be tapped.
 import { useMemo, useState } from 'react';
 import { useStore } from '../state/store.js';
+import { pickedPersonas } from '../curator/pickedPersonas.js';
+import { hornLabel } from '../curator/hornFaces.js';
 import { ASSETS } from '../data/assets/index.js';
 import { lookName, MAX_CREATURE_RECORDS } from '../engine/creatureAssembler.js';
 import { OVERLAY_CAP } from '../assets/overlay.js';
@@ -48,6 +50,7 @@ export function WetLabDealStrip({ subject = null, onTap, onKeep }) {
   const [picked, setPicked] = useState(null); // CUR's marked pick (a record id) in a CUR hand
   const [cap, setCap] = useState(CUR_DEFAULT_CAP);
   const [curN, setCurN] = useState(0); // CUR's own press counter
+  const [leaning, setLeaning] = useState(null); // the specialist this hand leans to (curator/specialtyLab.mjs)
   const [dealtIds, setDealtIds] = useState([]); // what this strip banked this session (the "unkept" pool)
   const constructRecords = useStore((s) => s.constructRecords);
   const shapeShelf = useStore((s) => s.shapeShelf);
@@ -89,7 +92,16 @@ export function WetLabDealStrip({ subject = null, onTap, onKeep }) {
   }, [hand, drawable, seed, labOverlay, stageKey]);
 
   const press = () => {
-    const r = kinPress({ scope, seed, press: pressN, library: bodyPool, assetAttach, bank });
+    const r = kinPress({
+      scope,
+      seed,
+      press: pressN,
+      library: bodyPool,
+      assetAttach,
+      bank,
+      personas: pickedPersonas(),
+    });
+    setLeaning(r.lean ?? null);
     setHand(r.hand);
     setHandKind('kin');
     setPicked(null);
@@ -98,7 +110,17 @@ export function WetLabDealStrip({ subject = null, onTap, onKeep }) {
     if (r.hand.length) tap(r.hand[0]);
   };
   const narrowPress = () => {
-    const r = curPress({ subject, cap, seed, press: curN, library: bodyPool, assetAttach, bank });
+    const r = curPress({
+      subject,
+      cap,
+      seed,
+      press: curN,
+      library: bodyPool,
+      assetAttach,
+      bank,
+      personas: pickedPersonas(),
+    });
+    setLeaning(r.lean ?? null);
     setHand(r.hand);
     setHandKind('cur');
     setPicked(r.picked ? r.picked.id : null);
@@ -232,6 +254,9 @@ export function WetLabDealStrip({ subject = null, onTap, onKeep }) {
           clear unkept{unkept.length ? ` · ${unkept.length}` : ''}
         </button>
         <span style={status} role="status" data-testid="kin-note">
+          {leaning &&
+            (!note || note.status === 'banked' || note.status === 'already') &&
+            `leans to ${hornLabel(leaning)}`}
           {note && note.status === 'full' && `the bank is full (${MAX_CREATURE_RECORDS}) — clear unkept or remove one`}
           {note &&
             note.status === 'pool-full' &&
