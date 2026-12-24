@@ -221,11 +221,11 @@ ok('F stamps: absent = off; the live law is 13 (one idle motion); laws 1–13 al
   off.onInput({ seed: 1 });
   off.onOutput({});
   assert.ok(!('garden' in off.finish()), 'an off take carries no key');
-  assert.throws(() => checkPerformance({ ...take, garden: 14 }), /GARDEN/);
+  assert.throws(() => checkPerformance({ ...take, garden: 15 }), /GARDEN/);
   const proj = serializeProject({});
   assert.ok(!('garden' in proj), 'projects carry nothing: GARDEN is on for every project (G9, G27)');
   assert.equal(parseProject(proj).ok, true);
-  const refused = parseProject({ ...proj, garden: 14 });
+  const refused = parseProject({ ...proj, garden: 15 });
   assert.equal(refused.ok, false);
   assert.match(refused.error, /GARDEN/);
 });

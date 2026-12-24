@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ParticleSystem } from '../particles.js';
-import { hoverPose } from '../creature.js';
+import { hoverPose, wingTimeMs } from '../creature.js';
 import { checkGardenStamp, FLOCK_GARDEN_LAW, LIVE_GARDEN_LAW } from '../garden.js';
 import { carryFlock, creatureInWind, FLOCK_CARRY_LIMIT } from './flockWind.mjs';
 
@@ -104,6 +104,15 @@ check('a creature hovers in the same wind; at a level of 0 it is on its pin; tol
   assert.deepEqual(creatureInWind(wind({ gain: 0 }), pin, 0), { dx: 0, dy: 0, rot: 0, scale: 1 });
   const still = hoverPose({ ...motion, wind: wind(), stillAssets: new Set(['creature']) }, 7, 0, pin);
   assert.deepEqual([still.dx, still.dy, still.rot, still.scale], [0, 0, 0, p.scale]);
+});
+
+check("the wings stop with MOTION, and in a loop capture they beat forward and meet their start", () => {
+  assert.equal(wingTimeMs(null, 9000, 0), 9000);
+  assert.equal(wingTimeMs(null, 9000, 2500), 6500);
+  const at = (p, sec = 8) => wingTimeMs({ p, sec, anchor: { ms: 5000 } }, 0, 0);
+  assert.equal((at(1) - at(0)) % 1700, 0);
+  for (let p = 0; p < 1; p += 0.1) assert.ok(at(p + 0.1) > at(p));
+  assert.equal(at(0.5, 0), 5000, 'a loop taken at Still');
 });
 
 check('it is garden law 14: an older take has no wind on its flocks, and the whole picture sways there as it did', () => {

@@ -109,7 +109,7 @@ import { readMeterBandLevels } from '../hooks/audioMeterTap.js'; // #720 — def
 import { ensureAggregate, GrowthHooks } from '../engine/kernel/sample/growth.js'; // #793 — biology regrow
 import { assessAggregate, decideLifecycle, forgetLifecycleState, recordLifecycleState } from '../biology/lifecycle.js';
 import { getBiologyPolicy } from '../biology/policy.js';
-import { createCreatureBuilder, mothItemBound } from '../engine/creature.js'; // #1355 step 4: the moth, on formed pins
+import { createCreatureBuilder, mothItemBound, wingTimeMs } from '../engine/creature.js'; // #1355 step 4: the moth, on formed pins
 import { createDishCreatureBuilder, dishCreatureItemBound } from '../engine/dishCreature.js'; // #1634 slice 2: the dish creature, on the hosted pin
 import { createCreatureSpawnState, registerSpawnState } from '../curator/spawnState.js'; // #1694 slice 1: the spawn channel, resolver-owned
 import { CREATURE_ASSET_ID, mothsAllowed, dishAllowed } from '../curator/creatureCitizen.js'; // #1694 slice 2: the pool citizen's reads
@@ -2990,7 +2990,9 @@ export function createLiveResolver({
     }
     // CHOREO (#3060), garden law 14: the creatures hover in the stage's wind, and their wings go at MOTION's pace
     const creatureInput =
-      frameGarden >= FLOCK_GARDEN_LAW && gardenBeats !== null ? { ...input, loopTimeMs: slowMs } : input;
+      frameGarden >= FLOCK_GARDEN_LAW && gardenBeats !== null
+        ? { ...input, loopTimeMs: wingTimeMs(round, input.loopTimeMs, lostMs) }
+        : input;
     const creatureMotion = (e, motion) => {
       const wind = motion && windOn(e.layoutParams || {}, e.id, e.morphSeed ?? input.seed ?? 0);
       return wind ? { ...motion, wind } : motion;

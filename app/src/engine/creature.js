@@ -162,6 +162,16 @@ export function pointToward(points, side) {
   return { x: best.x - CENTRE, y: best.y - CENTRE };
 }
 
+/**
+ * The wings' clock from garden law 14, in ms: the stage's own less what MOTION held back; in a loop capture a whole number
+ * of beats of the wing, always forward, so the last frame meets the first. `loop` is the frame clock's, or nothing.
+ */
+export function wingTimeMs(loop, loopTimeMs, lostMs = 0) {
+  if (!loop) return (loopTimeMs ?? 0) - lostMs;
+  const flaps = Math.round((loop.sec * 1000) / MOTH.flapMs);
+  return loop.anchor.ms - lostMs + loop.p * flaps * MOTH.flapMs;
+}
+
 const easeOut = (t) => 1 - (1 - t) * (1 - t) * (1 - t);
 
 /**
