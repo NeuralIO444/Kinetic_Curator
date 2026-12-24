@@ -1,6 +1,5 @@
 import { emit, Events } from '../../composition/eventBus.js';
 import { RangeRow } from '../../components/RangeRow.jsx';
-import { MotionTile } from '../../components/MotionTile.jsx';
 import { BALLISTICS_CURVES } from '../../gl/audioBallistics.mjs';
 import { DEFAULT_LAYOUT_PARAMS } from '../../data/layout-modes.js';
 
@@ -76,17 +75,7 @@ function ResponsePicker({ value, onChange, disabled, disabledReason }) {
   );
 }
 
-export function ReactivityControls({
-  depth,
-  scaleMod,
-  alphaMod,
-  life,
-  attackMs,
-  decayMs,
-  response,
-  swell,
-  audioEnabled,
-}) {
+export function ReactivityControls({ depth, scaleMod, alphaMod, attackMs, decayMs, response, swell, audioEnabled }) {
   // #272: DEPTH/SCALE/ALPHA are mic-driven — with the mic off they do nothing,
   // so they say so. UX-7: "waiting for audio," not "broken." LIFE is a slow
   // LFO independent of audio; it stays live.
@@ -147,17 +136,6 @@ export function ReactivityControls({
         disabled={!audioEnabled}
         disabledReason={disabledReason}
       />
-      <MotionTile
-        kind="life"
-        label="life"
-        value={life}
-        min={0}
-        max={1}
-        step={0.05}
-        onChange={(v) => emit(Events.LAYOUT_PARAM, { key: 'lifeDrift', value: v })}
-        hint="Slow LFO while RUN is on. Independent of phrase and evolve."
-      />
-
       <div
         className="ttl"
         style={{ fontSize: '9px', color: 'var(--dim)', letterSpacing: '0.1em', margin: '8px 0 6px' }}

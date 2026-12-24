@@ -5,10 +5,23 @@
 // reach further, the other's less. Nothing is counted for the artist to see; the stage is the score. Left alone, the
 // balance drifts back to even, so neither god ever wins.
 
-/** The gods, and the move each one makes (engine/choreo/godMoves.mjs). */
+/**
+ * The gods, and the moves each one makes (engine/choreo/godMoves.mjs, places.mjs). DAVIS has three and goes round them, one
+ * a turn: his grove, and the whole layout into a ring or a wave and home again (Matt, 2026-12-23: "Yes, both").
+ */
 export const GODS = Object.freeze({
-  davis: Object.freeze({ side: 1, move: 'grove', beats: 28, words: 'grew a grove' }),
-  lois: Object.freeze({ side: -1, move: 'moon', beats: 28, words: 'opened a moon' }),
+  davis: Object.freeze({
+    side: 1,
+    moves: Object.freeze([
+      Object.freeze({ move: 'grove', beats: 28, words: 'grew a grove', placed: true }),
+      Object.freeze({ move: 'ring', beats: 28, words: 'gathered the stage into a ring' }),
+      Object.freeze({ move: 'wave', beats: 28, words: 'laid the stage on a wave' }),
+    ]),
+  }),
+  lois: Object.freeze({
+    side: -1,
+    moves: Object.freeze([Object.freeze({ move: 'moon', beats: 28, words: 'opened a moon', placed: true })]),
+  }),
 });
 export const GARDEN_EVERY_BARS = 64;
 /**
@@ -45,6 +58,12 @@ export function godOf(bar, balance) {
   if (at === LOIS_LANDS_AT) return 'lois';
   if (at === LEADER_LANDS_AT && Math.abs(balance) >= LEADS_FROM) return balance < 0 ? 'lois' : 'davis';
   return null;
+}
+
+/** Which of his moves a god makes on this bar: round them one a turn, from a start the seed picks. */
+export function moveOf(god, seed, bar) {
+  const { moves } = GODS[god];
+  return moves[((seed >>> 0) + Math.floor(bar / (LEADER_LANDS_AT - DAVIS_LANDS_AT))) % moves.length];
 }
 
 /** How far a god's move reaches: the room's size, times his side of the balance (0.65 when it is all the other's, 1.35 his). */

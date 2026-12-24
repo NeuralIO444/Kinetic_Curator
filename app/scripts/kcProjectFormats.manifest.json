@@ -491,6 +491,7 @@
             "dither",
             "colorMode",
             "seasonMinutes",
+            "stageMotion",
             "clockLaw",
             "motionLaw",
             "gaitRecords",
@@ -703,6 +704,7 @@
             "seed",
             "seedOffsets",
             "shapeShelf",
+            "stageMotion",
             "world"
           ],
           "sources": [

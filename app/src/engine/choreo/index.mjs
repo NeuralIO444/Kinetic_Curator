@@ -149,7 +149,8 @@ export function createChoreo() {
    *            its kind: `free` here, `force` for registerForce
    *   says     one plain sentence: what it does on stage
    *   prepare(items, frame) → null when it has nothing to do this frame, or
-   *            { pose(item, index) → a Motion Core pose (a missing field is rest), presence? }: `presence` 0..1 is how
+   *            { pose(item, index) → a Motion Core pose (a missing field is rest), place?, presence? }: `place`(item)
+   *            → { dx, dy } carries the mark's place itself, and the limit holds around where it stands; `presence` 0..1 is how
    *            fully it is at work now, which is what makes the layers under it step back. Read the marks as placed;
    *            never write to them.
    * }
@@ -209,7 +210,7 @@ export function createChoreo() {
         const gain = layerGain(m.layer, levels);
         const p = gain > 0 ? m.prepare(items, frame) : null;
         if (!p) continue;
-        live.push({ layer: m.layer, pose: p.pose, gain: 0 });
+        live.push({ layer: m.layer, pose: p.pose, place: p.place, gain: 0 });
         if (p.presence > 0) presence[m.layer] = Math.max(presence[m.layer] || 0, clamp01(p.presence * gain));
       }
       return live;
@@ -218,21 +219,28 @@ export function createChoreo() {
     const pushes = wake(forces);
     if (!free.length && !pushes.length) return items;
     for (const l of [...free, ...pushes]) l.gain = layerGain(l.layer, levels, presence);
+    const carriers = free.filter((l) => l.place);
     const unitPx = Math.min(frame.W, frame.H);
     let moved = false;
     const out = items.map((it, i) => {
       if (!it || !fin(it.x) || !fin(it.y)) return it;
+      let home = it;
+      for (const l of carriers) {
+        const { dx, dy } = l.place(it, i);
+        const k = Math.min(1, l.gain); // a level above 1 makes gestures bigger, never a trip longer than the way there
+        if (dx || dy) home = { ...home, x: home.x + dx * k, y: home.y + dy * k };
+      }
       let sum = POSE_IDENTITY;
       for (const l of free) sum = addPose(sum, sharePose(whole(l.pose(it, i)), l.gain));
       for (const l of pushes) {
         // the force sees the mark where it would stand now; the limit itself is taken once, at the end
-        const at = isRest(sum) ? it : moveMark(it, limitPose(sum, unitPx));
+        const at = isRest(sum) ? home : moveMark(home, limitPose(sum, unitPx));
         sum = addPose(sum, sharePose(whole(l.pose(at, i)), l.gain));
       }
       sum = limitPose(sum, unitPx);
-      if (isRest(sum)) return it;
+      if (isRest(sum) && home === it) return it;
       moved = true;
-      return moveMark(it, sum);
+      return isRest(sum) ? home : moveMark(home, sum);
     });
     return moved ? out : items;
   }

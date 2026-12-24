@@ -1280,7 +1280,10 @@ export function createLiveResolver({
     const motionSec = motionSecOf(input.frameClock) ?? driverSec;
     // What drifts by the seconds (life drift, the warp, PHYLLO, air, washes) goes round and comes back in a loop capture.
     const round = input.frameClock?.loop ?? null;
-    const slowMs = round ? round.ms : (input.loopTimeMs ?? 0);
+    // MOTION (CHOREO #3060, engine/choreo/motionDial.mjs): the slow movers miss the time the dial held them back
+    const movePace = input.choreo?.pace ?? 1;
+    const lostMs = input.choreo?.lostMs ?? 0;
+    const slowMs = round ? round.ms : (input.loopTimeMs ?? 0) - lostMs; // the loop's own count starts without them
     // #2104 step 4 — the frame's standing world, through the door once per resolve (the input
     // is recorded data on replay: an unrecorded or malformed world fails closed to none).
     // Only the boil binds here; the ground, finish and pattern/cell clocks read the world
@@ -1828,7 +1831,7 @@ export function createLiveResolver({
           // it; an unrotated pattern's entry is exactly what it was.
           ...(stratumRotationOf(layer) ? { rotation: stratumRotationOf(layer) } : {}),
           palette: resolvePalette(input.paletteId, input.paletteOverrides, input.userPalettes),
-          t: (input.loopTimeMs ?? 0) / 1000,
+          t: ((input.loopTimeMs ?? 0) - lostMs) / 1000,
           layerBlendMode: layer.layerBlendMode || 'normal',
           layerOpacity: layer.layerOpacity ?? 1,
           layoutParams: {},
@@ -2056,7 +2059,7 @@ export function createLiveResolver({
             getPreset(layoutParams.composition).id === RISO_FIELD_LOOK_ID
               ? {
                   state: risoBreathStateFor(layer.id),
-                  dtSec: input.slowRender ? 0 : travelFrameMs / 1000,
+                  dtSec: input.slowRender ? 0 : (travelFrameMs * movePace) / 1000,
                   driver: Number.isFinite(input.beatDrive) ? input.beatDrive : 0,
                 }
               : null,
@@ -2135,7 +2138,7 @@ export function createLiveResolver({
             // not a quantized geometry param. Base noiseSpeed stays stable
             // for the cache; the drift adds to the warp phase rate.
             const driftNs = layoutParams.lifeDriftOffset?.ns ?? 0;
-            wp.base += dSec * ((layoutParams.noiseSpeed ?? 0.5) + driftNs);
+            wp.base += dSec * movePace * ((layoutParams.noiseSpeed ?? 0.5) + driftNs);
             // #460 — high-water mark, not a raw assignment: a backward jump
             // (a rejected/rolled-back frame, #421-style) must not walk
             // lastMs down to match. Without this, the clamp above correctly
@@ -2153,7 +2156,7 @@ export function createLiveResolver({
             // A loop capture: the warp leaves from where it stood on the first frame, and comes back there.
             if (round) {
               const from = ((round.anchor.warp ??= {})[layer.id] ??= wp.base);
-              wp.base = from + ((slowMs - round.anchor.ms) / 1000) * ((layoutParams.noiseSpeed ?? 0.5) + driftNs);
+              wp.base = from + ((round.ms - round.anchor.ms) / 1000) * ((layoutParams.noiseSpeed ?? 0.5) + driftNs);
             }
             const noiseFreq = layoutParams.noiseFreq ?? 0.005;
             const displacement = layoutParams.displacement;

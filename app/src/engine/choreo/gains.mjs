@@ -31,10 +31,16 @@ const SIZED = new Set([
   KINEME_KINDS.scatter,
   KINEME_KINDS.orbit,
 ]);
-const sized = (k, gain) => (SIZED.has(k.kind) ? { ...k, amp: k.amp * gain } : k);
+/** The limit on the sum does not reach a gait, so it goes at most this much further, however wild the wind. */
+const GAIT_REACH = 2;
+/** A mark that blinks is there while MOTION holds it still: the slower it goes, the more of the time it shows. */
+const sized = (k, gain, pace) => {
+  if (SIZED.has(k.kind)) return gain === 1 ? k : { ...k, amp: k.amp * Math.min(gain, GAIT_REACH) };
+  return k.kind === KINEME_KINDS.blink && pace < 1 ? { ...k, amp: k.amp + (1 - k.amp) * (1 - pace) } : k;
+};
 
-/** The frame's gait table as the graphics card gets it. The same table when nothing gives way. */
-export function gaitsAt(table, gain) {
-  if (gain === 1 || !Array.isArray(table)) return table;
-  return table.map((k) => (k.b ? { ...sized(k, gain), b: sized(k.b, gain) } : sized(k, gain)));
+/** The frame's gait table as the graphics card gets it. The same table when nothing gives way. `pace`: MOTION's. */
+export function gaitsAt(table, gain, pace = 1) {
+  if ((gain === 1 && pace === 1) || !Array.isArray(table)) return table;
+  return table.map((k) => (k.b ? { ...sized(k, gain, pace), b: sized(k.b, gain, pace) } : sized(k, gain, pace)));
 }

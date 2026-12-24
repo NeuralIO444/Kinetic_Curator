@@ -17,7 +17,7 @@ const ROLL_SHARE = 0.6;
  */
 export function countFrame({ law = Infinity, kinemeTime, amount = 1, loop = null, whole = false }) {
   if (!(amount > 0)) return null;
-  const beats = Math.max(0, loop ? (loop.p * loop.sec) / MOTION_SEC_PER_BEAT : kinemeTime / MOTION_SEC_PER_BEAT) || 0;
+  const beats = Math.max(0, loop ? loop.pulse : kinemeTime / MOTION_SEC_PER_BEAT) || 0;
   const every = countBeats(amount);
   const n = Math.floor(beats / every + 1e-9);
   const roll = whole || n === 0 ? 1 : drawEase((beats - n * every) / Math.min(ROLL, every * ROLL_SHARE));

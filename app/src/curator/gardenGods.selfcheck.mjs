@@ -1,4 +1,5 @@
 // gardenGods.selfcheck.mjs — the garden game, step 1: the two gods' gestures, whose turn it is, and what a keep does.
+import { swarmsOnly } from '../data/layout-modes.js';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { emit, Events } from '../composition/eventBus.js';
@@ -9,7 +10,17 @@ import { MOON_EDGE, PETALS, PLACE_OUT } from '../engine/choreo/godMoves.mjs';
 import { LIVE_GARDEN_LAW } from '../engine/garden.js';
 import { CUT_EVERY_BARS, CUT_LANDS_AT } from './loisCutLive.js';
 import { lastMover, noteLastMove } from './lastMove.mjs';
-import { GARDEN_EVERY_BARS, GODS, LEADS_FROM, evenOut, godOf, placeOf, reachOf, sideWith } from './gardenGods.mjs';
+import {
+  GARDEN_EVERY_BARS,
+  GODS,
+  LEADS_FROM,
+  evenOut,
+  godOf,
+  moveOf,
+  placeOf,
+  reachOf,
+  sideWith,
+} from './gardenGods.mjs';
 import { GARDEN_HANDS_OFF_BARS, getGardenView, startGardenGods } from './gardenGodsLive.js';
 
 let n = 0;
@@ -77,7 +88,7 @@ ok('A2 the moon: its round is empty ground, nobody crosses it, and the rest of t
   });
 });
 ok('A3 both ease the whole way at any reach, and every mark comes home', () => {
-  for (const { move } of Object.values(GODS))
+  for (const { move } of Object.values(GODS).flatMap((g) => g.moves))
     for (const reach of [0.5, 1, 1.35]) {
       let was = field;
       for (let t = 0.05; t < 28; t += 0.05) {
@@ -136,7 +147,7 @@ function rig(o = {}) {
     getTier: () => st.tier,
     isTaken: () => st.taken,
     getEntries: (p, c, t, tags) => (st.empty ? [] : entriesForRoom(SHELF, p, c, tags, t)),
-    getSeed: () => 7,
+    getSeed: () => 6, // a grove first
     isReplaying: () => st.replaying,
     ...(st.real
       ? {}
@@ -178,6 +189,35 @@ ok('C1 a grove, then a moon across from it, each with a reason from the god’s 
   r.gods.stop();
   assert.equal(getGardenView(), null);
 });
+ok(
+  'C1b DAVIS goes round his three moves, a turn each; LOIS answers a grove from across, and the whole stage from anywhere',
+  () => {
+    const r = rig();
+    r.to(200);
+    const his = r.st.asked.filter((a) => a.by === 'davis').map((a) => a.id);
+    assert.deepEqual([...his].sort(), ['grove', 'grove', 'ring', 'wave']);
+    assert.equal(his[0], his[3]);
+    assert.ok(
+      new Set([0, 1, 2].map((seed) => moveOf('davis', seed, 8).move)).size === 3,
+      'the seed picks where he starts',
+    );
+    r.gods.stop();
+  },
+);
+ok('C1c a stage of nothing but flocks counts as taken; one layer of placed marks beside them does not', () => {
+  const layers = [{ id: 'a', type: 'content' }, { id: 'b', type: 'content' }, { id: 'p', type: 'pattern' }]; // prettier-ignore
+  const at = (mode, other, extra = {}) => ({
+    layers,
+    activeLayerId: 'a',
+    layoutParams: { mode },
+    layerSnapshots: { b: { layoutParams: { mode: other } } },
+    ...extra,
+  });
+  assert.equal(swarmsOnly(at('hype', 'murmuration')), true);
+  assert.equal(swarmsOnly(at('hype', 'grid')), false);
+  assert.equal(swarmsOnly(at('grid', 'swarm')), false);
+  assert.equal(swarmsOnly(at('hype', 'grid', { layers: [layers[0], { ...layers[1], visible: false }] })), true);
+});
 ok('C2 a keep in his moment sides with him; a keep at any other time does not', () => {
   for (const say of [() => emit(Events.KEEP_ADD, { keep: {} }), () => emit(Events.DAVIS_FAVORITE, { action: 'add' })]) {
     const r = rig();
@@ -200,7 +240,7 @@ ok('C2 a keep in his moment sides with him; a keep at any other time does not', 
   r.to(56);
   assert.deepEqual(
     r.st.asked.map((a) => a.id),
-    ['grove', 'grove', 'moon'],
+    ['grove', 'ring', 'moon'],
   );
   assert.ok(r.st.asked[1].strength > r.st.asked[0].strength && r.st.asked[2].strength < r.st.asked[0].strength);
   r.gods.stop();

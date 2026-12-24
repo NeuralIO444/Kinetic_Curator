@@ -77,7 +77,6 @@ export function StimulusPanel() {
   const depth = layoutParams.audioModDepth ?? 0.65;
   const scaleMod = layoutParams.audioScaleMod ?? 0.45;
   const alphaMod = layoutParams.audioAlphaMod ?? 0.25;
-  const life = layoutParams.lifeDrift ?? 0.35;
   // #306: envelope ballistics — deepen the existing reactivity controls.
   const attackMs = layoutParams.audioAttackMs ?? 25;
   const decayMs = layoutParams.audioDecayMs ?? 320;
@@ -168,7 +167,6 @@ export function StimulusPanel() {
               depth={depth}
               scaleMod={scaleMod}
               alphaMod={alphaMod}
-              life={life}
               attackMs={attackMs}
               decayMs={decayMs}
               response={response}

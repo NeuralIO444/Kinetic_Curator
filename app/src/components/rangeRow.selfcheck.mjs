@@ -31,10 +31,9 @@ const files = [];
   }
 })(root);
 
-// The only two files allowed to render a native range input, and why.
+// The only file allowed to render a native range input, and why.
 const ALLOWED = new Set([
   'components/RangeRow.jsx', // the house control (RangeRow and DualRangeRow's two inputs)
-  'components/MotionTile.jsx', // a glyph tile, not a param row: its input carries .single-slider + data-tone
 ]);
 
 const bare = [];
@@ -46,18 +45,13 @@ for (const f of files) {
   }
 }
 
-ok('no bare <input type="range"> outside RangeRow.jsx and MotionTile.jsx', () => {
+ok('no bare <input type="range"> outside RangeRow.jsx', () => {
   assert.deepEqual(bare, [], `use <RangeRow layout="bare"> instead of a native range in: ${bare.join(', ')}`);
 });
 
-ok('the allowed exceptions still exist and still use the house slider', () => {
+ok('the allowed exception still exists and still uses the house slider', () => {
   const rr = readFileSync(join(root, 'components/RangeRow.jsx'), 'utf8');
   assert.ok(/className=\{`single-slider/.test(rr), 'RangeRow renders .single-slider');
-  const mt = readFileSync(join(root, 'components/MotionTile.jsx'), 'utf8');
-  assert.ok(
-    /single-slider motion-slider/.test(mt) && /data-tone="ink"/.test(mt),
-    'MotionTile must carry .single-slider and data-tone="ink": no private thumb',
-  );
 });
 
 ok('tones and layouts are the documented ones, with the design-system colors', () => {

@@ -380,7 +380,7 @@ ok('the live law has it, the dials rest at 1 and have no default, and the loop a
   assert.ok(loop.includes('whole: chosen && !clockRec.loop && takeFrame() === null'), 'a RENDER MOVIE loop breathes');
   assert.ok(loop.includes('{ growSince }') && src('./playback.mjs').includes('out.growSince = rec.growSince;'));
   assert.ok(
-    src('./playback.mjs').includes('out.markClock = rec.frameClock?.kinemeTime;'),
+    src('./playback.mjs').includes('out.markClock = markClockOf(rec.frameClock, rec.choreo);'),
     'a take plays on its own bar',
   );
   assert.equal(loop.split('kinemeTime: markClock,').length, 3, 'GROW and COUNT both read it');

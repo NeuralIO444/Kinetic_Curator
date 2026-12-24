@@ -125,6 +125,8 @@
       "layoutParams.hueRotate",
       "layoutParams.interlock",
       "layoutParams.jitter",
+      "layoutParams.kinemeBreath",
+      "layoutParams.kinemeDrift",
       "layoutParams.kinemePattern",
       "layoutParams.leaveFade",
       "layoutParams.lifeDrift",
@@ -223,6 +225,7 @@
       "stageBlackout",
       "stageMapping",
       "stageMode",
+      "stageMotion",
       "stageTestPattern",
       "startupMode",
       "syphonName",
@@ -366,6 +369,10 @@
       "build.repel",
       "build.dish-tempo",
       "build.motion",
+      "build.motion-dial",
+      "build.drift",
+      "build.breath-in-wind",
+      "build.life",
       "build.behave",
       "build.season",
       "build.particles",
@@ -473,7 +480,6 @@
       "stimuli.depth",
       "stimuli.reactivity-scale",
       "stimuli.reactivity-alpha",
-      "stimuli.life",
       "stimuli.attack",
       "stimuli.decay",
       "stimuli.response",
@@ -567,7 +573,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 122
+        "controls": 126
       },
       {
         "id": "play",
@@ -585,7 +591,7 @@
         "id": "stimuli",
         "label": "P06 STIMULI",
         "where": "audio input and the modulation matrix",
-        "controls": 28
+        "controls": 27
       },
       {
         "id": "directors",
@@ -2568,6 +2574,58 @@
         "source": "panels/layout/MotionShelf.jsx"
       },
       {
+        "id": "build.motion-dial",
+        "panel": "build",
+        "label": "MOTION",
+        "kind": "slider",
+        "does": "How much the stage moves by itself, the whole scene at once: 0 still (the beat, the persona moves and the hand stay), a third the breeze as made, 1 wild (further, never faster).",
+        "stress": "walk",
+        "channelKind": "store",
+        "reads": [
+          "stageMotion"
+        ],
+        "source": "panels/layout/MotionDial.jsx"
+      },
+      {
+        "id": "build.drift",
+        "panel": "build",
+        "label": "DRIFT",
+        "kind": "slider",
+        "does": "How far the breeze carries this layer’s marks.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.kinemeDrift"
+        ],
+        "source": "panels/layout/MotionDial.jsx"
+      },
+      {
+        "id": "build.breath-in-wind",
+        "panel": "build",
+        "label": "BREATH",
+        "kind": "slider",
+        "does": "How much this layer’s marks swell and settle in the breeze.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.kinemeBreath"
+        ],
+        "source": "panels/layout/MotionDial.jsx"
+      },
+      {
+        "id": "build.life",
+        "panel": "build",
+        "label": "LIFE",
+        "kind": "slider",
+        "does": "How far this layer’s marks sway and turn in the breeze.",
+        "stress": "walk",
+        "channelKind": "bus",
+        "reads": [
+          "layoutParams.lifeDrift"
+        ],
+        "source": "panels/layout/MotionDial.jsx"
+      },
+      {
         "id": "build.behave",
         "panel": "build",
         "label": "Behave",
@@ -4146,19 +4204,6 @@
         "channelKind": "bus",
         "reads": [
           "layoutParams.audioAlphaMod"
-        ],
-        "source": "panels/stimulus/ReactivityControls.jsx"
-      },
-      {
-        "id": "stimuli.life",
-        "panel": "stimuli",
-        "label": "Reactivity LIFE",
-        "kind": "slider",
-        "does": "How much the marks drift with a life of their own.",
-        "stress": "walk",
-        "channelKind": "bus",
-        "reads": [
-          "layoutParams.lifeDrift"
         ],
         "source": "panels/stimulus/ReactivityControls.jsx"
       },
@@ -6641,6 +6686,58 @@
       }
     },
     {
+      "id": "build.motion-dial",
+      "source": "panels/layout/MotionDial.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "stageMotion": {
+            "description": "the live value at stageMotion"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.drift",
+      "source": "panels/layout/MotionDial.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.kinemeDrift": {
+            "description": "the live value at layoutParams.kinemeDrift"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.breath-in-wind",
+      "source": "panels/layout/MotionDial.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.kinemeBreath": {
+            "description": "the live value at layoutParams.kinemeBreath"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.life",
+      "source": "panels/layout/MotionDial.jsx",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "layoutParams.lifeDrift": {
+            "description": "the live value at layoutParams.lifeDrift"
+          }
+        }
+      }
+    },
+    {
       "id": "build.behave",
       "source": "panels/layout/ChipRows.jsx",
       "output": {
@@ -7934,19 +8031,6 @@
       }
     },
     {
-      "id": "stimuli.life",
-      "source": "panels/stimulus/ReactivityControls.jsx",
-      "output": {
-        "type": "object",
-        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
-        "properties": {
-          "layoutParams.lifeDrift": {
-            "description": "the live value at layoutParams.lifeDrift"
-          }
-        }
-      }
-    },
-    {
       "id": "stimuli.attack",
       "source": "panels/stimulus/ReactivityControls.jsx",
       "output": {
@@ -8846,6 +8930,12 @@
           "layoutParams.jitter": {
             "description": "the live value at layoutParams.jitter"
           },
+          "layoutParams.kinemeBreath": {
+            "description": "the live value at layoutParams.kinemeBreath"
+          },
+          "layoutParams.kinemeDrift": {
+            "description": "the live value at layoutParams.kinemeDrift"
+          },
           "layoutParams.kinemePattern": {
             "description": "the live value at layoutParams.kinemePattern"
           },
@@ -9139,6 +9229,9 @@
           },
           "stageMode": {
             "description": "the live value at stageMode"
+          },
+          "stageMotion": {
+            "description": "the live value at stageMotion"
           },
           "stageTestPattern": {
             "description": "the live value at stageTestPattern"
@@ -18837,6 +18930,281 @@
       "note": "A motion load rewrites several layout params at once (the motion’s genes); there is no single read key, so the bridge verifies by the stage read."
     },
     {
+      "id": "build.motion-dial",
+      "panel": "build",
+      "kind": "slider",
+      "description": "How much the stage moves by itself, the whole scene at once: 0 still (the beat, the persona moves and the hand stay), a third the breeze as made, 1 wild (further, never faster).",
+      "source": "panels/layout/MotionDial.jsx",
+      "channel": {
+        "kind": "store",
+        "action": "setStageMotion",
+        "args": [
+          "$value"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.drift",
+      "panel": "build",
+      "kind": "slider",
+      "description": "How far the breeze carries this layer’s marks.",
+      "source": "panels/layout/MotionDial.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "kinemeDrift",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.breath-in-wind",
+      "panel": "build",
+      "kind": "slider",
+      "description": "How much this layer’s marks swell and settle in the breeze.",
+      "source": "panels/layout/MotionDial.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "kinemeBreath",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
+      "id": "build.life",
+      "panel": "build",
+      "kind": "slider",
+      "description": "How far this layer’s marks sway and turn in the breeze.",
+      "source": "panels/layout/MotionDial.jsx",
+      "channel": {
+        "kind": "bus",
+        "event": "LAYOUT_PARAM",
+        "payload": {
+          "key": "lifeDrift",
+          "value": "$value"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk"
+    },
+    {
       "id": "build.behave",
       "panel": "build",
       "kind": "segmented",
@@ -26535,75 +26903,6 @@
             "type": "number",
             "minimum": 0,
             "maximum": 2,
-            "description": "the actuation value, in the units the control's channel emits"
-          }
-        },
-        "required": []
-      },
-      "output": {
-        "type": "object",
-        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
-        "properties": {
-          "ok": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "before": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "description": "the control's registered reads before the actuation (null when it registers no reads)"
-          },
-          "after": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "description": "the control's registered reads after the actuation"
-          },
-          "error": {
-            "type": "string",
-            "description": "present when ok is false: why the channel could not be performed"
-          },
-          "noop": {
-            "type": "boolean",
-            "description": "present on a toggle actuated with the state it already holds: a no-op success"
-          }
-        },
-        "required": [
-          "ok",
-          "id"
-        ]
-      },
-      "failureModes": [
-        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
-      ],
-      "stress": "walk"
-    },
-    {
-      "id": "stimuli.life",
-      "panel": "stimuli",
-      "kind": "slider",
-      "description": "How much the marks drift with a life of their own.",
-      "source": "panels/stimulus/ReactivityControls.jsx",
-      "channel": {
-        "kind": "bus",
-        "event": "LAYOUT_PARAM",
-        "payload": {
-          "key": "lifeDrift",
-          "value": "$value"
-        }
-      },
-      "input": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1,
             "description": "the actuation value, in the units the control's channel emits"
           }
         },

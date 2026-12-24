@@ -60,6 +60,7 @@ export function subscribeCut(fn) {
  * @param getSeed     () => number
  * @param getBpm      () => number
  * @param isReplaying () => boolean
+ * @param mayMove     () => boolean        CHOREO's word on a big move: the personas share one every 16 bars
  * @param every       (fn, ms) => cancel   the ease's timer; absent = it lands whole
  * @returns { stop() }
  */
@@ -77,6 +78,7 @@ export function startLoisCut({
   setHush = null,
   getLead = () => null,
   isLeading = () => true,
+  mayMove = () => true,
 }) {
   /** What he can do, each on its own phrase. `ready` = the words of the move, or null when it is not his to make. */
   const MOVES = [
@@ -188,6 +190,7 @@ export function startLoisCut({
       return;
     }
     if (!why) return; // no entry, no move
+    if (move.big && !mayMove()) return; // another persona had this stretch
     cut = { until: bar + CUT_PHRASE_BARS, move };
     easeTo(move, move.amount[gate.intensity()] ?? move.amount.mid);
     publish({ bar, words, why: { cite: why.cite, title: why.title }, undoable: true });

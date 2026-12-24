@@ -79,30 +79,13 @@ test('BUILD sliders are yellow, STIMULI cyan, PLAY ink; all with a 44px hit area
   await fxEditor.locator('.te-block-readout').first().click();
   await expect(page.locator('.te-dock.open input[type=range]')).toHaveCount(1);
   const build = await thumbs(page, '.panel-layout');
-  expectHouse(
-    build.filter((x) => !/motion-slider/.test(x.cls)),
-    BUILD,
-    'BUILD (the whole panel: layout, appearance, layers)',
-  );
-  // #1608: BUILD's motion tiles (flap/breath/wind) are mode rows too, so no
-  // motion-slider remains in this panel — the BUILD motion branch is gone.
-  // The surviving slider-based MotionTile lives in STIMULI, checked below.
+  expectHouse(build, BUILD, 'BUILD (the whole panel: layout, appearance, layers)');
 
   // STIMULI: the route-depth sliders, and GAIN once SETUP is open
   await page.getByRole('tab', { name: /stimuli/i }).click();
   await page.getByRole('button', { name: /setup/i }).click();
   const stimuli = await thumbs(page, '.panel-stimulus');
-  // The LIFE motion tile lives here too; motion tiles are ink everywhere (the spec's table).
-  expectHouse(
-    stimuli.filter((x) => !/motion-slider/.test(x.cls)),
-    STIM,
-    'STIMULI',
-  );
-  expectHouse(
-    stimuli.filter((x) => /motion-slider/.test(x.cls)),
-    INK,
-    'STIMULI motion tile',
-  );
+  expectHouse(stimuli, STIM, 'STIMULI');
 
   // PLAY: the evolve interval, morph duration, phrase length, queue hold (the DAVIS controls)
   await page.getByRole('tab', { name: /play/i }).click();

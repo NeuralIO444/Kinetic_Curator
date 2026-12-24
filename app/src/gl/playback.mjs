@@ -14,7 +14,7 @@ import { replayInputs } from '../engine/kernel/replay/inputLog.js';
 import { checkPerformance } from './performanceFile.mjs';
 import { checkDrawLawStamp } from '../engine/drawBands.mjs'; // WEAVE DO1 (#2895): a take plays in its own draw order
 import { checkMotionLawStamp } from '../engine/motionLaw.mjs'; // teamLab TL1.2 (#2733): a take plays under its own law
-import { checkClockLawStamp, choreoBeatsOf } from '../engine/clockLaw.mjs';
+import { checkClockLawStamp, choreoBeatsOf, markClockOf } from '../engine/clockLaw.mjs';
 import { checkGardenStamp } from '../engine/garden.js'; // GARDEN GD1 (#2837): a take plays under its own garden law // Beat clock BC2c (#2814): a take plays on its own clocks
 import { checkColorModeStamp } from '../engine/colorMode.mjs'; // teamLab TL5.2 (#2747): a take plays in its own colour mode
 import { sanitizeWorld } from '../data/world.js'; // #2104: a take's recorded world, stood back up in step 4
@@ -315,7 +315,7 @@ export function overlayScene(state) {
   out.crookedLate = rec.crookedLate;
   out.calm = rec.calm ?? 0;
   out.growSince = rec.growSince; // GROW (gl/growLaw.mjs): beats since the big moment that is still redrawing the marks
-  out.markClock = rec.frameClock?.kinemeTime; // GROW, WAVE and COUNT read the bar the take was on, not the room's
+  out.markClock = markClockOf(rec.frameClock, rec.choreo); // GROW, WAVE and COUNT read the bar the take was on, not the room's
   out.coast = rec.coast ?? 1; // gl/stageBreath.mjs: the take slows where it slowed, whatever the room hears now
   out.gardenLaw = active.garden; // #3060: whether LIFE sways the whole picture or is the breeze's dial
   out.choreo = rec.choreo; // and what CHOREO was asked for on this frame, at the take's own beat

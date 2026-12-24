@@ -32,7 +32,7 @@ const read = () => ({ levels: choreoLevels(), moves: choreoMoves() });
 const say = (fn) => {
   try {
     const refused = fn() === false;
-    return refused ? { ok: false, error: 'too many moves at once', ...read() } : { ok: true, ...read() };
+    return refused ? { ok: false, error: 'not now: too many moves at once, or a persona asked inside the 16 bars after a big one', ...read() } : { ok: true, ...read() };
   } catch (e) {
     return { ok: false, error: String(e?.message ?? e), ...read() };
   }
