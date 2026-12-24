@@ -9,7 +9,17 @@ import { MOON_EDGE, PETALS, PLACE_OUT } from '../engine/choreo/godMoves.mjs';
 import { LIVE_GARDEN_LAW } from '../engine/garden.js';
 import { CUT_EVERY_BARS, CUT_LANDS_AT } from './loisCutLive.js';
 import { lastMover, noteLastMove } from './lastMove.mjs';
-import { GARDEN_EVERY_BARS, GODS, LEADS_FROM, evenOut, godOf, placeOf, reachOf, sideWith } from './gardenGods.mjs';
+import {
+  BORDER_EVERY_BARS,
+  GARDEN_EVERY_BARS,
+  GODS,
+  LEADS_FROM,
+  evenOut,
+  godOf,
+  placeOf,
+  reachOf,
+  sideWith,
+} from './gardenGods.mjs';
 import { GARDEN_HANDS_OFF_BARS, getGardenView, startGardenGods } from './gardenGodsLive.js';
 
 let n = 0;
@@ -26,9 +36,10 @@ const shelf = (persona) => {
       .map((f) => ({ persona, file: f.slice(0, -3), text: readFileSync(new URL(f, dir), 'utf8') })),
   ).chunks;
 };
-const SHELF = [...shelf('davis'), ...shelf('lois')];
+const SHELF = ['davis', 'lois', 'escher'].flatMap(shelf);
+// the second time round, when INTERLOCK stays out
 const landings = (balance) =>
-  Array.from({ length: GARDEN_EVERY_BARS }, (_, b) => [b, godOf(b, balance)]).filter(([, g]) => g);
+  Array.from({ length: GARDEN_EVERY_BARS }, (_, b) => [b, godOf(b + GARDEN_EVERY_BARS, balance)]).filter(([, g]) => g);
 
 // ── the gestures ─────────────────────────────────────────────────────────────────────────────────────────────
 const W = 1600;
@@ -93,6 +104,17 @@ ok('A3 both ease the whole way at any reach, and every mark comes home', () => {
 });
 
 // ── the balance ──────────────────────────────────────────────────────────────────────────────────────────────
+ok(
+  'B0 INTERLOCK goes between them, every second time round, never while one leads; a keep for him evens it out',
+  () => {
+    const border = (b) =>
+      Array.from({ length: 2 * BORDER_EVERY_BARS }, (_, at) => at).filter((at) => godOf(at, b) === 'escher');
+    assert.deepEqual(border(0), [40, 40 + BORDER_EVERY_BARS]);
+    assert.deepEqual([...border(LEADS_FROM), ...border(-1)], []);
+    assert.equal(sideWith(0.4, 'escher'), 0.2);
+    assert.equal(sideWith(-0.4, 'escher'), -0.2);
+  },
+);
 ok('B1 even: one move each in 64 bars; a god who leads takes one more; always 16 bars from the next big one', () => {
   assert.deepEqual(landings(0), [
     [8, 'davis'],
@@ -170,10 +192,11 @@ ok('C1 a grove, then a moon across from it, each with a reason from the god’s 
     r.st.asked.map((a) => [a.bar, a.id]),
     [
       [8, 'grove'],
+      [40, 'interlock'],
       [56, 'moon'],
     ],
   );
-  assert.equal((r.st.asked[0].dir + 180) % 360, r.st.asked[1].dir);
+  assert.equal((r.st.asked[0].dir + 180) % 360, r.st.asked[2].dir);
   assert.ok(getGardenView().why.cite.startsWith('archive/lois/'));
   r.gods.stop();
   assert.equal(getGardenView(), null);

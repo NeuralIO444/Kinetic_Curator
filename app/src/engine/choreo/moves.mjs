@@ -44,14 +44,21 @@ export const movePathFor = (p, weight) =>
   movePath((p - MOVE_WEIGHT_LAG * weight) / (1 - MOVE_WEIGHT_LAG * weight));
 
 const moves = new Map();
-/** @param m { id, says, pose({ x, y (from the stage centre, px), unitPx, ux, uy (the asked direction) }) → a sparse pose at full reach } */
+/**
+ * @param m { id, says, local?, pose(at) → a sparse pose at full reach }. `at`:
+ *   x, y       the mark from the stage centre, px       unitPx   the short side
+ *   ux, uy     the asked direction                      beat     beats since the move began
+ *   px, py     the mark from the asked spot (the stage centre when none was asked), in short sides
+ *   rotation   the mark's own, degrees                  gap      how far apart marks stand on average, in short sides
+ * `local`: a gesture of one mark or two, so the beat and the breeze of the rest of the stage do not step back for it.
+ */
 export function registerMove(m) {
-  const { id, says, pose } = m || {};
+  const { id, says, pose, local = false } = m || {};
   if (typeof id !== 'string' || !id) throw new TypeError('[choreo] a move needs an id');
   if (moves.has(id)) throw new Error(`[choreo] the move "${id}" is already registered`);
   if (typeof says !== 'string' || !says) throw new TypeError(`[choreo] the move "${id}": say what it does`);
   if (typeof pose !== 'function') throw new TypeError(`[choreo] the move "${id}": pose must be a function`);
-  const record = Object.freeze({ id, says, pose });
+  const record = Object.freeze({ id, says, pose, local });
   moves.set(id, record);
   return record;
 }
@@ -87,13 +94,13 @@ export const movesPresence = (list, t) =>
   Math.min(
     1,
     movesNow(list, t).reduce(
-      (most, m) => Math.max(most, movePath((t - m.at) / m.beats) * m.strength * letGoOf(m, t)),
+      (most, m) => moves.get(m.id)?.local ? most : Math.max(most, movePath((t - m.at) / m.beats) * m.strength * letGoOf(m, t)),
       0,
     ),
   );
 
 /** One mark's share of every move under way at beat t. */
-export function movesPose(t, list, { x = 0, y = 0, unitPx = 1, weight = 0 } = {}) {
+export function movesPose(t, list, { x = 0, y = 0, unitPx = 1, weight = 0, rotation = 0, gap = 0.1 } = {}) {
   let sum = POSE_IDENTITY;
   if (!(t > 0) || !Array.isArray(list)) return sum;
   for (const m of list) {
@@ -102,7 +109,12 @@ export function movesPose(t, list, { x = 0, y = 0, unitPx = 1, weight = 0 } = {}
     const e = movePathFor((t - m.at) / m.beats, weight) * m.strength * letGoOf(m, t);
     if (e === 0) continue;
     const a = ((m.dir || 0) * Math.PI) / 180;
-    const full = { ...POSE_IDENTITY, ...move.pose({ x, y, unitPx, ux: Math.cos(a), uy: Math.sin(a) }) };
+    const at = {
+      ...{ x, y, unitPx, rotation, gap, ux: Math.cos(a), uy: Math.sin(a), beat: t - m.at },
+      px: x / unitPx - (m.spot?.x ?? 0),
+      py: y / unitPx - (m.spot?.y ?? 0),
+    };
+    const full = { ...POSE_IDENTITY, ...move.pose(at) };
     sum = addPose(sum, e > 0 ? sharePose(full, e) : backPose(full, -e));
   }
   return sum;
@@ -143,10 +155,13 @@ export const movesMover = registerMover({
     if (!list.length) return null;
     const unitPx = Math.min(o.W, o.H);
     const mean = meanSize(items);
+    const gap = Math.sqrt((o.W * o.H) / Math.max(1, items.length)) / unitPx;
     const at = (it) => ({
       x: it.x - o.W / 2,
       y: it.y - o.H / 2,
       unitPx,
+      gap,
+      rotation: Number.isFinite(it.rotation) ? it.rotation : 0,
       weight: weightOf(Number.isFinite(it.scale) ? Math.abs(it.scale) / mean : 1),
     });
     return {

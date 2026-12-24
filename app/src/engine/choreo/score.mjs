@@ -6,7 +6,7 @@
 //
 // An ask touches no mark. The live loop turns the asks into one recorded input per frame, so a take replays them:
 //
-//   input.choreo = { levels?: { breeze: 1.4 }, moves?: [{ id, at, beats, strength, dir, off? }], loud? }
+//   input.choreo = { levels?: { breeze: 1.4 }, moves?: [{ id, at, beats, strength, dir, spot?, off? }], loud? }
 //
 // at and off are motion beats. `loud` is how loud the music has been lately, 0..1: the breeze reads it (gl/stageBreath.mjs windStep).
 //
@@ -24,6 +24,8 @@ export const MOVE_BEATS = Object.freeze([1, 64]);
 export const MOVE_STRENGTH_MAX = 1.5;
 /** Moves at once: a fifth ask waits for nobody and is refused, so a runaway caller cannot pile them up. */
 export const MOVES_MAX = 4;
+/** Gestures of one mark (`local` moves) are counted apart, so a mark that flickers never keeps a persona's move out. */
+export const LOCAL_MOVES_MAX = 8;
 /** What a level may turn: the master, then each layer. The hand is the artist's own and has no level. */
 export const LEVEL_LAYERS = Object.freeze(['all', ...CHOREO_LAYERS.filter((l) => l !== 'hand')]);
 
@@ -44,6 +46,7 @@ export function createChoreoScore() {
   let playing = [];
   let last = null;
   let letGo = false; // a reset waits for the next frame
+  const dropped = new Set(); // moves called off, until the next frame
   let held = null; // { loop, input }: what the last loop capture holds from its first frame to its last
 
   const levelAt = (r, t) => r.from + (r.to - r.from) * smooth((t - r.at) / LEVEL_EASE_BEATS);
@@ -63,19 +66,31 @@ export function createChoreoScore() {
       chosen.set(layer, clamp(amount, 0, LEVEL_MAX));
       return chosen.get(layer);
     },
-    /** @returns true when the move will play */
-    askMove(id, { beats = 8, strength = 1, dir = 0 } = {}) {
+    /**
+     * `spot`: where on the stage, { x, y } from its middle in short sides, for a move that has a place.
+     * @returns true when the move will play
+     */
+    askMove(id, { beats = 8, strength = 1, dir = 0, spot = null } = {}) {
       if (!getMove(id)) throw new RangeError(`[choreo] no move called "${String(id)}"`);
       if (![beats, strength, dir].every(fin))
         throw new TypeError('[choreo] beats, strength and dir are numbers');
-      if (asked.length + playing.length >= MOVES_MAX) return false;
+      if (spot && !(fin(spot.x) && fin(spot.y))) throw new TypeError('[choreo] a spot is { x, y }, in short sides');
+      const { local } = getMove(id);
+      const beside = [...asked, ...playing].filter((m) => getMove(m.id).local === local).length;
+      if (beside >= (local ? LOCAL_MOVES_MAX : MOVES_MAX)) return false;
       asked.push({
         id,
         beats: clamp(beats, ...MOVE_BEATS),
         strength: clamp(strength, 0, MOVE_STRENGTH_MAX),
         dir: ((dir % 360) + 360) % 360,
+        ...(spot ? { spot: Object.freeze({ x: spot.x, y: spot.y }) } : {}),
       });
       return true;
+    },
+    /** One move called off: it eases out from where it is, and the others play on. */
+    dropMove(id) {
+      asked = asked.filter((m) => m.id !== id);
+      dropped.add(id);
     },
     askCalm(beats = 16) {
       if (!fin(beats)) throw new TypeError('[choreo] calm takes a number of beats');
@@ -119,11 +134,12 @@ export function createChoreoScore() {
       if (calmAsk) calmUntil = beats + calmAsk;
       calmAsk = 0;
       if (calmUntil !== null && beats >= calmUntil) calmUntil = null;
-      if (letGo)
+      if (letGo || dropped.size)
         playing = playing
-          .filter((m) => m.at < beats)
-          .map((m) => (m.off === undefined ? Object.freeze({ ...m, off: beats }) : m));
+          .filter((m) => m.at < beats || !(letGo || dropped.has(m.id)))
+          .map((m) => (m.off === undefined && (letGo || dropped.has(m.id)) ? Object.freeze({ ...m, off: beats }) : m));
       letGo = false;
+      dropped.clear();
       playing = playing.filter((m) => beats < m.at + m.beats && !(beats >= m.off + LET_GO_BEATS));
       for (const m of asked) playing.push(Object.freeze({ id: m.id, at: Math.ceil(beats), ...m }));
       asked = [];
@@ -144,6 +160,7 @@ export function createChoreoScore() {
 const live = createChoreoScore(); // one stage, one score
 export const askLevel = live.askLevel;
 export const askMove = live.askMove;
+export const dropMove = live.dropMove;
 export const askCalm = live.askCalm;
 export const choreoLevels = live.levels;
 export const choreoMoves = live.moves;

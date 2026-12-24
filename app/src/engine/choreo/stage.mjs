@@ -7,10 +7,15 @@ import { applyChoreo, listForces, listMovers } from './index.mjs';
 import './breeze.mjs';
 import './moves.mjs';
 import './godMoves.mjs';
+import './ghostMoves.mjs';
+import { seeMarks } from './seen.mjs';
 
 /** The layer's placed marks, moved. `frame` is applyGarden's options plus `choreo` (choreo/score.mjs). */
-export const moveStage = (items, frame) =>
-  (frame?.gardenLaw | 0) >= BREEZE_GARDEN_LAW ? applyChoreo(items, frame) : applyGarden(items, frame);
+export const moveStage = (items, frame) => {
+  if ((frame?.gardenLaw | 0) < BREEZE_GARDEN_LAW) return applyGarden(items, frame);
+  seeMarks(items, frame);
+  return applyChoreo(items, frame);
+};
 
 /** The movers on the stage, weakest layer first. */
 export const listStageMovers = listMovers;

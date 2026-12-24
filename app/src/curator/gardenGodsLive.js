@@ -1,4 +1,4 @@
-// gardenGodsLive.js — DAVIS and LOIS at work in the garden (the garden game, step 1). The rules are gardenGods.mjs, the
+// gardenGodsLive.js — DAVIS and LOIS at work in the garden, and INTERLOCK between them (the garden game, step 1). The rules are gardenGods.mjs, the
 // gestures engine/choreo/godMoves.mjs.
 //
 // They walk the doorway every persona move walks: on a phrase, sized by the room, silent while the Director rests it, with
@@ -9,7 +9,7 @@
 // A keep is not a hand: it is the artist taking a side.
 import { on, Events } from '../composition/eventBus.js';
 import { askLevel, askMove, choreoLevels, resetChoreo } from '../engine/choreo/score.mjs';
-import { ANSWER_BARS, GODS, evenOut, godOf, placeOf, reachOf, sideWith } from './gardenGods.mjs';
+import { ANSWER_BARS, GODS, evenOut, godOf, leanTo, placeOf, reachOf, sideWith } from './gardenGods.mjs';
 import { lastMover, noteLastMove } from './lastMove.mjs';
 import { createRoomGate } from './stageDoorway.mjs';
 import { pickEntry } from './stageMoves.mjs';
@@ -43,7 +43,7 @@ function letMovesGo() {
  * @param getEntries  (persona, context, { seed, bar }, tags) => entries of his library, best first
  * @param ask         askMove; a test passes its own
  * @param letGo       () => void   call off what is under way
- * @returns { busy(), balance(), stop() }   busy: a god's move stands, so no other big move may start
+ * @returns { busy(), balance(), lean(by), stop() }   busy: a god's move stands, so no other big move may start
  */
 export function startGardenGods({
   getTier,
@@ -85,7 +85,9 @@ export function startGardenGods({
     const god = godOf(bar, balance);
     if (!god || stands() || bar < quietUntil || gate.resting(bar)) return;
     try {
-      if (!TIERS.includes(getTier(god)) || isTaken()) return;
+      // INTERLOCK is known through the two he stands between
+      const known = GODS[god].side ? [god] : ['davis', 'lois'];
+      if (!known.every((p) => TIERS.includes(getTier(p))) || isTaken()) return;
       const seed = Number(getSeed()) >>> 0;
       const context = {
         layers: { content: 1 },
@@ -96,9 +98,9 @@ export function startGardenGods({
       const why = pickEntry(getEntries(god, context, { seed, bar }, GARDEN_TAGS), seed, bar);
       if (!why) return; // no entry, no move
       const { move, beats, words } = GODS[god];
-      const dir = placeOf(god, seed, bar, god === 'lois' ? grewAt : null);
+      const dir = placeOf(god, seed, bar, god === 'lois' ? grewAt : null); // for INTERLOCK: across the border
       if (ask(move, { beats, strength: reachOf(god, balance, gate.intensity()), dir, by: god }) === false) return;
-      grewAt = god === 'davis' ? dir : null;
+      if (GODS[god].side) grewAt = god === 'davis' ? dir : null;
       act = { god, until: bar + Math.ceil(beats / BEATS_PER_BAR), off: false };
       publish({ who: god, bar, words, why: { cite: why.cite, title: why.title }, undoable: true });
     } catch (e) {
@@ -163,6 +165,10 @@ export function startGardenGods({
   return {
     busy: stands,
     balance: () => balance,
+    /** A ghost the artist let in, or sided with, leans the garden a little. */
+    lean(by) {
+      balance = leanTo(balance, by);
+    },
     stop() {
       for (const s of stops) s();
       forget();

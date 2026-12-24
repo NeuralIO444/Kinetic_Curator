@@ -178,6 +178,7 @@
   "parts": {
     "curator/censusReport.mjs": 18,
     "curator/fieldReviewLadder.mjs": 1,
+    "curator/ghosts.mjs": 2,
     "engine/beastBuilder.js": 1,
     "engine/beastRig.js": 1,
     "engine/beastRoam.js": 2,
