@@ -8,7 +8,8 @@ Refs #3060.
 - `engine/choreo/places.mjs`: `ring` and `wave` take the whole stage into another layout and home. The trip bends along a
   gentle arc, big marks go last, and it takes six bars at least. The limit on a mark's motion holds around the place it has.
   A mark's target follows from where it stands and how the others are spread, so nothing jumps when a layout moves.
-- Nobody asks for them yet: they are in the API (`__KC_UI__.choreo.move('ring', { beats: 32 })`). DAVIS gets them with his
-  other moves.
+- DAVIS asks for them (Matt: "Yes, both"): on his turn in the garden he goes round grove, ring and wave, one a turn, from a
+  start the seed picks (`moveOf`, `curator/gardenGods.mjs`). LOIS still answers a grove from across the stage.
+- In the API: `__KC_UI__.choreo.move('ring', { beats: 32 })`.
 
 QA: run that line on GRID with about 60 marks. The marks gather on a ring, stand, and return to the very same places.

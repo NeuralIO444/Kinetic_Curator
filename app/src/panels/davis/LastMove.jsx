@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { emit, Events } from '../../composition/eventBus.js';
 import { lastMover } from '../../curator/lastMove.mjs';
+import { getGardenView, subscribeGarden } from '../../curator/gardenGodsLive.js';
 import { getCutView, subscribeCut } from '../../curator/loisCutLive.js';
 import { getSceneView, subscribeScene } from '../../curator/sceneMovesLive.js';
 import { getSpecialtyView, subscribeSpecialty } from '../../curator/specialtyLive.js';
@@ -12,8 +13,8 @@ import { getTrioView, subscribeTrio } from '../../curator/trioLive.js';
 /** The newest of the personas' last moves: the one the undo takes back. */
 function newest() {
   if (lastMover() === 'lois') return { who: 'cover', ...getCutView() };
-  if (lastMover() === 'scene') {
-    const move = getSceneView();
+  if (lastMover() === 'scene' || lastMover() === 'garden') {
+    const move = lastMover() === 'scene' ? getSceneView() : getGardenView();
     return move && { ...move, who: move.who === 'lois' ? 'cover' : 'overlap' };
   }
   if (lastMover() === 'specialist') {
@@ -31,7 +32,13 @@ export function LastMove() {
       const next = newest();
       setLast((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
     };
-    const stops = [subscribeTrio(look), subscribeCut(look), subscribeScene(look), subscribeSpecialty(look)];
+    const stops = [
+      subscribeTrio(look),
+      subscribeCut(look),
+      subscribeScene(look),
+      subscribeGarden(look),
+      subscribeSpecialty(look),
+    ];
     return () => {
       for (const stop of stops) stop();
     };

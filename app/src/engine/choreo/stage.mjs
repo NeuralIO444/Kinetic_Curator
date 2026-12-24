@@ -7,6 +7,7 @@ import { applyChoreo, listForces, listMovers } from './index.mjs';
 import './breeze.mjs';
 import './moves.mjs';
 import './places.mjs';
+import './godMoves.mjs';
 
 /** The layer's placed marks, moved. `frame` is applyGarden's options plus `choreo` (choreo/score.mjs). */
 export const moveStage = (items, frame) =>
