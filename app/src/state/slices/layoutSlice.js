@@ -27,6 +27,7 @@ import {
   trimUndoStack,
   UNDO_KIND_LAYERS,
   UNDO_KIND_SHELF,
+  settledForUndo,
 } from '../history.js';
 import { sceneRestoreFields, sceneSnapshotFor } from '../sceneApply.js'; // #2322
 import { KEEPS_KEY, STAGE_KEY, SHELF_HISTORY_KEY, DISK_KEY } from './davisSlice.js';
@@ -131,6 +132,9 @@ import { noteBirth, isBirthTapLive, heldBirthIds } from '../../curator/birthReco
 import { creatureTile, skeletonFounder } from '../../engine/creatureAssembler.js'; // #2037: a born child's stage tile, built like the bank's
 import { resolveStageDeal } from '../stageKineticDeal.mjs'; // #2544: the stage deal — creatures + construct recipes join the roll
 import { makeKDealScorers } from '../../curator/tasteHead.js'; // #2551: the loaded taste's earned-in K-deal ordering heads, if any
+
+/** The dials a press leaves behind as the player's own: a persona's borrowed ones read as they were before it. */
+const artistsOwn = (state, from) => (from === state.layoutParams ? settledForUndo(state).layoutParams : from);
 
 /**
  * #1365 Q2 — an artist's edit builds on the live overrides minus refine's carried `weights`: the weights describe the
@@ -1544,7 +1548,7 @@ export const createLayoutSlice = (set) => ({
       if (!stub) return {};
       if (state.lockedParams.mode) return {};
       const from = standingLayout(state.layoutParams, state.voiceMix); // #3022
-      const landed = landLayout(from, stub.id, state.layoutOwn, state.lockedParams);
+      const landed = landLayout(from, stub.id, state.layoutOwn, state.lockedParams, artistsOwn(state, from));
       const merged = withLayoutLaw({ ...landed.params, mode: stub.id });
       // Pressing the standing mode does nothing, unless the scene was made under an older layout law (#2924).
       if (merged.mode === from.mode && merged.layoutLaw === from.layoutLaw) return {};
@@ -1563,7 +1567,7 @@ export const createLayoutSlice = (set) => ({
       if (!known || (state.lockedParams.mode && id !== state.layoutParams.mode)) return {};
       const seed = freshSeed(state.seed);
       const from = standingLayout(state.layoutParams, state.voiceMix); // #3022
-      const landed = landLayout(from, id, state.layoutOwn, state.lockedParams);
+      const landed = landLayout(from, id, state.layoutOwn, state.lockedParams, artistsOwn(state, from));
       const rolled = withLayoutLaw(rollTile(id, landed.params, state.lockedParams, mkRng(seed)), state.lockedParams);
       return {
         ...pushToUndo(state, true),

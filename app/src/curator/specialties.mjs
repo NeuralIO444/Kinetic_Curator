@@ -8,7 +8,7 @@
 //           whether marks follow it (gravityWells) or part round it (obstacle), and how far that reaches (obstacleRadius).
 // `effects` dials it raises (or lowers: an aim of 0) for a phrase, one at a time. `aim` is where it would like the dial.
 //
-// Left out on purpose: anything that moves marks by itself (CHOREO's), DAVIS's and LOIS's dials, INTERLOCK (#3023), and the
+// Left out on purpose: anything that moves marks by itself (CHOREO's), DAVIS's and LOIS's dials, and the
 // seats that hold no brush: QUEEN, GOVERNOR, TASTE and TE.
 //
 // Pure: no clock, no store, no random. The same seed and bar give the same move.
@@ -40,6 +40,10 @@ export const SPECIALTY_CONTROLS = Object.freeze({
     label: 'wetness',
     tags: Object.freeze(['material']),
   }),
+  // INTERLOCK's (escherFit.mjs): he is a director, so he works without being picked
+  interlock: Object.freeze({ area: 'fit', step: 0.01, tags: Object.freeze(['layout', 'marks']) }),
+  arrange: Object.freeze({ area: 'fit', step: 0.01, tags: Object.freeze(['marks', 'fresh']) }),
+  totemLiteral: Object.freeze({ area: 'fit', step: 0.01, tags: Object.freeze(['layout', 'fresh']) }),
   // not an effect: how long the trail lasts, so an effect that builds up frame by frame has the time to show
   accumulationFade: Object.freeze({ area: 'shader', step: 0.1, tags: Object.freeze(['material']) }),
 });

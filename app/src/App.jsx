@@ -131,6 +131,8 @@ import { wireEventBus } from './composition/wireEventBus.js';
 import { subscribeDispatch } from './composition/dispatchPipe.js';
 import { leadOf, stillLeads } from './gl/soundHush.mjs';
 import { startSceneMoves } from './curator/sceneMovesLive.js';
+import { canFit } from './engine/interlock.mjs';
+import { canArrange } from './engine/arrange.mjs';
 import { startSpecialty } from './curator/specialtyLive.js'; // the persona he picked, in its own area
 import { pickedPersonas } from './curator/pickedPersonas.js';
 import { isLiveSwarmMode, swarmsOnly } from './data/layout-modes.js';
@@ -564,6 +566,8 @@ function AppInner() {
           locked: st.lockedParams,
           layerId: st.activeLayerId,
           swarm: isLiveSwarmMode(lp.mode),
+          fits: { interlock: canFit(lp.mode), arrange: canArrange(lp.mode), totemLiteral: lp.mode === 'totem' }, // INTERLOCK's (#3023)
+          totem: lp.mode === 'totem',
           // LEAVE holds its stamps, so an effect there would never leave
           shaders: !st.perfTier1 && lp.trail !== 'leave' && !scanoKnobsFromLayout(lp).armed,
         };

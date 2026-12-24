@@ -11,6 +11,15 @@ export function noteLastMove(persona, bar) {
   if (!Number.isInteger(bar)) last[persona] = null;
   else if (last[persona]?.bar !== bar) last[persona] = { bar, seq: ++seq };
 }
+/** The bar one persona's last move landed on, or null. */
+export const lastMoveBar = (persona) => last[persona]?.bar ?? null;
+/** The newest move by anyone but these: { who, seq }, or null. `seq` is new with every move. */
+export function lastMoveBut(...these) {
+  let who = null;
+  for (const k of Object.keys(last))
+    if (!these.includes(k) && last[k] && (!who || last[k].seq > last[who].seq)) who = k;
+  return who && { who, seq: last[who].seq };
+}
 /**
  * 'davis' (his dials and sound) | 'lois' (his cut and hush) | 'scene' (either one's palette or Look) | 'garden' (a god's move) |
  * 'specialist' (specialtyLive.js) | null
