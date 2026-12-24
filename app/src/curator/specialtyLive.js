@@ -7,6 +7,8 @@
 //   SHADERS   once in 16 bars one effect moves for one phrase and goes home. With ACCUM off it is brought in alone: the
 //             effect rises from nothing, and at the end it falls to nothing before ACCUM goes off again.
 //
+//   FIT       INTERLOCK, the third director, needs no picking: he answers the others with one small step (escherFit.mjs).
+//
 // EVERY DIAL IS BORROWED. The artist's own value is kept beside the one written, and it goes back when the phrase is over,
 // when the persona is let go, on undo, and on a layer switch. An undo entry holds the artist's value.
 //
@@ -15,7 +17,9 @@
 import { on, Events } from '../composition/eventBus.js';
 import { addUndoSettle } from '../state/history.js';
 import { GLIDE_BEATS, GLIDE_STEP_MS, createRoomGate, easeInOut } from './stageDoorway.mjs';
-import { lastMover, noteLastMove } from './lastMove.mjs';
+import { ANSWER_BARS, FIT_BEATS, FIT_DIALS, FIT_REST_BARS, PHRASE, answersOn, mayStep, nextFit } from './escherFit.mjs';
+import { getGardenView } from './gardenGodsLive.js';
+import { lastMoveBar, lastMoveBut, lastMover, noteLastMove } from './lastMove.mjs';
 import {
   BRING_IN_HOLD,
   SPECIALTY_CONTROLS,
@@ -35,6 +39,8 @@ export const EFFECT_HOLD_BARS = 3;
 const HOME_BEATS = 3;
 export const SPECIALTY_HANDS_OFF_BARS = 32;
 
+const AREAS = Object.freeze(['touch', 'shader', 'fit']);
+const FITTER = 'escher';
 const ACCUM = 'accumulation';
 const HOLD = 'accumulationFade';
 const EFFECT_KEYS = Object.freeze(
@@ -56,7 +62,7 @@ export function subscribeSpecialty(fn) {
 /**
  * @param getWho      () => string[]   the personas the artist has picked, the one with the stage first
  * @param getStage    () => { params, locked, layerId, swarm, shaders } | null   null = a crossfade owns the dials. `swarm`: this
- *                    layer's marks answer the finger. `shaders`: ACCUM can show (not shed, no scan or stamp trail on it)
+ *                    layer's marks answer the finger. `fits`: which of INTERLOCK's dials this layout takes. `totem`: it is TOTEM. `shaders`: ACCUM can show (not shed, no scan or stamp trail on it)
  * @param setParam    (key, value) => void   a programmatic layout write, no undo entry
  * @param mendLayer   (layerId, fix) => void   `fix(params)` gives a layer the artist has left its own values back
  * @param getWhy      (persona, tags) => { cite, title } | null   an entry of its library, when it has one for this
@@ -83,6 +89,7 @@ export function startSpecialty({
   const quiet = new Map(); // key -> the bar until which it is the artist's
   const glides = new Map(); // area -> cancel
   const homing = new Set(); // the areas whose glide is on its way home
+  const fit = { seq: 0, heard: -Infinity, stepped: -Infinity, turn: 0 }; // whose move he heard last, and his own place
   let effect = null; // { until, who, brought } while a shader move stands
 
   const publish = (next) => {
@@ -212,7 +219,7 @@ export function startSpecialty({
   const mend = (stage) => {
     const away = [...loans].filter(([, loan]) => loan.layerId !== stage.layerId);
     if (!away.length) return;
-    for (const area of ['touch', 'shader']) stopGlide(area);
+    for (const area of AREAS) stopGlide(area);
     effect = null;
     mendLayer(away[0][1].layerId, (params) => withHomes(params, away));
     for (const [key] of away) loans.delete(key);
@@ -281,6 +288,42 @@ export function startSpecialty({
     say(id, 'shader', effectWords({ ...move, up }), SPECIALTY_CONTROLS[move.key].tags);
   };
 
+  /** INTERLOCK's answer: one small step in the middle of the phrase after somebody else's move. */
+  const answer = (stage) => {
+    if (!answersOn(bar) || gate.resting(bar)) return;
+    const move = lastMoveBut('specialist', 'ghost'); // the ghosts of the garden are let in by the artist
+    const own = move?.who === 'garden' && getGardenView()?.who === FITTER; // a god's move he made himself
+    if (move && move.seq !== fit.seq && !own) {
+      fit.seq = move.seq;
+      fit.heard = move.who === 'lois' ? bar - ANSWER_BARS : bar; // to her cut he has no answer
+    }
+    if (bar - fit.heard >= FIT_REST_BARS && borrowed('fit').length) goHome('fit');
+    const since = bar - (lastMoveBar('lois') ?? Infinity);
+    if (since >= 0 && since < PHRASE) return; // he lays out while her cut stands, whoever moves inside it
+    if (glides.has('fit')) return;
+    if (!mayStep({ heard: bar - fit.heard, stepped: bar - fit.stepped, totem: stage.totem === true })) return;
+    const free = freeOn(stage);
+    const step = nextFit({
+      now: (key) => at(stage.params, key),
+      homes: (key) => loans.get(key)?.home ?? at(stage.params, key),
+      homeward: (key) => loans.get(key)?.homeward === true,
+      can: (key) => stage.fits?.[key] === true && free(key),
+      intensity: gate.intensity(),
+      turn: (Number(getSeed()) >>> 0) + fit.turn,
+    });
+    if (!step) return;
+    const { key, value } = step;
+    fit.turn += 1;
+    fit.stepped = bar;
+    write(key, at(stage.params, key), FITTER, stage);
+    const loan = loans.get(key);
+    loan.homeward = step.homeward || value === FIT_DIALS[key].top; // out as far as he goes: the next step is a way home
+    ease('fit', [{ key, value }], FIT_BEATS, () => {
+      if (value === loan.home) loans.delete(key);
+    });
+    say(FITTER, 'fit', step.words, SPECIALTY_CONTROLS[key].tags);
+  };
+
   const onBar = () => {
     if (isReplaying()) return;
     const stage = read();
@@ -288,9 +331,10 @@ export function startSpecialty({
     const who = getWho().filter((id) => specialtyOf(id));
     setTouch(stage, who);
     moveEffect(stage, who);
+    answer(stage);
     // a crossfade can cut a way home short: nothing stays borrowed without a move standing
     if (!effect && !glides.has('shader') && borrowed('shader').length) goHome('shader');
-    if (view && !who.includes(view.who)) publish(null);
+    if (view && view.who !== FITTER && !who.includes(view.who)) publish(null);
   };
   /** The artist's own hand on one dial. On ACCUM, everything the effect borrowed goes home around it. */
   const handOn = (p, meta) => {
@@ -300,7 +344,7 @@ export function startSpecialty({
     const had = loans.delete(p.key);
     if (!had && p.key !== ACCUM) return;
     spent(area);
-    if (area === 'touch') return;
+    if (area !== 'shader') return;
     stopGlide(area);
     loans.delete(ACCUM); // they are working on what they see: the trail stays, the rest returns
     quiet.set(ACCUM, bar + SPECIALTY_HANDS_OFF_BARS);
@@ -315,7 +359,7 @@ export function startSpecialty({
   };
   /** A loaded project brings its own dials: nothing borrowed on the old stage is owed to it. */
   const forget = () => {
-    for (const area of ['touch', 'shader']) stopGlide(area);
+    for (const area of AREAS) stopGlide(area);
     loans.clear();
     quiet.clear();
     effect = null;
@@ -332,6 +376,7 @@ export function startSpecialty({
       if (p.bar < bar) {
         gate.rebase(); // the counter started over: what was planned in the old numbers is off
         quiet.clear();
+        fit.heard = fit.stepped = -Infinity;
         if (effect) effect.until = -Infinity;
         publish(null);
       }

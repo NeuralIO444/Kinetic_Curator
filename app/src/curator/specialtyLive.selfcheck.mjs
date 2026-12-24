@@ -3,11 +3,14 @@
 import assert from 'node:assert/strict';
 import { emit, Events } from '../composition/eventBus.js';
 import { PARAM_SPEC } from '../data/layout-modes.js';
+import { canArrange } from '../engine/arrange.mjs';
+import { canFit } from '../engine/interlock.mjs';
 import { STAGE_CONTROLS } from './stageMoves.mjs';
 import { pushToUndo } from '../state/history.js';
 import { useStore } from '../state/store.js';
 import { hornLabel } from './hornFaces.js';
-import { lastMover } from './lastMove.mjs';
+import { FIT_DIALS, FIT_REST_BARS, nextFit } from './escherFit.mjs';
+import { lastMover, noteLastMove } from './lastMove.mjs';
 import { pickedPersonas } from './pickedPersonas.js';
 import { setActivePersona } from './taste.js';
 import { SPECIALTIES, SPECIALTY_CONTROLS, dialNow } from './specialties.mjs';
@@ -54,7 +57,15 @@ function rig({ who = [], params = {}, ...o } = {}) {
       const s = store();
       if (s.voiceMix) return null;
       const { layoutParams: lp, lockedParams: locked, activeLayerId: layerId } = s;
-      return { params: lp, locked, layerId, swarm: lp.mode === 'swarm', shaders: st.shaders };
+      return {
+        params: lp,
+        locked,
+        layerId,
+        swarm: lp.mode === 'swarm',
+        shaders: st.shaders,
+        fits: { interlock: canFit(lp.mode), arrange: canArrange(lp.mode), totemLiteral: lp.mode === 'totem' },
+        totem: lp.mode === 'totem',
+      };
     },
     setParam: (key, value) => store().setLayoutParam(key, value, { skipUndo: true, keepVoice: true }),
     mendLayer: (id, fix) =>
@@ -380,5 +391,120 @@ ok('D5 stopping the driver hands everything back', () => {
   assert.equal(store().layoutParams.accumulation, false);
   assert.equal(dial('obstacle'), 0);
   assert.equal(dial('gravityWells'), dialNow({}, 'gravityWells'));
+});
+// INTERLOCK (escherFit.mjs). `moved(bar)`: another director's move lands on that bar.
+const quietStage = () => ['davis', 'lois', 'scene', 'garden'].forEach((k) => noteLastMove(k, null));
+const fits = () => ['interlock', 'arrange', 'totemLiteral'].map(dial);
+/** Run to `end`, with `who` moving on the first bar of every phrase; returns the bars where his dials changed. */
+const jam = (r, from, end, who = 'davis') => {
+  const bars = [];
+  for (let b = from; b <= end; b++) {
+    if (who && b % 4 === 0) noteLastMove(who, b);
+    const before = fits();
+    r.to(b);
+    if (fits().some((v, i) => v !== before[i])) bars.push(b);
+  }
+  return bars;
+};
+ok('E1 INTERLOCK answers two bars after a move, once in two phrases, and never moves first', () => {
+  quietStage();
+  const r = rig({ params: { mode: 'grid' } });
+  assert.deepEqual(jam(r, 1, 40, null), []);
+  assert.deepEqual(jam(r, 41, 63), [46, 54, 62]);
+  assert.match(hornLabel(getSpecialtyView().who), /interlock/i);
+  r.done();
+});
+ok('E2 one step is eased, half of theirs, on one dial', () => {
+  quietStage();
+  const r = rig({ params: { mode: 'grid' } });
+  r.to(4);
+  noteLastMove('davis', 4);
+  r.to(5);
+  r.to(6, r.tick);
+  const [a, b] = fits();
+  assert.ok(a + b < 0.02, 'it starts gently');
+  for (let i = 0; i < 9; i++) r.tick();
+  assert.ok(dial('interlock') + dial('arrange') < 0.08, 'and is not half way after a quarter of the time');
+  r.finish();
+  assert.deepEqual(fits().slice(0, 2).sort(), [0, 0.2]);
+  jam(r, 8, 15);
+  assert.deepEqual(fits().slice(0, 2), [0.2, 0.33], 'a family changes by whole thirds, so no mark rests half changed');
+  r.done();
+});
+ok('E3 he goes a few steps out and walks home to the artist’s value, never past either', () => {
+  for (const intensity of ['low', 'mid', 'peak'])
+    for (const [key, { top }] of Object.entries(FIT_DIALS)) {
+      const home = key === 'totemLiteral' ? 0.2 : 0.13;
+      let [v, back, out, homes] = [home, false, 0, 0];
+      for (let turn = 0; turn < 60; turn++) {
+        const m = nextFit({
+          now: () => v,
+          homes: () => home,
+          homeward: () => back,
+          can: (k) => k === key,
+          intensity,
+          turn,
+        });
+        assert.ok(m && m.value !== v && m.value >= home && m.value <= top, `${key} ${v}`);
+        if (m.value === top) out++;
+        if (m.value === home) homes++;
+        back = m.value !== home && (m.homeward || m.value === top);
+        v = m.value;
+      }
+      assert.ok(out > 2 && homes > 2, `${key} goes out and comes home`);
+    }
+});
+ok('E4 he lays out under LOIS’s cut, also when someone moves inside it', () => {
+  quietStage();
+  const r = rig({ params: { mode: 'grid' } });
+  assert.deepEqual(jam(r, 1, 40, 'lois'), []);
+  assert.deepEqual(jam(r, 41, 60, null), [], 'nor once it is over');
+  r.to(64);
+  noteLastMove('lois', 64);
+  noteLastMove('scene', 65);
+  r.to(67);
+  assert.deepEqual(fits().slice(0, 2), [0, 0]);
+  r.done();
+});
+ok('E5 on TOTEM he makes one step a phrase and only tends the shape; on a flock he does nothing', () => {
+  quietStage();
+  const r = rig({ params: { mode: 'totem' } });
+  assert.deepEqual(jam(r, 1, 15), [6, 10, 14]);
+  assert.deepEqual(fits().slice(0, 2), [0, 0]);
+  assert.ok(dial('totemLiteral') > 0.2);
+  r.done();
+  quietStage();
+  const q = rig({ params: { mode: 'hype' } });
+  assert.deepEqual(jam(q, 1, 40), []);
+  q.done();
+});
+ok('E6 the artist’s hand, a lock and one tap of undo keep his dials for them, and he works again after', () => {
+  quietStage();
+  const r = rig({ params: { mode: 'grid', arrange: 0.9 } });
+  jam(r, 1, 7);
+  assert.equal(dial('interlock'), 0.2);
+  hand('interlock', 0.35);
+  jam(r, 8, 38);
+  assert.equal(dial('interlock'), 0.35);
+  jam(r, 39, 60);
+  assert.ok(dial('interlock') > 0.35);
+  noteLastMove('specialist', 60);
+  emit(Events.PERSONA_UNDO);
+  r.finish();
+  assert.equal(dial('interlock'), 0.35);
+  useStore.setState({ lockedParams: { interlock: true } });
+  assert.deepEqual(jam(r, 61, 130), []);
+  assert.equal(dial('arrange'), 0.9, 'past his reach: it is the artist’s');
+  r.done();
+});
+ok('E7 with nobody moving, what he borrowed goes home', () => {
+  quietStage();
+  const r = rig({ params: { mode: 'grid' } });
+  jam(r, 1, 7);
+  assert.notDeepEqual(fits().slice(0, 2), [0, 0]);
+  r.to(7 + FIT_REST_BARS + 4);
+  assert.deepEqual(fits().slice(0, 2), [0, 0]);
+  r.done();
+  quietStage();
 });
 console.log(`specialtyLive.selfcheck: ${n} checks passed`);
