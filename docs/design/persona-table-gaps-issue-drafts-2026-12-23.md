@@ -1,6 +1,6 @@
 # Issue drafts — support for the table-gaps report
 
-**DRAFTS — not filed.** Written 2026-12-23 at Matt's direction ("draft any issue that need to be created to support this, where comments are thin"). Each draft below is an item the table-gaps work surfaced that has **no open issue to live in**: the pointer comments landed where an open issue existed (#3060, #3062, #3023, #2707, #2069, #3022, #2717, #2766, #2769, #2772), but these six were homeless — their parent issues are closed, or the work is a proposal with no issue at all. File on Matt's word, one at a time, in the order given. Sources: `persona-table-gaps-report-2026-12-23.md` (the report) and `choreo-foldin-sweep-2026-12-23.md` (the sweep), both in `docs/design/`.
+**DRAFTS — not filed.** Written 2026-12-23 at Matt's direction ("draft any issue that need to be created to support this, where comments are thin"). Each draft below is an item the table-gaps work surfaced that has **no open issue to live in**: the pointer comments landed where an open issue existed (#3060, #3062, #3023, #2707, #2069, #3022, #2717, #2766, #2769, #2772), but these eight were homeless — their parent issues are closed, or the work is a proposal with no issue at all. File on Matt's word, one at a time, in the order given. Sources: `persona-table-gaps-report-2026-12-23.md` (the report) and `choreo-foldin-sweep-2026-12-23.md` (the sweep), both in `docs/design/`; Draft 8's source is the kingdom news log research and spec (`kingdom-news-log-research-2026-12-23.md`, `kingdom-news-log-spec-2026-12-23.md`), same folder.
 
 **Deliberately not drafted:** the taste corpus / retrain event (its vehicle is #2707, open and commented; the corpus target is the report's Open Question 4); the booster (ruled OUTSIDE CHOREO 2026-12-23 — no build); the gain-table fold as a standalone issue (it is Slice 1 of Draft 1 below, and already ruled).
 
@@ -128,6 +128,39 @@ From the fold-in sweep §2.5; the sibling case of the report §4's general rule 
 From the fold-in sweep §2.6 — the smallest fold on the list. `state/queueTransport.js` advances the performance queue on its own beat counting with a hard-coded fallback (`QUEUE_BEAT_FALLBACK_BPM = 120`). At any other tempo in force, the queue's bars and the band's bars part company — a third tempo source surviving the one-clock law.
 
 **Fold:** the transport reads the frame clock's beat/bar record instead of its fallback. **Stays outside:** the queue's policy — favorites order, the visible window, the seconds-vs-beats choice. It is an artist-facing transport; advancing the setlist is a deal request, not a move. **Size:** S. One source swapped; the seconds mode is untouched.
+
+---
+
+## Draft 8 — The kingdom news log (`kc-news/1`) and the dealt prompts
+
+**Title:** `KINGDOM NEWS LOG: kc-news/1 — the open log every persona reads, the Director folds, and prompts dealt with the stage`
+
+**Body:**
+
+From the kingdom news log research (memo + spec, `docs/design/kingdom-news-log-research-2026-12-23.md` and `docs/design/kingdom-news-log-spec-2026-12-23.md`). Matt's ask: the ROOM's chat area becomes an open events log all personas can see and react to — the news of the kingdom: news, rules, stories that drive the other engine elements, and the L4D Director reads it. The research found the machinery mostly exists — the bus already stamps every event with its per-take `seq` and bar/beat (the envelope, #1457/#1458), the story machine (#1560) already distils events into a cross-session book, and subscription-by-declaration already exists (canonBus) — but the log personas are handed is a 60-line panel window nobody inside the kingdom reads, and the story machine's book is backstage, shown to no one, driving nothing. This issue is the classification, the readership, the reaction path, and the dealt prompts, as one package: they share the record family and the take machinery.
+
+**Proposal.** A typed record family, `kc-news/1`, classified by its own feed module from the existing bus — no new transport. Three kinds: **NEWS** (system-posted from bus facts only; the classifier widened to the room events roomFeed already renders, plus emissions built for the kinds the 2026-10-14 content law named but the bus doesn't carry — new seed, governor shed, arrivals, departures); **RULES** (announcements of changes made in records, version-stamped, checkable against the record named); **STORIES** (story-machine beats that earn publication, plus validated Mind/MegaMind material). Personas are handed the log in the per-bar context (`mindContext`); reactions are ordinary persona decisions whose requests ride the existing request flag into CHOREO's one API; the Director's phase machine (Draft 1) reads the NEWS fold as its engagement signal. On top of the family, the **dealt prompts**: at a KINETIC deal, the local model generates three choose-your-own-adventure start prompts against the dealt stage; the band picks one by fit; the unpicked go to the book as roads not taken.
+
+**Ruled already (Matt, 2026-12-23 evening — the five rulings, as ruled):**
+1. The Mind and MegaMind author stories and design briefs on the **local LLM (Ollama)**; CYOA start prompts are **dealt with the stage, as part of the KINETIC deal**.
+2. Prompts carry **teeth**: validated mechanical hooks (a motif to develop / a force to favour / a thing to avoid) — the model proposes, the system validates, the model never touches a dial; a prompt whose hooks fail validation **does not deal**.
+3. **The band picks by fit** — a fit decision, not a taste verdict; the pick and its reasoning record in the take; the artist's lock/keep still wins over the pick.
+4. RULES posts **announce only**: records rule, the log is the public notice, version-stamped; personas may request rules, only law-keepers post them.
+5. Memory **both, kept apart**: the log per-take (replay exact), the story book across sessions; stories may cite the book, never silently depend on it.
+
+**Standing constraints (from the research, carried into the spec):** the QUEEN posts nothing and nothing in the log is sourced from her private view (sway, if ever built, distils from public facts only — the feed module must not import `queenView`, selfcheck-proven); LLM text is model text, not persona speech (the signed-lines law is untouched, and the log creates no new text channel — all log text is template-rendered or validated model material, labelled by actor); reactions spend only through the CHOREO API's `level` / `move` / `calm` under the shared 16-bar cap, cause-chained to the news record's `seq`; the log is a sense and a recorded input, never a write path.
+
+**Slices** (each independently shippable; behaviour-changing slices gated, default OFF):
+1. **The classifier (backstage)** — the feed folds the bus into `kc-news/1` records for the carried NEWS rows and the distilled STORY rows; pinned byte-exact against recorded takes; nothing surfaces.
+2. **The emissions** — new seed, governor shed, arrival, departure; each emission lands, then its classifier row.
+3. **RULE announcements + readership** — record-change machinery announces; the `mindContext` news window; Canon declarations via the canonBus pattern. First behaviour-changing slice.
+4. **The Director's NEWS fold** — event→intensity distillation in the STORY_WEIGHTS pattern (no decay while engagement continues; public facts only), feeding the one shared intensity read; observation mode until Draft 1's phase machine lands.
+5. **Dealt prompts** — generation at deal time under contract-shaped validation, the three-kind hook vocabulary (every hook maps to an existing lever reachable through the API or move admission — never a raw dial write), the validation gate, three prompts per deal, the deterministic fit pick (hook-to-stage compatibility, cast present, layout family; ties by offered order; reasoning recorded as the scores), the take's prompt section (playback re-publishes, never re-generates — the model is never consulted on playback), MegaMind briefs on the same path under the shared story budget (published STORIES ≤ 1/bar; briefs ≤ 1/16 bars; over-budget briefs dropped, not queued), and the unpicked prompts written to the book as roads not taken.
+6. **The panel** — the kingdom strip inside the ROOM re-grid's full-width log; surface only, lands inside that work (the ESCHER/INTERLOCK issue, phase P4), never as a separate panel.
+
+**Dependencies:** CHOREO's API and epic (the reaction path; the doorway fold — Draft 3 — for prompt asks and admission constraints to land on); Draft 1 (the phase machine consumes the NEWS fold; slice 4 waits on its shared intensity read to steer); the ROOM re-grid phase P4 (slice 6's surface); the story machine (exists); the Mind/MegaMind local-model adapter (named in the deferred local-model design; slice 5 is its first live consumer). No cloud models, no new transport.
+
+**Acceptance:** the spec's checklist (§12 of `kingdom-news-log-spec-2026-12-23.md`), verified in the tree — headline items: the same take folds to a byte-identical log, with the book absent too (STORIES excepted only in `cites`); the Queen non-import proof passes; every RULE record names a record + version that exist; an invalid hook (unknown kind, absent target, queen target, locked/kept interference, a brief stating a rule) keeps its prompt out of the offered set whole; the model is consulted zero times on playback; with slices 3 and 5 switched off, a take is byte-identical to pre-spec behaviour.
 
 ---
 
