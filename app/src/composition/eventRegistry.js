@@ -178,8 +178,8 @@ export const EVENT_REGISTRY = {
     ],
   },
   CLOCK_BEAT: {
-    handler: null,
-    note: 'telemetry: published by clockLive each whole beat; listeners arrive with audio events and the Queen (#1459, #1460)',
+    handler: ['hooks/usePhraseLoop.js'],
+    note: 'published by clockLive each whole beat (#1458); phrase clock METRO/EUCLID reads the frame clock bars (#3082)',
   },
   CLOCK_BAR: {
     handler: [
@@ -192,8 +192,8 @@ export const EVENT_REGISTRY = {
     ],
   },
   CLOCK_RESTART: {
-    handler: ['curator/castRecastLive.js', 'curator/castTasteLive.js'],
-    note: 'published by clockLive where the bus resets (#2781): the two cast drivers reset their machines on it, so a post-restart frame is stamped by the fresh scene, not by session history',
+    handler: ['curator/castRecastLive.js', 'curator/castTasteLive.js', 'hooks/usePhraseLoop.js'],
+    note: 'published by clockLive where the bus resets (#2781): the two cast drivers and phrase clock reset on it',
   },
   ACTIVITY_HEARTBEAT: {
     handler: ['personas/wireLive.js'],
