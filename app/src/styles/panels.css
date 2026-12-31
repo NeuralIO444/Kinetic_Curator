@@ -2906,57 +2906,70 @@
    word bold in paper beside it. The transcript is a live tail: lines sit at the bottom, newest last, and simply
    replace — no scroll, no arrival motion (law 5: stillness is first-class). */
 .room-codec {
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
 }
-/* The window IS the face cell (PR #1728 review, Matt, 2026-10-23: "the type under lois and davis change the
-   frame size?"). It used to be auto-width off the caption — SEEDLING measured 107 px against the fixed 84 px
-   face, a 12-char invented state about 130 px — so the frame jumped with the word and left a dead strip beside
-   the art (design 03: the panel keeps its footprint; the words are content, never structure). content-box,
-   because the global border-box would eat 2 px of the cell. */
+/* #3077 (phase P4 of #3023): four compact director seats across the top row — COVER · OVERLAP · INTERLOCK · SEAT OPEN. */
+.room-directors {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  min-width: 0;
+}
 .codec-window {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line-2);
-  width: 84px;
-  box-sizing: content-box;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
 }
-/* The slot clips: the face is sized to fit (below), and the frame is still the frame — what renders inside a
-   window never paints outside it, whatever a different font stack measures and whatever slice 2 puts in here. */
+.codec-seat-open.is-vacant {
+  border-style: dashed;
+  opacity: 0.65;
+}
+/* Letterbox glyph strip slot (56x13 dot grid, spec §10): wide & short, clips anything inside. */
 .codec-face-slot {
-  width: 84px;
-  height: 84px;
+  width: 100%;
+  height: 28px;
   display: grid;
   place-items: center;
   overflow: hidden;
 }
-/* The kaomoji, as large as the 84 px cell holds in one line — measured, not guessed (PR #1727 review): seven
-   glyphs at 24 px are 72 px for NOD, 87 px for AWAY, 101 px for VIBE, and 110-120 px for the micro-expressions
-   ( LOIS_EXTRA_FACES ), because the CJK/Kannada/box glyphs in them come back double-width through the fallback
-   fonts — every face but NOD crossed the window's right border into the transcript. 16 px holds the widest of
-   the set ( 120 px at 24 px, five em ) at 80 of 84 px; the mind blend stacks its two layers itself
-   (.mind-blend in layout.css), and both layers take this size. */
+.room-glyph-canvas {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 56 / 13;
+  display: block;
+  image-rendering: pixelated;
+}
 .codec-face {
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1;
   color: var(--ink);
   white-space: nowrap;
 }
-/* The dressing stacks — name over state word (same review): one line cannot hold "davis SEEDLING" in the 84 px
-   cell without the word either sizing the box or shrinking past readability. Both lines take the full cell;
-   ellipsis is only the backstop the 12-char invented-state cap can reach. */
+/* Compact one-line dressing: callsign left, state bold right — never widens the card. */
 .codec-dressing {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
   min-width: 0;
-  padding: 2px 6px 3px;
+  padding: 2px 5px 3px;
   border-top: 1px solid var(--line-2);
 }
 .codec-name {
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
 }
 .codec-lois .codec-name {
   color: var(--kc-red);
@@ -2964,10 +2977,16 @@
 .codec-davis .codec-name {
   color: var(--kc-davis);
 }
+.codec-interlock .codec-name {
+  color: var(--kc-hybrid);
+}
+.codec-seat-open .codec-name {
+  color: var(--dim);
+}
 .codec-state {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--ink);
   min-width: 0;
   overflow: hidden;
@@ -3059,47 +3078,38 @@
   font-size: 10px;
   line-height: 1.35;
 }
-/* #2388 (P8) — the horns join THE ROOM: a strip of three smaller tiles directly under the kc-voice/1 channel (grid
-   column 2, row 2), COVER and OVERLAP staying the big flanking tiles. Same tile grammar: face, lowercase callsign,
-   state word. Each label wears its own colour (tokens.css --kc-blast / --kc-hybrid / --kc-grit). The faces are SVG
-   pictures of a measured state: no animation here but the eased change when the state changes (never a loop). When
-   the room is narrow (a phone) the strip drops to its own row under the whole channel row and wraps. */
-.room-codec {
-  container-type: inline-size;
-}
-.room-codec > .codec-lois {
-  grid-column: 1;
-  grid-row: 1;
-}
+/* #2388 → #3077 (P4 of #3023) — full-width voice log under the 4-seat directors row, compact horn strip below. */
 .room-codec > .codec-transcript {
-  grid-column: 2;
-  grid-row: 1;
-}
-.room-codec > .codec-davis {
-  grid-column: 3;
-  grid-row: 1;
+  grid-column: 1 / -1;
+  grid-row: 2;
 }
 .room-codec > .codec-footer {
-  grid-row: 3;
+  grid-row: 4;
 }
 .room-horns {
-  grid-column: 2;
-  grid-row: 2;
+  grid-column: 1 / -1;
+  grid-row: 3;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 4px;
   min-width: 0;
 }
 .horn-tile {
   display: flex;
-  flex-direction: column;
-  width: 72px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  min-width: 96px;
+  flex: 1 1 0;
   border: 1px solid var(--line-2);
+  padding: 2px 5px;
 }
 .horn-face-slot {
-  width: 100%;
-  aspect-ratio: 1;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -3111,11 +3121,13 @@
 }
 .horn-dressing {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  flex: 1;
   min-width: 0;
-  padding: 2px 4px 3px;
-  border-top: 1px solid var(--line-2);
+  padding: 0;
 }
 .horn-name {
   font-size: 9px;
@@ -3182,14 +3194,17 @@
   fill: var(--kc-grit);
 }
 @container (max-width: 420px) {
+  .room-directors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .room-horns {
     grid-column: 1 / -1;
     justify-content: flex-start;
   }
 }
 @media (max-height: 760px) {
-  .horn-tile {
-    width: 60px;
+  .codec-face-slot {
+    height: 22px;
   }
 }
 /* #1560 S2 — the generative dither faces (curator/roomDither.js): the backing store is cells × 6 px and the
@@ -3229,18 +3244,9 @@
 /* Short windows (1280x720 and the like): the room gives up a little height, like the duel did — the panel
    scrolls now (Matt's ruling, 2026-10-20), so the contract is reachability, and this buys headroom. */
 @media (max-height: 760px) {
-  .codec-window {
-    width: 68px;
-  }
-  .codec-face-slot {
-    width: 68px;
-    height: 68px;
-  }
-  /* same fit, smaller cell: the widest face ( five em ) at 65 of 68 px (S1's frame law, PR #1727) */
   .codec-face {
     font-size: 13px;
   }
-  /* the dither backing store follows the slot down, exactly as the face does (S2) */
   .codec-dither {
     width: 68px;
     height: 68px;
