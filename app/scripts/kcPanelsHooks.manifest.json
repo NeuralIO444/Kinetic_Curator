@@ -1528,6 +1528,7 @@
               "app/src/agentUi/uiManifest.mjs",
               "app/src/agentUi/uiManifest.selfcheck.mjs",
               "app/src/agentUi/uiRegistry.mjs",
+              "app/src/agentUi/uiRegistry.selfcheck.mjs",
               "app/src/components/cultivatePress.selfcheck.mjs",
               "app/src/engine/choreo/api.mjs",
               "app/src/gl/accumFreezeClear.selfcheck.mjs",
@@ -1540,7 +1541,8 @@
               "app/src/styles/truncationOverflow.selfcheck.mjs"
             ],
             "liveReaders": [
-              "app/src/agentUi/uiManifest.mjs"
+              "app/src/agentUi/uiManifest.mjs",
+              "app/src/agentUi/uiRegistry.mjs"
             ],
             "appWriters": [
               "app/src/agentUi/uiBridge.mjs"
@@ -1548,6 +1550,7 @@
             "stringNamedIn": [],
             "selfcheckFiles": [
               "app/src/agentUi/uiManifest.selfcheck.mjs",
+              "app/src/agentUi/uiRegistry.selfcheck.mjs",
               "app/src/components/cultivatePress.selfcheck.mjs",
               "app/src/gl/accumFreezeClear.selfcheck.mjs",
               "app/src/gl/bgWhiteScene.selfcheck.mjs",
@@ -1657,6 +1660,7 @@
         "verify": {
           "selfchecks": [
             "app/src/agentUi/uiManifest.selfcheck.mjs",
+            "app/src/agentUi/uiRegistry.selfcheck.mjs",
             "app/src/components/cultivatePress.selfcheck.mjs",
             "app/src/curator/beatSynth.selfcheck.mjs",
             "app/src/curator/doctrineLayout.selfcheck.mjs",

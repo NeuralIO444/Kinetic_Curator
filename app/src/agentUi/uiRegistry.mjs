@@ -79,6 +79,9 @@ import { LIGHT_SLOTS, LIGHT_EDGES } from '../data/light.js';
 import { WET_STOPS } from '../panels/build/blockStops.mjs';
 import { STAGE_MAPPINGS } from '../panels/pipeline/stageMapping.mjs';
 import { SET_MINUTES } from '../engine/seasons.mjs'; // teamLab TL7.2 (#2750)
+import { LEVEL_LAYERS, LEVEL_MAX, MOVE_BEATS } from '../engine/choreo/score.mjs'; // CHOREO (#3062)
+import { listMoves } from '../engine/choreo/moves.mjs';
+import '../engine/choreo/places.mjs';
 
 export const AGENT_UI_SCHEMA = 'kc-agent-ui/1';
 
@@ -1852,6 +1855,52 @@ export const UI_CONTROLS_3 = Object.freeze([
     reads: R('layoutParams.lifeDrift'),
     source: 'panels/layout/MotionDial.jsx',
   }),
+  ctl(
+    'build.choreo-level',
+    'build',
+    'CHOREO — level',
+    'slider',
+    'Sets a CHOREO layer’s strength (0 none, 1 as made, 2 twice), eased over LEVEL_EASE_BEATS and recorded in takes.',
+    {
+      family: true,
+      channel: mod('engine/choreo/score.mjs', 'askLevel', ['$param', '$value']),
+      range: rng(0, LEVEL_MAX, 0.05),
+      walk: Object.freeze([0.5, 1, 1.5]),
+      walkParam: 'breeze',
+      reads: R('module:engine/choreo/score.mjs#choreoLevels'),
+      source: 'engine/choreo/api.mjs',
+      note: `CHOREO one-API level call (also on window.__KC_UI__.choreo.level). param = layer (${LEVEL_LAYERS.join(' | ')}); value = 0..${LEVEL_MAX}.`,
+    },
+  ),
+  ctl(
+    'build.choreo-move',
+    'build',
+    'CHOREO — move',
+    'select',
+    'Asks CHOREO for one whole-stage move from the next beat, sized and eased under the shared limits.',
+    {
+      channel: mod('engine/choreo/score.mjs', 'askMove', ['$value', '$param']),
+      options: ids(listMoves()),
+      reads: R('module:engine/choreo/score.mjs#choreoMoves'),
+      source: 'engine/choreo/api.mjs',
+      note: 'CHOREO one-API move call (also on window.__KC_UI__.choreo.move). value = move id; optional param = { beats, strength, dir, by }. Refused past MOVES_MAX or inside a persona 16-bar window.',
+    },
+  ),
+  ctl(
+    'build.choreo-calm',
+    'build',
+    'CHOREO — calm',
+    'slider',
+    'Steps the breeze and beat back to a slow breath for the asked number of beats, then returns.',
+    {
+      channel: mod('engine/choreo/score.mjs', 'askCalm', ['$value']),
+      range: rng(MOVE_BEATS[0], MOVE_BEATS[1], 1),
+      stress: 'probe',
+      reads: R('module:engine/choreo/score.mjs#choreoCalm'),
+      source: 'engine/choreo/api.mjs',
+      note: `CHOREO one-API calm call (also on window.__KC_UI__.choreo.calm). value = beats (${MOVE_BEATS[0]}..${MOVE_BEATS[1]}). Probed in stress because calm decays over musical beats and has no cancel-to-0 value.`,
+    },
+  ),
   ctl('build.behave', 'build', 'Behave', 'segmented', 'The marks’ behaviour profile.', {
     channel: lp('behave'),
     options: BEHAVE_MODES,
