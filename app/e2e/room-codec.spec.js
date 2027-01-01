@@ -147,13 +147,14 @@ test('the caption never sizes the frame: a 12-char state keeps the window on the
   await boot(page);
   const m = await page.evaluate(() => {
     const real = document.querySelector('.codec-window');
-    const box = real.cloneNode(true);
-    box.querySelector('.codec-state').textContent = 'DISAPPOINTED'; // 12 — the invented-state cap (mindFace)
-    box.style.cssText = 'position:absolute;visibility:hidden;left:-9999px';
-    document.body.appendChild(box);
-    const probe = box.offsetWidth;
-    box.remove();
-    return { probe, real: real.offsetWidth, face: real.querySelector('.codec-face-slot').offsetWidth };
+    const before = real.offsetWidth;
+    const state = real.querySelector('.codec-state');
+    const prev = state.textContent;
+    state.textContent = 'DISAPPOINTED'; // 12 — the invented-state cap (mindFace)
+    const probe = real.offsetWidth;
+    const face = real.querySelector('.codec-face-slot').offsetWidth;
+    state.textContent = prev;
+    return { probe, real: before, face };
   });
   expect(m.probe, 'a long word widened the window').toBe(m.real);
   expect(m.real, 'the window is not the face cell (plus its 1 px border each side)').toBe(m.face + 2);

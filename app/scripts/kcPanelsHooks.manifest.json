@@ -802,9 +802,10 @@
             "files": [
               "app/src/panels/directors/HornStrip.jsx",
               "app/src/panels/directors/RoomCodec.jsx",
-              "app/src/panels/directors/RoomFaces.jsx"
+              "app/src/panels/directors/RoomFaces.jsx",
+              "app/src/panels/directors/RoomGlyphStrip.jsx"
             ],
-            "fileCount": 3
+            "fileCount": 4
           },
           {
             "dir": "app/src/panels/layout",
@@ -879,8 +880,8 @@
             "fileCount": 9
           }
         ],
-        "subdirectoryFileCount": 79,
-        "totalJsx": 114,
+        "subdirectoryFileCount": 80,
+        "totalJsx": 115,
         "verify": {
           "selfchecks": [
             "app/src/panels/assetPool.selfcheck.mjs",
@@ -896,6 +897,7 @@
             "app/src/panels/constructDeal.selfcheck.mjs",
             "app/src/panels/constructSettle.selfcheck.mjs",
             "app/src/panels/directors/hornStrip.selfcheck.mjs",
+            "app/src/panels/directors/roomGlyphs.selfcheck.mjs",
             "app/src/panels/kernelTiles.selfcheck.mjs",
             "app/src/panels/ladderPools.selfcheck.mjs",
             "app/src/panels/layout/castList.selfcheck.mjs",

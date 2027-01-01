@@ -84,16 +84,13 @@ ok('distinct label colours: three hues of their own, none LOIS red, Davis amber,
 });
 
 ok(
-  'layout: the strip is grid column 2, row 2 (under the channel); at phone width it wraps to its own row under the channel row',
+  'layout: the strip is full-width under the transcript (row 3) and the footer is row 4; container query wraps cleanly on phone',
   () => {
-    assert.match(css, /\.room-horns \{\s*grid-column: 2;\s*grid-row: 2;\s*display: flex;\s*flex-wrap: wrap;/);
-    assert.match(css, /\.room-codec \{\s*container-type: inline-size;/);
-    assert.match(css, /@container \(max-width: 420px\) \{\s*\.room-horns \{\s*grid-column: 1 \/ -1;/);
-    assert.match(css, /\.room-codec > \.codec-footer \{\s*grid-row: 3;/);
-    // the real panel is 360 px wide on a phone and 520 px on a desktop: the container query splits them
+    assert.match(css, /\.room-horns \{\s*grid-column: 1 \/ -1;\s*grid-row: 3;\s*display: flex;\s*flex-wrap: wrap;/);
+    assert.match(css, /\.room-codec \{[\s\S]*container-type: inline-size;/);
+    assert.match(css, /@container \(max-width: 420px\) \{[\s\S]*?\.room-horns \{\s*grid-column: 1 \/ -1;/);
+    assert.match(css, /\.room-codec > \.codec-footer \{\s*grid-row: 4;/);
     assert.ok(360 <= 420 && 520 > 420);
-    // 3 tiles + gaps fit the phone strip on one row, and wrap (flex-wrap) before they would overflow a narrower one
-    assert.ok(3 * 72 + 2 * 4 <= 360);
   },
 );
 

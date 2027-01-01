@@ -1,20 +1,21 @@
-// RoomCodec.jsx — #1560 S1: THE ROOM, re-cut to the codec (docs/research/room-codec/03-transcript-and-panel.md,
-// frozen mockup kc-room-codec-mockup-2026-10-14.png).
+// RoomCodec.jsx — #1560 S1 → #3077 (phase P4 of #3023): THE ROOM 4-seat re-grid.
+// (Spec: docs/design/escher-interlock-persona-spec-2026-12-22.md §8 & §10.)
 //
-// Layout: LOIS's face window left, Davis's right, the transcript between them, the room's verdict as the footer
-// strip. The windows show each persona's CURRENT face/state rendering (RoomFaces.jsx — slice 2 swaps what
-// renders inside them without touching this panel), dressed as the mockup dresses them: the name in the
-// persona's colour, the state word bold beside it. The transcript is the retained bus window
-// (curator/roomFeed.js): persona utterances and room events in arrival order, newest at the bottom — a window
-// onto the real kc-voice/1 bus (law 1), never a chat. The third of the trio has no window, no name and no
-// lines here (law 2), and nothing renders her sway (DS rule 10). Readout only, like the duel before it (#1126): nothing
-// in the room is a button, nothing here acts, rewards or steers. Stillness is first-class (law 5): transcript
-// lines simply replace — no scroll or arrival animation — and the faces settle under reduced motion exactly
-// as they always have.
+// Layout:
+//   Row 1 (.room-directors): four compact letterbox seats — COVER · OVERLAP · INTERLOCK · SEAT OPEN.
+//     Each card carries a 56×13 dot-grid glyph field (RoomGlyphStrip, no faces) with name + state
+//     on one compact line underneath. SEAT OPEN ships as a dashed, dim rendered vacancy.
+//   Row 2 (.codec-transcript): full-width kc-voice/1 bus log across the entire area; INTERLOCK's
+//     moves render as stage notes (not speeches).
+//   Row 3 (.room-horns): compact full-width horn strip (BLAST · HYBRID · SWISS GRIT).
+//   Row 4 (.codec-footer): full-width verdict strip.
+//
+// Readout only: nothing in THE ROOM is a button, nothing here acts, rewards, or steers.
+// Callsign law (R6): only lowercase callsigns render on screen.
 import { useEffect, useState } from 'react';
 import { useStore } from '../../state/store.js';
 import { loisActivity } from '../../curator/loisActivity.js';
-import { resolveLoisFace } from '../../curator/loisFace.js';
+import { resolveLoisFace, LOIS_FACES } from '../../curator/loisFace.js';
 import { resolveDavisState, DAVIS_STATES } from '../../curator/davisState.js';
 import { roomFor } from '../../curator/directorsMatrix.js';
 import { loisLook, davisLook } from '../../curator/mindFace.js';
@@ -22,7 +23,7 @@ import { getTaste } from '../../curator/tasteStore.js';
 import { tasteBlocks, ROOM_FEED_MAX } from '../../curator/roomFeed.js';
 import { useMindFaces } from '../../hooks/useMindFaces.js';
 import { useRoomFeed } from '../../hooks/useRoomFeed.js';
-import { LoisFaceNow, DavisFaceNow } from './RoomFaces.jsx';
+import { RoomGlyphStrip } from './RoomGlyphStrip.jsx';
 import { HornStrip } from './HornStrip.jsx';
 import { resolveHorns, bandRead, HORN_IDS, hornLabel } from '../../curator/hornFaces.js';
 import { hybridSignals } from '../../curator/hybrid.mjs'; // #2385 P5: HYBRID's measured moves
@@ -31,18 +32,25 @@ import { shownHeat, heatStep } from '../layout/kineticHeat.mjs';
 import { getBandView, subscribeBand } from '../../personas/bandLive.js';
 
 const POLL_MS = 500;
-// The transcript column's height is the face windows' height; it shows the tail of the window (08-Q5 default:
-// the live tail — the retained 60 stay in the feed, the column shows the most recent lines that fit).
 const VISIBLE_LINES = 6;
 const TASTE_SLOTS = 10;
 
-/** The persona a transcript line is from, as its tile names it (callsigns only, R6): cover / overlap / a horn's. */
-const whoLabel = (persona) => (persona === 'lois' ? 'cover' : persona === 'davis' ? 'overlap' : hornLabel(persona));
-/** The class the line's name takes: lois/davis as ever; a horn's own key (blast / hybrid / grit). */
+/** The persona a transcript line is from, as its tile names it (callsigns only, R6). */
+const whoLabel = (persona) =>
+  persona === 'lois'
+    ? 'cover'
+    : persona === 'davis'
+      ? 'overlap'
+      : persona === 'escher'
+        ? 'interlock'
+        : hornLabel(persona);
+/** The class the line's name takes: lois/davis/interlock or a horn's own key (blast / hybrid / grit). */
 const whoClass = (persona) =>
   persona === 'lois' || persona === 'davis'
     ? persona
-    : { carson: 'blast', greiman: 'hybrid', ashworth: 'grit' }[persona];
+    : persona === 'escher'
+      ? 'interlock'
+      : { carson: 'blast', greiman: 'hybrid', ashworth: 'grit' }[persona];
 
 /** The band's view as React state (null while the band is off, the default). Subscribes; no timer. */
 function useBandView() {
@@ -87,6 +95,7 @@ export function RoomCodec() {
   const stageDoctrine = useStore((s) => s.layoutParams?.fieldForm?.raygun?.doctrine ?? null);
   const stageTypeset = useStore((s) => s.layoutParams?.fieldForm?.raygun?.typeset === 1);
   const stagePage = useStore((s) => s.layoutParams?.fieldForm?.raygun?.page === 1);
+  const layoutMode = useStore((s) => s.layoutParams?.mode ?? null);
   const bandView = useBandView();
   const horns = resolveHorns({
     stageMode,
@@ -114,25 +123,75 @@ export function RoomCodec() {
   const dLook = mind.davis?.id ? davisLook(mind.davis.id) : null;
   const lOn = lLook && mind.lois.weight >= 0.5;
   const dOn = dLook && mind.davis.weight >= 0.5;
-  // Davis's sigil turns at the tempo of a requested CANONICAL state; an invented one keeps his honest tempo
+  // Davis's glyph turns at the tempo of a requested CANONICAL state; an invented one keeps his honest tempo
   const dCode = dOn && DAVIS_STATES[dLook.code] ? dLook.code : davis?.code;
   // the room exists only when BOTH have a state; the footer names it (the matrix's words, verbatim)
   const talk = roomFor(lois.code, davis ? davis.code : null);
   const loisWord = lOn ? lLook.code : lois.code;
+  // His glyph moves at a CANONICAL state's tempo; an invented mind word keeps his honest one (as Davis's does).
+  const coverMotion = lOn && LOIS_FACES[lLook.code] ? lLook.code : lois.code;
   const davisWord = dOn ? (dLook.name ?? dLook.code) : davis ? (davis.name ?? davis.code) : '—';
+  // INTERLOCK (#3023 / #3077): TENDING when TOTEM is on stage, else LAID OUT until his live answers fire.
+  const interlockCode = layoutMode === 'totem' ? 'TENDING' : 'LAID OUT';
   const records = useRoomFeed();
   const blocks = tasteBlocks(getTaste(), TASTE_SLOTS);
   const shown = records.slice(-VISIBLE_LINES);
 
   return (
     <div className="room-codec" role="group" aria-label="The Room">
-      <div className="codec-window codec-lois" data-code={lois.code} data-mind={lLook ? lLook.code : undefined}>
-        <div className="codec-face-slot">
-          <LoisFaceNow face={lois.face} overlay={mind.lois} barS={mind.barS} />
+      <div className="room-directors" role="group" aria-label="Director seats">
+        <div className="codec-window codec-lois" data-code={lois.code} data-mind={lLook ? lLook.code : undefined}>
+          <div className="codec-face-slot">
+            <RoomGlyphStrip seat="cover" stateCode={coverMotion} seed={seed} className="codec-face lois-dither" />
+          </div>
+          <div className="codec-dressing">
+            <span className="codec-name">cover</span>
+            <span className="codec-state act">{loisWord}</span>
+          </div>
         </div>
-        <div className="codec-dressing">
-          <span className="codec-name">cover</span>
-          <span className="codec-state act">{loisWord}</span>
+
+        <div
+          className="codec-window codec-davis"
+          data-code={davis ? davis.code : 'none'}
+          data-mind={dLook ? dLook.code : undefined}
+        >
+          <div className="codec-face-slot">
+            <RoomGlyphStrip
+              seat="overlap"
+              stateCode={dCode ?? 'none'}
+              seed={seed}
+              className="codec-face davis-dither"
+            />
+          </div>
+          <div className="codec-dressing">
+            <span className="codec-name">overlap</span>
+            <span className="codec-state act">{davisWord}</span>
+          </div>
+        </div>
+
+        <div className="codec-window codec-interlock" data-code={interlockCode}>
+          <div className="codec-face-slot">
+            <RoomGlyphStrip
+              seat="interlock"
+              stateCode={interlockCode}
+              seed={seed}
+              className="codec-face interlock-dither"
+            />
+          </div>
+          <div className="codec-dressing">
+            <span className="codec-name">interlock</span>
+            <span className="codec-state act">{interlockCode}</span>
+          </div>
+        </div>
+
+        <div className="codec-window codec-seat-open is-vacant" data-code="OPEN">
+          <div className="codec-face-slot">
+            <RoomGlyphStrip seat="seat-open" stateCode="OPEN" seed={seed} className="codec-face seat-open-dither" />
+          </div>
+          <div className="codec-dressing">
+            <span className="codec-name">seat open</span>
+            <span className="codec-state act">OPEN</span>
+          </div>
         </div>
       </div>
 
@@ -151,9 +210,14 @@ export function RoomCodec() {
         </div>
         <div className="codec-lines">
           {shown.map((r) =>
-            r.kind === 'persona' ? (
+            r.kind === 'persona' && r.persona === 'escher' ? (
+              <div className="codec-line room stage-note" key={r.seq}>
+                {r.bar != null && <span className="codec-bar">bar {r.bar} </span>}
+                <span className="codec-text">{r.text}</span>
+              </div>
+            ) : r.kind === 'persona' ? (
               <div className="codec-line persona" key={r.seq}>
-                {r.bar !== null && <span className="codec-bar">bar {r.bar} </span>}
+                {r.bar != null && <span className="codec-bar">bar {r.bar} </span>}
                 <span className={`codec-who ${whoClass(r.persona)}`}>{whoLabel(r.persona)}</span>{' '}
                 <span className="codec-text">{r.text}</span>
               </div>
@@ -167,20 +231,6 @@ export function RoomCodec() {
       </div>
 
       <HornStrip horns={horns} />
-
-      <div
-        className="codec-window codec-davis"
-        data-code={davis ? davis.code : 'none'}
-        data-mind={dLook ? dLook.code : undefined}
-      >
-        <div className="codec-face-slot">
-          <DavisFaceNow seed={seed} code={dCode} />
-        </div>
-        <div className="codec-dressing">
-          <span className="codec-name">overlap</span>
-          <span className="codec-state act">{davisWord}</span>
-        </div>
-      </div>
 
       <div className="codec-footer" {...(talk ? { 'data-verdict': talk.verdict } : {})}>
         <span className="codec-verdict act">{talk ? talk.verdict : 'THE ROOM'}</span>
