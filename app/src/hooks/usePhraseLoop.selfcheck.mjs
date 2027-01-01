@@ -9,6 +9,9 @@
 // extracted from usePhraseLoop specifically so it's unit-testable
 // without a React renderer) against the identical semantics.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { metroTickGated } from './usePhraseLoop.js';
 import { routeBeat } from '../state/beatArbiter.js';
 
@@ -44,4 +47,12 @@ assert.strictEqual(
 );
 assert.strictEqual(metroTickGated({ slowRender: true, batchPaused: true }), false, 'both must hold METRO');
 
-console.log("usePhraseLoop.selfcheck: OK (#458 METRO freeze gate matches AUDIO's)");
+// #3082 ONE COUNT: usePhraseLoop subscribes to frame-clock CLOCK_BEAT/CLOCK_RESTART
+// instead of running its own rAF/loopIntervalTick counter.
+const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'usePhraseLoop.js'), 'utf8');
+assert.ok(src.includes('Events.CLOCK_BEAT'), 'usePhraseLoop must subscribe to Events.CLOCK_BEAT');
+assert.ok(src.includes('Events.CLOCK_RESTART'), 'usePhraseLoop must subscribe to Events.CLOCK_RESTART');
+assert.ok(!src.includes('loopIntervalTick'), 'usePhraseLoop must not keep a second loopIntervalTick counter');
+assert.ok(!src.includes('requestAnimationFrame'), 'usePhraseLoop must not run a rAF beat-polling loop');
+
+console.log('usePhraseLoop.selfcheck: OK (#458 METRO freeze gate + #3082 frame-clock count)');

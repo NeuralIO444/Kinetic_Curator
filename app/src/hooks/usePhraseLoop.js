@@ -1,13 +1,15 @@
-// usePhraseLoop — phrase clock. Arms the origin seed on enable; ticks on the
-// internal metro. AUDIO-clock ticks no longer ride the beatPulse rising edge:
-// App.jsx `onBeat` routes every mic attack through the beat arbiter
-// (`app/src/state/beatArbiter.js`), which ticks the phrase directly — one
-// attack, one ordered spike, no re-render race. beatPulse is readout-only now.
+// usePhraseLoop — phrase clock (#3082: ONE COUNT). Arms the origin seed on
+// enable; ticks METRO and EUCLID off the frame clock's recorded beat/bar ticks
+// (gl/frameClock.mjs -> composition/clockLive.js -> Events.CLOCK_BEAT), so
+// "next phrase" in band law and "next bar" in CHOREO are the same line even
+// when tempo glides under tempo authority. AUDIO-clock ticks ride the beat
+// arbiter (`app/src/state/beatArbiter.js`) as before — one attack, one ordered
+// spike, no re-render race.
 import { useEffect, useRef } from 'react';
 import { useStore } from '../state/store.js';
 import { euclidHit } from '../state/euclid.js';
-import { loopClock, loopIntervalTick } from '../gl/loopClock.js';
-import { BEAT_DEFAULT_BPM, sanitizeBeatBpm } from '../gl/beatClock.mjs';
+import { createPhraseFrameCursor } from '../state/phraseTick.js';
+import { on, Events } from '../composition/eventBus.js';
 
 /**
  * #458 — METRO must respect the same freeze gates the other two auto-
@@ -29,9 +31,6 @@ export function usePhraseLoop() {
   const phraseLength = useStore((s) => s.phraseLength);
   const phraseMode = useStore((s) => s.phraseMode);
   const phraseClock = useStore((s) => s.phraseClock || 'audio');
-  // #964: the internal clocks (METRO/EUCLID) read the BEAT master clock —
-  // one clock, not two. The old phraseBpm slider is gone from the panel.
-  const beatBpm = useStore((s) => s.beatBpm ?? BEAT_DEFAULT_BPM);
   const euclidBeats = useStore((s) => s.euclidBeats);
   const euclidSteps = useStore((s) => s.euclidSteps);
   const euclidRotate = useStore((s) => s.euclidRotate);
@@ -51,53 +50,52 @@ export function usePhraseLoop() {
 
   useEffect(() => {
     if (!phraseEnabled || phraseClock !== 'metro' || !metroTickGated({ slowRender, batchPaused })) return undefined;
-    // #808: the metro is loop time — a wall-clock setInterval keeps ticking
-    // through a freeze and re-rolls the phrase mid-stall. Same accumulator
-    // shape as the EVOLVE interval (App.jsx): holds on a held clock, fires
-    // at most once per threshold crossing on thaw.
-    const stepMs = 60000 / sanitizeBeatBpm(beatBpm);
-    let raf = 0;
-    let lastTick = -1;
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const step = loopIntervalTick(lastTick, loopClock.ms, stepMs);
-      lastTick = step.lastFire;
-      if (step.fire) useStore.getState().tickPhraseBeat();
+    // #3082 (ONE COUNT): advance off the frame clock's beat/bar record published
+    // by clockLive.js, never a second rAF interval counter.
+    const cursor = createPhraseFrameCursor();
+    const offBeat = on(Events.CLOCK_BEAT, (tick) => {
+      const st = useStore.getState();
+      if (!metroTickGated(st)) return;
+      const step = cursor.consume(tick);
+      if (!step) return;
+      st.tickPhraseBeat({ ...tick, lastAbsBeat: step.lastAbsBeat });
+    });
+    const offRestart = on(Events.CLOCK_RESTART, () => cursor.onRestart());
+    return () => {
+      offBeat();
+      offRestart();
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [phraseEnabled, phraseClock, beatBpm, phraseLength, phraseMode, slowRender, batchPaused]);
+  }, [phraseEnabled, phraseClock, phraseLength, phraseMode, slowRender, batchPaused]);
 
-  // #589 — EUCLID rides the same interval and the same freeze gates as METRO,
-  // but advances the phrase on HIT steps only: the step counter moves every
-  // tick, the bar only moves on an `x`. That is where the holes come from.
+  // #589 / #3082 — EUCLID rides the same frame-clock beats and freeze gates as
+  // METRO, advancing the phrase on HIT steps only: the step counter moves every
+  // frame-clock beat, the bar only moves on an `x`.
   //
-  // The counter is a ref reset by this effect, so changing clock source,
-  // pattern or BPM restarts the figure at step 0 rather than resuming
-  // mid-pattern — a switch is immediate and lands on the downbeat.
+  // The counter resets with this effect (and on CLOCK_RESTART), so changing
+  // clock source or pattern restarts the figure at step 0 on the downbeat.
   useEffect(() => {
     if (!phraseEnabled || phraseClock !== 'euclid' || !metroTickGated({ slowRender, batchPaused })) return undefined;
-    // #808: same loop-time accumulator as METRO above — the euclid figure
-    // holds through a freeze instead of stepping on wall time.
-    const stepMs = 60000 / sanitizeBeatBpm(beatBpm);
-    let raf = 0;
-    let lastTick = -1;
+    const cursor = createPhraseFrameCursor();
     let step = 0;
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const acc = loopIntervalTick(lastTick, loopClock.ms, stepMs);
-      lastTick = acc.lastFire;
-      if (!acc.fire) return;
+    const offBeat = on(Events.CLOCK_BEAT, (tick) => {
+      const st = useStore.getState();
+      if (!metroTickGated(st)) return;
+      if (!cursor.consume(tick)) return;
       const hit = euclidHit(step, euclidBeats, euclidSteps, euclidRotate);
       step += 1;
-      if (hit) useStore.getState().tickPhraseBeat();
+      if (hit) st.tickPhraseBeat();
+    });
+    const offRestart = on(Events.CLOCK_RESTART, () => {
+      cursor.onRestart();
+      step = 0;
+    });
+    return () => {
+      offBeat();
+      offRestart();
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
   }, [
     phraseEnabled,
     phraseClock,
-    beatBpm,
     phraseLength,
     phraseMode,
     euclidBeats,
