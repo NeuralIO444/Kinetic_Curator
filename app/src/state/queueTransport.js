@@ -1,12 +1,13 @@
-// HITS queue transport (#966) — pure helpers, no React, no store.
+// HITS queue transport (#966, #3085) — pure helpers, no React, no store.
 // The queue is the FavoritesTray's visible setlist window: performance order
 // is favorites array order (oldest → newest), last N visible.
+// #3085 (CHOREO fold-in sweep §2.6): BEAT mode reads the frame clock's beat/bar
+// record instead of a hard-coded 120 BPM fallback; TIME mode is untouched.
+import { BEAT_DEFAULT_BPM } from '../gl/beatClock.mjs';
+import { BEATS_PER_BAR } from '../gl/musicalClock.mjs';
 
 /** Tray window size — matches FavoritesTray's MAX_VISIBLE. */
 export const QUEUE_MAX_VISIBLE = 12;
-
-/** Fallback tempo until the UX-4 BEAT button (state.beatBpm) lands. */
-export const QUEUE_BEAT_FALLBACK_BPM = 120;
 
 export const QUEUE_SECONDS_MIN = 2;
 export const QUEUE_SECONDS_MAX = 60;
@@ -52,13 +53,82 @@ export function sanitizeQueueSource(v) {
 }
 
 /**
- * Milliseconds a hit holds before the transport advances.
- * TIME: seconds per hit. BEAT: beats per hit at the BEAT-button tempo.
+ * Effective tempo in BPM from the frame clock's musical record (or a numeric BPM
+ * override when no frame clock record is present), falling back to the shared
+ * BEAT_DEFAULT_BPM — never a separate queue-only tempo constant (#3085).
  */
-export function queueHoldMs(source, secondsPerHit, beatsPerHit, beatBpm) {
+export function queueClockBpm(clockOrBpm, fallbackBpm) {
+  const fromClock = clockOrBpm && typeof clockOrBpm === 'object' ? Number(clockOrBpm.bpm) : Number(clockOrBpm);
+  if (Number.isFinite(fromClock) && fromClock > 0) return fromClock;
+  const fb = Number(fallbackBpm);
+  if (Number.isFinite(fb) && fb > 0) return fb;
+  return BEAT_DEFAULT_BPM;
+}
+
+/** Whole-beat index of a frame clock beat/bar record, or null if malformed. */
+export function queueBeatIndex(tick, beatsPerBar = BEATS_PER_BAR) {
+  if (!tick || typeof tick !== 'object') return null;
+  if (Number.isInteger(tick.bar) && Number.isInteger(tick.beat)) {
+    return tick.bar * beatsPerBar + tick.beat;
+  }
+  if (Number.isFinite(tick.pos)) return Math.floor(tick.pos);
+  return null;
+}
+
+/**
+ * Pure beat counter driven by the frame clock's beat/bar record (#3085).
+ * Counts whole beats elapsed since the current hit began; returns true on the
+ * beat that reaches beatsPerHit (and resets for the next hit). Duplicate beat
+ * indices are ignored; clock restarts re-anchor cleanly without firing early.
+ */
+export function createQueueBeatTracker(beatsPerHit, { beatsPerBar = BEATS_PER_BAR } = {}) {
+  let target = sanitizeQueueBeats(beatsPerHit);
+  let elapsed = 0;
+  let lastIdx = null;
+  return {
+    onBeat(tick) {
+      const idx = queueBeatIndex(tick, beatsPerBar);
+      if (idx === null) return false;
+      if (lastIdx !== null) {
+        if (idx === lastIdx) return false;
+        if (idx < lastIdx) {
+          lastIdx = idx;
+          elapsed = 0;
+          return false;
+        }
+        elapsed += idx - lastIdx;
+      } else {
+        elapsed += 1;
+      }
+      lastIdx = idx;
+      if (elapsed >= target) {
+        elapsed = 0;
+        return true;
+      }
+      return false;
+    },
+    onRestart() {
+      elapsed = 0;
+      lastIdx = null;
+    },
+    reset(nextBeatsPerHit) {
+      if (nextBeatsPerHit !== undefined) target = sanitizeQueueBeats(nextBeatsPerHit);
+      elapsed = 0;
+      lastIdx = null;
+    },
+    elapsed: () => elapsed,
+  };
+}
+
+/**
+ * Milliseconds a hit holds before the transport advances (display estimate in
+ * BEAT mode, exact hold duration in TIME mode).
+ * TIME: seconds per hit. BEAT: beats per hit at the frame clock's tempo.
+ */
+export function queueHoldMs(source, secondsPerHit, beatsPerHit, clockOrBpm) {
   if (sanitizeQueueSource(source) === 'beat') {
     const beats = sanitizeQueueBeats(beatsPerHit);
-    const bpm = Number(beatBpm) > 0 ? Number(beatBpm) : QUEUE_BEAT_FALLBACK_BPM;
+    const bpm = queueClockBpm(clockOrBpm);
     return Math.round((beats * 60000) / bpm);
   }
   return Math.round(sanitizeQueueSeconds(secondsPerHit) * 1000);
