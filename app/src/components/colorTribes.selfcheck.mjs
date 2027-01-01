@@ -68,11 +68,14 @@ ok('amber means one thing: only these files may use it, and a new one has to be 
   // which is Davis's family per rule 5. The tile face and tier stay TE.)
   // (#1560 S2: RoomFaces reads Davis's token to paint his dithered face — the face IS Davis, amber's family
   // by rule 6.)
+  // (#3077: RoomGlyphStrip reads Davis's token to paint the OVERLAP seat's 56x13 dot-grid glyph — OVERLAP IS Davis,
+  // amber's family by rule 6.)
   assert.deepEqual(
     users,
     [
       'panels/KernelPanel.jsx',
       'panels/directors/RoomFaces.jsx',
+      'panels/directors/RoomGlyphStrip.jsx',
       'panels/stimulus/MeterHero.jsx',
       'styles/controls.css',
       'styles/layout.css',
