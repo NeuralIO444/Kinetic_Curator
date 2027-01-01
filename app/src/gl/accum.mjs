@@ -390,6 +390,8 @@ export function accumRecipeParams({
   wetMask = null,
   pigStep = 0,
   pigDep = null,
+  dripStep = 0,
+  dripDep = null,
   ageBuffer = false,
   dt = 1 / 60,
   stats = false,
@@ -475,6 +477,10 @@ export function accumRecipeParams({
     // pack, so a pigment-free field renders byte-identically.
     pigStep: pigStep === 1 ? 1 : 0,
     pigDep: pigStep === 1 ? pigDep : null,
+    // #2765 DR2: drip trail deposit gate — same integer discipline as wetStep/pigStep.
+    // 0 skips the deposit upload and over-pass completely (unarmed Looks byte-identical).
+    dripStep: dripStep === 1 ? 1 : 0,
+    dripDep: dripStep === 1 ? dripDep : null,
     // Phase B3 — echoes. echoTaps K: tap i mixes the frame from i+1 steps
     // ago (delays 1..K), additive ghosts; weights decay with age. 0 = no
     // ring, no mix pass — exactly the old composite.
@@ -2080,6 +2086,41 @@ export function mirrorAccumStep({ accum, frame, w, h, params, echo = null, age =
     comp[i + 2] = (1 - wet) * ob + wet * pigment[2] * oa;
     comp[i + 3] = oa;
   }
+  // #2765 DR2 — drip deposit over-pass mirror: bilinear premultiplied source-over
+  // of the drip pack onto comp, so drip trails become ordinary ACCUM content and
+  // fade on ACCUM's fade. Skipped when dripStep !== 1 (unarmed Looks byte-identical).
+  if (p.dripStep === 1 && p.dripDep) {
+    const dep = p.dripDep;
+    const gn = dep.n;
+    const dat = (j, ii, c) => dep.rgba[(j * gn + ii) * 4 + c] / 255;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = (x + 0.5) / w;
+        const v = (y + 0.5) / h;
+        const gx = Math.max(0, Math.min(gn - 1.0001, u * (gn - 1)));
+        const gy = Math.max(0, Math.min(gn - 1.0001, v * (gn - 1)));
+        const i0 = gx | 0;
+        const j0 = gy | 0;
+        const tx = gx - i0;
+        const ty = gy - j0;
+        const i1 = Math.min(gn - 1, i0 + 1);
+        const j1 = Math.min(gn - 1, j0 + 1);
+        const ch = (c) =>
+          (1 - tx) * (1 - ty) * dat(j0, i0, c) +
+          tx * (1 - ty) * dat(j0, i1, c) +
+          (1 - tx) * ty * dat(j1, i0, c) +
+          tx * ty * dat(j1, i1, c);
+        const sa = ch(3);
+        if (!(sa > 0)) continue;
+        const o = (y * w + x) * 4;
+        const inv = 1 - sa;
+        comp[o] = ch(0) + comp[o] * inv;
+        comp[o + 1] = ch(1) + comp[o + 1] * inv;
+        comp[o + 2] = ch(2) + comp[o + 2] * inv;
+        comp[o + 3] = sa + comp[o + 3] * inv;
+      }
+    }
+  }
   // #1805 — the age reset (AGE_FS mode 1's mirror): where the incoming
   // frame covered (alpha > 0), the newest light is this frame's — age 0.
   // Runs after the composite regardless of optics, exactly as the GPU
@@ -2495,6 +2536,7 @@ export function createAccum(gl, bridge, { width, height, resDiv = 1 }) {
   const wetVelTex = makeLinear();
   const wetMaskTex = makeLinear();
   const pigDepTex = makeLinear(); // #1811: deposited KM reflectance pack
+  let dripTex = null; // #2765 DR2: lazily allocated only when a Look arms drip
   const uploadPacked = (tex, packed) => {
     if (!packed) return;
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -2790,6 +2832,20 @@ export function createAccum(gl, bridge, { width, height, resDiv = 1 }) {
         });
       }
       cur = write;
+      // #2765 DR2 — inject drip trail deposits into ACCUM via the existing source-over
+      // pass so slime drips over the graphic and fades on ACCUM's own spectral fade.
+      // Skipped completely when dripStep !== 1 (unarmed Looks byte-identical).
+      if (p.dripStep === 1 && p.dripDep) {
+        if (!dripTex) dripTex = makeLinear();
+        uploadPacked(dripTex, p.dripDep);
+        write = other();
+        pass('over', write, (u, bind) => {
+          gl.uniform1i(u.u_src, bind(0, dripTex));
+          gl.uniform1i(u.u_dst, bind(1, cur.tex));
+          gl.uniform1f(u.u_headBoost, 1.0);
+        });
+        cur = write;
+      }
       // #1805 — the age reset (AGE_FS mode 1): where the incoming frame
       // covered, the newest light is this frame's — age 0. Runs after the
       // over, before the glow (bloom is the buffer's own light, not a
@@ -2947,6 +3003,7 @@ export function createAccum(gl, bridge, { width, height, resDiv = 1 }) {
       gl.deleteTexture(wetMaskTex);
       gl.deleteTexture(scanDelayTex);
       gl.deleteTexture(pigDepTex);
+      if (dripTex) gl.deleteTexture(dripTex);
       gl.deleteBuffer(vbo);
       // Bridge-owned feedback targets die with bridge.dispose().
     },

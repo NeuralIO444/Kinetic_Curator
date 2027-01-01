@@ -150,6 +150,7 @@ import { isLeave, isRibbon, isComet } from './trailMode.mjs';
 import { buildFlowField } from './flowField.mjs';
 import { createNoise } from '../engine/noise.js';
 import { accumRecipeParams, applyAudioEnvelope } from './accum.mjs';
+import { createDripField, marksFromInstances } from './dripField.mjs'; // #2765 DR2: per-Look drip deposit into ACCUM
 import { scanoKnobsFromLayout } from './scanography.mjs'; // #2252: the slit-scan's recipe boundary
 import { DEBUG_AGE, setAgeReader } from './ageLive.mjs'; // #1805: the ?debug=age readout's wire
 import {
@@ -549,6 +550,7 @@ export function createLiveLoop(
   // frame; it survives ACCUM toggles and faults (service.dispose() at
   // loop teardown is the only destroy).
   const wetFrame = createWetFrameService();
+  const dripField = createDripField(); // #2765 DR2: zero-cost when unarmed or under scanography
   // #1841 (slice B): the dish's read of this service, registered for
   // the resolver's dish session (a module channel, not a frame input —
   // see setLiveWetSampler in liveResolve.mjs). The resolver is created
@@ -2079,12 +2081,13 @@ export function createLiveLoop(
       !s.perfTier1 &&
       !shedNow?.water;
     if (wantsWater && !shedNow?.wakes) tagGardenWakes(contract.instances, getState().customAssets);
+    const fieldFrozen = accumFrozen || s.running === false || frozenOf(s);
     const wet = wetFrame.frame({
       consumers: { accum: !!layoutParams.accumulation, soak: anyWetSoak, dish: dishWet.present },
       shed: s.perfTier1 ? 'perfTier1' : null,
       degradedOk: dishWet.present,
       wetness: layoutParams.accumulationWetness,
-      freeze: accumFrozen || s.running === false || frozenOf(s),
+      freeze: fieldFrozen,
       seed: s.seed,
       width: canvasW,
       height: canvasH,
@@ -2157,6 +2160,23 @@ export function createLiveLoop(
     // the frame's own layout params: armed only when the standing
     // Look's recipe carries them (scanoKnobsFromLayout decides).
     const scanoKnobs = scanoKnobsFromLayout(layoutParams);
+    const accumLive = !!layoutParams.accumulation && !s.perfTier1 && !scanoKnobs.armed;
+    // #2765 DR2: deterministic drip trail deposits into ACCUM — strictly gated on dripArmed
+    // so unarmed ACCUM Looks do zero work and zero allocations.
+    const dripArmed = accumLive && layoutParams.dripArmed === true;
+    const drip = dripArmed
+      ? dripField.step({
+          layoutParams,
+          marks: fieldFrozen || !(layoutParams.accumulationWetness > 0) ? [] : marksFromInstances(contract.instances),
+          wetness: layoutParams.accumulationWetness,
+          seed: s.seed,
+          width: canvasW,
+          height: canvasH,
+          freeze: fieldFrozen,
+          linear: !!contract.film,
+        })
+      : { dripStep: 0, dripDep: null };
+    if (!dripArmed) dripField.reset();
 
     return {
       payload: {
@@ -2250,6 +2270,8 @@ export function createLiveLoop(
         // result into the recipe (pigStep 0 / null until pigment is live).
         pigStep: wet.pigStep,
         pigDep: wet.pigDep,
+        dripStep: drip.dripStep,
+        dripDep: drip.dripDep,
         leave: isLeave(layoutParams.trail),
         ribbon: isRibbon(layoutParams.trail),
         comet: isComet(layoutParams.trail),
@@ -3410,6 +3432,7 @@ export function createLiveLoop(
           }
         }
         accumObj.begin(beginBg);
+        dripField.reset();
         // #2480: while frozen, no later frame would step the scene back
         // into this freshly flat buffer — the hold would present the
         // flat background while the count stays high. Ask the tick for

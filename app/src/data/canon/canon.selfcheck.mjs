@@ -142,7 +142,10 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   const before2107 = byOldNames([...COMPOSITION_PRESETS.slice(0, 69), COMPOSITION_PRESETS.at(-1)]); // the redraws moved names only
   // #2416 re-pin (both hashes): RASTER gained ONLY a `colorTargets` recipe field —
   // stripping it reproduces 'd22a58ccd0031d29' and '0c561903476d3d3f' exactly.
-  assert.equal(sha(before2107), 'f3ef0d81c552f325', 'the 70 looks are byte-identical');
+  // #2765 DR2 re-pin (both hashes): neon-brood gained ONLY its drip/ACCUM arming params
+  // (accumulation, accumulationFade, accumulationWetness, dripArmed, dripAngle, dripRate) —
+  // stripping them reproduces 'f3ef0d81c552f325' and 'dc045094aedfdbae' exactly; 1 record differs.
+  assert.equal(sha(before2107), 'c117ab1a064a6883', 'the 70 looks are byte-identical');
   // #2252 re-pin: the hash moved on ONE added record — SLIT SCAN at index 73.
   // Verified per-record: removing it reproduces the #2107 hash '545ab8774a087f95'
   // exactly; no existing record changed, order preserved.
@@ -153,8 +156,8 @@ const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').
   // record changed, order preserved, and the 70-look reconstruction above is untouched.
   assert.equal(
     sha(byOldNames(COMPOSITION_PRESETS)),
-    'dc045094aedfdbae', // + 6 HYPE Looks at the tail: removing them reproduces 'df302fca5bd2cd26' exactly
-    '#2107: + 12 looks (techno, pixel, organic); #2252: + SLIT SCAN; #2771: + NEO BRUTALISM',
+    '83c58bc52d1fc8f5', // #2765 DR2: neon-brood drip params (stripping reproduces 'dc045094aedfdbae' exactly)
+    '#2107: + 12 looks (techno, pixel, organic); #2252: + SLIT SCAN; #2771: + NEO BRUTALISM; #2765: neon-brood drip',
   );
   const groupsBefore2107 = PRESET_GROUPS.filter((g) => !['techno', 'pixel', 'organic'].includes(g.id));
   assert.equal(sha(groupsBefore2107), '309f106f646c7efe', 'the 16 look groups are byte-identical');
