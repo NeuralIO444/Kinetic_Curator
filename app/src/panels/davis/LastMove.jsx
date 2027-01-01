@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { emit, Events } from '../../composition/eventBus.js';
 import { lastMover } from '../../curator/lastMove.mjs';
 import { getGardenView, subscribeGarden } from '../../curator/gardenGodsLive.js';
+import { getGhostView, subscribeGhosts } from '../../curator/ghostsLive.js';
 import { getCutView, subscribeCut } from '../../curator/loisCutLive.js';
 import { getSceneView, subscribeScene } from '../../curator/sceneMovesLive.js';
 import { getSpecialtyView, subscribeSpecialty } from '../../curator/specialtyLive.js';
@@ -15,10 +16,10 @@ function newest() {
   if (lastMover() === 'lois') return { who: 'cover', ...getCutView() };
   if (lastMover() === 'scene' || lastMover() === 'garden') {
     const move = lastMover() === 'scene' ? getSceneView() : getGardenView();
-    return move && { ...move, who: move.who === 'lois' ? 'cover' : 'overlap' };
+    return move && { ...move, who: hornLabel(move.who) };
   }
-  if (lastMover() === 'specialist') {
-    const move = getSpecialtyView();
+  if (lastMover() === 'specialist' || lastMover() === 'ghost') {
+    const move = lastMover() === 'ghost' ? getGhostView() : getSpecialtyView();
     return move && { ...move, who: hornLabel(move.who) }; // the callsign, never the name
   }
   const last = getTrioView()?.last ?? null;
@@ -37,6 +38,7 @@ export function LastMove() {
       subscribeCut(look),
       subscribeScene(look),
       subscribeGarden(look),
+      subscribeGhosts(look),
       subscribeSpecialty(look),
     ];
     return () => {

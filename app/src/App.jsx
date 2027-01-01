@@ -134,10 +134,12 @@ import { startSceneMoves } from './curator/sceneMovesLive.js';
 import { startSpecialty } from './curator/specialtyLive.js'; // the persona he picked, in its own area
 import { pickedPersonas } from './curator/pickedPersonas.js';
 import { isLiveSwarmMode, swarmsOnly } from './data/layout-modes.js';
+import { stratumRotationOf } from './state/stratumRotation.js';
 import { scanoKnobsFromLayout } from './gl/scanography.mjs';
 import { PALETTES } from './data/palettes.js';
 import { takeBigMove } from './engine/choreo/score.mjs';
 import { startGardenGods } from './curator/gardenGodsLive.js';
+import { startGhosts } from './curator/ghostsLive.js';
 import { startLoisCut } from './curator/loisCutLive.js';
 import { loisActivity, LOIS_VIBE_DWELL_MS } from './curator/loisActivity.js';
 
@@ -464,6 +466,22 @@ function AppInner() {
       getSeed: () => useStore.getState().seed,
       isReplaying: isPlaybackActive,
     });
+    // the garden game, step 2: a ghost stirs in one mark, and a touch lets it in
+    const ghosts = startGhosts({
+      isTaken: () => {
+        const { lockedParams, voiceMix } = useStore.getState();
+        return !!(voiceMix || lockedParams.mode || lockedParams.composition);
+      },
+      isBusy: () => gardenGods.busy(),
+      getLayer: () => {
+        const st = useStore.getState();
+        return { id: st.activeLayerId, turn: stratumRotationOf(st.layers.find((l) => l.id === st.activeLayerId)) };
+      },
+      getWhy: (persona, tags) => ensureArchiveRetriever().entryForMove(persona, tags),
+      getSeed: () => useStore.getState().seed,
+      isReplaying: isPlaybackActive,
+      lean: gardenGods.lean,
+    });
     // persona plan step 6: LOIS clears the stage to a few big marks for a phrase, once in a while
     const loisCut = startLoisCut({
       getTier: () => presence.contextFor('lois').tier,
@@ -721,6 +739,7 @@ function AppInner() {
       stopReviewVoice();
       stopTreatments();
       trio.stop();
+      ghosts.stop();
       gardenGods.stop();
       loisCut.stop();
       sceneMoves.stop();

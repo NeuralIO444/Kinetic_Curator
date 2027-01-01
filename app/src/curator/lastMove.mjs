@@ -2,7 +2,7 @@
 // says at which bar its last one landed, and the newer one is the one shown and taken back. Newer is by when it was
 // said, not by its bar: the bar counter starts over with REC.
 
-const last = { davis: null, lois: null, scene: null, garden: null, specialist: null }; // { bar, seq }
+const last = { davis: null, lois: null, scene: null, garden: null, ghost: null, specialist: null }; // { bar, seq }
 let seq = 0;
 
 /** `bar` of the persona's last move that still stands, or null when there is none. */
@@ -13,6 +13,7 @@ export function noteLastMove(persona, bar) {
 }
 /**
  * 'davis' (his dials and sound) | 'lois' (his cut and hush) | 'scene' (either one's palette or Look) | 'garden' (a god's move) |
+ * 'ghost' (ghostsLive.js) |
  * 'specialist' (specialtyLive.js) | null
  */
 export function lastMover() {

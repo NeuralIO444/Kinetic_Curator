@@ -15,6 +15,10 @@ export function panFromDrag(startPanX, startPanY, startX, startY, clientX, clien
   };
 }
 
+/** A press that travelled no further than this (client px) is a tap, not a drag. */
+export const TAP_TRAVEL = 8;
+export const isTap = (startX, startY, clientX, clientY) => Math.hypot(clientX - startX, clientY - startY) <= TAP_TRAVEL;
+
 /**
  * The attractor point for a pointer event: client coords → canvas
  * coords → world coords (through pan/zoom).
