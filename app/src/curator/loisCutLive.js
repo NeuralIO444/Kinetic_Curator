@@ -15,7 +15,14 @@
 // THE ARTIST WINS. A hand on any stage control, a roll, or the undo brings the marks back at once, and he keeps off the
 // stage for 32 bars.
 import { on, Events } from '../composition/eventBus.js';
-import { GLIDE_BEATS, GLIDE_STEP_MS, createRoomGate, easeWithWeight, noteBigMove } from './stageDoorway.mjs';
+import {
+  GLIDE_BEATS,
+  GLIDE_STEP_MS,
+  admitDoorwayMove,
+  createRoomGate,
+  easeWithWeight,
+  noteBigMove,
+} from './stageDoorway.mjs';
 import { lastMover, noteLastMove } from './lastMove.mjs';
 import { pickEntry } from './stageMoves.mjs';
 import { leadName } from '../gl/soundHush.mjs';
@@ -190,7 +197,7 @@ export function startLoisCut({
       return;
     }
     if (!why) return; // no entry, no move
-    if (move.big && !mayMove()) return; // another persona had this stretch
+    if (!admitDoorwayMove({ by: 'lois', big: move.big === true, gate, bar, mayMove }).ok) return; // CHOREO step 5 (#3081)
     cut = { until: bar + CUT_PHRASE_BARS, move };
     easeTo(move, move.amount[gate.intensity()] ?? move.amount.mid);
     publish({ bar, words, why: { cite: why.cite, title: why.title }, undoable: true });
