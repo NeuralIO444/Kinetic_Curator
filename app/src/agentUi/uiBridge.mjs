@@ -40,6 +40,7 @@ import { nextRoute } from '../data/audioRoutes.js';
 import { getPresetsByGroup } from '../data/presets.js';
 import { treatments } from '../curator/treatmentsLive.mjs';
 import { choreoApi } from '../engine/choreo/api.mjs'; // CHOREO (#3060): motion, asked for in words
+import * as choreoScore from '../engine/choreo/score.mjs';
 import { AGENT_UI_SCHEMA, UI_CONTROLS, buildManifest, controlById } from './uiRegistry.mjs';
 
 // Module channels: keyed exactly as the registry names them ('<module>#<export>').
@@ -51,6 +52,13 @@ export const MODULE_CHANNELS = Object.freeze({
   'biology/policy.js#resetBiologyPolicy': () => biologyPolicy.resetBiologyPolicy(),
   'curator/taste.js#setActivePersona': (id) => tasteModule.setActivePersona(id),
   'gl/governorEventLog.mjs#clearGovernorEvents': () => governorLog.clearGovernorEvents(),
+  'engine/choreo/score.mjs#askLevel': (layer, amount) => choreoScore.askLevel(layer, amount),
+  'engine/choreo/score.mjs#askMove': (id, how) => {
+    if (choreoScore.askMove(id, how ?? {}) === false) {
+      throw new Error('not now: too many moves at once, or a persona asked inside the 16 bars after a big one');
+    }
+  },
+  'engine/choreo/score.mjs#askCalm': (beats) => choreoScore.askCalm(beats),
 });
 
 // Module-held reads, for registry reads of the form 'module:<module>#<export>'.
@@ -61,6 +69,9 @@ export const MODULE_READS = Object.freeze({
   'curator/castTasteLive.js#getCastMarks': () => castTasteLive.getCastMarks(),
   'engine/seasonArc.mjs#standingSeason': () => standingSeason(),
   'personas/tuning.mjs#tuningValue': ({ param }) => tuningModule.tuningValue(param),
+  'engine/choreo/score.mjs#choreoLevels': () => choreoScore.choreoLevels(),
+  'engine/choreo/score.mjs#choreoMoves': () => choreoScore.choreoMoves(),
+  'engine/choreo/score.mjs#choreoCalm': () => choreoScore.choreoCalm(),
 });
 
 // Recipes: channels whose payload is derived from live state, built with the same

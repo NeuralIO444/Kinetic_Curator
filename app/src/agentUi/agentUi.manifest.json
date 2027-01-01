@@ -193,6 +193,9 @@
       "module:curator/castTasteLive.js#getCastBase",
       "module:curator/castTasteLive.js#getCastMarks",
       "module:curator/taste.js#getActivePersonaId",
+      "module:engine/choreo/score.mjs#choreoCalm",
+      "module:engine/choreo/score.mjs#choreoLevels",
+      "module:engine/choreo/score.mjs#choreoMoves",
       "module:engine/seasonArc.mjs#standingSeason",
       "module:personas/tuning.mjs#tuningValue",
       "morphDurationMs",
@@ -373,6 +376,9 @@
       "build.drift",
       "build.breath-in-wind",
       "build.life",
+      "build.choreo-level",
+      "build.choreo-move",
+      "build.choreo-calm",
       "build.behave",
       "build.season",
       "build.particles",
@@ -573,7 +579,7 @@
         "id": "build",
         "label": "P03 BUILD",
         "where": "layout params, strata, swarm, accum, sun, macros",
-        "controls": 126
+        "controls": 129
       },
       {
         "id": "play",
@@ -2624,6 +2630,49 @@
           "layoutParams.lifeDrift"
         ],
         "source": "panels/layout/MotionDial.jsx"
+      },
+      {
+        "id": "build.choreo-level",
+        "panel": "build",
+        "label": "CHOREO — level",
+        "kind": "slider",
+        "does": "Sets a CHOREO layer’s strength (0 none, 1 as made, 2 twice), eased over LEVEL_EASE_BEATS and recorded in takes.",
+        "stress": "walk",
+        "channelKind": "module",
+        "family": true,
+        "reads": [
+          "module:engine/choreo/score.mjs#choreoLevels"
+        ],
+        "note": "CHOREO one-API level call (also on window.__KC_UI__.choreo.level). param = layer (all | move | beat | breeze | layout); value = 0..2.",
+        "source": "engine/choreo/api.mjs"
+      },
+      {
+        "id": "build.choreo-move",
+        "panel": "build",
+        "label": "CHOREO — move",
+        "kind": "select",
+        "does": "Asks CHOREO for one whole-stage move from the next beat, sized and eased under the shared limits.",
+        "stress": "walk",
+        "channelKind": "module",
+        "reads": [
+          "module:engine/choreo/score.mjs#choreoMoves"
+        ],
+        "note": "CHOREO one-API move call (also on window.__KC_UI__.choreo.move). value = move id; optional param = { beats, strength, dir, by }. Refused past MOVES_MAX or inside a persona 16-bar window.",
+        "source": "engine/choreo/api.mjs"
+      },
+      {
+        "id": "build.choreo-calm",
+        "panel": "build",
+        "label": "CHOREO — calm",
+        "kind": "slider",
+        "does": "Steps the breeze and beat back to a slow breath for the asked number of beats, then returns.",
+        "stress": "probe",
+        "channelKind": "module",
+        "reads": [
+          "module:engine/choreo/score.mjs#choreoCalm"
+        ],
+        "note": "CHOREO one-API calm call (also on window.__KC_UI__.choreo.calm). value = beats (1..64). Probed in stress because calm decays over musical beats and has no cancel-to-0 value.",
+        "source": "engine/choreo/api.mjs"
       },
       {
         "id": "build.behave",
@@ -6738,6 +6787,45 @@
       }
     },
     {
+      "id": "build.choreo-level",
+      "source": "engine/choreo/api.mjs",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "module:engine/choreo/score.mjs#choreoLevels": {
+            "description": "the live value at module:engine/choreo/score.mjs#choreoLevels"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.choreo-move",
+      "source": "engine/choreo/api.mjs",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "module:engine/choreo/score.mjs#choreoMoves": {
+            "description": "the live value at module:engine/choreo/score.mjs#choreoMoves"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.choreo-calm",
+      "source": "engine/choreo/api.mjs",
+      "output": {
+        "type": "object",
+        "description": "the bridge read() answer values: the control's registered read paths resolved live, keyed by path",
+        "properties": {
+          "module:engine/choreo/score.mjs#choreoCalm": {
+            "description": "the live value at module:engine/choreo/score.mjs#choreoCalm"
+          }
+        }
+      }
+    },
+    {
       "id": "build.behave",
       "source": "panels/layout/ChipRows.jsx",
       "output": {
@@ -9133,6 +9221,15 @@
           },
           "module:curator/taste.js#getActivePersonaId": {
             "description": "the live value at module:curator/taste.js#getActivePersonaId"
+          },
+          "module:engine/choreo/score.mjs#choreoCalm": {
+            "description": "the live value at module:engine/choreo/score.mjs#choreoCalm"
+          },
+          "module:engine/choreo/score.mjs#choreoLevels": {
+            "description": "the live value at module:engine/choreo/score.mjs#choreoLevels"
+          },
+          "module:engine/choreo/score.mjs#choreoMoves": {
+            "description": "the live value at module:engine/choreo/score.mjs#choreoMoves"
           },
           "module:engine/seasonArc.mjs#standingSeason": {
             "description": "the live value at module:engine/seasonArc.mjs#standingSeason"
@@ -19203,6 +19300,234 @@
         "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
       ],
       "stress": "walk"
+    },
+    {
+      "id": "build.choreo-level",
+      "panel": "build",
+      "kind": "slider",
+      "description": "Sets a CHOREO layer’s strength (0 none, 1 as made, 2 twice), eased over LEVEL_EASE_BEATS and recorded in takes.",
+      "source": "engine/choreo/api.mjs",
+      "channel": {
+        "kind": "module",
+        "module": "engine/choreo/score.mjs",
+        "export": "askLevel",
+        "args": [
+          "$param",
+          "$value"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2,
+            "description": "the actuation value, in the units the control's channel emits"
+          },
+          "param": {
+            "description": "the family instance key — which instance of the repeated control (see the entry's note)"
+          }
+        },
+        "required": [
+          "param"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk",
+      "family": true,
+      "walk": [
+        0.5,
+        1,
+        1.5
+      ],
+      "note": "CHOREO one-API level call (also on window.__KC_UI__.choreo.level). param = layer (all | move | beat | breeze | layout); value = 0..2."
+    },
+    {
+      "id": "build.choreo-move",
+      "panel": "build",
+      "kind": "select",
+      "description": "Asks CHOREO for one whole-stage move from the next beat, sized and eased under the shared limits.",
+      "source": "engine/choreo/api.mjs",
+      "channel": {
+        "kind": "module",
+        "module": "engine/choreo/score.mjs",
+        "export": "askMove",
+        "args": [
+          "$value",
+          "$param"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "enum": [
+              "lean",
+              "gather",
+              "open",
+              "swell",
+              "ring",
+              "wave"
+            ],
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "walk",
+      "note": "CHOREO one-API move call (also on window.__KC_UI__.choreo.move). value = move id; optional param = { beats, strength, dir, by }. Refused past MOVES_MAX or inside a persona 16-bar window."
+    },
+    {
+      "id": "build.choreo-calm",
+      "panel": "build",
+      "kind": "slider",
+      "description": "Steps the breeze and beat back to a slow breath for the asked number of beats, then returns.",
+      "source": "engine/choreo/api.mjs",
+      "channel": {
+        "kind": "module",
+        "module": "engine/choreo/score.mjs",
+        "export": "askCalm",
+        "args": [
+          "$value"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "the actuation value, in the units the control's channel emits"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "description": "the bridge act() answer: the control's registered reads snapshotted before and after the actuation, so the caller verifies the change landed instead of trusting the report",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads before the actuation (null when it registers no reads)"
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the control's registered reads after the actuation"
+          },
+          "error": {
+            "type": "string",
+            "description": "present when ok is false: why the channel could not be performed"
+          },
+          "noop": {
+            "type": "boolean",
+            "description": "present on a toggle actuated with the state it already holds: a no-op success"
+          }
+        },
+        "required": [
+          "ok",
+          "id"
+        ]
+      },
+      "failureModes": [
+        "the bridge reports the failure, never throws across the hook: a channel that cannot be performed answers { ok: false, error } and nothing changes"
+      ],
+      "stress": "probe",
+      "note": "CHOREO one-API calm call (also on window.__KC_UI__.choreo.calm). value = beats (1..64). Probed in stress because calm decays over musical beats and has no cancel-to-0 value."
     },
     {
       "id": "build.behave",
