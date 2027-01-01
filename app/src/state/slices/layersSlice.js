@@ -75,7 +75,7 @@ function freshSnapshot(seed, seedOffsets) {
     seedOffsets: normalizeSeedOffsets(seedOffsets),
     paletteId: 'praystation',
     paletteOverrides: null,
-    layoutParams: { ...DEFAULT_LAYOUT_PARAMS },
+    layoutParams: { ...DEFAULT_LAYOUT_PARAMS, transport: 'flow' },
     lockedParams: {},
     caGrid: null,
     enabledAssets: { ...initialEnabledAssets },
