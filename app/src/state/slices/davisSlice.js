@@ -4,7 +4,7 @@ import { createGrid, stepGrid } from '../../engine/ca-engine.js';
 import { generateLayoutTargets, MORPHABLE_KEYS, PALETTE_IDS } from '../paramUtils.js';
 import { genId } from '../id.js';
 import { stackOf, expandStack } from '../recipeStack.js'; // #1131: a keep carries the layer stack
-import { tickPhraseBeat } from '../phraseTick.js';
+import { tickPhraseBeat, tickPhraseFromFrameClock } from '../phraseTick.js';
 import { sanitizeBeatRoute } from '../beatArbiter.js';
 import { pushToUndo, UNDO_KIND_LAYERS, UNDO_KIND_SHELF } from '../history.js';
 import { normalizeSeedOffsets } from '../../engine/kernel/rng.js';
@@ -963,9 +963,16 @@ export const createDavisSlice = (set) => {
         seed: state.phraseOriginSeed != null ? state.phraseOriginSeed : state.seed,
       })),
 
-    tickPhraseBeat: () =>
+    tickPhraseBeat: (clockTick) =>
       set((state) => {
-        const next = tickPhraseBeat(state, { stepGrid, createGrid });
+        const next =
+          clockTick && typeof clockTick === 'object'
+            ? tickPhraseFromFrameClock(state, clockTick, {
+                stepGrid,
+                createGrid,
+                lastAbsBeat: clockTick.lastAbsBeat,
+              })
+            : tickPhraseBeat(state, { stepGrid, createGrid });
         if (next.phraseDidWrap) {
           const rest = { ...next };
           delete rest.phraseDidWrap;

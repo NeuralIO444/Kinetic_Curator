@@ -178,8 +178,8 @@ export const EVENT_REGISTRY = {
     ],
   },
   CLOCK_BEAT: {
-    handler: ['panels/davis/QueueTransport.jsx'],
-    note: 'published by clockLive each whole beat (#1458); HITS queue BEAT mode counts beats off the frame clock (#3085)',
+    handler: ['hooks/usePhraseLoop.js', 'panels/davis/QueueTransport.jsx'],
+    note: 'published by clockLive each whole beat (#1458); phrase clock METRO/EUCLID (#3082) and HITS queue BEAT mode (#3085) read beats off the frame clock',
   },
   CLOCK_BAR: {
     handler: [
@@ -192,8 +192,13 @@ export const EVENT_REGISTRY = {
     ],
   },
   CLOCK_RESTART: {
-    handler: ['curator/castRecastLive.js', 'curator/castTasteLive.js', 'panels/davis/QueueTransport.jsx'],
-    note: 'published by clockLive where the bus resets (#2781): the two cast drivers and HITS queue BEAT mode reset their machines on it',
+    handler: [
+      'curator/castRecastLive.js',
+      'curator/castTasteLive.js',
+      'hooks/usePhraseLoop.js',
+      'panels/davis/QueueTransport.jsx',
+    ],
+    note: 'published by clockLive where the bus resets (#2781): the two cast drivers, phrase clock (#3082), and HITS queue BEAT mode (#3085) reset on it',
   },
   ACTIVITY_HEARTBEAT: {
     handler: ['personas/wireLive.js'],
