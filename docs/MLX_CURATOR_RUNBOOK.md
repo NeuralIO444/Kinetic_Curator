@@ -131,8 +131,8 @@ python3 studio/curator.py apply-sheet --index pool/curator-index.npz \
 
 Aim for **at least 20 likes and 20 passes** — the probe needs both sides.
 Shortcut: your HITS exports convert directly —
-`python3 studio/hits_bridge.py build --help` turns favourited seeds into
-`labels.json`.
+`python3 studio/hits_bridge.py build --help` turns your favourites into
+`labels.json`, one like per different scene (favourites that share a seed stay apart).
 
 **No-export path (#1173):** every keep (F, J, ★) and every pass (X) in the
 app appends one line to `keeps.jsonl` / `passes.jsonl`. Save them with
@@ -212,7 +212,8 @@ python3 studio/hits_bridge.py pool --recipes pool-recipes/ --pool pool/      # r
 
 # 2. your favorites are the likes
 python3 studio/hits_bridge.py build --hits export.json --pool pool/ --out labels.json
-#    -> labels.json + features.json (renders any kept seed missing from the pool)
+#    -> labels.json + features.json (renders each favorite missing from the pool as hit-<seed>-<recipe>.png)
+#    its first line counts your favorites; the likes at the end should match the "different scenes" there
 
 # 3. embed + train (writes taste.json: probe + distilled head + manifest)
 python3 studio/curator.py embed pool/
