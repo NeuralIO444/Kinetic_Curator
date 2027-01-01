@@ -126,6 +126,6 @@ console.log(`beatClock.selfcheck: OK (${n} checks)`);
 // The store default is the one place that says so; audio on always wins (metroRunning, above).
 {
   const { useStore } = await import('../state/store.js');
-  assert.equal(useStore.getInitialState().beatMetro, true, 'beatMetro defaults on');
+  assert.equal(useStore.getInitialState().beatMetro, false, 'beatMetro defaults off (Matt, 2027-01-01)');
   console.log('beatClock.selfcheck: metro pulse defaults on');
 }
