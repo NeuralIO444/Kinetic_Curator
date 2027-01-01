@@ -106,6 +106,7 @@ export function createChoreoScore() {
     },
     levels: () => Object.fromEntries(LEVEL_LAYERS.map((l) => [l, chosen.get(l) ?? 1])),
     moves: () => [...playing, ...asked].map((m) => m.id),
+    calm: () => (calmAsk > 0 ? calmAsk : calmUntil !== null && last !== null ? Math.max(0, calmUntil - last) : 0),
     /** Back to CHOREO as made: the levels ease home, and a move under way eases out from where it is. */
     reset() {
       chosen.clear();
@@ -178,6 +179,7 @@ export const askCalm = live.askCalm;
 export const takeBigMove = live.takeBigMove;
 export const choreoLevels = live.levels;
 export const choreoMoves = live.moves;
+export const choreoCalm = live.calm;
 export const resetChoreo = live.reset;
 /** The live loop's call: {} unless something was asked, music is playing or MOTION is not at BREEZE. */
 export const choreoInput = (beats, loop, loud, music, motion) => live.frame(beats, loop, loud, music, motion);
