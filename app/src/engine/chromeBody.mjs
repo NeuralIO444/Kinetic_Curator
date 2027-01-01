@@ -43,10 +43,22 @@ export const CHROME_DEFAULT_STOPS = Object.freeze([
   Object.freeze([0.96, 0.98, 1.0]),
 ]);
 
+function parseChromeHorizon(raw) {
+  if (raw === null || raw === undefined || typeof raw === 'boolean') return null;
+  if (typeof raw === 'string' && raw.trim() === '') return null;
+  const h = Number(raw);
+  return Number.isFinite(h) ? h : null;
+}
+
+/** Return true when `layoutParams.chromeHorizon` carries a valid finite number (rejecting null, '', false). */
+export function hasChromeHorizon(layoutParams) {
+  return parseChromeHorizon(layoutParams?.chromeHorizon) !== null;
+}
+
 /** Resolve the per-Look `chromeHorizon` constant, clamped to [0.1, 0.9]. */
 export function chromeHorizonFrom(layoutParams) {
-  const h = Number(layoutParams?.chromeHorizon);
-  if (!Number.isFinite(h)) return CHROME_HORIZON_DEFAULT;
+  const h = parseChromeHorizon(layoutParams?.chromeHorizon);
+  if (h === null) return CHROME_HORIZON_DEFAULT;
   return Math.min(CHROME_HORIZON_MAX, Math.max(CHROME_HORIZON_MIN, h));
 }
 

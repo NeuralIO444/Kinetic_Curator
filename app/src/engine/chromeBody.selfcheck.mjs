@@ -11,6 +11,7 @@ import {
   chromeHorizonFrom,
   chromeShade,
   chromeStopsFromPalette,
+  hasChromeHorizon,
 } from './chromeBody.mjs';
 import { QUAD_FEATURES, QUAD_FEATURE_ALL, QUAD_FS, QUAD_VS, quadFsVariant } from '../gl/shaders.mjs';
 import { INSTANCE_STRIDE, QUAD_LEAN_OFFSETS, packInstanceData, quadFeatureMask } from '../gl/renderer.mjs';
@@ -27,10 +28,18 @@ const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
 console.log('chromeBody.selfcheck (#2767 Loot CH1):');
 
-ok('chromeHorizonFrom defaults to 0.52 and clamps to [0.1, 0.9]', () => {
+ok('chromeHorizonFrom defaults to 0.52, rejects null/empty/false, and clamps to [0.1, 0.9]', () => {
   assert.equal(chromeHorizonFrom(null), CHROME_HORIZON_DEFAULT);
   assert.equal(chromeHorizonFrom({}), CHROME_HORIZON_DEFAULT);
   assert.equal(chromeHorizonFrom({ chromeHorizon: NaN }), CHROME_HORIZON_DEFAULT);
+  assert.equal(chromeHorizonFrom({ chromeHorizon: null }), CHROME_HORIZON_DEFAULT);
+  assert.equal(chromeHorizonFrom({ chromeHorizon: '' }), CHROME_HORIZON_DEFAULT);
+  assert.equal(chromeHorizonFrom({ chromeHorizon: '   ' }), CHROME_HORIZON_DEFAULT);
+  assert.equal(chromeHorizonFrom({ chromeHorizon: false }), CHROME_HORIZON_DEFAULT);
+  assert.equal(hasChromeHorizon({ chromeHorizon: null }), false);
+  assert.equal(hasChromeHorizon({ chromeHorizon: '' }), false);
+  assert.equal(hasChromeHorizon({ chromeHorizon: false }), false);
+  assert.equal(hasChromeHorizon({ chromeHorizon: 0.4 }), true);
   assert.equal(chromeHorizonFrom({ chromeHorizon: 0.01 }), CHROME_HORIZON_MIN);
   assert.equal(chromeHorizonFrom({ chromeHorizon: 0.99 }), CHROME_HORIZON_MAX);
   assert.equal(chromeHorizonFrom({ chromeHorizon: 0.38 }), 0.38);
@@ -91,6 +100,12 @@ ok('QUAD_VS / QUAD_FS / quadFsVariant wire chrome and compile it out when absent
   assert.ok(QUAD_FS.includes('chromeShade('), 'QUAD_FS invokes chromeShade');
   assert.ok(QUAD_FS.includes(CHROME_GLSL), 'QUAD_FS injects CHROME_GLSL');
   assert.ok(QUAD_FEATURES.includes('chrome'), 'QUAD_FEATURES registers chrome');
+  assert.deepEqual(
+    QUAD_FEATURES.slice(0, 7),
+    ['dist', 'hands', 'plate', 'wash', 'stipple', 'eng', 'sun'],
+    'earlier QUAD_FEATURES bit positions stay unchanged (filmLean lock)',
+  );
+  assert.equal(QUAD_FEATURES.at(-1), 'film', 'film stays the last QUAD_FEATURES bit');
   const lean0 = quadFsVariant(0);
   assert.ok(!lean0.includes('v_chrome > 0.5'), 'mask 0 compiles out chrome branch');
   assert.equal(quadFsVariant(QUAD_FEATURE_ALL), QUAD_FS);
@@ -148,11 +163,11 @@ ok(
       paletteId: 'praystation',
       layoutParams: { chromeHorizon: 0.44 },
     };
+    // Resolver-shaped fixtures (no `type: 'content'`, matching liveResolve.mjs / studio/render.mjs)
     const resolvedPlain = [
       {
         id: 'layer-1',
         name: 'KC-1',
-        type: 'content',
         visible: true,
         layoutParams: baseDoc.layoutParams,
         items: [makeItem()],
@@ -162,7 +177,6 @@ ok(
       {
         id: 'layer-1',
         name: 'KC-1',
-        type: 'content',
         visible: true,
         layoutParams: baseDoc.layoutParams,
         items: [makeItem({ chrome: true, glass: true })],
@@ -172,9 +186,7 @@ ok(
     const cPlain1 = buildSceneContract({ doc: baseDoc, resolvedLayers: resolvedPlain });
     const cPlain2 = buildSceneContract({
       doc: { seed: 42, paletteId: 'praystation', layoutParams: {} },
-      resolvedLayers: [
-        { id: 'layer-1', name: 'KC-1', type: 'content', visible: true, layoutParams: {}, items: [makeItem()] },
-      ],
+      resolvedLayers: [{ id: 'layer-1', name: 'KC-1', visible: true, layoutParams: {}, items: [makeItem()] }],
     });
     assert.equal(cPlain1.chrome, undefined, 'unflagged contract omits scene.chrome');
     assert.equal(cPlain1.instances[0].chrome, undefined, 'unflagged instance omits chrome');
@@ -187,6 +199,22 @@ ok(
     assert.equal(cChrome1.chrome.horizon, 0.44, 'contract carries per-Look chromeHorizon');
     assert.equal(cChrome1.chrome.stops.length, 5, 'contract carries 5 palette stops');
     assert.equal(JSON.stringify(cChrome1), JSON.stringify(cChrome2), 'chrome contract replays identically');
+
+    // Multi-layer: prefers the content layer containing chrome items over an earlier non-chrome layer
+    const cMulti = buildSceneContract({
+      doc: { seed: 42, paletteId: 'praystation', layoutParams: {} },
+      resolvedLayers: [
+        { id: 'layer-1', name: 'BG', visible: true, layoutParams: { chromeHorizon: 0.25 }, items: [makeItem()] },
+        {
+          id: 'layer-2',
+          name: 'FG',
+          visible: true,
+          layoutParams: { chromeHorizon: 0.72 },
+          items: [makeItem({ chrome: true })],
+        },
+      ],
+    });
+    assert.equal(cMulti.chrome.horizon, 0.72, 'prefers chrome-carrying content layer chromeHorizon');
 
     // Validation rejects out-of-range horizon or malformed stops
     assert.throws(() => assertSceneContract({ ...cChrome1, chrome: { horizon: 0.02, stops: cChrome1.chrome.stops } }));

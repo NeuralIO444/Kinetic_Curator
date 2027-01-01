@@ -2121,6 +2121,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(p, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(p, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0);
     poolUniforms(p);
+    chromeUniforms(p);
     bevelUniforms(p, atlasTex);
     gl.uniform2f(U(p, 'u_hands'), hands.crooked || 0, hands.open || 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, cornerVbo);
@@ -2488,6 +2489,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(p, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(p, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0);
     poolUniforms(p);
+    chromeUniforms(p);
     bevelUniforms(p, atlasTex);
     gl.uniform2f(U(p, 'u_hands'), hands.crooked || 0, hands.open || 0);
     gl.uniform1i(U(p, 'u_atlas'), bindTex(0, atlasTex));

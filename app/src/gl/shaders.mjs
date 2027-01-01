@@ -820,11 +820,11 @@ export const QUAD_FEATURES = Object.freeze([
   'plate',
   'wash',
   'stipple',
-  'chrome',
   'eng',
   'sun',
   'texel',
   'grow',
+  'chrome',
   'film',
 ]);
 export const QUAD_FEATURE_ALL = (1 << QUAD_FEATURES.length) - 1;
