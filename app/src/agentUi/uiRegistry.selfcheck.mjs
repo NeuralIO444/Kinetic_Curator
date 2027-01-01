@@ -37,6 +37,16 @@ import { BEAST_SETTING_RANGES } from '../engine/beastSettings.mjs';
 import { KINEME_PATTERNS } from '../engine/kineme.js';
 import { DOCTRINE_IDS } from '../curator/doctrines.mjs';
 import { LIGHT_DEFAULT } from '../data/light.js';
+import {
+  LEVEL_MAX,
+  MOVE_BEATS,
+  MOVES_MAX,
+  choreoCalm,
+  choreoInput,
+  choreoLevels,
+  choreoMoves,
+  resetChoreo,
+} from '../engine/choreo/score.mjs';
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const failures = [];
@@ -531,6 +541,77 @@ check(
 
   freshStore();
   setCastBase(null, null);
+}
+
+// ── build.choreo-{level,move,calm}: CHOREO one-API calls in the manifest (#3062) ─
+// All three CHOREO verbs go through the same choreo/score.mjs module channels as
+// window.__KC_UI__.choreo, with registered module readbacks in state()/read().
+{
+  const LEVEL_KEY = 'module:engine/choreo/score.mjs#choreoLevels';
+  const MOVES_KEY = 'module:engine/choreo/score.mjs#choreoMoves';
+  const CALM_KEY = 'module:engine/choreo/score.mjs#choreoCalm';
+
+  const levelCtl = controlById('build.choreo-level');
+  const moveCtl = controlById('build.choreo-move');
+  const calmCtl = controlById('build.choreo-calm');
+  check(!!levelCtl, 'build.choreo-level missing from the registry');
+  check(!!moveCtl, 'build.choreo-move missing from the registry');
+  check(!!calmCtl, 'build.choreo-calm missing from the registry');
+  for (const p of [LEVEL_KEY, MOVES_KEY, CALM_KEY]) {
+    check(STATE_READ_PATHS.includes(p), `${p} missing from the state() allowlist`);
+  }
+
+  resetChoreo();
+  // 1. level
+  const lvlOk = act('build.choreo-level', 1.4, 'breeze');
+  check(lvlOk.ok === true, `build.choreo-level act failed: ${lvlOk.error ?? '?'}`);
+  check(choreoLevels().breeze === 1.4, `build.choreo-level: breeze is ${choreoLevels().breeze}, expected 1.4`);
+  check(lvlOk.after?.[LEVEL_KEY]?.breeze === 1.4, 'build.choreo-level: act() readback did not reflect 1.4');
+  const lvlClamp = act('build.choreo-level', 99, 'all');
+  check(lvlClamp.ok === true && choreoLevels().all === LEVEL_MAX, 'build.choreo-level: did not clamp to LEVEL_MAX');
+  const lvlBad = act('build.choreo-level', 1, 'hand');
+  check(lvlBad.ok === false, 'build.choreo-level: invalid layer hand must return ok:false');
+  const lvlRead = read('build.choreo-level');
+  check(lvlRead.ok === true && lvlRead.values?.[LEVEL_KEY]?.breeze === 1.4, 'build.choreo-level: read() mismatch');
+
+  // 2. move
+  const mvOk = act('build.choreo-move', 'lean', { beats: 8, strength: 1, dir: 180 });
+  check(mvOk.ok === true, `build.choreo-move act failed: ${mvOk.error ?? '?'}`);
+  check(JSON.stringify(choreoMoves()) === JSON.stringify(['lean']), 'build.choreo-move: move not queued');
+  check(
+    JSON.stringify(mvOk.after?.[MOVES_KEY]) === JSON.stringify(['lean']),
+    'build.choreo-move: act() readback mismatch',
+  );
+  const mvBad = act('build.choreo-move', 'not-a-move');
+  check(mvBad.ok === false, 'build.choreo-move: unknown move must return ok:false');
+  for (let i = 1; i < MOVES_MAX; i += 1) {
+    check(act('build.choreo-move', 'swell').ok === true, `build.choreo-move: slot ${i} refused early`);
+  }
+  const mvCap = act('build.choreo-move', 'open');
+  check(mvCap.ok === false, 'build.choreo-move: exceeding MOVES_MAX must return ok:false');
+
+  // 3. calm (pending before next frame AND remaining beats while active after choreoInput)
+  const calmOk = act('build.choreo-calm', 16);
+  check(calmOk.ok === true, `build.choreo-calm act failed: ${calmOk.error ?? '?'}`);
+  check(choreoCalm() === 16, `build.choreo-calm: pending beats is ${choreoCalm()}, expected 16`);
+  check(calmOk.after?.[CALM_KEY] === 16, 'build.choreo-calm: act() readback mismatch');
+  choreoInput(10);
+  choreoInput(14);
+  check(
+    read('build.choreo-calm').values?.[CALM_KEY] === 12,
+    `build.choreo-calm: active remaining beats after 4 beats elapsed is ${read('build.choreo-calm').values?.[CALM_KEY]}, expected 12`,
+  );
+  choreoInput(27);
+  check(read('build.choreo-calm').values?.[CALM_KEY] === 0, 'build.choreo-calm: expired calm must read back as 0');
+  const calmClamp = act('build.choreo-calm', 999);
+  check(calmClamp.ok === true && choreoCalm() === MOVE_BEATS[1], 'build.choreo-calm: did not clamp to MOVE_BEATS[1]');
+  const calmBad = act('build.choreo-calm', 'quiet');
+  check(calmBad.ok === false, 'build.choreo-calm: non-number must return ok:false');
+  const calmRead = read('build.choreo-calm');
+  check(calmRead.ok === true && calmRead.values?.[CALM_KEY] === MOVE_BEATS[1], 'build.choreo-calm: read() mismatch');
+
+  resetChoreo();
+  choreoInput(0);
 }
 
 // ── source pins: the component exists and names the channel literal ──────────
