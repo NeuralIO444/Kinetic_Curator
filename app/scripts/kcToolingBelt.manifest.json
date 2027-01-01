@@ -668,7 +668,7 @@
             "file": "app/e2e/beat-metro.spec.js",
             "describes": [],
             "tests": [
-              "on by default: real attacks and a live dot with no audio; the pulse switch stops them and starts them again",
+              "off by default: no attacks and quiet dot with no audio; the pulse switch starts them and stops them again",
               "the pulse follows the dialed tempo: the timer it asks for is 60000 / BPM (read from the request, not from wall time, which a starved runner cannot keep)"
             ],
             "testCount": 2
