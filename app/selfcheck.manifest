@@ -978,6 +978,7 @@ node src/curator/hybrid.selfcheck.mjs
 node src/curator/doctrineLayout.selfcheck.mjs
 node src/curator/hornLines.selfcheck.mjs
 node src/panels/directors/hornStrip.selfcheck.mjs
+node src/panels/directors/roomGlyphs.selfcheck.mjs
 node src/personas/callsignSweep.selfcheck.mjs
 node src/personas/personaArchive.selfcheck.mjs
 node src/personas/wireFeed.selfcheck.mjs

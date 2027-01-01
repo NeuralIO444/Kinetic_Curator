@@ -23,9 +23,18 @@ import {
   MAX_ROUTES,
   ROUTE_INPUTS,
   ROUTE_TARGETS,
+  ROUTE_TARGET_CHOREO_LAYER,
+  MOTION_ROUTE_TARGETS,
+  NON_MOTION_ROUTE_TARGETS,
+  isMotionRouteTarget,
+  splitAudioRoutes,
+  motionRouteLevelAsks,
+  applyMotionRouteLevels,
+  createMotionRouteDispatcher,
   COARSE_INPUTS,
   BAND_INPUTS,
 } from './audioRoutes.mjs';
+import { LEVEL_EASE_BEATS, LEVEL_MAX, createChoreoScore } from '../engine/choreo/score.mjs';
 import { METER_BANDS, METER_FFT_SIZE, meterBandLevels, holdPeaks } from './meterBands.mjs';
 const flat = (s) => s.replace(/\s+/g, '').replace(/,(?=[)\]}])/g, ''); // layout-blind source pins (#1684): whitespace and trailing commas are Prettier's, not the code's
 const fre = (re) => new RegExp(re.source.replace(/\\s[*+?]?/g, '').replace(/ /g, ''), re.flags); // the same pin as a layout-blind pattern
@@ -317,4 +326,110 @@ for (let i = 1; i < METER_BANDS.length; i++)
   const loop2 = readFileSync(new URL('./liveLoop.mjs', import.meta.url), 'utf8');
   assert.ok(fre(/audioRoutes\(shapedAudio,/).test(flat(loop2)));
 }
+
+// ── F (#3084): motion/non-motion split per target + CHOREO askLevel fold ────────────────
+{
+  const allTargets = Object.keys(ROUTE_TARGETS).sort();
+  assert.deepStrictEqual(
+    Object.keys(ROUTE_TARGET_CHOREO_LAYER).sort(),
+    allTargets,
+    'every ROUTE_TARGETS key must be classified in ROUTE_TARGET_CHOREO_LAYER',
+  );
+  const partitioned = [...MOTION_ROUTE_TARGETS, ...NON_MOTION_ROUTE_TARGETS].sort();
+  assert.deepStrictEqual(partitioned, allTargets, 'motion + nonMotion partition ROUTE_TARGETS exactly');
+  assert.strictEqual(
+    MOTION_ROUTE_TARGETS.length + NON_MOTION_ROUTE_TARGETS.length,
+    allTargets.length,
+    'no target appears in both motion and nonMotion',
+  );
+  assert.strictEqual(isMotionRouteTarget('render.scale'), true);
+  assert.strictEqual(isMotionRouteTarget('clock.kinemeRate'), true);
+  assert.strictEqual(isMotionRouteTarget('color.hue'), false);
+  assert.strictEqual(isMotionRouteTarget('render.glow'), false);
+
+  const custom = [
+    { input: 'beat', target: 'render.scale', depth: 1.5 },
+    { input: 'bass', target: 'clock.kinemeRate', depth: 2 },
+    { input: 'level', target: 'render.glow', depth: 0.8 },
+    { input: 'band.air', target: 'color.hue', depth: 30 },
+  ];
+  const split = splitAudioRoutes(custom);
+  assert.deepStrictEqual(
+    split.motion.map((r) => r.target),
+    ['render.scale', 'clock.kinemeRate'],
+  );
+  assert.deepStrictEqual(
+    split.nonMotion.map((r) => r.target),
+    ['render.glow', 'color.hue'],
+  );
+  assert.deepStrictEqual(splitAudioRoutes([]), { motion: [], nonMotion: [] });
+
+  // Silent audio or non-motion-only routes emit zero CHOREO asks
+  assert.deepStrictEqual(motionRouteLevelAsks({ beatPulse: 0, bass: 0, rms: 0 }, { depth: 1 }, custom), []);
+  assert.deepStrictEqual(motionRouteLevelAsks({ beatPulse: 1, bass: 1, rms: 1 }, { depth: 1 }, split.nonMotion), []);
+
+  // Active motion routes fold into CHOREO askLevel calls, eased over LEVEL_EASE_BEATS and clamped to LEVEL_MAX
+  const score = createChoreoScore();
+  const asks = applyMotionRouteLevels(
+    { beatPulse: 1, bass: 0.5, rms: 0.5 },
+    { depth: 1, scaleMod: 1, alphaMod: 1 },
+    custom,
+    null,
+    score.askLevel,
+  );
+  assert.deepStrictEqual(
+    asks.map((x) => x.layer),
+    ['beat', 'breeze'],
+  );
+  for (const ask of asks) {
+    assert.ok(ask.level > 1 && ask.level <= LEVEL_MAX, `ask ${ask.layer}=${ask.level} within (1, LEVEL_MAX]`);
+  }
+  assert.deepStrictEqual(score.input(0), {}, 'ease begins from 1.0 on first frame');
+  const settled = score.input(LEVEL_EASE_BEATS + 1).choreo.levels;
+  assert.strictEqual(settled.beat, asks[0].level, 'beat level eased through score');
+  assert.strictEqual(settled.breeze, asks[1].level, 'breeze level eased through score');
+}
+
+// ── G (#3084 QA): loud → silent (or route removed, or depth 0) eases CHOREO back to 1.0 ────────────────
+{
+  const custom = [
+    { input: 'beat', target: 'render.scale', depth: 1.5 },
+    { input: 'bass', target: 'clock.kinemeRate', depth: 2 },
+  ];
+  const loud = { beatPulse: 1, bass: 0.5, rms: 0.5 };
+  const quiet = { beatPulse: 0, bass: 0, rms: 0 };
+  const P = { depth: 1, scaleMod: 1, alphaMod: 1 };
+  for (const [why, goQuiet] of [
+    ['silence', (d) => d.frame(quiet, P, custom, null)],
+    ['route removed', (d) => d.frame(loud, P, [], null)],
+    ['depth 0', (d) => d.frame(loud, { ...P, depth: 0 }, custom, null)],
+  ]) {
+    const score = createChoreoScore();
+    const d = createMotionRouteDispatcher(score.askLevel);
+    d.frame(loud, P, custom, null);
+    score.input(0);
+    const up = score.input(LEVEL_EASE_BEATS + 1).choreo.levels;
+    assert.ok(up.beat > 1 && up.breeze > 1, `${why}: loud lifts both layers`);
+    goQuiet(d);
+    assert.deepStrictEqual(d.held(), [], `${why}: nothing held once quiet`);
+    const t0 = LEVEL_EASE_BEATS + 2;
+    score.input(t0); // the score notices the new level here and starts the ease
+    const mid = score.input(t0 + LEVEL_EASE_BEATS / 2).choreo?.levels;
+    assert.ok(mid && mid.beat < up.beat && mid.beat > 1, `${why}: eases down, no jump`);
+    const home = score.input(t0 + LEVEL_EASE_BEATS + 1);
+    assert.ok(!home.choreo || (home.choreo.levels?.beat ?? 1) === 1, `${why}: beat home at 1.0`);
+    assert.deepStrictEqual(score.levels(), { ...score.levels(), beat: 1, breeze: 1 }, `${why}: asked levels are 1.0`);
+  }
+  // a layer this path never moved is never touched: a dial's own level stands
+  const score = createChoreoScore();
+  score.askLevel('breeze', 0.4); // e.g. the artist's dial
+  const d = createMotionRouteDispatcher(score.askLevel);
+  d.frame(loud, P, [{ input: 'beat', target: 'render.scale', depth: 1.5 }], null);
+  d.frame(quiet, P, [{ input: 'beat', target: 'render.scale', depth: 1.5 }], null);
+  assert.strictEqual(score.levels().breeze, 0.4, 'an untouched layer keeps its own level');
+  assert.strictEqual(score.levels().beat, 1, 'the layer it moved goes home');
+  // the split is cached per table: an unchanged table allocates nothing per frame
+  assert.strictEqual(splitAudioRoutes(custom), splitAudioRoutes(custom), 'split served from cache');
+}
+
 console.log('audioRoutes.selfcheck: OK');

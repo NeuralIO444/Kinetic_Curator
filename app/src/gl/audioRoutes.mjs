@@ -17,6 +17,11 @@
 //   ALPHA  ← beat · 18 · alphaMod                                            (× depth)
 //   BREATH ← beat · 0.035                                                    (× depth)
 //   GLOW   ← min(1, beat · 0.8 + level · 0.4)                                (× depth)
+//
+// #3084 (CHOREO fold-in sweep §2.5): every target in ROUTE_TARGETS declares whether
+// it is a motion-strength target (mapping to a CHOREO layer via askLevel) or a
+// non-motion target (colour, FX, light, alpha, pattern — stays STIMULI's own).
+import { LEVEL_MAX } from '../engine/choreo/score.mjs';
 
 // ── vocabulary ───────────────────────────────────────────────────────────
 /** Coarse inputs come from the shaped audio; band.* from the meter tap (PR3). */
@@ -66,6 +71,70 @@ export const ROUTE_TARGETS = Object.freeze({
 
 /** The pattern params a route may move, in output order. */
 export const PATTERN_ROUTE_PARAMS = Object.freeze(['drift', 'mix', 'hero', 'grout', 'density']);
+
+/**
+ * #3084 (CHOREO fold-in sweep §2.5): per-target motion / non-motion split.
+ * Motion-strength targets map to the CHOREO layer whose strength they modulate
+ * through `askLevel(layer, amount)`; non-motion targets (`null`) stay STIMULI's
+ * own (colour, FX, light, alpha, pattern ground).
+ */
+export const ROUTE_TARGET_CHOREO_LAYER = Object.freeze({
+  'render.scale': 'beat',
+  'render.breath': 'beat',
+  'render.squash': 'beat',
+  'render.kineme': 'breeze',
+  'clock.kinemeRate': 'breeze',
+  'render.alpha': null,
+  'render.glow': null,
+  'render.hue': null,
+  'color.hue': null,
+  'render.accum': null,
+  'render.sun': null,
+  'light.intensity': null,
+  'pattern.drift': null,
+  'pattern.mix': null,
+  'pattern.hero': null,
+  'pattern.grout': null,
+  'pattern.density': null,
+});
+
+export const MOTION_ROUTE_TARGETS = Object.freeze(
+  Object.keys(ROUTE_TARGET_CHOREO_LAYER).filter((t) => ROUTE_TARGET_CHOREO_LAYER[t] !== null),
+);
+
+export const NON_MOTION_ROUTE_TARGETS = Object.freeze(
+  Object.keys(ROUTE_TARGET_CHOREO_LAYER).filter((t) => ROUTE_TARGET_CHOREO_LAYER[t] === null),
+);
+
+/** True when `target` modulates a stage motion strength (folds to CHOREO askLevel). */
+export function isMotionRouteTarget(target) {
+  return (
+    Object.prototype.hasOwnProperty.call(ROUTE_TARGET_CHOREO_LAYER, target) &&
+    ROUTE_TARGET_CHOREO_LAYER[target] !== null
+  );
+}
+
+/**
+ * Partition a route table into `{ motion, nonMotion }` without mutating input.
+ * `null` resolves against `DEFAULT_ROUTES`; empty `[]` yields `{ motion: [], nonMotion: [] }`.
+ * Cached per table object (the frame hot path never allocates for an unchanged table).
+ */
+const splitCache = new WeakMap();
+export function splitAudioRoutes(routes) {
+  const list = Array.isArray(routes) ? routes : routes == null ? DEFAULT_ROUTES : [];
+  const hit = splitCache.get(list);
+  if (hit) return hit;
+  const motion = [];
+  const nonMotion = [];
+  for (const r of list) {
+    if (!r || typeof r !== 'object' || !Object.prototype.hasOwnProperty.call(ROUTE_TARGETS, r.target)) continue;
+    if (isMotionRouteTarget(r.target)) motion.push(r);
+    else nonMotion.push(r);
+  }
+  const out = Object.freeze({ motion: Object.freeze(motion), nonMotion: Object.freeze(nonMotion) });
+  splitCache.set(list, out);
+  return out;
+}
 
 /** Most routes a table may hold. */
 export const MAX_ROUTES = 16;
@@ -286,4 +355,89 @@ export function metroBreath({ routes, audioOn, metro, beatPulse }) {
   if (!hasNoRoutes(routes) || audioOn || !metro) return 0;
   const p = Number.isFinite(beatPulse) ? Math.min(1, Math.max(0, beatPulse)) : 0;
   return Math.min(0.2, METRO_BREATH * p);
+}
+
+// ── #3084: fold motion-strength STIMULI routes into CHOREO askLevel calls ───────────────────
+/**
+ * Convert active motion-strength routes in `routes` into CHOREO `askLevel` asks.
+ * Each motion target contributes a normalized delta against its ceiling to its
+ * mapped CHOREO layer (`beat` or `breeze`), centered at 1.0 (as made) and clamped
+ * to `[0, LEVEL_MAX]`. Returns `[]` when no motion routes exist or all motion
+ * route terms are silent (zero), so idle audio never perturbs CHOREO levels.
+ */
+export function motionRouteLevelAsks(a, { depth = 1, scaleMod = 1, alphaMod = 1 } = {}, routes = null, bands = null) {
+  if (!Array.isArray(routes) || routes.length === 0) return [];
+  const { motion } = splitAudioRoutes(routes);
+  if (motion.length === 0) return [];
+  const c = compile(motion);
+  const d = num(depth);
+  const sm = num(scaleMod);
+  if (d === 0 || c.n === 0) return [];
+
+  const byLayer = new Map();
+  for (let i = 0; i < c.n; i++) {
+    const raw = c.read[i](a, bands);
+    if (raw === 0) continue;
+    const target = c.target[i];
+    const layer = ROUTE_TARGET_CHOREO_LAYER[target];
+    if (!layer) continue;
+    const ceil = ROUTE_TARGETS[target].clamp[1];
+    if (!(ceil > 0)) continue;
+    const scaled = raw * c.depth[i] * (c.beatScale[i] ? sm : 1) * d;
+    if (scaled === 0) continue;
+    const norm = scaled / ceil;
+    let entry = byLayer.get(layer);
+    if (!entry) {
+      entry = { delta: 0, targets: [] };
+      byLayer.set(layer, entry);
+    }
+    entry.delta += norm;
+    if (!entry.targets.includes(target)) entry.targets.push(target);
+  }
+  if (byLayer.size === 0) return [];
+
+  // Keep alphaMod referenced symmetrically with evaluateRoutes signature (unused by motion targets).
+  void alphaMod;
+  const asks = [];
+  for (const layer of ['beat', 'breeze']) {
+    const entry = byLayer.get(layer);
+    if (!entry || entry.delta === 0) continue;
+    const level = Math.min(LEVEL_MAX, Math.max(0, 1 + entry.delta));
+    asks.push(Object.freeze({ layer, level, targets: Object.freeze(entry.targets) }));
+  }
+  return Object.freeze(asks);
+}
+
+/**
+ * Dispatch motion-strength route asks into CHOREO's `askLevel(layer, amount)`.
+ * Pure adapter: callers pass `askLevel` from `engine/choreo/score.mjs` (or a
+ * score instance's `askLevel` in tests), so asks ease over LEVEL_EASE_BEATS,
+ * obey CHOREO limits, and record in takes.
+ *
+ * `held` (optional, a Set the caller keeps between frames): the layers this path
+ * moved off 1.0 last frame. A layer that goes quiet (silence, depth 0, its route
+ * removed) is asked back to 1.0 exactly once, so CHOREO eases it home instead of
+ * holding the last loud level. Layers this path never moved are never touched
+ * (a dial's or persona's own level stands).
+ */
+export function applyMotionRouteLevels(a, params, routes, bands, askLevelFn, held = null) {
+  const asks = motionRouteLevelAsks(a, params, routes, bands);
+  if (typeof askLevelFn !== 'function') return asks;
+  for (const ask of asks) askLevelFn(ask.layer, ask.level);
+  if (held instanceof Set) {
+    const now = new Set(asks.map((x) => x.layer));
+    for (const layer of held) if (!now.has(layer)) askLevelFn(layer, 1);
+    held.clear();
+    for (const layer of now) held.add(layer);
+  }
+  return asks;
+}
+
+/** The live path: one dispatcher per score, remembering which layers it holds so silence eases them home. */
+export function createMotionRouteDispatcher(askLevelFn) {
+  const held = new Set();
+  return Object.freeze({
+    frame: (a, params, routes, bands) => applyMotionRouteLevels(a, params, routes, bands, askLevelFn, held),
+    held: () => [...held],
+  });
 }
