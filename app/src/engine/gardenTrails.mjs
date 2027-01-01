@@ -53,9 +53,11 @@ export const gardenTrailsOn = (gardenLaw, law) => Number.isInteger(law) && law >
 export function gardenSpeeds(placed, moved, o) {
   const out = moved.map(() => ({ px: 0, deg: 0, scale: 0 }));
   const sec = SPEED_STEP_BEATS * (o.secPerBeat > 0 ? o.secPerBeat : 0.5);
-  let later = moved;
+  // Strip CHOREO per-mark beatLift when measuring breeze speeds so beat pulses never saturate gardenBloom/gardenTrail.
+  const trailOpts = o.choreo?.beatLift ? { ...o, choreo: { ...o.choreo, beatLift: 0 } } : o;
+  let later = o.choreo?.beatLift ? moveStage(placed, trailOpts) : moved;
   for (let k = 1; k <= SPEED_SAMPLES; k++) {
-    const earlier = moveStage(placed, { ...o, t: o.t - k * SPEED_STEP_BEATS });
+    const earlier = moveStage(placed, { ...trailOpts, t: o.t - k * SPEED_STEP_BEATS });
     if (earlier !== later) {
       for (let i = 0; i < out.length; i++) {
         const a = earlier[i];
