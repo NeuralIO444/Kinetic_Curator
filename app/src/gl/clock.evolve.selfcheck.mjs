@@ -45,15 +45,20 @@ test('#808 evolve/phrase gates have no Date.now() in code', () => {
   }
 });
 
-test('#808 evolve/phrase intervals are loop-time accumulators, not setInterval', () => {
+test('#808 / #3082 evolve intervals are loop-time accumulators and phrase loop reads the frame clock, never setInterval', () => {
   for (const f of ['src/App.jsx', 'src/hooks/usePhraseLoop.js']) {
     const hits = codeLines(f).filter((l) => l.includes('setInterval'));
     assert.deepEqual(hits, [], `${f} must not drive evolve/phrase cadence with setInterval`);
   }
-  for (const f of ['src/App.jsx', 'src/hooks/usePhraseLoop.js', 'src/state/slices/davisSlice.js']) {
+  for (const f of ['src/App.jsx', 'src/state/slices/davisSlice.js']) {
     const src = readFileSync(join(APP, f), 'utf8');
     assert.match(src, /loopClock/, `${f} reads the loop clock`);
   }
+  // #3082 (ONE COUNT): usePhraseLoop reads the frame clock's beat/bar ticks (clockLive -> Events.CLOCK_BEAT),
+  // not a second loopIntervalTick counter.
+  const phraseLoop = readFileSync(join(APP, 'src/hooks/usePhraseLoop.js'), 'utf8');
+  assert.match(phraseLoop, /Events\.CLOCK_BEAT/, 'usePhraseLoop reads frame-clock CLOCK_BEAT ticks');
+  assert.ok(!phraseLoop.includes('loopIntervalTick'), 'usePhraseLoop must not keep a second loopIntervalTick counter');
   const accum = readFileSync(join(APP, 'src/gl/loopClock.js'), 'utf8');
   assert.match(accum, /loopIntervalTick/);
 });
