@@ -1,7 +1,7 @@
 // RoomGlyphStrip.jsx — #3077 (phase P4 of #3023): letterbox 56x13 dot-grid glyph
 // strip for THE ROOM's four director seats (spec §10). Renders pure pattern tables
 // from roomGlyphs.mjs onto a crisp canvas; respects prefers-reduced-motion.
-// The figures move on the QUEEN's groove: the phase is read from the one musical
+// The figures move on the musical groove: the phase is read from the one musical
 // clock (composition/clockLive.js getMusicalTime().pos, in beats), so a stopped
 // clock is a still figure and a take replays the same picture. The repaint timer
 // only samples that clock; it never advances the phase itself.

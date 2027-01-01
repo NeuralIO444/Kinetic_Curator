@@ -11,7 +11,7 @@
 //   Row 4 (.codec-footer): full-width verdict strip.
 //
 // Readout only: nothing in THE ROOM is a button, nothing here acts, rewards, or steers.
-// Callsign law (R6): only lowercase callsigns render on screen; QUEEN has no window or lines.
+// Callsign law (R6): only lowercase callsigns render on screen.
 import { useEffect, useState } from 'react';
 import { useStore } from '../../state/store.js';
 import { loisActivity } from '../../curator/loisActivity.js';
