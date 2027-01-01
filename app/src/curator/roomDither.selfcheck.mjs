@@ -318,13 +318,12 @@ ok('purity + wiring: the module reads no clock and rolls no dice; the seam rende
   assert.match(faces, /loisFaceParams\(code\)/);
   assert.match(faces, /davisFaceParams\(code\)/);
   assert.match(faces, /gridTierFor\(presence\.tier, presence\.cool\)/, 'resolution comes from the presence tier');
+  // #3077: THE ROOM renders the four 56x13 letterbox dot-grid strips (RoomGlyphStrip); RoomFaces stays intact.
   const codec = readFileSync(new URL('../panels/directors/RoomCodec.jsx', import.meta.url), 'utf8');
-  assert.match(
-    codec,
-    /<LoisFaceNow face=\{lois\.face\} overlay=\{mind\.lois\} barS=\{mind\.barS\} \/>/,
-    'the panel still hands the seam the same inputs',
-  );
-  assert.match(codec, /<DavisFaceNow seed=\{seed\} code=\{dCode\} \/>/);
+  assert.match(codec, /<RoomGlyphStrip\s+seat="cover"/, 'the panel renders the COVER glyph strip');
+  assert.match(codec, /<RoomGlyphStrip[\s\S]*seat="overlap"/, 'the panel renders the OVERLAP glyph strip');
+  assert.match(codec, /<RoomGlyphStrip[\s\S]*seat="interlock"/, 'the panel renders the INTERLOCK glyph strip');
+  assert.match(codec, /<RoomGlyphStrip\s+seat="seat-open"/, 'the panel renders the SEAT OPEN glyph strip');
   const css = readFileSync(new URL('../styles/panels.css', import.meta.url), 'utf8');
   assert.match(flat(css), fre(/\.codec-dither \{ width: 84px; height: 84px;/));
 });

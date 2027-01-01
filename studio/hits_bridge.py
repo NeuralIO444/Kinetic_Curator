@@ -4,15 +4,16 @@
     app EXPORT (the bundle carries the hits feed) -> hits_bridge.py build -> labels.json -> curator.py train
     app keeps.jsonl + passes.jsonl (#1173)       -> hits_bridge.py ledgers -> labels.json -> curator.py train
 
-Bridges the app's favourited seeds to curator.py's label format without hand-
-editing JSON. Likes = favourited seeds. Passes = every other seed already
-rendered in the same batch pool (issue #91: "passes can be drawn from other
-seeds in a rendered batch").
+Bridges the app's favourites to curator.py's label format without hand-editing
+JSON. Likes = favourites. Passes = every other picture in the same batch pool
+(issue #91: "passes can be drawn from other seeds in a rendered batch").
 
-A favourite whose seed isn't already in the pool gets rendered on demand via
-`studio.py render`, using that favourite's own layoutParams/paletteId (falling
-back to the pool's base project for anything it doesn't carry) — exactly the
-"a favourite's seed can be rendered on demand" bridge the issue asks for.
+`build` tells favourites apart by their WHOLE recipe, never by seed alone: CURATE
+and the dials change a scene without touching its seed, so many favourites can
+share one. Each gets its own picture, `hit-<seed>-<recipe>.png`, rendered on demand
+via `studio.py render` from that favourite's own recipe (falling back to the pool's
+base project for anything it doesn't carry). A `hit-` picture that is not one of the
+current favourites is left out of the labels, never counted as a pass.
 
 Full workflow:
 
@@ -25,6 +26,7 @@ Full workflow:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
@@ -40,6 +42,28 @@ STUDIO_PY = HERE / "studio.py"
 def build_labels(hit_seeds: set[int], pool_sidecars: dict[str, int]) -> dict[str, int]:
     """pool_sidecars: PNG filename -> seed rendered there. -> {filename: 0/1}."""
     return {name: int(seed in hit_seeds) for name, seed in pool_sidecars.items()}
+
+
+# What makes two renders of one base project different pictures: all that write_hit_project sets.
+RECIPE_KEYS = ("seed", "layoutParams", "paletteId", "seedOffsets", "layers", "assetOptions", "keptBeasts")
+
+
+def recipe_key(project: dict) -> str:
+    """Short stable id of the recipe in a render project (or in a sidecar, which is that project + `_render`)."""
+    doc = {k: project[k] for k in RECIPE_KEYS if project.get(k) is not None}
+    # the kernel reads the enabled ids as a set
+    doc["assets"] = sorted(k for k, on in (project.get("enabledAssets") or {}).items() if on)
+    return hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def label_favourites(fav_keys: set[str], pool_keys: dict[str, str]) -> dict[str, int]:
+    """pool_keys: PNG filename -> recipe key. -> {filename: 0/1}.
+
+    A `hit-` picture is a favourite's render. One that matches no current favourite (made under the
+    old seed-only names, or un-favourited since) was liked once: it is no label at all, never a pass.
+    """
+    return {name: int(key in fav_keys) for name, key in pool_keys.items()
+            if key in fav_keys or not name.startswith("hit-")}
 
 
 def missing_hit_seeds(hit_seeds: set[int], pool_sidecars: dict[str, int]) -> list[int]:
@@ -210,6 +234,12 @@ def scan_pool(pool: Path) -> dict[str, int]:
     return out
 
 
+def scan_recipes(pool: Path) -> dict[str, str]:
+    """png -> recipe key of the project its sidecar says it was rendered from."""
+    return {png.name: recipe_key(json.loads(png.with_suffix(".json").read_text()))
+            for png in sorted(pool.glob("*.png")) if png.with_suffix(".json").exists()}
+
+
 def scan_features(pool: Path) -> dict[str, dict]:
     """#719 — png -> named recipe features, from each render's sidecar.
 
@@ -229,8 +259,8 @@ def scan_features(pool: Path) -> dict[str, dict]:
     return out
 
 
-def write_hit_project(hits_export: dict, hit: dict, out_path: Path) -> None:
-    """One favourite -> a standalone project JSON studio.py can render."""
+def hit_project(hits_export: dict, hit: dict) -> dict:
+    """One favourite -> a standalone project studio.py can render."""
     base = dict(hits_export.get("project") or {})
     base["seed"] = int(hit["seed"]) & 0xFFFFFFFF
     if hit.get("layoutParams"):
@@ -272,11 +302,15 @@ def write_hit_project(hits_export: dict, hit: dict, out_path: Path) -> None:
     else:
         base.pop("keptBeasts", None)
     base.setdefault("version", 1)
-    out_path.write_text(json.dumps(base, indent=2))
+    return base
 
 
-def render_hit(project_path: Path, pool: Path, seed: int, res: str) -> None:
-    out = pool / f"hit-{seed:08x}.png"
+def write_hit_project(hits_export: dict, hit: dict, out_path: Path) -> None:
+    out_path.write_text(json.dumps(hit_project(hits_export, hit), indent=2))
+
+
+def render_hit(project_path: Path, pool: Path, seed: int, res: str, key: str = "") -> None:
+    out = pool / (f"hit-{seed:08x}-{key}.png" if key else f"hit-{seed:08x}.png")
     subprocess.run(
         [sys.executable, str(STUDIO_PY), "render", str(project_path),
          "-o", str(out), "--seed", str(seed), "--res", res, "--sidecar"],
@@ -322,24 +356,30 @@ def cmd_build(a) -> None:
     hits = hits_export.get("hits") or []
     if not hits:
         sys.exit(f"{a.hits}: no favorites found (in the app press F on the ones you like, then PIPELINE → ↓ EXPORT)")
-    hit_by_seed = {int(h["seed"]) & 0xFFFFFFFF: h for h in hits}
-    hit_seeds = set(hit_by_seed)
+    # one entry per distinct recipe: the same scene favourited twice is one like
+    favourites = {recipe_key(p): p for p in (hit_project(hits_export, h) for h in hits)}
+    print(f"{a.hits}: {len(hits)} favorites, {len(favourites)} different scenes "
+          f"on {len({p['seed'] for p in favourites.values()})} seed(s)")
 
     pool = Path(a.pool)
     pool.mkdir(parents=True, exist_ok=True)
-    sidecars = scan_pool(pool)
+    pool_keys = scan_recipes(pool)
 
-    todo = missing_hit_seeds(hit_seeds, sidecars)
+    have = set(pool_keys.values())
+    todo = [k for k in favourites if k not in have]
     if todo:
-        print(f"rendering {len(todo)} favourited seed(s) not already in the pool...")
+        print(f"rendering {len(todo)} favorite(s) not already in the pool...")
         tmp_project = pool / "_hit-render.project.json"
-        for seed in todo:
-            write_hit_project(hits_export, hit_by_seed[seed], tmp_project)
-            render_hit(tmp_project, pool, seed, a.res)
+        for key in todo:
+            tmp_project.write_text(json.dumps(favourites[key], indent=2))
+            render_hit(tmp_project, pool, favourites[key]["seed"], a.res, key)
         tmp_project.unlink(missing_ok=True)
-        sidecars = scan_pool(pool)
+        pool_keys = scan_recipes(pool)
 
-    labels = build_labels(hit_seeds, sidecars)
+    labels = label_favourites(set(favourites), pool_keys)
+    left_out = len(pool_keys) - len(labels)
+    if left_out:
+        print(f"left out {left_out} older hit- picture(s) that match no current favorite")
     Path(a.out).write_text(json.dumps(labels, indent=1, sort_keys=True))
     # #719 — the features ledger, keyed exactly like labels.json.
     feats = scan_features(pool)
@@ -351,9 +391,8 @@ def cmd_build(a) -> None:
           + (f" ({missing} renders predate #719 — re-render them to get features)" if missing else ""))
     pos = sum(labels.values())
     print(f"{a.out}: {len(labels)} labels ({pos} likes / {len(labels) - pos} passes) from pool {pool}")
-    if pos < len(hit_seeds):
-        print(f"warning: only {pos}/{len(hit_seeds)} favourited seeds ended up labelled "
-              "(duplicate seeds, or a render failed)", file=sys.stderr)
+    if pos < len(favourites):
+        print(f"warning: only {pos}/{len(favourites)} favorites ended up labelled (a render failed?)", file=sys.stderr)
 
 
 def cmd_selfcheck(_a=None) -> None:
@@ -433,6 +472,40 @@ def cmd_selfcheck(_a=None) -> None:
         write_hit_project(base, {"seed": 6}, out)
         doc = json.loads(out.read_text())
         assert [l["id"] for l in doc["layers"]] == ["a"] and "keptBeasts" not in doc and "assetOptions" not in doc
+        # favourites that share a seed are different scenes: one picture and one like each. The app's CURATE and
+        # dials change a scene without its seed; labels keyed by seed once turned 30 favourites into 2 likes.
+        lib = Path(d) / "taste"
+        lib.mkdir()
+        feed = {"project": {"seed": 1, "layers": [{"id": "a", "type": "content"}]},
+                "hits": [{"seed": 7, "layoutParams": {"mode": "grid"}}, {"seed": 7, "layoutParams": {"mode": "ring"}},
+                         {"seed": 7, "layoutParams": {"mode": "ring"}, "paletteId": "bone"},
+                         {"seed": 7, "layoutParams": {"mode": "grid"}, "timestamp": "later"}]}  # the first one, twice
+        (lib / "hits.json").write_text(json.dumps(feed))
+        side = lambda name, project: ((lib / f"{name}.png").write_bytes(b""), (lib / f"{name}.json").write_text(
+            json.dumps({**project, "_render": {"features": {"v": 5}}})))
+        side("recipe-0000", {**feed["project"], "seed": 7, "layoutParams": {"mode": "scatter"}})  # a favourite's seed, another scene
+        side("hit-00000007", {**feed["project"], "seed": 7, "layoutParams": {"mode": "old"}})  # the old seed-only name
+        renders = []
+
+        def fake_render(project_path, pool, seed, res, key=""):
+            renders.append(key)
+            side(f"hit-{seed:08x}-{key}", json.loads(project_path.read_text()))
+
+        real, globals()["render_hit"] = render_hit, fake_render
+        try:
+            args = ["build", "--hits", str(lib / "hits.json"), "--pool", str(lib), "--out", str(Path(d) / "labels.json")]
+            main(args)
+            got = json.loads((Path(d) / "labels.json").read_text())
+            assert len(renders) == 3 and sum(got.values()) == 3, "one render and one like per different scene"
+            assert got["recipe-0000.png"] == 0, "a pool picture is a pass even on a favourite's seed"
+            assert "hit-00000007.png" not in got, "a stale favourite is no pass"
+            assert set(json.loads((Path(d) / "features.json").read_text())) == set(got)
+            main(args)
+            assert len(renders) == 3, "a second run renders nothing"
+        finally:
+            globals()["render_hit"] = real
+        assert recipe_key({"seed": 1, "enabledAssets": {"b": True, "a": True, "c": False}, "_render": {}}) == \
+            recipe_key({"enabledAssets": {"a": True, "b": True}, "seed": 1}), "order and provenance are not the recipe"
         # #719 — features come from sidecars; pre-#719 sidecars are skipped, not invented
         pool = Path(d) / "pool"
         pool.mkdir()
