@@ -200,3 +200,5 @@ export const resetChoreo = live.reset;
 export const choreoInput = (beats, loop, loud, music, motion) => live.frame(beats, loop, loud, music, motion);
 /** The frame's score with the whole picture's part of the hit, as drawn: a take plays it back (gl/stageBreath.mjs beatStep). */
 export const withLift = (input, lift) => (lift ? { choreo: { ...input.choreo, lift } } : input);
+/** Raw un-gained beat breath for CHOREO's beat layer (law 15+); applyChoreo scales it once by layerGain('beat'). */
+export const withBeatLift = (input, beatLift) => (beatLift ? { choreo: { ...input.choreo, beatLift } } : input);

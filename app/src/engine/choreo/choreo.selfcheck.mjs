@@ -196,7 +196,7 @@ ok('one limit: small motion is untouched, and any amount stacked up gives way so
 ok('every mover on the stage has a layer, a clock, a cost and a sentence; old takes keep their garden', () => {
   assert.deepEqual(
     listStageMovers().map((m) => m.id),
-    ['breeze', 'moves'],
+    ['breeze', 'beat', 'moves'],
   );
   for (const m of listStageMovers()) assert.ok(getMotionSource(m.source).costTier && m.says);
   assert.notEqual(moveStage(marks, frame(60)), marks);
@@ -403,7 +403,7 @@ ok('the API: plain data out, every ask answered, nothing thrown', () => {
   const d = choreoApi.describe();
   assert.deepEqual(JSON.parse(JSON.stringify(d)), d);
   assert.deepEqual(d.layers, [...CHOREO_LAYERS]);
-  assert.ok(d.moves.length >= 4 && d.movers.length === 2);
+  assert.ok(d.moves.length >= 4 && d.movers.length === 3);
   assert.equal(choreoApi.level('breeze', 1.4).levels.breeze, 1.4);
   assert.equal(choreoApi.level('breeze', 99).levels.breeze, 2);
   assert.equal(choreoApi.level('nobody', 1).ok, false);

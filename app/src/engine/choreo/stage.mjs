@@ -5,6 +5,7 @@ import { BREEZE_GARDEN_LAW } from '../garden.js';
 import { applyGarden } from '../gardenOscillate.mjs';
 import { applyChoreo, listForces, listMovers } from './index.mjs';
 import './breeze.mjs';
+import './beatPulse.mjs';
 import './moves.mjs';
 import './places.mjs';
 import './godMoves.mjs';
