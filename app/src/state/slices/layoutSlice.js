@@ -11,6 +11,7 @@ import {
   LAYOUT_MODES,
   SCANO_KEYS,
   OVERLAP_KEYS,
+  DRIP_KEYS,
   withLayoutLaw,
   POLES_KEYS,
 } from '../../data/layout-modes.js';
@@ -1499,7 +1500,7 @@ export const createLayoutSlice = (set) => ({
       // #2770 OV1: the same reset for the overlap mode — overprint is the
       // standing Look's alone (NEO BRUTALISM arms it, #2771); a Look that
       // follows it must not inherit the multiply print. A locked key survives.
-      for (const k of [...OVERLAP_KEYS, ...POLES_KEYS]) {
+      for (const k of [...OVERLAP_KEYS, ...POLES_KEYS, ...DRIP_KEYS]) {
         if (!(k in incoming) && !state.lockedParams[k] && k in merged) {
           delete merged[k];
           changed = true;
@@ -2376,7 +2377,7 @@ export const createLayoutSlice = (set) => ({
         // past NEO BRUTALISM removes the mode it left standing, or the
         // multiply print lands on whatever ground this roll dealt and a
         // dark palette comes out a dead frame (#1107). A locked key survives.
-        for (const k of [...OVERLAP_KEYS, ...POLES_KEYS]) {
+        for (const k of [...OVERLAP_KEYS, ...POLES_KEYS, ...DRIP_KEYS]) {
           if (!(k in preset.params) && !state.lockedParams[k]) delete merged[k];
         }
         // The same reset law, completed on the roll road: scanography keys

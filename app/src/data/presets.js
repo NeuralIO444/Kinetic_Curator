@@ -388,6 +388,13 @@ export const COMPOSITION_PRESETS = [
       lifeDrift: 0.2,
       displacement: 20,
       behave: 'scatter',
+      // #2765 DR2 — acidwave slime drip into ACCUM (per-Look constants only; canvas down 90°)
+      accumulation: true,
+      accumulationFade: 14,
+      accumulationWetness: 0.65,
+      dripArmed: true,
+      dripAngle: 90,
+      dripRate: 0.85,
     },
   },
   {

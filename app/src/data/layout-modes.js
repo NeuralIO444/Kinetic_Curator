@@ -471,6 +471,14 @@ export const SCANO_KEYS = Object.freeze(['scanoSmear', 'scanoLength', 'scanoDisp
 export const OVERLAP_KEYS = Object.freeze(['overlapMode']);
 
 /**
+ * #2765 DR2 — drip's per-Look arming & direction keys, same class as SCANO_KEYS
+ * and OVERLAP_KEYS: no DEFAULT_LAYOUT_PARAMS entry (absent = unarmed), carried
+ * only by arming Looks (NEON BROOD). Named once for the three Look-reset sites
+ * (layoutSlice.js applyPreset + kineticRoll, kineticSweep.mjs lookPass).
+ */
+export const DRIP_KEYS = Object.freeze(['dripArmed', 'dripAngle', 'dripRate', 'dripCap']);
+
+/**
  * #2924 — which layout maths a scene was made with. Absent (law 0) = as it always was; 1 = Matt's layout-mode rulings of
  * Dec 20, 2026. No DEFAULT_LAYOUT_PARAMS key, so an old take, project or link keeps both its look and its hash. A press or a
  * deal that lands on one of LAW_1_MODES stamps it (withLayoutLaw); nothing else writes it.
@@ -687,6 +695,10 @@ export const PARAM_SPEC = {
   scanoSmear: { min: 0, max: 1 }, // smear amount: how far back the scan's far edge reads, as a ring fraction
   scanoLength: { min: 0, max: 24, int: true }, // feedback length: the ring depth in frames (0 = no ring; the recipe boundary enforces 2..24 when positive)
   scanoDisplace: { min: 0, max: 1 }, // displacement strength: how hard the delay ramp bends
+  // Drip (#2765 DR2, Matt's rulings 2026-11-29 + L3 2026-12-09) — per-Look constants only, NO DEFAULT_LAYOUT_PARAMS key.
+  dripAngle: { min: 0, max: 360 }, // drip run direction in degrees (default 90 = canvas down)
+  dripRate: { min: 0, max: 1 }, // rate multiplier inside an armed Look
+  dripCap: { min: 0, max: 64, int: true }, // per-frame emission site cap inside an armed Look
   accumulationOptics: { min: 0, max: 0.25 }, // #308 review: remapped — full slider travel is the usable range
   accumulationTunnel: { min: 0, max: 1 },
   accumulationPrism: { min: 0, max: 1 },
@@ -1164,6 +1176,12 @@ export function normalizeLayoutParams(partial) {
   if (Object.hasOwn(next, 'overlapMode')) {
     if (pickEnum(next.overlapMode, OVERLAP_MODES, 'alpha') === 'overprint') next.overlapMode = 'overprint';
     else delete next.overlapMode;
+  }
+  // #2765 DR2 — dripArmed canonicalizes to ABSENT unless === true; unarmed Looks carry no DRIP_KEYS.
+  if (next.dripArmed === true) {
+    next.dripArmed = true;
+  } else {
+    for (const k of DRIP_KEYS) delete next[k];
   }
   next.paletteShift = pickEnum(next.paletteShift, PALETTE_SHIFTS, 'auto');
   next.symmetry = pickEnum(next.symmetry, SYMMETRY_MODES, 'none');
