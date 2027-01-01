@@ -253,6 +253,8 @@ function toInstance(item, layerId, itemBlend, deformShed = false) {
     // the quad shader. Absent (every non-creature instance, and every
     // creature while the finish is off) the contract is byte-identical.
     ...(Array.isArray(item.engrave) ? { engrave: item.engrave.map((v) => r3(v)) } : {}),
+    // WEAVE DO3 (#2897) / #2828 — carry `band: 'floor'` only when stamped so floorFirst lifts it to FLOOR under drawLaw 1.
+    ...(item.band === 'floor' ? { band: 'floor' } : {}),
     // #2010 P3 — the shared distortion channel rides the same way (gl/itemDistort.mjs): [shear, melt, tear, seed],
     // present only when a producer stamped a non-zero record on the item, so an undistorted contract (and its hash)
     // is byte-identical. packInstanceData reads it into the appended a_dist attribute.
@@ -978,6 +980,12 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
         for (const it of spun) assetIds.add(it.asset);
       }
     }
+  }
+  if (contractDrawLaw(doc) === 1 && instances.some((it) => it && it.band === 'floor')) {
+    // WEAVE DO3 (#2897) / #2828 — lift any direct `band: 'floor'` items (e.g. CULTURE dish figure ground) to FLOOR
+    const ordered = floorFirst(instances, 1);
+    instances.length = 0;
+    instances.push(...ordered);
   }
 
   // #781 KINEME (Build A): instances whose asset has a kineme carry its table
