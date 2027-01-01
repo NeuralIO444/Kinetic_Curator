@@ -37,18 +37,21 @@ async function waitForBeats(page, n, timeout = 40_000) {
   return Date.now() - t0;
 }
 
-test('on by default: real attacks and a live dot with no audio; the pulse switch stops them and starts them again', async ({
+test('off by default: no attacks and quiet dot with no audio; the pulse switch starts them and stops them again', async ({
   page,
 }) => {
   test.setTimeout(180_000);
   await boot(page);
   const dot = page.locator('.beat-dot');
   await keepRunning(page);
-  await expect(dot).toHaveClass(/live/, { timeout: 30_000 });
-  await waitForBeats(page, 2); // the dialed tempo is a real attack, not a drawn readout
+  await expect(dot).not.toHaveClass(/live/, { timeout: 30_000 });
   await page.locator('.beat-btn').dispatchEvent('click');
   const sw = page.getByRole('button', { name: 'pulse', exact: true });
+  await expect(sw).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
+  await sw.dispatchEvent('click');
   await expect(sw).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+  await expect(dot).toHaveClass(/live/, { timeout: 30_000 });
+  await waitForBeats(page, 2); // the dialed tempo is a real attack when PULSE is enabled
   await sw.dispatchEvent('click');
   await expect(sw).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
   await expect(dot).not.toHaveClass(/live/, { timeout: 30_000 });
@@ -56,10 +59,6 @@ test('on by default: real attacks and a live dot with no audio; the pulse switch
   await keepRunning(page);
   await page.waitForTimeout(1600);
   expect((await beats(page)) - stopped).toBeLessThanOrEqual(1); // at most one attack already in flight
-  await sw.dispatchEvent('click');
-  await expect(sw).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
-  await expect(dot).toHaveClass(/live/);
-  await waitForBeats(page, 2);
 });
 
 test('the pulse follows the dialed tempo: the timer it asks for is 60000 / BPM (read from the request, not from wall time, which a starved runner cannot keep)', async ({

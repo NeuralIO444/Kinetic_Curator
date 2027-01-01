@@ -85,12 +85,30 @@ export function capRetarget(res, intensity) {
   return { routes: res.routes.map((r) => (r === after ? row : r)), delta: { ...res.delta, after: row } };
 }
 
-/** Trim a stage move: a whole notch at the peak, less when the room is quieter. */
-export function capStage(c, from, to, intensity) {
+/**
+ * CHOREO step 5 (#3081) — single canonical statement of the one-notch-from-home cap.
+ * Trim a stage move: a whole notch at the peak, less when the room is quieter.
+ */
+export function oneNotchCap(c, from, to, intensity) {
   if (c.say) return to; // a choice between named paces, not a size
   const way = wayTo(c, from, to);
   const cut = capMove(0, way, c.notch * 2, intensity);
   return cut === way ? to : onStep(alongWay(c, from, cut, 1), c.step);
+}
+
+/** Alias kept for existing callers — delegates to the one canonical `oneNotchCap`. */
+export const capStage = oneNotchCap;
+
+/**
+ * CHOREO step 5 (#3081) — unified doorway admission gate: checks the Director's rest-after-peak
+ * gate and spends from CHOREO's one shared 16-bar big-move budget (`mayMove`, wired to
+ * `score.mjs` `takeBigMove` in live play). Isolated unit tests without `mayMove` stay green.
+ */
+export function admitDoorwayMove({ by = null, big = true, gate = null, bar = 0, mayMove = null } = {}) {
+  const intensity = gate ? gate.intensity() : 'mid';
+  if (gate && gate.resting(bar)) return { ok: false, reason: 'resting', by, intensity };
+  if (big && typeof mayMove === 'function' && !mayMove(by)) return { ok: false, reason: 'budget', by, intensity };
+  return { ok: true, reason: null, by, intensity };
 }
 
 /** Trim a 0..1 marks dial the same way (the dial that picks which band the marks hear is a choice, not a size). */

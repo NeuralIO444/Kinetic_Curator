@@ -453,6 +453,7 @@ function AppInner() {
       setParam: (key, value) => useStore.getState().setLayoutParam(key, value, { skipUndo: true, keepVoice: true }),
       getEntries: (context, turn) => ensureArchiveRetriever().entriesForRoom('davis', context, STAGE_TAGS, turn),
       getSeed: () => useStore.getState().seed,
+      mayMove: takeBigMove, // CHOREO step 5 (#3081): shared 16-bar big-move budget
     });
     // the garden game, step 1: DAVIS blooms a patch of the stage, LOIS opens a round of empty ground, and a keep takes a side.
     // Before LOIS's cut: on a bar his moon lands, the cut stands aside
@@ -571,6 +572,7 @@ function AppInner() {
         ensureArchiveRetriever().entriesForRoom(persona, context, tags, turn),
       getSeed: () => useStore.getState().seed,
       isReplaying: isPlaybackActive,
+      mayMove: takeBigMove, // CHOREO step 5 (#3081): shared 16-bar big-move budget
     });
     // Matt, 2026-12-23: the persona he picked works in its own area, touch and shaders.
     const specialty = startSpecialty({
@@ -604,6 +606,7 @@ function AppInner() {
       getBpm: () => useStore.getState().beatBpm,
       isReplaying: isPlaybackActive,
       every: glideTimer,
+      mayMove: takeBigMove, // CHOREO step 5 (#3081): shared 16-bar big-move budget
     });
     // #2049 — the Canon binder: wires each Canon record's own declared bus binding (what it listens to, what it
     // announces) and keeps the Canon state the minds are handed each bar. It only watches and announces — it

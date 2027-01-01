@@ -878,6 +878,7 @@ node src/gl/spectrumMarks.selfcheck.mjs
 node src/curator/mindConduct.selfcheck.mjs
 node src/curator/trioLive.selfcheck.mjs
 node src/curator/stageDoorway.selfcheck.mjs
+node src/curator/choreoDoorwayFold.selfcheck.mjs
 node src/curator/stageMoves.selfcheck.mjs
 node src/curator/loisCutLive.selfcheck.mjs
 node src/curator/gardenGods.selfcheck.mjs
