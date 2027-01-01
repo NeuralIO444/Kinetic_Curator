@@ -55,6 +55,7 @@ export function createChoreoScore() {
   let last = null;
   let heard = null; // the music's own count at the last frame
   let bigAt = null; // where in it the last big persona move was taken
+  let bigBy = null; // who took the last big persona move (#3081 CHOREO step 5)
   let letGo = false; // a reset waits for the next frame
   const dropped = new Set(); // moves called off, until the next frame
   let held = null; // { loop, input }: what the last loop capture holds from its first frame to its last
@@ -68,15 +69,29 @@ export function createChoreoScore() {
   };
 
   const roomForBig = () => bigAt === null || (heard !== null && heard - bigAt >= BIG_MOVE_BEATS - ON_THE_BAR);
-  const takeBig = () => {
+  const takeBig = (by = null) => {
     if (!roomForBig()) return false;
     bigAt = heard ?? 0;
+    bigBy = by ?? null;
     return true;
+  };
+  /**
+   * CHOREO step 5 (#3081): unified persona-move admission gate — checks the Director's
+   * Relax/rest gate and CHOREO's one shared 16-bar big-move budget so no persona can split
+   * a move across two arbiters.
+   */
+  const admitPersonaMove = ({ by = null, big = true, resting = false, intensity = 'mid' } = {}) => {
+    if (resting) return { ok: false, reason: 'resting', by, intensity };
+    if (big && !takeBig(by)) return { ok: false, reason: 'budget', by, intensity };
+    return { ok: true, reason: null, by, intensity };
   };
 
   return {
     /** A persona's big move that is not a CHOREO move (LOIS clearing the stage) asks here first. @returns may it play */
     takeBigMove: takeBig,
+    admitPersonaMove,
+    roomForBigMove: roomForBig,
+    lastBigMoveBy: () => bigBy,
     /** @returns the level that was taken */
     askLevel(layer, amount) {
       if (!LEVEL_LAYERS.includes(layer))
@@ -98,7 +113,7 @@ export function createChoreoScore() {
       const { local } = getMove(id);
       const beside = [...asked, ...playing].filter((m) => getMove(m.id).local === local).length;
       if (beside >= (local ? LOCAL_MOVES_MAX : MOVES_MAX)) return false;
-      if (by && !takeBig()) return false;
+      if (by && !takeBig(by)) return false;
       asked.push({
         id,
         beats: clamp(beats, getMove(id).place ? PLACE_BEATS_MIN : MOVE_BEATS[0], MOVE_BEATS[1]),
@@ -138,7 +153,10 @@ export function createChoreoScore() {
      */
     frame(beats, loop = null, loud = 0, music = beats, motion = MOTION_AS_MADE) {
       if (fin(music)) {
-        if (heard !== null && music < heard - 1) bigAt = null; // the music started over
+        if (heard !== null && music < heard - 1) {
+          bigAt = null; // the music started over
+          bigBy = null;
+        }
         heard = music;
       }
       const asks = this.input(beats);
@@ -192,6 +210,9 @@ export const askMove = live.askMove;
 export const dropMove = live.dropMove;
 export const askCalm = live.askCalm;
 export const takeBigMove = live.takeBigMove;
+export const admitPersonaMove = live.admitPersonaMove;
+export const roomForBigMove = live.roomForBigMove;
+export const lastBigMoveBy = live.lastBigMoveBy;
 export const choreoLevels = live.levels;
 export const choreoMoves = live.moves;
 export const choreoCalm = live.calm;

@@ -27,6 +27,7 @@ import {
 import {
   GLIDE_BEATS,
   GLIDE_STEP_MS,
+  admitDoorwayMove,
   capMark,
   capRetarget,
   capRouteOp,
@@ -171,6 +172,7 @@ export function startTrio({
   getEntries = null,
   getSeed = null,
   every = null,
+  mayMove = null, // CHOREO step 5 (#3081): shared 16-bar big-move admission
 }) {
   const conductor = createConductor();
   const gate = createRoomGate(); // the Director's word: how big a move may be, and when to rest
@@ -460,6 +462,10 @@ export function startTrio({
       announce({ status: 'dropped', reason: 'stale', op: p.op, bar: p.bar, landBar });
       return;
     }
+    if (!admitDoorwayMove({ by: 'davis', big: true, gate, bar: landBar, mayMove }).ok) {
+      pending = { ...p, landBar: landBar + PHRASE_BARS };
+      return;
+    }
     const key = p.op.key;
     const value = capMark(key, before, p.op.value, gate.intensity());
     const op = value === p.op.value ? p.op : { ...p.op, value };
@@ -599,6 +605,10 @@ export function startTrio({
       drop('stale');
       return;
     }
+    if (!admitDoorwayMove({ by: 'davis', big: true, gate, bar: landBar, mayMove }).ok) {
+      pending = { ...p, landBar: landBar + PHRASE_BARS };
+      return;
+    }
     const op = value === p.op.value ? p.op : { ...p.op, value };
     const delta = { op: 'param', before: { key, value: before }, after: { key, value } };
     last = { op, delta, why: p.why ?? whyFor(op), bar: landBar };
@@ -655,6 +665,11 @@ export function startTrio({
     const res = capRetarget(applyRouteOp(table, op, DAVIS_TAG), gate.intensity());
     if (!res) {
       announce({ status: 'dropped', reason: 'stale', op, bar: p.bar, landBar });
+      return;
+    }
+    // Route edits are unseen (exempt from noteBigMove); check resting gate only so they never burn big-move budget.
+    if (!admitDoorwayMove({ by: 'davis', big: false, gate, bar: landBar, mayMove }).ok) {
+      pending = { ...p, landBar: landBar + PHRASE_BARS };
       return;
     }
     last = { op, delta: res.delta, why: whyFor(op), bar: landBar };
