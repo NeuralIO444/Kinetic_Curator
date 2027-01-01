@@ -107,6 +107,24 @@ export function meanSize(items) {
   return n ? sum / n : 1;
 }
 
+/**
+ * The wind itself at one place and beat, for what has no place to lean from (choreo/flockWind.mjs): its heading as a unit
+ * vector, and how hard it blows there, about -1..1, as much one way as the other. `own` 0..1 is the body's own draw.
+ */
+export function windAt(wind, t, px, py, weight = 0, own = 0.5, ways = 1) {
+  const late = t - WEIGHT_LAG * weight;
+  const heading = windHeading(wind, late);
+  const wx = Math.cos(heading);
+  const wy = Math.sin(heading);
+  const along = px * wx + py * wy;
+  const phase = wind.sway - along / SWAY_SPAN + (py * wx - px * wy) * 0.16 + (own - 0.5) * 0.16 * ways;
+  const sway =
+    0.68 * Math.sin(TAU * (late / SWAY_BEATS + phase)) +
+    0.32 * Math.sin(TAU * (late / UNDER_BEATS + wind.under + phase * 0.7 + own * 0.2 * ways));
+  const gust = 0.66 + 0.34 * Math.sin(TAU * (late / GUST_BEATS + wind.gust - along / GUST_SPAN));
+  return { wx, wy, sway: sway * gust * smooth(t / BREEZE_RISE_BEATS) };
+}
+
 /** A tap in the breeze, `age` beats after its ripple reached the mark: as long as any tap (gardenTap.mjs), with no snap. */
 export const tapGust = (age) => (age > 0 && age < 3 ? Math.sin((Math.PI * age) / 3) ** 2 : 0);
 

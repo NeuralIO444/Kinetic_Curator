@@ -2,8 +2,8 @@
 // docs/design/escher-interlock-persona-spec-2026-12-22.md §2–§5, #3023). Pure data; the registry
 // (registry.mjs) validates and freezes it.
 //
-// This is the record only. Nothing on stage reads it yet: his seat in the band is there and answers nothing
-// (band.mjs), and he has no `taste` slot until the measures he judges by exist, because a taste here would put him
+// At work he is curator/escherFit.mjs: small steps on FIT, ARRANGE and LITERAL after another director's move. His seat in the
+// band is there and answers nothing yet (band.mjs), and he has no `taste` slot until the measures he judges by exist, because a taste here would put him
 // in the voices a stage is scored against.
 
 export const record = {

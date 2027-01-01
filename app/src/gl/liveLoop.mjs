@@ -115,7 +115,7 @@ import {
   windCoast,
   windStep,
 } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest; loudness lifts the wind
-import { IDLE_GARDEN_LAW, LIVE_GARDEN_LAW } from '../engine/garden.js'; // CHOREO (#3060): LIFE is the breeze's dial from law 13
+import { FLOCK_GARDEN_LAW, IDLE_GARDEN_LAW, LIVE_GARDEN_LAW } from '../engine/garden.js'; // CHOREO (#3060): LIFE is the breeze's dial from law 13
 import { bigMoveOn } from '../curator/stageDoorway.mjs';
 import { createLayerEase } from './layerEase.mjs';
 import { crossSeconds } from '../state/effectSwap.mjs';
@@ -1089,10 +1089,11 @@ export function createLiveLoop(
     const followed = carries ? 0 : routes.breathAudio * gains.beat;
 
     // LIFE is the breeze's dial (CHOREO #3060, garden law 13). The whole picture still sways in a take from before it, and
-    // on a stage of nothing but swarms, which no wind reaches yet: never on top of the breeze.
+    // on a stage of nothing but swarms before law 14, which no wind reached: never on top of the breeze.
     const played = s.markLaw === undefined ? choreoNow.choreo : s.choreo;
     const movePace = played?.pace ?? 1; // MOTION's: how fast the movers go
-    const lifeInWind = (s.gardenLaw ?? LIVE_GARDEN_LAW) >= IDLE_GARDEN_LAW && !swarmsOnly(s, layoutParams);
+    const stageLaw = s.gardenLaw ?? LIVE_GARDEN_LAW;
+    const lifeInWind = stageLaw >= FLOCK_GARDEN_LAW || (stageLaw >= IDLE_GARDEN_LAW && !swarmsOnly(s, layoutParams));
     const lifeNow =
       (s.gardenLaw ?? LIVE_GARDEN_LAW) >= IDLE_GARDEN_LAW ? lifeDrift * (played?.levels?.breeze ?? 1) : lifeDrift;
     const lifeSway = lifeInWind ? 0 : lifeNow;

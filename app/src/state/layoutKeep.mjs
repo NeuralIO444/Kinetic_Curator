@@ -38,15 +38,15 @@ export function standingLayout(params, mix) {
 
 /**
  * The params a press on tile `mode` starts from, and what to remember of the layouts with settings of their own, by mode.
- * The mode itself is the caller's to set.
+ * The mode itself is the caller's to set. `artists`: the same params without what a persona has borrowed, which is never the player's own.
  */
-export function landLayout(params, mode, own = null, locked = null) {
+export function landLayout(params, mode, own = null, locked = null, artists = params) {
   if (params.mode === mode) return { params, own };
   let [at, kept] = [params, own];
   if (setupOf(params.mode)) {
     const { layoutBefore, ...rest } = params;
     at = layoutBefore ? lay(rest, layoutBefore, locked, params.mode) : rest;
-    if (layoutBefore) kept = { ...own, [params.mode]: take(params, params.mode) };
+    if (layoutBefore) kept = { ...own, [params.mode]: take(artists, params.mode) };
   }
   const setup = setupOf(mode);
   if (setup) at = { ...lay(at, { ...setup, ...kept?.[mode] }, locked, mode), layoutBefore: take(at, mode) };

@@ -5,6 +5,8 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { parseMidi, bindKey, isBindKey, describeKey } from './message.mjs';
 import { MIDI_TARGETS, getMidiTarget } from './targets.mjs';
+import { listMoves } from '../engine/choreo/moves.mjs';
+import { choreoMoves, resetChoreo } from '../engine/choreo/score.mjs';
 import { sanitizeMidiMap, bindTarget, unbindTarget, keyFor, canBind, MAX_BINDINGS } from './map.mjs';
 import { dispatchMidi, releaseHolds, createMidiEngine } from './engine.mjs';
 import { midiStatusView, describeMessage } from './status.mjs';
@@ -167,9 +169,16 @@ assert.strictEqual(describeKey('cc:3:7'), 'CC 7 · ch 3');
   assert.ok(getMidiTarget('bank.next') && getMidiTarget('bank.next').kind === 'trigger', 'one bank-switch target');
   assert.strictEqual(
     MIDI_TARGETS.length,
-    20 + PALETTES.length + FLAGSHIP_VOICES.length + 12 + 1,
+    20 + listMoves().length + PALETTES.length + FLAGSHIP_VOICES.length + 12 + 1,
     'the registry is the 20 + pickers + slots + switch (#3060 added MOTION; #617 keep, pass, phrase reset, voice mix)',
   );
+  // #3060: every CHOREO move has a pad, and the pad asks for it as the artist, never as a persona
+  for (const { id } of listMoves()) assert.ok(getMidiTarget(`move.${id}`), `move.${id}`);
+  resetChoreo();
+  getMidiTarget('move.ring').run();
+  getMidiTarget('move.lean').run();
+  assert.deepStrictEqual(choreoMoves(), ['ring', 'lean'], 'two pads, two moves: the 16 bars are the personas’');
+  resetChoreo();
   // the cap covers a whole registry bound into ONE bank, on legal keys
   assert.strictEqual(MAX_BINDINGS, 128);
   assert.ok(MAX_BINDINGS >= MIDI_TARGETS.length, 'the cap covers every target at once');

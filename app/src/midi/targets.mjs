@@ -16,6 +16,8 @@ import { FLAGSHIP_VOICES } from '../data/voices.js';
 import { MAX_USER_VOICES } from '../state/slices/voiceSlice.js';
 import { isEarned } from '../state/earnedVoices.js';
 import { captureFavorite } from '../state/slices/davisSlice.js';
+import { choreoApi } from '../engine/choreo/api.mjs';
+import { listMoves } from '../engine/choreo/moves.mjs';
 
 // #1720 — picker targets: one key selects one palette / one voice, through the
 // same events the on-screen pickers emit (PALETTE_SET_ID / VOICE_LOAD), so a
@@ -43,6 +45,16 @@ const userVoiceSlot = (i) => ({
     const mine = (ctx.getState().userVoices || []).filter((v) => !isEarned(v));
     if (mine[i]) ctx.emit(ctx.Events.VOICE_LOAD, { id: mine[i].id });
   },
+});
+
+// CHOREO (#3060): a pad makes the stage move, through the one door every hand uses. Whatever move is registered is here. It
+// is the artist's own, so it is not one of the personas' big moves (one in 16 bars). Four bars, from the next beat.
+const MOVE_BEATS = 16;
+const movePad = ({ id }) => ({
+  id: `move.${id}`,
+  kind: 'trigger',
+  label: `MOVE ${id.toUpperCase()}`,
+  run: () => choreoApi.move(id, { beats: MOVE_BEATS }),
 });
 
 const sliderCc = (key, label) => ({
@@ -151,6 +163,7 @@ export const MIDI_TARGETS = Object.freeze(
       label: 'MOTION',
       run: (ctx, v01) => ctx.getState().setStageMotion(v01, { drag: true }),
     },
+    ...listMoves().map(movePad),
     sliderCc('lifeDrift', 'LIFE'),
     // #617 — the vibe/preset morph: a fader on the MIX road between the loaded voices (VOICE_MIX { t } 0..1).
     { id: 'voice.mix', kind: 'cc', label: 'VOICE MIX', run: (ctx, v01) => ctx.emit(ctx.Events.VOICE_MIX, { t: v01 }) },

@@ -7,7 +7,7 @@
     "lines: how many lines write a place, a turn or a size. It may go down, never up. A NEW motion belongs in none of these: it is a mover (choreo/index.mjs)."
   ],
   "itself": [
-    "engine/choreo/index.mjs",
+    "engine/choreo/index.mjs", "engine/choreo/flockWind.mjs",
     "engine/choreo/moves.mjs", "engine/choreo/places.mjs",
     "engine/motionCore/index.js"
   ],

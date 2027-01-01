@@ -227,9 +227,11 @@ export const STACK_GARDEN_LAW = 11;
 export const BREEZE_GARDEN_LAW = 12;
 /** 13 = one idle motion: DRIFT, BREATH and LIFE are the breeze's own dials, and loudness lifts it (engine/gardenBreeze.mjs). */
 export const IDLE_GARDEN_LAW = 13;
-export const GARDEN_LAW_VERSION = 13; // GD2 (#2838): 2 = + follow; GD3 (#2839): 3 = + layout morphs; GD4 (#2840): 4 = + the QUEEN's taps; GD5 (#2841): 5 = + centre waves and lifecycle; GD6 (#2842): 6 = + trails and bloom tags; GD7 (#2843): 7 = + TASTE judge, LOIS damp, seasons, still; GD8 (#2844): 8 = + the governor's relax rung; WEAVE (#2903): 9 = + strands crossing in paint order
+/** 14 = the wind reaches the flocks and the creatures of the dish, in place of a hover of their own (engine/choreo/flockWind.mjs). */
+export const FLOCK_GARDEN_LAW = 14;
+export const GARDEN_LAW_VERSION = 14; // GD2 (#2838): 2 = + follow; GD3 (#2839): 3 = + layout morphs; GD4 (#2840): 4 = + the QUEEN's taps; GD5 (#2841): 5 = + centre waves and lifecycle; GD6 (#2842): 6 = + trails and bloom tags; GD7 (#2843): 7 = + TASTE judge, LOIS damp, seasons, still; GD8 (#2844): 8 = + the governor's relax rung; WEAVE (#2903): 9 = + strands crossing in paint order
 /** The law the stage runs: 0 until a slice puts the garden on stage, so no take claims motion it did not play. */
-export const LIVE_GARDEN_LAW = 13;
+export const LIVE_GARDEN_LAW = 14;
 /** The garden law WEAVE runs under (W11: the weave law rides the `garden` stamp). */
 export const WEAVE_GARDEN_LAW = 9;
 /** The garden law GD8's relax rung runs under (landing order). Bloom and trails shed under GD6's law. */
