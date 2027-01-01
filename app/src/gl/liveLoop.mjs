@@ -2074,12 +2074,13 @@ export function createLiveLoop(
       !s.perfTier1 &&
       !shedNow?.water;
     if (wantsWater && !shedNow?.wakes) tagGardenWakes(contract.instances, getState().customAssets);
+    const fieldFrozen = accumFrozen || s.running === false || frozenOf(s);
     const wet = wetFrame.frame({
       consumers: { accum: !!layoutParams.accumulation, soak: anyWetSoak, dish: dishWet.present },
       shed: s.perfTier1 ? 'perfTier1' : null,
       degradedOk: dishWet.present,
       wetness: layoutParams.accumulationWetness,
-      freeze: accumFrozen || s.running === false || frozenOf(s),
+      freeze: fieldFrozen,
       seed: s.seed,
       width: canvasW,
       height: canvasH,
@@ -2156,16 +2157,15 @@ export function createLiveLoop(
     // #2765 DR2: deterministic drip trail deposits into ACCUM — strictly gated on dripArmed
     // so unarmed ACCUM Looks do zero work and zero allocations.
     const dripArmed = accumLive && layoutParams.dripArmed === true;
-    const dripFrozen = accumFrozen || s.running === false || frozenOf(s);
     const drip = dripArmed
       ? dripField.step({
           layoutParams,
-          marks: dripFrozen || !(layoutParams.accumulationWetness > 0) ? [] : marksFromInstances(contract.instances),
+          marks: fieldFrozen || !(layoutParams.accumulationWetness > 0) ? [] : marksFromInstances(contract.instances),
           wetness: layoutParams.accumulationWetness,
           seed: s.seed,
           width: canvasW,
           height: canvasH,
-          freeze: dripFrozen,
+          freeze: fieldFrozen,
           linear: !!contract.film,
         })
       : { dripStep: 0, dripDep: null };
