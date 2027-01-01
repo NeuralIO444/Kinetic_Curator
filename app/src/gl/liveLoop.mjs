@@ -99,7 +99,7 @@ import { assetStyle } from '../data/assetStyle.js';
 import { gardenShedInput } from '../engine/gardenShed.mjs'; // GARDEN GD8 (#2844): the governor's GARDEN rungs
 import { MOTION_AS_MADE, createMotionFollow } from '../engine/choreo/motionDial.mjs'; // MOTION: still, breeze, wild
 import { choreoGains, gaitsAt, shareOfSize } from '../engine/choreo/gains.mjs'; // and what it leaves of a hit and a gait
-import { choreoInput, withLift } from '../engine/choreo/score.mjs'; // CHOREO (#3060): the levels and moves asked for, recorded
+import { choreoInput, withLift, withBeatLift } from '../engine/choreo/score.mjs'; // CHOREO (#3060): the levels and moves asked for, recorded
 import { gardenStillInput } from '../engine/gardenStill.mjs'; // GARDEN GD7 (#2843): the room's "still", recorded
 import { LIVE_MARK_LAW } from './markSeed.mjs';
 import { waveNow, createGrowHits, growFrame, GROW_LAW, HIT_BEATS } from './growLaw.mjs'; // GROW and WAVE
@@ -115,7 +115,7 @@ import {
   windCoast,
   windStep,
 } from './stageBreath.mjs'; // a hit settles past its place; silence coasts; a big moment calms the rest; loudness lifts the wind
-import { FLOCK_GARDEN_LAW, IDLE_GARDEN_LAW, LIVE_GARDEN_LAW } from '../engine/garden.js'; // CHOREO (#3060): LIFE is the breeze's dial from law 13
+import { BEAT_GARDEN_LAW, FLOCK_GARDEN_LAW, IDLE_GARDEN_LAW, LIVE_GARDEN_LAW } from '../engine/garden.js'; // CHOREO (#3060): LIFE is the breeze's dial from law 13; per-mark beat from law 15
 import { bigMoveOn } from '../curator/stageDoorway.mjs';
 import { createLayerEase } from './layerEase.mjs';
 import { crossSeconds } from '../state/effectSwap.mjs';
@@ -1112,7 +1112,12 @@ export function createLiveLoop(
     breathScaleSmoothed += (targetBreathScale - breathScaleSmoothed) * dampFactor;
     breathRotSmoothed += (targetBreathRot - breathRotSmoothed) * dampFactor;
     // A loop capture takes no time (dtSec 0), so its breath is read, not followed, and the stage keeps its own.
-    const breathScale = (clockRec.loop ? targetBreathScale : breathScaleSmoothed) + lift;
+    // Under law 15 (BEAT_GARDEN_LAW) on live non-loop, non-swarm-only stages, choreo/beatPulse.mjs carries raw
+    // `beat.breath` per mark (staggered scale, tilt, micro-nudge) instead of zooming the whole canvas uniformly.
+    // Loop captures, legacy takes (< law 15), and swarm-only stages keep `+ lift` unchanged.
+    const perMarkBeat = !clockRec.loop && stageLaw >= BEAT_GARDEN_LAW && !swarmsOnly(s, layoutParams);
+    const wholeStageLift = perMarkBeat ? 0 : lift;
+    const breathScale = (clockRec.loop ? targetBreathScale : breathScaleSmoothed) + wholeStageLift;
     const breathRot = clockRec.loop ? targetBreathRot : breathRotSmoothed;
     // #1469 — note the frame's LIFE reading for the STIMULI readout: |breathScale − 1| over its
     // span, honest zero while the governor has motion frozen or the artist has paused — never a
@@ -1681,7 +1686,9 @@ export function createLiveLoop(
       mixSeconds,
       ...(s.colorMode === 'WASH' ? { stateWave: true } : {}), // teamLab TL5.3 (#2751, Matt's 1-line grant): state changes ride the wave
       ...seasonInput(s, loopTimeMs), // teamLab TL7.2 (#2750): the season's phase and leans; SET off adds no key
-      ...(clockRec.loop ? choreoNow : withLift(choreoNow, lift)), // CHOREO (#3060): {} unless a level or a move was asked for; a loop holds its first frame's levels
+      ...(clockRec.loop
+        ? choreoNow
+        : withBeatLift(withLift(choreoNow, lift), perMarkBeat ? Math.max(0, beat.breath) : 0)), // CHOREO (#3060): {} unless a level or a move was asked for; a loop holds its first frame's levels
       ...gardenStillInput(choreoBeatsOf(clockRec)), // GARDEN GD7 (#2843, G28): {} unless the room said "still"
       // teamLab TL8.2 (#2756): the stillness leans and the moving hand's line; LIFECYCLE off adds no key
       ...stillnessInput(s, loopTimeMs, {

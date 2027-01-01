@@ -1046,7 +1046,9 @@ export const createLayoutSlice = (set) => ({
    * Session state: not saved. Re-anchored whenever something other than refine changed the palette, or a keep landed.
    */
   refinePaletteAnchor: null,
-  layoutParams: { ...DEFAULT_LAYOUT_PARAMS },
+  // Fresh launches start with TRAVEL: flow on by default (Matt, 2026-12-31).
+  // DEFAULT_LAYOUT_PARAMS.transport stays 'still' so saved pre-#1574 docs & epoch-1 recipes keep opening 'still'.
+  layoutParams: { ...DEFAULT_LAYOUT_PARAMS, transport: 'flow' },
   lockedParams: {},
   /**
    * #1918 — FIELD poem deals made outside the CURATOR press (KINETIC passes, the identity chip): the
