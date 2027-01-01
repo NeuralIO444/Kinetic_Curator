@@ -5,6 +5,8 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
   retries: process.env.CI ? 1 : 0,
+  // Cap parallel Chromium workers on CI so SwiftShader WebGL tests don't saturate the Mac Studio (6 workers drove load > 200).
+  workers: process.env.CI ? 2 : undefined,
   use: {
     baseURL: 'http://127.0.0.1:4173',
     headless: true,
