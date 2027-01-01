@@ -1,8 +1,8 @@
 // useCanvasViewport — zoom, pan, wheel, drag, attractor for CanvasPanel
 
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { publishPointer } from '../engine/pointerBus.mjs';
-import { nextZoom, panFromDrag, attractorPoint } from './viewportMath.mjs';
+import { publishPointer, publishTap } from '../engine/pointerBus.mjs';
+import { nextZoom, panFromDrag, attractorPoint, isTap } from './viewportMath.mjs';
 
 export const CANVAS_W = 1000;
 export const CANVAS_H = 700;
@@ -106,9 +106,12 @@ export function useCanvasViewport(canvasW = CANVAS_W, canvasH = CANVAS_H) {
   const onPointerUpCombined = useCallback(
     (e) => {
       clearAttractor();
+      const { active, pointerId, startX, startY } = dragRef.current;
+      const tap = active && e.type === 'pointerup' && e.pointerId === pointerId;
+      if (tap && isTap(startX, startY, e.clientX, e.clientY)) publishTap(pressRef.current, canvasW, canvasH);
       onPointerUp(e);
     },
-    [clearAttractor, onPointerUp],
+    [clearAttractor, onPointerUp, canvasW, canvasH],
   );
 
   return {

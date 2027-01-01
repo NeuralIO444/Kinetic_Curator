@@ -15,6 +15,20 @@ export function publishPointer(p, canvasW, canvasH) {
   point = ok ? { nx: p.x / canvasW, ny: p.y / canvasH } : null;
 }
 
+// A tap on the canvas: pressed and let go in one place. A drag pans the view and is not one.
+const tapped = new Set();
+export function subscribeTap(fn) {
+  tapped.add(fn);
+  return () => {
+    tapped.delete(fn);
+  };
+}
+/** A tap at (x, y) canvas px, told once to whoever listens, as { x, y, W, H }. */
+export function publishTap(p, canvasW, canvasH) {
+  if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !(canvasW > 0) || !(canvasH > 0)) return;
+  for (const fn of [...tapped]) fn({ x: p.x, y: p.y, W: canvasW, H: canvasH });
+}
+
 /** The latest pointer ({ nx, ny }) or null. */
 export function peekPointer() {
   return point;
