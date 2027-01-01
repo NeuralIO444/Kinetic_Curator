@@ -291,6 +291,8 @@ window.__kcPerf = async (payload, iters) => {
     fps: 1000 / avg,
   };
 };
+const { loadStbnBytes } = await import('../stbn.mjs');
+await loadStbnBytes();
 window.__kcReady = true;
 </script>
 </body>

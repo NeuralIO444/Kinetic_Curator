@@ -7,7 +7,7 @@
 import { FULL_VS } from '../shaders.mjs';
 import { RESOLVE_FS } from '../resolveFs.mjs';
 import { bindResolveProbe } from '../resolveBind.mjs';
-import { createStbnTexture } from '../stbn.mjs';
+import { createStbnTexture, loadStbnBytes } from '../stbn.mjs';
 import { buildProgramChecked } from '../debug/diagnostics.mjs';
 
 // Shader-level probe for the #2795 STBN dither: runs the production
@@ -33,6 +33,7 @@ const prog = buildProgramChecked(gl, FULL_VS, RESOLVE_FS, {
   fsFile: 'resolveFs.mjs:RESOLVE_FS',
 });
 const U = (n) => gl.getUniformLocation(prog, n);
+await loadStbnBytes();
 const stbnTex = createStbnTexture(gl);
 
 const vbo = gl.createBuffer();
