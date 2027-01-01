@@ -101,6 +101,7 @@ import { createContactShadow, CONTACT_SHADOW_COST, POOL_INK, POOL_PAPER } from '
 import { PLATE_GEO_DEFAULTS } from '../engine/plateBody.mjs'; // #1585 (Materials M4): packer defaults for the param attribute
 import { WASH_PARAM_DEFAULTS } from '../engine/washBody.mjs'; // #1585
 import { STIPPLE_DOT_SCALE } from '../engine/stippleBody.mjs'; // #1585
+import { CHROME_BODY_CODE, CHROME_DEFAULT_STOPS, CHROME_HORIZON_DEFAULT } from '../engine/chromeBody.mjs'; // #2767 (Loot CH1)
 import { createCoalesceFinish } from './coalesceFinish.mjs'; // #1411 coalescence finish
 import {
   beginFrame as uploadMeterBeginFrame,
@@ -365,6 +366,8 @@ export const RENDERER_PROGRAMS = [
       'u_specA',
       'u_specN',
       'u_film', // #2794 FILM decode gate (QUAD_FS)
+      'u_chromeHorizon', // #2767 (Loot CH1)
+      'u_chromeStops', // #2767 (Loot CH1)
       'u_growMap', // GROW and WAVE (gl/growLaw.mjs)
       'u_growTurn',
     ],
@@ -404,6 +407,8 @@ export const RENDERER_PROGRAMS = [
       'u_specA',
       'u_specN',
       'u_film', // #2794: the shared QUAD_FS declares it
+      'u_chromeHorizon', // #2767: shared QUAD_FS declares it
+      'u_chromeStops',
       'u_growMap', // GROW: the same
       'u_growTurn',
     ],
@@ -452,6 +457,8 @@ export const RENDERER_PROGRAMS = [
       'u_bevelMix',
       'u_hands',
       'u_film', // #2794: the shared QUAD_FS declares it
+      'u_chromeHorizon', // #2767: shared QUAD_FS declares it
+      'u_chromeStops',
       'u_growMap', // GROW: the same
       'u_growTurn',
     ],
@@ -1035,6 +1042,7 @@ export function quadFeatureMask(data, sun, hands, film = false, liveTint = false
     if (code === 1) m |= QBIT.plate;
     else if (code === 2) m |= QBIT.wash;
     else if (code === 3) m |= QBIT.stipple;
+    else if (code === CHROME_BODY_CODE) m |= QBIT.chrome;
     if (!(data[o + engCount] <= 1)) m |= QBIT.eng;
     if (!(data[o + engCount] >= 0)) m |= QBIT.grow;
     if (!(data[o + melt] <= 0) || !(data[o + tear] <= 0)) m |= QBIT.dist;
@@ -1176,7 +1184,7 @@ export function packInstanceData(instances, cells, alphaScale = 1, cellFrame = n
     buf[o + 21] = df ? df[0] : 0;
     buf[o + 22] = df ? df[1] : 0;
     buf[o + 23] = df ? df[2] : 0;
-    buf[o + 24] = it.plate ? 1 : it.wash ? 2 : it.stipple ? 3 : 0; // #1548/#1549: material body code; missing flags (old producers) read 0 = flat ink
+    buf[o + 24] = it.chrome ? CHROME_BODY_CODE : it.plate ? 1 : it.wash ? 2 : it.stipple ? 3 : 0; // #1548/#1549/#2767: material body code; missing flags read 0 = flat ink
     // #1585: the body's M4 params (see the stride note above). `mat`
     // rides the contract only when the Look moved a knob; absent, the
     // body code selects the shipped defaults.
@@ -1708,6 +1716,25 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(p, 'u_pool'), sun ? sun.pool || 0 : 0);
     gl.uniform3fv(U(p, 'u_poolInk'), filmOn ? srgb2lin3(ink) : ink);
     gl.uniform3fv(U(p, 'u_poolPaper'), filmOn ? srgb2lin3(paper) : paper);
+  };
+  // #2767 (Loot CH1): per-Look chrome horizon and 5 palette stops, decoded to linear under FILM.
+  let chromeCfg = null;
+  const chromeStopsBuf = new Float32Array(15);
+  const chromeUniforms = (p) => {
+    const locH = U(p, 'u_chromeHorizon');
+    const locS = U(p, 'u_chromeStops');
+    if (locH === null && locS === null) return;
+    const h = Number.isFinite(chromeCfg?.horizon) ? chromeCfg.horizon : CHROME_HORIZON_DEFAULT;
+    const stops =
+      Array.isArray(chromeCfg?.stops) && chromeCfg.stops.length === 5 ? chromeCfg.stops : CHROME_DEFAULT_STOPS;
+    for (let i = 0; i < 5; i++) {
+      const c = filmOn ? srgb2lin3(stops[i]) : stops[i];
+      chromeStopsBuf[i * 3] = c[0];
+      chromeStopsBuf[i * 3 + 1] = c[1];
+      chromeStopsBuf[i * 3 + 2] = c[2];
+    }
+    if (locH !== null) gl.uniform1f(locH, h);
+    if (locS !== null) gl.uniform3fv(locS, chromeStopsBuf);
   };
   /** #2797: the light's edges, and the atlas's distance field (baked at the frame's start, only when one asks for it). */
   const BEVEL_UNIT = 8; // clear of the atlas, the spectrum, the field body, the kineme table and GROW
@@ -2242,6 +2269,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     gl.uniform1f(U(quadProg, 'u_ambient'), sun ? sun.ambient : 1);
     gl.uniform2f(U(quadProg, 'u_sunMat'), sun ? sun.bevel : 0, sun ? sun.spec : 0); // #594 PR2
     poolUniforms(quadProg);
+    chromeUniforms(quadProg);
     bevelUniforms(quadProg, atlasTex);
     // #781 KINEME / #2821: the table texture (kind, period, amp, fade; stack row) per slot; untouched slots stay 0.
     uploadKinemeTable(kinemeTable);
@@ -2751,6 +2779,7 @@ function createRendererBase(canvas, { alpha = false, isLive = false } = {}) {
     sceneW = payload.sceneW || 1000; // #606: scene units follow the authored canvas
     sceneH = payload.sceneH || 700;
     sun = contract.light || null;
+    chromeCfg = contract.chrome || null; // #2767 (Loot CH1): absent when no instance is chrome
     filmOn = !!contract.film; // #2794: absent = off, the pre-FILM pipeline
     stbnOn = filmOn || contract.dither === 'stbn'; // #2795: FILM selects STBN; a scene may choose it directly
     selectFilmProgs(); // #2794: FILM-off frames draw with the lean composite + resolve

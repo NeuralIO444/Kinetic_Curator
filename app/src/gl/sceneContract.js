@@ -79,6 +79,7 @@ import {
 } from '../data/regionKinemes.js';
 import { resolvePalette } from '../data/palettes.js';
 import { darkestSwatch, poolColors } from './contactShadow.mjs'; // #1183 contact shadow colour, #2796 POOL's
+import { chromeHorizonFrom, chromeStopsFromPalette, CHROME_STOPS_COUNT } from '../engine/chromeBody.mjs'; // #2767 (Loot CH1)
 import { COALESCE_MAX_FIELDS } from '../engine/dishCoalesce.mjs'; // #1411 coalescence field cap
 import { sanitizePattern } from '../state/patternTrack.js';
 import { patternPalette } from '../pattern/patternSource.js';
@@ -237,6 +238,10 @@ function toInstance(item, layerId, itemBlend, deformShed = false) {
     // Absent (the common case) the contract is byte-identical.
     ...(item.wash ? { wash: true } : {}),
     ...(item.stipple ? { stipple: true } : {}),
+    // #2767 (Loot CH1) — the chrome fill flag rides the same conditional way:
+    // packInstanceData encodes it as material body code 4 in a_plate, so it
+    // composes with glass (a_glass) and unflagged contracts stay byte-identical.
+    ...(item.chrome ? { chrome: true } : {}),
     // #1585 (Materials M4) — the body's tunables ride the same way:
     // buildPlacements stamps `matParams` only when the stratum's
     // knobs moved off the shipped defaults, so an unmoved Look's
@@ -384,9 +389,13 @@ export function warnUnsupportedMaterials(resolvedLayers) {
   const used = new Set();
   for (const L of resolvedLayers || []) {
     const mat = L.layoutParams?.material;
-    if (mat !== 'plate' && mat !== 'wash') continue;
-    if (Array.isArray(L.items) && L.items.some((it) => it.role === 'wing')) {
-      used.add(mat);
+    if (mat === 'plate' || mat === 'wash') {
+      if (Array.isArray(L.items) && L.items.some((it) => it.role === 'wing')) {
+        used.add(mat);
+      }
+    }
+    if (Array.isArray(L.items) && L.items.some((it) => it.chrome)) {
+      used.add('chrome');
     }
   }
   for (const mat of used) {
@@ -1249,6 +1258,20 @@ export function buildSceneContract({ doc, resolvedLayers, caps = null, accum = n
     // #2794 FILM — linear light + filmic curve, scene-level like the sun. Key omitted when
     // off, so an un-filmed contract (and its hash) is exactly what it was before FILM existed.
     ...(doc.film === true ? { film: true } : {}),
+    // #2767 (Loot CH1) — chrome fill parameters (horizon + 5 palette stops).
+    // Omitted when no instance carries `chrome: true`, so unflagged contracts
+    // and all existing golden hashes stay byte-identical.
+    ...(() => {
+      const hasChrome = instances.some((it) => it.chrome);
+      if (!hasChrome) return {};
+      const pal = doc.palette || resolvePalette(doc.paletteId || 'praystation', doc.paletteOverrides || null);
+      const chromeLayer = resolvedLayers.find(
+        (L) => L.type === 'content' && Number.isFinite(Number(L.layoutParams?.chromeHorizon)),
+      );
+      const horizon = r3(chromeHorizonFrom(chromeLayer?.layoutParams || doc.layoutParams));
+      const stops = chromeStopsFromPalette(pal).map((c) => c.map((v) => r3(v)));
+      return { chrome: { horizon, stops } };
+    })(),
     // #2795 — the resolve's dither, scene-level like film. Key omitted while
     // 'bayer' (the default), so a bayer contract (and its hash) is exactly
     // what it was before the STBN mask existed.
@@ -1335,6 +1358,19 @@ export function assertSceneContract(scene) {
   }
   if (scene.film !== undefined && scene.film !== true) {
     fail('film, when carried, must be true — off carries no key'); // #2794
+  }
+  if (scene.chrome !== undefined) {
+    const ch = scene.chrome;
+    if (!ch || typeof ch !== 'object' || !Number.isFinite(ch.horizon) || ch.horizon < 0.1 || ch.horizon > 0.9) {
+      fail('chrome.horizon must be a finite number in [0.1, 0.9]'); // #2767
+    }
+    if (
+      !Array.isArray(ch.stops) ||
+      ch.stops.length !== CHROME_STOPS_COUNT ||
+      ch.stops.some((c) => !Array.isArray(c) || c.length !== 3 || c.some((v) => !Number.isFinite(v) || v < 0 || v > 1))
+    ) {
+      fail('chrome.stops must be 5 RGB triples in [0, 1]'); // #2767
+    }
   }
   if (scene.dither !== undefined && scene.dither !== 'stbn') {
     fail("dither, when carried, must be 'stbn' — 'bayer' carries no key"); // #2795
