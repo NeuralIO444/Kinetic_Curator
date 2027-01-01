@@ -1,12 +1,19 @@
-// beatPulse.selfcheck.mjs — pins the multi-channel organic per-mark CHOREO beat mover (law 15).
+// beatPulse.selfcheck.mjs — pins the 12-Principles Easy-Ease per-mark CHOREO beat mover (law 15).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { POSE_IDENTITY, getMotionSource } from '../motionCore/index.js';
 import { BEAT_GARDEN_LAW, FLOCK_GARDEN_LAW } from '../garden.js';
+import { STRETCH_TOLERANCE } from '../constructStage.js';
 import { gardenSpeeds } from '../gardenTrails.mjs';
 import { CHOREO_LIMIT, applyChoreo } from './index.mjs';
 import './stage.mjs';
-import { BEAT_LIFT_REF, CHOREO_BEAT_SOURCE_ID, beatPoseForMark, markBeatTraits } from './beatPulse.mjs';
+import {
+  BEAT_LIFT_REF,
+  CHOREO_BEAT_SOURCE_ID,
+  beatCurve,
+  beatPoseForMark,
+  markBeatTraits,
+} from './beatPulse.mjs';
 
 let n = 0;
 const ok = (name, fn) => {
@@ -43,7 +50,7 @@ ok('anchor law & rest: t<=0, Infinity, zero/negative beatLift, and pre-law-15 ta
   const legacy = applyChoreo(marks, {
     W,
     H,
-    t: 4,
+    t: 4.06,
     seed: 7,
     gardenLaw: FLOCK_GARDEN_LAW,
     choreo: { levels: { breeze: 0 }, beatLift: BEAT_LIFT_REF },
@@ -60,6 +67,13 @@ ok('anchor law & rest: t<=0, Infinity, zero/negative beatLift, and pre-law-15 ta
   assert.equal(infT, marks, 't = Infinity stays at rest');
 });
 
+ok('12-Principles curve (via feel.mjs): Easy Ease attack, 9% overshoot settle, and -30% anticipation coil', () => {
+  assert.equal(beatCurve(0), 0, 'rest at t=0');
+  assert.ok(beatCurve(1.0625) > 0.99, 'crests at +1.0 after quick Easy-Ease attack');
+  assert.ok(beatCurve(1.40625) < -0.08, 'swings past rest into ~9% follow-through overshoot');
+  assert.ok(beatCurve(1.98) < -0.25, 'coils negative in anticipation right before the next downbeat');
+});
+
 ok('deterministic per-mark traits with ~25% anchors and varied non-anchor responses', () => {
   let anchors = 0;
   const scales = new Set();
@@ -69,7 +83,7 @@ ok('deterministic per-mark traits with ~25% anchors and varied non-anchor respon
     assert.deepEqual(a, b, 'same key + seed yields identical traits');
     if (a.anchor) {
       anchors += 1;
-      assert.equal(beatPoseForMark(1, 1.0, { key: `mark-${i}`, weight: 0.1, unitPx: H, seed: 42 }), POSE_IDENTITY);
+      assert.equal(beatPoseForMark(1, 2.08, { key: `mark-${i}`, weight: 0.1, unitPx: H, seed: 42 }), POSE_IDENTITY);
     } else {
       scales.add(a.scaleAmp.toFixed(4));
     }
@@ -78,23 +92,26 @@ ok('deterministic per-mark traits with ~25% anchors and varied non-anchor respon
   assert.ok(scales.size > 50, 'active marks carry organic scale variety');
 });
 
-ok('multi-channel: active marks get scale, tilt, and micro-nudge bounded inside CHOREO_LIMIT', () => {
+ok('squash & stretch, overlapping tilt, and arced nudge stay bounded inside CHOREO_LIMIT and STRETCH_TOLERANCE', () => {
   let active = 0;
+  let sawSquash = false;
   for (let i = 0; i < 40; i += 1) {
-    const p = beatPoseForMark(2.0, 2.0, { key: `m-${i}`, weight: 0.15, unitPx: H, seed: 9 });
+    const traits = markBeatTraits(`m-${i}`, 9);
+    const peakT = 2.0 + traits.microLag + 0.08;
+    const p = beatPoseForMark(2.0, peakT, { key: `m-${i}`, weight: 0.15, unitPx: H, seed: 9 });
     if (p === POSE_IDENTITY) continue;
     active += 1;
-    assert.ok(p.sx > 1 && p.sy === p.sx, 'positive scale swell');
-    assert.ok(Math.abs(p.dRot) > 0, 'organic rotation tilt');
-    assert.ok(Math.hypot(p.dx, p.dy) > 0, 'micro-displacement nudge');
+    if (Math.abs(p.sx - p.sy) > 1e-4) sawSquash = true;
+    assert.ok(Math.abs(p.sy / p.sx - 1) < STRETCH_TOLERANCE, 'squash & stretch stays inside construct STRETCH_TOLERANCE');
     assert.ok(Math.hypot(p.dx, p.dy) / H < CHOREO_LIMIT.shift[0], 'nudge stays inside CHOREO_LIMIT at energy=2');
     assert.ok(Math.abs(p.dRot) < CHOREO_LIMIT.turn[0], 'tilt stays inside CHOREO_LIMIT at energy=2');
-    assert.ok(p.sx - 1 < CHOREO_LIMIT.size[0], 'scale stays inside CHOREO_LIMIT at energy=2');
+    assert.ok(Math.max(Math.abs(p.sx - 1), Math.abs(p.sy - 1)) < CHOREO_LIMIT.size[0], 'scale inside CHOREO_LIMIT');
   }
   assert.ok(active >= 20, 'majority of marks respond actively');
+  assert.ok(sawSquash, 'active marks exhibit volume-preserving anisotropic squash & stretch');
 });
 
-ok('weight law: lighter marks answer stronger right on the beat than heavier marks', () => {
+ok('weight law & Canon style feel: lighter marks respond stronger/faster; loose styles swing more than tight styles', () => {
   let key = 'm-0';
   for (let i = 0; i < 50; i += 1) {
     if (!markBeatTraits(`m-${i}`, 7).anchor) {
@@ -102,17 +119,21 @@ ok('weight law: lighter marks answer stronger right on the beat than heavier mar
       break;
     }
   }
-  const light = beatPoseForMark(1.0, 4.0, { key, weight: 0.0, unitPx: H, seed: 7 });
-  const heavy = beatPoseForMark(1.0, 4.0, { key, weight: 1.0, unitPx: H, seed: 7 });
-  assert.ok(light.sx > heavy.sx, 'light mark pops stronger on the beat than heavy mark');
-  assert.ok(Math.abs(light.dRot) > Math.abs(heavy.dRot), 'light mark tilts more than heavy mark');
+  const traits = markBeatTraits(key, 7);
+  const tLightPeak = 4.0 + traits.microLag + 0.11;
+  const light = beatPoseForMark(1.0, tLightPeak, { key, weight: 0.0, unitPx: H, seed: 7 });
+  const heavy = beatPoseForMark(1.0, tLightPeak, { key, weight: 1.0, unitPx: H, seed: 7 });
+  assert.ok(Math.hypot(light.dx, light.dy) > Math.hypot(heavy.dx, heavy.dy), 'light mark answers stronger/earlier');
+  const swiss = beatPoseForMark(1.0, tLightPeak, { key, weight: 0.2, unitPx: H, seed: 7, style: 'swiss' });
+  const organic = beatPoseForMark(1.0, tLightPeak, { key, weight: 0.2, unitPx: H, seed: 7, style: 'organic' });
+  assert.ok(Math.abs(organic.dRot) > Math.abs(swiss.dRot), 'organic style swings more than swiss via feel.mjs');
 });
 
-ok('CHOREO integration: single-scaled levels.beat, yields to a move (2/3), and does not saturate gardenSpeeds', () => {
+ok('CHOREO integration: single-scaled levels.beat, sets scaleY on squash, and does not saturate gardenSpeeds', () => {
   const full = applyChoreo(marks, {
     W,
     H,
-    t: 8.0,
+    t: 8.12,
     seed: 7,
     gardenLaw: BEAT_GARDEN_LAW,
     choreo: { levels: { breeze: 0, beat: 1 }, beatLift: BEAT_LIFT_REF },
@@ -120,7 +141,7 @@ ok('CHOREO integration: single-scaled levels.beat, yields to a move (2/3), and d
   const half = applyChoreo(marks, {
     W,
     H,
-    t: 8.0,
+    t: 8.12,
     seed: 7,
     gardenLaw: BEAT_GARDEN_LAW,
     choreo: { levels: { breeze: 0, beat: 0.5 }, beatLift: BEAT_LIFT_REF },
@@ -128,23 +149,24 @@ ok('CHOREO integration: single-scaled levels.beat, yields to a move (2/3), and d
   const muted = applyChoreo(marks, {
     W,
     H,
-    t: 8.0,
+    t: 8.12,
     seed: 7,
     gardenLaw: BEAT_GARDEN_LAW,
     choreo: { levels: { breeze: 0, beat: 0 }, beatLift: BEAT_LIFT_REF },
   });
   assert.equal(muted, marks, 'levels.beat = 0 silences the beat mover completely');
-  const idx = full.findIndex((m, i) => m !== marks[i]);
+  const idx = full.findIndex((m, i) => m !== marks[i] && Math.abs(m.x - marks[i].x) > 1e-4);
   assert.ok(idx >= 0, 'at least one active mark moved');
   const dFull = full[idx].x - marks[idx].x;
   const dHalf = half[idx].x - marks[idx].x;
   assert.ok(Math.abs(dHalf / dFull - 0.5) < 1e-6, 'levels.beat = 0.5 scales linearly (no double-scaling)');
+  assert.ok(Number.isFinite(full[idx].scaleY), 'moveMark writes scaleY when squash & stretch is anisotropic');
 
   // gardenSpeeds strips beatLift so beat pulses do not saturate gardenBloom/gardenTrail
   const speeds = gardenSpeeds(marks, full, {
     W,
     H,
-    t: 8.0,
+    t: 8.12,
     seed: 7,
     secPerBeat: 0.5,
     gardenLaw: BEAT_GARDEN_LAW,

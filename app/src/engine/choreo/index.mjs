@@ -130,6 +130,7 @@ export function moveMark(it, p) {
     scale: scale * p.sx,
   };
   if (fin(it.scaleY)) next.scaleY = it.scaleY * p.sy;
+  else if (p.sy !== p.sx) next.scaleY = scale * p.sy;
   // item alpha is 0..100 (the scene contract reads it / 100); the pose's dAlpha is a share of it (it only dims)
   if (p.dAlpha !== 0) next.alpha = (fin(it.alpha) ? it.alpha : 100) * Math.max(0, 1 + p.dAlpha);
   return next;
