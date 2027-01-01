@@ -34,8 +34,8 @@ ok('per-Look DRIP_KEYS pattern: no defaults in DEFAULT_LAYOUT_PARAMS, absent whe
   const plain = normalizeLayoutParams({});
   for (const k of DRIP_KEYS) assert.ok(!Object.hasOwn(plain, k), `normalize leaves ${k} absent when unset`);
 
-  const disarmed = normalizeLayoutParams({ dripArmed: false, dripAngle: 45, dripRate: 0.7 });
-  for (const k of DRIP_KEYS) assert.ok(!Object.hasOwn(disarmed, k), `unarmed strips ${k}`);
+  const disarmed = normalizeLayoutParams({ dripArmed: false });
+  assert.ok(!Object.hasOwn(disarmed, 'dripArmed'), 'dripArmed: false canonicalizes to absent');
 
   const armed = normalizeLayoutParams({ dripArmed: true, dripAngle: 90, dripRate: 0.85, dripCap: 32 });
   assert.equal(armed.dripArmed, true);

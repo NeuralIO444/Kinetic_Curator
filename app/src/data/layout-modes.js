@@ -1177,11 +1177,10 @@ export function normalizeLayoutParams(partial) {
     if (pickEnum(next.overlapMode, OVERLAP_MODES, 'alpha') === 'overprint') next.overlapMode = 'overprint';
     else delete next.overlapMode;
   }
-  // #2765 DR2 — dripArmed canonicalizes to ABSENT unless === true; unarmed Looks carry no DRIP_KEYS.
-  if (next.dripArmed === true) {
-    next.dripArmed = true;
-  } else {
-    for (const k of DRIP_KEYS) delete next[k];
+  // #2765 DR2 — dripArmed canonicalizes to ABSENT unless === true; numeric drip params stay clamped via PARAM_SPEC (scano precedent).
+  if (Object.hasOwn(next, 'dripArmed')) {
+    if (next.dripArmed === true) next.dripArmed = true;
+    else delete next.dripArmed;
   }
   next.paletteShift = pickEnum(next.paletteShift, PALETTE_SHIFTS, 'auto');
   next.symmetry = pickEnum(next.symmetry, SYMMETRY_MODES, 'none');
