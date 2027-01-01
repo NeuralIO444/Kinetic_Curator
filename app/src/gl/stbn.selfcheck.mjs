@@ -15,7 +15,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import zlib from 'node:zlib';
-import { stbnBytes, stbnAtlasBytes, STBN_W, STBN_H, STBN_SLICES } from './stbn.mjs';
+import { loadStbnBytes, stbnBytes, stbnAtlasBytes, STBN_W, STBN_H, STBN_SLICES } from './stbn.mjs';
 import { mulberry32 } from '../../tools/stbn/generate.mjs';
 
 let n = 0;
@@ -74,9 +74,16 @@ function decodePngGray8(buf) {
   return { w, h, pixels: out };
 }
 
-const bytes = stbnBytes();
+const bytes = await loadStbnBytes();
 const S = STBN_W; // 64
 const SLICE = STBN_W * STBN_H;
+
+ok('stbnData.mjs is loaded lazily (no static import in stbn.mjs, #2941)', () => {
+  const src = readFileSync(new URL('./stbn.mjs', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.ok(!/from\s+['"]\.\/stbnData\.mjs['"]/.test(src), 'stbn.mjs must not statically import stbnData.mjs');
+  assert.match(src, /import\(\s*['"]\.\/stbnData\.mjs['"]\s*\)/, 'stbn.mjs dynamically imports stbnData.mjs');
+  assert.equal(stbnBytes(), bytes, 'stbnBytes() returns cached bytes after loadStbnBytes()');
+});
 
 ok('the data module decodes to the full volume', () => {
   assert.equal(bytes.length, SLICE * STBN_SLICES);
