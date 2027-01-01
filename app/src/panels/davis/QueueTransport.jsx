@@ -1,26 +1,29 @@
-// QUEUE transport (#966) — autoplay for the HITS setlist, in the Play panel.
+// QUEUE transport (#966, #3085) — autoplay for the HITS setlist, in the Play panel.
 // Walks the FavoritesTray's visible queue in order (loops at the end).
-// TIME mode holds each hit for seconds-per-hit; BEAT mode holds beats-per-hit
-// at the BEAT button's tempo (UX-4 #950 — state.beatBpm, 120 fallback until it
-// lands). Tap-to-jump lives in FavoritesTray: any tap sets queueIndex and the
-// timer restarts from the jumped-to hit without pausing.
+// TIME mode holds each hit for seconds-per-hit; BEAT mode advances off the frame
+// clock's beat/bar record (composition/clockLive.js -> Events.CLOCK_BEAT), so the
+// queue's bars stay locked to the band's bars at every tempo and glide (#3085).
+// Tap-to-jump lives in FavoritesTray: any tap sets queueIndex and the hold
+// restarts from the jumped-to hit without pausing.
 // Advances reuse the deterministic recipe path (recall), or the morph path
 // when MORPH EVOLVE is on — playback is sequencing, not new rendering.
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../../state/store.js';
 import { LOIS_LINES } from '../loisLines.mjs';
-import { emit, Events } from '../../composition/eventBus.js';
+import { emit, on, Events } from '../../composition/eventBus.js';
+import { getMusicalTime } from '../../composition/clockLive.js';
 import {
   visibleQueue,
   nextQueueIndex,
   clampQueueIndex,
+  queueClockBpm,
+  createQueueBeatTracker,
   queueHoldMs,
   queuePositionLabel,
   QUEUE_SECONDS_MIN,
   QUEUE_SECONDS_MAX,
   QUEUE_BEATS_MIN,
   QUEUE_BEATS_MAX,
-  QUEUE_BEAT_FALLBACK_BPM,
 } from '../../state/queueTransport.js';
 import { RangeRow } from '../../components/RangeRow.jsx';
 
@@ -42,15 +45,25 @@ export function QueueTransport() {
   // #966 — restarts the hold even when a manual jump lands on the current hit.
   const queueJumpNonce = useStore((s) => s.queueJumpNonce);
   const morphEvolve = useStore((s) => s.morphEvolve);
-  // #966 — BEAT advance hook: tempo follows the UX-4 BEAT button once it
-  // lands; until then the 120 fallback keeps TIME-adjacent behavior honest.
-  const beatBpmRaw = useStore((s) => s.beatBpm);
-  const beatFromButton = beatBpmRaw != null;
-  const beatBpm = beatFromButton ? beatBpmRaw : QUEUE_BEAT_FALLBACK_BPM;
+  // #3085 — BEAT mode reads the frame clock's beat/bar record and live BPM.
+  const storeBeatBpm = useStore((s) => s.beatBpm);
+  const [clockBpm, setClockBpm] = useState(() => queueClockBpm(getMusicalTime(), storeBeatBpm));
 
+  useEffect(() => {
+    const syncBpm = (tick) => setClockBpm(queueClockBpm(tick ?? getMusicalTime(), useStore.getState().beatBpm));
+    const offBeat = on(Events.CLOCK_BEAT, syncBpm);
+    const offRestart = on(Events.CLOCK_RESTART, syncBpm);
+    return () => {
+      offBeat();
+      offRestart();
+    };
+  }, []);
+
+  const liveBpm = queueClockBpm(clockBpm, storeBeatBpm);
+  const displayBpm = Math.round(liveBpm);
   const queue = visibleQueue(favorites);
   const idx = clampQueueIndex(queueIndex, queue.length);
-  const holdMs = queueHoldMs(queueSource, queueSecondsPerHit, queueBeatsPerHit, beatBpm);
+  const holdMs = queueHoldMs(queueSource, queueSecondsPerHit, queueBeatsPerHit, liveBpm);
 
   // Same fire path as tapping a tray chip: recall, or morph when the
   // morph-evolve toggle is on (ease vs. hard-cut between hits).
@@ -74,13 +87,8 @@ export function QueueTransport() {
       setQueuePlaying(false);
       return;
     }
-    const hold = queueHoldMs(
-      useStore.getState().queueSource,
-      useStore.getState().queueSecondsPerHit,
-      useStore.getState().queueBeatsPerHit,
-      useStore.getState().beatBpm ?? QUEUE_BEAT_FALLBACK_BPM,
-    );
-    const t = setTimeout(() => {
+
+    const advanceHit = () => {
       const s = useStore.getState();
       const qq = visibleQueue(s.favorites);
       if (qq.length === 0) {
@@ -95,12 +103,29 @@ export function QueueTransport() {
         action: s.morphEvolve ? 'morph' : 'recall',
         favorite: fav,
       });
-    }, hold);
+    };
+
+    if (queueSource === 'beat') {
+      // #3085: read the frame clock's beat/bar ticks directly (clockLive.js).
+      const tracker = createQueueBeatTracker(queueBeatsPerHit);
+      const offBeat = on(Events.CLOCK_BEAT, (tick) => {
+        if (tracker.onBeat(tick)) advanceHit();
+      });
+      const offRestart = on(Events.CLOCK_RESTART, () => tracker.onRestart());
+      return () => {
+        offBeat();
+        offRestart();
+      };
+    }
+
+    // TIME mode: untouched seconds-per-hit timer.
+    const hold = queueHoldMs('time', useStore.getState().queueSecondsPerHit, queueBeatsPerHit);
+    const t = setTimeout(advanceHit, hold);
     return () => clearTimeout(t);
     // queueJumpNonce: a manual tap/keyboard jump restarts the hold even when
     // the jumped-to hit is already current (re-firing it must not get cut
     // short by the old timer).
-  }, [queuePlaying, queueIndex, queueJumpNonce, queueSource, queueSecondsPerHit, queueBeatsPerHit, beatBpm, favorites]);
+  }, [queuePlaying, queueIndex, queueJumpNonce, queueSource, queueSecondsPerHit, queueBeatsPerHit, favorites]);
 
   const toggle = () => {
     if (queue.length === 0) return;
@@ -161,7 +186,7 @@ export function QueueTransport() {
           type="button"
           className={`chip-btn${queueSource === 'beat' ? ' active' : ''}`}
           aria-pressed={queueSource === 'beat'}
-          title="Each hit holds for the BEATS count below, at the BEAT button's tempo."
+          title="Each hit holds for the BEATS count below, at the frame clock's tempo."
           onClick={() => setQueueSource('beat')}
         >
           BEAT
@@ -194,18 +219,14 @@ export function QueueTransport() {
               max={QUEUE_BEATS_MAX}
               step={1}
               value={queueBeatsPerHit}
-              hint="Beats each hit holds, at the BEAT button's tempo."
+              hint="Beats each hit holds, at the frame clock's tempo."
               onChange={(v) => setQueueBeatsPerHit(v)}
             />
             <span className="davis-readout">
-              {queueBeatsPerHit} @ {beatBpm} BPM = {(holdMs / 1000).toFixed(1)}s
+              {queueBeatsPerHit} @ {displayBpm} BPM = {(holdMs / 1000).toFixed(1)}s
             </span>
           </div>
-          <div className="queue-note">
-            {beatFromButton
-              ? `Tempo from the BEAT button (${beatBpm} BPM).`
-              : 'BEAT tempo follows the UX-4 BEAT button — 120 BPM fallback until it lands.'}
-          </div>
+          <div className="queue-note">Tempo from the frame clock ({displayBpm} BPM).</div>
         </>
       )}
     </div>
