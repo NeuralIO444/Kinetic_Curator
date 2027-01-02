@@ -25,11 +25,32 @@ const normalizeMeta = (meta) => {
 
 const verdictText = (verdict) => `— the room, ${verdict === 'THE ROOM' ? 'working' : verdict.toLowerCase()} —`;
 
-/** True only for promoted story-machine moments (§2.4); ordinary beats stay backstage. */
+const cleanStr = (v, maxLen = 64) => {
+  if (typeof v !== 'string') return null;
+  const s = v.trim();
+  return s ? s.slice(0, maxLen) : null;
+};
+
+const scalarReferentOf = (beatObj) => {
+  const r = beatObj.referent;
+  if (typeof r === 'string') return cleanStr(r, 64);
+  if (r && typeof r === 'object' && !Array.isArray(r)) {
+    // Public scalar referent keys from storyState.js only; never read `r.evidence` (suspicion milestones).
+    for (const k of ['topic', 'loreId', 'paletteId', 'scalar']) {
+      const s = cleanStr(r[k], 64);
+      if (s) return s;
+    }
+  }
+  return cleanStr(beatObj.topic, 64);
+};
+
+/** True only for promoted story-machine moments (§2.4); ordinary beats and suspicion milestones stay backstage. */
 export function isPromotedStoryBeat(beat) {
   if (!beat || typeof beat !== 'object') return false;
+  if (beat.kind === 'milestone') return false;
   if (beat.promoted === true) return true;
-  if (beat.kind === 'grudge' || beat.kind === 'truce' || beat.kind === 'reversal') return true;
+  if (beat.kind === 'promotion' || beat.kind === 'grudge' || beat.kind === 'truce' || beat.kind === 'reversal')
+    return true;
   if (beat.kind === 'callback' && (beat.form === 'onthisday' || beat.form === 'grudge')) return true;
   return false;
 }
@@ -60,10 +81,10 @@ export function classifyNewsEvent(event, payload, meta = {}, prevState = null) {
   }
 
   if (event === Events.DIRECTOR_ROOM) {
-    if (!p || typeof p.verdict !== 'string' || !p.verdict) return null;
-    const verdict = p.verdict;
-    const intensity = typeof p.intensity === 'string' && p.intensity ? p.intensity : null;
-    const phase = typeof p.phase === 'string' && p.phase ? p.phase : null;
+    const verdict = cleanStr(p && p.verdict, 64);
+    if (!verdict) return null;
+    const intensity = cleanStr(p.intensity, 32);
+    const phase = cleanStr(p.phase, 32);
     const last = prevState && prevState.lastRoom;
     if (last && last.verdict === verdict && last.intensity === intensity && last.phase === phase) return null;
     return {
@@ -82,9 +103,14 @@ export function classifyNewsEvent(event, payload, meta = {}, prevState = null) {
 
   if (event === Events.MIND_ROUTE) {
     if (!p) return null;
-    const subject = typeof p.persona === 'string' && p.persona ? p.persona : 'stage';
+    // Hard §3.3 wall: reject any non-public / queen / whitespace-only persona attribution on MIND_ROUTE.
+    let subject = 'stage';
+    if (p.persona != null) {
+      if (typeof p.persona !== 'string' || !PUBLIC_STORY_ACTORS.has(p.persona)) return null;
+      subject = p.persona;
+    }
     if (p.status === 'applied') {
-      const desc = describeOp(p.op);
+      const desc = cleanStr(describeOp(p.op), 120);
       if (!desc) return null;
       const outcome = p.op && p.op.op === 'param' ? 'moved' : 'landed';
       return {
@@ -101,9 +127,8 @@ export function classifyNewsEvent(event, payload, meta = {}, prevState = null) {
       };
     }
     if (p.status === 'dropped') {
-      const desc = describeOp(p.op);
-      const rawReason = typeof p.reason === 'string' ? p.reason.trim() : '';
-      const reason = rawReason ? rawReason.slice(0, 80) : desc || 'no reason given';
+      const desc = cleanStr(describeOp(p.op), 120);
+      const reason = cleanStr(p.reason, 80) || desc || 'no reason given';
       return {
         schema: KINGDOM_NEWS_SCHEMA,
         seq,
@@ -121,7 +146,7 @@ export function classifyNewsEvent(event, payload, meta = {}, prevState = null) {
   }
 
   if (event === Events.BLOOM) {
-    const rolls = p && Number.isFinite(p.rolls) ? Math.floor(p.rolls) : null;
+    const rolls = p && Number.isFinite(p.rolls) && p.rolls >= 0 ? Math.floor(p.rolls) : null;
     return {
       schema: KINGDOM_NEWS_SCHEMA,
       seq,
@@ -156,9 +181,10 @@ export function classifyNewsEvent(event, payload, meta = {}, prevState = null) {
       };
     }
     if (r.critique && typeof r.critique.target === 'string' && Number.isFinite(r.critique.delta)) {
-      const target = r.critique.target.trim().slice(0, 40);
+      const target = cleanStr(r.critique.target, 40);
       if (!target) return null;
-      const delta = Math.round(r.critique.delta * 1000) / 1000;
+      const rounded = Math.round(r.critique.delta * 1000) / 1000;
+      const delta = rounded === 0 ? 0 : rounded;
       return {
         schema: KINGDOM_NEWS_SCHEMA,
         seq,
@@ -177,10 +203,14 @@ export function classifyNewsEvent(event, payload, meta = {}, prevState = null) {
 
   if (event === Events.KEEP_ADD) {
     const keep = p && p.keep;
-    if (!keep || typeof keep !== 'object' || !Number.isFinite(Number(keep.seed))) return null;
-    const seed = Number(keep.seed) >>> 0;
-    const rawPal = keep.config && keep.config.palette && keep.config.palette.id;
-    const palette = typeof rawPal === 'string' && rawPal ? rawPal : null;
+    if (!keep || typeof keep !== 'object' || Array.isArray(keep)) return null;
+    const rawSeed = keep.seed;
+    const validSeed =
+      (typeof rawSeed === 'number' && Number.isFinite(rawSeed)) ||
+      (typeof rawSeed === 'string' && rawSeed.trim() !== '' && Number.isFinite(Number(rawSeed)));
+    if (!validSeed) return null;
+    const seed = Number(rawSeed) >>> 0;
+    const palette = cleanStr(keep.config && keep.config.palette && keep.config.palette.id, 64);
     return {
       schema: KINGDOM_NEWS_SCHEMA,
       seq,
@@ -203,8 +233,10 @@ export function classifyNewsEvent(event, payload, meta = {}, prevState = null) {
  * `cites` is strictly an explicit citation into the cross-session book; omitting it
  * yields the exact same `fact` and `text`, byte for byte.
  */
-export function classifyStoryBeat(beatObj, meta = {}, { cites = null } = {}) {
+export function classifyStoryBeat(beatObj, meta = {}, opts = null) {
   if (!isPromotedStoryBeat(beatObj)) return null;
+  const beatKind = cleanStr(beatObj.kind, 32);
+  if (!beatKind) return null;
   const { seq, bar, beat, cause } = normalizeMeta(meta);
   let persona = null;
   if (beatObj.persona != null) {
@@ -212,23 +244,19 @@ export function classifyStoryBeat(beatObj, meta = {}, { cites = null } = {}) {
     persona = beatObj.persona;
   }
   const fact = {
-    beatKind: String(beatObj.kind),
+    beatKind,
     persona: persona || 'room',
-    form: typeof beatObj.form === 'string' && beatObj.form ? beatObj.form.slice(0, 32) : 'plain',
-    referent:
-      typeof beatObj.referent === 'string' && beatObj.referent.trim() ? beatObj.referent.trim().slice(0, 64) : null,
+    form: cleanStr(beatObj.form, 32) || 'plain',
+    referent: scalarReferentOf(beatObj),
   };
   const text = fact.referent
     ? `story · ${fact.beatKind} (${fact.persona}/${fact.form}) · ${fact.referent}`
     : `story · ${fact.beatKind} (${fact.persona}/${fact.form})`;
-  const validCites =
-    cites &&
-    typeof cites === 'object' &&
-    (typeof cites.book === 'string' || Number.isFinite(cites.book)) &&
-    typeof cites.entry === 'string' &&
-    cites.entry.trim()
-      ? { book: cites.book, entry: cites.entry.trim().slice(0, 64) }
-      : null;
+  const cites = opts && typeof opts === 'object' ? opts.cites : null;
+  const validBook =
+    cites && typeof cites === 'object' ? (Number.isFinite(cites.book) ? cites.book : cleanStr(cites.book, 64)) : null;
+  const validEntry = cites && typeof cites === 'object' ? cleanStr(cites.entry, 64) : null;
+  const validCites = validBook !== null && validEntry ? { book: validBook, entry: validEntry } : null;
 
   return {
     schema: KINGDOM_NEWS_SCHEMA,

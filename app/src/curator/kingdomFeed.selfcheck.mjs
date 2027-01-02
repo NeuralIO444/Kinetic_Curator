@@ -168,18 +168,76 @@ ok('Queen non-import & deniability proof (§3.3 & §12)', () => {
     classifyStoryBeat({ kind: 'grudge', persona: 'queen', form: 'name-it', referent: 'show' }, { seq: 4, bar: 1 }),
     null,
   );
+  // MIND_ROUTE rejects non-public / queen / whitespace-only persona attributions (both applied and dropped)
+  assert.equal(
+    classifyNewsEvent(
+      Events.MIND_ROUTE,
+      { status: 'applied', persona: 'queen', op: { op: 'param', key: 'density', value: 0.5 } },
+      { seq: 5 },
+    ),
+    null,
+  );
+  assert.equal(
+    classifyNewsEvent(Events.MIND_ROUTE, { status: 'dropped', persona: 'queen', reason: 'blocked' }, { seq: 6 }),
+    null,
+  );
+  assert.equal(
+    classifyNewsEvent(
+      Events.MIND_ROUTE,
+      { status: 'applied', persona: '   ', op: { op: 'param', key: 'density', value: 0.5 } },
+      { seq: 7 },
+    ),
+    null,
+  );
 });
 
 ok('story promotion & ≤1 published STORY per bar budget', () => {
+  assert.equal(isPromotedStoryBeat({ kind: 'promotion', cls: 'peak', persona: 'lois', topic: 'contrast' }), true);
   assert.equal(isPromotedStoryBeat({ kind: 'grudge', persona: 'lois' }), true);
   assert.equal(isPromotedStoryBeat({ kind: 'truce', persona: 'davis' }), true);
   assert.equal(isPromotedStoryBeat({ kind: 'reversal', persona: 'lois' }), true);
   assert.equal(isPromotedStoryBeat({ kind: 'callback', form: 'onthisday' }), true);
   assert.equal(isPromotedStoryBeat({ kind: 'callback', form: 'grudge' }), true);
+  assert.equal(isPromotedStoryBeat({ kind: 'milestone', persona: 'lois', referent: { evidence: 'secret' } }), false);
+  assert.equal(isPromotedStoryBeat({ kind: 'milestone', promoted: true, persona: 'lois' }), false);
   assert.equal(isPromotedStoryBeat({ kind: 'note', persona: 'lois' }), false);
   assert.equal(isPromotedStoryBeat({ kind: 'streak', persona: 'davis' }), false);
   assert.equal(isPromotedStoryBeat({ kind: 'misread', persona: 'lois' }), false);
   assert.equal(isPromotedStoryBeat({ kind: 'callback', form: 'last-ending' }), false);
+
+  // Real storyState.js object-referent shapes extract scalar referents cleanly (and drop suspicion milestones)
+  const promoRec = classifyStoryBeat(
+    { kind: 'promotion', cls: 'peak', persona: 'lois', topic: 'contrast', referent: { topic: 'contrast' } },
+    { seq: 10, bar: 4, beat: 0 },
+    null,
+  );
+  assertValidRecord(promoRec);
+  assert.equal(promoRec.fact.beatKind, 'promotion');
+  assert.equal(promoRec.fact.referent, 'contrast');
+
+  const loreRec = classifyStoryBeat(
+    { kind: 'callback', persona: 'davis', form: 'onthisday', referent: { loreId: 'lore-1998' } },
+    { seq: 11, bar: 5, beat: 0 },
+  );
+  assertValidRecord(loreRec);
+  assert.equal(loreRec.fact.referent, 'lore-1998');
+
+  const scalarRec = classifyStoryBeat(
+    { kind: 'truce', persona: 'davis', form: 'plain', referent: { scalar: 'esteem' } },
+    { seq: 12, bar: 6, beat: 0 },
+  );
+  assertValidRecord(scalarRec);
+  assert.equal(scalarRec.fact.referent, 'esteem');
+
+  assert.equal(
+    classifyStoryBeat({ kind: 'milestone', persona: 'lois', referent: { evidence: 'private' } }, { seq: 13, bar: 7 }),
+    null,
+  );
+  // Null/coercion guards on KEEP_ADD & BLOOM
+  assert.equal(classifyNewsEvent(Events.KEEP_ADD, { keep: { seed: null } }, { seq: 14 }), null);
+  assert.equal(classifyNewsEvent(Events.KEEP_ADD, { keep: { seed: '' } }, { seq: 15 }), null);
+  assert.equal(classifyNewsEvent(Events.BLOOM, { rolls: -3 }, { seq: 16 }).fact.rolls, undefined);
+  assert.equal(classifyStoryBeat({ promoted: true, persona: 'lois' }, { seq: 17, bar: 8 }), null);
 
   const feed = createKingdomFeed();
   assert.equal(feed.pushStoryBeat({ kind: 'note', persona: 'lois', form: 'plain' }, { seq: 1, bar: 10 }), null);
