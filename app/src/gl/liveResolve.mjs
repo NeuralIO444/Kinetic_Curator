@@ -114,6 +114,7 @@ import { createCreatureBuilder, mothItemBound, wingTimeMs } from '../engine/crea
 import { createDishCreatureBuilder, dishCreatureItemBound } from '../engine/dishCreature.js'; // #1634 slice 2: the dish creature, on the hosted pin
 import { createCultureDishStage, cultureDishItemBound } from '../engine/cultureDishStage.mjs'; // #2828 CULTURE takeover 1: dish creature posed from CULTURE physics + 12-Principles feel
 import { createCultureMothStage, cultureMothItemBound } from '../engine/cultureMothStage.mjs'; // #2829 CULTURE takeover 2: moth posed from the shared CULTURE world + 12-Principles feel
+import { createCultureBeastStage, cultureBeastItemBound } from '../engine/cultureBeastStage.mjs'; // #2830 CULTURE takeover 3: strandbeest posed from the shared CULTURE world
 import { createCreatureSpawnState, registerSpawnState } from '../curator/spawnState.js'; // #1694 slice 1: the spawn channel, resolver-owned
 import { CREATURE_ASSET_ID, mothsAllowed, dishAllowed } from '../curator/creatureCitizen.js'; // #1694 slice 2: the pool citizen's reads
 import { ASSETS_KANA } from '../data/assets/assets-kana.js'; // #1982: the poem-only kana stamps
@@ -1225,6 +1226,7 @@ export function createLiveResolver({
   const dishCreatures = createDishCreatureBuilder(); // #1634 slice 2: the second family's body, after the moths
   const cultureDishStage = createCultureDishStage(); // #2828 CULTURE takeover 1: physical dish creature when BC6 culture stamp is present
   const cultureMothStage = createCultureMothStage(); // #2829 CULTURE takeover 2: physical moth reading the shared CULTURE world
+  const cultureBeastStage = createCultureBeastStage(); // #2830 CULTURE takeover 3: physical strandbeest reading the shared CULTURE world
   const spawnState = createCreatureSpawnState(); // #1694 slice 1: formation + spawn, owned by this resolver
   registerSpawnState(spawnState);
   const gardenTapper = createGardenTapper(); // GARDEN GD4 (#2840): the QUEEN's taps, owned by this resolver
@@ -1586,7 +1588,8 @@ export function createLiveResolver({
     // here, as the pure upper bound their builders give for this input, and counted against the constructs' budget.
     const creatureTaken = input.constructPieces
       ? (mothsAllowed(input) ? Math.max(mothItemBound(input), cultureMothItemBound(input)) : 0) +
-        (dishAllowed(input) ? Math.max(dishCreatureItemBound(input, pool), cultureDishItemBound(input)) : 0)
+        (dishAllowed(input) ? Math.max(dishCreatureItemBound(input, pool), cultureDishItemBound(input)) : 0) +
+        cultureBeastItemBound(input, pool)
       : 0;
     // teamLab TL3.2 (#2740) — LIFECYCLE: the stage is told the frame once, before any layer deals. Its ghosts count against
     // the same piece budget the constructs and creatures share (what the creatures took is already subtracted). Off: the
@@ -3124,6 +3127,28 @@ export function createLiveResolver({
           groundForDish,
         );
     }
+    // #2830 CULTURE takeover 3: replace placed legacy beast tiles with posed CULTURE strandbeests (shared world)
+    if (input.culture) {
+      const groundForBeast = (e) =>
+        creatureGround({
+          dish,
+          layers: input.layers,
+          layerId: e.id,
+          layoutParams: e.layoutParams,
+          getPalette: () => resolvePalette(input.paletteId, input.paletteOverrides, input.userPalettes),
+          W,
+          H,
+          tSec: slowMs / 1000,
+          seed: e.morphSeed,
+        });
+      cultureBeastStage.append(
+        { ...creatureInput, culture: input.culture, drawLaw: frameDrawLaw },
+        out,
+        pool,
+        groundForBeast,
+        cultureDishStage.getWorld(),
+      );
+    }
     // #1469 — publish the frame's living-motion read (see getLastFrameMotion). Wind reads 0 on a
     // frozen frame (slowRender): nothing is carried then, and a stale strength would be a ghost.
     lastFrameMotion = {
@@ -3200,6 +3225,7 @@ export function createLiveResolver({
     dishCreatures.dispose();
     cultureDishStage.dispose();
     cultureMothStage.dispose();
+    cultureBeastStage.dispose();
     placementCaches.clear();
     swarmState.clear();
     lastShown.clear();
@@ -3298,6 +3324,7 @@ export function createLiveResolver({
       dishCreatures: dishCreatures.snapshotState(),
       ...((s) => (s ? { cultureDishStage: s } : {}))(cultureDishStage.snapshotState()), // #2828 — OPTIONAL key: present only while CULTURE dish runs
       ...((s) => (s ? { cultureMothStage: s } : {}))(cultureMothStage.snapshotState()), // #2829 — OPTIONAL key: present only while CULTURE moth runs
+      ...((s) => (s ? { cultureBeastStage: s } : {}))(cultureBeastStage.snapshotState()), // #2830 — OPTIONAL key: present only while CULTURE strandbeest runs
       ...(dishLifeSnap ? { dishLife: dishLifeSnap } : {}), // #1923 — OPTIONAL key: present only while a culture runs, so every other snapshot is exactly what it was
       ...(dishFieldSnap ? { dishField: dishFieldSnap } : {}), // #1923 Phase 2 — OPTIONAL key on the same terms: present only while a field culture runs
       ...(dishFluidSnap ? { dishFluid: dishFluidSnap } : {}), // #1997 — OPTIONAL key on the same terms: present only while the ferrofluid runs
@@ -3350,6 +3377,8 @@ export function createLiveResolver({
       return false; // #2828
     if (snap.cultureMothStage !== undefined && !createCultureMothStage().restoreState(snap.cultureMothStage))
       return false; // #2829
+    if (snap.cultureBeastStage !== undefined && !createCultureBeastStage().restoreState(snap.cultureBeastStage))
+      return false; // #2830
     if (snap.spawn !== undefined && !createCreatureSpawnState().restoreState(snap.spawn)) return false; // #1694 slice 1
     if (snap.travel !== undefined && !checkTravelSnapshot(snap.travel)) return false; // travel kinemes
     if (!createDriverClock().restoreState(snap.driverClock)) return false;
@@ -3420,6 +3449,7 @@ export function createLiveResolver({
     dishCreatures.restoreState(snap.dishCreatures);
     cultureDishStage.restoreState(snap.cultureDishStage ?? null); // #2828 — absent = pre-#2828 snapshot
     cultureMothStage.restoreState(snap.cultureMothStage ?? null); // #2829 — absent = pre-#2829 snapshot
+    cultureBeastStage.restoreState(snap.cultureBeastStage ?? null); // #2830 — absent = pre-#2830 snapshot
     // #1694 slice 1 — a pre-repipe snapshot carries no spawn state: the channel starts fresh, as a fresh
     // resolver's would. Nothing is lost by it: a restored take replays its recorded decision fields.
     if (snap.spawn !== undefined) spawnState.restoreState(snap.spawn);
