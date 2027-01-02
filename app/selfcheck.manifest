@@ -390,6 +390,7 @@ node src/fx/dither.selfcheck.mjs
 node src/fx/stipple.selfcheck.mjs
 node src/fx/gradientMap.selfcheck.mjs
 node src/fx/slicer.selfcheck.mjs
+node src/fx/slicerDiag.selfcheck.mjs
 node src/fx/mathFilters.selfcheck.mjs
 node src/fx/mathRoll.selfcheck.mjs
 node src/fx/rollSafety.selfcheck.mjs

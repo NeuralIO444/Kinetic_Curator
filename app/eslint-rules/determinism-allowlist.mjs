@@ -165,6 +165,12 @@ export const DETERMINISM_ALLOWLIST = {
       why: 'diagnostic sample stamps + patchSampleAgeMs injectable now default — dev diagnostics, never sim input',
     },
   },
+  'fx/slicerDiag.mjs': {
+    'Date.now': {
+      count: 3,
+      why: '#2778 SL2: diagnostic sample stamps + injectable now defaults for sliceSampleAgeMs/formatSliceDrive — dev diagnostics, never sim input (mirrors patchDiag.mjs)',
+    },
+  },
   'gl/liveLoop.mjs': {
     'performance.now': {
       count: 18,

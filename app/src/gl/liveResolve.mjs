@@ -53,6 +53,7 @@ import { seasonFx, seasonItems, seasonParticles } from '../engine/seasonStage.mj
 import { composedParticles, composedSeason } from '../engine/stillness.mjs'; // teamLab TL8.2 (#2756)
 import { resolveColorTargets, targetSlot, targetAccent } from '../engine/colorTargets.mjs'; // #2416
 import { createSliceState, stepSlice } from '../fx/slicer.mjs'; // #2466
+import { recordSliceSample, removeSliceSample } from '../fx/slicerDiag.mjs'; // #2778 — SL2 live drive readout
 import { isMathLayer } from '../fx/mathFilters.js';
 import { stratumRotationOf, rotateItems, rotateFields, rotatePoint } from '../state/stratumRotation.js'; // #2038 — per-stratum rotation detents
 import { mergePool } from '../assets/overlay.js';
@@ -878,8 +879,18 @@ export function createLiveResolver({
     if (!isFxLayer(layer) || !(layer.effects || []).some((fx) => fx?.kind === 'slice')) return null;
     let st = sliceByLayer.get(layer.id);
     if (!st) sliceByLayer.set(layer.id, (st = createSliceState()));
-    const driver = !input.reducedMotion && Number.isFinite(input.beatDrive) ? input.beatDrive : 0;
-    return stepSlice(st, { driver, dtSec: input.slowRender ? 0 : frameMs / 1000 });
+    const hasSource = Number.isFinite(input.beatDrive);
+    const driver = !input.reducedMotion && hasSource ? input.beatDrive : 0;
+    const step = stepSlice(st, { driver, dtSec: input.slowRender ? 0 : frameMs / 1000 });
+    recordSliceSample(layer.id, {
+      level: step.level,
+      driver,
+      hasSource,
+      reducedMotion: !!input.reducedMotion,
+      paused: !!input.slowRender,
+      hit: step.hit,
+    });
+    return step;
   }
 
   function slotFor(layerId) {
@@ -915,7 +926,12 @@ export function createLiveResolver({
     for (const k of [...warpPhase.keys()]) if (!documentIds.has(k)) warpPhase.delete(k);
     for (const k of [...growthTickByLayer.keys()]) if (!documentIds.has(k)) growthTickByLayer.delete(k); // #720
     for (const k of [...risoBreathByLayer.keys()]) if (!documentIds.has(k)) risoBreathByLayer.delete(k); // #2008
-    for (const k of [...sliceByLayer.keys()]) if (!documentIds.has(k)) sliceByLayer.delete(k); // #2466
+    for (const k of [...sliceByLayer.keys()]) {
+      if (!documentIds.has(k)) {
+        sliceByLayer.delete(k); // #2466
+        removeSliceSample(k); // #2778 — drop slicer drive diagnostic with removed layer
+      }
+    }
     pruneTravelStore(travelStore, documentIds); // #1574 — a removed layer's roam goes with it
     pruneSurgeStore(surgeStore, documentIds); // #1576 — a removed layer's envelope goes with it
     pruneParallaxStore(parallaxStore, documentIds); // #1576 — a removed layer's drift clock goes with it

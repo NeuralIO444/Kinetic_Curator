@@ -1827,6 +1827,47 @@
   letter-spacing: 0.04em;
   padding: 2px 0;
 }
+/* #2778 (SL2) — inline live drive readout on the SLICER tile. */
+.slice-drive {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+  padding: 2px 0;
+}
+.slice-drive-bar {
+  position: relative;
+  flex: 0 0 36px;
+  height: 4px;
+  background: #1f1f24;
+  border-radius: 1px;
+  overflow: hidden;
+}
+.slice-drive-fill {
+  display: block;
+  height: 100%;
+  background: #8b7cf6;
+  transition: width 120ms linear;
+}
+.slice-drive--peak .slice-drive-fill {
+  background: #e5486f;
+}
+.slice-drive--peak .slice-drive-text {
+  color: #f4f4f4;
+}
+.slice-drive--driving .slice-drive-text {
+  color: #d6d0ff;
+}
+.slice-drive--starved .slice-drive-text {
+  color: #e2a03f;
+}
+.slice-drive-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .fx-param {
   display: flex;
   align-items: center;
