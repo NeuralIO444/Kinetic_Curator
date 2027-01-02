@@ -226,6 +226,96 @@ ok('breeding cap: CULTURE_BEAST_ITEM_BOUND holds even when extra strandbeest cit
     beastItems.length > 0 && beastItems.length <= CULTURE_BEAST_ITEM_BOUND,
     `emitted ${beastItems.length} beast items (expected 1..${CULTURE_BEAST_ITEM_BOUND})`,
   );
+
+  // Multi-layer stripping: beast tiles on layer 0 and layer 1 are both stripped, CULTURE beasts appended once to target
+  const multiOut = [
+    { ...makeOut(true)[0], id: 'layer-0' },
+    { ...makeOut(true)[0], id: 'layer-1' },
+  ];
+  beast.append(
+    { culture: makeStamp(), seed: 55, canvasW: 1000, canvasH: 700, drawLaw: 1 },
+    multiOut,
+    [],
+    groundFn,
+    world,
+  );
+  assert.equal(
+    multiOut[0].items.some((it) => isBeastTileId(it.assetId)),
+    false,
+    'layer 0 legacy beast tile stripped',
+  );
+  assert.equal(
+    multiOut[1].items.some((it) => isBeastTileId(it.assetId)),
+    false,
+    'layer 1 legacy beast tile stripped',
+  );
+  assert.equal(
+    multiOut[0].items.some((it) => it._creature),
+    false,
+    'layer 0 receives no duplicate CULTURE beasts',
+  );
+  assert.ok(
+    multiOut[1].items.filter((it) => String(it.key).endsWith(':beam')).length === 2,
+    'target layer receives both CULTURE beams',
+  );
+
+  // Full-trail bound proof: 2 beasts × (12 trace + 72 leg bars + 1 beam) = 170 <= CULTURE_BEAST_ITEM_BOUND, both beams survive
+  const beastIdxs = world.citizens.list
+    .map((c, idx) => (c && c.alive === 1 && c.plan === CULTURE_PLAN_STRANDBEEST ? idx : -1))
+    .filter((i) => i >= 0)
+    .slice(0, 2);
+  const fullTrail = Array.from({ length: 12 }, (_, k) => ({
+    x: 150 + k * 4,
+    y: 150,
+    heading: 0.1,
+    bank: k % 2,
+    ink: 0.9,
+    curve: [],
+  }));
+  const fullItems = beastIdxs.flatMap((idx) =>
+    poseCultureBeastCitizen({ ...cultureCitizenAt(world, idx), trail: fullTrail }, idx, {
+      W: 1000,
+      H: 700,
+      seed: 55,
+      pile: ['geo_circle_01', 'geo_rect_01', 'geo_line_01'],
+      swatches: ['#e84a5f', '#2a363b', '#99b898'],
+      bg: '#0c0d10',
+      ink: '#e8e6e0',
+      drawLaw: 1,
+      pileSig: 'p',
+    }),
+  );
+  assert.equal(fullItems.length, 170, '2 beasts with 12 trail stamps each emit 170 items (12 + 72 + 1 each)');
+  assert.ok(
+    fullItems.length <= CULTURE_BEAST_ITEM_BOUND,
+    'full-trail 2-beast output fits inside CULTURE_BEAST_ITEM_BOUND',
+  );
+  assert.equal(
+    fullItems.filter((it) => String(it.key).endsWith(':beam')).length,
+    2,
+    'both strandbeest beams survive without truncation',
+  );
+
+  // Dead/extinct citizens: still strip legacy beast tiles so legacy expandBeast never resurrects
+  for (const c of world.citizens.list) if (c && c.plan === CULTURE_PLAN_STRANDBEEST) c.alive = 0;
+  const deadOut = makeOut(true);
+  beast.append(
+    { culture: makeStamp(), seed: 55, canvasW: 1000, canvasH: 700, drawLaw: 1 },
+    deadOut,
+    [],
+    groundFn,
+    world,
+  );
+  assert.equal(
+    deadOut[0].items.some((it) => isBeastTileId(it.assetId)),
+    false,
+    'legacy beast tile still stripped when all CULTURE strandbeests are dead',
+  );
+  assert.equal(
+    deadOut[0].items.some((it) => it._creature),
+    false,
+    'dead CULTURE strandbeests emit zero items',
+  );
 });
 
 ok(

@@ -31,8 +31,8 @@ export const CULTURE_BEAST_RENDER_CAP = 2;
 /** Freshest living trail stamps rendered per beast. */
 export const CULTURE_BEAST_TRAIL_RENDER_CAP = 12;
 
-/** Max items posed by CULTURE strandbeest takeover (2 × (12 trace + 66 leg bars + 1 beam) = 158 <= 160). */
-export const CULTURE_BEAST_ITEM_BOUND = 160;
+/** Max items posed by CULTURE strandbeest takeover (2 × (12 trace + 72 leg bars + 1 beam) = 170). */
+export const CULTURE_BEAST_ITEM_BOUND = 170;
 
 /** Visual rig fill ratio along bone length. */
 const PART_FILL = 1.1;
@@ -311,14 +311,7 @@ export function createCultureBeastStage() {
       const target = layersWithBeast.length > 0 ? layersWithBeast[layersWithBeast.length - 1] : topContent;
       if (!target) return true;
 
-      const beastCitizens = [];
-      for (let i = 0; i < sharedWorld.citizens.list.length && beastCitizens.length < CULTURE_BEAST_RENDER_CAP; i += 1) {
-        const c = sharedWorld.citizens.list[i];
-        if (c && c.alive === 1 && c.plan === CULTURE_PLAN_STRANDBEEST) beastCitizens.push({ c, idx: i });
-      }
-      if (beastCitizens.length === 0) return true;
-
-      // Strip legacy beast tile placeholders so `creatureRig.expandBeast` never double-draws over CULTURE beasts
+      // Strip legacy beast tile placeholders so `creatureRig.expandBeast` never double-draws (or resurrects dead CULTURE beasts)
       for (const e of layersWithBeast) {
         if (e !== target) {
           e.items = e.items.filter((it) => !(it && isBeastTileId(it.assetId)));
@@ -326,6 +319,16 @@ export function createCultureBeastStage() {
       }
       const targetKept =
         layersWithBeast.length > 0 ? target.items.filter((it) => !(it && isBeastTileId(it.assetId))) : target.items;
+
+      const beastCitizens = [];
+      for (let i = 0; i < sharedWorld.citizens.list.length && beastCitizens.length < CULTURE_BEAST_RENDER_CAP; i += 1) {
+        const c = sharedWorld.citizens.list[i];
+        if (c && c.alive === 1 && c.plan === CULTURE_PLAN_STRANDBEEST) beastCitizens.push({ c, idx: i });
+      }
+      if (beastCitizens.length === 0) {
+        target.items = targetKept;
+        return true;
+      }
 
       const W = Number.isFinite(input.canvasW) && input.canvasW > 0 ? input.canvasW : 1000;
       const H = Number.isFinite(input.canvasH) && input.canvasH > 0 ? input.canvasH : 700;
