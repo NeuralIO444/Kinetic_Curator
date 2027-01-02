@@ -19,6 +19,7 @@ import { filmFold } from './filmFold.mjs'; // #2794 FILM: the lean (FILM-off) st
 import { PLATE_GLSL } from '../engine/plateBody.mjs';
 import { WASH_GLSL } from '../engine/washBody.mjs'; // #1549 — material:'wash'
 import { STIPPLE_GLSL } from '../engine/stippleBody.mjs'; // #1549 — material:'stipple'
+import { CHROME_GLSL } from '../engine/chromeBody.mjs'; // #2767 (Loot CH1) — shader-side chrome fill
 import { GROW_MAP_SIZE } from './growMap.mjs';
 import { CHARS_HIGH, GROW_COLS } from './growLaw.mjs';
 import { COUNT_CAP, COUNT_CELL, COUNT_COLS } from './countLaw.mjs';
@@ -82,7 +83,7 @@ layout(location=4) in vec4 a_inst3;
 layout(location=5) in vec4 a_inst4;
 layout(location=6) in float a_glass;   // #1129 PR2: 1 = glass voice instance, 0 = enamel path
 layout(location=7) in vec4 a_def;      // #1410 petri B1: impact deform — (axisX, axisY, amount), world space; amount 0 = round. w (Beat clock BC7 #2819): a ROTATE mark's spin phase, read only where the slot's row 2 says so
-layout(location=8) in float a_plate;   // #1548/#1549: material body code — 0 = flat, 1 = plate, 2 = wash, 3 = stipple
+layout(location=8) in float a_plate;   // #1548/#1549/#2767: material body code — 0 = flat, 1 = plate, 2 = wash, 3 = stipple, 4 = chrome
 layout(location=9) in vec4 a_matP;      // #1585 (Materials M4): the body's live params, in the body's own reading (see packInstanceData)
 layout(location=10) in vec4 a_engA;    // Phase 2 S4: engraving spine joints 0-1 (asset units, quad frame)
 layout(location=11) in vec4 a_engB;    // Phase 2 S4: engraving spine joints 2-3
@@ -136,6 +137,7 @@ out float v_glass;    // #1129 PR2: per-instance glass flag — selects the soft
 out float v_plate;    // #1548: per-instance plate flag — selects the radial ink ramp
 out float v_wash;     // #1549: per-instance wash flag — selects the vertical ink ramp
 out float v_stipple;  // #1549: per-instance stipple flag — selects the dot-field ink screen
+out float v_chrome;   // #2767: per-instance chrome flag — selects the palette horizon ramp
 out vec4 v_matP;      // #1585: per-instance material params — constant across the instance, like the flags
 out vec2 v_au;        // Phase 2 S4: the fragment's position in the instance's own quad frame (asset units, centre 50)
 out vec4 v_engA;      // Phase 2 S4: engraving joints/params — constant across the instance, like v_matP
@@ -368,6 +370,7 @@ void main() {
   // the M2 branch reads. Codes 0/1 leave both new flags at 0.
   v_wash = a_plate == 2.0 ? 1.0 : 0.0;
   v_stipple = a_plate == 3.0 ? 1.0 : 0.0;
+  v_chrome = a_plate == 4.0 ? 1.0 : 0.0;
   v_plate = a_plate == 1.0 ? 1.0 : 0.0;
   v_matP = a_matP;   // #1585: the body's params ride alongside its code
   // #594 PR1: per-instance diffuse from the one sun, flat normal (0,0,1), at the
@@ -398,6 +401,8 @@ uniform vec3 u_poolPaper;  // first POOL's fixed pair. Uploaded in the buffer's 
 uniform vec2 u_hands;      // y = Open Hand. 0 returns the current sample.
 ${BEVEL_GLSL}uniform float u_distHeat;  // #2010 P3: shared with the vertex stage — the heat scales melt and tear, never gates them
 uniform float u_film;      // #2794: 1 = decode palette/atlas colour to linear light. 0 = pre-FILM, byte-identical
+uniform float u_chromeHorizon; // #2767: per-Look chrome horizon position in mark-local y (0..1)
+uniform vec3 u_chromeStops[5]; // #2767: Look palette stops (dark -> bright), uploaded in buffer colour space
 in float v_seed;
 in vec2 v_world;
 in vec4 v_rot;
@@ -411,6 +416,7 @@ in float v_glass;     // #1129 PR2: 1 = soft-bevel (glass), 0 = exact existing e
 in float v_plate;     // #1548: 1 = plate material (radial ink ramp), 0 = exact existing flat path
 in float v_wash;      // #1549: 1 = wash material (vertical ink ramp), 0 = not wash
 in float v_stipple;   // #1549: 1 = stipple material (dot-field ink screen), 0 = not stipple
+in float v_chrome;    // #2767: 1 = chrome fill (palette horizon ramp), 0 = not chrome
 in vec4 v_matP;       // #1585: the body's live params (the packer resolves defaults, so these are always the effective values)
 in vec2 v_au;         // Phase 2 S4: fragment position in this instance's quad frame (asset units, centre 50)
 in vec4 v_engA;       // Phase 2 S4: engraving spine joints 0-1 (quad frame); count rides v_engP.x
@@ -421,6 +427,7 @@ flat in vec4 v_dist;  // #2010 P3: (shear, melt, tear, seed) — melt/tear move 
 ${PLATE_GLSL}
 ${WASH_GLSL}
 ${STIPPLE_GLSL}
+${CHROME_GLSL}
 ${ENGRAVE_GLSL}
 // GROW (gl/growMap.mjs): a mark's map at a point of its 100-unit box, never a neighbour's
 vec2 growAt(vec2 p) {
@@ -635,6 +642,15 @@ void main() {
       color = inkA * saMul * inkCol + accA * accent + vec3(t.b);
       alpha = clamp(t.a - inkA * (1.0 - saMul), 0.0, t.a);
     }
+    // #2767 (Loot CH1): the chrome fill re-paints the ink channel with a
+    // compressed dark-bright-dark reflection ramp through the Look's own
+    // palette stops and a sharp horizon line at u_chromeHorizon in mark-local y.
+    // Composes with glass (soft-bevel / caustic / striation) independently.
+    else if (v_chrome > 0.5) {
+      vec2 cspan = max(v_cell.zw - v_cell.xy, vec2(1e-4));
+      vec2 clocal = (suv - v_cell.xy) / cspan;
+      color = inkA * chromeShade(clocal.y, u_chromeHorizon, u_chromeStops) + accA * accent + vec3(t.b);
+    }
     o = vec4(color * v_opacity, alpha * v_opacity);
   } else {
     // #1549: stipple also survives this baked-sample path (the
@@ -808,6 +824,7 @@ export const QUAD_FEATURES = Object.freeze([
   'sun',
   'texel',
   'grow',
+  'chrome',
   'film',
 ]);
 export const QUAD_FEATURE_ALL = (1 << QUAD_FEATURES.length) - 1;
@@ -817,6 +834,7 @@ const QUAD_FEATURE_TESTS = Object.freeze({
   plate: ['if (v_plate > 0.5) {'], // plate ramp (a_plate == 1)
   wash: ['else if (v_wash > 0.5) {'], // wash ramp (a_plate == 2)
   stipple: ['else if (v_stipple > 0.5) {', 'if (v_stipple > 0.5) {'], // stipple, live-tint path then baked path (a_plate == 3)
+  chrome: ['else if (v_chrome > 0.5) {'], // #2767 chrome fill (a_plate == 4)
   eng: ['if (v_engP.x > 1.5) {'], // engraving (a_engP.x)
   sun: ['if (u_sun.w > 0.5) {'], // the sun (u_sun.w)
   grow: ['if (v_engP.x < -0.5) {'], // GROW and WAVE (a_engP.x)
@@ -895,6 +913,7 @@ out float v_glass;
 out float v_plate;
 out float v_wash;
 out float v_stipple;
+out float v_chrome;
 out vec4 v_matP;
 out vec2 v_au;
 out vec4 v_engA;
@@ -1002,6 +1021,7 @@ void main() {
   v_plate = 0.0;
   v_wash = 0.0;
   v_stipple = 0.0;
+  v_chrome = 0.0;
   v_matP = vec4(0.0);
   v_engA = vec4(0.0);
   v_engB = vec4(0.0);
@@ -1058,6 +1078,7 @@ out float v_glass;
 out float v_plate;
 out float v_wash;
 out float v_stipple;
+out float v_chrome;
 out vec4 v_matP;
 out vec2 v_au;        // Phase 2 S4: QUAD_FS grew engraving varyings — declared here so the shared FS links
 out vec4 v_engA;
@@ -1106,6 +1127,7 @@ void main() {
   v_plate = 0.0;
   v_wash = 0.0;
   v_stipple = 0.0;
+  v_chrome = 0.0;
   v_matP = vec4(0.0);
   // Phase 2 S4 — the engraving finish, zeroed like the materials above: a mesh item is a wing,
   // never an engraved body, so the joint count stays 0 and the shared FS's branch never enters.
