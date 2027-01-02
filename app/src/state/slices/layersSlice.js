@@ -23,6 +23,7 @@ import { normalizeSeedOffsets } from '../../engine/kernel/rng.js';
 import { swapLedger } from '../effectSwap.mjs'; // #2707: an effect the artist touched is theirs for 32 bars
 import { getMusicalTime } from '../../composition/clockLive.js';
 import { removePatchSample } from '../../engine/kernel/tracks/patchDiag.mjs';
+import { removeSliceSample } from '../../fx/slicerDiag.mjs'; // #2778 — drop slicer drive diagnostic on removal
 import { isTapeFull } from '../tapeBudget.js';
 import { fxBeforeMath, canTrade, canonicalStrataOrder } from '../layerOrder.js';
 import { sanitizeStratumRotation } from '../stratumRotation.js';
@@ -426,6 +427,7 @@ export const createLayersSlice = (set) => ({
       if (!target) return {};
       if (isKcLayer(target) && state.layers.filter(isKcLayer).length <= 1) return {}; // the last KC track stays (it owns the seed and the BUILD sliders)
       removePatchSample(id); // #1246 — the patch-diagnostic sample dies with its layer
+      removeSliceSample(id); // #2778 — drop slicer drive diagnostic with its layer
       // Clear patch.to pointing at the removed track (same rule as projectNormalize on load).
       const layers = state.layers
         .filter((l) => l.id !== id)
@@ -671,8 +673,10 @@ export const createLayersSlice = (set) => ({
         if (l.id !== layerId || !isFxLayer(l)) return l;
         const effects = [...(l.effects || [])];
         if (index < 0 || index >= effects.length) return l;
-        swapLedger.off(effects[index].kind, getMusicalTime().bar); // #2707: and it does not come straight back
+        const removed = effects[index];
+        swapLedger.off(removed.kind, getMusicalTime().bar); // #2707: and it does not come straight back
         effects.splice(index, 1);
+        if (removed.kind === 'slice' && !effects.some((e) => e?.kind === 'slice')) removeSliceSample(layerId); // #2778
         return { ...l, effects };
       });
       if (JSON.stringify(layers) === JSON.stringify(state.layers)) return {};

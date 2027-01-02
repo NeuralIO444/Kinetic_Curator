@@ -30,6 +30,7 @@ import { MathEffectEditor } from './MathEffectEditor.jsx';
 import { rackSlotForKind } from '../../fx/fxTrack.js';
 import { MAX_LAYERS } from '../../state/projectNormalize.js';
 import { sliceConstantsForComposition } from '../../fx/slicer.mjs'; // #2466
+import { getSliceSample, formatSliceDrive, SLICE_READOUT_POLL_MS } from '../../fx/slicerDiag.mjs'; // #2778 — SL2 live drive readout
 import { efTileFace } from '../../fx/efRackTile.mjs';
 import {
   displayLayerName,
@@ -151,6 +152,39 @@ function PatchDiagLine({ layerId, patch, srcN, dstN }) {
   );
 }
 
+// #2778 (SL2) — inline SLICER drive readout on the tile: distinguishes live
+// drive, peak, starved audio (listening but firing no beats), no audio, and
+// reduced motion. Polls the module buffer (never the store) and skips React
+// updates when the formatted view is unchanged.
+function SliceDriveReadout({ layerId, visible = true }) {
+  const [view, setView] = useState(() => formatSliceDrive(null, { visible: true }));
+  useEffect(() => {
+    const id = setInterval(() => {
+      const next = formatSliceDrive(getSliceSample(layerId), { now: Date.now(), visible });
+      setView((prev) =>
+        prev.text === next.text && prev.pct === next.pct && prev.state === next.state && prev.title === next.title
+          ? prev
+          : next,
+      );
+    }, SLICE_READOUT_POLL_MS);
+    return () => clearInterval(id);
+  }, [layerId, visible]);
+  const shown = visible ? view : formatSliceDrive(null, { visible: false });
+  return (
+    <div
+      className={`slice-drive slice-drive--${shown.state}`}
+      data-testid="slicer-drive-readout"
+      data-state={shown.state}
+      title={shown.title}
+    >
+      <span className="slice-drive-bar" aria-hidden="true">
+        <span className="slice-drive-fill" style={{ width: `${shown.pct}%` }} />
+      </span>
+      <span className="slice-drive-text">{shown.text}</span>
+    </div>
+  );
+}
+
 // #1046 — the editor is a header strip plus its controls, sized to its content.
 // The old tile reserved a glyph row and a mode-word row, so a two-slider effect
 // sat in a tall near-empty box. The header (abbreviation, mode word, ✕) is also
@@ -250,6 +284,7 @@ function FxEffectEditor({ layer, fxOrdinal }) {
                 {preset.name}
               </button>
             ))}
+            {fx.kind === 'slice' && <SliceDriveReadout layerId={layer.id} visible={layer.visible !== false} />}
             {fx.kind === 'slice' && sliceConstantsForComposition(state.composition) && (
               <div className="fx-note">this Look sets the cut</div>
             )}
