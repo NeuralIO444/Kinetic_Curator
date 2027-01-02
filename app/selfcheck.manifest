@@ -668,6 +668,7 @@ node src/curator/variants.selfcheck.mjs
 node src/curator/ra4.selfcheck.mjs
 node src/curator/directorsMatrix.selfcheck.mjs
 node src/curator/roomFeed.selfcheck.mjs
+node src/curator/kingdomFeed.selfcheck.mjs
 node src/curator/roomDither.selfcheck.mjs
 node src/curator/storyState.selfcheck.mjs
 node src/curator/storyLive.selfcheck.mjs
