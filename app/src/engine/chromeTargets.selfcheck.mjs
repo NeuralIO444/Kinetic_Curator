@@ -33,10 +33,13 @@ ok('tag, role, wildcard, and material:chrome bindings match accurately', () => {
   assert.equal(isChromeTarget(byTag, { assetId: 'metal_a' }), true);
   assert.equal(isChromeTarget(byTag, { assetId: 'organic_b' }), false);
 
-  const byObj = resolveChromeTargets({ chromeTargets: [{ tag: 'leaf' }, { role: 'hero' }] }, POOL);
+  const byObj = resolveChromeTargets({ chromeTargets: [{ tag: 'leaf' }, { role: 'hero' }, { role: 'lead' }] }, POOL);
   assert.equal(isChromeTarget(byObj, { assetId: 'metal_a' }), false);
   assert.equal(isChromeTarget(byObj, { assetId: 'organic_b' }), true);
   assert.equal(isChromeTarget(byObj, { assetId: 'metal_a', role: 'hero' }), true);
+  assert.equal(isChromeTarget(byObj, { assetId: 'metal_a', castSlot: 'h0' }), true);
+  assert.equal(isChromeTarget(byObj, { assetId: 'metal_a', castLead: true }), true);
+  assert.equal(isChromeTarget(byObj, { asset: { id: 'organic_b' } }), true);
 
   const byWild = resolveChromeTargets({ chromeTargets: '*' }, POOL);
   assert.equal(isChromeTarget(byWild, { assetId: 'anything' }), true);
@@ -73,8 +76,8 @@ ok(
     const plainB = run({ material: 'plate', glass: true }, ['dormant']);
     assert.deepEqual(plainA, plainB, 'unflagged and dormant chromeTargets builds are byte-identical');
     assert.ok(
-      plainA.every((it) => it.chrome === false),
-      'unflagged items carry chrome: false',
+      plainA.every((it) => !('chrome' in it)),
+      'unflagged items omit the chrome own key (preserves frameHash byte-identity)',
     );
 
     const bound = run({ material: 'plate', glass: false }, ['metal']);
@@ -86,8 +89,63 @@ ok(
       'chrome marks suppress conflicting ramps',
     );
     assert.ok(
-      leafItems.every((it) => it.chrome === false && it.plate === true),
-      'non-matching marks keep plate material',
+      leafItems.every((it) => !('chrome' in it) && it.plate === true),
+      'non-matching marks omit chrome and keep plate material',
+    );
+
+    // Real cast-hero role binding via buildPlacements (`castSlot` -> 'hero', `castLead` -> 'lead')
+    const heroCast = {
+      v: 1,
+      lead: 'h0',
+      heroes: [
+        { slot: 'h0', kind: 'construct', assetId: 'metal_a', x: 500, y: 350, scale: 1.5, room: 90 },
+        { slot: 'h1', kind: 'construct', assetId: 'organic_b', x: 250, y: 200, scale: 1.2, room: 70 },
+      ],
+      zones: [],
+    };
+    let heroItems;
+    let leadItems;
+    try {
+      look.chromeTargets = [{ role: 'hero' }];
+      heroItems = buildPlacements({
+        seed: 101,
+        activeAssets: POOL,
+        palette,
+        layoutParams: { ...DEFAULT_LAYOUT_PARAMS, composition: 'raster', mode: 'grid', count: 12, material: 'plate' },
+        canvasW: 1000,
+        canvasH: 700,
+        cast: heroCast,
+      }).items;
+      look.chromeTargets = [{ role: 'lead' }];
+      leadItems = buildPlacements({
+        seed: 101,
+        activeAssets: POOL,
+        palette,
+        layoutParams: { ...DEFAULT_LAYOUT_PARAMS, composition: 'raster', mode: 'grid', count: 12, material: 'plate' },
+        canvasW: 1000,
+        canvasH: 700,
+        cast: heroCast,
+      }).items;
+    } finally {
+      if (savedChrome === undefined) delete look.chromeTargets;
+      else look.chromeTargets = savedChrome;
+    }
+    const castHeroes = heroItems.filter((it) => it.castSlot !== undefined);
+    assert.equal(castHeroes.length, 2, 'buildPlacements emitted both cast heroes');
+    assert.ok(
+      castHeroes.every((it) => it.chrome === true),
+      '{ role: hero } chrome-flags cast heroes',
+    );
+    assert.ok(
+      heroItems.filter((it) => it.castSlot === undefined).every((it) => !('chrome' in it)),
+      '{ role: hero } leaves ordinary marks unflagged',
+    );
+    const castLeads = leadItems.filter((it) => it.castLead === true);
+    assert.equal(castLeads.length, 1);
+    assert.equal(castLeads[0].chrome, true, '{ role: lead } chrome-flags the lead hero');
+    assert.ok(
+      leadItems.filter((it) => it.castLead !== true).every((it) => !('chrome' in it)),
+      '{ role: lead } leaves non-lead heroes and ordinary marks unflagged',
     );
 
     // Composes with glass: both chrome and glass stay true

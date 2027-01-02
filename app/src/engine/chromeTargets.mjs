@@ -3,7 +3,7 @@
 // Modelled directly on `engine/colorTargets.mjs` (#2416). A Look may declare `chromeTargets`
 // in any of these forms:
 //   - `['metal', 'chrome']`                     — authored asset tags (`asset.tags`)
-//   - `[{ tag: 'blob' }, { role: 'hero' }]`     — tag and/or placement role objects
+//   - `[{ tag: 'blob' }, { role: 'hero' }]`     — tag and/or role objects (OR semantics)
 //   - `'*'`                                     — every mark on the layer
 // A layer may also set `layoutParams.material === 'chrome'` for a layer-wide chrome fill.
 //
@@ -63,12 +63,20 @@ export function resolveChromeTargets(look, assets, layoutParams = null) {
   return { all: false, byAsset, roles };
 }
 
-/** Return true when `item` matches the resolved chrome binding set. */
+/**
+ * Return true when `item` matches the resolved chrome binding set.
+ * Supports explicit `item.role`, cast hero markers (`castSlot` → `'hero'`,
+ * `castLead` → `'lead'`), and asset-id tag matches (string or object `item.asset`).
+ */
 export function isChromeTarget(targets, item) {
   if (!targets || !item) return false;
   if (targets.all) return true;
-  const id = item.assetId ?? item.asset;
+  const id = item.assetId ?? (typeof item.asset === 'string' ? item.asset : item.asset?.id);
   if (id && targets.byAsset.has(id)) return true;
-  if (typeof item.role === 'string' && targets.roles.has(item.role)) return true;
+  if (targets.roles.size > 0) {
+    if (typeof item.role === 'string' && targets.roles.has(item.role)) return true;
+    if (item.castSlot !== undefined && targets.roles.has('hero')) return true;
+    if (item.castLead === true && targets.roles.has('lead')) return true;
+  }
   return false;
 }

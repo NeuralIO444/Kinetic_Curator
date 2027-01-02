@@ -620,7 +620,6 @@ export function buildPlacements({
     palette,
     strategy,
     preset.colorTargets || null, // #2416 — a Look switch that changes only the bindings still re-binds
-    preset.chromeTargets || null, // #2768 — a Look switch that changes only chrome bindings still re-binds
     seed,
     so.spatial || 0,
     so.color || 0,
@@ -1499,7 +1498,8 @@ export function buildPlacements({
   const materialStipple = isStippleMaterial(layoutParams.material);
   for (const it of mapped) {
     const chromeOn = isChromeTarget(chromeTargets, it);
-    it.chrome = chromeOn;
+    if (chromeOn) it.chrome = true;
+    else delete it.chrome; // omit key when false so frameHash() and legacy replays stay byte-identical
     it.glass = glassOn;
     if (materialGlass) it.alpha *= glassAlpha;
     // Assigned unconditionally like `glass` above: pooled items are
