@@ -73,6 +73,7 @@ function travelDeformScratch(n) {
 import { mkRng } from './prng.js';
 import { getPreset } from '../data/presets.js';
 import { resolveColorTargets, targetColor, targetSlot } from './colorTargets.mjs'; // #2416
+import { resolveChromeTargets, isChromeTarget } from './chromeTargets.mjs'; // #2768 (Loot CH2)
 import { getQualityCaps } from '../data/quality.js';
 import { TOTEM_LITERAL, mirrorMultiplier } from '../data/layout-modes.js';
 import { getBiologyPolicy } from '../biology/policy.js';
@@ -563,6 +564,8 @@ export function buildPlacements({
   const fieldAt = colorField ? (x, y) => colorFieldPull(colorField, x, y, canvasW, canvasH) : () => undefined;
   // #2416 — the Look's slot↔tag bindings against this pool; null (every Look but those that declare them) = untouched.
   const colorTargets = resolveColorTargets(preset, activeAssets, palette?.swatches?.length || 0);
+  // #2768 (Loot CH2) — the Look's chrome tag/role bindings against this pool; null = untouched.
+  const chromeTargets = resolveChromeTargets(preset, activeAssets, layoutParams);
 
   // ── Stage A+B: geometry. Reused whenever nothing it reads has changed.
   const geoSig = geometrySignature(geoParams);
@@ -617,6 +620,7 @@ export function buildPlacements({
     palette,
     strategy,
     preset.colorTargets || null, // #2416 — a Look switch that changes only the bindings still re-binds
+    preset.chromeTargets || null, // #2768 — a Look switch that changes only chrome bindings still re-binds
     seed,
     so.spatial || 0,
     so.color || 0,
@@ -1494,6 +1498,8 @@ export function buildPlacements({
   const materialWash = isWashMaterial(layoutParams.material);
   const materialStipple = isStippleMaterial(layoutParams.material);
   for (const it of mapped) {
+    const chromeOn = isChromeTarget(chromeTargets, it);
+    it.chrome = chromeOn;
     it.glass = glassOn;
     if (materialGlass) it.alpha *= glassAlpha;
     // Assigned unconditionally like `glass` above: pooled items are
@@ -1502,11 +1508,13 @@ export function buildPlacements({
     // the layout glass toggle (#1129) forces the glass body, so a
     // glass-flagged instance never takes the plate ramp — glass
     // renders stay exactly as M1 left them, on every surface.
-    it.plate = materialPlate && !glassOn;
-    // #1549: same unconditional assignment, same glass precedence —
-    // a glass-flagged instance takes no wash/stipple body either.
-    it.wash = materialWash && !glassOn;
-    it.stipple = materialStipple && !glassOn;
+    // #2768 (Loot CH2): chrome composes orthogonally with glass, while
+    // mutually exclusive ink ramps (plate/wash/stipple) yield to chrome.
+    it.plate = materialPlate && !glassOn && !chromeOn;
+    // #1549: same unconditional assignment, same glass/chrome precedence —
+    // a glass- or chrome-flagged instance takes no wash/stipple body either.
+    it.wash = materialWash && !glassOn && !chromeOn;
+    it.stipple = materialStipple && !glassOn && !chromeOn;
     // #1585: the M4 param vector for the body this item carries —
     // a 4-slot array in the body's own reading (plate: cx, cy,
     // radius; wash: strength, spread; stipple: dot scale; the rest
