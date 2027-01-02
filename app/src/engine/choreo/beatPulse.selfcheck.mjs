@@ -1,4 +1,4 @@
-// beatPulse.selfcheck.mjs — pins the 12-Principles Easy-Ease per-mark CHOREO beat mover (law 15).
+// beatPulse.selfcheck.mjs — pins the smooth 12-Principles Easy-Ease 4-beat bar CHOREO beat mover (law 15).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { POSE_IDENTITY, getMotionSource } from '../motionCore/index.js';
@@ -36,21 +36,20 @@ const marks = Array.from({ length: 40 }, (_, i) => ({
 }));
 
 ok('anchor law & rest: t<=0, Infinity, zero/negative beatLift, and pre-law-15 takes return strict identity', () => {
-  assert.equal(beatPoseForMark(0, 1.0, { key: 'm-1', weight: 0.2, unitPx: H, seed: 7 }), POSE_IDENTITY);
-  assert.equal(beatPoseForMark(-1, 1.0, { key: 'm-1', weight: 0.2, unitPx: H, seed: 7 }), POSE_IDENTITY);
+  assert.equal(beatPoseForMark(0, 4.25, { key: 'm-1', weight: 0.2, unitPx: H, seed: 7 }), POSE_IDENTITY);
+  assert.equal(beatPoseForMark(-1, 4.25, { key: 'm-1', weight: 0.2, unitPx: H, seed: 7 }), POSE_IDENTITY);
   assert.equal(beatPoseForMark(1.0, 0, { key: 'm-1', weight: 0.2, unitPx: H, seed: 7 }), POSE_IDENTITY);
   assert.equal(beatPoseForMark(1.0, Infinity, { key: 'm-1', weight: 0.2, unitPx: H, seed: 7 }), POSE_IDENTITY);
-  assert.equal(beatPoseForMark(Infinity, 1.0, { key: 'm-1', weight: 0.2, unitPx: H, seed: 7 }), POSE_IDENTITY);
+  assert.equal(beatPoseForMark(Infinity, 4.25, { key: 'm-1', weight: 0.2, unitPx: H, seed: 7 }), POSE_IDENTITY);
   assert.equal(
     getMotionSource(CHOREO_BEAT_SOURCE_ID).evaluate({}, 0, { energy: 1, key: 'm-1', unitPx: H, seed: 7 }),
     POSE_IDENTITY,
     'Motion Core source anchor law at t=0 even with energy=1',
   );
-  // Pre-law-15 takes (law 14) must not run beatPulse at all (exact legacy replay)
   const legacy = applyChoreo(marks, {
     W,
     H,
-    t: 4.06,
+    t: 8.25,
     seed: 7,
     gardenLaw: FLOCK_GARDEN_LAW,
     choreo: { levels: { breeze: 0 }, beatLift: BEAT_LIFT_REF },
@@ -67,11 +66,36 @@ ok('anchor law & rest: t<=0, Infinity, zero/negative beatLift, and pre-law-15 ta
   assert.equal(infT, marks, 't = Infinity stays at rest');
 });
 
-ok('12-Principles curve (via feel.mjs): Easy Ease attack, 9% overshoot settle, and -30% anticipation coil', () => {
+ok('12-Principles native 4-beat bar curve (via feel.mjs): Easy Ease attack, 9% overshoot, -30% anticipation', () => {
   assert.equal(beatCurve(0), 0, 'rest at t=0');
-  assert.ok(beatCurve(1.0625) > 0.99, 'crests at +1.0 after quick Easy-Ease attack');
-  assert.ok(beatCurve(1.40625) < -0.08, 'swings past rest into ~9% follow-through overshoot');
-  assert.ok(beatCurve(1.98) < -0.25, 'coils negative in anticipation right before the next downbeat');
+  assert.ok(beatCurve(4.25) > 0.99, 'crests at +1.0 after smooth 0.25-beat Easy-Ease attack');
+  assert.ok(beatCurve(5.625) < -0.08, 'swings past rest into ~9% slow follow-through overshoot');
+  assert.ok(beatCurve(7.95) < -0.25, 'coils negative in smooth 0.5-beat anticipation before next bar');
+});
+
+ok('zero-pop / zero-jitter continuity: smooth per-frame deltas across 2 full bars (400 frames at 60fps)', () => {
+  let key = 'm-0';
+  for (let i = 0; i < 50; i += 1) {
+    if (!markBeatTraits(`m-${i}`, 7).anchor) {
+      key = `m-${i}`;
+      break;
+    }
+  }
+  const dtBeats = 2 / 60; // 120 BPM @ 60 fps = 1/30 beat per frame
+  let prev = POSE_IDENTITY;
+  let maxDpx = 0;
+  let maxDrot = 0;
+  let maxDs = 0;
+  for (let f = 1; f <= 400; f += 1) {
+    const p = beatPoseForMark(1.0, f * dtBeats, { key, weight: 0.2, unitPx: H, seed: 7 });
+    maxDpx = Math.max(maxDpx, Math.hypot(p.dx - prev.dx, p.dy - prev.dy));
+    maxDrot = Math.max(maxDrot, Math.abs(p.dRot - prev.dRot));
+    maxDs = Math.max(maxDs, Math.abs(p.sx - prev.sx), Math.abs(p.sy - prev.sy));
+    prev = p;
+  }
+  assert.ok(maxDpx < 1.2, `no position pop/jitter (max ${maxDpx.toFixed(3)} px/frame)`);
+  assert.ok(maxDrot < 0.6, `no rotation pop/jitter (max ${maxDrot.toFixed(3)} deg/frame)`);
+  assert.ok(maxDs < 0.015, `no scale pop/jitter (max ${maxDs.toFixed(4)} /frame)`);
 });
 
 ok('deterministic per-mark traits with ~25% anchors and varied non-anchor responses', () => {
@@ -83,7 +107,7 @@ ok('deterministic per-mark traits with ~25% anchors and varied non-anchor respon
     assert.deepEqual(a, b, 'same key + seed yields identical traits');
     if (a.anchor) {
       anchors += 1;
-      assert.equal(beatPoseForMark(1, 2.08, { key: `mark-${i}`, weight: 0.1, unitPx: H, seed: 42 }), POSE_IDENTITY);
+      assert.equal(beatPoseForMark(1, 8.25, { key: `mark-${i}`, weight: 0.1, unitPx: H, seed: 42 }), POSE_IDENTITY);
     } else {
       scales.add(a.scaleAmp.toFixed(4));
     }
@@ -97,7 +121,7 @@ ok('squash & stretch, overlapping tilt, and arced nudge stay bounded inside CHOR
   let sawSquash = false;
   for (let i = 0; i < 40; i += 1) {
     const traits = markBeatTraits(`m-${i}`, 9);
-    const peakT = 2.0 + traits.microLag + 0.08;
+    const peakT = 8.25 + traits.microLag + 0.18;
     const p = beatPoseForMark(2.0, peakT, { key: `m-${i}`, weight: 0.15, unitPx: H, seed: 9 });
     if (p === POSE_IDENTITY) continue;
     active += 1;
@@ -120,7 +144,7 @@ ok('weight law & Canon style feel: lighter marks respond stronger/faster; loose 
     }
   }
   const traits = markBeatTraits(key, 7);
-  const tLightPeak = 4.0 + traits.microLag + 0.11;
+  const tLightPeak = 8.25 + traits.microLag + 0.3;
   const light = beatPoseForMark(1.0, tLightPeak, { key, weight: 0.0, unitPx: H, seed: 7 });
   const heavy = beatPoseForMark(1.0, tLightPeak, { key, weight: 1.0, unitPx: H, seed: 7 });
   assert.ok(Math.hypot(light.dx, light.dy) > Math.hypot(heavy.dx, heavy.dy), 'light mark answers stronger/earlier');
@@ -133,7 +157,7 @@ ok('CHOREO integration: single-scaled levels.beat, sets scaleY on squash, and do
   const full = applyChoreo(marks, {
     W,
     H,
-    t: 8.12,
+    t: 8.45,
     seed: 7,
     gardenLaw: BEAT_GARDEN_LAW,
     choreo: { levels: { breeze: 0, beat: 1 }, beatLift: BEAT_LIFT_REF },
@@ -141,7 +165,7 @@ ok('CHOREO integration: single-scaled levels.beat, sets scaleY on squash, and do
   const half = applyChoreo(marks, {
     W,
     H,
-    t: 8.12,
+    t: 8.45,
     seed: 7,
     gardenLaw: BEAT_GARDEN_LAW,
     choreo: { levels: { breeze: 0, beat: 0.5 }, beatLift: BEAT_LIFT_REF },
@@ -149,7 +173,7 @@ ok('CHOREO integration: single-scaled levels.beat, sets scaleY on squash, and do
   const muted = applyChoreo(marks, {
     W,
     H,
-    t: 8.12,
+    t: 8.45,
     seed: 7,
     gardenLaw: BEAT_GARDEN_LAW,
     choreo: { levels: { breeze: 0, beat: 0 }, beatLift: BEAT_LIFT_REF },
@@ -162,11 +186,10 @@ ok('CHOREO integration: single-scaled levels.beat, sets scaleY on squash, and do
   assert.ok(Math.abs(dHalf / dFull - 0.5) < 1e-6, 'levels.beat = 0.5 scales linearly (no double-scaling)');
   assert.ok(Number.isFinite(full[idx].scaleY), 'moveMark writes scaleY when squash & stretch is anisotropic');
 
-  // gardenSpeeds strips beatLift so beat pulses do not saturate gardenBloom/gardenTrail
   const speeds = gardenSpeeds(marks, full, {
     W,
     H,
-    t: 8.12,
+    t: 8.45,
     seed: 7,
     secPerBeat: 0.5,
     gardenLaw: BEAT_GARDEN_LAW,

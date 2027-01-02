@@ -300,6 +300,7 @@ export function createLiveLoop(
   const lastHush = {}; // the hushed table in use (gl/soundHush.mjs)
   let breathScaleSmoothed = 1;
   let breathRotSmoothed = 0;
+  let metroLiftSmoothed = 0; // smooth 420ms fade-in/out for PULSE so beatPulse.mjs never pops or chops at 120 BPM
   // Spine E: loop-clock slider springs (exp damp)
   const smoothedLayoutParams = {};
   const dialWeight = createDialWeight();
@@ -316,6 +317,7 @@ export function createLiveLoop(
     glowWeight.clear();
     breathScaleSmoothed = 1;
     breathRotSmoothed = 0;
+    metroLiftSmoothed = 0;
   }
 
   // #263 — WebGL context loss. The browser fires webglcontextlost when the
@@ -1115,6 +1117,15 @@ export function createLiveLoop(
     // Under law 15 (BEAT_GARDEN_LAW) on live non-loop, non-swarm-only stages, choreo/beatPulse.mjs carries raw
     // `beat.breath` per mark (staggered scale, tilt, micro-nudge) instead of zooming the whole canvas uniformly.
     // Loop captures, legacy takes (< law 15), and swarm-only stages keep `+ lift` unchanged.
+    const targetMetroLift = metroBreath({
+      routes: s.audioRoutes,
+      audioOn,
+      metro: s.beatMetro,
+      beatPulse: stillRun ? 0 : 1,
+    });
+    if (clockRec.loop || s.markLaw !== undefined) metroLiftSmoothed = 0;
+    else metroLiftSmoothed += (targetMetroLift - metroLiftSmoothed) * (1 - Math.exp(-dtSec / 0.42));
+    if (metroLiftSmoothed < 1e-5) metroLiftSmoothed = 0;
     const perMarkBeat = !clockRec.loop && stageLaw >= BEAT_GARDEN_LAW && !swarmsOnly(s, layoutParams);
     const wholeStageLift = perMarkBeat ? 0 : lift;
     const breathScale = (clockRec.loop ? targetBreathScale : breathScaleSmoothed) + wholeStageLift;
@@ -1688,7 +1699,7 @@ export function createLiveLoop(
       ...seasonInput(s, loopTimeMs), // teamLab TL7.2 (#2750): the season's phase and leans; SET off adds no key
       ...(clockRec.loop
         ? choreoNow
-        : withBeatLift(withLift(choreoNow, lift), perMarkBeat ? Math.max(0, beat.breath) : 0)), // CHOREO (#3060): {} unless a level or a move was asked for; a loop holds its first frame's levels
+        : withBeatLift(withLift(choreoNow, lift), perMarkBeat ? Math.max(0, beat.breath, metroLiftSmoothed) : 0)), // CHOREO (#3060): {} unless a level or a move was asked for; a loop holds its first frame's levels
       ...gardenStillInput(choreoBeatsOf(clockRec)), // GARDEN GD7 (#2843, G28): {} unless the room said "still"
       // teamLab TL8.2 (#2756): the stillness leans and the moving hand's line; LIFECYCLE off adds no key
       ...stillnessInput(s, loopTimeMs, {
@@ -2611,6 +2622,7 @@ export function createLiveLoop(
     const preLoopLifeT = loopLifeT;
     const preBreathScale = breathScaleSmoothed;
     const preBreathRot = breathRotSmoothed;
+    const preMetroLift = metroLiftSmoothed;
     const preBallisticsKeys = new Set(Object.keys(ballisticsState));
     const preBallistics = { ...ballisticsState };
     const preSmoothedKeys = new Set(Object.keys(smoothedLayoutParams));
@@ -2620,6 +2632,7 @@ export function createLiveLoop(
       loopLifeT = preLoopLifeT;
       breathScaleSmoothed = preBreathScale;
       breathRotSmoothed = preBreathRot;
+      metroLiftSmoothed = preMetroLift;
       for (const k of Object.keys(ballisticsState)) if (!preBallisticsKeys.has(k)) delete ballisticsState[k];
       Object.assign(ballisticsState, preBallistics);
       for (const k of Object.keys(smoothedLayoutParams)) if (!preSmoothedKeys.has(k)) delete smoothedLayoutParams[k];

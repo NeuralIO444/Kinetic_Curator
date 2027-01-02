@@ -285,6 +285,7 @@ node src/engine/cultureMoth.selfcheck.mjs
 node src/engine/cultureGait.selfcheck.mjs
 node src/hooks/useCultureWorld.selfcheck.mjs
 node src/engine/cultureClock.selfcheck.mjs
+node src/engine/cultureDishStage.selfcheck.mjs
 node src/engine/swarmClock.selfcheck.mjs
 node src/engine/cultureBeast.selfcheck.mjs
 node src/engine/cultureBeastTrail.selfcheck.mjs
@@ -878,6 +879,7 @@ node src/gl/spectrumMarks.selfcheck.mjs
 node src/curator/mindConduct.selfcheck.mjs
 node src/curator/trioLive.selfcheck.mjs
 node src/curator/stageDoorway.selfcheck.mjs
+node src/curator/choreoDoorwayFold.selfcheck.mjs
 node src/curator/stageMoves.selfcheck.mjs
 node src/curator/loisCutLive.selfcheck.mjs
 node src/curator/gardenGods.selfcheck.mjs

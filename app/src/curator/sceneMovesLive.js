@@ -9,7 +9,7 @@
 // colours the artist mixed themselves are never replaced. Coming home from a cover brings back their own dials, not the
 // Look as it was dealt. Nothing here pushes an undo entry (#2095).
 import { on, Events } from '../composition/eventBus.js';
-import { createRoomGate } from './stageDoorway.mjs';
+import { admitDoorwayMove, createRoomGate } from './stageDoorway.mjs';
 import { pickEntry } from './stageMoves.mjs';
 import { lastMover, noteLastMove } from './lastMove.mjs';
 import { evolved, nextCover, nextKeep, nextPalette, uncover, wears } from './sceneMoves.mjs';
@@ -81,6 +81,7 @@ export function startSceneMoves({
   getEntries,
   getSeed,
   isReplaying = () => false,
+  mayMove = null, // CHOREO step 5 (#3081): shared 16-bar big-move admission
 }) {
   const gate = createRoomGate();
   let room = null;
@@ -330,6 +331,8 @@ export function startSceneMoves({
       };
       const why = pickEntry(getEntries(move.who, context, { seed, bar }, move.tags), seed, bar);
       if (!why) return; // no entry, no move
+      // Returning a loaned palette/layout home is never blocked by the 16-bar big-move cap
+      if (!admitDoorwayMove({ by: move.who, big: !move.home, gate, bar, mayMove }).ok) return; // CHOREO step 5 (#3081)
       own(step.go);
       last = { move, step };
       publish({

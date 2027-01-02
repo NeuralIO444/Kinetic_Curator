@@ -16,7 +16,7 @@
 // Director's rest keeps the persona still, and a take plays back without it.
 import { on, Events } from '../composition/eventBus.js';
 import { addUndoSettle } from '../state/history.js';
-import { GLIDE_BEATS, GLIDE_STEP_MS, createRoomGate, easeInOut } from './stageDoorway.mjs';
+import { GLIDE_BEATS, GLIDE_STEP_MS, admitDoorwayMove, createRoomGate, easeInOut } from './stageDoorway.mjs';
 import { ANSWER_BARS, FIT_BEATS, FIT_DIALS, FIT_REST_BARS, PHRASE, answersOn, mayStep, nextFit } from './escherFit.mjs';
 import { getGardenView } from './gardenGodsLive.js';
 import { lastMoveBar, lastMoveBut, lastMover, noteLastMove } from './lastMove.mjs';
@@ -82,6 +82,7 @@ export function startSpecialty({
   getBpm,
   isReplaying = () => false,
   every = null,
+  mayMove = null, // CHOREO step 5 (#3081): shared 16-bar big-move admission
 }) {
   const gate = createRoomGate();
   let bar = 0;
@@ -258,6 +259,7 @@ export function startSpecialty({
     if (!id || held.length || !stage.swarm || bar % SPECIALTY_PHRASE_BARS || gate.resting(bar)) return;
     const moves = touchMoves(id, { params: stage.params, free: freeOn(stage) });
     if (!moves.length) return;
+    if (!admitDoorwayMove({ by: id, big: true, gate, bar, mayMove }).ok) return; // CHOREO step 5 (#3081)
     for (const { key } of moves) write(key, at(stage.params, key), id, stage);
     ease('touch', moves);
     say(id, 'touch', specialtyOf(id).touchWords, SPECIALTY_CONTROLS[moves[0].key].tags);
@@ -285,10 +287,14 @@ export function startSpecialty({
     if (!move.on) {
       // the other effects step aside while ACCUM is off, so only this one comes in
       if (EFFECT_KEYS.some((key) => key !== move.key && at(stage.params, key) !== 0 && !free(key))) return;
+      if (!admitDoorwayMove({ by: id, big: true, gate, bar, mayMove }).ok) return; // CHOREO step 5 (#3081)
       for (const key of EFFECT_KEYS) if (key === move.key || at(stage.params, key) !== 0) write(key, 0, id, stage);
       if (free(HOLD) && at(stage.params, HOLD) < BRING_IN_HOLD) write(HOLD, BRING_IN_HOLD, id, stage);
       write(ACCUM, true, id, stage);
-    } else write(move.key, at(stage.params, move.key), id, stage);
+    } else {
+      if (!admitDoorwayMove({ by: id, big: true, gate, bar, mayMove }).ok) return; // CHOREO step 5 (#3081)
+      write(move.key, at(stage.params, move.key), id, stage);
+    }
     effect = { until: bar + EFFECT_HOLD_BARS, who: id };
     ease('shader', [{ key: move.key, value: move.value }]);
     say(id, 'shader', effectWords({ ...move, up }), SPECIALTY_CONTROLS[move.key].tags);
