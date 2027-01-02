@@ -25,6 +25,9 @@ import { hexToRgb255, rgb255ToHex } from './colorHex.mjs';
 
 export const CULTURE_MOTH_TAKEOVER_LAW = 1;
 
+/** Max moth citizens rendered per frame (matches CULTURE_TAKE_SHEET's 2 moths so breeding never breaches #2327 cap). */
+export const CULTURE_MOTH_RENDER_CAP = 2;
+
 /** Max items posed by CULTURE moth takeover (2 moth citizens × max 18 items: 1 floor + 6 wing + 4 ant + 3 free + 3 spine + 1 head). */
 export const CULTURE_MOTH_ITEM_BOUND = 36;
 
@@ -48,7 +51,7 @@ registerCostTier('engine/culture-moth-stage', {
   notes: 'CULTURE takeover 2 (#2829): poses moth citizens from the shared CULTURE world + 12-Principles feel layer.',
 });
 
-const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+const clamp01 = (v) => (!(v > 0) ? 0 : v >= 1 ? 1 : v);
 const smoothstep = (x) => {
   const t = clamp01(x);
   return t * t * (3 - 2 * t);
@@ -308,6 +311,7 @@ export function createCultureMothStage() {
       }
 
       active = true;
+      if (input.culture.born) frame = 0;
       frame += 1;
 
       const pins = input.dishPins;
@@ -325,7 +329,7 @@ export function createCultureMothStage() {
       }
 
       const mothCitizens = [];
-      for (let i = 0; i < sharedWorld.citizens.list.length; i += 1) {
+      for (let i = 0; i < sharedWorld.citizens.list.length && mothCitizens.length < CULTURE_MOTH_RENDER_CAP; i += 1) {
         const c = sharedWorld.citizens.list[i];
         if (c && c.alive === 1 && c.plan === CULTURE_PLAN_MOTH) mothCitizens.push({ c, idx: i });
       }
@@ -389,7 +393,10 @@ export function createCultureMothStage() {
           outfitCache,
           pileSig,
         });
-        for (let i = 0; i < items.length; i += 1) extra.push(items[i]);
+        for (let i = 0; i < items.length; i += 1) {
+          if (extra.length >= CULTURE_MOTH_ITEM_BOUND) break;
+          extra.push(items[i]);
+        }
       }
 
       if (extra.length) top.items = [...top.items, ...extra];

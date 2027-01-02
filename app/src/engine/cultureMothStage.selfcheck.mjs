@@ -162,7 +162,7 @@ ok('shared-world parity: exact replay + snapshot/restore (rewind & mid-take rest
   assert.equal(resumedBeat, full.lastBeat, 'mid-take restore produces bit-identical wing beat');
 });
 
-ok('Governor sheds: trimmed trims limb tips symmetrically; collapsed keeps spine+head only with no floor disc', () => {
+ok('Governor sheds: trimmed trims limb tips symmetrically; collapsed keeps head only with no floor disc', () => {
   const dish = createCultureDishStage();
   dish.stepClock(makeStamp({ seed: 99, motionLaw: 1 }));
   const world = dish.getWorld();
@@ -187,12 +187,44 @@ ok('Governor sheds: trimmed trims limb tips symmetrically; collapsed keeps spine
   const collapsed = poseCultureMothCitizen(layout, idx, { ...baseOpts, shed: 'collapsed' });
 
   assert.ok(trimmed.length < full.length, 'trimmed sheds limb tips');
+  const trimKeys = trimmed.map((it) => String(it.key));
+  const wingL = trimKeys.filter((k) => k.includes(':wing.l.')).length;
+  const wingR = trimKeys.filter((k) => k.includes(':wing.r.')).length;
+  const antL = trimKeys.filter((k) => k.includes(':antenna.l.')).length;
+  const antR = trimKeys.filter((k) => k.includes(':antenna.r.')).length;
+  assert.equal(wingL, wingR, 'trimmed keeps left and right wings symmetric');
+  assert.equal(antL, antR, 'trimmed keeps left and right antennae symmetric');
   assert.ok(frozen.length < trimmed.length, 'frozen sheds limbs');
   assert.equal(collapsed.length, 1, 'collapsed leaves head only');
   assert.equal(
     collapsed.some((it) => it.band === 'floor'),
     false,
     'collapsed omits floor disc',
+  );
+});
+
+ok('breeding cap: CULTURE_MOTH_ITEM_BOUND holds even when extra moth citizens are alive', () => {
+  const dish = createCultureDishStage();
+  dish.stepClock(makeStamp({ seed: 55, motionLaw: 1 }));
+  const world = dish.getWorld();
+  const baseIdx = world.citizens.list.findIndex((c) => c && c.alive === 1 && c.plan === CULTURE_PLAN_MOTH);
+  assert.ok(baseIdx >= 0);
+  // Clone two extra living moth citizens to simulate breeding past the initial 2
+  const cloned = { ...world.citizens.list[baseIdx] };
+  world.citizens.list.push(cloned, { ...cloned });
+  const moth = createCultureMothStage();
+  const out = makeOut();
+  moth.append(
+    { culture: makeStamp(), cultureMothForce: true, seed: 55, canvasW: 1000, canvasH: 700, drawLaw: 1 },
+    out,
+    [],
+    groundFn,
+    world,
+  );
+  const mothItems = out[0].items.filter((it) => it._creature && String(it.key).startsWith('culture:moth:'));
+  assert.ok(
+    mothItems.length <= CULTURE_MOTH_ITEM_BOUND,
+    `emitted ${mothItems.length} moth items > bound ${CULTURE_MOTH_ITEM_BOUND}`,
   );
 });
 

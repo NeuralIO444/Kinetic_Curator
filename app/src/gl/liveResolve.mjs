@@ -3115,8 +3115,8 @@ export function createLiveResolver({
       wind: input.slowRender ? 0 : frameWind,
       mothBeat: mothTookOver ? cultureMothStage.lastWingBeat() : creatures.lastWingBeat(),
     };
-    lastSkeletons = creatures.lastSkeletons(); // S1 — the frame's bone graphs, for ?debug=skeleton
-    lastPoses = creatures.lastPoses(); // S5 — the frame's band poses, for S2/S4 to consume
+    lastSkeletons = mothTookOver ? [] : creatures.lastSkeletons(); // S1 — clear legacy skeletons while CULTURE poses moths (#2829)
+    lastPoses = mothTookOver ? [] : creatures.lastPoses(); // S5 — clear legacy band poses while CULTURE poses moths (#2829)
     // #1694 slice 1 — the spawn channel observes the resolved frame (formation judges it, then spawn
     // reads the verdicts — App's tap order, the rules unchanged in curator/spawnState.js) and the
     // decisions are published for the loop to stamp on the next frame's input. On a replay this state
