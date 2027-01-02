@@ -431,6 +431,10 @@ export function createCultureDishStage() {
       return lastHash;
     },
 
+    getWorld() {
+      return world;
+    },
+
     dispose() {
       world = null;
       frame = 0;
