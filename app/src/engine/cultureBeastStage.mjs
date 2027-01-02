@@ -90,19 +90,36 @@ function dealCultureBeastOutfit(pile, seed, idx) {
   return { beam, bars };
 }
 
-/** Upper bound on stage items CULTURE strandbeest takeover may emit for `input` (for liveResolve construct-cap budget). */
-export function cultureBeastItemBound(input, pool = null) {
-  if (!input || !input.culture) return 0;
-  if (input.cultureBeastForce === true) return CULTURE_BEAST_ITEM_BOUND;
-  const enabled = input.enabledAssets;
+function hasEnabledBeast(enabled, pool) {
   if (enabled && typeof enabled === 'object') {
     for (const [id, on] of Object.entries(enabled)) {
-      if (on && isBeastTileId(id)) return CULTURE_BEAST_ITEM_BOUND;
+      if (on && isBeastTileId(id)) return true;
     }
   }
   if (Array.isArray(pool)) {
     for (const a of pool) {
-      if (a && isBeastTileId(a.id) && (!enabled || enabled[a.id])) return CULTURE_BEAST_ITEM_BOUND;
+      if (a && isBeastTileId(a.id) && (!enabled || enabled[a.id])) return true;
+    }
+  }
+  return false;
+}
+
+/** Upper bound on stage items CULTURE strandbeest takeover may emit for `input` (for liveResolve construct-cap budget). */
+export function cultureBeastItemBound(input, pool = null) {
+  if (!input || !input.culture) return 0;
+  if (input.cultureBeastForce === true) return CULTURE_BEAST_ITEM_BOUND;
+  if (hasEnabledBeast(input.enabledAssets, pool)) return CULTURE_BEAST_ITEM_BOUND;
+  if (input.layerSnapshots && typeof input.layerSnapshots === 'object') {
+    if (Array.isArray(input.layers)) {
+      for (const l of input.layers) {
+        if (!l || l.visible === false || l.type === 'pattern' || l.type === 'fx' || l.type === 'math') continue;
+        const snap = input.layerSnapshots[l.id];
+        if (snap?.enabledAssets && hasEnabledBeast(snap.enabledAssets, pool)) return CULTURE_BEAST_ITEM_BOUND;
+      }
+    } else {
+      for (const snap of Object.values(input.layerSnapshots)) {
+        if (snap?.enabledAssets && hasEnabledBeast(snap.enabledAssets, pool)) return CULTURE_BEAST_ITEM_BOUND;
+      }
     }
   }
   return 0;
@@ -156,6 +173,7 @@ export function poseCultureBeastCitizen(
   const rScale = Math.min(sxWorld, syWorld);
 
   const beamBone = layout.bones[0];
+  if (!beamBone) return [];
   const anchor =
     layout.parts && layout.parts[0] && layout.parts[0].alive
       ? layout.parts[0]

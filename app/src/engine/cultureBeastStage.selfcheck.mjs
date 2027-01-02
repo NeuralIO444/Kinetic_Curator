@@ -93,6 +93,42 @@ ok(
     );
     assert.equal(cultureBeastItemBound({ culture: makeStamp(), cultureBeastForce: true }), CULTURE_BEAST_ITEM_BOUND);
 
+    // Multi-layer layerSnapshots (#2327 construct-cap): inactive visible content layer with beast tile counts toward bound
+    assert.equal(
+      cultureBeastItemBound({
+        culture: makeStamp(),
+        enabledAssets: { geo_circle_01: true },
+        layers: [
+          { id: 'l1', visible: true, type: 'content' },
+          { id: 'l2', visible: true, type: 'content' },
+        ],
+        layerSnapshots: {
+          l1: { enabledAssets: { [BEAST_TILE_ID]: true } },
+          l2: { enabledAssets: { geo_circle_01: true } },
+        },
+      }),
+      CULTURE_BEAST_ITEM_BOUND,
+      'inactive visible content layer with beast tile in layerSnapshots reserves CULTURE_BEAST_ITEM_BOUND',
+    );
+    assert.equal(
+      cultureBeastItemBound({
+        culture: makeStamp(),
+        enabledAssets: { geo_circle_01: true },
+        layers: [
+          { id: 'l-hidden', visible: false, type: 'content' },
+          { id: 'l-pat', visible: true, type: 'pattern' },
+          { id: 'l-active', visible: true, type: 'content' },
+        ],
+        layerSnapshots: {
+          'l-hidden': { enabledAssets: { [BEAST_TILE_ID]: true } },
+          'l-pat': { enabledAssets: { [BEAST_TILE_ID]: true } },
+          'l-active': { enabledAssets: { geo_circle_01: true } },
+        },
+      }),
+      0,
+      'hidden or pattern layers with beast tile in layerSnapshots return 0 bound',
+    );
+
     const outNoTile = makeOut(false);
     const beforeNoTile = outNoTile[0].items.length;
     assert.equal(beast.append({ culture: makeStamp(), seed: 77 }, outNoTile, [], groundFn, dish.getWorld()), true);
@@ -151,6 +187,7 @@ ok('shared-world parity: exact replay + snapshot/restore (rewind & mid-take rest
   const beast2 = createCultureBeastStage();
   assert.equal(dish2.restoreState(full.dishSnap), true);
   assert.equal(beast2.restoreState(full.beastSnap), true);
+  assert.deepEqual(beast2.snapshotState(), full.beastSnap, 'restored snapshot state matches exactly');
   assert.equal(beast2.restoreState({ frame: -1 }), false);
   assert.equal(beast2.restoreState(null), true);
   assert.equal(beast2.restoreState(full.beastSnap), true);
@@ -170,6 +207,18 @@ ok('shared-world parity: exact replay + snapshot/restore (rewind & mid-take rest
     resumedItems = out[0].items.filter((it) => it._creature);
   }
   assert.deepEqual(resumedItems, full.lastItems, 'mid-take restore produces bit-identical strandbeest items');
+
+  // New `born` stamp resets internal frame counter to 1 after the first frame of the new take
+  const rebornStamp = makeStamp({ seed: 4243, motionLaw: 1 }, 1 / 60);
+  dish2.stepClock(rebornStamp);
+  beast2.append(
+    { culture: rebornStamp, seed: 4243, canvasW: 1000, canvasH: 700, drawLaw: 1 },
+    makeOut(true),
+    [],
+    groundFn,
+    dish2.getWorld(),
+  );
+  assert.equal(beast2.snapshotState().frame, 1, 'mid-take born stamp resets frame counter');
 });
 
 ok('Governor sheds: trimmed drops rear leg pair symmetrically; frozen sheds legs; collapsed leaves beam only', () => {
@@ -178,7 +227,17 @@ ok('Governor sheds: trimmed drops rear leg pair symmetrically; frozen sheds legs
   const world = dish.getWorld();
   const idx = world.citizens.list.findIndex((c) => c && c.alive === 1 && c.plan === CULTURE_PLAN_STRANDBEEST);
   assert.ok(idx >= 0, 'CULTURE_TAKE_SHEET casts strandbeest citizens');
-  const layout = cultureCitizenAt(world, idx);
+  const layout = {
+    ...cultureCitizenAt(world, idx),
+    trail: Array.from({ length: 3 }, (_, k) => ({
+      x: 160 + k * 6,
+      y: 160,
+      heading: 0.15,
+      bank: k % 2,
+      ink: 0.85,
+      curve: [],
+    })),
+  };
   const baseOpts = {
     W: 1000,
     H: 700,
@@ -205,6 +264,8 @@ ok('Governor sheds: trimmed drops rear leg pair symmetrically; frozen sheds legs
   const bankB = trimLegs.filter((l) => l % 2 === 1).length;
   assert.ok(bankA > 0 && bankA === bankB, `trimmed keeps banks symmetric (A=${bankA}, B=${bankB})`);
   assert.ok(frozen.length < trimmed.length, 'frozen sheds legs');
+  assert.equal(frozen.length, 4, 'frozen retains 3 trace stamps + 1 beam');
+  assert.equal(frozen.filter((it) => String(it.key).includes(':trace:')).length, 3, 'frozen keeps trace stamps');
   assert.equal(collapsed.length, 1, 'collapsed leaves beam only');
   assert.ok(String(collapsed[0].key).endsWith(':beam'), 'collapsed item is the beam');
 });
@@ -296,9 +357,32 @@ ok('breeding cap: CULTURE_BEAST_ITEM_BOUND holds even when extra strandbeest cit
     'both strandbeest beams survive without truncation',
   );
 
-  // Dead/extinct citizens: still strip legacy beast tiles so legacy expandBeast never resurrects
+  // Verify append() directly emits both beams and respects CULTURE_BEAST_ITEM_BOUND
+  const directOut = makeOut(true);
+  beast.append(
+    { culture: makeStamp(), seed: 55, canvasW: 1000, canvasH: 700, drawLaw: 1 },
+    directOut,
+    [],
+    groundFn,
+    world,
+  );
+  const directBeasts = directOut[0].items.filter((it) => it._creature && String(it.key).startsWith('culture:beast:'));
+  assert.ok(
+    directBeasts.length > 0 && directBeasts.length <= CULTURE_BEAST_ITEM_BOUND,
+    'append() stays within CULTURE_BEAST_ITEM_BOUND',
+  );
+  assert.equal(
+    directBeasts.filter((it) => String(it.key).endsWith(':beam')).length,
+    2,
+    'append() keeps both strandbeest beams',
+  );
+
+  // Dead/extinct citizens: still strip legacy beast tiles across ALL content layers so expandBeast never resurrects
   for (const c of world.citizens.list) if (c && c.plan === CULTURE_PLAN_STRANDBEEST) c.alive = 0;
-  const deadOut = makeOut(true);
+  const deadOut = [
+    { ...makeOut(true)[0], id: 'dead-layer-0' },
+    { ...makeOut(true)[0], id: 'dead-layer-1' },
+  ];
   beast.append(
     { culture: makeStamp(), seed: 55, canvasW: 1000, canvasH: 700, drawLaw: 1 },
     deadOut,
@@ -306,16 +390,19 @@ ok('breeding cap: CULTURE_BEAST_ITEM_BOUND holds even when extra strandbeest cit
     groundFn,
     world,
   );
-  assert.equal(
-    deadOut[0].items.some((it) => isBeastTileId(it.assetId)),
-    false,
-    'legacy beast tile still stripped when all CULTURE strandbeests are dead',
-  );
-  assert.equal(
-    deadOut[0].items.some((it) => it._creature),
-    false,
-    'dead CULTURE strandbeests emit zero items',
-  );
+  for (const [li, layer] of deadOut.entries()) {
+    assert.equal(
+      layer.items.some((it) => isBeastTileId(it.assetId)),
+      false,
+      `dead layer ${li} legacy beast tile stripped`,
+    );
+    assert.equal(layer.items.length, 3, `dead layer ${li} preserves all 3 non-beast items`);
+    assert.equal(
+      layer.items.some((it) => it._creature),
+      false,
+      `dead layer ${li} emits zero CULTURE items`,
+    );
+  }
 });
 
 ok(
