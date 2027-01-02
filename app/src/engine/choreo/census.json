@@ -202,6 +202,7 @@
     "engine/cultureWorld.mjs": 8,
     "engine/cultureDishStage.mjs": 2,
     "engine/cultureMothStage.mjs": 2,
+    "engine/cultureBeastStage.mjs": 5,
     "engine/dishCoalesce.mjs": 2,
     "engine/dishContacts.mjs": 4,
     "engine/dishCreature.js": 10,
