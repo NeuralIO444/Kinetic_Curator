@@ -201,6 +201,7 @@
     "engine/cultureTestDrive.mjs": 1,
     "engine/cultureWorld.mjs": 8,
     "engine/cultureDishStage.mjs": 2,
+    "engine/cultureMothStage.mjs": 2,
     "engine/dishCoalesce.mjs": 2,
     "engine/dishContacts.mjs": 4,
     "engine/dishCreature.js": 10,

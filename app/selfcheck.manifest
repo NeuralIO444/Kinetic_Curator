@@ -285,6 +285,7 @@ node src/engine/cultureGait.selfcheck.mjs
 node src/hooks/useCultureWorld.selfcheck.mjs
 node src/engine/cultureClock.selfcheck.mjs
 node src/engine/cultureDishStage.selfcheck.mjs
+node src/engine/cultureMothStage.selfcheck.mjs
 node src/engine/swarmClock.selfcheck.mjs
 node src/engine/cultureBeast.selfcheck.mjs
 node src/engine/cultureBeastTrail.selfcheck.mjs
